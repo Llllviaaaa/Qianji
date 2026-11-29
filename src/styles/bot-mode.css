@@ -223,6 +223,7 @@
 
 .app-shell.codex-shot[data-shell-mode="bot"] .work-surface > .stage-canvas,
 .app-shell.codex-shot[data-shell-mode="bot"] .work-surface > .pid-right-workbench {
+  z-index: auto;
   opacity: 0;
   transform: translate3d(-16px, 0, 0) scale(0.994);
   pointer-events: none;
@@ -244,9 +245,10 @@
 }
 
 .app-shell.codex-shot[data-shell-mode="bot"] .qj-stage-pane-bot {
+  z-index: auto;
   opacity: 1;
   visibility: visible;
-  transform: translate3d(0, 0, 0) scale(1);
+  transform: none;
   pointer-events: auto;
   transition: opacity 240ms ease, transform var(--qj-morph-dur) var(--qj-morph-ease), visibility 0s linear 0s;
 }
@@ -2154,8 +2156,9 @@
   position: fixed;
   inset: 0;
   z-index: 340;
-  background: var(--muse-dialog-scrim);
-  backdrop-filter: blur(6px);
+  background: color-mix(in srgb, var(--muse-dialog-scrim) 100%, rgba(15, 23, 42, 0.14));
+  backdrop-filter: saturate(150%) blur(16px);
+  -webkit-backdrop-filter: saturate(150%) blur(16px);
   display: flex;
   align-items: center;
   justify-content: center;

@@ -174,14 +174,14 @@ test("Agent ⇄ Bot 1:1 Muse layout matches Agent palette, opens Side-Chat drawe
   await app.getByRole("button", { name: "关闭设置" }).click();
   await expect(charStage).toHaveAttribute("data-preset", "warm-felt");
 
-  // Open Virtual Server settings via companion status line & toggle Local <-> Remote
+  // Open Virtual Computer settings via companion status line & toggle Local <-> Remote
   await app.getByTestId("bot-vserver-pill").click();
   await expect(settingsModal).toBeVisible();
   await expect(app.getByText("一键重置环境")).toBeVisible();
   await app.locator('[data-vserver-mode="remote"]').click();
-  await expect(app.getByText("远端虚拟服务器地址")).toBeVisible();
+  await expect(app.getByText("执行节点地址")).toBeVisible();
   await app.getByRole("button", { name: "关闭设置" }).click();
-  await expect(app.getByTestId("bot-vserver-pill")).toContainText("远端虚拟服务器");
+  await expect(app.getByTestId("bot-vserver-pill")).toContainText("远程执行节点");
 
   // Create a real Space via `创建空间`, open it in `资源库`, and hand off to Agent Workbench
   await app.locator('[data-bot-nav="spaces"]').click();

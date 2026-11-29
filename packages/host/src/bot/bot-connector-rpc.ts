@@ -12,14 +12,18 @@ import {
 } from "@qianji/protocol";
 import { RpcError } from "@qianji/rpc";
 import type { McpOAuthTokenStore } from "../mcp-oauth-store.ts";
+import {
+  clearGoogleOAuthClientConfig,
+  googleOAuthVaultServerId,
+  inspectGoogleOAuthClientConfig,
+  resolveGoogleOAuthClientConfig,
+  runGoogleOAuthFlow,
+  saveGoogleOAuthClientConfig,
+  type GoogleConnectorId,
+} from "./connectors/google-oauth.ts";
 import { runMcpOAuthFlow } from "./connectors/mcp-oauth.ts";
 import {
-  buildGwsStdioMcpConfig,
-  connectorToGwsService,
   detectGitHubCliToken,
-  probeGwsCli,
-  readStoredGwsClientEnv,
-  runGwsInteractiveLogin,
 } from "./connectors/standard-cli-mcp.ts";
 import type { BotStateStore } from "./store.ts";
 
@@ -193,74 +197,128 @@ export function registerBotConnectorRpcMethods(
     return { ok: true, snapshot };
   });
 
-  rpcCtx.rpc.method("bot.connector.googleMcpStatus", async () => {
+  rpcCtx.rpc.method("bot.connector.googleOAuthStatus", async () => {
     try {
-      return await probeGwsCli(getCredentials());
+      const { status } = await inspectGoogleOAuthClientConfig(getCredentials());
+      return {
+        ...status,
+        hasBuiltInOrSavedConfig: status.configured,
+      };
     } catch (err) {
       rethrowRpcError(err);
     }
   });
 
-  rpcCtx.rpc.method("bot.connector.googleMcpConnect", async (raw, ctx) => {
+  rpcCtx.rpc.method("bot.connector.googleOAuthConfigSave", async (raw) => {
+    const p = asObject(raw);
+    const clientId = reqString(p, "clientId");
+    const clientSecret = optString(p, "clientSecret");
+    const brokerUrl = optString(p, "brokerUrl");
+    const clearSecret = p.clearSecret === true;
+    try {
+      const creds = getCredentials();
+      await saveGoogleOAuthClientConfig(creds, { clientId, clientSecret, brokerUrl, clearSecret });
+      const { status } = await inspectGoogleOAuthClientConfig(creds);
+      notifyUpdated("google-oauth-config-updated");
+      return { ok: true, ...status };
+    } catch (err) {
+      rethrowRpcError(err);
+    }
+  });
+
+  rpcCtx.rpc.method("bot.connector.googleOAuthConfigClear", async () => {
+    try {
+      const creds = getCredentials();
+      await clearGoogleOAuthClientConfig(creds);
+      const { status } = await inspectGoogleOAuthClientConfig(creds);
+      notifyUpdated("google-oauth-config-cleared");
+      return { ok: true, ...status };
+    } catch (err) {
+      rethrowRpcError(err);
+    }
+  });
+
+  rpcCtx.rpc.method("bot.connector.googleOAuthConnect", async (raw, ctx) => {
     const p = asObject(raw);
     const rawId = reqString(p, "connectorId");
     if (rawId !== "gmail" && rawId !== "calendar" && rawId !== "google_drive") {
       throw new RpcError(ErrorCode.InvalidParams, `Unsupported Google Workspace connector: ${rawId}`);
     }
-    const interactive = p.interactive === true;
+    const connectorId: GoogleConnectorId = rawId;
+    const forceInteractive = p.forceInteractive === true;
     const clientId = optString(p, "clientId");
     const clientSecret = optString(p, "clientSecret");
+    const brokerUrl = optString(p, "brokerUrl");
 
     try {
       const creds = getCredentials();
-      let probe = await probeGwsCli(creds);
-      if (!probe.authenticated) {
-        if (!interactive) {
-          return { status: "needs_setup", probe };
-        }
-        const loginRes = await runGwsInteractiveLogin({
-          services: [connectorToGwsService(rawId)],
-          credentials: creds,
-          clientId,
-          clientSecret,
-          signal: ctx.signal,
-        });
-        probe = loginRes.probe;
+      if (clientId || clientSecret || brokerUrl) {
+        await saveGoogleOAuthClientConfig(creds, { clientId, clientSecret, brokerUrl });
       }
 
-      const clientEnv = await readStoredGwsClientEnv(creds);
-      const runtimeServer = buildGwsStdioMcpConfig(rawId, probe, clientEnv);
-      const publicServerConfig: McpServerConfig = { ...runtimeServer, env: {} };
-      await getMcp()?.upsertRuntimeServer(runtimeServer).catch(() => undefined);
+      const vaultKey = googleOAuthVaultServerId(connectorId);
+      const existingRecord = !forceInteractive ? await mcpOAuthStore.load(vaultKey) : undefined;
 
-      const accountLabel = probe.accountEmail || "Google Workspace (gws MCP)";
+      let accountEmail: string | undefined;
+      if (!existingRecord) {
+        const clientCfg = await resolveGoogleOAuthClientConfig(creds);
+        if (!clientCfg.clientId && !clientCfg.brokerUrl) {
+          return { status: "needs_app_credentials" };
+        }
+        const oauth = await runGoogleOAuthFlow(connectorId, clientCfg, {
+          signal: ctx.signal,
+        });
+        await mcpOAuthStore.save(vaultKey, oauth.token);
+        accountEmail = oauth.accountEmail;
+      }
+
+      const st = await store.ensureLoaded();
+      const prevLabel = st.connectorConfigs?.appPolicies?.[connectorId]?.accountLabel;
+      const accountLabel = accountEmail || prevLabel || "Google 账号（OAuth 已授权）";
+
       await store.configureProactive({
         appPolicies: {
-          [rawId]: {
+          [connectorId]: {
             connected: true,
-            authKind: "mcp",
+            authKind: "oauth",
             accountLabel,
             connectedAt: Date.now(),
-            policy: rawId === "gmail" ? "low-risk-auto" : "read-only-auto",
+            policy: connectorId === "gmail" ? "low-risk-auto" : "read-only-auto",
             backgroundSync: true,
           },
         },
       });
-      if (rawId === "gmail" || rawId === "calendar") {
+      if (connectorId === "gmail" || connectorId === "calendar") {
         await store.collectConnectorDelta().catch(() => undefined);
         store.persist();
       }
       const snapshot = await store.snapshot();
-      notifyUpdated("connector-google-mcp-connected");
+      notifyUpdated("connector-google-oauth-connected");
       return {
         status: "connected",
         accountLabel,
-        serverConfig: publicServerConfig,
         snapshot,
       };
     } catch (err) {
       rethrowRpcError(err);
     }
+  });
+
+  rpcCtx.rpc.method("bot.connector.googleOAuthDisconnect", async (raw) => {
+    const p = asObject(raw);
+    const rawId = reqString(p, "connectorId");
+    if (rawId !== "gmail" && rawId !== "calendar" && rawId !== "google_drive") {
+      throw new RpcError(ErrorCode.InvalidParams, `Unsupported Google Workspace connector: ${rawId}`);
+    }
+    await mcpOAuthStore.delete(googleOAuthVaultServerId(rawId));
+    await store.configureProactive({
+      appPolicies: { [rawId]: null },
+      ...(rawId === "gmail" ? { email: { enabled: false } } : {}),
+      ...(rawId === "calendar" ? { calendar: { enabled: false } } : {}),
+    });
+    const snapshot = await store.snapshot();
+    notifyUpdated("connector-google-oauth-disconnected");
+    return { ok: true, snapshot };
   });
 
   rpcCtx.rpc.method("bot.connector.githubAutoConnect", async () => {
@@ -317,23 +375,50 @@ export function registerBotConnectorRpcMethods(
 
   rpcCtx.rpc.method("bot.connector.mcpTools", async (raw) => {
     const p = asObject(raw);
-    const serverId = reqString(p, "serverId");
-    const targetGroup = `mcp_${serverId}`;
+    const serverId = optString(p, "serverId");
+    const connectorId = optString(p, "connectorId");
     const tools =
       (
         rpcCtx.get("tools") as
-          | { listDefinitions?: () => Array<{ name: string; description: string; group?: string; readOnly?: boolean }> }
+          | {
+              listDefinitions?: () => Array<{
+                name: string;
+                description: string;
+                group?: string;
+                connectorId?: string;
+                readOnly?: boolean;
+              }>;
+            }
           | undefined
       )?.listDefinitions?.() ?? [];
-    const prefix = `mcp__${serverId.toLowerCase().replace(/[^a-z0-9_-]+/g, "_")}__`;
-    const list: BotMcpDiscoveredTool[] = tools
-      .filter((t) => t.group === targetGroup)
-      .map((t) => ({
-        name: t.name,
-        rawName: t.name.startsWith(prefix) ? t.name.slice(prefix.length) : t.name,
-        description: t.description.replace(/^\[MCP:\s*[^\]]+\]\s*/, ""),
-        readOnly: t.readOnly === true,
-      }));
-    return { tools: list };
+
+    if (serverId) {
+      const targetGroup = `mcp_${serverId}`;
+      const prefix = `mcp__${serverId.toLowerCase().replace(/[^a-z0-9_-]+/g, "_")}__`;
+      const mcpList: BotMcpDiscoveredTool[] = tools
+        .filter((t) => t.group === targetGroup)
+        .map((t) => ({
+          name: t.name,
+          rawName: t.name.startsWith(prefix) ? t.name.slice(prefix.length) : t.name,
+          description: t.description.replace(/^\[MCP:\s*[^\]]+\]\s*/, ""),
+          readOnly: t.readOnly === true,
+        }));
+      if (mcpList.length > 0 || !connectorId) {
+        return { tools: mcpList };
+      }
+    }
+
+    if (connectorId) {
+      const nativeList: BotMcpDiscoveredTool[] = tools
+        .filter((t) => t.connectorId === connectorId)
+        .map((t) => ({
+          name: t.name,
+          rawName: t.name,
+          description: t.description,
+          readOnly: t.readOnly === true,
+        }));
+      return { tools: nativeList };
+    }
+    return { tools: [] };
   });
 }

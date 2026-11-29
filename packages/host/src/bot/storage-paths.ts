@@ -174,8 +174,6 @@ export async function syncBotRuntimePaths(params: {
   botSessionIds: Set<string>;
   resolveModel: () => { provider: string; model: string } | undefined;
   ensureFullAccess: (session: Session) => void;
-  relocateStorage: (nextStorageDir: string, nextWorkspaceDir: string) => Promise<void>;
-  setWslPaths: (next: { storageDir: string; botWorkspaceDir: string }) => void;
   setLiveViewPaths: (next: { storageDir: string; botWorkspaceDir: string }) => Promise<void>;
 }): Promise<void> {
   const {
@@ -189,8 +187,6 @@ export async function syncBotRuntimePaths(params: {
     botSessionIds,
     resolveModel,
     ensureFullAccess,
-    relocateStorage,
-    setWslPaths,
     setLiveViewPaths,
   } = params;
   mkdirSync(nextWorkspaceDir, { recursive: true });
@@ -199,9 +195,7 @@ export async function syncBotRuntimePaths(params: {
     migrateWorkspaceArtifacts(prevWorkspaceDir, nextWorkspaceDir);
   }
   if (migrateFiles && prevStorageDir !== nextStorageDir) {
-    await relocateStorage(nextStorageDir, nextWorkspaceDir);
-  } else {
-    setWslPaths({ storageDir: nextStorageDir, botWorkspaceDir: nextWorkspaceDir });
+    migrateStorageSubdirs(prevStorageDir, nextStorageDir);
   }
   await setLiveViewPaths({ storageDir: nextStorageDir, botWorkspaceDir: nextWorkspaceDir });
   await relocateBotSessions({

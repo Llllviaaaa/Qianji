@@ -8,7 +8,8 @@ import { dirname, extname, join, relative } from "node:path";
 import type { BrowserSession } from "@qianji/browser";
 import type { BotDocumentItem, BotMediaItem, BotServerMode } from "@qianji/protocol";
 import type { PluginManager } from "../plugin-manager.ts";
-import type { ComputerHelperInvoke } from "./computer/win-pip-engine.ts";
+import type { DockerBoxDriver } from "./computer/docker-box-manager.ts";
+import type { ComputerHelperInvoke } from "./computer/local-exec.ts";
 import type { ProcessProbeFn } from "./connectors/process-sensor.ts";
 import {
   DEFAULT_SOUL_MARKDOWN,
@@ -27,6 +28,9 @@ export interface BotStoreConfig {
   wslSupported?: boolean;
   computerHelperPath?: string;
   computerHelperInvoker?: ComputerHelperInvoke;
+  dockerDriver?: DockerBoxDriver;
+  localEndpointOverride?: () => { url: string; token: string } | null;
+  fetchFn?: typeof fetch;
   browserFactory?: (opts: { workspace: string; profileDir: string }) => BrowserSession;
   displayName?: string;
   avatarPreset?: string;

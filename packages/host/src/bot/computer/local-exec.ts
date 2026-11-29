@@ -1,0 +1,326 @@
+/**
+ * Local Machine Execution (`This Computer`) controller implementing the unified
+ * `SandBox` contract with RokBot's `LocalToolPermission` (`ask | always | never`),
+ * turn-scoped `directionEpoch` approval retirement, asymmetric path guard, and
+ * UTF-8 Windows PowerShell console execution (`packages/host/src/bot/computer/local-exec.ts`).
+ */
+import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
+import { mkdirSync } from "node:fs";
+import { mkdir, open, readdir, stat, writeFile } from "node:fs/promises";
+import { hostname } from "node:os";
+import { dirname, join } from "node:path";
+import type {
+  BotLocalCapability,
+  BotLocalComputerInfo,
+  LocalToolPermission,
+  PendingBotApproval,
+} from "@qianji/protocol";
+import { openLocalVerifiedReadStream, writeStreamAtomicVerified } from "./file-transfer.ts";
+import { resolveLocalReadPath, resolveLocalWritePath } from "./local-path-guard.ts";
+import type { BoxDirEntry, BoxExecResult, BoxReadFileResult, SandBox } from "./remote-box.ts";
+
+export const LOCAL_APPROVAL_TTL_MS = 30 * 60_000;
+
+export type ComputerHelperInvoke = (
+  payload: Record<string, unknown>,
+  timeoutMs?: number,
+) => Promise<Record<string, unknown>>;
+
+export interface LocalExecApprovalBridge {
+  enqueueApproval(
+    entry: Omit<PendingBotApproval, "id" | "createdAt" | "expiresAt">,
+    rawCommand?: string,
+    ttlMs?: number,
+  ): Promise<PendingBotApproval>;
+  retireApprovals(ids: readonly string[], reason: string): Promise<void>;
+}
+
+interface TrackedLocalApproval {
+  approvalId: string;
+  sessionId: string;
+  epoch: number;
+}
+
+const POWERSHELL_UTF8_PRELUDE =
+  "[Console]::InputEncoding = [System.Text.Encoding]::UTF8; " +
+  "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; " +
+  "$OutputEncoding = [System.Text.Encoding]::UTF8; ";
+
+export function deriveLocalMachineId(dataDir: string, platform: NodeJS.Platform = process.platform): string {
+  const prefix = platform === "win32" ? "win" : platform === "darwin" ? "mac" : "linux";
+  const digest = createHash("sha256").update(`${platform}:${hostname()}:${dataDir}`).digest("hex").slice(0, 12);
+  return `${prefix}-${digest}`;
+}
+
+export class LocalExecController implements SandBox {
+  private readonly machineId: string;
+  private permission: LocalToolPermission;
+  private readonly epochs = new Map<string, number>();
+  private readonly pendingByApproval = new Map<string, TrackedLocalApproval>();
+
+  constructor(
+    private readonly deps: {
+      dataDir: string;
+      getWorkspaceDir: () => string;
+      getPermission: () => LocalToolPermission;
+      setPermission: (next: LocalToolPermission) => Promise<void> | void;
+      hasNativeGuiHelper: () => boolean;
+      approvalBridge?: LocalExecApprovalBridge;
+    },
+  ) {
+    this.machineId = deriveLocalMachineId(deps.dataDir);
+    this.permission = deps.getPermission();
+  }
+
+  getInfo(): BotLocalComputerInfo {
+    this.permission = this.deps.getPermission();
+    const capabilities: BotLocalCapability[] = ["exec", "files"];
+    if (this.deps.hasNativeGuiHelper()) capabilities.push("gui");
+    return {
+      machineId: this.machineId,
+      label: hostname() || "This Computer",
+      platform: process.platform,
+      connected: true,
+      workspaceRoot: this.deps.getWorkspaceDir(),
+      permission: this.permission,
+      capabilities,
+    };
+  }
+
+  getPermission(): LocalToolPermission {
+    this.permission = this.deps.getPermission();
+    return this.permission;
+  }
+
+  async setPermission(next: LocalToolPermission): Promise<LocalToolPermission> {
+    this.permission = next;
+    await this.deps.setPermission(next);
+    if (next === "never") {
+      await this.retireAllPending("本机访问权限已切换为禁止，待审批请求已自动失效");
+    }
+    return next;
+  }
+
+  currentEpoch(sessionId: string): number {
+    return this.epochs.get(sessionId) ?? 0;
+  }
+
+  /** Called whenever the user sends a new message in a Bot session: retires stale unanswered local cards. */
+  async advanceDirectionEpoch(sessionId: string): Promise<number> {
+    const next = (this.epochs.get(sessionId) ?? 0) + 1;
+    this.epochs.set(sessionId, next);
+    await this.retirePendingForSession(sessionId, "用户已发送新指令，上一轮未确认的本机操作审批已自动作废");
+    return next;
+  }
+
+  async retirePendingForSession(sessionId: string, reason: string): Promise<void> {
+    const toRetire: string[] = [];
+    for (const [id, rec] of this.pendingByApproval) {
+      if (rec.sessionId === sessionId) {
+        toRetire.push(id);
+        this.pendingByApproval.delete(id);
+      }
+    }
+    if (toRetire.length > 0 && this.deps.approvalBridge) {
+      await this.deps.approvalBridge.retireApprovals(toRetire, reason);
+    }
+  }
+
+  async retireAllPending(reason: string): Promise<void> {
+    const toRetire = [...this.pendingByApproval.keys()];
+    this.pendingByApproval.clear();
+    if (toRetire.length > 0 && this.deps.approvalBridge) {
+      await this.deps.approvalBridge.retireApprovals(toRetire, reason);
+    }
+  }
+
+  /**
+   * Checks local access policy (`never` / `ask` / `always`).
+   * Under `ask`, queues a 30-min TTL approval card bound to the current turn's `directionEpoch`.
+   */
+  async evaluateAccessGate(params: {
+    sessionId: string;
+    title: string;
+    commandSignature: string;
+    summary: string;
+    rawCommand?: string;
+  }): Promise<{ allowed: true } | { allowed: false; reason: string; approvalId?: string }> {
+    const perm = this.getPermission();
+    if (perm === "never") {
+      return {
+        allowed: false,
+        reason: "Local computer access is disabled (permission is set to 'never'). Ask the user to enable local access in Bot Settings → 电脑 if needed.",
+      };
+    }
+    if (perm === "always") {
+      return { allowed: true };
+    }
+    if (!this.deps.approvalBridge) {
+      return {
+        allowed: false,
+        reason: "Local computer access requires user approval, but no approval channel is attached.",
+      };
+    }
+    const approval = await this.deps.approvalBridge.enqueueApproval(
+      {
+        kind: "shell",
+        title: params.title,
+        commandSignature: params.commandSignature,
+        summary: params.summary,
+        sessionId: params.sessionId,
+      },
+      params.rawCommand,
+      LOCAL_APPROVAL_TTL_MS,
+    );
+    this.pendingByApproval.set(approval.id, {
+      approvalId: approval.id,
+      sessionId: params.sessionId,
+      epoch: this.currentEpoch(params.sessionId),
+    });
+    return {
+      allowed: false,
+      approvalId: approval.id,
+      reason: `Local computer action queued for user confirmation in the right-side 批准 tab (approval id: ${approval.id}).`,
+    };
+  }
+
+  async exec(
+    command: string,
+    opts: { cwd?: string; timeoutMs?: number; signal?: AbortSignal } = {},
+  ): Promise<BoxExecResult> {
+    const root = this.deps.getWorkspaceDir();
+    mkdirSync(root, { recursive: true });
+    const cwd = opts.cwd
+      ? await resolveLocalReadPath({ root, dataDir: this.deps.dataDir, path: opts.cwd })
+      : root;
+    const timeoutMs = Math.min(300_000, Math.max(1_000, opts.timeoutMs ?? 60_000));
+
+    return new Promise<BoxExecResult>((resolveExec) => {
+      const isWin = process.platform === "win32";
+      const executable = isWin ? "powershell.exe" : "/bin/sh";
+      const args = isWin
+        ? ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", `${POWERSHELL_UTF8_PRELUDE}${command}`]
+        : ["-lc", command];
+      const child = spawn(executable, args, {
+        cwd,
+        windowsHide: true,
+        env: { ...process.env, PYTHONUTF8: "1" },
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+
+      let stdout = "";
+      let stderr = "";
+      let settled = false;
+      const finish = (res: BoxExecResult) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        opts.signal?.removeEventListener("abort", onAbort);
+        resolveExec(res);
+      };
+      const onAbort = () => {
+        try { child.kill(); } catch { /* ignore */ }
+        finish({ stdout, stderr: stderr || "Command cancelled", exitCode: 130 });
+      };
+      const timer = setTimeout(() => {
+        try { child.kill(); } catch { /* ignore */ }
+        finish({ stdout, stderr: stderr || `Command timed out after ${timeoutMs}ms`, exitCode: 124 });
+      }, timeoutMs);
+
+      opts.signal?.addEventListener("abort", onAbort, { once: true });
+      child.stdout.on("data", (d: Buffer) => { stdout += d.toString("utf8"); });
+      child.stderr.on("data", (d: Buffer) => { stderr += d.toString("utf8"); });
+      child.once("error", (err) => finish({ stdout, stderr: err.message, exitCode: 1 }));
+      child.once("close", (code) => finish({ stdout, stderr, exitCode: code ?? 1 }));
+    });
+  }
+
+  async readFile(
+    requestedPath: string,
+    opts: { offset?: number; limit?: number; signal?: AbortSignal } = {},
+  ): Promise<BoxReadFileResult> {
+    const target = await resolveLocalReadPath({
+      root: this.deps.getWorkspaceDir(),
+      dataDir: this.deps.dataDir,
+      path: requestedPath,
+    });
+    const st = await stat(target);
+    if (!st.isFile()) throw new Error(`Not a regular file: ${requestedPath}`);
+    const offset = Math.max(0, opts.offset ?? 0);
+    const limit = Math.min(2 * 1024 * 1024, Math.max(1, opts.limit ?? 512 * 1024));
+    const fh = await open(target, "r");
+    try {
+      const buf = Buffer.alloc(Math.min(limit, Math.max(0, st.size - offset)));
+      const { bytesRead } = await fh.read(buf, 0, buf.length, offset);
+      return {
+        content: buf.subarray(0, bytesRead).toString("utf8"),
+        size: st.size,
+        truncated: offset + bytesRead < st.size,
+      };
+    } finally {
+      await fh.close();
+    }
+  }
+
+  async writeFile(requestedPath: string, content: string): Promise<void> {
+    const target = await resolveLocalWritePath({
+      root: this.deps.getWorkspaceDir(),
+      path: requestedPath,
+    });
+    await mkdir(dirname(target), { recursive: true });
+    await writeFile(target, content, "utf8");
+  }
+
+  async listDir(requestedPath: string): Promise<BoxDirEntry[]> {
+    const target = await resolveLocalReadPath({
+      root: this.deps.getWorkspaceDir(),
+      dataDir: this.deps.dataDir,
+      path: requestedPath || ".",
+    });
+    const entries = await readdir(target, { withFileTypes: true });
+    const out: BoxDirEntry[] = [];
+    for (const entry of entries.slice(0, 500)) {
+      let size = 0;
+      if (entry.isFile()) {
+        try {
+          size = (await stat(join(target, entry.name))).size;
+        } catch {
+          size = 0;
+        }
+      }
+      out.push({ name: entry.name, kind: entry.isDirectory() ? "dir" : "file", size });
+    }
+    return out;
+  }
+
+  async *openDownloadStream(
+    requestedPath: string,
+    opts: { maxBytes?: number; signal?: AbortSignal } = {},
+  ): AsyncIterable<Uint8Array> {
+    const target = await resolveLocalReadPath({
+      root: this.deps.getWorkspaceDir(),
+      dataDir: this.deps.dataDir,
+      path: requestedPath,
+    });
+    yield* openLocalVerifiedReadStream(target, {
+      maxBytes: opts.maxBytes,
+      signal: opts.signal,
+    });
+  }
+
+  async uploadFileStream(
+    requestedPath: string,
+    chunks: AsyncIterable<Uint8Array>,
+    opts: { expectedBytes?: number; signal?: AbortSignal } = {},
+  ): Promise<{ bytes: number; sha256: string }> {
+    const target = await resolveLocalWritePath({
+      root: this.deps.getWorkspaceDir(),
+      path: requestedPath,
+    });
+    return writeStreamAtomicVerified(target, chunks, {
+      expectedBytes: opts.expectedBytes,
+      signal: opts.signal,
+    });
+  }
+}

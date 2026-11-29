@@ -11,6 +11,7 @@ import type {
   BotLiveAwarenessSummary,
   PendingBotApproval,
 } from "@qianji/protocol";
+import type { McpOAuthTokenStore } from "../../mcp-oauth-store.ts";
 import { buildDefaultAwareness, buildDefaultConnectorsConfig, formatClock, type PersistedBotState } from "../defaults.ts";
 import { ensureBotWorkspaceDefaults } from "../store-actions.ts";
 import { isConnectorWriteAllowed } from "../store-proactive.ts";
@@ -24,6 +25,8 @@ import {
 } from "./cloud-connectors.ts";
 import { runConnectorDiagnosticTest } from "./connector-test-runner.ts";
 import { fetchRecentEmails, type FetchedEmail } from "./email-connector.ts";
+import { googleOAuthVaultServerId } from "./google-oauth.ts";
+import { sendGmailMessage, syncGmailMessages, syncGoogleCalendarToday } from "./google-workspace-api.ts";
 import { syncCalendarViaMcp, syncGmailViaMcp } from "./mcp-sync.ts";
 import {
   pollTelegramUpdates,
@@ -60,6 +63,7 @@ export interface ConnectorDelta {
 export class ConnectorHub {
   readonly processSensor: ProcessSensor;
   private getMcp: (() => Mcp | undefined) | undefined;
+  private oauthStore: McpOAuthTokenStore | undefined;
   private readonly seenEmailKeys = new Set<string>();
   private readonly seenGitHubIds = new Set<string>();
   private readonly seenNotionIds = new Set<string>();
@@ -74,6 +78,10 @@ export class ConnectorHub {
 
   setMcpGetter(getter: (() => Mcp | undefined) | undefined): void {
     this.getMcp = getter;
+  }
+
+  setOAuthStore(store: McpOAuthTokenStore | undefined): void {
+    this.oauthStore = store;
   }
 
   ensureConfig(st: PersistedBotState): void {
@@ -155,8 +163,32 @@ export class ConnectorHub {
     }
 
     const gmailPolicy = cfg.appPolicies?.gmail;
+    const oauthStore = this.oauthStore;
+    const gmailOAuthRec = oauthStore
+      ? await oauthStore.load(googleOAuthVaultServerId("gmail"))
+      : undefined;
     const gmailMcpOnline = Boolean(mcp?.statuses().some((s) => s.config.id === "preset-mcp-gmail" && s.connected));
-    if (mcp && gmailMcpOnline && gmailPolicy?.backgroundSync !== false) {
+    if (oauthStore && gmailOAuthRec && !cfg.email.enabled && gmailPolicy?.backgroundSync !== false) {
+      tasks.push(
+        syncGmailMessages(oauthStore, { limit: 8 })
+          .then((fetched) => {
+            if (!cfg.appPolicies) cfg.appPolicies = {};
+            cfg.appPolicies.gmail = {
+              policy: gmailPolicy?.policy ?? "low-risk-auto",
+              ...gmailPolicy,
+              connected: true,
+              lastSyncAt: nowMs,
+              lastError: undefined,
+            };
+            this.ingestEmails(st, delta, "gmail-oauth", fetched);
+          })
+          .catch((err) => {
+            if (gmailPolicy) {
+              gmailPolicy.lastError = err instanceof Error ? err.message : String(err);
+            }
+          }),
+      );
+    } else if (mcp && gmailMcpOnline && gmailPolicy?.backgroundSync !== false) {
       tasks.push(
         syncGmailViaMcp(mcp, "preset-mcp-gmail", 8)
           .then((fetched) => {
@@ -204,8 +236,42 @@ export class ConnectorHub {
     }
 
     const calPolicy = cfg.appPolicies?.calendar;
+    const calOAuthRec = oauthStore
+      ? await oauthStore.load(googleOAuthVaultServerId("calendar"))
+      : undefined;
     const calMcpOnline = Boolean(mcp?.statuses().some((s) => s.config.id === "preset-mcp-calendar" && s.connected));
-    if (mcp && calMcpOnline && !cfg.calendar.enabled && calPolicy?.backgroundSync !== false) {
+    if (oauthStore && calOAuthRec && !cfg.calendar.enabled && calPolicy?.backgroundSync !== false) {
+      tasks.push(
+        syncGoogleCalendarToday(oauthStore, nowMs, cfg.calendar.leadMinutes)
+          .then((cal) => {
+            if (!cfg.appPolicies) cfg.appPolicies = {};
+            cfg.appPolicies.calendar = {
+              policy: calPolicy?.policy ?? "read-only-auto",
+              ...calPolicy,
+              connected: true,
+              lastSyncAt: nowMs,
+              lastError: undefined,
+            };
+            delta.awareness.todayEvents = cal.todayEvents;
+            delta.awareness.conflictCount = cal.conflicts.length;
+            delta.conflicts = cal.conflicts;
+            delta.freeBlocks = cal.freeBlocks;
+            for (const ev of cal.upcomingSoon) {
+              if (!this.notifiedMeetingIds.has(ev.id)) {
+                this.notifiedMeetingIds.add(ev.id);
+                delta.upcomingMeetings.push(ev);
+              }
+            }
+            const nextEv = cal.todayEvents.find((ev) => ev.endAt > nowMs);
+            delta.awareness.nextMeetingLabel = nextEv ? `${nextEv.timeRangeLabel} ${nextEv.title}` : undefined;
+          })
+          .catch((err) => {
+            if (calPolicy) {
+              calPolicy.lastError = err instanceof Error ? err.message : String(err);
+            }
+          }),
+      );
+    } else if (mcp && calMcpOnline && !cfg.calendar.enabled && calPolicy?.backgroundSync !== false) {
       tasks.push(
         syncCalendarViaMcp(mcp, "preset-mcp-calendar", nowMs, cfg.calendar.leadMinutes)
           .then((cal) => {
@@ -375,6 +441,7 @@ export class ConnectorHub {
     this.ensureConfig(st);
     return runConnectorDiagnosticTest(kind, st, secrets, {
       getMcp: this.getMcp,
+      oauthStore: this.oauthStore,
       processSensor: this.processSensor,
       getTelegramOffset: () => this.telegramOffset,
       setTelegramOffset: (next) => {
@@ -393,6 +460,20 @@ export class ConnectorHub {
     const cfg = st.connectorConfigs ?? buildDefaultConnectorsConfig();
     if (approval.kind && !isConnectorWriteAllowed(st, approval.kind)) {
       throw new Error("该连接器当前处于「仅只读 (read-only)」权限模式，已拒绝外发操作");
+    }
+    if (approval.kind === "send-email" && !cfg.email.enabled && this.oauthStore) {
+      const gmailOAuthRec = await this.oauthStore.load(googleOAuthVaultServerId("gmail"));
+      if (gmailOAuthRec) {
+        if (!approval.recipient || !approval.draftBody) {
+          throw new Error("邮件批准项缺少收件人或正文草稿");
+        }
+        await sendGmailMessage(this.oauthStore, {
+          to: approval.recipient,
+          subject: approval.subject || "Re: 回复",
+          body: approval.draftBody,
+        });
+        return `刚刚 · 已通过 Gmail 发送邮件至 ${approval.recipient}`;
+      }
     }
     return dispatchApprovedConnectorAction(approval, cfg, secrets);
   }

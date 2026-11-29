@@ -4,17 +4,21 @@
  */
 import type { Mcp } from "@qianji/mcp";
 import type { BotConnectorTestKind } from "@qianji/protocol";
+import type { McpOAuthTokenStore } from "../../mcp-oauth-store.ts";
 import { buildDefaultAwareness, buildDefaultConnectorsConfig, type PersistedBotState } from "../defaults.ts";
 import { syncCalendarEvents } from "./calendar-connector.ts";
 import { syncGitHubRepos, syncNotionPages } from "./cloud-connectors.ts";
 import type { ConnectorSecrets } from "./connector-hub.ts";
 import { fetchRecentEmails } from "./email-connector.ts";
+import { googleOAuthVaultServerId } from "./google-oauth.ts";
+import { syncGmailMessages, syncGoogleCalendarToday } from "./google-workspace-api.ts";
 import { syncCalendarViaMcp, syncGmailViaMcp } from "./mcp-sync.ts";
 import { pollTelegramUpdates, scanMeetingNotes } from "./meetings-and-im.ts";
 import type { ProcessSensor } from "./process-sensor.ts";
 
 export interface ConnectorTestRunnerDeps {
   getMcp?: () => Mcp | undefined;
+  oauthStore?: McpOAuthTokenStore;
   processSensor: ProcessSensor;
   getTelegramOffset: () => number;
   setTelegramOffset: (next: number) => void;
@@ -31,6 +35,20 @@ export async function runConnectorDiagnosticTest(
   const mcp = deps.getMcp?.();
 
   if (kind === "email") {
+    const gmailOAuthRec = deps.oauthStore
+      ? await deps.oauthStore.load(googleOAuthVaultServerId("gmail"))
+      : undefined;
+    if (deps.oauthStore && gmailOAuthRec && !cfg.email.enabled) {
+      try {
+        const fetched = await syncGmailMessages(deps.oauthStore, { limit: 8 });
+        await deps.collectDelta(st, secrets);
+        return { ok: true, message: `Gmail 同步成功，同步到最近 ${fetched.length} 封邮件` };
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (cfg.appPolicies?.gmail) cfg.appPolicies.gmail.lastError = msg;
+        return { ok: false, message: msg };
+      }
+    }
     const gmailMcpOnline = Boolean(mcp?.statuses().some((s) => s.config.id === "preset-mcp-gmail" && s.connected));
     if (mcp && gmailMcpOnline && !cfg.email.enabled) {
       try {
@@ -57,6 +75,23 @@ export async function runConnectorDiagnosticTest(
   }
 
   if (kind === "calendar") {
+    const calOAuthRec = deps.oauthStore
+      ? await deps.oauthStore.load(googleOAuthVaultServerId("calendar"))
+      : undefined;
+    if (deps.oauthStore && calOAuthRec && !cfg.calendar.enabled) {
+      try {
+        const res = await syncGoogleCalendarToday(deps.oauthStore, Date.now(), cfg.calendar.leadMinutes);
+        await deps.collectDelta(st, secrets);
+        return {
+          ok: true,
+          message: `Google 日历同步成功：今日共 ${res.todayEvents.length} 项日程，检测到 ${res.conflicts.length} 处冲突`,
+        };
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (cfg.appPolicies?.calendar) cfg.appPolicies.calendar.lastError = msg;
+        return { ok: false, message: msg };
+      }
+    }
     const calMcpOnline = Boolean(mcp?.statuses().some((s) => s.config.id === "preset-mcp-calendar" && s.connected));
     if (mcp && calMcpOnline && !cfg.calendar.enabled) {
       try {

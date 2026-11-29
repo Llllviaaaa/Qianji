@@ -6,6 +6,7 @@
  *    shared between Bot `browser_*` tools and the Live View interactive takeover modal.
  * 2. Live container diagnostic terminal (`execDiag`) against the active WSL2 or Remote SSH environment.
  */
+import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { BrowserSession, grokSnapshotText, parseElementRef, tabsText } from "@qianji/browser";
@@ -15,8 +16,7 @@ import type {
   BotVirtualServerStatus,
 } from "@qianji/protocol";
 import { textOutput, type ToolCall, type ToolOutput } from "@qianji/tools";
-import type { SshRemoteRuntime } from "./ssh-runtime.ts";
-import { sharedFolderSlug, type WslContainerRuntime } from "./wsl-runtime.ts";
+import type { VirtualComputerManager } from "./computer/manager.ts";
 
 export const BOT_BROWSER_TOOLS = new Set([
   "browser_navigate",
@@ -47,9 +47,7 @@ export class BotLiveViewController {
     private readonly options: {
       botDir: string;
       botWorkspaceDir: string;
-      wsl: WslContainerRuntime;
-      ssh: SshRemoteRuntime;
-      getRemotePassword: () => Promise<string | undefined>;
+      getComputer?: () => VirtualComputerManager | undefined;
       browserFactory?: (opts: { workspace: string; profileDir: string }) => BrowserSession;
     },
   ) {
@@ -85,30 +83,24 @@ export class BotLiveViewController {
   }
 
   private buildContainerSummary(vs: BotVirtualServerStatus): BotLiveViewSnapshot["containerSummary"] {
-    if (vs.mode === "remote") {
+    const snap = vs.computerStudio;
+    if (vs.mode === "remote" || snap?.executionNode.enabled) {
       return {
-        engine: "远端 SSH 虚拟服务器",
+        engine: "远程执行节点",
         state: vs.lifecycle,
-        kernelOrHost: vs.remote.host
-          ? `${vs.remote.username}@${vs.remote.host}:${vs.remote.port}${vs.remote.osSummary ? ` (${vs.remote.osSummary})` : ""}`
-          : "未配置远端主机",
-        mounts: [`${vs.remote.workDir || "~/.qianji-vm"}/workspace`],
-        cgroupSummary: `${vs.local.cpuCores} 核 · ${vs.local.memoryLimitGb} GB RAM`,
+        kernelOrHost: snap?.executionNode.url || vs.remote.host || "未配置远程执行节点",
+        mounts: ["/workspace"],
+        cgroupSummary: snap?.box.services.desktop ? "exec · windows · desktop" : "exec",
       };
     }
 
-    const mounts = [
-      `/workspace -> ${this.botWorkspaceDir} (rw)`,
-      ...vs.local.sharedFolders.map(
-        (sf, idx) => `/shared/${sharedFolderSlug(sf.path, idx)} -> ${sf.path} (${sf.access})`,
-      ),
-    ];
+    const mounts = [`/workspace -> ${this.botWorkspaceDir} (rw)`];
     return {
-      engine: vs.local.engine === "wsl2" ? `WSL2 容器 (${vs.local.distroName ?? "qianji-bot-vm"})` : "宿主机隔离目录模式",
-      state: vs.local.engineState ?? vs.lifecycle,
-      kernelOrHost: vs.local.kernelVersion ?? (vs.local.engine === "wsl2" ? "未启动 / 等待初始化" : "Host fallback"),
+      engine: snap?.box.state === "running" ? "本地 Docker 桌面容器" : "本地受控工作区",
+      state: vs.lifecycle,
+      kernelOrHost: snap?.box.containerName ?? "qianji-bot-box",
       mounts,
-      cgroupSummary: `cpu=${vs.local.cpuCores} 核 · mem=${vs.local.memoryLimitGb} GB · disk=${vs.local.diskUsedGb}/${vs.local.diskLimitGb} GB`,
+      cgroupSummary: `workspace=${vs.local.diskUsedGb} GB`,
     };
   }
 
@@ -238,19 +230,36 @@ export class BotLiveViewController {
     };
   }
 
-  async execDiag(command: string, vs: BotVirtualServerStatus): Promise<BotLiveViewExecDiagResult> {
-    if (vs.mode === "remote") {
-      const password = await this.options.getRemotePassword();
-      const res = await this.options.ssh.exec(vs.remote, command, { password, timeoutMs: 20_000 });
+  async execDiag(command: string, _vs: BotVirtualServerStatus): Promise<BotLiveViewExecDiagResult> {
+    const activeBox = this.options.getComputer?.()?.getActiveBox();
+    if (activeBox) {
+      const res = await activeBox.exec(command, { cwd: "/workspace", timeoutMs: 20_000 });
       return { stdout: res.stdout, stderr: res.stderr, exitCode: res.exitCode };
     }
-    const res = await this.options.wsl.exec(command, {
-      cpuCores: vs.local.cpuCores,
-      memoryLimitGb: vs.local.memoryLimitGb,
-      sharedFolders: vs.local.sharedFolders,
-      timeoutMs: 20_000,
+    mkdirSync(this.botWorkspaceDir, { recursive: true });
+    return new Promise<BotLiveViewExecDiagResult>((resolveDiag) => {
+      const shell = process.platform === "win32" ? "powershell.exe" : "/bin/sh";
+      const args =
+        process.platform === "win32"
+          ? ["-NoLogo", "-NoProfile", "-Command", command]
+          : ["-lc", command];
+      const child = spawn(shell, args, { cwd: this.botWorkspaceDir, windowsHide: true });
+      let stdout = "";
+      let stderr = "";
+      const timer = setTimeout(() => {
+        try { child.kill(); } catch { /* ignore */ }
+      }, 20_000);
+      child.stdout.on("data", (d: Buffer) => { stdout += d.toString("utf8"); });
+      child.stderr.on("data", (d: Buffer) => { stderr += d.toString("utf8"); });
+      child.once("error", (err) => {
+        clearTimeout(timer);
+        resolveDiag({ stdout, stderr: err.message, exitCode: 1 });
+      });
+      child.once("close", (code) => {
+        clearTimeout(timer);
+        resolveDiag({ stdout, stderr, exitCode: code });
+      });
     });
-    return { stdout: res.stdout, stderr: res.stderr, exitCode: res.exitCode };
   }
 
   async close(): Promise<void> {

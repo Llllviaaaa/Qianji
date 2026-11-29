@@ -81,6 +81,12 @@ export function createBotHarnessHost(
     executeToolInVm: (call, env) => store.executeToolInVm(call, env),
     recordTurnProgress: (session, options) => store.recordTurnProgress(session, options),
     recordSettledTurn: (session, options) => store.recordSettledTurn(session, options),
+    onUserTurnEpoch: async (sessionId) => {
+      await store.computer.localExec.advanceDirectionEpoch(sessionId);
+    },
+    onTurnSettled: async () => {
+      await store.computer.applyPendingReloadIfIdle();
+    },
     listScheduledTasks: listBotTasks,
     notifyUpdated,
 
@@ -415,15 +421,19 @@ export function createBotHarnessHost(
     },
 
     async requestTakeover(input) {
-      const res = await store.computer.takeover({
+      const res = await store.computer.handoff({
         action: "request",
-        reason: input.reason,
+        instruction: input.reason,
         targetUrlOrApp: input.targetUrlOrApp,
-        ...(input.engine ? { engine: input.engine } : {}),
         ...(input.sessionId ? { sessionId: input.sessionId } : {}),
       });
-      notifyUpdated("computer-takeover", { status: res.takeover.status });
-      return `Requested human takeover (${res.takeover.status}) on ${res.takeover.engine ?? res.snapshot.activeEngine} for "${input.targetUrlOrApp}": ${input.reason}`;
+      notifyUpdated("computer-takeover", { status: res.handoff.status });
+      return `Requested human takeover (${res.handoff.status}) on "${res.snapshot.box.containerName}" for "${input.targetUrlOrApp}": ${input.reason}`;
     },
+    copyToBox: (localPath, boxPath, env) => store.computer.copyToBox(localPath, boxPath, env),
+    copyFromBox: (boxPath, localPath, env) => store.computer.copyFromBox(boxPath, localPath, env),
+    boxScreenshot: (signal) => store.computer.boxScreenshot(signal),
+    runComputerUse: (params) => store.computer.runComputerUse(params),
+    executeLocalMachineTool: (kind, args, env) => store.computer.executeLocalMachineTool(kind, args, env),
   };
 }

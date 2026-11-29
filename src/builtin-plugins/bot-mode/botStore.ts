@@ -350,10 +350,7 @@ export function useBotController(ctx?: Context) {
     async (action: BotServerActionKind) => {
       patchBotUi({
         serverBusy: true,
-        serverFeedback:
-          action === "provision-local"
-            ? "正在拉取 Alpine rootfs 并初始化独立 WSL2 虚拟机（首次约 10–30 秒）…"
-            : null,
+        serverFeedback: null,
       });
       try {
         const res = await rpcService?.call<BotServerActionResult>("bot.server.action", { action });

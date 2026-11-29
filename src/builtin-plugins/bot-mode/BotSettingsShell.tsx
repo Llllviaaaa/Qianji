@@ -107,9 +107,9 @@ export const BOT_SETTINGS_TABS: readonly BotSettingsTabMeta[] = [
   },
   {
     id: "server",
-    name: "虚拟服务器",
-    heading: "虚拟服务器",
-    subtitle: "分身在独立的 WSL2 容器或远端 SSH 服务器内执行工具与浏览器，隔离个人电脑",
+    name: "电脑",
+    heading: "千机的电脑与本机权限",
+    subtitle: "配置分身专属虚拟桌面（本地 Docker 或远程执行节点）以及对这台电脑的访问权限",
     group: "guard",
     wide: true,
     Icon: HardDrive,

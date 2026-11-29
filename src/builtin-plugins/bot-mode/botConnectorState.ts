@@ -52,46 +52,48 @@ export function resolveConnectorState(
   if (entry.id === "gmail") {
     const em = cfgs.email;
     const isImap = em.enabled && em.preset === "gmail" && (Boolean(em.emailAddress) || Boolean(em.hasPassword));
-    const mcpEnabled = Boolean(presetCfg?.enabled);
+    const customMcpCfg = mcpServers.find((s) => s.id === "preset-mcp-gmail");
+    const customMcpSt = mcpStatus.find((s) => s.id === "preset-mcp-gmail");
+    const mcpEnabled = Boolean(customMcpCfg?.enabled);
     const connected = Boolean(appPol?.connected) || mcpEnabled || isImap;
     const lastSyncAt = appPol?.lastSyncAt ?? (isImap ? em.lastSyncAt : undefined);
     const syncTime = formatSyncShort(lastSyncAt);
-    const statusLabel = presetSt?.connected
-      ? `已同步 · ${presetSt.toolCount} 工具`
+    const statusLabel = customMcpSt?.connected
+      ? `已同步 · ${customMcpSt.toolCount} 工具`
       : syncTime
         ? `已同步 ${syncTime}`
-        : presetCfg?.enabled && presetSt && !presetSt.connected
-          ? "MCP 重连中"
-          : connected
-            ? "已连接"
-            : "未连接";
+        : connected
+          ? "已同步"
+          : "未连接";
     return {
       connected,
       statusLabel,
-      accountLabel: appPol?.accountLabel || (isImap ? em.emailAddress : presetCfg ? `${presetCfg.name}` : undefined),
+      accountLabel: appPol?.accountLabel || (isImap ? em.emailAddress : customMcpCfg ? `${customMcpCfg.name}` : undefined),
       connectedAt: appPol?.connectedAt,
       lastSyncAt,
       authMethodUsed:
-        presetCfg?.transport === "stdio"
-          ? "Google Workspace CLI (gws MCP)"
-          : isImap && !appPol?.connected
-            ? "标准 IMAP / 授权码"
-            : "OAuth 2.1 (Gmail MCP)",
+        isImap && !appPol?.connected
+          ? "标准 IMAP / 授权码"
+          : mcpEnabled && !appPol?.connected
+            ? "Gmail MCP"
+            : "Google 官方 OAuth 2.0",
       policyTier: appPol?.policy ?? (isImap ? legacyPermToTier(em.permission) : "low-risk-auto"),
       appPolicy: appPol,
       readOnlyOnly: false,
-      lastError: presetSt?.error ?? appPol?.lastError ?? (isImap ? em.lastError : undefined),
-      mcpToolCount: presetSt?.toolCount,
+      lastError: customMcpSt?.error ?? appPol?.lastError ?? (isImap ? em.lastError : undefined),
+      mcpToolCount: customMcpSt?.toolCount,
     };
   }
 
   if (entry.id === "calendar") {
     const cal = cfgs.calendar;
     const isIcs = cal.enabled && (Boolean(cal.icsUrl.trim()) || Boolean(cal.localIcsPath.trim()));
-    const mcpEnabled = Boolean(presetCfg?.enabled);
+    const customMcpCfg = mcpServers.find((s) => s.id === "preset-mcp-calendar");
+    const customMcpSt = mcpStatus.find((s) => s.id === "preset-mcp-calendar");
+    const mcpEnabled = Boolean(customMcpCfg?.enabled);
     const connected = Boolean(appPol?.connected) || mcpEnabled || isIcs;
     const lastSyncAt = appPol?.lastSyncAt ?? (isIcs ? cal.lastSyncAt : undefined);
-    const statusLabel = presetSt?.connected
+    const statusLabel = connected && (Boolean(appPol?.connected) || customMcpSt?.connected)
       ? `已同步 · 今日 ${snapshot.awareness.todayEvents.length} 项`
       : isIcs
         ? `今日 ${snapshot.awareness.todayEvents.length} 项日程`
@@ -101,20 +103,34 @@ export function resolveConnectorState(
     return {
       connected,
       statusLabel,
-      accountLabel: appPol?.accountLabel || (isIcs ? "ICS 日历订阅" : presetCfg?.name),
+      accountLabel: appPol?.accountLabel || (isIcs ? "ICS 日历订阅" : customMcpCfg?.name),
       connectedAt: appPol?.connectedAt,
       lastSyncAt,
       authMethodUsed:
-        presetCfg?.transport === "stdio"
-          ? "Google Workspace CLI (gws MCP)"
-          : isIcs && !appPol?.connected && !mcpEnabled
-            ? "ICS 订阅同步"
-            : "OAuth 2.1 (Google Calendar MCP)",
+        isIcs && !appPol?.connected && !mcpEnabled
+          ? "ICS 订阅同步"
+          : "Google 官方 OAuth 2.0",
       policyTier: appPol?.policy ?? "read-only-auto",
       appPolicy: appPol,
       readOnlyOnly: true,
-      lastError: presetSt?.error ?? appPol?.lastError ?? cal.lastError,
-      mcpToolCount: presetSt?.toolCount,
+      lastError: customMcpSt?.error ?? appPol?.lastError ?? cal.lastError,
+      mcpToolCount: customMcpSt?.toolCount,
+    };
+  }
+
+  if (entry.id === "google_drive") {
+    const connected = Boolean(appPol?.connected);
+    return {
+      connected,
+      statusLabel: connected ? "已授权" : "未连接",
+      accountLabel: appPol?.accountLabel,
+      connectedAt: appPol?.connectedAt,
+      lastSyncAt: appPol?.lastSyncAt,
+      authMethodUsed: "Google 官方 OAuth 2.0",
+      policyTier: appPol?.policy ?? "read-only-auto",
+      appPolicy: appPol,
+      readOnlyOnly: true,
+      lastError: appPol?.lastError,
     };
   }
 

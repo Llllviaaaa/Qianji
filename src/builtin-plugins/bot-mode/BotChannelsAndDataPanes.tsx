@@ -222,13 +222,13 @@ export function BotChannelsSettingsPane({ ctx }: { readonly ctx?: Context }): Re
           >
             <ConnectorBrandIcon id="gmail" size={36} />
             <div className="qj-conn-row-copy">
-              <div className="qj-conn-row-name">外部电子邮箱 (Gmail MCP / Outlook / IMAP)</div>
+              <div className="qj-conn-row-name">外部电子邮箱 (Gmail / Outlook / IMAP)</div>
               <div className="qj-conn-row-sub">
                 {gmailConnected
-                  ? `已连接 Gmail MCP：${gmailPol?.accountLabel || "自动同步已开启"}`
+                  ? `已连接 Gmail：${gmailPol?.accountLabel || "自动同步已开启"}`
                   : mailCfg.enabled && mailCfg.emailAddress
                     ? `已接入邮箱：${mailCfg.emailAddress}`
-                    : "通过标准 Gmail MCP 或 ImapFlow 接入邮箱，开启来信同步与草拟回复"}
+                    : "一键登录授权 Gmail，或通过 ImapFlow 接入企业邮箱开启来信同步与草拟回复"}
               </div>
             </div>
             <div className="qj-conn-row-right">

@@ -4,7 +4,7 @@
  */
 import { useEffect, useState, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
-import { ArrowLeft, ArrowUpRight, RefreshCw } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, KeyRound, RefreshCw } from "lucide-react";
 import { useAppStore, useFrontendService } from "@qianji/client";
 import { SlotHost } from "@qianji/client-slots";
 import type {
@@ -66,11 +66,15 @@ export function BotConnectorDetailView({
     onPluginMutated,
   });
 
+  const isGoogleNative = entry?.authMode === "google-oauth";
   useEffect(() => {
-    if (!rpcService || !mcpServerId) return undefined;
+    if (!rpcService || (!mcpServerId && !isGoogleNative) || !entry) return undefined;
     let cancelled = false;
     rpcService
-      .call<{ tools?: BotMcpDiscoveredTool[] }>("bot.connector.mcpTools", { serverId: mcpServerId })
+      .call<{ tools?: BotMcpDiscoveredTool[] }>("bot.connector.mcpTools", {
+        ...(mcpServerId ? { serverId: mcpServerId } : {}),
+        connectorId: entry.id,
+      })
       .then((res) => {
         if (!cancelled && Array.isArray(res?.tools)) setDiscoveredTools(res.tools);
       })
@@ -78,7 +82,7 @@ export function BotConnectorDetailView({
     return () => {
       cancelled = true;
     };
-  }, [mcpServerId, mcpStatus, rpcService]);
+  }, [entry, isGoogleNative, mcpServerId, mcpStatus, rpcService]);
 
   if (!entry || !state) {
     return (
@@ -176,6 +180,20 @@ export function BotConnectorDetailView({
             <div><span>授权方式</span><span>{entry.authLabel}</span></div>
             <div><span>开发者</span><span>{entry.publisher}</span></div>
             <div><span>类别</span><span>{entry.categoryLabel}</span></div>
+            {isGoogleNative && (
+              <div>
+                <span>Google 应用凭据</span>
+                <button
+                  type="button"
+                  data-testid="edit-google-oauth-creds-btn"
+                  className="qj-conn-inline-link"
+                  onClick={() => actions.setGoogleModalOpen(true)}
+                >
+                  <KeyRound size={12} />
+                  <span>配置或修改 Client ID / Secret</span>
+                </button>
+              </div>
+            )}
           </div>
         </>
       ) : (
@@ -208,6 +226,17 @@ export function BotConnectorDetailView({
                 <button type="button" className="qj-soft-btn qj-conn-pill-btn" onClick={() => void actions.connectOneClick(true)}>
                   重新授权
                 </button>
+                {isGoogleNative && (
+                  <button
+                    type="button"
+                    data-testid="edit-google-oauth-creds-btn"
+                    className="qj-soft-btn qj-conn-pill-btn"
+                    onClick={() => actions.setGoogleModalOpen(true)}
+                  >
+                    <KeyRound size={12} />
+                    <span>修改凭据</span>
+                  </button>
+                )}
                 {entry.pluginItem && (
                   <button
                     type="button"
@@ -273,13 +302,11 @@ export function BotConnectorDetailView({
 
       <BotConnectorModal kind={actions.modalKind} defaultEmailPreset={entry.id === "outlook" ? "outlook" : "qq"} ctx={ctx} onClose={() => actions.setModalKind(null)} />
 
-      {(entry.id === "gmail" || entry.id === "calendar" || entry.id === "google_drive") && entry.mcpPreset && (
+      {(entry.id === "gmail" || entry.id === "calendar" || entry.id === "google_drive") && (
         <BotGoogleMcpModal
           open={actions.googleModalOpen}
           connectorId={entry.id}
           connectorName={entry.name}
-          defaultMcpUrl={entry.mcpPreset.url}
-          trustedReadOnly={entry.mcpPreset.trustedReadOnly}
           ctx={ctx}
           onClose={() => actions.setGoogleModalOpen(false)}
         />

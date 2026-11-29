@@ -17,6 +17,7 @@ import type { BotConnectorPolicyTier } from "@qianji/protocol";
 import { BotChannelsSettingsPane, BotDataControlSettingsPane } from "./BotChannelsAndDataPanes";
 import { getMergedConnectorCatalog, resolveConnectorState } from "./botConnectorCatalog";
 import { ConnectorBrandIcon } from "./BotConnectorLogos";
+import { BotGoogleOAuthConfigCard } from "./BotGoogleOAuthConfigCard";
 import {
   openBotConnector,
   openBotLiveView,
@@ -145,10 +146,10 @@ export function BotSettingsSecondaryPane({
       readonly onJump: () => void;
     }> = [
       {
-        label: "远端虚拟服务器 SSH 凭据",
-        status: snapshot.virtualServer.remote.hasStoredSecret ? "已加密存入保险箱" : "走系统 ssh-agent / 未存密码",
+        label: "远程执行节点访问密钥",
+        status: snapshot.virtualServer.remote.hasStoredSecret ? "Bearer 密钥已加密存入保险箱" : "尚未配置远程执行节点密钥",
         active: Boolean(snapshot.virtualServer.remote.hasStoredSecret),
-        actionLabel: "虚拟服务器",
+        actionLabel: "电脑设置",
         onJump: () => patchBotUi({ settingsTab: "server" }),
       },
       {
@@ -204,6 +205,13 @@ export function BotSettingsSecondaryPane({
               </button>
             </div>
           </div>
+        </section>
+
+        <section className="qj-bset-group">
+          <div className="qj-bset-group-head">
+            <span className="qj-bset-group-title">Google 生态共享应用凭据</span>
+          </div>
+          <BotGoogleOAuthConfigCard ctx={ctx} />
         </section>
 
         <section className="qj-bset-group">

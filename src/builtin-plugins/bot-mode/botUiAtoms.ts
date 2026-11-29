@@ -330,25 +330,16 @@ export function openHostSettingsFromBot(
 export function formatVirtualServerStatus(
   vs: BotSnapshotResult["virtualServer"],
 ): { readonly label: string; readonly dotColor: string } {
-  const isLocalWslUninit =
-    vs.mode === "local" && vs.local.engine === "wsl2" && vs.local.engineState === "not-installed";
-  const label =
-    vs.mode === "local"
-      ? isLocalWslUninit
-        ? "待唤醒 · WSL2 容器"
-        : vs.lifecycle === "sleeping" || vs.local.engineState === "stopped"
-          ? "休眠中 · WSL2 容器"
-          : "已连接"
-      : vs.lifecycle === "running"
-        ? "已连接 · 远端虚拟服务器"
-        : "未连接 · 远端虚拟服务器";
-  const dotColor =
-    vs.lifecycle === "running"
-      ? "var(--qj-status-success)"
-      : isLocalWslUninit
-        ? "var(--qj-text-muted)"
-        : vs.lifecycle === "sleeping"
-          ? "var(--qj-status-warning)"
-          : "var(--qj-status-danger)";
-  return { label, dotColor };
+  if (vs.mode === "remote") {
+    const online = vs.lifecycle === "running" || vs.remote.initialized;
+    return {
+      label: online ? "远程执行节点 · 已连接" : "远程执行节点 · 未连接",
+      dotColor: online ? "var(--qj-status-success)" : "var(--qj-text-muted)",
+    };
+  }
+  const sleeping = vs.lifecycle === "sleeping" || vs.local.engineState === "stopped";
+  return {
+    label: sleeping ? "本地电脑 · 待命" : "本地电脑 · 已连接",
+    dotColor: sleeping ? "var(--qj-status-warning)" : "var(--qj-status-success)",
+  };
 }

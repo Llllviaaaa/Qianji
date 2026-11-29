@@ -87,7 +87,7 @@ export function BotCompanionPanel({ ctx }: { readonly ctx?: Context }): ReactEle
   const pendingCount = snapshot.pendingApprovals.length;
   const serverStatus = formatVirtualServerStatus(snapshot.virtualServer);
   const isPanelVisible = ui.rightPanelOpen && ui.activeView === "chat";
-  const takeoverAlert = studioSnap.takeover.status !== "idle";
+  const takeoverAlert = studioSnap.handoff.status !== "idle";
 
   const customTasks = ui.scheduledTasks.filter((t) => t.id !== "heartbeat" && !t.isHeartbeat);
   const totalScheduledCount = 1 + customTasks.length;
@@ -99,7 +99,7 @@ export function BotCompanionPanel({ ctx }: { readonly ctx?: Context }): ReactEle
   const statusLabel = isIdlePhase
     ? serverStatus.label
     : (taskPresence.activeToolLabel ?? taskPresence.badgeLabelZh);
-  const statusTitle = isIdlePhase ? "点击配置虚拟服务器环境" : "点击查看当前任务详情";
+  const statusTitle = isIdlePhase ? "点击配置千机的电脑环境" : "点击查看当前任务详情";
 
   const isActiveRunPhase =
     taskPresence.phase === "thinking-stream" ||

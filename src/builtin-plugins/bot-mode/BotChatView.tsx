@@ -294,7 +294,7 @@ export function BotChatColumn(props: {
           compactSplit={compactSplit}
           rightPanelOpen={ui.rightPanelOpen}
           computerOpen={studioUi.studioOpen}
-          computerTakeoverAlert={studioSnap.takeover.status !== "idle"}
+          computerTakeoverAlert={studioSnap.handoff.status !== "idle"}
           voiceCallActive={ui.voiceCallActive}
           pendingApprovalsCount={pendingApprovalsCount}
           modelLabel={resolvedBotModel.label}
