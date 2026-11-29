@@ -333,7 +333,8 @@ describe("Bot Mode Frontend Microkernel & 1:1 Muse Integration", () => {
     const localServerHtml = harness.renderHtml();
     expect(localServerHtml).toContain('data-testid="bot-settings-modal"');
     expect(localServerHtml).toContain("一键重置环境");
-    expect(localServerHtml).toContain("虚拟磁盘与容器存储位置（释放 C 盘空间）");
+    expect(localServerHtml).toContain("本地工作区与缓存存储位置（释放 C 盘空间）");
+    expect(localServerHtml).not.toContain("WSL2");
     expect(localServerHtml).toContain("声音和虚拟形象");
 
     botDataStore.set((prev) => ({
@@ -341,8 +342,9 @@ describe("Bot Mode Frontend Microkernel & 1:1 Muse Integration", () => {
       virtualServer: { ...prev.virtualServer, mode: "remote" },
     }));
     const remoteServerHtml = harness.renderHtml();
-    expect(remoteServerHtml).toContain("远端虚拟服务器地址");
-    expect(remoteServerHtml).toContain("一键初始化环境");
+    expect(remoteServerHtml).toContain("执行节点地址");
+    expect(remoteServerHtml).toContain("测试连接");
+    expect(remoteServerHtml).toContain("保存并启用节点");
 
     openBotModal("settings", "connectors");
     const connectorsHtml = harness.renderHtml();

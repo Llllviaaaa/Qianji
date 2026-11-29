@@ -198,7 +198,7 @@ export interface BotSharedFolderRule {
   access: "read-only" | "isolated-copy";
 }
 
-export type BotLocalEngineKind = "wsl2" | "host-fallback";
+export type BotLocalEngineKind = "docker-box" | "wsl2" | "host-fallback";
 
 export type BotLocalEngineState = "not-installed" | "stopped" | "provisioning" | "running" | "unavailable";
 

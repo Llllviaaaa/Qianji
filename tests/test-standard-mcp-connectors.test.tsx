@@ -32,6 +32,7 @@ import { SystemPrompt } from "@qianji/system-prompt";
 import { Tools } from "@qianji/tools";
 import { Ui } from "@qianji/ui";
 import * as botPlugin from "../packages/host/src/bot/index";
+import { googleOAuthVaultServerId, runGoogleOAuthFlow } from "../packages/host/src/bot/connectors/google-oauth";
 import { runMcpOAuthFlow } from "../packages/host/src/bot/connectors/mcp-oauth";
 import { createHost } from "../packages/host/src/host";
 import { McpOAuthTokenStore, mcpOAuthSecretKey } from "../packages/host/src/mcp-oauth-store";
@@ -113,10 +114,12 @@ describe("Industry-Standard MCP Connectors, OAuth 2.1 Refresh & Gmail Inbox Sync
     expect(browserBuiltins).toEqual([]);
 
     const byId = new Map(CONNECTOR_CATALOG.map((c) => [c.id, c]));
-    expect(byId.get("gmail")?.authMode).toBe("google-mcp");
-    expect(byId.get("gmail")?.mcpPreset?.serverId).toBe("preset-mcp-gmail");
-    expect(byId.get("calendar")?.authMode).toBe("google-mcp");
-    expect(byId.get("google_drive")?.authMode).toBe("google-mcp");
+    expect(byId.get("gmail")?.authMode).toBe("google-oauth");
+    expect(byId.get("gmail")?.mcpPreset).toBeUndefined();
+    expect(byId.get("calendar")?.authMode).toBe("google-oauth");
+    expect(byId.get("calendar")?.mcpPreset).toBeUndefined();
+    expect(byId.get("google_drive")?.authMode).toBe("google-oauth");
+    expect(byId.get("google_drive")?.mcpPreset).toBeUndefined();
     expect(byId.get("github")?.authMode).toBe("github-mcp");
     expect(byId.get("github")?.mcpPreset?.url).toBe("https://api.githubcopilot.com/mcp/");
     expect(byId.get("figma")?.authMode).toBe("mcp-oauth");
@@ -523,25 +526,348 @@ describe("Industry-Standard MCP Connectors, OAuth 2.1 Refresh & Gmail Inbox Sync
         createElement(QueryClientProvider, { client: queryClient }, createElement(SlotRoot, { registry, ctx: uiRoot })),
       );
 
-    // Right-side `邮箱` tab shows Gmail MCP synced account, refresh button, and both synced emails!
+    // Right-side `邮箱` tab shows synced account, refresh button, and both synced emails!
     patchBotUi({ activeView: "chat", rightPanelOpen: true, rightTab: "inbox", modal: null });
     const inboxHtml = renderUi();
     expect(inboxHtml).toContain("user@gmail.com");
-    expect(inboxHtml).toContain("Gmail MCP 自动同步");
+    expect(inboxHtml).toContain("Google OAuth 自动同步");
     expect(inboxHtml).toContain('data-testid="inbox-refresh-mail-btn"');
     expect(inboxHtml).toContain("您的 11 月账单已生成");
     expect(inboxHtml).toContain("Q4 里程碑确认邮件");
     expect(inboxHtml).not.toContain("还没有邮箱");
 
-    // Settings -> Channels shows Gmail MCP as connected (`已连接`) instead of `去配置`
+    // Settings -> Channels shows Gmail as connected (`已连接`) instead of `去配置`
     openBotModal("settings", "channels");
     const channelsHtml = renderUi();
-    expect(channelsHtml).toContain("已连接 Gmail MCP：user@gmail.com");
+    expect(channelsHtml).toContain("已连接 Gmail：user@gmail.com");
 
-    // Connector Detail View shows `已同步 · 2 工具` and `立即同步` button
+    // Connector Detail View shows `已同步 · 2 工具`, `立即同步`, and `修改凭据` entry
     openBotConnector("gmail");
     const gmailDetailHtml = renderUi();
     expect(gmailDetailHtml).toContain("已同步 · 2 工具");
     expect(gmailDetailHtml).toContain('data-testid="sync-connector-now-btn"');
+    expect(gmailDetailHtml).toContain('data-testid="edit-google-oauth-creds-btn"');
+
+    // Settings -> Vault renders the shared Google Workspace OAuth Credential Center card
+    openBotModal("settings", "vault");
+    const vaultHtml = renderUi();
+    expect(vaultHtml).toContain('data-testid="google-oauth-config-card"');
+    expect(vaultHtml).toContain("Google Workspace 应用凭据");
+  });
+
+  it("connects Gmail, Calendar & Drive via 1-click Google OAuth 2.0 + official Google REST APIs, refreshes on 401, and sends approved replies", async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), "qj-google-oauth-api-"));
+    cleanups.push(() => rmSync(dataDir, { recursive: true, force: true }));
+
+    let activeToken = "example_google_access_v1";
+    let activeRefresh = "example_google_refresh_v1";
+    let tokenRotations = 0;
+    const sentRawPayloads: string[] = [];
+
+    const now = new Date();
+    const evStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 10, 0, 0).toISOString();
+    const evEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 11, 0, 0).toISOString();
+
+    let origin = "";
+    const googleMock = createServer((req, res) => {
+      const u = new URL(req.url ?? "/", origin || "http://127.0.0.1");
+
+      if (u.pathname === "/oauth2/token" && req.method === "POST") {
+        let body = "";
+        req.on("data", (c) => { body += String(c); });
+        req.on("end", () => {
+          const form = new URLSearchParams(body);
+          if (form.get("grant_type") === "authorization_code") {
+            res.writeHead(200, { "content-type": "application/json" });
+            res.end(
+              JSON.stringify({
+                access_token: activeToken,
+                refresh_token: activeRefresh,
+                token_type: "Bearer",
+                expires_in: 3600,
+              }),
+            );
+            return;
+          }
+          if (form.get("grant_type") === "refresh_token") {
+            tokenRotations += 1;
+            activeToken = `example_google_access_v${tokenRotations + 1}`;
+            activeRefresh = `example_google_refresh_v${tokenRotations + 1}`;
+            res.writeHead(200, { "content-type": "application/json" });
+            res.end(
+              JSON.stringify({
+                access_token: activeToken,
+                refresh_token: activeRefresh,
+                token_type: "Bearer",
+                expires_in: 3600,
+              }),
+            );
+            return;
+          }
+          res.writeHead(400).end();
+        });
+        return;
+      }
+
+      if (req.headers.authorization !== `Bearer ${activeToken}`) {
+        res.writeHead(401, { "content-type": "application/json" });
+        res.end(JSON.stringify({ error: "unauthenticated" }));
+        return;
+      }
+
+      if (u.pathname === "/userinfo") {
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify({ email: "alice@gmail.com" }));
+        return;
+      }
+
+      if (u.pathname === "/gmail/v1/users/me/messages" && req.method === "GET") {
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify({ messages: [{ id: "gm-1" }] }));
+        return;
+      }
+
+      if (u.pathname === "/gmail/v1/users/me/messages/gm-1" && req.method === "GET") {
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(
+          JSON.stringify({
+            id: "gm-1",
+            internalDate: String(Date.now()),
+            payload: {
+              headers: [
+                { name: "From", value: "Product Team <pm@acme.io>" },
+                { name: "Subject", value: "发布评审邀请" },
+              ],
+              mimeType: "text/plain",
+              body: { data: encodeBase64Url("明天上午 10 点进行 v0.5 发布评审。") },
+            },
+          }),
+        );
+        return;
+      }
+
+      if (u.pathname === "/gmail/v1/users/me/messages/send" && req.method === "POST") {
+        let rawBody = "";
+        req.on("data", (c) => { rawBody += String(c); });
+        req.on("end", () => {
+          const parsed = JSON.parse(rawBody) as { raw?: string };
+          if (parsed.raw) sentRawPayloads.push(parsed.raw);
+          res.writeHead(200, { "content-type": "application/json" });
+          res.end(JSON.stringify({ id: "sent-99" }));
+        });
+        return;
+      }
+
+      if (u.pathname === "/calendar/v3/calendars/primary/events" && req.method === "GET") {
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(
+          JSON.stringify({
+            items: [{ id: "cal-1", summary: "v0.5 发布评审", start: { dateTime: evStart }, end: { dateTime: evEnd } }],
+          }),
+        );
+        return;
+      }
+
+      if (u.pathname === "/drive/v3/files" && req.method === "GET") {
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(
+          JSON.stringify({
+            files: [{ id: "doc-1", name: "千机产品路线图", mimeType: "application/vnd.google-apps.document" }],
+          }),
+        );
+        return;
+      }
+
+      res.writeHead(404).end();
+    });
+
+    await new Promise<void>((r) => googleMock.listen(0, "127.0.0.1", r));
+    origin = `http://127.0.0.1:${(googleMock.address() as { port: number }).port}`;
+    cleanups.push(() => new Promise<void>((r) => googleMock.close(() => r())));
+
+    const prevGmailBase = process.env.QIANJI_GMAIL_API_BASE;
+    const prevCalBase = process.env.QIANJI_CALENDAR_API_BASE;
+    const prevDriveBase = process.env.QIANJI_DRIVE_API_BASE;
+    process.env.QIANJI_GMAIL_API_BASE = `${origin}/gmail/v1`;
+    process.env.QIANJI_CALENDAR_API_BASE = `${origin}/calendar/v3`;
+    process.env.QIANJI_DRIVE_API_BASE = `${origin}/drive/v3`;
+    cleanups.push(() => {
+      if (prevGmailBase === undefined) delete process.env.QIANJI_GMAIL_API_BASE;
+      else process.env.QIANJI_GMAIL_API_BASE = prevGmailBase;
+      if (prevCalBase === undefined) delete process.env.QIANJI_CALENDAR_API_BASE;
+      else process.env.QIANJI_CALENDAR_API_BASE = prevCalBase;
+      if (prevDriveBase === undefined) delete process.env.QIANJI_DRIVE_API_BASE;
+      else process.env.QIANJI_DRIVE_API_BASE = prevDriveBase;
+    });
+
+    const oauthOut = await runGoogleOAuthFlow(
+      "gmail",
+      { clientId: "qianji-test.apps.googleusercontent.com" },
+      {
+        endpoints: {
+          authorizationEndpoint: `${origin}/oauth2/auth`,
+          tokenEndpoint: `${origin}/oauth2/token`,
+          userInfoEndpoint: `${origin}/userinfo`,
+        },
+        openBrowser: async (authUrlStr) => {
+          const parsed = new URL(authUrlStr);
+          expect(parsed.searchParams.get("client_id")).toBe("qianji-test.apps.googleusercontent.com");
+          expect(parsed.searchParams.get("code_challenge_method")).toBe("S256");
+          expect(parsed.searchParams.get("access_type")).toBe("offline");
+          const redirectUri = parsed.searchParams.get("redirect_uri") ?? "";
+          const state = parsed.searchParams.get("state") ?? "";
+          await fetch(`${redirectUri}?code=google-code-1&state=${encodeURIComponent(state)}`);
+        },
+      },
+    );
+    expect(oauthOut.accountEmail).toBe("alice@gmail.com");
+
+    const host = createHost({
+      version: "0.4.0-test",
+      dataDir,
+      plugins: [
+        [MemoryCredentials],
+        [LlmService],
+        [Sessions],
+        [Ui],
+        [Tools],
+        [SystemPrompt],
+        [LocalRpc],
+        [AgentLoop],
+        [Mcp, { confirmTools: false }],
+        [botPlugin, { dataDir, distroName: "qianji-bot-unit-noop" }],
+      ],
+    });
+    await host.start();
+    cleanups.push(() => host.stop());
+
+    const store = new McpOAuthTokenStore(() => host.ctx.credentials);
+    await store.save(googleOAuthVaultServerId("gmail"), oauthOut.token);
+    await store.save(googleOAuthVaultServerId("calendar"), oauthOut.token);
+    await store.save(googleOAuthVaultServerId("google_drive"), oauthOut.token);
+
+    const rpc = host.ctx.rpc as unknown as LocalRpc;
+
+    // Verify shared Google OAuth Client ID / Secret config CRUD RPC (save once, update ID preserving secret, clear)
+    const savedCfg = await rpc.invoke<{
+      ok: boolean;
+      configured: boolean;
+      source: string;
+      clientId: string;
+      hasClientSecret: boolean;
+      hasKeychainOverride: boolean;
+    }>("bot.connector.googleOAuthConfigSave", {
+      clientId: "11111-qianji.apps.googleusercontent.com",
+      clientSecret: "example_google_client_secret_v1",
+    });
+    expect(savedCfg.ok).toBe(true);
+    expect(savedCfg.configured).toBe(true);
+    expect(savedCfg.source).toBe("keychain");
+    expect(savedCfg.clientId).toBe("11111-qianji.apps.googleusercontent.com");
+    expect(savedCfg.hasClientSecret).toBe(true);
+    expect(savedCfg.hasKeychainOverride).toBe(true);
+    expect(JSON.stringify(savedCfg)).not.toContain("example_google_client_secret_v1");
+
+    const updatedCfg = await rpc.invoke<{ clientId: string; hasClientSecret: boolean }>(
+      "bot.connector.googleOAuthConfigSave",
+      { clientId: "22222-qianji.apps.googleusercontent.com" },
+    );
+    expect(updatedCfg.clientId).toBe("22222-qianji.apps.googleusercontent.com");
+    expect(updatedCfg.hasClientSecret).toBe(true);
+
+    const statusCfg = await rpc.invoke<{ configured: boolean; clientId: string; hasClientSecret: boolean }>(
+      "bot.connector.googleOAuthStatus",
+      {},
+    );
+    expect(statusCfg.configured).toBe(true);
+    expect(statusCfg.clientId).toBe("22222-qianji.apps.googleusercontent.com");
+    expect(statusCfg.hasClientSecret).toBe(true);
+
+    const clearedCfg = await rpc.invoke<{ ok: boolean; hasKeychainOverride: boolean }>(
+      "bot.connector.googleOAuthConfigClear",
+      {},
+    );
+    expect(clearedCfg.ok).toBe(true);
+    expect(clearedCfg.hasKeychainOverride).toBe(false);
+
+    // Reconnect via `bot.connector.googleOAuthConnect` with stored Keychain token (zero prompts!)
+    const connectRes = await rpc.invoke<{ status: string; accountLabel: string; snapshot: BotSnapshotResult }>(
+      "bot.connector.googleOAuthConnect",
+      { connectorId: "gmail" },
+    );
+    expect(connectRes.status).toBe("connected");
+    expect(connectRes.snapshot.inboxItems[0]?.subject).toBe("发布评审邀请");
+
+    await rpc.invoke("bot.connector.googleOAuthConnect", { connectorId: "calendar" });
+    const calRes = await rpc.invoke<{ ok: boolean; snapshot: BotSnapshotResult }>("bot.connector.test", {
+      kind: "calendar",
+    });
+    expect(calRes.ok).toBe(true);
+    expect(calRes.snapshot.awareness.todayEvents[0]?.title).toBe("v0.5 发布评审");
+
+    await rpc.invoke("bot.connector.googleOAuthConnect", { connectorId: "google_drive" });
+    const gmailTools = await rpc.invoke<{ tools: Array<{ name: string }> }>("bot.connector.mcpTools", {
+      connectorId: "gmail",
+    });
+    expect(gmailTools.tools.map((t) => t.name)).toContain("gmail_search_messages");
+
+    // Expire token -> verify 401 refresh rotation on native Google Drive tool call
+    activeToken = "example_expired_google_token";
+    const sess = await host.ctx.sessions.create({ cwd: dataDir });
+    const driveOut = await host.ctx.tools.execute(
+      { id: "c1", name: "google_drive_search_files", args: { query: "路线图" } },
+      { sessionId: sess.id, cwd: dataDir, signal: new AbortController().signal },
+    );
+    expect(driveOut.isError).not.toBe(true);
+    expect(JSON.stringify(driveOut.content)).toContain("千机产品路线图");
+    expect(tokenRotations).toBe(1);
+
+    // Stage and approve outbound email via Bot session -> verify it sends via official Gmail REST API!
+    host.ctx.llm.registerAdapter(
+      { id: "mock", name: "Mock", api: "mock", baseUrl: "http://mock" },
+      {
+        async *stream(request) {
+          const hasToolResult = request.messages.some((m) => m.role === "tool-result");
+          if (!hasToolResult && !request.sessionId?.endsWith(":reflect")) {
+            yield { type: "tool-call-start", index: 0, id: "tc-mail-1", name: "bot_stage_outbound_approval" };
+            yield {
+              type: "tool-call-delta",
+              index: 0,
+              argumentsDelta: JSON.stringify({
+                kind: "send-email",
+                title: "回复发布评审邀请",
+                summary: "确认准时参加明天 10 点的发布评审",
+                recipient: "pm@acme.io",
+                subject: "Re: 发布评审邀请",
+                draftBody: "收到，明天上午 10 点准时参加！",
+              }),
+            };
+            yield { type: "usage", usage: { inputTokens: 8, outputTokens: 8 } };
+            yield { type: "finish", reason: "tool-use" };
+            return;
+          }
+          yield { type: "text-delta", index: 0, text: "{}" };
+          yield { type: "usage", usage: { inputTokens: 5, outputTokens: 5 } };
+          yield { type: "finish", reason: "stop" };
+        },
+      },
+    );
+    const snapBefore = await rpc.invoke<BotSnapshotResult>("bot.getSnapshot", {});
+    const botSess = await host.ctx.sessions.get(snapBefore.mainSessionId);
+    botSess?.setModel({ provider: "mock", model: "companion-v1" });
+    if (botSess) {
+      host.ctx.botHarness?.prompt(botSess, [{ type: "text", text: "帮我起草邮件回复评审邀请" }]);
+      await host.ctx.botHarness?.idle(botSess.id);
+    }
+    const snapStaged = await rpc.invoke<BotSnapshotResult>("bot.getSnapshot", {});
+    const emailApr = snapStaged.pendingApprovals.find((a) => a.kind === "send-email");
+    expect(emailApr?.recipient).toBe("pm@acme.io");
+    if (emailApr) {
+      await rpc.invoke("bot.approvals.resolve", {
+        id: emailApr.id,
+        decision: "approved",
+      });
+    }
+    expect(sentRawPayloads).toHaveLength(1);
   });
 });

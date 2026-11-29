@@ -37,7 +37,6 @@ import {
 } from "./store-discovery.ts";
 import { regroupAndSanitizeActivities } from "./store-activity-helpers.ts";
 import { reconcileBotDiscoveryState } from "./store-ideas.ts";
-import type { SshRemoteRuntime } from "./ssh-runtime.ts";
 
 export { appendActivityRecord, createSpaceRecord };
 import {
@@ -47,7 +46,7 @@ import {
   scanBotWorkspaceArtifacts,
   type BotStoreConfig,
 } from "./workspace-scanner.ts";
-import type { WslContainerRuntime } from "./wsl-runtime.ts";
+import type { VirtualComputerManager } from "./computer/manager.ts";
 
 export async function ensureMainBotSession(
   sessions: Sessions,
@@ -294,12 +293,10 @@ export async function resolveBotApprovalRecord(params: {
   decision: "approved" | "denied";
   rawCmd: string | undefined;
   botWorkspaceDir: string;
-  wsl: WslContainerRuntime;
-  ssh: SshRemoteRuntime;
-  getRemotePassword: () => Promise<string | undefined>;
+  computer?: VirtualComputerManager;
   executeOutbound?: (approval: PendingBotApproval) => Promise<string>;
 }): Promise<ResolvedBotApproval> {
-  const { st, id, decision, rawCmd, botWorkspaceDir, wsl, ssh, getRemotePassword, executeOutbound } = params;
+  const { st, id, decision, rawCmd, botWorkspaceDir, computer, executeOutbound } = params;
   const idx = st.pendingApprovals.findIndex((item) => item.id === id);
   const found = idx >= 0 ? st.pendingApprovals[idx] : undefined;
   const title = found?.title ?? "外部操作请求";
@@ -320,19 +317,13 @@ export async function resolveBotApprovalRecord(params: {
   }
   if (idx >= 0) st.pendingApprovals.splice(idx, 1);
   if (decision === "approved" && rawCmd) {
-    if (st.virtualServer.mode === "remote") {
-      const res = await ssh.exec(st.virtualServer.remote, rawCmd, { password: await getRemotePassword() });
-      summary = res.exitCode === 0 ? "刚刚 · 已批准并在远端服务器执行完成" : "刚刚 · 已批准执行";
-    } else if (wsl.isSupported()) {
-      const res = await wsl.exec(rawCmd, {
-        cpuCores: st.virtualServer.local.cpuCores,
-        memoryLimitGb: st.virtualServer.local.memoryLimitGb,
-        sharedFolders: st.virtualServer.local.sharedFolders,
-      });
-      summary = res.exitCode === 0 ? "刚刚 · 已批准并在 WSL2 容器执行完成" : "刚刚 · 已批准执行";
+    const activeBox = found?.commandSignature.startsWith("local_exec://") ? null : computer?.getActiveBox();
+    if (activeBox) {
+      const res = await activeBox.exec(rawCmd, { cwd: "/workspace" });
+      summary = res.exitCode === 0 ? "刚刚 · 已批准并在虚拟电脑执行完成" : "刚刚 · 已批准执行";
     } else {
       const execRes = await executeApprovedShellCommand(rawCmd, botWorkspaceDir);
-      summary = execRes.code === 0 ? "刚刚 · 已批准并在受控环境执行完成" : "刚刚 · 已批准执行";
+      summary = execRes.code === 0 ? "刚刚 · 已批准并在本机工作区执行完成" : "刚刚 · 已批准执行";
     }
   }
   const resolved: ResolvedBotApproval = {
@@ -350,6 +341,33 @@ export async function resolveBotApprovalRecord(params: {
     description: summary,
   });
   return resolved;
+}
+
+export function retireBotApprovalsRecord(
+  st: PersistedBotState,
+  ids: readonly string[],
+  reason: string,
+  pendingCommands: Map<string, string>,
+): boolean {
+  if (ids.length === 0) return false;
+  const idSet = new Set(ids);
+  const retired = st.pendingApprovals.filter((item) => idSet.has(item.id));
+  if (retired.length === 0) return false;
+  st.pendingApprovals = st.pendingApprovals.filter((item) => !idSet.has(item.id));
+  const now = Date.now();
+  for (const item of retired) {
+    pendingCommands.delete(item.id);
+    st.recentApprovals.unshift({
+      id: item.id,
+      title: item.title,
+      summary: reason,
+      decision: "denied",
+      timeLabel: "已失效",
+      resolvedAt: now,
+    });
+  }
+  st.recentApprovals = st.recentApprovals.slice(0, 50);
+  return true;
 }
 
 const ZERO_USAGE = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 };

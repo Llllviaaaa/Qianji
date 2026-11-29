@@ -8,6 +8,7 @@
 import type {
   BotActivityGroup,
   BotAvatarPresetId,
+  BotBoxHandoffState,
   BotConnectorItem,
   BotConnectorsConfig,
   BotDocumentItem,
@@ -25,10 +26,11 @@ import type {
   BotSpaceSummary,
   BotTaskHandoffPayload,
   BotVirtualServerStatus,
+  LocalToolPermission,
   PendingBotApproval,
   ResolvedBotApproval,
 } from "@qianji/protocol";
-import { buildDefaultComputerStudioState, type PersistedComputerStudioState } from "./computer/timeline-and-takeover.ts";
+import { buildDefaultExecutionNodeRecord, type PersistedExecutionNodeRecord } from "./computer/manager.ts";
 
 export const MAX_SOUL_BYTES = 128 * 1024;
 
@@ -75,7 +77,9 @@ export interface PersistedBotState {
   connectorConfigs?: BotConnectorsConfig;
   awareness?: BotLiveAwarenessSummary;
   virtualServer: BotVirtualServerStatus;
-  computerStudio?: PersistedComputerStudioState;
+  executionNode?: PersistedExecutionNodeRecord;
+  localToolPermission?: LocalToolPermission;
+  boxHandoff?: BotBoxHandoffState;
   embeddedTasks: BotTaskHandoffPayload[];
 }
 
@@ -405,8 +409,8 @@ export function buildDefaultBotState(options: {
     awareness: buildDefaultAwareness(),
     virtualServer: {
       mode: "local",
-      lifecycle: process.platform === "win32" ? "offline" : "running",
-      uptimeLabel: process.platform === "win32" ? "WSL2 容器待初始化" : "运行中",
+      lifecycle: "running",
+      uptimeLabel: "运行中",
       local: {
         cpuCores: 2,
         cpuUsagePercent: 0,
@@ -417,25 +421,27 @@ export function buildDefaultBotState(options: {
         autoSleepIdle: true,
         sharedFolders: [],
         lastSnapshotAt: now,
-        engine: process.platform === "win32" ? "wsl2" : "host-fallback",
-        engineState: process.platform === "win32" ? "not-installed" : "unavailable",
-        distroName: "qianji-bot-vm",
+        engine: "host-fallback",
+        engineState: "running",
+        isolationSummary: "本地 Docker 桌面 / 受控本机工作区",
       },
       remote: {
-        alias: "远端常驻虚拟服务器",
+        alias: "远程执行节点",
         host: "",
-        port: 22,
-        username: "ubuntu",
-        workDir: "~/.qianji-vm",
+        port: 8443,
+        username: "box",
+        workDir: "/workspace",
         initialized: false,
         authMethod: "agent-or-key",
         privateKeyPath: "",
         hasStoredSecret: false,
       },
-      liveViewTaskTitle: "独立云桌面与受控浏览器待命中",
+      liveViewTaskTitle: "千机的虚拟电脑桌面待命中",
       takeoverRequired: false,
     },
-    computerStudio: buildDefaultComputerStudioState("local"),
+    executionNode: buildDefaultExecutionNodeRecord(),
+    localToolPermission: "ask",
+    boxHandoff: { status: "idle" },
     embeddedTasks: [],
   };
 }

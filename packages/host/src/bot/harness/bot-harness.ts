@@ -62,6 +62,8 @@ export interface BotHarnessHost extends BotNativeToolsHost {
   executeToolInVm(call: ToolCall, env: ToolEnv): Promise<ToolOutput | undefined>;
   recordTurnProgress(session: Session, options?: TurnRecordOptions): Promise<BotActivityEntry | undefined>;
   recordSettledTurn(session: Session, options?: TurnRecordOptions): Promise<BotActivityEntry | undefined>;
+  onUserTurnEpoch?(sessionId: string): Promise<void>;
+  onTurnSettled?(): Promise<void>;
   listScheduledTasks?(): ScheduledTask[];
   notifyUpdated(reason: string, extra?: Record<string, unknown>): void;
   readonly botWorkspaceDir: string;
@@ -165,6 +167,7 @@ export class BotCompanionHarness implements Agents {
 
   private async drive(session: Session, run: BotRun): Promise<void> {
     let outcome: RunOutcome = "error";
+    await this.host.onUserTurnEpoch?.(session.id).catch(() => undefined);
     this.emit(session, { type: "agent-start" });
     const initialActivity = await this.host
       .recordTurnProgress(session, { turnStartSeq: run.turnStartSeq, status: "running" })
@@ -187,6 +190,7 @@ export class BotCompanionHarness implements Agents {
     }
     await session.flush().catch(() => undefined);
     this.runs.delete(session.id);
+    await this.host.onTurnSettled?.().catch(() => undefined);
     this.emit(session, { type: "agent-end", outcome });
 
     const settledOutcome = outcome === "done" ? "done" : outcome === "aborted" ? "aborted" : "error";
@@ -350,7 +354,10 @@ export class BotCompanionHarness implements Agents {
       let out: ToolOutput;
       try {
         if (BOT_NATIVE_TOOL_NAMES.has(call.name)) {
-          out = await executeBotNativeTool(call.name, toolCall.args, env, this.host);
+          out = await executeBotNativeTool(call.name, toolCall.args, env, this.host, {
+            llm: this.ctx.get("llm"),
+            model: session.state().model,
+          });
         } else {
           out = await this.ctx.tools.execute(toolCall, env);
         }

@@ -172,8 +172,8 @@ export function BotCompanionInboxTab({ ctx }: { readonly ctx?: Context }): React
               <span className="qj-sheet-status-ok">
                 {gmailMcpConfigured && !hasImapMail
                   ? gmailPol?.backgroundSync === false
-                    ? "MCP 已接入（手动同步）"
-                    : "Gmail MCP 自动同步"
+                    ? "Google OAuth 已接入（手动同步）"
+                    : "Google OAuth 自动同步"
                   : hasImapMail
                     ? "IMAP 已接入"
                     : "未开启自动拉取"}

@@ -55,35 +55,29 @@ export function useBotConnectorActions({
   const connectOneClick = async (forceInteractive = false) => {
     if (!entry) return;
 
-    if (entry.authMode === "google-mcp" && entry.mcpPreset) {
+    if (entry.authMode === "google-oauth") {
       if (!rpcService) return;
-      if (forceInteractive) {
-        setGoogleModalOpen(true);
-        return;
-      }
       setOauthBusy(true);
       try {
         const res = await rpcService.call<{
           status: string;
           accountLabel?: string;
-          serverConfig?: McpServerConfig;
           snapshot?: BotSnapshotResult;
-        }>("bot.connector.googleMcpConnect", {
+        }>("bot.connector.googleOAuthConnect", {
           connectorId: entry.id,
-          interactive: false,
+          forceInteractive,
         });
-        if (res.status === "connected" && res.serverConfig) {
-          await saveMcpServerConfig(res.serverConfig);
+        if (res.status === "connected") {
           if (res.snapshot) botDataStore.set(res.snapshot);
           navigationService?.showToast(
-            `已连接并同步 ${entry.name}${res.accountLabel ? `（${res.accountLabel}）` : ""}`,
+            `已登录授权并连接 ${entry.name}${res.accountLabel ? `（${res.accountLabel}）` : ""}`,
             "info",
           );
-        } else {
+        } else if (res.status === "needs_app_credentials") {
           setGoogleModalOpen(true);
         }
-      } catch {
-        setGoogleModalOpen(true);
+      } catch (err) {
+        navigationService?.showToast(err instanceof Error ? err.message : "Google 账号授权未完成", "warning");
       } finally {
         setOauthBusy(false);
       }
@@ -244,6 +238,16 @@ export function useBotConnectorActions({
     if ((entry.authMode === "plugin" || entry.authMode === "browser") && entry.pluginItem) {
       await rpcService?.call("bot.connector.pluginDisconnect", { connectorId: entry.id }).catch(() => undefined);
       onPluginMutated?.();
+      navigationService?.showToast(`已断开「${entry.name}」`, "info");
+      return;
+    }
+    if (entry.authMode === "google-oauth") {
+      const res = await rpcService
+        ?.call<{ ok: boolean; snapshot?: BotSnapshotResult }>("bot.connector.googleOAuthDisconnect", {
+          connectorId: entry.id,
+        })
+        .catch(() => undefined);
+      if (res?.snapshot) botDataStore.set(res.snapshot);
       navigationService?.showToast(`已断开「${entry.name}」`, "info");
       return;
     }

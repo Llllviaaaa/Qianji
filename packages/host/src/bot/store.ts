@@ -19,16 +19,14 @@ import type { ModelRef, Session, Sessions } from "@qianji/session";
 import type { ToolCall, ToolEnv, ToolOutput } from "@qianji/tools";
 import { ConnectorHub, type ConnectorDelta, type ConnectorSecrets } from "./connectors/connector-hub.ts";
 import { VirtualComputerManager } from "./computer/manager.ts";
-import { ensureComputerStudioState } from "./computer/timeline-and-takeover.ts";
 import { buildDefaultAwareness, buildDefaultConnectorsConfig, normalizeAvatarPreset, type PersistedBotState } from "./defaults.ts";
 import { generateFeedEditionForState } from "./harness/bot-feed-edition.ts";
 import { BotLiveViewController } from "./live-view.ts";
-import { SshRemoteRuntime } from "./ssh-runtime.ts";
 import { resolveBotStorageDir, resolveBotWorkspaceDir, syncBotRuntimePaths } from "./storage-paths.ts";
 import {
   appendActivityRecord, buildBotSnapshotResult, completeBotHandoffRecord, createSideChatRecord,
   createSpaceRecord, deleteSideChatRecord, deleteSpaceRecord, ensureBotFullAccessPermission,
-  ensureMainBotSession, loadOrCreatePersistedBotState, resolveBotApprovalRecord, syncBotSessionsModel,
+  ensureMainBotSession, loadOrCreatePersistedBotState, resolveBotApprovalRecord, retireBotApprovalsRecord, syncBotSessionsModel,
 } from "./store-actions.ts";
 import {
   createRichFeedRecord, createRichGoalRecord, deleteFeedRecord, saveFeedInstructionsRecord,
@@ -48,7 +46,6 @@ import {
 } from "./store-threads.ts";
 import { applyVirtualServerPatch, refreshLiveLocalMetrics, runVirtualServerAction, type ServerRuntimeDeps, type VirtualServerPatch } from "./virtual-server.ts";
 import { applyBotConfigOverlay, readBotMemoryFile, readBotSoulFile, readFileMtimeShortDate, writeBotSoulFile, writeFileAtomic, type BotStoreConfig } from "./workspace-scanner.ts";
-import { WslContainerRuntime } from "./wsl-runtime.ts";
 
 export type { BotStoreConfig };
 
@@ -60,8 +57,6 @@ export class BotStateStore {
   readonly stateFile: string;
   readonly soulFile: string;
   readonly memoryFile: string;
-  readonly wsl: WslContainerRuntime;
-  readonly ssh: SshRemoteRuntime;
   readonly liveView: BotLiveViewController;
   readonly computer: VirtualComputerManager;
   readonly connectorsHub: ConnectorHub;
@@ -89,19 +84,26 @@ export class BotStateStore {
 
     this.vault = new BotSecretVault(credentials);
     this.connectorsHub = new ConnectorHub(config.processProbe);
-    this.wsl = new WslContainerRuntime({ dataDir: config.dataDir, botDir: this.botStorageDir, botWorkspaceDir: this.botWorkspaceDir, distroName: config.distroName, wslSupported: config.wslSupported });
-    this.ssh = new SshRemoteRuntime();
-    this.liveView = new BotLiveViewController({
-      botDir: this.botStorageDir, botWorkspaceDir: this.botWorkspaceDir,
-      wsl: this.wsl, ssh: this.ssh, getRemotePassword: () => this.getRemotePassword(),
-      browserFactory: config.browserFactory,
-    });
     this.computer = new VirtualComputerManager({
-      ensureLoaded: () => this.ensureLoaded(), persist: () => this.persistState(),
-      getBotStorageDir: () => this.botStorageDir, getBotWorkspaceDir: () => this.botWorkspaceDir,
+      dataDir: config.dataDir,
+      ensureLoaded: () => this.ensureLoaded(),
+      persist: () => this.persistState(),
+      getBotWorkspaceDir: () => this.botWorkspaceDir,
       getComputerHelperPath: () => this.config.computerHelperPath ?? process.env.QIANJI_COMPUTER_HELPER ?? process.env.PID_COMPUTER_HELPER,
-      customHelperInvoker: config.computerHelperInvoker, wsl: this.wsl, ssh: this.ssh, liveView: this.liveView,
-      vault: this.vault, getSoul: () => this.readSoul(), getMemory: () => this.readMemory(),
+      vault: this.vault,
+      approvalBridge: {
+        enqueueApproval: (entry, rawCommand, ttlMs) => this.enqueueApproval(entry, rawCommand, ttlMs),
+        retireApprovals: (ids, reason) => this.retireApprovals(ids, reason),
+      },
+      dockerDriver: config.dockerDriver,
+      localEndpointOverride: config.localEndpointOverride,
+      fetchFn: config.fetchFn,
+    });
+    this.liveView = new BotLiveViewController({
+      botDir: this.botStorageDir,
+      botWorkspaceDir: this.botWorkspaceDir,
+      getComputer: () => this.computer,
+      browserFactory: config.browserFactory,
     });
   }
 
@@ -115,8 +117,7 @@ export class BotStateStore {
     return {
       botDir: this.botDir, botStorageDir: this.botStorageDir, botWorkspaceDir: this.botWorkspaceDir,
       customStorageDir: this.state?.virtualServer.local.customStorageDir ?? this.config.storageDir ?? "",
-      wsl: this.wsl, ssh: this.ssh, getSoul: () => this.readSoul(), getMemory: () => this.readMemory(),
-      getRemotePassword: () => this.getRemotePassword(), hasRemotePassword: () => this.hasRemotePassword(),
+      computer: this.computer,
     };
   }
 
@@ -150,8 +151,6 @@ export class BotStateStore {
       botSessionIds: this.botSessionIds,
       resolveModel: () => st.modelConfig?.primary ?? this.config.defaultModel?.(),
       ensureFullAccess: ensureBotFullAccessPermission,
-      relocateStorage: (s, w) => this.wsl.relocateStorage(s, w),
-      setWslPaths: (n) => this.wsl.setPaths(n),
       setLiveViewPaths: (n) => this.liveView.setPaths(n),
     });
   }
@@ -225,8 +224,6 @@ export class BotStateStore {
   async snapshot(): Promise<BotSnapshotResult> {
     const st = await this.ensureLoaded();
     await refreshLiveLocalMetrics(st, this.getServerDeps());
-    const cs = ensureComputerStudioState(st);
-    cs.remoteNodes = await this.computer.remoteNodes.syncLegacyRemoteWithNodes(st.virtualServer, cs.remoteNodes);
     const computerStudio = this.computer.buildEmbeddedSnapshot(st);
     this.connectorsHub.ensureConfig(st);
     const cfg = st.connectorConfigs ?? buildDefaultConnectorsConfig();
@@ -279,15 +276,10 @@ export class BotStateStore {
     }
   }
 
-  async recordFallbackBotTool(call: ToolCall, out: ToolOutput): Promise<void> {
-    const st = await this.ensureLoaded();
-    if (this.computer.tracker.recordToolCall(st, call, out)) this.persistState();
-  }
-
   async checkIdleAutoSleep(): Promise<boolean> {
     if (this.state === undefined || this.activeVmExecCount > 0) return false;
     const vs = this.state.virtualServer;
-    if (vs.mode !== "local" || !vs.local.autoSleepIdle || !this.wsl.isSupported() || vs.local.engineState !== "running") return false;
+    if (vs.mode !== "local" || !vs.local.autoSleepIdle || vs.local.engineState !== "running") return false;
     if (Date.now() - this.lastVmActivityAt < AUTO_SLEEP_IDLE_MS) return false;
     await this.performServerAction("sleep");
     return true;
@@ -334,21 +326,30 @@ export class BotStateStore {
     return bridged;
   }
 
-  async enqueueApproval(entry: Omit<PendingBotApproval, "id" | "createdAt" | "expiresAt">, rawCommand?: string): Promise<PendingBotApproval> {
+  async enqueueApproval(
+    entry: Omit<PendingBotApproval, "id" | "createdAt" | "expiresAt">,
+    rawCommand?: string,
+    ttlMs = 86_400_000 * 3,
+  ): Promise<PendingBotApproval> {
     const st = await this.ensureLoaded();
     const now = Date.now();
-    const created: PendingBotApproval = { id: `apr-${randomUUID().slice(0, 8)}`, createdAt: now, expiresAt: now + 86_400_000 * 3, ...entry };
+    const created: PendingBotApproval = { id: `apr-${randomUUID().slice(0, 8)}`, createdAt: now, expiresAt: now + ttlMs, ...entry };
     if (rawCommand) this.pendingCommands.set(created.id, rawCommand);
     st.pendingApprovals.unshift(created);
     this.persistState();
     return created;
+  }
+  async retireApprovals(ids: readonly string[], reason: string): Promise<void> {
+    if (retireBotApprovalsRecord(await this.ensureLoaded(), ids, reason, this.pendingCommands)) {
+      this.persistState();
+    }
   }
   async resolveApproval(id: string, decision: "approved" | "denied"): Promise<ResolvedBotApproval> {
     const st = await this.ensureLoaded();
     const secrets = await this.getConnectorSecrets();
     const resolved = await resolveBotApprovalRecord({
       st, id, decision, rawCmd: this.pendingCommands.get(id), botWorkspaceDir: this.botWorkspaceDir,
-      wsl: this.wsl, ssh: this.ssh, getRemotePassword: () => this.getRemotePassword(),
+      computer: this.computer,
       executeOutbound: (approval) => this.connectorsHub.executeApprovedOutbound(approval, st, secrets),
     });
     this.pendingCommands.delete(id);
@@ -460,8 +461,6 @@ export class BotStateStore {
     applyVirtualServerPatch(st, patch, this.botWorkspaceDir);
     await this.syncRuntimePaths(st, prevWs, prevStorage);
     await refreshLiveLocalMetrics(st, this.getServerDeps(), true);
-    const cs = ensureComputerStudioState(st);
-    cs.remoteNodes = await this.computer.remoteNodes.syncLegacyRemoteWithNodes(st.virtualServer, cs.remoteNodes);
     st.virtualServer.computerStudio = this.computer.buildEmbeddedSnapshot(st);
     this.persistState();
     return st.virtualServer;
@@ -469,8 +468,6 @@ export class BotStateStore {
   async performServerAction(action: BotServerActionKind): Promise<BotServerActionResult> {
     const st = await this.ensureLoaded();
     const res = await runVirtualServerAction(st, action, this.getServerDeps(), (act) => appendActivityRecord(st, act));
-    const cs = ensureComputerStudioState(st);
-    cs.remoteNodes = await this.computer.remoteNodes.syncLegacyRemoteWithNodes(st.virtualServer, cs.remoteNodes);
     st.virtualServer.computerStudio = this.computer.buildEmbeddedSnapshot(st);
     this.persistState();
     return res;

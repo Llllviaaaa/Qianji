@@ -2,13 +2,20 @@
  * Proactive companion tools exclusively exposed inside `BotCompanionHarness`
  * (`packages/host/src/bot/harness/bot-tools.ts`).
  */
-import type { ToolSchema } from "@qianji/llm";
+import type { LlmAdapter, ToolSchema } from "@qianji/llm";
+import type { ModelRef } from "@qianji/session";
 import { textOutput, type ToolEnv, type ToolOutput } from "@qianji/tools";
 import type {
-  BotComputerEngineId, BotFeedActionKind, BotFeedAttachment, BotFeedCreateParams, BotFeedEditionKind,
+  BotFeedActionKind, BotFeedAttachment, BotFeedCreateParams, BotFeedEditionKind,
   BotFeedMetricRow, BotFeedMetricsCard, BotFeedOrigin, BotFeedSourceLink,
   BotGoalMomentumStatus, BotGoalSource, BotIdeaCapabilityItem, BotIdeaCapabilityKind, PendingBotApproval,
 } from "@qianji/protocol";
+import {
+  BOT_COMPUTER_NATIVE_TOOL_NAMES,
+  BOT_COMPUTER_NATIVE_TOOL_SCHEMAS,
+  executeBotComputerNativeTool,
+  type BotComputerNativeHost,
+} from "./bot-computer-native-tools.ts";
 
 export interface BotManageScheduleInput {
   action: "list" | "create" | "update" | "toggle" | "delete" | "run_now";
@@ -32,7 +39,7 @@ export interface BotProposeIdeaInput {
   howItWorks?: string; capabilities?: BotIdeaCapabilityItem[];
 }
 
-export interface BotNativeToolsHost {
+export interface BotNativeToolsHost extends BotComputerNativeHost {
   senseApps(source: "all" | "email" | "calendar" | "processes" | "meetings_im" | "github" | "notion"): Promise<string>;
   stageOutboundApproval(input: {
     kind: NonNullable<PendingBotApproval["kind"]>; title: string; summary: string;
@@ -45,12 +52,6 @@ export interface BotNativeToolsHost {
   rememberPreference(preference: string): Promise<boolean>;
   watchProcess(processName: string, remove?: boolean): Promise<string[]>;
   manageSchedule(input: BotManageScheduleInput): Promise<string>;
-  requestTakeover(input: {
-    reason: string;
-    targetUrlOrApp: string;
-    engine?: BotComputerEngineId;
-    sessionId?: string;
-  }): Promise<string>;
 }
 
 export const BOT_NATIVE_TOOL_SCHEMAS: readonly ToolSchema[] = [
@@ -194,19 +195,7 @@ export const BOT_NATIVE_TOOL_SCHEMAS: readonly ToolSchema[] = [
     description: "Start or stop watching a long-running OS process (e.g. 'cargo', 'python', 'ffmpeg', 'tar') so you can proactively notify the user when it finishes.",
     parameters: { type: "object", properties: { processName: { type: "string" }, remove: { type: "boolean" } }, required: ["processName"] },
   },
-  {
-    name: "bot_request_takeover",
-    description: "Pause automated execution on login, 2FA, QR scan, or CAPTCHA walls and invite the user to seamlessly take over inside Qianji's Virtual Computer Studio without exposing credentials to the LLM.",
-    parameters: {
-      type: "object",
-      properties: {
-        reason: { type: "string" },
-        targetUrlOrApp: { type: "string" },
-        engine: { type: "string", enum: ["local-linux", "local-win-pip", "remote-vm", "remote-pc"] },
-      },
-      required: ["reason", "targetUrlOrApp"],
-    },
-  },
+  ...BOT_COMPUTER_NATIVE_TOOL_SCHEMAS,
 ];
 
 export const BOT_NATIVE_TOOL_NAMES = new Set(BOT_NATIVE_TOOL_SCHEMAS.map((t) => t.name));
@@ -278,6 +267,7 @@ export async function executeBotNativeTool(
   args: Record<string, unknown>,
   env: ToolEnv,
   host: BotNativeToolsHost,
+  runtime?: { llm?: Pick<LlmAdapter, "stream">; model?: ModelRef },
 ): Promise<ToolOutput> {
   if (name === "bot_sense_apps") {
     const srcRaw = String(args.source ?? "all");
@@ -410,20 +400,9 @@ export async function executeBotNativeTool(
     return textOutput(`Currently watched OS processes: ${list.length > 0 ? list.join(", ") : "(none)"}`);
   }
 
-  if (name === "bot_request_takeover") {
-    const rawEng = args.engine;
-    const engine: BotComputerEngineId | undefined =
-      rawEng === "local-linux" || rawEng === "local-win-pip" || rawEng === "remote-vm" || rawEng === "remote-pc"
-        ? rawEng
-        : undefined;
-    return textOutput(
-      await host.requestTakeover({
-        reason: String(args.reason ?? "需要人工完成安全验证或登录"),
-        targetUrlOrApp: String(args.targetUrlOrApp ?? ""),
-        ...(engine ? { engine } : {}),
-        sessionId: env.sessionId,
-      }),
-    );
+  if (BOT_COMPUTER_NATIVE_TOOL_NAMES.has(name)) {
+    const out = await executeBotComputerNativeTool(name, args, env, host, runtime);
+    if (out !== undefined) return out;
   }
 
   return textOutput(`Unknown Bot tool: ${name}`, true);

@@ -16,16 +16,18 @@ import "@qianji/session";
 import "@qianji/tools";
 import { McpOAuthTokenStore } from "../mcp-oauth-store.ts";
 import { HostConnectorsService } from "../plugin-connectors.ts";
+import type { WebServer } from "../web-server.ts";
 import { registerBotRpcMethods } from "./bot-rpc.ts";
+import { LocalPathGuardError } from "./computer/local-path-guard.ts";
 import { VirtualComputerManager } from "./computer/manager.ts";
-import { SentinelFenceError } from "./computer/sentinel-fence.ts";
+import { registerGoogleWorkspaceTools } from "./connectors/google-workspace-tools.ts";
 import { BotCompanionHarness } from "./harness/bot-harness.ts";
 import { ProactivePulseEngine } from "./harness/bot-proactive-pulse.ts";
 import { createBotHarnessHost } from "./harness/bot-tools-host.ts";
 import { listConnectorsForPlugin, resolvePluginConnectorIdForTool } from "./plugin-connector-rpc.ts";
 import { BotStateStore, type BotStoreConfig } from "./store.ts";
 
-export { BotCompanionHarness, BotStateStore, ProactivePulseEngine, SentinelFenceError, VirtualComputerManager, type BotStoreConfig };
+export { BotCompanionHarness, BotStateStore, LocalPathGuardError, ProactivePulseEngine, VirtualComputerManager, type BotStoreConfig };
 export * from "./defaults.ts";
 
 declare module "@deepseek-ai/cordis" {
@@ -49,11 +51,16 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
   const mcpOAuthStore = new McpOAuthTokenStore(() => ctx.get("credentials") as Credentials | undefined);
   const store = new BotStateStore(ctx.sessions, config, credentials);
   store.connectorsHub.setMcpGetter(() => ctx.get("mcp") as Mcp | undefined);
+  store.connectorsHub.setOAuthStore(mcpOAuthStore);
+  const disposeGoogleTools = registerGoogleWorkspaceTools(ctx.tools, mcpOAuthStore);
   ctx.inject(["mcp"], (inner) => {
     inner.mcp.setAuthProvider(mcpOAuthStore);
   });
   store.computer.attachBroadcaster((channel, payload) => {
     ctx.get("rpc")?.broadcast(channel, payload);
+  });
+  ctx.inject(["webServer"], (wsCtx) => {
+    store.computer.attachWebServer(wsCtx.get("webServer") as WebServer | undefined);
   });
 
   const notifyUpdated = (reason: string, extra?: Record<string, unknown>) => {
@@ -68,6 +75,9 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
     const manager = config.pluginManager?.();
     const connectorsSvc = ctx.get("connectors") as HostConnectorsService | undefined;
     const isBot = store.isBotSession(sessionId);
+    if (!def.pluginId && def.connectorId) {
+      return store.isAppPolicyConnectedSync(def.connectorId);
+    }
     if (isBot) {
       if (def.pluginId && manager && !manager.isPluginEnabledForMode(def.pluginId, "bot")) {
         return false;
@@ -103,6 +113,7 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
 
   const harnessHost = createBotHarnessHost(store, notifyUpdated, () => ctx.get("schedule") as Schedule | undefined);
   const botHarness = new BotCompanionHarness(ctx, harnessHost);
+  store.computer.setHarnessBusyProbe(() => botHarness.isBusy());
   ctx.provide("botHarness", botHarness);
 
   const pulseEngine = new ProactivePulseEngine({
@@ -143,6 +154,7 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
 
   ctx.effect(() => async () => {
     offConnectors?.();
+    disposeGoogleTools();
     clearInterval(idleTimer);
     pulseEngine.stop();
     ctx.tools.setSessionFilter(undefined);
@@ -163,6 +175,7 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
       const mcpServerId = def?.group?.startsWith("mcp_") ? def.group.slice(4) : undefined;
       const appKey =
         pluginConnId ??
+        def?.connectorId ??
         (mcpServerId
           ? mcpServerId.startsWith("preset-mcp-")
             ? mcpServerId.slice("preset-mcp-".length)
@@ -209,6 +222,20 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
         }
       }
 
+      if (call.name.startsWith("computer_")) {
+        const gate = await store.computer.localExec.evaluateAccessGate({
+          sessionId: env.sessionId,
+          title: `本机 GUI 操作：${call.name}`,
+          commandSignature: `local_gui://${call.name}`,
+          summary: `分身请求在你的本机电脑执行桌面操作 (${call.name})。`,
+        });
+        if (!gate.allowed) {
+          if (gate.approvalId) notifyUpdated("approval-queued", { approvalId: gate.approvalId });
+          return { deny: true, reason: gate.reason };
+        }
+        return { allow: true };
+      }
+
       if (call.name !== "bash" && call.name !== "powershell") return undefined;
       const cmd = typeof call.args.command === "string" ? call.args.command.trim() : "";
       if (cmd === "" || !EXTERNAL_SIDE_EFFECT_RE.test(cmd)) return undefined;
@@ -238,9 +265,7 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
       if (!store.isBotSession(env.sessionId)) return next();
       const vmOut = await store.executeToolInVm(call, env);
       if (vmOut !== undefined) return vmOut;
-      const fallbackOut = await next();
-      await store.recordFallbackBotTool(call, fallbackOut);
-      return fallbackOut;
+      return next();
     },
     true,
   );

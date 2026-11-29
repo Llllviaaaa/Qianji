@@ -202,7 +202,7 @@ export function BotVncCanvas(props: {
             onClick={onHandBack}
           >
             {handingBack ? <Loader2 size={13.5} className="animate-spin" /> : <Check size={13.5} />}
-            <span>✓ 交还千机</span>
+            <span>交还千机</span>
           </button>
         </header>
       )}

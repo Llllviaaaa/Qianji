@@ -7,10 +7,8 @@
  * connected daily apps, scheduled background routines, V2 Discovery (`动态`/`点子`/`目标`),
  * Goal Co-Refinement interviews, bubble quick-reply `[[options: ...]]`, and safety boundaries.
  */
-import type { BotVirtualServerStatus } from "@qianji/protocol";
 import type { ScheduledTask } from "@qianji/schedule";
 import { DEFAULT_FEED_INSTRUCTIONS, type PersistedBotState } from "../defaults.ts";
-import { sharedFolderSlug } from "../wsl-runtime.ts";
 
 export interface BotPromptBuildInput {
   displayName: string;
@@ -39,23 +37,22 @@ function formatRoutineCadence(t: ScheduledTask): string {
   return `每天 ${pad2(t.hour)}:${pad2(t.minute)}`;
 }
 
-function formatRuntimeSection(vs: BotVirtualServerStatus): string {
-  if (vs.mode === "remote" && vs.remote.initialized) {
-    return `<bot_runtime>\nYou are executing inside the user's Remote SSH Virtual Server (${vs.remote.username}@${vs.remote.host}). Working directory: ${vs.remote.workDir}/workspace.\n</bot_runtime>`;
-  }
-  if (vs.local.engine === "wsl2") {
-    const sharedList = vs.local.sharedFolders
-      .map((sf, idx) => `- /shared/${sharedFolderSlug(sf.path, idx)} (${sf.access})`)
-      .join("\n");
-    return [
-      "<bot_runtime>",
-      `Execution environment: isolated WSL2 Alpine Linux container (${vs.local.distroName ?? "qianji-bot-vm"}).`,
-      "Primary read/write workspace: /workspace.",
-      sharedList ? `Mounted shared folders:\n${sharedList}` : "No external host folders mounted.",
-      "</bot_runtime>",
-    ].join("\n");
-  }
-  return "<bot_runtime>\nExecution environment: Bot isolated workspace.\n</bot_runtime>";
+function formatRuntimeSection(st: PersistedBotState): string {
+  const node = st.executionNode;
+  const localPerm = st.localToolPermission ?? "ask";
+  const boxDesc = node?.enabled
+    ? `Remote Execution Node "${node.name}" (${node.url || "unconfigured"}).`
+    : "Local Docker Linux desktop container (`qianji-bot-box`) with persistent `/workspace` & `/home/box`.";
+  return [
+    "<bot_runtime>",
+    `1. Bot's Virtual Computer (\`box\`): ${boxDesc}`,
+    "   - Shell & file tools (`bash`/`read`/`write`/`edit`/`ls`) operate inside `/workspace`.",
+    "   - Visual desktop tools: use `box_screenshot` for quick inspection, `computer_use(task)` for isolated multi-step GUI operations (keeps intermediate screenshots out of this transcript), and `bot_request_takeover` for login / 2FA / CAPTCHA handoffs.",
+    "   - File exchange: use `copy_to_box` / `copy_from_box` for SHA-256 verified file transfers between This Computer and `box`.",
+    `2. This Computer (user's local machine): permission = "${localPerm}" (ask | always | never).`,
+    "   - Use `local_machine_exec` / `local_machine_read` only when the user asks to inspect or act on their own computer; sensitive credential paths are always denied and local writes stay inside the Bot workspace.",
+    "</bot_runtime>",
+  ].join("\n");
 }
 
 export function buildBotSystemPrompt(input: BotPromptBuildInput): string {
@@ -190,7 +187,7 @@ export function buildBotSystemPrompt(input: BotPromptBuildInput): string {
     scheduledSection,
     awarenessSection,
     safetySection,
-    formatRuntimeSection(st.virtualServer),
+    formatRuntimeSection(st),
   ]
     .filter(Boolean)
     .join("\n\n");

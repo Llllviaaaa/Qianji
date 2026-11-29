@@ -1,0 +1,28 @@
+name: qianji-execution
+services:
+  box:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ${QIANJI_BOX_IMAGE:-qianji-box:local}
+    restart: unless-stopped
+    init: true
+    shm_size: ${QIANJI_BOX_SHM_SIZE:-1gb}
+    ports:
+      - "${QIANJI_NODE_LISTEN_ADDRESS:-127.0.0.1}:${QIANJI_NODE_PORT:-18443}:8443"
+    environment:
+      QIANJI_NODE_TOKEN: ${QIANJI_NODE_TOKEN:-${ROKBOT_NODE_TOKEN:?Set a 32-256 character execution node key}}
+      QIANJI_BOX_WIDTH: ${QIANJI_BOX_WIDTH:-1280}
+      QIANJI_BOX_HEIGHT: ${QIANJI_BOX_HEIGHT:-800}
+    volumes:
+      - box-home:/home/box
+      - box-workspace:/workspace
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  box-home:
+  box-workspace:

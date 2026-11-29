@@ -12,7 +12,7 @@ export type ConnectorCategoryId = "office" | "dev" | "automation";
 export type ConnectorAuthMode =
   | "mcp-oauth"
   | "mcp-direct"
-  | "google-mcp"
+  | "google-oauth"
   | "github-mcp"
   | "folder-picker"
   | "imap-modal"
@@ -137,15 +137,14 @@ export const CONNECTOR_CATALOG: readonly ConnectorCatalogEntry[] = [
   {
     id: "gmail",
     name: "Gmail",
-    tagline: "通过 Google 官方 MCP 同步收件箱、提炼重要变更并起草回信",
-    description: "基于标准 MCP（Google 官方 @googleworkspace/cli 或 OAuth 2.1 Remote MCP）自动同步 Gmail 收件箱、检索历史线程并起草待批复回复。",
+    tagline: "一键登录 Google 账号授权同步收件箱、提炼重要变更并起草回信",
+    description: "点击连接将直接打开浏览器完成 Google 官方 OAuth 2.0 授权，令牌加密托管于系统 Keychain，自动同步 Gmail 收件箱、检索历史线程并起草待批复回复。",
     category: "office",
     categoryLabel: "办公与协作",
     publisher: "Google Workspace",
-    authMode: "google-mcp",
-    authLabel: "Google 官方 MCP (OAuth 2.1)",
+    authMode: "google-oauth",
+    authLabel: "Google 官方 OAuth 2.0",
     featured: true,
-    mcpPreset: { serverId: "preset-mcp-gmail", name: "Gmail", url: "https://gmailmcp.googleapis.com/mcp", trustedReadOnly: false },
     starterPrompts: [
       "总结我今天收到的重要邮件，哪些需要立即回复？",
       "找出最近一周关于账单或订阅续费的邮件通知",
@@ -161,15 +160,14 @@ export const CONNECTOR_CATALOG: readonly ConnectorCatalogEntry[] = [
   {
     id: "calendar",
     name: "Google 日历",
-    tagline: "通过标准 MCP 或 ICS 同步今日日程、识别冲突并触发会前提醒",
-    description: "通过 Google Workspace 官方 MCP（或私有 ICS 订阅）同步每日议程、分析空闲时间块并在开会时自动开启勿扰。",
+    tagline: "一键登录 Google 账号同步今日日程、识别冲突并触发会前提醒",
+    description: "点击连接直接通过 Google 官方 OAuth 2.0 授权（或使用私有 ICS 订阅），自动同步每日议程、分析空闲时间块并在开会时开启勿扰。",
     category: "office",
     categoryLabel: "办公与协作",
     publisher: "Google Workspace",
-    authMode: "google-mcp",
-    authLabel: "Google 官方 MCP (OAuth 2.1)",
+    authMode: "google-oauth",
+    authLabel: "Google 官方 OAuth 2.0",
     featured: true,
-    mcpPreset: { serverId: "preset-mcp-calendar", name: "Google 日历", url: "https://calendarmcp.googleapis.com/mcp", trustedReadOnly: true },
     starterPrompts: [
       "今天接下来的日程安排是什么？有没有时间冲突？",
       "帮我找出今天下午 1 小时以上的连续空闲时段",
@@ -182,15 +180,14 @@ export const CONNECTOR_CATALOG: readonly ConnectorCatalogEntry[] = [
   {
     id: "google_drive",
     name: "Google 云端硬盘",
-    tagline: "通过标准 MCP 搜索云端文档、表格与演示文稿并提取关键信息",
-    description: "连接 Google Workspace 官方 MCP 后，可按权限安全检索 Google Drive 文档、表格与幻灯片内容。",
+    tagline: "一键登录 Google 账号检索云端文档、表格与演示文稿",
+    description: "点击连接直接通过 Google 官方 OAuth 2.0 授权，按权限安全检索与读取 Google Drive 文档、表格及幻灯片内容。",
     category: "office",
     categoryLabel: "办公与协作",
     publisher: "Google Workspace",
-    authMode: "google-mcp",
-    authLabel: "Google 官方 MCP (OAuth 2.1)",
+    authMode: "google-oauth",
+    authLabel: "Google 官方 OAuth 2.0",
     featured: true,
-    mcpPreset: { serverId: "preset-mcp-google_drive", name: "Google 云端硬盘", url: "https://drivemcp.googleapis.com/mcp", trustedReadOnly: true },
     starterPrompts: [
       "在 Google 云端硬盘中搜索最近更新的产品规划或会议文档",
       "汇总本周共享给我的重点资料清单",

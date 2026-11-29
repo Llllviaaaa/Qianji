@@ -134,20 +134,34 @@ describe("Host Bot service (bot-mode backend)", () => {
       const resolved = await store.resolveApproval(approval.id, "denied");
       expect(resolved.decision).toBe("denied");
 
-      // Honest remote SSH probe against plain non-SSH TCP socket reports auth/handshake refusal
+      // Honest remote Execution Node probe reports missing config and rejects plain non-gateway HTTP sockets
+      const openSockets = new Set<import("node:net").Socket>();
       const tcpServer = createServer((sock) => {
+        openSockets.add(sock);
+        sock.once("close", () => openSockets.delete(sock));
         sock.on("error", () => undefined);
-        sock.end("HTTP/1.1 400 Bad Request\r\n\r\n");
+        sock.resume();
+        sock.end("HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
       });
       await new Promise<void>((resolve) => tcpServer.listen(0, "127.0.0.1", () => resolve()));
       const addr = tcpServer.address();
       const port = typeof addr === "object" && addr !== null ? addr.port : 0;
       try {
         await store.configureVirtualServer({ mode: "remote", remoteHost: "127.0.0.1", remotePort: port });
-        const probeRes = await store.performServerAction("test-remote");
-        expect(probeRes.ok).toBe(false);
-        expect(probeRes.message).toMatch(/SSH/);
+        const unconfiguredRes = await store.performServerAction("test-remote");
+        expect(unconfiguredRes.ok).toBe(false);
+        expect(unconfiguredRes.message).toMatch(/执行节点/);
+
+        const probeNode = await store.computer.testExecutionNode({
+          enabled: true,
+          name: "Bad Socket",
+          url: `http://127.0.0.1:${port}`,
+          privateNetwork: true,
+          token: "placeholder_host_service_probe_0123456789abcd",
+        });
+        expect(probeNode.ok).toBe(false);
       } finally {
+        for (const s of openSockets) s.destroy();
         await new Promise<void>((resolve) => tcpServer.close(() => resolve()));
       }
 
@@ -173,7 +187,7 @@ describe("Host Bot service (bot-mode backend)", () => {
       const relocatedVs = await store.configureVirtualServer({ storageDir: customStorage });
       expect(relocatedVs.local.storageDir).toBe(resolve(customStorage));
       expect(relocatedVs.local.customStorageDir).toBe(customStorage);
-      expect(store.wsl.vhdxPath).toBe(join(resolve(customStorage), "wsl-instance", "ext4.vhdx"));
+      expect(existsSync(resolve(customStorage))).toBe(true);
       expect(existsSync(join(dataDir, "bot", "state.json"))).toBe(true);
       expect(existsSync(join(dataDir, "bot", "SOUL.md"))).toBe(true);
 
