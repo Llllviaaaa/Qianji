@@ -395,6 +395,21 @@ describe("RokBot-aligned Virtual Computer & Local-Exec Architecture", () => {
       const target = existsSync(join(linkToSsh, "id_rsa")) ? join(linkToSsh, "id_rsa") : linkToSsh;
       await expect(resolveLocalReadPath({ path: target, root: workspace, dataDir, homes: [root] })).rejects.toThrow(LocalPathGuardError);
       await expect(resolveLocalWritePath({ path: target, root: workspace })).rejects.toThrow(LocalPathGuardError);
+
+      // Reproduce Windows 8.3 short-path / symlinked home alias mismatch (e.g. RUNNER~1 vs runneradmin)
+      const aliasParent = mkdtempSync(join(tmpdir(), "qj-alias-"));
+      cleanups.push(() => rmSync(aliasParent, { recursive: true, force: true }));
+      const homeAlias = join(aliasParent, "home-alias");
+      let aliasCreated = false;
+      try {
+        symlinkSync(root, homeAlias, process.platform === "win32" ? "junction" : "dir");
+        aliasCreated = true;
+      } catch {
+        // Directory links unavailable in this environment
+      }
+      if (aliasCreated) {
+        await expect(resolveLocalReadPath({ path: target, root: workspace, dataDir, homes: [homeAlias] })).rejects.toThrow(LocalPathGuardError);
+      }
     }
   });
 

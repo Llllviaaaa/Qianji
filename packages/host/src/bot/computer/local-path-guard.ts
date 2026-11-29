@@ -178,11 +178,15 @@ export async function resolveLocalReadPath(params: {
   }
 
   const realTarget = await realpathNearest(resolved);
-  const realRoot = root ? await realpath(root).catch(() => root) : undefined;
-  const realDataDir = dataDir ? await realpath(dataDir).catch(() => dataDir) : undefined;
-  const effectiveHomes = homes ? [...homes] : [homedir()];
-  const realHome = await realpath(homedir()).catch(() => homedir());
-  if (!effectiveHomes.includes(realHome)) effectiveHomes.push(realHome);
+  const realRoot = root ? await realpathNearest(root).catch(() => root) : undefined;
+  const realDataDir = dataDir ? await realpathNearest(dataDir).catch(() => dataDir) : undefined;
+  const baseHomes = homes && homes.length > 0 ? [...homes] : [homedir()];
+  const effectiveHomes: string[] = [];
+  for (const h of [...baseHomes, homedir()]) {
+    if (!effectiveHomes.includes(h)) effectiveHomes.push(h);
+    const realH = await realpathNearest(h).catch(() => h);
+    if (!effectiveHomes.includes(realH)) effectiveHomes.push(realH);
+  }
 
   const realRoots = [root, realRoot].filter((r): r is string => Boolean(r));
   const realHit =
@@ -212,12 +216,7 @@ export async function resolveLocalWritePath(params: { root: string; path: string
     );
   }
 
-  let realRoot: string;
-  try {
-    realRoot = await realpath(resolvedRoot);
-  } catch {
-    return resolvedTarget;
-  }
+  const realRoot = await realpathNearest(resolvedRoot).catch(() => resolvedRoot);
   const realTarget = await realpathNearest(resolvedTarget);
   if (!isInsideDir(api, fold, realRoot, realTarget)) {
     throw new LocalPathGuardError(
