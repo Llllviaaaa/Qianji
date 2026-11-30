@@ -26,6 +26,7 @@ import {
   useBotUiState,
 } from "./botStore";
 import { BotComputerStudioPane } from "./computer-studio/BotComputerStudioPane";
+import { BotDesktopViewerModal } from "./computer-studio/BotDesktopViewerModal";
 import {
   clampStudioWidth,
   closeComputerStudio,
@@ -215,7 +216,6 @@ export function BotStage(
                 ctx={ctx}
                 onClose={() => {
                   closeComputerStudio();
-                  patchBotUi({ rightPanelOpen: true });
                 }}
               />
             </>
@@ -225,6 +225,7 @@ export function BotStage(
         </div>
       </div>
 
+      {studioUi.expandedDesktop && <BotDesktopViewerModal ctx={ctx} />}
       <BotModals ctx={ctx} renderFactory={renderFactory} />
     </section>
   );

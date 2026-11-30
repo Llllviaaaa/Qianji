@@ -32,6 +32,12 @@ import { SystemPrompt } from "@qianji/system-prompt";
 import { Tools } from "@qianji/tools";
 import { Ui } from "@qianji/ui";
 import * as botPlugin from "../packages/host/src/bot/index";
+import {
+  GITHUB_OAUTH_SERVER_ID,
+  pollGitHubDeviceFlow,
+  runGitHubLoopbackOAuthFlow,
+  startGitHubDeviceFlow,
+} from "../packages/host/src/bot/connectors/github-oauth";
 import { googleOAuthVaultServerId, runGoogleOAuthFlow } from "../packages/host/src/bot/connectors/google-oauth";
 import { runMcpOAuthFlow } from "../packages/host/src/bot/connectors/mcp-oauth";
 import { createHost } from "../packages/host/src/host";
@@ -109,23 +115,14 @@ describe("Industry-Standard MCP Connectors, OAuth 2.1 Refresh & Gmail Inbox Sync
     }
   });
 
-  it("removes all built-in fake browser-login connectors and migrates SaaS entries to official MCP", () => {
+  it("keeps only the official GitHub OAuth connector in built-in CONNECTOR_CATALOG with zero fake browser modes", () => {
     const browserBuiltins = CONNECTOR_CATALOG.filter((c) => c.authMode === "browser");
     expect(browserBuiltins).toEqual([]);
 
-    const byId = new Map(CONNECTOR_CATALOG.map((c) => [c.id, c]));
-    expect(byId.get("gmail")?.authMode).toBe("google-oauth");
-    expect(byId.get("gmail")?.mcpPreset).toBeUndefined();
-    expect(byId.get("calendar")?.authMode).toBe("google-oauth");
-    expect(byId.get("calendar")?.mcpPreset).toBeUndefined();
-    expect(byId.get("google_drive")?.authMode).toBe("google-oauth");
-    expect(byId.get("google_drive")?.mcpPreset).toBeUndefined();
-    expect(byId.get("github")?.authMode).toBe("github-mcp");
-    expect(byId.get("github")?.mcpPreset?.url).toBe("https://api.githubcopilot.com/mcp/");
-    expect(byId.get("figma")?.authMode).toBe("mcp-oauth");
-    expect(byId.get("figma")?.mcpPreset?.url).toBe("https://mcp.figma.com/mcp");
-    expect(byId.get("slack")?.authMode).toBe("mcp-oauth");
-    expect(byId.get("slack")?.mcpPreset?.url).toBe("https://mcp.slack.com/mcp");
+    expect(CONNECTOR_CATALOG.map((c) => c.id)).toEqual(["github"]);
+    const github = CONNECTOR_CATALOG[0];
+    expect(github?.authMode).toBe("github-mcp");
+    expect(github?.mcpPreset?.url).toBe("https://api.githubcopilot.com/mcp/");
   });
 
   it("executes OAuth 2.1 PKCE + RFC 8707 + Keychain storage, refreshes on 401, and syncs Gmail & Calendar MCP into Bot Inbox", async () => {
@@ -536,23 +533,22 @@ describe("Industry-Standard MCP Connectors, OAuth 2.1 Refresh & Gmail Inbox Sync
     expect(inboxHtml).toContain("Q4 里程碑确认邮件");
     expect(inboxHtml).not.toContain("还没有邮箱");
 
-    // Settings -> Channels shows Gmail as connected (`已连接`) instead of `去配置`
+    // Settings -> Channels exposes GitHub repository channel jump
     openBotModal("settings", "channels");
     const channelsHtml = renderUi();
-    expect(channelsHtml).toContain("已连接 Gmail：user@gmail.com");
+    expect(channelsHtml).toContain("GitHub 仓库动态");
 
-    // Connector Detail View shows `已同步 · 2 工具`, `立即同步`, and `修改凭据` entry
-    openBotConnector("gmail");
-    const gmailDetailHtml = renderUi();
-    expect(gmailDetailHtml).toContain("已同步 · 2 工具");
-    expect(gmailDetailHtml).toContain('data-testid="sync-connector-now-btn"');
-    expect(gmailDetailHtml).toContain('data-testid="edit-google-oauth-creds-btn"');
+    // Connector Detail View renders GitHub 1-click OAuth entry & credential settings link
+    openBotConnector("github");
+    const githubDetailHtml = renderUi();
+    expect(githubDetailHtml).toContain('data-testid="connector-detail-github"');
+    expect(githubDetailHtml).toContain('data-testid="edit-github-oauth-creds-btn"');
 
-    // Settings -> Vault renders the shared Google Workspace OAuth Credential Center card
+    // Settings -> Vault renders the GitHub OAuth Credential Center card
     openBotModal("settings", "vault");
     const vaultHtml = renderUi();
-    expect(vaultHtml).toContain('data-testid="google-oauth-config-card"');
-    expect(vaultHtml).toContain("Google Workspace 应用凭据");
+    expect(vaultHtml).toContain('data-testid="github-oauth-config-card"');
+    expect(vaultHtml).toContain("GitHub OAuth 应用凭据");
   });
 
   it("connects Gmail, Calendar & Drive via 1-click Google OAuth 2.0 + official Google REST APIs, refreshes on 401, and sends approved replies", async () => {
@@ -869,5 +865,251 @@ describe("Industry-Standard MCP Connectors, OAuth 2.1 Refresh & Gmail Inbox Sync
       });
     }
     expect(sentRawPayloads).toHaveLength(1);
+  });
+
+  it("connects GitHub via 1-click OAuth 2.0 PKCE loopback & secretless Device Flow, syncs repos, and governs native GitHub tools", async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), "qj-github-oauth-"));
+    cleanups.push(() => rmSync(dataDir, { recursive: true, force: true }));
+
+    let devicePollAttempts = 0;
+    let postedCommentBody = "";
+    let origin = "";
+    const ghMock = createServer((req, res) => {
+      const u = new URL(req.url ?? "/", origin || "http://127.0.0.1");
+
+      if (u.pathname === "/login/oauth/access_token" && req.method === "POST") {
+        let body = "";
+        req.on("data", (c) => { body += String(c); });
+        req.on("end", () => {
+          const form = new URLSearchParams(body);
+          if (form.get("grant_type") === "urn:ietf:params:oauth:grant-type:device_code") {
+            devicePollAttempts += 1;
+            res.writeHead(200, { "content-type": "application/json" });
+            if (devicePollAttempts === 1) {
+              res.end(JSON.stringify({ error: "authorization_pending" }));
+              return;
+            }
+            res.end(JSON.stringify({ access_token: "placeholder_gho_dev_456", token_type: "bearer", scope: "repo read:user" }));
+            return;
+          }
+          expect(form.get("code")).toBe("gh-code-123");
+          expect(form.get("code_verifier")).toBeTruthy();
+          res.writeHead(200, { "content-type": "application/json" });
+          res.end(JSON.stringify({ access_token: "placeholder_gho_pkce_123", token_type: "bearer", scope: "repo read:user" }));
+        });
+        return;
+      }
+
+      if (u.pathname === "/login/device/code" && req.method === "POST") {
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(
+          JSON.stringify({
+            device_code: "dev_code_xyz",
+            user_code: "QIAN-2026",
+            verification_uri: `${origin}/login/device`,
+            expires_in: 900,
+            interval: 1,
+          }),
+        );
+        return;
+      }
+
+      if (
+        req.headers.authorization !== "Bearer placeholder_gho_pkce_123" &&
+        req.headers.authorization !== "Bearer placeholder_gho_dev_456"
+      ) {
+        res.writeHead(401, { "content-type": "application/json" });
+        res.end(JSON.stringify({ message: "Bad credentials" }));
+        return;
+      }
+
+      if (u.pathname === "/user" && req.method === "GET") {
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify({ login: "octocat" }));
+        return;
+      }
+
+      if (u.pathname === "/user/repos" && req.method === "GET") {
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(
+          JSON.stringify([
+            {
+              full_name: "octocat/qianji-demo",
+              description: "Qianji GitHub Connector Demo",
+              private: false,
+              default_branch: "main",
+              open_issues_count: 1,
+              html_url: "https://github.com/octocat/qianji-demo",
+              updated_at: new Date().toISOString(),
+            },
+          ]),
+        );
+        return;
+      }
+
+      if (u.pathname === "/repos/octocat/qianji-demo/issues" && req.method === "GET") {
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(
+          JSON.stringify([
+            {
+              number: 42,
+              title: "Verify 1-click GitHub OAuth",
+              state: "open",
+              user: { login: "octocat" },
+              html_url: "https://github.com/octocat/qianji-demo/issues/42",
+              updated_at: new Date().toISOString(),
+            },
+          ]),
+        );
+        return;
+      }
+
+      if (u.pathname === "/repos/octocat/qianji-demo/issues/42/comments" && req.method === "POST") {
+        let body = "";
+        req.on("data", (c) => { body += String(c); });
+        req.on("end", () => {
+          postedCommentBody = (JSON.parse(body) as { body?: string }).body ?? "";
+          res.writeHead(201, { "content-type": "application/json" });
+          res.end(JSON.stringify({ html_url: "https://github.com/octocat/qianji-demo/issues/42#issuecomment-1" }));
+        });
+        return;
+      }
+
+      res.writeHead(404).end();
+    });
+
+    await new Promise<void>((r) => ghMock.listen(0, "127.0.0.1", r));
+    origin = `http://127.0.0.1:${(ghMock.address() as { port: number }).port}`;
+    cleanups.push(() => new Promise<void>((r) => ghMock.close(() => r())));
+
+    const prevGhBase = process.env.QIANJI_GITHUB_API_BASE;
+    process.env.QIANJI_GITHUB_API_BASE = origin;
+    cleanups.push(() => {
+      if (prevGhBase === undefined) delete process.env.QIANJI_GITHUB_API_BASE;
+      else process.env.QIANJI_GITHUB_API_BASE = prevGhBase;
+    });
+
+    // 1. Direct browser redirect PKCE OAuth flow (1-click identical to Notion)
+    const pkceOut = await runGitHubLoopbackOAuthFlow(
+      { clientId: "Ov23liTestApp", clientSecret: "placeholder_gh_test_secret" },
+      {
+        endpoints: {
+          authorizationEndpoint: `${origin}/login/oauth/authorize`,
+          tokenEndpoint: `${origin}/login/oauth/access_token`,
+          apiBase: origin,
+        },
+        openBrowser: async (authUrlStr) => {
+          const parsed = new URL(authUrlStr);
+          expect(parsed.searchParams.get("client_id")).toBe("Ov23liTestApp");
+          expect(parsed.searchParams.get("code_challenge_method")).toBe("S256");
+          const redirectUri = parsed.searchParams.get("redirect_uri") ?? "";
+          const state = parsed.searchParams.get("state") ?? "";
+          await fetch(`${redirectUri}?code=gh-code-123&state=${encodeURIComponent(state)}`);
+        },
+      },
+    );
+    expect(pkceOut.token.accessToken).toBe("placeholder_gho_pkce_123");
+    expect(pkceOut.accountLogin).toBe("octocat");
+
+    // 2. Secretless RFC 8628 Device Flow (Client ID only)
+    let openedDeviceUri = "";
+    const devStart = await startGitHubDeviceFlow("Ov23liDeviceApp", {
+      endpoints: {
+        deviceCodeEndpoint: `${origin}/login/device/code`,
+        tokenEndpoint: `${origin}/login/oauth/access_token`,
+        apiBase: origin,
+      },
+      openBrowser: (uri) => {
+        openedDeviceUri = uri;
+      },
+    });
+    expect(devStart.userCode).toBe("QIAN-2026");
+    expect(openedDeviceUri).toBe(`${origin}/login/device`);
+    const devOut = await pollGitHubDeviceFlow(devStart.flowId, { pollIntervalMs: 10 });
+    expect(devicePollAttempts).toBe(2);
+    expect(devOut.token.accessToken).toBe("placeholder_gho_dev_456");
+    expect(devOut.accountLogin).toBe("octocat");
+
+    // 3. Host RPC config CRUD, connect, repo sync, native tools & Bot write approval gating
+    const host = createHost({
+      version: "0.4.0-test",
+      dataDir,
+      plugins: [
+        [MemoryCredentials],
+        [LlmService],
+        [Sessions],
+        [Ui],
+        [Tools],
+        [SystemPrompt],
+        [LocalRpc],
+        [AgentLoop],
+        [Mcp, { confirmTools: false }],
+        [botPlugin, { dataDir, distroName: "qianji-bot-unit-noop" }],
+      ],
+    });
+    await host.start();
+    cleanups.push(() => host.stop());
+
+    const rpc = host.ctx.rpc as unknown as LocalRpc;
+    const savedCfg = await rpc.invoke<{ ok: boolean; configured: boolean; clientId: string; hasClientSecret: boolean }>(
+      "bot.connector.githubOAuthConfigSave",
+      { clientId: "Ov23liSavedId", clientSecret: "placeholder_secret_should_not_leak" },
+    );
+    expect(savedCfg.ok).toBe(true);
+    expect(savedCfg.configured).toBe(true);
+    expect(savedCfg.clientId).toBe("Ov23liSavedId");
+    expect(savedCfg.hasClientSecret).toBe(true);
+    expect(JSON.stringify(savedCfg)).not.toContain("placeholder_secret_should_not_leak");
+
+    const clearedCfg = await rpc.invoke<{ ok: boolean; hasKeychainOverride: boolean }>(
+      "bot.connector.githubOAuthConfigClear",
+      {},
+    );
+    expect(clearedCfg.ok).toBe(true);
+    expect(clearedCfg.hasKeychainOverride).toBe(false);
+
+    // Pre-store OAuth token in Keychain vault & connect via `bot.connector.githubOAuthConnect`
+    const tokenStore = new McpOAuthTokenStore(() => host.ctx.credentials);
+    await tokenStore.save(GITHUB_OAUTH_SERVER_ID, pkceOut.token);
+
+    const connRes = await rpc.invoke<{
+      status: string;
+      accountLabel: string;
+      snapshot: BotSnapshotResult;
+    }>("bot.connector.githubOAuthConnect", {});
+    expect(connRes.status).toBe("connected");
+    expect(connRes.accountLabel).toBe("@octocat");
+    expect(connRes.snapshot.inboxItems.some((it) => it.source === "github" && it.subject.includes("Verify 1-click GitHub OAuth"))).toBe(true);
+
+    // Native GitHub tools are discovered & read executes directly while write queues into Bot approvals
+    const toolsRes = await rpc.invoke<{ tools: Array<{ name: string; readOnly: boolean }> }>("bot.connector.mcpTools", {
+      serverId: GITHUB_OAUTH_SERVER_ID,
+      connectorId: "github",
+    });
+    expect(toolsRes.tools.map((t) => t.name)).toContain("github_list_repos");
+    expect(toolsRes.tools.map((t) => t.name)).toContain("github_comment_issue");
+
+    const signal = new AbortController().signal;
+    const listOut = await host.ctx.tools.execute(
+      { id: "gh-read-1", name: "github_list_repos", args: { limit: 5 } },
+      { sessionId: connRes.snapshot.mainSessionId, cwd: dataDir, signal },
+    );
+    expect(listOut.isError).not.toBe(true);
+    expect(JSON.stringify(listOut.content)).toContain("octocat/qianji-demo");
+
+    const writeOut = await host.ctx.tools.execute(
+      { id: "gh-write-1", name: "github_comment_issue", args: { repo: "octocat/qianji-demo", number: 42, body: "LGTM!" } },
+      { sessionId: connRes.snapshot.mainSessionId, cwd: dataDir, signal },
+    );
+    expect(writeOut.isError).toBe(true);
+    expect(postedCommentBody).toBe("");
+    const afterWriteSnap = await rpc.invoke<BotSnapshotResult>("bot.getSnapshot", {});
+    expect(afterWriteSnap.pendingApprovals.some((a) => a.title.includes("github_comment_issue"))).toBe(true);
+
+    // Disconnect wipes token and disables policy cleanly
+    const discRes = await rpc.invoke<{ ok: boolean; snapshot: BotSnapshotResult }>("bot.connector.githubOAuthDisconnect", {});
+    expect(discRes.ok).toBe(true);
+    expect(discRes.snapshot.connectorConfigs.appPolicies?.github).toBeUndefined();
+    expect(await host.ctx.credentials.get(mcpOAuthSecretKey(GITHUB_OAUTH_SERVER_ID))).toBeUndefined();
   });
 });

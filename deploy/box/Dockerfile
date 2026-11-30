@@ -10,16 +10,25 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
     chromium \
     curl \
-    fluxbox \
+    feh \
     fonts-noto-cjk \
     fonts-liberation \
+    gir1.2-gtk-3.0 \
     git \
+    lxterminal \
     novnc \
+    openbox \
+    papirus-icon-theme \
+    pcmanfm \
+    procps \
     python3 \
+    python3-gi \
+    python3-gi-cairo \
     scrot \
     websockify \
     wmctrl \
     x11vnc \
+    xcompmgr \
     xdotool \
     xvfb \
     && rm -rf /var/lib/apt/lists/*
@@ -29,7 +38,9 @@ RUN useradd -m -s /bin/bash box \
     && chown -R box:box /home/box /workspace /opt/qianji-box
 
 COPY box-daemon.mjs /opt/qianji-box/box-daemon.mjs
-RUN chown box:box /opt/qianji-box/box-daemon.mjs
+COPY desktop-session.py /opt/qianji-box/desktop-session.py
+RUN chown box:box /opt/qianji-box/box-daemon.mjs /opt/qianji-box/desktop-session.py \
+    && chmod 755 /opt/qianji-box/box-daemon.mjs /opt/qianji-box/desktop-session.py
 
 USER box
 WORKDIR /workspace

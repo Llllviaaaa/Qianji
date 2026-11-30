@@ -2148,7 +2148,7 @@
 
 /* ── 8. Shared Muse Modal Surfaces & Settings ─────────────────────────── */
 
-@keyframes qj-page-in { from { opacity: 0; transform: translate3d(0, 6px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+@keyframes qj-page-in { from { opacity: 0; transform: translate3d(0, 6px, 0); } to { opacity: 1; transform: none; } }
 @keyframes qj-modal-pop { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: scale(1); } }
 .qj-animate-page-in { animation: qj-page-in 200ms var(--qj-morph-ease) both; }
 

@@ -59,6 +59,15 @@ await build({
     QIANJI_BUILTIN_GOOGLE_BROKER_URL: JSON.stringify(
       process.env.QIANJI_GOOGLE_OAUTH_BROKER_URL ?? repoEnv.QIANJI_GOOGLE_OAUTH_BROKER_URL ?? "",
     ),
+    QIANJI_BUILTIN_GITHUB_CLIENT_ID: JSON.stringify(
+      process.env.QIANJI_GITHUB_OAUTH_CLIENT_ID ?? repoEnv.QIANJI_GITHUB_OAUTH_CLIENT_ID ?? "",
+    ),
+    QIANJI_BUILTIN_GITHUB_CLIENT_SECRET: JSON.stringify(
+      process.env.QIANJI_GITHUB_OAUTH_CLIENT_SECRET ?? repoEnv.QIANJI_GITHUB_OAUTH_CLIENT_SECRET ?? "",
+    ),
+    QIANJI_BUILTIN_GITHUB_BROKER_URL: JSON.stringify(
+      process.env.QIANJI_GITHUB_OAUTH_BROKER_URL ?? repoEnv.QIANJI_GITHUB_OAUTH_BROKER_URL ?? "",
+    ),
   },
   // ws loads these optional accelerators inside try/catch.
   external: ["bufferutil", "utf-8-validate"],

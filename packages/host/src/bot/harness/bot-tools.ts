@@ -199,6 +199,18 @@ export const BOT_NATIVE_TOOL_SCHEMAS: readonly ToolSchema[] = [
 ];
 
 export const BOT_NATIVE_TOOL_NAMES = new Set(BOT_NATIVE_TOOL_SCHEMAS.map((t) => t.name));
+export const LOCAL_COMPUTER_NATIVE_TOOL_NAMES = new Set([
+  "local_machine_exec",
+  "local_machine_read",
+  "copy_to_box",
+  "copy_from_box",
+  "bot_watch_process",
+]);
+
+export function getBotNativeToolSchemas(allowLocalComputer: boolean): readonly ToolSchema[] {
+  if (allowLocalComputer) return BOT_NATIVE_TOOL_SCHEMAS;
+  return BOT_NATIVE_TOOL_SCHEMAS.filter((t) => !LOCAL_COMPUTER_NATIVE_TOOL_NAMES.has(t.name));
+}
 const VALID_IDEA_CAP_KINDS = new Set<BotIdeaCapabilityKind>(["space", "schedule", "doc", "goal", "workbench", "reminder"]);
 
 function extractSourceLinks(raw: unknown): BotFeedSourceLink[] | undefined {

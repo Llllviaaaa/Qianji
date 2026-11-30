@@ -14,6 +14,7 @@ import { WebSocket, WebSocketServer, type RawData } from "ws";
 import type { WebServer } from "../../web-server.ts";
 
 export const VNC_DESKTOP_UPGRADE_PATH = "/vnc/desktop/websockify";
+export const DEFAULT_WS_KEEPALIVE_MS = 20_000;
 const DEFAULT_TICKET_TTL_MS = 10 * 60_000;
 const TICKET_REUSE_MARGIN_MS = 30_000;
 const MAX_PRECONNECT_BUFFER = 64 * 1024;
@@ -88,17 +89,50 @@ function rawDataToBuffer(data: RawData): Buffer {
   return Buffer.from(data);
 }
 
-function bridgeClientToUpstreamTcp(clientWs: WebSocket, target: { host: string; port: number }, onClose: () => void): () => void {
+function configureLiveSocket(socket: Duplex): void {
+  const netSock = socket as Partial<Socket>;
+  netSock.setNoDelay?.(true);
+  netSock.setKeepAlive?.(true, 15_000);
+  netSock.setTimeout?.(0);
+}
+
+function startWsKeepalive(sockets: readonly WebSocket[], intervalMs: number): ReturnType<typeof setInterval> | undefined {
+  if (intervalMs <= 0) return undefined;
+  const timer = setInterval(() => {
+    for (const ws of sockets) {
+      if (ws.readyState === WebSocket.OPEN) {
+        try {
+          ws.ping();
+        } catch {
+          // Ignore closing socket.
+        }
+      }
+    }
+  }, intervalMs);
+  timer.unref?.();
+  return timer;
+}
+
+function bridgeClientToUpstreamTcp(
+  clientWs: WebSocket,
+  target: { host: string; port: number },
+  keepaliveMs: number,
+  onClose: () => void,
+): () => void {
   const tcp: Socket = createConnection({ host: target.host, port: target.port });
   tcp.setNoDelay(true);
+  tcp.setKeepAlive(true, 15_000);
+  tcp.setTimeout(0);
   let connected = false;
   let queuedBytes = 0;
   const queue: Buffer[] = [];
   let closed = false;
+  const keepaliveTimer = startWsKeepalive([clientWs], keepaliveMs);
 
   const cleanup = () => {
     if (closed) return;
     closed = true;
+    if (keepaliveTimer !== undefined) clearInterval(keepaliveTimer);
     queue.length = 0;
     if (!tcp.destroyed) tcp.destroy();
     if (clientWs.readyState === WebSocket.OPEN || clientWs.readyState === WebSocket.CONNECTING) {
@@ -147,18 +181,30 @@ function bridgeClientToUpstreamTcp(clientWs: WebSocket, target: { host: string; 
 function bridgeClientToUpstreamWs(
   clientWs: WebSocket,
   target: { wsUrl: string; bearerToken?: string },
+  options: { keepaliveMs: number; onConnectError?: () => void },
   onClose: () => void,
 ): () => void {
-  const upstream = new WebSocket(target.wsUrl, ["binary"], {
+  const upstream = new WebSocket(target.wsUrl, {
     headers: target.bearerToken ? { authorization: `Bearer ${target.bearerToken}` } : undefined,
   });
   let closed = false;
+  let opened = false;
+  let notifiedError = false;
   let queuedBytes = 0;
   const queue: Buffer[] = [];
+  const keepaliveTimer = startWsKeepalive([clientWs, upstream], options.keepaliveMs);
+
+  const notifyConnectFailure = () => {
+    if (!opened && !notifiedError) {
+      notifiedError = true;
+      options.onConnectError?.();
+    }
+  };
 
   const cleanup = () => {
     if (closed) return;
     closed = true;
+    if (keepaliveTimer !== undefined) clearInterval(keepaliveTimer);
     queue.length = 0;
     if (upstream.readyState === WebSocket.OPEN || upstream.readyState === WebSocket.CONNECTING) {
       try { upstream.close(); } catch { upstream.terminate(); }
@@ -170,6 +216,7 @@ function bridgeClientToUpstreamWs(
   };
 
   upstream.once("open", () => {
+    opened = true;
     while (queue.length > 0 && upstream.readyState === WebSocket.OPEN) {
       const next = queue.shift();
       if (next) upstream.send(next, { binary: true });
@@ -196,8 +243,14 @@ function bridgeClientToUpstreamWs(
     });
   });
 
-  upstream.once("close", cleanup);
-  upstream.once("error", cleanup);
+  upstream.once("close", () => {
+    notifyConnectFailure();
+    cleanup();
+  });
+  upstream.once("error", () => {
+    notifyConnectFailure();
+    cleanup();
+  });
   clientWs.once("close", cleanup);
   clientWs.once("error", cleanup);
   return cleanup;
@@ -207,19 +260,30 @@ export class VncWsGateway {
   readonly tickets: VncTickets;
   private readonly wss: WebSocketServer;
   private readonly activeCleanups = new Set<() => void>();
+  private readonly keepaliveMs: number;
   private webServer: WebServer | undefined;
   private unregisterUpgrade: (() => void) | undefined;
   private fallbackServer: Server | undefined;
   private fallbackPort: number | undefined;
   private upstreamTarget: VncUpstreamTarget | null = null;
+  private upstreamResolver: (() => Promise<VncUpstreamTarget | null>) | undefined;
   private lastRejectionLog: string | null = null;
 
-  constructor(options: { ttlMs?: number; now?: () => number } = {}) {
+  constructor(options: { ttlMs?: number; now?: () => number; keepaliveMs?: number } = {}) {
     this.tickets = new VncTickets(options);
+    this.keepaliveMs = options.keepaliveMs ?? DEFAULT_WS_KEEPALIVE_MS;
     this.wss = new WebSocketServer({
       noServer: true,
       handleProtocols: (protocols) => (protocols.has("binary") ? "binary" : false),
     });
+  }
+
+  get currentUpstreamTarget(): VncUpstreamTarget | null {
+    return this.upstreamTarget;
+  }
+
+  setUpstreamResolver(fn: (() => Promise<VncUpstreamTarget | null>) | undefined): void {
+    this.upstreamResolver = fn;
   }
 
   get latestRejectionLog(): string | null {
@@ -256,7 +320,7 @@ export class VncWsGateway {
   }
 
   async ensureUrl(clientId = "desktop-ui"): Promise<string | null> {
-    if (!this.upstreamTarget) return null;
+    if (!this.upstreamTarget && !this.upstreamResolver) return null;
     const port = await this.resolveListeningPort();
     if (port === undefined) return null;
     const ticket = this.tickets.issue(clientId, "desktop");
@@ -281,7 +345,7 @@ export class VncWsGateway {
         socket.destroy();
         return;
       }
-      this.handleUpgrade(req, socket, head);
+      void this.handleUpgrade(req, socket, head).catch(() => socket.destroy());
     });
     await new Promise<void>((resolveListen, rejectListen) => {
       server.once("error", rejectListen);
@@ -300,30 +364,63 @@ export class VncWsGateway {
     return addr.port;
   }
 
-  private handleUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer): void {
+  private async handleUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer): Promise<void> {
     const parsed = new URL(req.url ?? "/", "http://127.0.0.1");
     const ticket = parsed.searchParams.get("ticket");
     const valid = this.tickets.validate(ticket, "desktop");
-    const target = this.upstreamTarget;
-    if (!valid || !target) {
+    if (!valid) {
       this.lastRejectionLog = formatVncRejectionLog(
         req.url,
         typeof req.headers.origin === "string" ? req.headers.origin : undefined,
-        !valid ? "401 invalid or expired ticket" : "503 desktop upstream unavailable",
+        "401 invalid or expired ticket",
       );
-      socket.end(`HTTP/1.1 ${!valid ? "401 Unauthorized" : "503 Service Unavailable"}\r\nConnection: close\r\n\r\n`);
+      socket.end("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n");
       return;
     }
 
+    let target = this.upstreamTarget;
+    if (!target && this.upstreamResolver) {
+      try {
+        target = await this.upstreamResolver();
+      } catch {
+        target = null;
+      }
+      if (socket.destroyed) return;
+    }
+
+    if (!target) {
+      this.lastRejectionLog = formatVncRejectionLog(
+        req.url,
+        typeof req.headers.origin === "string" ? req.headers.origin : undefined,
+        "503 desktop upstream unavailable",
+      );
+      socket.end("HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n");
+      return;
+    }
+
+    configureLiveSocket(socket);
+    const resolvedTarget = target;
     this.wss.handleUpgrade(req, socket, head, (ws) => {
       const holder: { cleanup?: () => void } = {};
       const onClosed = () => {
         if (holder.cleanup) this.activeCleanups.delete(holder.cleanup);
       };
       holder.cleanup =
-        target.kind === "tcp"
-          ? bridgeClientToUpstreamTcp(ws, target, onClosed)
-          : bridgeClientToUpstreamWs(ws, target, onClosed);
+        resolvedTarget.kind === "tcp"
+          ? bridgeClientToUpstreamTcp(ws, resolvedTarget, this.keepaliveMs, onClosed)
+          : bridgeClientToUpstreamWs(
+              ws,
+              resolvedTarget,
+              {
+                keepaliveMs: this.keepaliveMs,
+                onConnectError: () => {
+                  if (this.upstreamResolver) {
+                    void this.upstreamResolver().catch(() => undefined);
+                  }
+                },
+              },
+              onClosed,
+            );
       this.activeCleanups.add(holder.cleanup);
     });
   }

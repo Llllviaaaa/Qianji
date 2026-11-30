@@ -108,9 +108,12 @@ describe("RokBot-aligned Virtual Computer UI & Two-Part Settings", () => {
     expect(clampStudioWidth(900)).toBe(680);
     expect(DEFAULT_STUDIO_WIDTH).toBe(420);
 
-    // Initially companion panel is mounted, studio pane is closed
+    // Initially companion panel is mounted with RokBot 1:1 right-sidebar live screen card
     const initialHtml = harness.renderHtml();
     expect(initialHtml).toContain('data-testid="bot-companion-panel"');
+    expect(initialHtml).toContain('data-testid="bot-live-screen-card"');
+    expect(initialHtml).toContain('data-testid="bot-panel-settings-btn"');
+    expect(initialHtml).toContain("的屏幕");
     expect(initialHtml).not.toContain('data-testid="bot-computer-studio-pane"');
 
     // Open studio pane: replaces companion panel inside #bot-right-wrap with single-surface standby view
@@ -199,23 +202,27 @@ describe("RokBot-aligned Virtual Computer UI & Two-Part Settings", () => {
 
     openBotModal("settings", "server");
     const localHtml = harness.renderHtml();
-    expect(localHtml).toContain("Bot 的运行环境（虚拟电脑）");
-    expect(localHtml).toContain("本地 Docker 桌面");
-    expect(localHtml).toContain("远程执行节点");
-    expect(localHtml).toContain("一键重置环境");
-    expect(localHtml).toContain("本地工作区与缓存存储位置（释放 C 盘空间）");
+    expect(localHtml).toContain("远程桌面");
+    expect(localHtml).toContain("Bot 的运行环境");
+    expect(localHtml).toContain('data-testid="vserver-manage-btn"');
+    expect(localHtml).toContain("管理");
+    expect(localHtml).not.toContain("一键重置环境");
+    expect(localHtml).not.toContain("本地工作区与缓存存储位置（释放 C 盘空间）");
     expect(localHtml).toContain('data-testid="local-computer-settings"');
+    expect(localHtml).toContain("允许操作本机电脑");
+    expect(localHtml).toContain('data-testid="local-computer-master-switch"');
     expect(localHtml).toContain('data-testid="local-permission-group"');
     expect(localHtml).toContain("询问（推荐）");
     expect(localHtml).toContain("始终允许");
-    expect(localHtml).toContain("禁止访问");
 
-    // Switching to remote shows Execution Node form (zero SSH fields!)
+    // Switching to remote shows Execution Node form (zero SSH or manual Docker ops fields!)
     botDataStore.set((prev) => ({
       ...prev,
       virtualServer: { ...prev.virtualServer, mode: "remote" },
     }));
     const remoteHtml = harness.renderHtml();
+    expect(remoteHtml).toContain("内置桌面");
+    expect(remoteHtml).toContain("远程执行节点");
     expect(remoteHtml).toContain('data-testid="exec-node-form"');
     expect(remoteHtml).toContain("执行节点地址");
     expect(remoteHtml).toContain("专用网络允许 HTTP");
@@ -230,5 +237,9 @@ describe("RokBot-aligned Virtual Computer UI & Two-Part Settings", () => {
       method: "bot.computer.localPermission.set",
       params: { permission: "never" },
     });
+    const isolatedHtml = harness.renderHtml();
+    expect(isolatedHtml).toContain('data-testid="local-computer-isolated-note"');
+    expect(isolatedHtml).toContain("已限制为仅操作虚拟桌面");
+    expect(isolatedHtml).not.toContain('data-testid="local-permission-group"');
   });
 });

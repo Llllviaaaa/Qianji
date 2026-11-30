@@ -332,8 +332,12 @@ describe("Bot Mode Frontend Microkernel & 1:1 Muse Integration", () => {
     openBotModal("settings", "server");
     const localServerHtml = harness.renderHtml();
     expect(localServerHtml).toContain('data-testid="bot-settings-modal"');
-    expect(localServerHtml).toContain("一键重置环境");
-    expect(localServerHtml).toContain("本地工作区与缓存存储位置（释放 C 盘空间）");
+    expect(localServerHtml).toContain("远程桌面");
+    expect(localServerHtml).toContain("Bot 的运行环境");
+    expect(localServerHtml).toContain('data-testid="vserver-manage-btn"');
+    expect(localServerHtml).toContain("这台电脑");
+    expect(localServerHtml).not.toContain("一键重置环境");
+    expect(localServerHtml).not.toContain("本地工作区与缓存存储位置（释放 C 盘空间）");
     expect(localServerHtml).not.toContain("WSL2");
     expect(localServerHtml).toContain("声音和虚拟形象");
 
@@ -349,16 +353,14 @@ describe("Bot Mode Frontend Microkernel & 1:1 Muse Integration", () => {
     openBotModal("settings", "connectors");
     const connectorsHtml = harness.renderHtml();
     expect(connectorsHtml).toContain('data-testid="bot-connectors-directory"');
-    expect(connectorsHtml).toContain("精选推荐");
-    expect(connectorsHtml).toContain("办公与协作");
     expect(connectorsHtml).toContain("研发与设计");
-    expect(connectorsHtml).toContain("Gmail");
-    expect(connectorsHtml).toContain("Google 云端硬盘");
     expect(connectorsHtml).toContain("GitHub");
-    expect(connectorsHtml).toContain("Notion");
-    expect(connectorsHtml).toContain("Linear");
-    expect(connectorsHtml).toContain("Figma");
-    expect(connectorsHtml).toContain("Excalidraw");
+    expect(connectorsHtml).not.toContain("Gmail");
+    expect(connectorsHtml).not.toContain("Google 云端硬盘");
+    expect(connectorsHtml).not.toContain("Notion");
+    expect(connectorsHtml).not.toContain("Linear");
+    expect(connectorsHtml).not.toContain("Figma");
+    expect(connectorsHtml).not.toContain("Excalidraw");
     expect(connectorsHtml).toContain("管理插件");
     expect(connectorsHtml).toContain("添加自定义 MCP");
 
@@ -368,15 +370,16 @@ describe("Bot Mode Frontend Microkernel & 1:1 Muse Integration", () => {
     expect(botPluginsHtml).toContain("插件与双端共享");
 
     // Unconnected view has 1-click 连接 CTA and zero inline credential input boxes
-    openBotConnector("notion");
-    const notionUnconnHtml = harness.renderHtml();
-    expect(notionUnconnHtml).toContain('data-testid="connector-detail-notion"');
-    expect(notionUnconnHtml).toContain('data-testid="connect-app-btn"');
-    expect(notionUnconnHtml).toContain("关于此连接器");
-    expect(notionUnconnHtml).toContain("试试这样问");
-    const notionStart = notionUnconnHtml.indexOf('data-testid="connector-detail-notion"');
-    const notionEnd = notionUnconnHtml.indexOf("</section>", notionStart);
-    expect(notionUnconnHtml.slice(notionStart, notionEnd)).not.toContain("<input");
+    openBotConnector("github");
+    const githubUnconnHtml = harness.renderHtml();
+    expect(githubUnconnHtml).toContain('data-testid="connector-detail-github"');
+    expect(githubUnconnHtml).toContain('data-testid="connect-app-btn"');
+    expect(githubUnconnHtml).toContain('data-testid="edit-github-oauth-creds-btn"');
+    expect(githubUnconnHtml).toContain("关于此连接器");
+    expect(githubUnconnHtml).toContain("试试这样问");
+    const githubStart = githubUnconnHtml.indexOf('data-testid="connector-detail-github"');
+    const githubEnd = githubUnconnHtml.indexOf("</section>", githubStart);
+    expect(githubUnconnHtml.slice(githubStart, githubEnd)).not.toContain("<input");
 
     // Connected view renders Muse + ChatGPT 4-tier Default Policy & granular per-action permissions
     botDataStore.set((prev) => ({
@@ -384,7 +387,7 @@ describe("Bot Mode Frontend Microkernel & 1:1 Muse Integration", () => {
       connectorConfigs: {
         ...prev.connectorConfigs,
         appPolicies: {
-          github: { connected: true, authKind: "browser", accountLabel: "@qianji-dev", policy: "low-risk-auto" },
+          github: { connected: true, authKind: "oauth", accountLabel: "@qianji-dev", policy: "low-risk-auto" },
         },
       },
     }));
@@ -393,6 +396,7 @@ describe("Bot Mode Frontend Microkernel & 1:1 Muse Integration", () => {
     expect(githubConnHtml).toContain('data-testid="connector-detail-github"');
     expect(githubConnHtml).toContain("已连接的账户");
     expect(githubConnHtml).toContain("@qianji-dev");
+    expect(githubConnHtml).toContain("GitHub 官方 OAuth");
     expect(githubConnHtml).toContain("默认权限");
     expect(githubConnHtml).toContain("始终询问");
     expect(githubConnHtml).toContain("允许使用低风险工具（默认）");
@@ -414,9 +418,9 @@ describe("Bot Mode Frontend Microkernel & 1:1 Muse Integration", () => {
     expect(pageSettingsHtml).toContain("弹窗视图");
     patchBotUi({ settingsPageMode: false });
 
-    openBotConnector("slack", "channels");
-    const slackFromChannelsHtml = harness.renderHtml();
-    expect(slackFromChannelsHtml).toContain("返回消息渠道");
+    openBotConnector("github", "channels");
+    const githubFromChannelsHtml = harness.renderHtml();
+    expect(githubFromChannelsHtml).toContain("返回消息渠道");
 
     openBotModal("settings", "server");
     openBotLiveView(undefined, { returnToCurrent: true });

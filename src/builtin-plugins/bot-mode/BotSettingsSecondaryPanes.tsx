@@ -17,7 +17,7 @@ import type { BotConnectorPolicyTier } from "@qianji/protocol";
 import { BotChannelsSettingsPane, BotDataControlSettingsPane } from "./BotChannelsAndDataPanes";
 import { getMergedConnectorCatalog, resolveConnectorState } from "./botConnectorCatalog";
 import { ConnectorBrandIcon } from "./BotConnectorLogos";
-import { BotGoogleOAuthConfigCard } from "./BotGoogleOAuthConfigCard";
+import { BotGitHubOAuthConfigCard } from "./BotGitHubOAuthConfigCard";
 import {
   openBotConnector,
   openBotLiveView,
@@ -75,7 +75,7 @@ export function BotSettingsSecondaryPane({
                   <span>独立浏览器会话隔离（仅用于长尾网页操作）</span>
                 </div>
                 <div className="qj-bset-row-desc">
-                  Gmail、GitHub、Notion、Figma 等主流应用均已通过标准 MCP / OAuth 2.1 直连；独立浏览器专用于无公开 API 的网页检索与人工接管，不触碰个人浏览器历史与密码库。
+                  GitHub 及自定义 MCP 应用均通过标准 OAuth / MCP 协议直连；独立浏览器专用于无公开 API 的网页检索与人工接管，不触碰个人浏览器历史与密码库。
                 </div>
               </div>
               <div className="qj-bset-inline-controls">
@@ -153,13 +153,6 @@ export function BotSettingsSecondaryPane({
         onJump: () => patchBotUi({ settingsTab: "server" }),
       },
       {
-        label: "IMAP 邮箱授权码",
-        status: cfgs.email.hasPassword ? `已加密托管 (${cfgs.email.emailAddress || "邮箱"})` : "尚未保存授权码",
-        active: Boolean(cfgs.email.hasPassword),
-        actionLabel: "配置邮箱",
-        onJump: () => openBotConnector("imap_email", "vault"),
-      },
-      {
         label: "飞书 / Telegram 渠道密钥",
         status:
           cfgs.meetingsIm.hasFeishuWebhook || cfgs.meetingsIm.hasTelegramToken
@@ -170,11 +163,13 @@ export function BotSettingsSecondaryPane({
         onJump: () => patchBotUi({ settingsTab: "channels" }),
       },
       {
-        label: "GitHub / 自定义 Webhook 令牌",
-        status: cfgs.github?.hasToken || cfgs.customWebhook?.enabled ? "访问令牌已加密托管" : "按需在连接器中授权",
-        active: Boolean(cfgs.github?.hasToken || cfgs.customWebhook?.enabled),
+        label: "GitHub OAuth 授权令牌",
+        status: cfgs.github?.hasToken || cfgs.appPolicies?.github?.connected
+          ? "访问令牌已加密托管于系统保险箱"
+          : "在连接器中一键登录 GitHub 自动托管",
+        active: Boolean(cfgs.github?.hasToken || cfgs.appPolicies?.github?.connected),
         actionLabel: "连接器",
-        onJump: () => patchBotUi({ settingsTab: "connectors", activeConnectorId: null }),
+        onJump: () => openBotConnector("github", "vault"),
       },
     ];
 
@@ -209,9 +204,9 @@ export function BotSettingsSecondaryPane({
 
         <section className="qj-bset-group">
           <div className="qj-bset-group-head">
-            <span className="qj-bset-group-title">Google 生态共享应用凭据</span>
+            <span className="qj-bset-group-title">GitHub OAuth 应用凭据</span>
           </div>
-          <BotGoogleOAuthConfigCard ctx={ctx} />
+          <BotGitHubOAuthConfigCard ctx={ctx} />
         </section>
 
         <section className="qj-bset-group">

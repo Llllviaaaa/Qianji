@@ -29,6 +29,7 @@ import type { WebServer } from "../../web-server.ts";
 import type { PersistedBotState } from "../defaults.ts";
 import type { BotSecretVault } from "../store-proactive.ts";
 import {
+  BOT_WORKSPACE_INTERCEPTED_TOOLS,
   buildColdComputerSnapshot,
   executeBotWorkspaceTool,
   executeLocalMachineAction,
@@ -69,6 +70,7 @@ export interface VirtualComputerManagerDeps {
   dockerDriver?: DockerBoxDriver;
   localEndpointOverride?: () => { url: string; token: string } | null;
   fetchFn?: typeof fetch;
+  autoWakeBox?: boolean;
 }
 
 export class VirtualComputerManager {
@@ -76,6 +78,7 @@ export class VirtualComputerManager {
   readonly vnc: VncWsGateway;
   readonly localExec: LocalExecController;
 
+  private readonly autoWakeBox: boolean;
   private broadcaster: ((channel: string, payload: unknown) => void) | undefined;
   private harnessBusyProbe: (() => boolean) | undefined;
   private activeRemoteBox: RemoteBox | null = null;
@@ -87,6 +90,7 @@ export class VirtualComputerManager {
   private lastSnapshot: BotComputerSnapshot | null = null;
 
   constructor(private readonly deps: VirtualComputerManagerDeps) {
+    this.autoWakeBox = deps.autoWakeBox ?? (process.env.VITEST !== "true" && process.env.NODE_ENV !== "test");
     this.harnessBusyProbe = deps.isHarnessBusy;
     this.dockerBox = new DockerBoxManager({
       dataDir: deps.dataDir,
@@ -95,6 +99,10 @@ export class VirtualComputerManager {
       localEndpointOverride: deps.localEndpointOverride,
     });
     this.vnc = new VncWsGateway();
+    this.vnc.setUpstreamResolver(async () => {
+      await this.getSnapshot();
+      return this.vnc.currentUpstreamTarget;
+    });
     this.localExec = new LocalExecController({
       dataDir: deps.dataDir,
       getWorkspaceDir: deps.getBotWorkspaceDir,
@@ -203,7 +211,10 @@ export class VirtualComputerManager {
       };
     }
 
-    const probe = await this.dockerBox.probeStatus();
+    let probe = await this.dockerBox.probeStatus();
+    if (this.autoWakeBox && probe.dockerAvailable && probe.state !== "running") {
+      probe = await this.dockerBox.ensureRunning();
+    }
     if (probe.state === "running" && probe.endpointUrl) {
       const localBox = new RemoteBox({ baseUrl: probe.endpointUrl, token: probe.token, fetchFn: this.deps.fetchFn });
       this.activeRemoteBox = localBox;
@@ -459,6 +470,9 @@ export class VirtualComputerManager {
   /** Intercepts workspace bash/file tools in Bot sessions: routes to `box` when running, else local workspace guard. */
   async executeBotTool(call: ToolCall, env: ToolEnv, st: PersistedBotState): Promise<ToolOutput | undefined> {
     this.ensureNodeRecord(st);
+    if (!this.activeRemoteBox && this.autoWakeBox && BOT_WORKSPACE_INTERCEPTED_TOOLS.has(call.name)) {
+      await this.getSnapshot();
+    }
     return executeBotWorkspaceTool({
       call,
       env,

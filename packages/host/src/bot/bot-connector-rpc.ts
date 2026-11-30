@@ -22,9 +22,7 @@ import {
   type GoogleConnectorId,
 } from "./connectors/google-oauth.ts";
 import { runMcpOAuthFlow } from "./connectors/mcp-oauth.ts";
-import {
-  detectGitHubCliToken,
-} from "./connectors/standard-cli-mcp.ts";
+import { registerGitHubConnectorRpcMethods } from "./github-connector-rpc.ts";
 import type { BotStateStore } from "./store.ts";
 
 type Params = Record<string, unknown>;
@@ -321,57 +319,7 @@ export function registerBotConnectorRpcMethods(
     return { ok: true, snapshot };
   });
 
-  rpcCtx.rpc.method("bot.connector.githubAutoConnect", async () => {
-    try {
-      const detected = await detectGitHubCliToken();
-      if (!detected) {
-        return { status: "needs_auth" };
-      }
-      const serverId = "preset-mcp-github";
-      await mcpOAuthStore.saveStaticBearer(serverId, detected.token, "github-cli");
-      const serverConfig: McpServerConfig = {
-        id: serverId,
-        name: "GitHub",
-        enabled: true,
-        transport: "http",
-        command: "",
-        args: [],
-        cwd: "",
-        env: {},
-        inheritEnvironment: true,
-        url: "https://api.githubcopilot.com/mcp/",
-        headers: {},
-        trustedReadOnly: false,
-      };
-      await getMcp()?.upsertRuntimeServer(serverConfig).catch(() => undefined);
-
-      const accountLabel = detected.login ? `@${detected.login}` : "GitHub CLI";
-      await store.configureProactive({
-        github: { enabled: true, token: detected.token },
-        appPolicies: {
-          github: {
-            connected: true,
-            authKind: "mcp",
-            accountLabel,
-            connectedAt: Date.now(),
-            policy: "low-risk-auto",
-            backgroundSync: true,
-          },
-        },
-      });
-      await store.testConnector("github").catch(() => undefined);
-      const snapshot = await store.snapshot();
-      notifyUpdated("connector-github-connected");
-      return {
-        status: "connected",
-        accountLabel,
-        serverConfig,
-        snapshot,
-      };
-    } catch (err) {
-      rethrowRpcError(err);
-    }
-  });
+  registerGitHubConnectorRpcMethods(rpcCtx, store, mcpOAuthStore, notifyUpdated);
 
   rpcCtx.rpc.method("bot.connector.mcpTools", async (raw) => {
     const p = asObject(raw);

@@ -40,17 +40,25 @@ function formatRoutineCadence(t: ScheduledTask): string {
 function formatRuntimeSection(st: PersistedBotState): string {
   const node = st.executionNode;
   const localPerm = st.localToolPermission ?? "ask";
+  const allowLocal = localPerm !== "never";
   const boxDesc = node?.enabled
     ? `Remote Execution Node "${node.name}" (${node.url || "unconfigured"}).`
     : "Local Docker Linux desktop container (`qianji-bot-box`) with persistent `/workspace` & `/home/box`.";
   return [
     "<bot_runtime>",
     `1. Bot's Virtual Computer (\`box\`): ${boxDesc}`,
-    "   - Shell & file tools (`bash`/`read`/`write`/`edit`/`ls`) operate inside `/workspace`.",
+    "   - Shell & file tools (`bash`/`read`/`write`/`edit`/`ls`/`find`/`grep`) operate inside `/workspace`.",
     "   - Visual desktop tools: use `box_screenshot` for quick inspection, `computer_use(task)` for isolated multi-step GUI operations (keeps intermediate screenshots out of this transcript), and `bot_request_takeover` for login / 2FA / CAPTCHA handoffs.",
-    "   - File exchange: use `copy_to_box` / `copy_from_box` for SHA-256 verified file transfers between This Computer and `box`.",
-    `2. This Computer (user's local machine): permission = "${localPerm}" (ask | always | never).`,
-    "   - Use `local_machine_exec` / `local_machine_read` only when the user asks to inspect or act on their own computer; sensitive credential paths are always denied and local writes stay inside the Bot workspace.",
+    ...(allowLocal
+      ? [
+          "   - File exchange: use `copy_to_box` / `copy_from_box` for SHA-256 verified file transfers between This Computer and `box`.",
+          `2. This Computer (user's local machine): permission = "${localPerm}" (ask | always).`,
+          "   - Use `local_machine_exec` / `local_machine_read` only when the user asks to inspect or act on their own computer; sensitive credential paths are always denied and local writes stay inside the Bot workspace.",
+        ]
+      : [
+          "2. This Computer (user's local machine): DISABLED (`允许操作本机电脑` is OFF).",
+          "   - Strict isolation: you MUST operate exclusively inside Bot's Virtual Computer (`box`). Local host commands, local file access, host screen control, and host-box file transfers are completely disabled.",
+        ]),
     "</bot_runtime>",
   ].join("\n");
 }

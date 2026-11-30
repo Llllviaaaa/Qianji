@@ -174,14 +174,61 @@ test("Agent ⇄ Bot 1:1 Muse layout matches Agent palette, opens Side-Chat drawe
   await app.getByRole("button", { name: "关闭设置" }).click();
   await expect(charStage).toHaveAttribute("data-preset", "warm-felt");
 
-  // Open Virtual Computer settings via companion status line & toggle Local <-> Remote
-  await app.getByTestId("bot-vserver-pill").click();
+  // Open Computer settings via right-sidebar ⚙️ button (must NOT be occluded by companion avatar)
+  await expect(app.getByTestId("bot-live-screen-card")).toBeVisible();
+  await app.getByTestId("bot-panel-settings-btn").click();
   await expect(settingsModal).toBeVisible();
-  await expect(app.getByText("一键重置环境")).toBeVisible();
+  await expect(app.getByTestId("vserver-manage-btn")).toBeVisible();
+
+  // Verify `允许操作本机电脑` master toggle switches cleanly between local approval policy & virtual-desktop-only mode
+  await expect(app.getByTestId("local-computer-master-switch")).toBeVisible();
+  const localMasterSwitch = app.getByRole("switch", { name: "允许操作本机电脑" });
+  await expect(localMasterSwitch).toBeVisible();
+  await expect(app.getByTestId("local-permission-group")).toBeVisible();
+  await localMasterSwitch.click();
+  await expect(app.getByTestId("local-computer-isolated-note")).toBeVisible();
+  await expect(app.getByTestId("local-permission-group")).toHaveCount(0);
+  await localMasterSwitch.click();
+  await expect(app.getByTestId("local-permission-group")).toBeVisible();
+
+  await app.getByTestId("vserver-manage-btn").click();
   await app.locator('[data-vserver-mode="remote"]').click();
   await expect(app.getByText("执行节点地址")).toBeVisible();
   await app.getByRole("button", { name: "关闭设置" }).click();
   await expect(app.getByTestId("bot-vserver-pill")).toContainText("远程执行节点");
+
+  // Verify RokBot-aligned portal desktop viewer: 1-click open, never obscured by 34px titlebar, and 3 guaranteed exits
+  await app.getByTestId("bot-header-computer-btn").click();
+  const viewerBackdrop = app.getByTestId("computer-desktop-viewer-backdrop");
+  const viewerHeader = app.getByTestId("computer-vnc-expanded-header");
+  const exitViewerBtn = app.getByTestId("computer-vnc-exit-fullscreen-btn");
+  await expect(viewerHeader).toBeVisible();
+  await expect(app.getByTestId("bot-companion-panel")).toBeVisible();
+  const headerBox = await viewerHeader.boundingBox();
+  expect(headerBox).not.toBeNull();
+  expect(headerBox?.y ?? 0).toBeGreaterThanOrEqual(34);
+
+  // Maximize inside window -> exit button stays strictly below 34px titlebar, and Escape ALWAYS exits
+  await app.getByTestId("computer-vnc-maximize-btn").click();
+  await expect(viewerBackdrop).toHaveAttribute("data-maximized", "true");
+  await expect(exitViewerBtn).toBeVisible();
+  const maxExitBox = await exitViewerBtn.boundingBox();
+  expect(maxExitBox).not.toBeNull();
+  expect(maxExitBox?.y ?? 0).toBeGreaterThanOrEqual(34);
+  await app.keyboard.press("Escape");
+  await expect(viewerHeader).toHaveCount(0);
+
+  // Clicking right-sidebar live screen card opens viewer directly -> top-right close button exits cleanly
+  await app.getByTestId("bot-live-screen-card").click();
+  await expect(viewerHeader).toBeVisible();
+  await exitViewerBtn.click();
+  await expect(viewerHeader).toHaveCount(0);
+
+  // Clicking backdrop margin outside viewer shell exits cleanly
+  await app.getByTestId("bot-header-computer-btn").click();
+  await expect(viewerHeader).toBeVisible();
+  await viewerBackdrop.click({ position: { x: 8, y: 8 } });
+  await expect(viewerHeader).toHaveCount(0);
 
   // Create a real Space via `创建空间`, open it in `资源库`, and hand off to Agent Workbench
   await app.locator('[data-bot-nav="spaces"]').click();

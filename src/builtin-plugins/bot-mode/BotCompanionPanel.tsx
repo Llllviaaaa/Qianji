@@ -11,13 +11,13 @@ import { useState, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import {
   Activity, AlertCircle, ArrowUpRight, CalendarClock, CheckCircle2, ChevronDown,
-  Clock, Fingerprint, Globe, Heart, Layers, Loader2, Mail, Monitor, Play, Plus, ShieldCheck, Target, X,
+  Clock, Fingerprint, Globe, Heart, Layers, Loader2, Mail, Play, Plus, Settings, ShieldCheck, Target, X,
 } from "lucide-react";
 import type { BotActivityKind, BotActivityStatus } from "@qianji/protocol";
 import { BotCharacterStage, useCompanionTaskRuntime } from "./BotCharacterStage";
 import { BotCompanionApprovalsTab } from "./BotCompanionApprovalsTab";
 import { BotCompanionIdentityTab, BotCompanionInboxTab } from "./BotCompanionIdentityAndInbox";
-import { openComputerStudio, useComputerStudioSnapshot } from "./computer-studio/computerStudioStore";
+import { BotLiveScreenCard } from "./computer-studio/BotLiveScreenCard";
 import { formatBotScheduleCadence, formatRelativeNextRun, useBotScheduleManager } from "./botScheduleStore";
 import {
   formatVirtualServerStatus, openBotActivityDetail, openBotModal, openBotScheduledModal,
@@ -76,7 +76,6 @@ function renderActivityStatusIcon(
 
 export function BotCompanionPanel({ ctx }: { readonly ctx?: Context }): ReactElement {
   const ui = useBotUiState();
-  const studioSnap = useComputerStudioSnapshot();
   const snapshot = useBotSnapshot();
   const ctrl = useBotController(ctx);
   const sched = useBotScheduleManager(ctx);
@@ -87,7 +86,6 @@ export function BotCompanionPanel({ ctx }: { readonly ctx?: Context }): ReactEle
   const pendingCount = snapshot.pendingApprovals.length;
   const serverStatus = formatVirtualServerStatus(snapshot.virtualServer);
   const isPanelVisible = ui.rightPanelOpen && ui.activeView === "chat";
-  const takeoverAlert = studioSnap.handoff.status !== "idle";
 
   const customTasks = ui.scheduledTasks.filter((t) => t.id !== "heartbeat" && !t.isHeartbeat);
   const totalScheduledCount = 1 + customTasks.length;
@@ -130,16 +128,28 @@ export function BotCompanionPanel({ ctx }: { readonly ctx?: Context }): ReactEle
     <aside id="bot-right-inner" className="qj-bot-sheet" aria-label="陪伴动态与分身状态" data-testid="bot-companion-panel">
       <div className="qj-sheet-top">
         {isPanelVisible && (
-          <button
-            id="btn-toggle-right-panel"
-            type="button"
-            className="qj-sheet-close-btn"
-            title="收起陪伴面板"
-            aria-label="收起陪伴面板"
-            onClick={() => patchBotUi({ rightPanelOpen: false })}
-          >
-            <X size={17} strokeWidth={1.8} />
-          </button>
+          <>
+            <button
+              type="button"
+              data-testid="bot-panel-settings-btn"
+              className="qj-sheet-settings-btn"
+              title="电脑与分身设置"
+              aria-label="电脑与分身设置"
+              onClick={() => openBotModal("settings", "server")}
+            >
+              <Settings size={16} strokeWidth={1.8} />
+            </button>
+            <button
+              id="btn-toggle-right-panel"
+              type="button"
+              className="qj-sheet-close-btn"
+              title="收起陪伴面板"
+              aria-label="收起陪伴面板"
+              onClick={() => patchBotUi({ rightPanelOpen: false })}
+            >
+              <X size={17} strokeWidth={1.8} />
+            </button>
+          </>
         )}
 
         <BotCharacterStage ctx={ctx} />
@@ -158,17 +168,6 @@ export function BotCompanionPanel({ ctx }: { readonly ctx?: Context }): ReactEle
             >
               <span className="qj-sheet-vserver-dot" style={{ background: statusDotColor }} />
               <span className="qj-sheet-vserver-label">{statusLabel}</span>
-            </button>
-            <span className="qj-cs-companion-sep" aria-hidden="true">·</span>
-            <button
-              type="button"
-              data-testid="bot-open-computer-studio-btn"
-              className={`qj-cs-companion-trigger${takeoverAlert ? " is-alert" : ""}`}
-              title="查看千机的电脑"
-              onClick={() => openComputerStudio()}
-            >
-              <Monitor size={12.5} strokeWidth={1.85} aria-hidden="true" />
-              <span>{takeoverAlert ? "千机的电脑 · 待协助" : "千机的电脑"}</span>
             </button>
           </div>
         </div>
@@ -206,6 +205,8 @@ export function BotCompanionPanel({ ctx }: { readonly ctx?: Context }): ReactEle
       <div className="qj-sheet-scroll">
         {ui.rightTab === "activity" && (
           <div className="qj-animate-page-in qj-sheet-pane">
+            <BotLiveScreenCard ctx={ctx} displayName={snapshot.profile.displayName} />
+
             <div className="qj-sheet-scheduled-section">
               <div className="qj-sheet-section-head">
                 <button

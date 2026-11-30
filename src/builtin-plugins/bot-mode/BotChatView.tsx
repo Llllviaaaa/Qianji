@@ -21,7 +21,7 @@ import {
   openBotConnector, openBotModal, patchBotUi, useBotController, useBotSnapshot, useBotUiState,
 } from "./botStore";
 import {
-  toggleComputerStudio, useComputerStudioSnapshot, useComputerStudioUi,
+  patchComputerStudioUi, useComputerStudioSnapshot, useComputerStudioUi,
 } from "./computer-studio/computerStudioStore";
 import { resolveEffectiveBotModel, resolvePendingAutoSend, useBotChatScroll } from "./useBotChatScroll";
 
@@ -293,7 +293,7 @@ export function BotChatColumn(props: {
           drawerVisible={drawerVisible}
           compactSplit={compactSplit}
           rightPanelOpen={ui.rightPanelOpen}
-          computerOpen={studioUi.studioOpen}
+          computerOpen={studioUi.expandedDesktop}
           computerTakeoverAlert={studioSnap.handoff.status !== "idle"}
           voiceCallActive={ui.voiceCallActive}
           pendingApprovalsCount={pendingApprovalsCount}
@@ -314,7 +314,7 @@ export function BotChatColumn(props: {
             patchBotUi({ voiceCallActive: next });
             navigationService?.showToast(next ? "实时语音模式已开启" : "已结束语音模式", "info");
           }}
-          onToggleComputer={() => toggleComputerStudio()}
+          onToggleComputer={() => patchComputerStudioUi({ expandedDesktop: !studioUi.expandedDesktop })}
           onOpenRightPanel={() => patchBotUi({ rightPanelOpen: true })}
         />
 
