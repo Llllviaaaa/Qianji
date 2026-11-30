@@ -13,7 +13,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
-import { act, createElement, type ReactNode } from "react";
+import { act, createElement, useEffect, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
@@ -363,11 +363,17 @@ describe("ADR 0023 Wave 1 Integration: slots + store + services + primitives + S
       },
     });
 
+    const observedHandles: Array<NonNullable<ReturnType<typeof useSessionHandle>["handle"]>> = [];
+
     function Inspector() {
       const ctx = useClientContext();
       const sessSvc = useFrontendService("sessionService");
       const session = useSessionState();
-      const retained = useSessionHandle("isolated-pane-1", { isolated: true, cwd: "/repo/wave1" });
+      const retained = useSessionHandle("isolated-pane-1", {
+        isolated: true,
+        cwd: "/repo/wave1",
+        model: { id: "m", name: "m", provider: "scripted" },
+      });
       const workspace = useWorkspaceState();
       const composer = useComposerState();
       const workbench = useWorkbenchState();
@@ -381,6 +387,12 @@ describe("ADR 0023 Wave 1 Integration: slots + store + services + primitives + S
       const liveResource = useResource("demo://item/1");
       const safeMode = useSafeMode();
       const overrides = useSlotOverrides();
+
+      useEffect(() => {
+        if (retained.handle !== null) {
+          observedHandles.push(retained.handle);
+        }
+      });
 
       return createElement(
         "div",
@@ -427,8 +439,13 @@ describe("ADR 0023 Wave 1 Integration: slots + store + services + primitives + S
     expect(mounted.container.textContent).toContain("draft:hello wave 1");
     expect(mounted.container.textContent).toContain("session:sess-99");
     expect(mounted.container.textContent).toContain("res:1:live-val-2");
+    expect(observedHandles.length).toBeGreaterThanOrEqual(2);
+    expect(new Set(observedHandles).size).toBe(1);
+    expect(observedHandles[0]?.released).toBe(false);
+    expect(sessionSvc?.getRetainCount("isolated-pane-1", { isolated: true })).toBe(1);
 
     mounted.unmount();
+    expect(observedHandles[0]?.released).toBe(true);
     expect(sessionSvc?.getRetainCount("isolated-pane-1", { isolated: true })).toBe(0);
     registry.dispose();
   });

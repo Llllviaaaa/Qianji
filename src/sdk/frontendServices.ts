@@ -186,7 +186,12 @@ export function useSessionHandle(
   const isolated = options?.isolated;
   const autoStart = options?.autoStart;
   const initialMessages = options?.initialMessages;
-  const model = options?.model;
+  const modelInput = options?.model;
+  const modelJson = modelInput === undefined ? "" : JSON.stringify(modelInput);
+  const stableModel = useMemo(
+    () => (modelJson === "" ? undefined : (JSON.parse(modelJson) as RetainSessionOptions["model"])),
+    [modelJson],
+  );
   const thinkingLevel = options?.thinkingLevel;
   const permissionMode = options?.permissionMode;
   const agentMode = options?.agentMode;
@@ -202,7 +207,7 @@ export function useSessionHandle(
             ...(isolated === undefined ? {} : { isolated }),
             ...(autoStart === undefined ? {} : { autoStart }),
             ...(initialMessages === undefined ? {} : { initialMessages }),
-            ...(model === undefined ? {} : { model }),
+            ...(stableModel === undefined ? {} : { model: stableModel }),
             ...(thinkingLevel === undefined ? {} : { thinkingLevel }),
             ...(permissionMode === undefined ? {} : { permissionMode }),
             ...(agentMode === undefined ? {} : { agentMode }),
@@ -216,7 +221,7 @@ export function useSessionHandle(
       isolated,
       autoStart,
       initialMessages,
-      model,
+      stableModel,
       thinkingLevel,
       permissionMode,
       agentMode,

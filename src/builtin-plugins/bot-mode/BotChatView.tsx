@@ -50,13 +50,20 @@ export function BotChatColumn(props: {
   const effectiveCwd = snapshot.botCwd || cwd;
   const canAttach = targetSessionFile !== null && effectiveCwd !== "";
 
-  const initialBotModel = resolveEffectiveBotModel({
-    modelConfig: snapshot.modelConfig,
-    settingsProvider: snapshot.defaultModel?.provider,
-    settingsModel: snapshot.defaultModel?.model,
-    sessionModel: null,
-    availableModels: ui.availableModels,
-  });
+  const defaultModelProvider = snapshot.defaultModel?.provider;
+  const defaultModelId = snapshot.defaultModel?.model;
+
+  const initialBotModel = useMemo(
+    () =>
+      resolveEffectiveBotModel({
+        modelConfig: snapshot.modelConfig,
+        settingsProvider: defaultModelProvider,
+        settingsModel: defaultModelId,
+        sessionModel: null,
+        availableModels: ui.availableModels,
+      }),
+    [snapshot.modelConfig, defaultModelProvider, defaultModelId, ui.availableModels],
+  );
 
   const retained = useSessionHandle(
     canAttach ? targetSessionFile : null,
@@ -75,24 +82,35 @@ export function BotChatColumn(props: {
     ctx,
   );
 
-  const availableModels =
-    retained.snapshot?.availableModels && retained.snapshot.availableModels.length > 0
-      ? retained.snapshot.availableModels
-      : ui.availableModels;
-  const resolvedBotModel = resolveEffectiveBotModel({
-    modelConfig: snapshot.modelConfig,
-    settingsProvider: snapshot.defaultModel?.provider,
-    settingsModel: snapshot.defaultModel?.model,
-    sessionModel: null,
-    availableModels,
-  });
-  const defaultFallbackModel = resolveEffectiveBotModel({
-    modelConfig: {},
-    settingsProvider: snapshot.defaultModel?.provider,
-    settingsModel: snapshot.defaultModel?.model,
-    sessionModel: null,
-    availableModels,
-  });
+  const availableModels = useMemo(
+    () =>
+      retained.snapshot?.availableModels && retained.snapshot.availableModels.length > 0
+        ? retained.snapshot.availableModels
+        : ui.availableModels,
+    [retained.snapshot?.availableModels, ui.availableModels],
+  );
+  const resolvedBotModel = useMemo(
+    () =>
+      resolveEffectiveBotModel({
+        modelConfig: snapshot.modelConfig,
+        settingsProvider: defaultModelProvider,
+        settingsModel: defaultModelId,
+        sessionModel: null,
+        availableModels,
+      }),
+    [snapshot.modelConfig, defaultModelProvider, defaultModelId, availableModels],
+  );
+  const defaultFallbackModel = useMemo(
+    () =>
+      resolveEffectiveBotModel({
+        modelConfig: {},
+        settingsProvider: defaultModelProvider,
+        settingsModel: defaultModelId,
+        sessionModel: null,
+        availableModels,
+      }),
+    [defaultModelProvider, defaultModelId, availableModels],
+  );
   const desiredProvider = resolvedBotModel.provider;
   const desiredModelId = resolvedBotModel.modelId;
 
