@@ -157,13 +157,13 @@
   display: inline-flex;
 }
 
-.qj-bot-user-file-btn {
+.qj-bot-user-attachments button.dshc-file-attachment-chip {
   border: 1px solid var(--qj-border-default);
   cursor: pointer;
   transition: border-color 140ms ease, background 140ms ease;
 }
 
-.qj-bot-user-file-btn:hover {
+.qj-bot-user-attachments button.dshc-file-attachment-chip:hover {
   border-color: var(--qj-border-strong);
   background: var(--qj-bg-hover);
 }

@@ -4,7 +4,7 @@
  * stream, and `bot_present_file` / `sidebar_open` tool isolation.
  */
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -23,7 +23,7 @@ import * as toolFs from "@qianji/tool-fs";
 import { textOutput, Tools } from "@qianji/tools";
 import { Ui } from "@qianji/ui";
 import { createExecutionGateway } from "../packages/host/src/bot/computer/execution-gateway";
-import { createDefaultBotState } from "../packages/host/src/bot/defaults";
+import { buildDefaultBotState } from "../packages/host/src/bot/defaults";
 import { buildBotSystemPrompt } from "../packages/host/src/bot/harness/bot-prompt";
 import {
   BOT_NATIVE_TOOL_SCHEMAS,
@@ -99,11 +99,7 @@ async function startMockBoxBackend() {
     const url = new URL(req.url ?? "/", "http://127.0.0.1");
     if (req.method === "GET" && url.pathname === "/export") {
       const data = files.get(url.searchParams.get("path") ?? "");
-      if (!data) {
-        res.writeHead(404);
-        res.end("Not found");
-        return;
-      }
+      if (!data) { res.writeHead(404); res.end("Not found"); return; }
       res.writeHead(200, { "content-type": "application/octet-stream", "content-length": String(data.length) });
       res.end(data);
       return;
@@ -123,27 +119,20 @@ async function startMockBoxBackend() {
       }
       const body = raw.length > 0 ? (JSON.parse(raw.toString("utf8")) as Record<string, unknown>) : {};
       if (url.pathname === "/upload-commit") {
-        const rec = staged.get(String(body.uploadId ?? ""));
-        if (!rec) {
-          res.writeHead(404);
-          res.end("Not found");
-          return;
-        }
+        const id = String(body.uploadId ?? "");
+        const rec = staged.get(id);
+        if (!rec) { res.writeHead(404); res.end("Not found"); return; }
         const merged = Buffer.concat(rec.chunks);
         const sha256 = createHash("sha256").update(merged).digest("hex");
         files.set(rec.path, merged);
-        staged.delete(String(body.uploadId ?? ""));
+        staged.delete(id);
         res.writeHead(200, { "content-type": "application/json" });
         res.end(JSON.stringify({ ok: true, bytes: merged.length, sha256 }));
         return;
       }
       if (url.pathname === "/read") {
         const data = files.get(String(body.path ?? ""));
-        if (!data) {
-          res.writeHead(404);
-          res.end("Not found");
-          return;
-        }
+        if (!data) { res.writeHead(404); res.end("Not found"); return; }
         res.writeHead(200, { "content-type": "application/json" });
         res.end(JSON.stringify({ content: data.toString("utf8"), truncated: false, size: data.length }));
         return;
@@ -162,7 +151,7 @@ async function startMockBoxBackend() {
   const noopPort = (noopServer.address() as AddressInfo).port;
   return {
     files,
-    ports: { exec: execPort, windows: noopPort, vnc: noopPort },
+    ports: { exec: execPort, windows: noopPort, desktop: noopPort },
     close: async () => {
       await Promise.all([
         new Promise<void>((resolve) => execServer.close(() => resolve())),
@@ -207,7 +196,6 @@ describe("Bot Mode rich-media paste, clickable deliverable file cards & in-Bot p
       expect(mediaRes.files.map((f) => f.name)).toEqual(["brief.pdf", "demo.mp4", "voice.mp3", "proposal.docx"]);
     }
 
-    // Explorer filename echo without text/rtf still captures file; Word/Excel RTF + bitmap stays normal text paste
     expect(
       extractRichPastePayload({
         files: [pngFile],
@@ -223,7 +211,6 @@ describe("Bot Mode rich-media paste, clickable deliverable file cards & in-Bot p
       }),
     ).toEqual({ kind: "none" });
 
-    // Inline HTML <img src="data:image/..."> fallback
     const htmlRes = extractRichPastePayload({
       files: [],
       types: ["text/html"],
@@ -305,12 +292,8 @@ describe("Bot Mode rich-media paste, clickable deliverable file cards & in-Bot p
 
     const deliverables = extractBotTurnDeliverables([{ toolCalls: turnCalls }], finalProse) ?? [];
     expect(deliverables.map((d) => d.path)).toEqual([
-      "/workspace/q4-report.md",
-      "/workspace/data.csv",
-      "/workspace/out/slides.pdf",
-      "/workspace/dashboard.html",
-      "/workspace/chart.png",
-      "/workspace/summary.json",
+      "/workspace/q4-report.md", "/workspace/data.csv", "/workspace/out/slides.pdf",
+      "/workspace/dashboard.html", "/workspace/chart.png", "/workspace/summary.json",
     ]);
     expect(deliverables[0]?.title).toBe("Q4 复盘报告");
     expect(deliverables[0]?.description).toBe("含营收图表");
@@ -348,10 +331,7 @@ describe("Bot Mode rich-media paste, clickable deliverable file cards & in-Bot p
     await registerFrontendServices(root, { shortcutTarget: null });
     const shellFiber = await root.plugin(coreShellPlugin);
     const botFiber = await root.plugin(botModePlugin);
-    cleanups.push(async () => {
-      await botFiber.dispose();
-      await shellFiber.dispose();
-    });
+    cleanups.push(async () => { await botFiber.dispose(); await shellFiber.dispose(); });
     expect(registry.getFactoryCandidates("bot.stage")[0]?.pluginId).toBe(BOT_MODE_PLUGIN_ID);
     root.navigationService.setShellMode("bot");
 
@@ -401,12 +381,7 @@ describe("Bot Mode rich-media paste, clickable deliverable file cards & in-Bot p
         [SpyRpc],
         [WebServer, { pageOrigins: ["http://localhost:1420"] }],
         [Credentials, { file: join(dataDir, "credentials.json") }],
-        [Sessions],
-        [SystemPrompt],
-        [LlmService],
-        [Ui],
-        [Tools],
-        [toolFs],
+        [Sessions], [SystemPrompt], [LlmService], [Ui], [Tools], [toolFs],
         [botPlugin, { dataDir, displayName: "千机文件测试" }],
       ],
     });
@@ -450,8 +425,9 @@ describe("Bot Mode rich-media paste, clickable deliverable file cards & in-Bot p
     writeFileSync(join(dataDir, "secrets.dat"), "top-secret", "utf8");
     await expect(rpc.invoke("bot.files.read", { path: join(dataDir, "secrets.dat") })).rejects.toThrow();
 
-    const exportDest = join(dataDir, "exports", "exported-report.md");
-    mkdirSync(join(dataDir, "exports"), { recursive: true });
+    const exportDir = mkdtempSync(join(tmpdir(), "qj-bot-export-"));
+    cleanups.push(() => rmSync(exportDir, { recursive: true, force: true }));
+    const exportDest = join(exportDir, "exported-report.md");
     const exported = await rpc.invoke<BotFileExportLocalResult>("bot.files.exportLocal", {
       path: "/workspace/report.md", destPath: exportDest,
     });
@@ -467,7 +443,10 @@ describe("Bot Mode rich-media paste, clickable deliverable file cards & in-Bot p
     );
     expect(presentRes.isError).not.toBe(true);
     expect(buildBotSystemPrompt({
-      displayName: "千机测试", soulMarkdown: "# SOUL", memoryMarkdown: "# MEMORY", state: createDefaultBotState("千机测试"),
+      displayName: "千机测试",
+      soulMarkdown: "# SOUL",
+      memoryMarkdown: "# MEMORY",
+      state: buildDefaultBotState({ mainSessionId: snap.mainSessionId, defaultCwd: snap.botCwd, displayName: "千机测试" }),
     })).toContain("bot_present_file");
 
     host.ctx.tools.register({
@@ -477,16 +456,24 @@ describe("Bot Mode rich-media paste, clickable deliverable file cards & in-Bot p
       execute: async () => textOutput("opened in agent sidebar"),
     });
     const seenToolNames: string[][] = [];
-    host.ctx.llm.register("mock-bot", {
-      async *stream(req: LlmRequest): AsyncIterable<StreamChunk> {
-        seenToolNames.push((req.tools ?? []).map((t) => t.name));
-        yield { type: "text_delta", text: "好的，已为你准备好文件。" };
-        yield { type: "done", stopReason: "end_turn" };
+    host.ctx.llm.registerAdapter(
+      { id: "mock-bot", name: "MockBot", api: "mock", baseUrl: "http://mock" },
+      {
+        async *stream(req: LlmRequest): AsyncIterable<StreamChunk> {
+          seenToolNames.push((req.tools ?? []).map((t) => t.name));
+          yield { type: "text-delta", index: 0, text: "好的，已为你准备好文件。" };
+          yield { type: "usage", usage: { inputTokens: 8, outputTokens: 8 } };
+          yield { type: "finish", reason: "stop" };
+        },
       },
-    });
+    );
     const session = await host.ctx.sessions.get(snap.mainSessionId);
-    session?.setModel({ provider: "mock-bot", model: "mock-v1" });
-    await host.ctx.agents.run(snap.mainSessionId, [{ type: "text", text: "给我看报告" }]);
+    expect(session).toBeDefined();
+    if (session) {
+      session.setModel({ provider: "mock-bot", model: "mock-v1" });
+      host.ctx.botHarness?.prompt(session, [{ type: "text", text: "给我看报告" }]);
+      await host.ctx.botHarness?.idle(snap.mainSessionId);
+    }
     expect(seenToolNames.length).toBeGreaterThan(0);
     expect(seenToolNames[0]).toContain("bot_present_file");
     expect(seenToolNames[0]).not.toContain("sidebar_open");

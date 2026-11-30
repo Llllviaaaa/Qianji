@@ -278,7 +278,7 @@ export function BotUserBubbleRow(props: {
               <button
                 key={`${file.path}-${idx}`}
                 type="button"
-                className="dshc-file-attachment-chip qj-bot-user-file-btn"
+                className="dshc-file-attachment-chip"
                 title={`点击预览 ${file.path}`}
                 onClick={() => onOpenFile?.({ path: file.path, title: file.fileName })}
               >
