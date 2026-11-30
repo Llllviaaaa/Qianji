@@ -11,17 +11,10 @@
 import { randomUUID } from "node:crypto";
 import type { LlmAdapter } from "@qianji/llm";
 import type {
-  BotBoxActionKind,
-  BotBoxHandoffActionParams,
-  BotBoxHandoffState,
-  BotBoxStatus,
-  BotComputerEventNotification,
-  BotComputerSnapshot,
-  BotDesktopNotificationPayload,
-  BotExecutionNodeConfigInput,
-  BotExecutionNodePublicConfig,
-  BotExecutionNodeTestResult,
-  LocalToolPermission,
+  BotBoxActionKind, BotBoxHandoffActionParams, BotBoxHandoffState, BotBoxStatus,
+  BotComputerEventNotification, BotComputerSnapshot, BotDesktopNotificationPayload,
+  BotExecutionNodeConfigInput, BotExecutionNodePublicConfig, BotExecutionNodeTestResult,
+  BotLocalBoxSetupState, LocalToolPermission,
 } from "@qianji/protocol";
 import type { ModelRef } from "@qianji/session";
 import type { ToolCall, ToolEnv, ToolOutput } from "@qianji/tools";
@@ -29,17 +22,14 @@ import type { WebServer } from "../../web-server.ts";
 import type { PersistedBotState } from "../defaults.ts";
 import type { BotSecretVault } from "../store-proactive.ts";
 import {
-  BOT_WORKSPACE_INTERCEPTED_TOOLS,
-  buildColdComputerSnapshot,
-  executeBotWorkspaceTool,
-  executeLocalMachineAction,
-  syncVirtualServerFromSnapshot,
-  transitionBoxHandoff,
+  BOT_WORKSPACE_INTERCEPTED_TOOLS, buildColdComputerSnapshot, executeBotWorkspaceTool,
+  executeLocalMachineAction, syncVirtualServerFromSnapshot, transitionBoxHandoff,
 } from "./bot-computer-tools.ts";
 import { runComputerUseSubagent } from "./computer-use-subagent.ts";
 import { DockerBoxManager, type DockerBoxDriver } from "./docker-box-manager.ts";
 import { testExecutionNodeHealth, validateExecutionNode } from "./execution-gateway.ts";
 import { streamTransferBetweenBoxes } from "./file-transfer.ts";
+import { LocalBoxProvisioner, type ProvisionExecRunner } from "./local-box-provisioner.ts";
 import { LocalExecController, type LocalExecApprovalBridge } from "./local-exec.ts";
 import { RemoteBox } from "./remote-box.ts";
 import { VncWsGateway } from "./vnc-tickets.ts";
@@ -68,6 +58,7 @@ export interface VirtualComputerManagerDeps {
   approvalBridge?: LocalExecApprovalBridge;
   isHarnessBusy?: () => boolean;
   dockerDriver?: DockerBoxDriver;
+  provisionExecRunner?: ProvisionExecRunner;
   localEndpointOverride?: () => { url: string; token: string } | null;
   fetchFn?: typeof fetch;
   autoWakeBox?: boolean;
@@ -75,6 +66,7 @@ export interface VirtualComputerManagerDeps {
 
 export class VirtualComputerManager {
   readonly dockerBox: DockerBoxManager;
+  readonly provisioner: LocalBoxProvisioner;
   readonly vnc: VncWsGateway;
   readonly localExec: LocalExecController;
 
@@ -98,6 +90,11 @@ export class VirtualComputerManager {
       fetchFn: deps.fetchFn,
       localEndpointOverride: deps.localEndpointOverride,
     });
+    this.provisioner = new LocalBoxProvisioner({
+      dockerBox: this.dockerBox,
+      execRunner: deps.provisionExecRunner,
+      onProgress: (setup) => { this.emitComputerEvent({ kind: "setupProgress", setup }); },
+    });
     this.vnc = new VncWsGateway();
     this.vnc.setUpstreamResolver(async () => {
       await this.getSnapshot();
@@ -118,29 +115,12 @@ export class VirtualComputerManager {
     });
   }
 
-  attachBroadcaster(fn: ((channel: string, payload: unknown) => void) | undefined): void {
-    this.broadcaster = fn;
-  }
-
-  attachWebServer(webServer: WebServer | undefined): void {
-    this.vnc.attachWebServer(webServer);
-  }
-
-  setHarnessBusyProbe(fn: (() => boolean) | undefined): void {
-    this.harnessBusyProbe = fn;
-  }
-
-  getActiveBox(): RemoteBox | null {
-    return this.activeRemoteBox;
-  }
-
-  private emitComputerEvent(event: BotComputerEventNotification): void {
-    this.broadcaster?.("bot/computer", event);
-  }
-
-  private emitDesktopNotification(notif: BotDesktopNotificationPayload): void {
-    this.broadcaster?.("bot/desktopNotification", notif);
-  }
+  attachBroadcaster(fn: ((channel: string, payload: unknown) => void) | undefined): void { this.broadcaster = fn; }
+  attachWebServer(webServer: WebServer | undefined): void { this.vnc.attachWebServer(webServer); }
+  setHarnessBusyProbe(fn: (() => boolean) | undefined): void { this.harnessBusyProbe = fn; }
+  getActiveBox(): RemoteBox | null { return this.activeRemoteBox; }
+  private emitComputerEvent(event: BotComputerEventNotification): void { this.broadcaster?.("bot/computer", event); }
+  private emitDesktopNotification(notif: BotDesktopNotificationPayload): void { this.broadcaster?.("bot/desktopNotification", notif); }
 
   private ensureNodeRecord(st: PersistedBotState): PersistedExecutionNodeRecord {
     if (!st.executionNode) st.executionNode = buildDefaultExecutionNodeRecord();
@@ -268,6 +248,7 @@ export class VirtualComputerManager {
         },
         localComputer,
         handoff,
+        setup: this.provisioner.state,
         ...(this.latestScreenshotBase64 ? { latestScreenshotBase64: this.latestScreenshotBase64 } : {}),
       };
     }
@@ -277,6 +258,7 @@ export class VirtualComputerManager {
       handoff,
       pendingReload: this.pendingReload,
       activeName: this.activeName,
+      setup: this.provisioner.state,
       latestScreenshotBase64: this.latestScreenshotBase64,
     });
   }
@@ -290,11 +272,29 @@ export class VirtualComputerManager {
       executionNode,
       localComputer: this.localExec.getInfo(),
       handoff: st.boxHandoff ?? { status: "idle" },
+      setup: this.provisioner.state,
       ...(this.latestScreenshotBase64 ? { latestScreenshotBase64: this.latestScreenshotBase64 } : {}),
     };
     syncVirtualServerFromSnapshot(st, snapshot);
     this.lastSnapshot = snapshot;
     return snapshot;
+  }
+
+  async setupLocalBox(): Promise<{ ok: boolean; message: string; setup: BotLocalBoxSetupState; snapshot: BotComputerSnapshot }> {
+    const st = await this.deps.ensureLoaded();
+    const rec = this.ensureNodeRecord(st);
+    if (rec.enabled) {
+      rec.enabled = false;
+      rec.revision = randomUUID();
+      st.virtualServer.mode = "local";
+      this.vnc.revokeAll();
+      this.deps.persist();
+    }
+    const res = await this.provisioner.setup();
+    const snapshot = await this.getSnapshot();
+    this.deps.persist();
+    this.emitComputerEvent({ kind: "snapshot", snapshot });
+    return { ok: res.ok, message: res.message, setup: res.setup, snapshot };
   }
 
   async performBoxAction(action: BotBoxActionKind): Promise<{ ok: boolean; message: string; snapshot: BotComputerSnapshot }> {
@@ -459,11 +459,7 @@ export class VirtualComputerManager {
     return result.summary;
   }
 
-  async executeLocalMachineTool(
-    kind: "exec" | "read",
-    args: Record<string, unknown>,
-    env: ToolEnv,
-  ): Promise<ToolOutput> {
+  async executeLocalMachineTool(kind: "exec" | "read", args: Record<string, unknown>, env: ToolEnv): Promise<ToolOutput> {
     return executeLocalMachineAction(kind, args, env, this.localExec);
   }
 
@@ -473,12 +469,7 @@ export class VirtualComputerManager {
     if (!this.activeRemoteBox && this.autoWakeBox && BOT_WORKSPACE_INTERCEPTED_TOOLS.has(call.name)) {
       await this.getSnapshot();
     }
-    return executeBotWorkspaceTool({
-      call,
-      env,
-      activeBox: this.activeRemoteBox,
-      localExec: this.localExec,
-    });
+    return executeBotWorkspaceTool({ call, env, activeBox: this.activeRemoteBox, localExec: this.localExec });
   }
 
   async dispose(): Promise<void> {

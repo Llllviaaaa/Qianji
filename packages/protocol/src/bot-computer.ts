@@ -14,6 +14,28 @@ export type BotBoxSource = "local-docker" | "execution-node";
 
 export type BotBoxLifecycle = "running" | "stopped" | "starting" | "unavailable" | "error";
 
+export type BotLocalBoxSetupStage =
+  | "idle"
+  | "detecting"
+  | "starting-engine"
+  | "installing-engine"
+  | "building-image"
+  | "starting-container"
+  | "ready"
+  | "reboot-required"
+  | "error";
+
+export interface BotLocalBoxSetupState {
+  stage: BotLocalBoxSetupStage;
+  running: boolean;
+  stepIndex: number;
+  totalSteps: number;
+  stepLabel: string;
+  detail?: string;
+  error?: string;
+  updatedAt: number;
+}
+
 export interface BotBoxServicesState {
   exec: boolean;
   windows: boolean;
@@ -91,6 +113,7 @@ export interface BotComputerSnapshot {
   executionNode: BotExecutionNodePublicConfig;
   localComputer: BotLocalComputerInfo;
   handoff: BotBoxHandoffState;
+  setup?: BotLocalBoxSetupState;
   latestScreenshotBase64?: string;
 }
 
@@ -116,6 +139,10 @@ export interface BotComputerRpcMethodMap {
     params: { action: BotBoxActionKind };
     result: { ok: boolean; message: string; snapshot: BotComputerSnapshot };
   };
+  "bot.computer.setupLocal": {
+    params: Record<string, never>;
+    result: { ok: boolean; message: string; setup: BotLocalBoxSetupState; snapshot: BotComputerSnapshot };
+  };
   "bot.computer.executionNode.save": {
     params: BotExecutionNodeConfigInput;
     result: { executionNode: BotExecutionNodePublicConfig; snapshot: BotComputerSnapshot };
@@ -137,4 +164,5 @@ export interface BotComputerRpcMethodMap {
 /** Server-push notification payload broadcast on `bot/computer`. */
 export type BotComputerEventNotification =
   | { kind: "snapshot"; snapshot: BotComputerSnapshot }
-  | { kind: "handoff"; handoff: BotBoxHandoffState };
+  | { kind: "handoff"; handoff: BotBoxHandoffState }
+  | { kind: "setupProgress"; setup: BotLocalBoxSetupState };

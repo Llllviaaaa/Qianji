@@ -27,6 +27,7 @@ export interface BotComputerNativeHost {
     args: Record<string, unknown>,
     env: ToolEnv,
   ): Promise<ToolOutput>;
+  setupVirtualDesktop?(): Promise<{ ok: boolean; message: string; stage: string }>;
 }
 
 export const BOT_COMPUTER_NATIVE_TOOL_SCHEMAS: readonly ToolSchema[] = [
@@ -85,6 +86,12 @@ export const BOT_COMPUTER_NATIVE_TOOL_SCHEMAS: readonly ToolSchema[] = [
       },
       required: ["task"],
     },
+  },
+  {
+    name: "bot_setup_virtual_desktop",
+    description:
+      "One-click automatic setup for Bot's local Linux virtual desktop (`qianji-bot-box`): detects or launches Docker Desktop / installs lightweight Docker Engine in WSL2, builds the local desktop image, and starts the virtual desktop container.",
+    parameters: { type: "object", properties: {} },
   },
   {
     name: "local_machine_exec",
@@ -163,6 +170,13 @@ export async function executeBotComputerNativeTool(
       signal: env.signal,
     });
     return textOutput(summary);
+  }
+  if (name === "bot_setup_virtual_desktop") {
+    if (!host.setupVirtualDesktop) {
+      return textOutput("One-click virtual desktop setup is unavailable in this environment.", true);
+    }
+    const res = await host.setupVirtualDesktop();
+    return textOutput(`[${res.stage}] ${res.message}`, !res.ok);
   }
   if (name === "local_machine_exec") {
     return host.executeLocalMachineTool("exec", args, env);

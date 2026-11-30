@@ -304,6 +304,16 @@ export function createIsolatedPoolEntry(
       if (!snapshot.cwd && nextOptions.cwd) {
         patch({ cwd: nextOptions.cwd });
       }
+      if (nextOptions.permissionMode !== undefined || nextOptions.agentMode !== undefined) {
+        const nextPerm = nextOptions.permissionMode ?? snapshot.permissionMode;
+        const nextAgent = nextOptions.agentMode ?? snapshot.agentMode;
+        if (nextPerm !== snapshot.permissionMode || nextAgent !== snapshot.agentMode) {
+          patch({ permissionMode: nextPerm, agentMode: nextAgent });
+          if (snapshot.runtimeId !== null) {
+            void harnessRuntimes.setPermission(snapshot.runtimeId, { permission: nextPerm, agentMode: nextAgent }).catch(() => undefined);
+          }
+        }
+      }
       if (snapshot.runtimeId === null && nextOptions.model) {
         pendingExplicitModel = nextOptions.model;
         patch({

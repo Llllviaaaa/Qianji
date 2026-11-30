@@ -5,7 +5,7 @@
  */
 import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
-import { Pencil, Sparkles } from "lucide-react";
+import { Pencil, Sparkles, X } from "lucide-react";
 import {
   openSettingsPage,
   useFrontendService,
@@ -78,7 +78,9 @@ export function useCompanionTaskRuntime(
 
   const retained = useSessionHandle(
     canAttach ? targetSessionFile : null,
-    canAttach ? { isolated: false, autoStart: true, cwd: effectiveCwd } : undefined,
+    canAttach
+      ? { isolated: false, autoStart: true, cwd: effectiveCwd, permissionMode: "full-access", agentMode: "agent" }
+      : undefined,
     ctx,
   );
 
@@ -198,9 +200,22 @@ export function BotCharacterStage({ ctx }: { readonly ctx?: Context }): ReactEle
       : taskPresence.action;
 
   const activePreset = snapshot.profile.avatarPreset;
+  const viewingApprovalsTab = ui.rightPanelOpen && ui.rightTab === "approvals";
+  const allApprovalsDismissed =
+    snapshot.pendingApprovals.length > 0 &&
+    snapshot.pendingApprovals.every((apr) => ui.dismissedApprovalIds.includes(apr.id));
+  const suppressApprovalBubble =
+    taskPresence.phase === "awaiting-approval" && (viewingApprovalsTab || allApprovalsDismissed);
   const showBubble =
     (director.demoReelActive && director.demoReelCaption !== null) ||
-    AUTO_VISIBLE_BUBBLE_PHASES.has(taskPresence.phase);
+    (!suppressApprovalBubble && AUTO_VISIBLE_BUBBLE_PHASES.has(taskPresence.phase));
+
+  const dismissCurrentApprovalBubble = () => {
+    const ids = snapshot.pendingApprovals.map((apr) => apr.id);
+    if (ids.length === 0) return;
+    const merged = Array.from(new Set([...ui.dismissedApprovalIds, ...ids])).slice(-50);
+    patchBotUi({ dismissedApprovalIds: merged });
+  };
 
   const bubbleText =
     director.demoReelActive && director.demoReelCaption !== null
@@ -225,11 +240,13 @@ export function BotCharacterStage({ ctx }: { readonly ctx?: Context }): ReactEle
     switch (chip.id) {
       case "approve-first": {
         const targetId = chip.approvalId ?? snapshot.pendingApprovals[0]?.id;
+        dismissCurrentApprovalBubble();
         patchBotUi({ characterMoodMode: "auto", characterSpeech: null });
         if (targetId !== undefined) void ctrl.resolveApproval(targetId, "approved");
         return;
       }
       case "open-approvals":
+        dismissCurrentApprovalBubble();
         patchBotUi({
           rightPanelOpen: true,
           rightTab: "approvals",
@@ -292,6 +309,21 @@ export function BotCharacterStage({ ctx }: { readonly ctx?: Context }): ReactEle
             data-testid="bot-companion-speech-bubble"
             role="status"
           >
+            {taskPresence.phase === "awaiting-approval" && !director.demoReelActive && (
+              <button
+                type="button"
+                data-testid="companion-bubble-dismiss"
+                className="qj-portal-bubble-close-btn"
+                title="收起提醒气泡"
+                aria-label="收起提醒气泡"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  dismissCurrentApprovalBubble();
+                }}
+              >
+                <X size={11} strokeWidth={2.2} />
+              </button>
+            )}
             <span>{bubbleText}</span>
             {visibleQuickActions.length > 0 && (
               <div className="qj-bubble-quick-actions" data-testid="bot-companion-quick-actions">

@@ -178,7 +178,15 @@ export async function runVirtualServerAction(
     return { ok: true, message: "本地虚拟电脑已停止并进入休眠待命", virtualServer: st.virtualServer };
   }
 
-  if (action === "start" || action === "restart" || action === "provision-local") {
+  if (action === "provision-local") {
+    st.virtualServer.lifecycle = "running";
+    st.virtualServer.local.engineState = "provisioning";
+    const res = await deps.computer.setupLocalBox();
+    await refreshLiveLocalMetrics(st, deps, true);
+    return { ok: res.ok, message: res.message, virtualServer: st.virtualServer };
+  }
+
+  if (action === "start" || action === "restart") {
     st.virtualServer.lifecycle = "running";
     st.virtualServer.local.engineState = "running";
     const boxAct = action === "restart" ? "restart" : "start";

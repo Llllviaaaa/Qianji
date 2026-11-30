@@ -9,8 +9,9 @@
 import { execFile, spawn, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join } from "node:path";
 import type { BotBoxLifecycle, BotBoxServicesState } from "@qianji/protocol";
+import { resolveBoxBuildContextDir } from "./box-context-assets.ts";
 import { testExecutionNodeHealth } from "./execution-gateway.ts";
 
 export const DEFAULT_BOX_CONTAINER_NAME = "qianji-bot-box";
@@ -102,19 +103,10 @@ function loadOrCreateBoxToken(tokenFile: string): string {
   return fresh;
 }
 
-function locateBoxDockerfile(): string | undefined {
-  const candidates = [
-    resolve(process.cwd(), "deploy", "box"),
-    ...(typeof import.meta.dirname === "string"
-      ? [resolve(import.meta.dirname, "..", "..", "..", "..", "..", "deploy", "box")]
-      : []),
-  ];
-  return candidates.find((dir) => existsSync(join(dir, "Dockerfile")));
-}
-
 export class DockerBoxManager {
   readonly containerName: string;
   readonly image: string;
+  private readonly dataDir: string;
   private readonly driver: DockerBoxDriver;
   private readonly fetchFn: typeof fetch;
   private readonly tokenFile: string;
@@ -127,6 +119,7 @@ export class DockerBoxManager {
   private userStopped = false;
 
   constructor(options: DockerBoxManagerOptions) {
+    this.dataDir = options.dataDir;
     this.containerName = options.containerName ?? DEFAULT_BOX_CONTAINER_NAME;
     this.image = options.image ?? DEFAULT_BOX_IMAGE;
     this.driver = options.driver ?? defaultDockerDriver();
@@ -302,20 +295,20 @@ export class DockerBoxManager {
     };
   }
 
-  private async ensureImageReady(): Promise<{ ok: boolean; error?: string }> {
+  async ensureImageReady(): Promise<{ ok: boolean; error?: string }> {
     const inspectImg = await this.driver.runDocker(["image", "inspect", this.image, "--format", "{{.Id}}"], 5_000);
     if (inspectImg.exitCode === 0 && inspectImg.stdout.trim() !== "") return { ok: true };
 
-    const dockerContext = locateBoxDockerfile();
+    const dockerContext = resolveBoxBuildContextDir(this.dataDir);
     if (dockerContext) {
-      const built = await this.driver.runDocker(["build", "-t", this.image, dockerContext], 300_000);
+      const built = await this.driver.runDocker(["build", "-t", this.image, dockerContext], 600_000);
       if (built.exitCode === 0) return { ok: true };
       return { ok: false, error: built.stderr.trim() || "构建本地虚拟桌面镜像失败" };
     }
 
     const pulled = await this.driver.runDocker(["pull", this.image], 300_000);
     if (pulled.exitCode === 0) return { ok: true };
-    return { ok: false, error: pulled.stderr.trim() || `未找到镜像 ${this.image} 且缺少 deploy/box/Dockerfile` };
+    return { ok: false, error: pulled.stderr.trim() || `未找到镜像 ${this.image} 且缺少内置虚拟桌面构建上下文` };
   }
 
   async start(): Promise<{ ok: boolean; message: string; probe: DockerBoxProbeResult }> {

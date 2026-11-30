@@ -7,7 +7,7 @@
  */
 import type { ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
-import { AlertTriangle, Check, Hand, Loader2, Maximize2, Settings, X } from "lucide-react";
+import { AlertTriangle, Check, Hand, Loader2, Maximize2, Play, Settings, Sparkles, X } from "lucide-react";
 import { openBotModal, useBotSnapshot } from "../botStore";
 import { BotVncCanvas } from "./BotVncCanvas";
 import { closeComputerStudio, patchComputerStudioUi } from "./computerStudioStore";
@@ -30,6 +30,8 @@ export function BotComputerStudioPane({
   const isHandoffActive = snap.handoff.status === "active";
   const isHandoffRequested = snap.handoff.status === "requested";
   const showLiveVnc = snap.box.desktopReady && snap.box.vncUrl !== null;
+  const setup = snap.setup;
+  const isSetupRunning = setup?.running === true || ui.busyAction === "box:setupLocal";
 
   const handleClose = () => {
     if (onClose) {
@@ -135,16 +137,55 @@ export function BotComputerStudioPane({
                   <span className="dot files" />
                   <span className="dot term" />
                 </div>
-                {!isRemote && !snap.box.dockerAvailable ? (
-                  <button
-                    type="button"
-                    data-testid="computer-goto-settings-btn"
-                    className="qj-rokbot-screen-ghost-pill"
-                    onClick={openComputerSettings}
-                  >
-                    <Settings size={12} />
-                    <span>配置运行环境</span>
-                  </button>
+                {!isRemote && isSetupRunning ? (
+                  <div className="qj-cs-standby-stack" data-testid="computer-setup-progress">
+                    <span className="qj-rokbot-screen-ghost-pill">
+                      <Loader2 size={12} className="animate-spin" />
+                      <span>
+                        {setup?.stepLabel || "正在配置本地虚拟桌面…"}
+                        {setup && setup.stepIndex > 0 ? ` (${setup.stepIndex}/${setup.totalSteps})` : ""}
+                      </span>
+                    </span>
+                    {setup?.detail && <span className="qj-cs-standby-hint">{setup.detail}</span>}
+                  </div>
+                ) : !isRemote && !snap.box.dockerAvailable ? (
+                  <div className="qj-cs-standby-stack">
+                    {(setup?.stage === "reboot-required" || setup?.error) && (
+                      <span className="qj-cs-standby-hint" data-testid="computer-setup-status-msg">
+                        {setup.detail ?? setup.error}
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      data-testid="computer-setup-local-btn"
+                      className="qj-rokbot-screen-setup-btn"
+                      onClick={() => void studio.setupLocalBox()}
+                    >
+                      <Sparkles size={12.5} />
+                      <span>一键配置本地虚拟桌面</span>
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="computer-goto-settings-btn"
+                      className="qj-rokbot-screen-ghost-pill"
+                      onClick={openComputerSettings}
+                    >
+                      <Settings size={12} />
+                      <span>电脑与远程节点设置</span>
+                    </button>
+                  </div>
+                ) : !isRemote && snap.box.state === "stopped" ? (
+                  <div className="qj-cs-standby-stack">
+                    <button
+                      type="button"
+                      data-testid="computer-start-local-btn"
+                      className="qj-rokbot-screen-setup-btn"
+                      onClick={() => void studio.runBoxAction("start")}
+                    >
+                      <Play size={12} />
+                      <span>启动本地虚拟桌面</span>
+                    </button>
+                  </div>
                 ) : isRemote && snap.box.state === "error" ? (
                   <button
                     type="button"

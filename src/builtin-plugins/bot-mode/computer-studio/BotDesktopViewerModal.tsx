@@ -12,7 +12,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactElement } from "react";
 import { createPortal } from "react-dom";
 import type { Context } from "@deepseek-ai/cordis";
-import { Check, Loader2, Maximize2, Minimize2, Send, Settings, X } from "lucide-react";
+import { Check, Loader2, Maximize2, Minimize2, Play, Send, Settings, Sparkles, X } from "lucide-react";
 import type RFB from "@novnc/novnc";
 import { openBotModal, useBotSnapshot } from "../botStore";
 import { BotVncCanvas } from "./BotVncCanvas";
@@ -34,6 +34,8 @@ export function BotDesktopViewerModal({ ctx }: { readonly ctx?: Context }): Reac
   const isRemote = snap.box.source === "execution-node";
   const showLiveVnc = snap.box.desktopReady && snap.box.vncUrl !== null;
   const isHandoffPending = snap.handoff.status === "requested" || snap.handoff.status === "active";
+  const setup = snap.setup;
+  const isSetupRunning = setup?.running === true || ui.busyAction === "box:setupLocal";
   const posterSrc = snap.latestScreenshotBase64
     ? `data:image/png;base64,${snap.latestScreenshotBase64}`
     : null;
@@ -187,12 +189,51 @@ export function BotDesktopViewerModal({ ctx }: { readonly ctx?: Context }): Reac
             />
           ) : (
             <div className="qj-rokbot-viewer-standby" data-testid="computer-viewer-standby">
-              {!isRemote && !snap.box.dockerAvailable ? (
+              {!isRemote && isSetupRunning ? (
                 <>
-                  <div>未检测到运行中的 Docker 引擎</div>
-                  <button type="button" className="qj-cs-vnc-bar-btn primary" onClick={handleOpenSettings}>
-                    <Settings size={13.5} />
-                    <span>前往电脑设置</span>
+                  <Loader2 size={20} className="animate-spin" />
+                  <div>
+                    {setup?.stepLabel || "正在一键配置本地虚拟桌面…"}
+                    {setup && setup.stepIndex > 0 ? ` (${setup.stepIndex}/${setup.totalSteps})` : ""}
+                  </div>
+                  {setup?.detail && <div className="qj-cs-standby-hint">{setup.detail}</div>}
+                </>
+              ) : !isRemote && !snap.box.dockerAvailable ? (
+                <>
+                  <div>
+                    {setup?.stage === "reboot-required"
+                      ? (setup.detail ?? "请重启电脑完成虚拟化组件启用")
+                      : setup?.error
+                        ? setup.error
+                        : "未检测到运行中的本地虚拟桌面环境"}
+                  </div>
+                  <div className="qj-cs-standby-actions">
+                    <button
+                      type="button"
+                      data-testid="viewer-setup-local-btn"
+                      className="qj-cs-vnc-bar-btn primary"
+                      onClick={() => void studio.setupLocalBox()}
+                    >
+                      <Sparkles size={13.5} />
+                      <span>一键配置本地虚拟桌面</span>
+                    </button>
+                    <button type="button" className="qj-cs-vnc-bar-btn" onClick={handleOpenSettings}>
+                      <Settings size={13.5} />
+                      <span>电脑设置</span>
+                    </button>
+                  </div>
+                </>
+              ) : !isRemote && snap.box.state === "stopped" ? (
+                <>
+                  <div>本地虚拟桌面当前处于待命状态</div>
+                  <button
+                    type="button"
+                    data-testid="viewer-start-local-btn"
+                    className="qj-cs-vnc-bar-btn primary"
+                    onClick={() => void studio.runBoxAction("start")}
+                  >
+                    <Play size={13.5} />
+                    <span>启动本地虚拟桌面</span>
                   </button>
                 </>
               ) : isRemote && snap.box.state === "error" ? (

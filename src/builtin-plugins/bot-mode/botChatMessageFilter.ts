@@ -3,6 +3,8 @@
  * (`extractBotQuickOptions`), and per-turn consecutive assistant message
  * collapser (`filterVisibleBotMessages`) for Bot Companion Chat.
  */
+import type { BotDeliverableFileCard } from "@qianji/protocol";
+import { extractBotTurnDeliverables } from "./botDeliverableFiles";
 
 const ORPHAN_BOT_THINK_PREFIX_RE =
   /^(?:(?!(?:<(?:think(?:ing)?|thought)(?:\s|>)))[\s\S])*?<\/(?:think(?:ing)?|thought)\s*>\s*/i;
@@ -74,6 +76,7 @@ function collapseBotAssistantGroup<
     readonly content: string;
     readonly toolCalls?: readonly unknown[];
     readonly usedSkills?: readonly string[];
+    readonly deliverables?: readonly BotDeliverableFileCard[];
   },
 >(group: readonly T[], groupStreaming: boolean): T | undefined {
   const lastMsg = group[group.length - 1];
@@ -86,11 +89,13 @@ function collapseBotAssistantGroup<
     if ((msg.toolCalls?.length ?? 0) > 0) break;
     const cleaned = stripBotThinking(msg.content);
     if (cleaned.trim() !== "") {
-      if (cleaned === msg.content && usedSkills === undefined) return msg;
+      const deliverables = !groupStreaming ? extractBotTurnDeliverables(group, cleaned) : undefined;
+      if (cleaned === msg.content && usedSkills === undefined && deliverables === undefined) return msg;
       return {
         ...msg,
         content: cleaned,
         ...(usedSkills !== undefined ? { usedSkills } : {}),
+        ...(deliverables !== undefined ? { deliverables } : {}),
       };
     }
   }
@@ -104,11 +109,13 @@ function collapseBotAssistantGroup<
     if (msg === undefined) continue;
     const cleaned = stripBotThinking(msg.content);
     if (cleaned.trim() !== "") {
-      if (cleaned === msg.content && usedSkills === undefined) return msg;
+      const deliverables = extractBotTurnDeliverables(group, cleaned);
+      if (cleaned === msg.content && usedSkills === undefined && deliverables === undefined) return msg;
       return {
         ...msg,
         content: cleaned,
         ...(usedSkills !== undefined ? { usedSkills } : {}),
+        ...(deliverables !== undefined ? { deliverables } : {}),
       };
     }
   }
@@ -144,6 +151,9 @@ export function filterVisibleBotMessages<
       }
     } else {
       flushGroup(false);
+      if (msg.role === "user" && msg.content.trimStart().startsWith("[系统授权续行]")) {
+        continue;
+      }
       if (msg.role === "user" || stripBotThinking(msg.content).trim() !== "") {
         out.push(msg);
       }

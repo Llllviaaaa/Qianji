@@ -83,6 +83,12 @@ export function registerBotComputerRpc(
     return res;
   });
 
+  rpcCtx.rpc.method("bot.computer.setupLocal", async () => {
+    const res = await store.computer.setupLocalBox().catch(rethrowComputerError);
+    notifyUpdated("computer-setup-local");
+    return res;
+  });
+
   rpcCtx.rpc.method("bot.computer.executionNode.save", async (raw) => {
     const p = asObject(raw);
     const res = await store.computer

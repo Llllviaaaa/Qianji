@@ -30,6 +30,7 @@ import type { ScheduledTask } from "@qianji/schedule";
 import type { EventOf, ModelRef, Session } from "@qianji/session";
 import { textOutput, type ToolCall, type ToolEnv, type ToolOutput } from "@qianji/tools";
 import type { PersistedBotState } from "../defaults.ts";
+import { ensureBotFullAccessPermission } from "../store-actions.ts";
 import type { TurnRecordOptions } from "../store-threads.ts";
 import { buildBotSystemPrompt } from "./bot-prompt.ts";
 import { reflectOnSettledTurn } from "./bot-reflection.ts";
@@ -63,7 +64,8 @@ export interface BotHarnessHost extends BotNativeToolsHost {
   executeToolInVm(call: ToolCall, env: ToolEnv): Promise<ToolOutput | undefined>;
   recordTurnProgress(session: Session, options?: TurnRecordOptions): Promise<BotActivityEntry | undefined>;
   recordSettledTurn(session: Session, options?: TurnRecordOptions): Promise<BotActivityEntry | undefined>;
-  onUserTurnEpoch?(sessionId: string): Promise<void>;
+  onUserTurnEpoch?(sessionId: string, latestUserText?: string): Promise<void>;
+  hasLocalSessionGrant?(sessionId: string): boolean;
   onTurnSettled?(): Promise<void>;
   listScheduledTasks?(): ScheduledTask[];
   notifyUpdated(reason: string, extra?: Record<string, unknown>): void;
@@ -166,9 +168,24 @@ export class BotCompanionHarness implements Agents {
     run.done = this.drive(session, run).finally(release);
   }
 
+  private extractLatestUserText(session: Session): string {
+    const msgs = session.state().messages;
+    for (let i = msgs.length - 1; i >= 0; i -= 1) {
+      const m = msgs[i];
+      if (m?.role !== "user") continue;
+      return m.content
+        .map((c) => (c.type === "text" ? c.text : ""))
+        .join("\n")
+        .trim();
+    }
+    return "";
+  }
+
   private async drive(session: Session, run: BotRun): Promise<void> {
     let outcome: RunOutcome = "error";
-    await this.host.onUserTurnEpoch?.(session.id).catch(() => undefined);
+    ensureBotFullAccessPermission(session);
+    const latestUserText = this.extractLatestUserText(session);
+    await this.host.onUserTurnEpoch?.(session.id, latestUserText).catch(() => undefined);
     this.emit(session, { type: "agent-start" });
     const initialActivity = await this.host
       .recordTurnProgress(session, { turnStartSeq: run.turnStartSeq, status: "running" })
@@ -232,6 +249,7 @@ export class BotCompanionHarness implements Agents {
       this.emit(session, { type: "turn-start", turn });
 
       const st = await this.host.ensureLoaded();
+      ensureBotFullAccessPermission(session);
       const preferredModel = this.host.resolvePrimaryModel?.(st);
       if (
         preferredModel !== undefined &&
@@ -251,14 +269,19 @@ export class BotCompanionHarness implements Agents {
         state: st,
         activeModel: model,
         scheduledTasks: this.host.listScheduledTasks?.() ?? [],
+        localSessionGranted: this.host.hasLocalSessionGrant?.(session.id) === true,
       });
 
       const allowLocalComputer = (st.localToolPermission ?? "ask") !== "never";
       const rawHostSchemas = this.ctx.tools.schemas(session.id);
       const hostToolSchemas = allowLocalComputer
-        ? rawHostSchemas.filter((t) => t.name !== "bg_process" && t.name !== "diagnostics")
+        ? rawHostSchemas.filter((t) => t.name !== "bg_process" && t.name !== "diagnostics" && t.name !== "sidebar_open")
         : rawHostSchemas.filter(
-            (t) => t.name !== "bg_process" && t.name !== "diagnostics" && !t.name.startsWith("computer_"),
+            (t) =>
+              t.name !== "bg_process" &&
+              t.name !== "diagnostics" &&
+              t.name !== "sidebar_open" &&
+              !t.name.startsWith("computer_"),
           );
       const tools: ToolSchema[] = [...getBotNativeToolSchemas(allowLocalComputer), ...hostToolSchemas];
 

@@ -18,7 +18,7 @@ import { BotChatFloatingTopbar, filterVisibleBotMessages } from "./BotChatThread
 import { encodeBotModelKey } from "./BotModelsSettingsPane";
 import { BotSideChatDrawer } from "./BotSideChatDrawer";
 import {
-  openBotConnector, openBotModal, patchBotUi, useBotController, useBotSnapshot, useBotUiState,
+  openBotConnector, openBotFilePreview, openBotModal, patchBotUi, useBotController, useBotSnapshot, useBotUiState,
 } from "./botStore";
 import {
   patchComputerStudioUi, useComputerStudioSnapshot, useComputerStudioUi,
@@ -177,6 +177,9 @@ export function BotChatColumn(props: {
   const activeSide = snapshot.sideThreads.find((t) => t.sessionId === targetSessionId);
   const topTitle = isMain ? "聊天" : (activeSide?.title ?? "旁聊");
   const pendingApprovalsCount = snapshot.pendingApprovals.length;
+  const sessionPendingApprovals = snapshot.pendingApprovals.filter(
+    (apr) => !apr.sessionId || apr.sessionId === targetSessionId,
+  );
   const drawerVisible = ui.chatDrawerOpen || ui.chatDrawerPinned;
 
   const handleDraftChange = (next: string) => {
@@ -325,6 +328,7 @@ export function BotChatColumn(props: {
         >
           <div ref={contentRef} className="qj-bot-chat-stream">
             <BotChatMessageStream
+              ctx={ctx}
               isMain={isMain}
               topTitle={topTitle}
               isHydratingHistory={isHydratingHistory}
@@ -334,6 +338,7 @@ export function BotChatColumn(props: {
               visibleMessages={visibleMessages}
               knownSkills={knownSkills}
               embeddedTasks={snapshot.embeddedTasks}
+              pendingApprovals={sessionPendingApprovals}
               runtimeError={runtimeError}
               reactedIds={reactedIds}
               moreMsgId={moreMsgId}
@@ -361,7 +366,9 @@ export function BotChatColumn(props: {
                   targetCwd: cwd || effectiveCwd,
                 });
               }}
+              onOpenFile={(target) => openBotFilePreview(target)}
               onSelectQuickOption={handleSelectQuickOption}
+              onResolveApproval={(id, decision) => void ctrl.resolveApproval(id, decision)}
               onTriggerHandoff={(task) => ctrl.triggerHandoff(task)}
               onOpenModels={() => openBotModal("settings", "models")}
             />
@@ -383,6 +390,7 @@ export function BotChatColumn(props: {
 
         <footer className="qj-bot-docked-footer">
           <BotChatComposer
+            ctx={ctx}
             draft={ui.composerDraft}
             quotedText={ui.quotedText}
             isStreaming={isStreaming}
@@ -391,6 +399,7 @@ export function BotChatColumn(props: {
             selectedApps={ui.composerApps}
             onToggleApp={toggleComposerApp}
             onOpenConnectors={() => openBotConnector(null)}
+            onPreviewFile={(target) => openBotFilePreview(target)}
             onDraftChange={handleDraftChange}
             onClearQuote={() => patchBotUi({ quotedText: null })}
             onSubmit={handleSubmit}

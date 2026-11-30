@@ -82,7 +82,7 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
       return store.isAppPolicyConnectedSync(def.connectorId);
     }
     if (isBot) {
-      if (def.name === "bg_process" || def.name === "diagnostics") {
+      if (def.name === "bg_process" || def.name === "diagnostics" || def.name === "request_permission") {
         return false;
       }
       if (
@@ -126,6 +126,24 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
   const harnessHost = createBotHarnessHost(store, notifyUpdated, () => ctx.get("schedule") as Schedule | undefined);
   const botHarness = new BotCompanionHarness(ctx, harnessHost);
   store.computer.setHarnessBusyProbe(() => botHarness.isBusy());
+  store.setApprovalListener((reason, extra) => notifyUpdated(reason, extra));
+  store.setLocalContinuationListener((cont) => {
+    void (async () => {
+      const session = await ctx.sessions.get(cont.sessionId).catch(() => undefined);
+      if (session === undefined || botHarness.status(cont.sessionId).running) return;
+      const summaryLines = [
+        `[系统授权续行] 用户已批准「${cont.title}」并开放本会话本机操作权限。`,
+        ...(cont.command ? [`已执行命令：${cont.command}（exitCode=${cont.exitCode ?? 0}）`] : []),
+        ...(cont.output ? [`命令输出：\n${cont.output}`] : []),
+        "请基于上述状态继续完成用户刚才的请求（本会话本地命令权限已放行，切勿再提示 ask 模式受限）。",
+      ];
+      try {
+        botHarness.prompt(session, [{ type: "text", text: summaryLines.join("\n") }]);
+      } catch {
+        // Session may be busy or missing a model; ignore non-fatal continuation failure.
+      }
+    })();
+  });
   ctx.provide("botHarness", botHarness);
 
   const pulseEngine = new ProactivePulseEngine({

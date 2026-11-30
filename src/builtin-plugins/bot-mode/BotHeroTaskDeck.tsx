@@ -45,7 +45,9 @@ export function BotHeroTaskDeck(): ReactElement {
 
   const retained = useSessionHandle(
     canAttach ? targetSessionFile : null,
-    canAttach ? { isolated: false, autoStart: false, cwd: effectiveCwd } : undefined,
+    canAttach
+      ? { isolated: false, autoStart: false, cwd: effectiveCwd, permissionMode: "full-access", agentMode: "agent" }
+      : undefined,
   );
 
   useEffect(() => () => setHoveredHeroTaskPreview(null), []);

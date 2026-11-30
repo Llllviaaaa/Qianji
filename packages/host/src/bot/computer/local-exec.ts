@@ -58,6 +58,7 @@ export class LocalExecController implements SandBox {
   private permission: LocalToolPermission;
   private readonly epochs = new Map<string, number>();
   private readonly pendingByApproval = new Map<string, TrackedLocalApproval>();
+  private readonly sessionGrants = new Map<string, number>();
 
   constructor(
     private readonly deps: {
@@ -97,9 +98,46 @@ export class LocalExecController implements SandBox {
     this.permission = next;
     await this.deps.setPermission(next);
     if (next === "never") {
+      this.revokeSessionGrant();
       await this.retireAllPending("本机访问权限已切换为禁止，待审批请求已自动失效");
     }
     return next;
+  }
+
+  hasSessionGrant(sessionId: string): boolean {
+    const expiresAt = this.sessionGrants.get(sessionId);
+    if (expiresAt === undefined) return false;
+    if (Date.now() >= expiresAt) {
+      this.sessionGrants.delete(sessionId);
+      return false;
+    }
+    return true;
+  }
+
+  grantSession(sessionId: string, ttlMs = LOCAL_APPROVAL_TTL_MS): void {
+    if (!sessionId) return;
+    this.sessionGrants.set(sessionId, Date.now() + ttlMs);
+    for (const [id, rec] of this.pendingByApproval) {
+      if (rec.sessionId === sessionId) this.pendingByApproval.delete(id);
+    }
+  }
+
+  revokeSessionGrant(sessionId?: string): void {
+    if (sessionId === undefined) {
+      this.sessionGrants.clear();
+      return;
+    }
+    this.sessionGrants.delete(sessionId);
+    for (const [id, rec] of this.pendingByApproval) {
+      if (rec.sessionId === sessionId) this.pendingByApproval.delete(id);
+    }
+  }
+
+  hasPendingForSession(sessionId: string): boolean {
+    for (const rec of this.pendingByApproval.values()) {
+      if (rec.sessionId === sessionId) return true;
+    }
+    return false;
   }
 
   currentEpoch(sessionId: string): number {
@@ -154,6 +192,10 @@ export class LocalExecController implements SandBox {
       };
     }
     if (perm === "always") {
+      return { allowed: true };
+    }
+    if (this.hasSessionGrant(params.sessionId)) {
+      this.grantSession(params.sessionId);
       return { allowed: true };
     }
     if (!this.deps.approvalBridge) {

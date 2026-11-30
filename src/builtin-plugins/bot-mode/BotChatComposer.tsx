@@ -1,8 +1,9 @@
 /**
  * Meta Muse + ChatGPT + Grok Floating Pill Composer (`BotChatComposer.tsx`).
  *
- * `+` button opens a rich popover menu (`上传文件或图片`, connected/quick `@App`
- * connector toggles, and `+ 连接更多应用…`) with selected `@App` chips inline.
+ * Supports rich-media clipboard paste (screenshots, images, audio/video, PDFs,
+ * Office/code documents, and inline HTML data-URI images), drag-and-drop
+ * (HTML5 + Tauri webview drop), `+` file/connector popover, and inline `@App` chips.
  */
 import {
   useEffect,
@@ -11,13 +12,14 @@ import {
   useMemo,
   useRef,
   useState,
-  type ChangeEvent,
   type FormEvent,
   type KeyboardEvent,
   type ReactElement,
 } from "react";
+import type { Context } from "@deepseek-ai/cordis";
 import { ArrowUp, Check, LayoutGrid, Mic, Paperclip, Plus, Sparkles, Square, X } from "lucide-react";
 import type { AttachmentPayload } from "@qianji/client";
+import { BotComposerAttachmentStrip } from "./botComposerAttachments";
 import { ConnectorBrandIcon } from "./BotConnectorLogos";
 import {
   BotActiveDirectiveChip,
@@ -26,6 +28,8 @@ import {
   filterBotSlashCommands,
   type BotSlashCommandItem,
 } from "./BotSlashPopover";
+import { openBotFilePreview, type BotActiveFilePreviewTarget } from "./botUiAtoms";
+import { useBotComposerMedia } from "./useBotComposerMedia";
 
 export interface ComposerAppItem {
   readonly id: string;
@@ -34,6 +38,7 @@ export interface ComposerAppItem {
 }
 
 export interface BotChatComposerProps {
+  readonly ctx?: Context;
   readonly draft: string;
   readonly quotedText: string | null;
   readonly isStreaming: boolean;
@@ -43,6 +48,7 @@ export interface BotChatComposerProps {
   readonly selectedApps?: readonly string[];
   readonly onToggleApp?: (appId: string) => void;
   readonly onOpenConnectors?: () => void;
+  readonly onPreviewFile?: (target: BotActiveFilePreviewTarget) => void;
   readonly onDraftChange: (next: string) => void;
   readonly onClearQuote: () => void;
   readonly onSubmit: (attachments: AttachmentPayload[]) => Promise<void>;
@@ -51,29 +57,33 @@ export interface BotChatComposerProps {
 }
 
 export function BotChatComposer({
+  ctx,
   draft,
   quotedText,
   isStreaming,
-  placeholder = "输入消息，或输入 / 调用技能与指令",
+  placeholder = "输入消息、粘贴图片/文件，或输入 / 调用技能",
   commands = [],
   availableApps = [],
   selectedApps = [],
   onToggleApp,
   onOpenConnectors,
+  onPreviewFile,
   onDraftChange,
   onClearQuote,
   onSubmit,
   onAbort,
   onVoiceHint,
 }: BotChatComposerProps): ReactElement {
+  const formRef = useRef<HTMLFormElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const plusAnchorRef = useRef<HTMLDivElement | null>(null);
-  const [attachments, setAttachments] = useState<AttachmentPayload[]>([]);
   const [plusMenuOpen, setPlusMenuOpen] = useState(false);
   const [slashIndex, setSlashIndex] = useState(0);
   const [dismissedSlashDraft, setDismissedSlashDraft] = useState<string | null>(null);
   const slashListboxId = useId();
+
+  const media = useBotComposerMedia({ ctx, formRef });
 
   const slashQuery =
     draft.startsWith("/") && !draft.includes(" ") && !draft.includes("\n")
@@ -133,36 +143,11 @@ export function BotChatComposer({
     };
   }, [plusMenuOpen]);
 
-  const handleFilesSelected = async (event: ChangeEvent<HTMLInputElement>) => {
-    const files = event.target.files;
-    if (!files || files.length === 0) return;
-    const loaded: AttachmentPayload[] = [];
-    for (const file of Array.from(files)) {
-      const buf = await file.arrayBuffer();
-      const bytes = new Uint8Array(buf);
-      let binary = "";
-      for (let i = 0; i < bytes.length; i += 1) {
-        binary += String.fromCharCode(bytes[i] ?? 0);
-      }
-      const isImg = file.type.startsWith("image/");
-      loaded.push({
-        path: file.name,
-        fileName: file.name,
-        mimeType: file.type || "application/octet-stream",
-        size: file.size,
-        kind: isImg ? "image" : "text",
-        ...(isImg ? { data: btoa(binary) } : { text: await file.text().catch(() => "") }),
-      });
-    }
-    setAttachments((prev) => [...prev, ...loaded]);
-    event.target.value = "";
-  };
-
   const submitCurrent = async (event?: FormEvent) => {
     event?.preventDefault();
-    if (draft.trim() === "" && attachments.length === 0) return;
-    const queued = attachments;
-    setAttachments([]);
+    if (media.stagingCount > 0) return;
+    if (draft.trim() === "" && media.attachments.length === 0) return;
+    const queued = media.consumeAttachments();
     setPlusMenuOpen(false);
     await onSubmit(queued);
   };
@@ -196,13 +181,22 @@ export function BotChatComposer({
     }
   };
 
-  const hasDraft = draft.trim() !== "" || attachments.length > 0;
+  const hasDraft = draft.trim() !== "" || media.attachments.length > 0;
   const connectedItems = availableApps.filter((a) => a.connected);
   const menuApps = (connectedItems.length > 0 ? connectedItems : availableApps).slice(0, 6);
+  const previewHandler = onPreviewFile ?? ((target: BotActiveFilePreviewTarget) => openBotFilePreview(target));
 
   return (
     <div className="qj-bot-composer-wrap">
-      <form className="qj-muse-pill-composer" onSubmit={(e) => void submitCurrent(e)}>
+      <form
+        ref={formRef}
+        className={`qj-muse-pill-composer${media.dragOver ? " is-drag-over" : ""}`}
+        data-drag-over={media.dragOver ? "true" : undefined}
+        onSubmit={(e) => void submitCurrent(e)}
+        onDragOver={media.handleDragOver}
+        onDragLeave={media.handleDragLeave}
+        onDrop={media.handleDrop}
+      >
         {slashOpen && (
           <BotSlashPopover
             matches={slashMatches}
@@ -228,7 +222,7 @@ export function BotChatComposer({
           </div>
         )}
 
-        {(activeDirective !== null || attachments.length > 0 || selectedApps.length > 0) && (
+        {(activeDirective !== null || media.attachments.length > 0 || media.stagingCount > 0 || selectedApps.length > 0) && (
           <div className="qj-sanctuary-attachment-row">
             {activeDirective !== null && (
               <BotActiveDirectiveChip
@@ -255,19 +249,12 @@ export function BotChatComposer({
                 </span>
               );
             })}
-            {attachments.map((att, idx) => (
-              <span key={`${att.fileName}-${idx}`} className="qj-sanctuary-attachment-chip">
-                <Paperclip size={11} />
-                <span>{att.fileName}</span>
-                <button
-                  type="button"
-                  aria-label={`移除 ${att.fileName}`}
-                  onClick={() => setAttachments((prev) => prev.filter((_, i) => i !== idx))}
-                >
-                  ×
-                </button>
-              </span>
-            ))}
+            <BotComposerAttachmentStrip
+              attachments={media.attachments}
+              stagingCount={media.stagingCount}
+              onRemove={media.removeAttachment}
+              onPreview={previewHandler}
+            />
           </div>
         )}
 
@@ -277,7 +264,7 @@ export function BotChatComposer({
             type="file"
             multiple
             hidden
-            onChange={(e) => void handleFilesSelected(e)}
+            onChange={(e) => void media.handleFilesSelected(e)}
           />
 
           <div ref={plusAnchorRef} className="qj-composer-plus-anchor">
@@ -305,7 +292,7 @@ export function BotChatComposer({
                   }}
                 >
                   <Paperclip size={15} />
-                  <span>添加图片与本地文件</span>
+                  <span>添加图片、影音与本地文件</span>
                 </button>
 
                 {commands.length > 0 && (
@@ -401,6 +388,7 @@ export function BotChatComposer({
               setSlashIndex(0);
               onDraftChange(e.target.value);
             }}
+            onPaste={media.handlePaste}
             onKeyDown={handleKeyDown}
           />
 
@@ -427,6 +415,7 @@ export function BotChatComposer({
           ) : hasDraft ? (
             <button
               type="submit"
+              disabled={media.stagingCount > 0}
               title="发送"
               aria-label="发送消息"
               className="qj-muse-send-circle active"

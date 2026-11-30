@@ -3368,6 +3368,81 @@
   font-size: 12.5px;
 }
 
+.qj-bot-inline-approval-card {
+  width: min(100%, 440px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--qj-bg-surface);
+  border: 1px solid color-mix(in srgb, var(--qj-status-warning) 45%, var(--qj-border-default));
+  box-shadow: var(--muse-elevation-card, 0 2px 10px rgba(0, 0, 0, 0.06));
+}
+
+.qj-bot-inline-approval-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  color: var(--qj-status-warning);
+}
+
+.qj-bot-inline-approval-titles {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.qj-bot-inline-approval-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--qj-text-primary);
+  line-height: 1.35;
+}
+
+.qj-bot-inline-approval-sub {
+  margin-top: 2px;
+  font-size: 11.5px;
+  font-family: var(--qj-font-mono);
+  color: var(--qj-text-muted);
+  word-break: break-all;
+}
+
+.qj-bot-inline-approval-desc {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--qj-text-secondary);
+}
+
+.qj-bot-inline-approval-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.qj-sheet-recent-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.qj-sheet-recent-clear-btn {
+  border: 0;
+  background: transparent;
+  color: var(--qj-text-muted);
+  font-size: 11.5px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: color 120ms ease, background-color 120ms ease;
+}
+
+.qj-sheet-recent-clear-btn:hover {
+  color: var(--qj-text-primary);
+  background: var(--qj-bg-hover);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .qj-mode-pill-thumb,
   .qj-bot-rail-layer,

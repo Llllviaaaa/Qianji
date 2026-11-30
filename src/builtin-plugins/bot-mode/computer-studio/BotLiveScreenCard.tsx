@@ -8,7 +8,7 @@
  */
 import type { ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
-import { AlertTriangle, Hand, Loader2 } from "lucide-react";
+import { AlertTriangle, Hand, Loader2, Play, Sparkles } from "lucide-react";
 import { BotVncCanvas } from "./BotVncCanvas";
 import { patchComputerStudioUi } from "./computerStudioStore";
 import { useComputerStudio } from "./useComputerStudio";
@@ -26,6 +26,8 @@ export function BotLiveScreenCard({
   const isHandoffActive = snap.handoff.status === "active";
   const isHandoffRequested = snap.handoff.status === "requested";
   const showLiveVnc = snap.box.desktopReady && snap.box.vncUrl !== null;
+  const setup = snap.setup;
+  const isSetupRunning = setup?.running === true || ui.busyAction === "box:setupLocal";
 
   const posterSrc = snap.latestScreenshotBase64
     ? `data:image/png;base64,${snap.latestScreenshotBase64}`
@@ -83,8 +85,40 @@ export function BotLiveScreenCard({
             </div>
             {ui.expandedDesktop ? (
               <span className="qj-rokbot-screen-ghost-pill">正在大窗查看…</span>
+            ) : !isRemote && isSetupRunning ? (
+              <span className="qj-rokbot-screen-ghost-pill" data-testid="live-card-setup-progress">
+                <Loader2 size={11.5} className="animate-spin" />
+                <span>
+                  {setup?.stepLabel || "正在配置虚拟桌面…"}
+                  {setup && setup.stepIndex > 0 ? ` (${setup.stepIndex}/${setup.totalSteps})` : ""}
+                </span>
+              </span>
             ) : !isRemote && !snap.box.dockerAvailable ? (
-              <span className="qj-rokbot-screen-ghost-pill">点击查看或配置环境</span>
+              <button
+                type="button"
+                data-testid="live-card-setup-desktop-btn"
+                className="qj-rokbot-screen-setup-btn"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  void studio.setupLocalBox();
+                }}
+              >
+                <Sparkles size={11.5} />
+                <span>一键配置虚拟桌面</span>
+              </button>
+            ) : !isRemote && snap.box.state === "stopped" ? (
+              <button
+                type="button"
+                data-testid="live-card-start-desktop-btn"
+                className="qj-rokbot-screen-setup-btn"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  void studio.runBoxAction("start");
+                }}
+              >
+                <Play size={11.5} />
+                <span>启动虚拟桌面</span>
+              </button>
             ) : isRemote && snap.box.state === "error" ? (
               <span className="qj-rokbot-screen-ghost-pill">远程节点未连接</span>
             ) : (

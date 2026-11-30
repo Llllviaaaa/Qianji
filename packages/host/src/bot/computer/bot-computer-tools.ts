@@ -11,6 +11,7 @@ import type {
   BotBoxHandoffState,
   BotComputerSnapshot,
   BotDesktopNotificationPayload,
+  BotLocalBoxSetupState,
 } from "@qianji/protocol";
 import { textOutput, type ToolCall, type ToolEnv, type ToolOutput } from "@qianji/tools";
 import type { PersistedBotState } from "../defaults.ts";
@@ -25,9 +26,10 @@ export function buildColdComputerSnapshot(params: {
   handoff: PersistedBotState["boxHandoff"];
   pendingReload: boolean;
   activeName: string | null;
+  setup?: BotLocalBoxSetupState;
   latestScreenshotBase64?: string;
 }): BotComputerSnapshot {
-  const { rec, localExec, handoff, pendingReload, activeName, latestScreenshotBase64 } = params;
+  const { rec, localExec, handoff, pendingReload, activeName, setup, latestScreenshotBase64 } = params;
   return {
     box: {
       source: rec.enabled ? "execution-node" : "local-docker",
@@ -52,6 +54,7 @@ export function buildColdComputerSnapshot(params: {
     },
     localComputer: localExec.getInfo(),
     handoff: handoff ?? { status: "idle" },
+    ...(setup ? { setup } : {}),
     ...(latestScreenshotBase64 ? { latestScreenshotBase64 } : {}),
   };
 }

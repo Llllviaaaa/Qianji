@@ -195,6 +195,19 @@ export const BOT_NATIVE_TOOL_SCHEMAS: readonly ToolSchema[] = [
     description: "Start or stop watching a long-running OS process (e.g. 'cargo', 'python', 'ffmpeg', 'tar') so you can proactively notify the user when it finishes.",
     parameters: { type: "object", properties: { processName: { type: "string" }, remove: { type: "boolean" } }, required: ["processName"] },
   },
+  {
+    name: "bot_present_file",
+    description: "Present a generated, edited, or exported file (Markdown report, PDF, spreadsheet/CSV, image/chart, HTML page, audio/video, archive, or code file) as an interactive clickable preview card directly inside the Bot chat reply. Always keep file viewing inside Bot chat — never ask the user to switch to the Agent workbench just to view a file.",
+    parameters: {
+      type: "object",
+      properties: {
+        path: { type: "string", description: "File path inside Bot's virtual computer (/workspace/...) or Bot workspace." },
+        title: { type: "string", description: "Optional short display title for the file card." },
+        description: { type: "string", description: "Optional 1-line description of what is inside the file." },
+      },
+      required: ["path"],
+    },
+  },
   ...BOT_COMPUTER_NATIVE_TOOL_SCHEMAS,
 ];
 
@@ -410,6 +423,13 @@ export async function executeBotNativeTool(
   if (name === "bot_watch_process") {
     const list = await host.watchProcess(String(args.processName ?? ""), args.remove === true);
     return textOutput(`Currently watched OS processes: ${list.length > 0 ? list.join(", ") : "(none)"}`);
+  }
+
+  if (name === "bot_present_file") {
+    const targetPath = String(args.path ?? "").trim();
+    if (targetPath === "") return textOutput("path is required", true);
+    const title = typeof args.title === "string" && args.title.trim() !== "" ? ` (${args.title.trim()})` : "";
+    return textOutput(`Presented deliverable file card in Bot chat: ${targetPath}${title}`);
   }
 
   if (BOT_COMPUTER_NATIVE_TOOL_NAMES.has(name)) {

@@ -39,6 +39,14 @@ function readRepoDotEnv() {
   return vars;
 }
 const repoEnv = readRepoDotEnv();
+const boxDir = join(repoRoot, "deploy", "box");
+const readBoxAsset = (fileName) => {
+  const full = join(boxDir, fileName);
+  return existsSync(full) ? readFileSync(full, "utf8") : "";
+};
+const bundledBoxDockerfile = readBoxAsset("Dockerfile");
+const bundledBoxDaemonMjs = readBoxAsset("box-daemon.mjs");
+const bundledBoxDesktopSessionPy = readBoxAsset("desktop-session.py");
 
 await build({
   entryPoints: [join(hostDir, "src", "bin.ts")],
@@ -50,6 +58,9 @@ await build({
   tsconfig: join(hostDir, "tsconfig.build.json"),
   define: {
     QIANJI_HOST_VERSION: JSON.stringify(appVersion),
+    QIANJI_BUNDLED_BOX_DOCKERFILE: JSON.stringify(bundledBoxDockerfile),
+    QIANJI_BUNDLED_BOX_DAEMON_MJS: JSON.stringify(bundledBoxDaemonMjs),
+    QIANJI_BUNDLED_BOX_DESKTOP_SESSION_PY: JSON.stringify(bundledBoxDesktopSessionPy),
     QIANJI_BUILTIN_GOOGLE_CLIENT_ID: JSON.stringify(
       process.env.QIANJI_GOOGLE_OAUTH_CLIENT_ID ?? repoEnv.QIANJI_GOOGLE_OAUTH_CLIENT_ID ?? "",
     ),

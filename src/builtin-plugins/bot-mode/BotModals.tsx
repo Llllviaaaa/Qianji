@@ -5,6 +5,7 @@ import { X } from "lucide-react";
 import { useFrontendService } from "@qianji/client";
 import type { BoundRenderFactoryFn } from "@qianji/client-slots";
 import { BotActivityDetailModal } from "./BotActivityDetailModal";
+import { BotFilePreviewModal } from "./BotFilePreviewModal";
 import { BotLiveViewModal } from "./BotLiveViewModal";
 import { BotScheduledModal } from "./BotScheduledModal";
 import { BotSearchDialog } from "./BotSearchDialog";
@@ -167,44 +168,30 @@ export function BotModals({
     return <BotLiveViewModal ctx={ctx} onClose={closeModal} />;
   }
 
+  if (ui.modal === "file-preview" && ui.activeFilePreview !== null) {
+    return (
+      <BotFilePreviewModal
+        ctx={ctx}
+        target={ui.activeFilePreview}
+        modalKey={`file-${ui.activeFilePreview.path}-${ui.modalNonce}`}
+      />
+    );
+  }
+
   if (ui.modal === "doc-preview" && ui.activeDoc !== null) {
     const doc = ui.activeDoc;
     return (
-      <div className="qj-bot-modal-backdrop" onClick={closeModal}>
-        <div className="qj-bot-dialog qj-muse-editor-modal" onClick={(e) => e.stopPropagation()}>
-          <div className="qj-muse-modal-head">
-            <div>
-              <div className="qj-muse-modal-title">{doc.name}</div>
-              <div className="qj-muse-modal-sub">
-                {doc.sizeLabel} · {doc.updatedLabel}
-              </div>
-            </div>
-            <CloseCircleBtn label="关闭文档预览" onClick={closeModal} />
-          </div>
-          <pre className="qj-muse-doc-pre">{doc.content}</pre>
-          <div className="qj-muse-modal-foot">
-            {doc.path && (
-              <button
-                type="button"
-                className="qj-muse-blue-pill-btn sm"
-                onClick={() => {
-                  closeModal();
-                  ctrl.triggerHandoff({
-                    id: `doc-${doc.id}`,
-                    title: doc.name,
-                    kindLabel: "沉淀文档",
-                    summary: `从 Bot 资源库打开文档：${doc.name}`,
-                    targetCwd: "",
-                    highlightFile: doc.path,
-                  });
-                }}
-              >
-                在 Agent 工作台中打开
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
+      <BotFilePreviewModal
+        ctx={ctx}
+        target={{
+          path: doc.path || doc.name,
+          title: doc.name,
+          inlineText: doc.content,
+          sizeLabel: doc.sizeLabel,
+          updatedLabel: doc.updatedLabel,
+        }}
+        modalKey={`doc-${doc.id}-${ui.modalNonce}`}
+      />
     );
   }
 
