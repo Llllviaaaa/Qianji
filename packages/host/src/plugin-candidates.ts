@@ -16,7 +16,7 @@ import type {
 import type { BuiltinPluginDefinition } from "./agent-plugins.ts";
 import { managedPluginsRoot } from "./plugin-installer.ts";
 import { pathComparisonKey, readPluginManifest, scanPluginsDirectory, type DiscoveredPluginManifest } from "./plugin-manifest.ts";
-import { resolveTargetsAndScopes } from "./plugin-scopes.ts";
+import { AGENT_ONLY_BUILTIN_IDS, BOT_ONLY_BUILTIN_IDS, resolveTargetsAndScopes } from "./plugin-scopes.ts";
 import { readPluginsStore, resolveWorkspacePluginsDir, workspacePluginKey } from "./plugin-store.ts";
 import { errorMessage, isRecord } from "./plugin-util.ts";
 
@@ -69,9 +69,24 @@ export interface CandidateInputs {
   version: string;
   builtins: readonly BuiltinPluginDefinition[];
   bundledPluginsDirs: readonly string[];
+  /** Optional read-only user plugin dirs shared for discovery (e.g. root `<dataDir>/plugins` for Bot host). */
+  extraUserPluginsDirs?: readonly string[];
+  /** Optional runtime mode for dual-host isolation (`agent` vs `bot`). */
+  hostMode?: PluginTargetMode;
   /** The active workspace when it is trusted; its plugins are discovered only then. */
   trustedWorkspace?: string;
   warn(format: string, ...args: unknown[]): void;
+}
+
+function resolveScopedCandidateMeta(
+  hostMode: PluginTargetMode | undefined,
+  input: Parameters<typeof resolveTargetsAndScopes>[0],
+): { enabled: boolean; targets: PluginTargetMode[]; scopes: PluginModeScopes } {
+  const ts = resolveTargetsAndScopes(input);
+  const enabled = input.canDisable && hostMode !== undefined
+    ? input.enabled && ts.scopes[hostMode]
+    : input.enabled;
+  return { enabled, ...ts };
 }
 
 /** One candidate per plugin id, in mount-independent order: workspace, user, broken, built-in, bundled. */
@@ -82,6 +97,8 @@ export function resolveCandidates(inputs: CandidateInputs): ResolvedCandidate[] 
   for (const bundledRoot of inputs.bundledPluginsDirs) {
     const scanned = scanPluginsDirectory(bundledRoot, "builtin");
     for (const manifest of scanned.manifests) {
+      if (inputs.hostMode === "bot" && AGENT_ONLY_BUILTIN_IDS.has(manifest.id)) continue;
+      if (inputs.hostMode === "agent" && BOT_ONLY_BUILTIN_IDS.has(manifest.id)) continue;
       if (!builtinsById.has(manifest.id) && !bundledById.has(manifest.id)) {
         bundledById.set(manifest.id, manifest);
       }
@@ -93,7 +110,7 @@ export function resolveCandidates(inputs: CandidateInputs): ResolvedCandidate[] 
   const hasBuiltinId = (id: string): boolean => builtinsById.has(id) || bundledById.has(id);
   const store = readPluginsStore(inputs.dataDir);
 
-  // 1. Discover user plugins (`<dataDir>/plugins/*` + linked local dirs in `plugins.json`).
+  // 1. Discover user plugins (`<dataDir>/plugins/*` + optional extra user dirs + linked local dirs).
   const userById = new Map<string, DiscoveredPluginManifest>();
   const manifestErrors = new Map<string, { tier: PluginTier; dir: string; message: string }>();
 
@@ -103,6 +120,18 @@ export function resolveCandidates(inputs: CandidateInputs): ResolvedCandidate[] 
   }
   for (const scanErr of managedScan.errors) {
     inputs.warn("skipping invalid plugin dir %s: %s", scanErr.dir, scanErr.error);
+  }
+
+  for (const extraDir of inputs.extraUserPluginsDirs ?? []) {
+    const extraScan = scanPluginsDirectory(extraDir, "user");
+    for (const manifest of extraScan.manifests) {
+      if (!userById.has(manifest.id)) {
+        userById.set(manifest.id, manifest);
+      }
+    }
+    for (const scanErr of extraScan.errors) {
+      inputs.warn("skipping invalid extra user plugin dir %s: %s", scanErr.dir, scanErr.error);
+    }
   }
 
   for (const [id, patch] of Object.entries(store.plugins)) {
@@ -188,13 +217,21 @@ export function resolveCandidates(inputs: CandidateInputs): ResolvedCandidate[] 
       const wsPatch = store.workspacePlugins[workspacePluginKey(wsManifest.workspace, id)];
       const mergedConfig = { ...(wsManifest.defaultConfig ?? {}), ...(wsPatch?.config ?? {}) };
       const wsEnabled = builtinCanDisable ? wsPatch?.enabled !== false : true;
+      const wsMeta = resolveScopedCandidateMeta(inputs.hostMode, {
+        id,
+        tier: "workspace",
+        enabled: wsEnabled,
+        canDisable: builtinCanDisable,
+        manifestTargets: wsManifest.targets,
+        hasConnectors: Boolean(wsManifest.connectors?.length),
+        storedScopes: wsPatch?.scopes,
+      });
       candidates.push({
         id,
         name: wsManifest.name,
         version: wsManifest.version,
         ...(wsManifest.description === undefined ? {} : { description: wsManifest.description }),
         tier: "workspace",
-        enabled: wsEnabled,
         canDisable: builtinCanDisable,
         canOverride: true,
         overridesBuiltin: hasBuiltinId(id),
@@ -217,15 +254,7 @@ export function resolveCandidates(inputs: CandidateInputs): ResolvedCandidate[] 
         inject: [...(wsManifest.inject ?? [])],
         provides: [...(wsManifest.provides ?? [])],
         ...(wsManifest.connectors === undefined ? {} : { connectors: wsManifest.connectors }),
-        ...resolveTargetsAndScopes({
-          id,
-          tier: "workspace",
-          enabled: wsEnabled,
-          canDisable: builtinCanDisable,
-          manifestTargets: wsManifest.targets,
-          hasConnectors: Boolean(wsManifest.connectors?.length),
-          storedScopes: wsPatch?.scopes,
-        }),
+        ...wsMeta,
       });
       continue;
     }
@@ -235,13 +264,21 @@ export function resolveCandidates(inputs: CandidateInputs): ResolvedCandidate[] 
       const patch = store.plugins[id];
       const mergedConfig = { ...(userManifest.defaultConfig ?? {}), ...(patch?.config ?? {}) };
       const userEnabled = builtinCanDisable ? patch?.enabled !== false : true;
+      const userMeta = resolveScopedCandidateMeta(inputs.hostMode, {
+        id,
+        tier: "user",
+        enabled: userEnabled,
+        canDisable: builtinCanDisable,
+        manifestTargets: userManifest.targets,
+        hasConnectors: Boolean(userManifest.connectors?.length),
+        storedScopes: patch?.scopes,
+      });
       candidates.push({
         id,
         name: userManifest.name,
         version: userManifest.version,
         ...(userManifest.description === undefined ? {} : { description: userManifest.description }),
         tier: "user",
-        enabled: userEnabled,
         canDisable: builtinCanDisable,
         canOverride: true,
         overridesBuiltin: hasBuiltinId(id),
@@ -263,15 +300,7 @@ export function resolveCandidates(inputs: CandidateInputs): ResolvedCandidate[] 
         inject: [...(userManifest.inject ?? [])],
         provides: [...(userManifest.provides ?? [])],
         ...(userManifest.connectors === undefined ? {} : { connectors: userManifest.connectors }),
-        ...resolveTargetsAndScopes({
-          id,
-          tier: "user",
-          enabled: userEnabled,
-          canDisable: builtinCanDisable,
-          manifestTargets: userManifest.targets,
-          hasConnectors: Boolean(userManifest.connectors?.length),
-          storedScopes: patch?.scopes,
-        }),
+        ...userMeta,
       });
       continue;
     }
@@ -280,12 +309,18 @@ export function resolveCandidates(inputs: CandidateInputs): ResolvedCandidate[] 
     if (broken !== undefined) {
       const patch = store.plugins[id];
       const brokenEnabled = builtinCanDisable ? patch?.enabled !== false : true;
+      const brokenMeta = resolveScopedCandidateMeta(inputs.hostMode, {
+        id,
+        tier: broken.tier,
+        enabled: brokenEnabled,
+        canDisable: builtinCanDisable,
+        storedScopes: patch?.scopes,
+      });
       candidates.push({
         id,
         name: id,
         version: "0.0.0",
         tier: broken.tier,
-        enabled: brokenEnabled,
         canDisable: builtinCanDisable,
         canOverride: true,
         overridesBuiltin: hasBuiltinId(id),
@@ -299,13 +334,7 @@ export function resolveCandidates(inputs: CandidateInputs): ResolvedCandidate[] 
         manifestError: broken.message,
         inject: [],
         provides: [],
-        ...resolveTargetsAndScopes({
-          id,
-          tier: broken.tier,
-          enabled: brokenEnabled,
-          canDisable: builtinCanDisable,
-          storedScopes: patch?.scopes,
-        }),
+        ...brokenMeta,
       });
       continue;
     }
@@ -323,13 +352,19 @@ export function resolveCandidates(inputs: CandidateInputs): ResolvedCandidate[] 
         ...(builtin.inject === undefined ? {} : { inject: builtin.inject }),
         ...(builtin.provides === undefined ? {} : { provides: builtin.provides }),
       });
+      const builtinMeta = resolveScopedCandidateMeta(inputs.hostMode, {
+        id: builtin.id,
+        tier: "builtin",
+        enabled,
+        canDisable,
+        storedScopes: patch?.scopes,
+      });
       candidates.push({
         id: builtin.id,
         name: builtin.name,
         version: inputs.version,
         description: builtin.description,
         tier: "builtin",
-        enabled,
         canDisable,
         canOverride,
         overridesBuiltin: false,
@@ -342,13 +377,7 @@ export function resolveCandidates(inputs: CandidateInputs): ResolvedCandidate[] 
         ...(patch?.config === undefined ? {} : { publicConfig: patch.config }),
         inject: depMeta.inject,
         provides: depMeta.provides,
-        ...resolveTargetsAndScopes({
-          id: builtin.id,
-          tier: "builtin",
-          enabled,
-          canDisable,
-          storedScopes: patch?.scopes,
-        }),
+        ...builtinMeta,
       });
       continue;
     }
@@ -358,13 +387,21 @@ export function resolveCandidates(inputs: CandidateInputs): ResolvedCandidate[] 
       const patch = store.plugins[id];
       const mergedConfig = { ...(bundledManifest.defaultConfig ?? {}), ...(patch?.config ?? {}) };
       const bundledEnabled = patch?.enabled !== false;
+      const bundledMeta = resolveScopedCandidateMeta(inputs.hostMode, {
+        id,
+        tier: "builtin",
+        enabled: bundledEnabled,
+        canDisable: true,
+        manifestTargets: bundledManifest.targets,
+        hasConnectors: Boolean(bundledManifest.connectors?.length),
+        storedScopes: patch?.scopes,
+      });
       candidates.push({
         id,
         name: bundledManifest.name,
         version: bundledManifest.version,
         ...(bundledManifest.description === undefined ? {} : { description: bundledManifest.description }),
         tier: "builtin",
-        enabled: bundledEnabled,
         canDisable: true,
         canOverride: true,
         overridesBuiltin: false,
@@ -384,15 +421,7 @@ export function resolveCandidates(inputs: CandidateInputs): ResolvedCandidate[] 
         inject: [...(bundledManifest.inject ?? [])],
         provides: [...(bundledManifest.provides ?? [])],
         ...(bundledManifest.connectors === undefined ? {} : { connectors: bundledManifest.connectors }),
-        ...resolveTargetsAndScopes({
-          id,
-          tier: "builtin",
-          enabled: bundledEnabled,
-          canDisable: true,
-          manifestTargets: bundledManifest.targets,
-          hasConnectors: Boolean(bundledManifest.connectors?.length),
-          storedScopes: patch?.scopes,
-        }),
+        ...bundledMeta,
       });
     }
   }

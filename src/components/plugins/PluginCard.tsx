@@ -14,7 +14,6 @@ import { pluginClient } from "../../lib/pluginClient";
 import type { AppSettings } from "../../types";
 import { PluginCardDrawer } from "./PluginCardDrawer";
 import { hasRenderableConfigSchema } from "./PluginConfigSchemaForm";
-import { PluginModeScopePills } from "./PluginModeScopePills";
 import {
   canCheckUpdate,
   cleanDisplayName,
@@ -181,16 +180,6 @@ export function PluginCard({
           {cannotDisable && <span className="plugin-quiet-pill">必需</span>}
           {plugin.overridesBuiltin && <span className="plugin-quiet-pill">覆盖内置</span>}
         </div>
-
-        {supportsDual && (
-          <PluginModeScopePills
-            plugin={plugin}
-            title={title}
-            busy={busy}
-            scopeWorkspace={scopeWorkspace}
-            onRunTask={onRunTask}
-          />
-        )}
 
         {plugin.description !== undefined && plugin.description !== "" && (
           <p className="plugin-card-desc">{plugin.description}</p>

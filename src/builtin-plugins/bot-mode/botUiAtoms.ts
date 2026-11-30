@@ -1,6 +1,7 @@
 /**
  * Reactive UI & Snapshot state atoms for `bot-mode` (`src/builtin-plugins/bot-mode/botUiAtoms.ts`).
  */
+import type { SessionServiceSnapshot } from "@qianji/client";
 import { createReactiveStore, useStoreValue } from "@qianji/client-store";
 import type {
   BotActivityEntry,
@@ -11,6 +12,16 @@ import type {
   McpServerStatus,
 } from "@qianji/protocol";
 import { FALLBACK_BOT_SNAPSHOT } from "./botFallbackData";
+
+export type BotCatalogModel = SessionServiceSnapshot["availableModels"][number];
+
+export function toBotSessionFile(sessionId: string): string {
+  const trimmed = sessionId.trim();
+  if (trimmed === "") return "";
+  if (trimmed.startsWith("bot-harness:")) return trimmed;
+  if (trimmed.startsWith("harness:")) return `bot-harness:${trimmed.slice("harness:".length)}`;
+  return `bot-harness:${trimmed}`;
+}
 
 export type BotRailView = "chat" | "feed" | "ideas" | "goals" | "library" | "spaces";
 export type BotCompanionTab = "activity" | "approvals" | "identity" | "inbox";
@@ -124,6 +135,7 @@ export interface BotUiState {
   readonly activeConnectorId: string | null;
   readonly pluginConnectors: readonly BotPluginConnectorCatalogItem[];
   readonly mcpStatus: readonly McpServerStatus[];
+  readonly availableModels: readonly BotCatalogModel[];
   readonly liveViewTargetUrl: string | null;
   readonly composerApps: readonly string[];
   readonly activeDoc: BotDocumentItem | null;
@@ -186,6 +198,7 @@ export const INITIAL_BOT_UI_STATE: BotUiState = {
   activeConnectorId: null,
   pluginConnectors: [],
   mcpStatus: [],
+  availableModels: [],
   liveViewTargetUrl: null,
   composerApps: [],
   activeDoc: null,

@@ -8,12 +8,12 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { ArrowUpRight, Blocks, RefreshCw, Settings2, X } from "lucide-react";
-import { useFrontendService } from "@qianji/client";
+import { useBotRpcService, useFrontendService } from "@qianji/client";
 import { Switch } from "@qianji/client-primitives";
-import type { PluginInfo, PluginListResult, PluginTargetMode } from "@qianji/protocol";
+import type { PluginInfo, PluginListResult } from "@qianji/protocol";
 import { openBotConnector, openHostSettingsFromBot } from "./botStore";
 
-type FilterTab = "bot-capable" | "bot-active" | "connectors" | "agent-only";
+type FilterTab = "bot-capable" | "bot-active" | "connectors";
 
 interface SchemaPropSpec {
   key: string;
@@ -58,7 +58,7 @@ export function BotPluginConfigModal({
   readonly onSaved?: () => void | Promise<void>;
   readonly onClose: () => void;
 }): ReactElement {
-  const rpcService = useFrontendService("rpcService", ctx);
+  const rpcService = useBotRpcService(ctx);
   const navigationService = useFrontendService("navigationService", ctx);
   const fields = extractSchemaProps(configSchema);
 
@@ -194,7 +194,7 @@ const CORE_INFRA_IDS = new Set([
 ]);
 
 export function BotPluginsSettingsPane({ ctx }: { readonly ctx?: Context }): ReactElement {
-  const rpcService = useFrontendService("rpcService", ctx);
+  const rpcService = useBotRpcService(ctx);
   const navigationService = useFrontendService("navigationService", ctx);
   const [plugins, setPlugins] = useState<readonly PluginInfo[]>([]);
   const [tab, setTab] = useState<FilterTab>("bot-capable");
@@ -225,14 +225,14 @@ export function BotPluginsSettingsPane({ ctx }: { readonly ctx?: Context }): Rea
     };
   }, [load, rpcService]);
 
-  const toggleScope = async (p: PluginInfo, mode: PluginTargetMode, next: boolean) => {
+  const toggleBotEnabled = async (p: PluginInfo, next: boolean) => {
     if (!rpcService) return;
     setBusyId(p.id);
     try {
-      await rpcService.call("plugin.setScope", { id: p.id, mode, enabled: next });
+      await rpcService.call("plugin.setScope", { id: p.id, mode: "bot", enabled: next });
       await load();
       navigationService?.showToast(
-        `已${next ? "启用" : "停用"}「${p.name}」的 ${mode === "bot" ? "Bot 分身" : "Agent 工作台"} 权限`,
+        `已${next ? "启用" : "停用"}「${p.name}」的 Bot 分身权限`,
         "info",
       );
     } catch (err) {
@@ -245,9 +245,7 @@ export function BotPluginsSettingsPane({ ctx }: { readonly ctx?: Context }): Rea
   const userFacing = plugins.filter((p) => !CORE_INFRA_IDS.has(p.id));
   const filtered = userFacing.filter((p) => {
     const targets = p.targets ?? ["agent", "bot"];
-    const supportsBot = targets.includes("bot");
-    if (tab === "agent-only") return !supportsBot;
-    if (!supportsBot) return false;
+    if (!targets.includes("bot")) return false;
     if (tab === "bot-active") return p.enabled && p.scopes?.bot === true;
     if (tab === "connectors") return (p.connectors?.length ?? 0) > 0;
     return true;
@@ -258,10 +256,9 @@ export function BotPluginsSettingsPane({ ctx }: { readonly ctx?: Context }): Rea
       <div className="qj-conn-filter-row">
         <div className="qj-connector-cat-pills" role="tablist" aria-label="插件筛选">
           {([
-            ["bot-capable", "支持分身"],
+            ["bot-capable", "全部插件"],
             ["bot-active", "已在分身启用"],
             ["connectors", "含连接器插件"],
-            ["agent-only", "仅 Agent（已隔离）"],
           ] as const).map(([id, label]) => (
             <button
               key={id}
@@ -291,8 +288,7 @@ export function BotPluginsSettingsPane({ ctx }: { readonly ctx?: Context }): Rea
           const supportsAgent = targets.includes("agent");
           const supportsBot = targets.includes("bot");
           const botOn = p.enabled && p.scopes?.bot === true;
-          const agentOn = p.enabled && p.scopes?.agent === true;
-          const scopeLabel = supportsAgent && supportsBot ? "Agent + Bot 双端兼容" : supportsBot ? "仅 Bot 分身" : "仅 Agent 工作台 · 已隔离";
+          const scopeLabel = supportsAgent && supportsBot ? "Agent + Bot 兼容" : "仅 Bot 分身";
 
           return (
             <div key={p.id} className="qj-conn-section-card" style={{ gap: 8 }}>
@@ -319,18 +315,7 @@ export function BotPluginsSettingsPane({ ctx }: { readonly ctx?: Context }): Rea
                         checked={botOn}
                         disabled={busyId === p.id}
                         aria-label={`在分身启用 ${p.name}`}
-                        onCheckedChange={(checked) => void toggleScope(p, "bot", checked)}
-                      />
-                    </label>
-                  )}
-                  {supportsAgent && supportsBot && p.canDisable !== false && (
-                    <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--qj-text-secondary)" }}>
-                      <span>Agent</span>
-                      <Switch
-                        checked={agentOn}
-                        disabled={busyId === p.id}
-                        aria-label={`在 Agent 启用 ${p.name}`}
-                        onCheckedChange={(checked) => void toggleScope(p, "agent", checked)}
+                        onCheckedChange={(checked) => void toggleBotEnabled(p, checked)}
                       />
                     </label>
                   )}

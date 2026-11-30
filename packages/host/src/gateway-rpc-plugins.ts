@@ -86,7 +86,7 @@ export function gatewayRpcDefinitions(
         file: providersFile,
         secretsFile: join(dataDir, "secrets.dat"),
         ...(options.codec === undefined ? {} : { codec: options.codec }),
-        reload: gateway.reload ?? (async () => []),
+        reload: gateway.reloadProviders ?? gateway.reload ?? (async () => []),
       },
     },
     gateway?.reload !== undefined && {

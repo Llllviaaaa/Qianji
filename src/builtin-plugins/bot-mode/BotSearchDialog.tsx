@@ -4,9 +4,10 @@
 import { useEffect, useState, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { MessageCircle, Search } from "lucide-react";
-import { useFrontendService, useSessionHandle } from "@qianji/client";
+import { useBotRpcService, useSessionHandle } from "@qianji/client";
+import type { SessionSearchResult } from "@qianji/protocol";
 import { stripBotThinking } from "./BotChatThreadWidgets";
-import { patchBotUi, useBotSnapshot } from "./botStore";
+import { patchBotUi, toBotSessionFile, useBotSnapshot } from "./botStore";
 
 interface SearchHit {
   readonly id: string;
@@ -24,39 +25,37 @@ export function BotSearchDialog({
   readonly onClose: () => void;
 }): ReactElement {
   const snapshot = useBotSnapshot();
-  const sessionService = useFrontendService("sessionService", ctx);
-  const navigationService = useFrontendService("navigationService", ctx);
+  const botRpcService = useBotRpcService(ctx);
   const { snapshot: mainChatSnap } = useSessionHandle(
-    snapshot.mainSessionId ? `harness:${snapshot.mainSessionId}` : null,
+    snapshot.mainSessionId ? toBotSessionFile(snapshot.mainSessionId) : null,
     snapshot.botCwd
-      ? { isolated: false, autoStart: true, cwd: snapshot.botCwd, permissionMode: "full-access", agentMode: "agent" }
-      : { isolated: false, autoStart: false, permissionMode: "full-access", agentMode: "agent" },
+      ? { harness: "bot", isolated: false, autoStart: true, cwd: snapshot.botCwd, permissionMode: "full-access", agentMode: "agent" }
+      : { harness: "bot", isolated: false, autoStart: false, permissionMode: "full-access", agentMode: "agent" },
     ctx,
   );
 
   const [searchQuery, setSearchQuery] = useState("");
   const [remoteHits, setRemoteHits] = useState<
-    readonly { id: string; name: string; snippet: string; cwd: string; file: string }[]
+    readonly { id: string; sessionId: string; name: string; snippet: string }[]
   >([]);
 
   useEffect(() => {
     const q = searchQuery.trim();
-    if (q.length < 2 || !sessionService) {
+    if (q.length < 2 || !botRpcService) {
       return undefined;
     }
     let cancelled = false;
     const timer = setTimeout(() => {
-      void sessionService
-        .searchSessions(q, { limit: 6 })
-        .then((matches) => {
-          if (cancelled) return;
+      void botRpcService
+        .call<SessionSearchResult>("session.search", { query: q, limit: 6 })
+        .then((res) => {
+          if (cancelled || !Array.isArray(res?.hits)) return;
           setRemoteHits(
-            matches.map((m) => ({
-              id: m.session.file,
-              name: m.session.name || m.session.firstMessage || "工作台会话",
-              snippet: m.snippet,
-              cwd: m.session.cwd,
-              file: m.session.file,
+            res.hits.map((h) => ({
+              id: h.session.id,
+              sessionId: h.session.id,
+              name: h.session.title || h.session.firstMessage || "Bot 会话",
+              snippet: h.snippet,
             })),
           );
         })
@@ -66,7 +65,7 @@ export function BotSearchDialog({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [searchQuery, sessionService]);
+  }, [searchQuery, botRpcService]);
 
   const q = searchQuery.trim().toLowerCase();
   const hits: SearchHit[] = [];
@@ -138,15 +137,19 @@ export function BotSearchDialog({
 
   if (q.length >= 2) {
     for (const rh of remoteHits) {
+      const isMain = rh.sessionId === snapshot.mainSessionId;
       hits.push({
-        id: `ws-${rh.id}`,
-        title: rh.name,
+        id: `bot-sess-${rh.id}`,
+        title: isMain ? "主聊天" : rh.name,
         snippet: rh.snippet,
-        meta: "Agent 工作台",
+        meta: "Bot 会话",
         onSelect: () => {
-          onClose();
-          navigationService?.setShellMode("agent");
-          void sessionService?.switchSession(rh.cwd, rh.file);
+          patchBotUi({
+            modal: null,
+            activeView: "chat",
+            activeSessionId: isMain ? null : rh.sessionId,
+            ...(!isMain ? { chatDrawerOpen: true } : {}),
+          });
         },
       });
     }

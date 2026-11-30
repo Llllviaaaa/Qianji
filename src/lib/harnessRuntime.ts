@@ -1,18 +1,6 @@
 /**
- * The desktop's tasks on the Harness Host (docs/adr/0014-frontend-harness-adapter.md).
- *
- * `pi.start` returns a runtime id starting with `harness:`. The store calls
- * the typed methods below, which are Host RPCs, and hears each runtime's
- * session as `TranscriptEvent`s (src/lib/transcript.ts).
- *
- * A runtime creates its session on its first prompt, so a workspace that is
- * only warmed up leaves no empty session behind. Its `sessionFile` is
- * `harness:<sessionId>`, which `pi.start` accepts to reopen it.
- *
- * When the connection closes (the Host crashed, or Rust restarted it), the
- * runtimes reconnect with a backoff, catch up on what their sessions logged
- * meanwhile, and end a turn the Host no longer runs as interrupted
- * (docs/archive/REFACTOR_V2_P7.md, 3.1).
+ * Frontend adapter for Harness Host JSON-RPC sessions (ADR 0014).
+ * Manages runtime lifecycles, TranscriptEvent streaming, and backoff reconnects.
  */
 import type {
   AppendResult,
@@ -128,6 +116,7 @@ export class HarnessRuntimes {
   constructor(
     private readonly connect: Connect = async () => connectHarness(await harnessEndpoint(), { name: "pi-desktop", version: "1" }),
     private readonly reconnectDelaysMs: readonly number[] = RECONNECT_DELAYS_MS,
+    private readonly sessionPrefix: string = HARNESS_SESSION_PREFIX,
   ) {}
 
   /**
@@ -203,8 +192,13 @@ export class HarnessRuntimes {
     this.nextRuntime += 1;
     const id = `${HARNESS_RUNTIME_PREFIX}${Date.now().toString(36)}-${this.nextRuntime}`;
     const runtime: Runtime = { id, cwd, lastSeq: 0, lastLiveSeq: 0, streaming: false, translator: new TranscriptTranslator() };
-    if (isHarnessSessionFile(sessionFile)) {
-      runtime.sessionId = (sessionFile as string).slice(HARNESS_SESSION_PREFIX.length);
+    const matchedPrefix = sessionFile?.startsWith(this.sessionPrefix)
+      ? this.sessionPrefix
+      : isHarnessSessionFile(sessionFile)
+        ? HARNESS_SESSION_PREFIX
+        : undefined;
+    if (matchedPrefix !== undefined && sessionFile !== undefined) {
+      runtime.sessionId = sessionFile.slice(matchedPrefix.length);
       if (side) {
         const forked = await (await this.rpc()).call<SessionResult>("session.fork", { sessionId: runtime.sessionId, side: true });
         runtime.sessionId = forked.session.id;
@@ -251,7 +245,7 @@ export class HarnessRuntimes {
   /** The runtime's session as a session file, once it has one: a new task's session starts with its first prompt. */
   sessionFileOf(runtimeId: string): string | undefined {
     const sessionId = this.runtimes.get(runtimeId)?.sessionId;
-    return sessionId === undefined ? undefined : `${HARNESS_SESSION_PREFIX}${sessionId}`;
+    return sessionId === undefined ? undefined : `${this.sessionPrefix}${sessionId}`;
   }
 
   /** Answer a confirm, select or input the Host asked through `ui/request`. */
@@ -566,7 +560,7 @@ export class HarnessRuntimes {
     if (got.model !== undefined) runtime.model = got.model;
     this.setRuntimeStreaming(runtime, got.status.running);
     return {
-      sessionFile: `${HARNESS_SESSION_PREFIX}${got.session.id}`,
+      sessionFile: `${this.sessionPrefix}${got.session.id}`,
       sessionId: got.session.id,
       ...(got.session.title === undefined ? {} : { sessionName: got.session.title }),
       isStreaming: got.status.running,
@@ -583,7 +577,7 @@ export class HarnessRuntimes {
     const got = await (await this.rpc()).call<SessionGetResult>("session.get", { sessionId: runtime.sessionId });
     const usage = got.session.usage;
     return {
-      sessionFile: `${HARNESS_SESSION_PREFIX}${got.session.id}`,
+      sessionFile: `${this.sessionPrefix}${got.session.id}`,
       sessionId: got.session.id,
       userMessages: 0,
       assistantMessages: 0,

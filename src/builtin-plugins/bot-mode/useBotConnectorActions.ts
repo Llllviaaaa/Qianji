@@ -4,7 +4,7 @@
  */
 import { useRef, useState } from "react";
 import type { Context } from "@deepseek-ai/cordis";
-import { useAppStore, useFrontendService } from "@qianji/client";
+import { useBotRpcService, useFrontendService } from "@qianji/client";
 import type {
   BotActionPermissionLevel,
   BotConnectorPermission,
@@ -31,11 +31,9 @@ export function useBotConnectorActions({
   readonly onPluginMutated?: () => void;
 }) {
   const ctrl = useBotController(ctx);
-  const rpcService = useFrontendService("rpcService", ctx);
+  const rpcService = useBotRpcService(ctx);
   const workspaceService = useFrontendService("workspaceService", ctx);
   const navigationService = useFrontendService("navigationService", ctx);
-  const appSettings = useAppStore((s) => s.settings);
-  const saveAppSettings = useAppStore((s) => s.saveSettings);
 
   const [oauthBusy, setOauthBusy] = useState(false);
   const [githubModalOpen, setGithubModalOpen] = useState(false);
@@ -46,13 +44,22 @@ export function useBotConnectorActions({
   const deviceFlowSessionRef = useRef(0);
 
   const saveMcpServerConfig = async (serverConfig: McpServerConfig) => {
-    if (!appSettings) return;
-    await saveAppSettings({
-      ...appSettings,
-      mcpEnabled: true,
-      mcpServers: [...appSettings.mcpServers.filter((s) => s.id !== serverConfig.id), serverConfig],
+    if (!rpcService) return;
+    const saved = await rpcService.call<{ ok: boolean; snapshot?: BotSnapshotResult }>("bot.mcp.save", {
+      server: serverConfig,
     });
-    await rpcService?.call("mcp.reconnect", { serverId: serverConfig.id }).catch(() => undefined);
+    if (saved?.snapshot) botDataStore.set(saved.snapshot);
+    await rpcService.call("mcp.reconnect", { serverId: serverConfig.id }).catch(() => undefined);
+    await ctrl.refresh();
+  };
+
+  const removeMcpServerConfig = async (serverId?: string) => {
+    if (!rpcService || !serverId) return;
+    const removed = await rpcService.call<{ ok: boolean; snapshot?: BotSnapshotResult }>("bot.mcp.remove", {
+      serverId,
+    });
+    if (removed?.snapshot) botDataStore.set(removed.snapshot);
+    await rpcService.call("mcp.reconnect", {}).catch(() => undefined);
   };
 
   const cancelGitHubDeviceFlow = () => {
@@ -152,7 +159,7 @@ export function useBotConnectorActions({
     }
 
     if (entry.authMode === "mcp-oauth" && entry.mcpPreset) {
-      if (!appSettings || !rpcService) return;
+      if (!rpcService) return;
       setOauthBusy(true);
       try {
         const res = await rpcService.call<{
@@ -268,14 +275,11 @@ export function useBotConnectorActions({
       const res = await rpcService
         ?.call<{ ok: boolean; snapshot?: BotSnapshotResult }>("bot.connector.githubOAuthDisconnect", {})
         .catch(() => undefined);
-      if (appSettings && entry.mcpPreset) {
-        await saveAppSettings({
-          ...appSettings,
-          mcpServers: appSettings.mcpServers.filter((s) => s.id !== entry.mcpPreset?.serverId),
-        });
-        await rpcService?.call("mcp.reconnect", {}).catch(() => undefined);
+      if (entry.mcpPreset) {
+        await removeMcpServerConfig(entry.mcpPreset.serverId);
       }
       if (res?.snapshot) botDataStore.set(res.snapshot);
+      await ctrl.refresh();
       navigationService?.showToast(`已断开「${entry.name}」`, "info");
       return;
     }
@@ -286,13 +290,7 @@ export function useBotConnectorActions({
           connectorId: entry.id,
         })
         .catch(() => undefined);
-      if (appSettings) {
-        await saveAppSettings({
-          ...appSettings,
-          mcpServers: appSettings.mcpServers.filter((s) => s.id !== entry.mcpPreset?.serverId),
-        });
-        await rpcService?.call("mcp.reconnect", {}).catch(() => undefined);
-      }
+      await removeMcpServerConfig(entry.mcpPreset.serverId);
     }
     await ctrl.configureBot({
       appPolicies: { [entry.id]: null },

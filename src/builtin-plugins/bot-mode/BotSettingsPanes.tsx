@@ -5,7 +5,7 @@
 import { useState, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { ArrowRight, CalendarClock, Moon, Monitor, Play, Sun } from "lucide-react";
-import { useAppStore, useFrontendService, useSessionState, useThemeState } from "@qianji/client";
+import { useAppStore, useFrontendService, useThemeState } from "@qianji/client";
 import { Switch } from "@qianji/client-primitives";
 import type { BoundRenderFactoryFn } from "@qianji/client-slots";
 import { BotConnectorsConsole } from "./BotConnectorsConsole";
@@ -38,7 +38,6 @@ export function BotSettingsPaneContent({
   const navigationService = useFrontendService("navigationService", ctx);
   const workspaceService = useFrontendService("workspaceService", ctx);
   const themeSnap = useThemeState(ctx);
-  const sessionState = useSessionState(ctx);
   const appSettings = useAppStore((s) => s.settings);
   const saveAppSettings = useAppStore((s) => s.saveSettings);
 
@@ -71,7 +70,7 @@ export function BotSettingsPaneContent({
         ? "light"
         : "dark";
   const closeToTray = appSettings?.closeToTrayInBotMode ?? true;
-  const availableModels = sessionState?.availableModels ?? [];
+  const availableModels = ui.availableModels;
   const pacing = snapshot.pacing;
   const modelCfg = snapshot.modelConfig;
 

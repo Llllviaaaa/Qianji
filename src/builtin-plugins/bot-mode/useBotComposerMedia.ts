@@ -13,7 +13,7 @@ import {
   type RefObject,
 } from "react";
 import type { Context } from "@deepseek-ai/cordis";
-import { agent, useFrontendService, type AttachmentPayload } from "@qianji/client";
+import { agent, useBotRpcService, useFrontendService, type AttachmentPayload } from "@qianji/client";
 import {
   convertDataUrlsToBotAttachments,
   convertFilesToBotAttachments,
@@ -25,7 +25,7 @@ export function useBotComposerMedia(options: {
   readonly formRef: RefObject<HTMLFormElement | null>;
 }) {
   const { ctx, formRef } = options;
-  const rpcService = useFrontendService("rpcService", ctx);
+  const rpcService = useBotRpcService(ctx);
   const navigationService = useFrontendService("navigationService", ctx);
   const [attachments, setAttachments] = useState<AttachmentPayload[]>([]);
   const [stagingCount, setStagingCount] = useState(0);

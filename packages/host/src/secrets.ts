@@ -132,6 +132,29 @@ export function fileSecretResolver(file: string, codec: SecretCodec): (id: strin
   return fileSecretStore(file, codec).resolve;
 }
 
+/**
+ * Composite secret store for the isolated Bot Harness Host:
+ * - `provider/*` keys share the common model-provider store (`<rootDataDir>/secrets.dat`)
+ *   so users never have to enter LLM API keys twice.
+ * - All other keys (`bot/*`, `mcp-oauth/*`, plugin secrets) live in `<botDataDir>/secrets.dat`
+ *   with read fallback to `providerStore` for seamless migration of pre-existing OAuth tokens.
+ */
+export function compositeBotSecretStore(providerStore: SecretStore, botStore: SecretStore): SecretStore {
+  return {
+    async resolve(id) {
+      if (id.startsWith("provider/")) return providerStore.resolve(id);
+      const local = await botStore.resolve(id);
+      return local !== undefined ? local : providerStore.resolve(id);
+    },
+    set(id, value) {
+      return id.startsWith("provider/") ? providerStore.set?.(id, value) : botStore.set?.(id, value);
+    },
+    delete(id) {
+      return id.startsWith("provider/") ? providerStore.delete?.(id) ?? false : botStore.delete?.(id) ?? false;
+    },
+  };
+}
+
 export interface McpServerSecrets {
   env?: Record<string, string>;
   headers?: Record<string, string>;

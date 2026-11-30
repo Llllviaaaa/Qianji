@@ -158,7 +158,7 @@ export function createSideChatRecord(params: {
   const info: BotSideThreadInfo = {
     id: `side-${randomUUID().slice(0, 8)}`,
     sessionId: session.id,
-    sessionFile: `harness:${session.id}`,
+    sessionFile: `bot-harness:${session.id}`,
     title: resolvedTitle,
     updatedAt: Date.now(),
   };
@@ -245,20 +245,24 @@ export function buildBotSnapshotResult(params: {
   memoryFile: string;
   soulContent: string;
   memoryUpdatedAt: string;
+  defaultModel?: { provider: string; model: string };
   computerStudio?: BotComputerStudioSnapshot;
 }): BotSnapshotResult {
-  const { st, botWorkspaceDir, memoryFile, soulContent, memoryUpdatedAt, computerStudio } = params;
+  const { st, botWorkspaceDir, memoryFile, soulContent, memoryUpdatedAt, defaultModel, computerStudio } = params;
   const scanned = scanBotWorkspaceArtifacts(botWorkspaceDir);
   const memPrefs = extractLearnedPreferencesFromMemory(memoryFile);
   const normalizedCfg = ensureBotWorkspaceDefaults(st.connectorConfigs ?? buildDefaultConnectorsConfig());
   const virtualServer = computerStudio ? { ...st.virtualServer, computerStudio } : st.virtualServer;
   return {
     mainSessionId: st.mainSessionId,
-    mainSessionFile: `harness:${st.mainSessionId}`,
+    mainSessionFile: `bot-harness:${st.mainSessionId}`,
     botCwd: botWorkspaceDir,
     customBotCwd: st.customWorkspaceDir ?? "",
     profile: st.profile,
-    sideThreads: st.sideThreads,
+    sideThreads: st.sideThreads.map((t) => ({
+      ...t,
+      sessionFile: t.sessionFile.startsWith("bot-harness:") ? t.sessionFile : `bot-harness:${t.sessionId}`,
+    })),
     soulContent,
     soulUpdatedAt: st.soulUpdatedAt,
     memoryUpdatedAt,
@@ -282,6 +286,7 @@ export function buildBotSnapshotResult(params: {
     inboxItems: st.inboxItems,
     connectors: buildConnectorSummaryItems(normalizedCfg),
     modelConfig: st.modelConfig ?? {},
+    ...(defaultModel?.provider && defaultModel?.model ? { defaultModel } : {}),
     pacing: st.pacing ?? buildDefaultPacingConfig(),
     connectorConfigs: normalizedCfg,
     awareness: st.awareness ?? buildDefaultAwareness(),

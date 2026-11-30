@@ -36,6 +36,8 @@ export const RPC_PATH = "/rpc";
 
 export interface RpcGatewayConfig {
   token: string;
+  /** WebSocket upgrade path (defaults to `/rpc`; Bot Host mounts on `/bot-rpc`). */
+  path?: string;
 }
 
 interface Connection {
@@ -79,10 +81,11 @@ export class RpcGateway extends Service implements RpcService {
 
   constructor(ctx: Context, private readonly config: RpcGatewayConfig) {
     super(ctx, "rpc");
+    const upgradePath = config.path ?? RPC_PATH;
     ctx.effect(() => ctx.webServer.registerUpgrade({
-      path: RPC_PATH,
+      path: upgradePath,
       handler: (req, socket, head) => this.upgrade(req, socket, head),
-    }), "rpc: /rpc upgrade route");
+    }), `rpc: ${upgradePath} upgrade route`);
     ctx.effect(() => () => {
       for (const connection of this.connections) connection.socket.terminate();
       this.sockets.close();

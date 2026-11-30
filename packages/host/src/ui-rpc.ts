@@ -25,6 +25,11 @@ import type { WebServer } from "./web-server.ts";
 export const name = "qianji-ui-rpc";
 export const inject = ["rpc", "ui", "systemPrompt"];
 
+export interface UiRpcConfig {
+  /** Loopback HTTP prefix for capability-addressed sandbox iframes (default `/ui-sandbox`). */
+  sandboxPrefix?: string;
+}
+
 const UI_SANDBOX_PREFIX = "/ui-sandbox";
 const MAX_SANDBOX_HTML_BYTES = 2 * 1024 * 1024;
 const MAX_SANDBOX_ENTRIES = 128;
@@ -52,7 +57,8 @@ Allowed blocks are:
 Limits: 1..12 blocks, 1..12 items in each grouped block, 60 items total, and comparison tables with 2..8 columns and at most 30 rows. Keep titles within 80 characters and descriptions or body text within 1000 characters.
 Tone is "neutral"|"info"|"success"|"warning"|"danger". Do not add unknown fields, HTML, SVG, scripts, styles, class names, images, local paths, actions, forms, or nested components. Keep prose outside the fence for context and accessibility.`;
 
-export function apply(ctx: Context): void {
+export function apply(ctx: Context, config: UiRpcConfig = {}): void {
+  const sandboxPrefix = config.sandboxPrefix ?? UI_SANDBOX_PREFIX;
   ctx.effect(() => ctx.ui.attach({
     request: ({ requestId, sessionId, request }) => {
       const notification: UiRequestNotification = { requestId, ...(sessionId === undefined ? {} : { sessionId }), ...request };
@@ -89,7 +95,7 @@ export function apply(ctx: Context): void {
       return;
     }
     const pathname = new URL(req.url ?? "/", "http://harness.internal").pathname;
-    const cap = pathname.slice(UI_SANDBOX_PREFIX.length).replace(/^\/+/, "");
+    const cap = pathname.slice(sandboxPrefix.length).replace(/^\/+/, "");
     const entry = cap && !cap.includes("/") ? capToPayload.get(cap) : undefined;
     if (entry === undefined) {
       res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
@@ -119,10 +125,10 @@ export function apply(ctx: Context): void {
     innerCtx.effect(
       () => innerCtx.webServer.register({
         kind: "prefix",
-        path: UI_SANDBOX_PREFIX,
+        path: sandboxPrefix,
         handler: serveSandboxHtml,
       }),
-      "ui-rpc: /ui-sandbox loopback route",
+      `ui-rpc: ${sandboxPrefix} loopback route`,
     );
   });
 
@@ -158,7 +164,7 @@ export function apply(ctx: Context): void {
       capToPayload.set(cap, { htmlBytes, digest });
       digestToCap.set(digest, cap);
     }
-    return { url: `http://127.0.0.1:${port}${UI_SANDBOX_PREFIX}/${cap}` };
+    return { url: `http://127.0.0.1:${port}${sandboxPrefix}/${cap}` };
   }), "ui-rpc: ui.sandboxUrl");
 
   ctx.effect(

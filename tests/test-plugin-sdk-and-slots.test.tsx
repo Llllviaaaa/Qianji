@@ -144,6 +144,8 @@ describe("Phase 2: @qianji/client SDK, CSS @scope sandbox, PluginSlot & 6 busine
       "useActiveWorkspace",
       "useAppStore",
       "useAppearanceTheme",
+      "useBotRpcService",
+      "useBotRpcState",
       "useClientContext",
       "useClientContributions",
       "useComposerState",

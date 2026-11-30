@@ -27,7 +27,7 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import { useAppStore, useFrontendService } from "@qianji/client";
+import { useFrontendService } from "@qianji/client";
 import type { BoundRenderFactoryFn } from "@qianji/client-slots";
 import { getMergedConnectorCatalog, resolveConnectorState } from "./botConnectorCatalog";
 import { BotSettingsPaneContent } from "./BotSettingsPanes";
@@ -171,7 +171,6 @@ export function BotSettingsShell({
   const ui = useBotUiState();
   const snapshot = useBotSnapshot();
   const navigationService = useFrontendService("navigationService", ctx);
-  const appSettings = useAppStore((s) => s.settings);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
   const activeMeta = BOT_SETTINGS_TABS.find((t) => t.id === ui.settingsTab) ?? BOT_SETTINGS_TABS[0];
@@ -184,7 +183,7 @@ export function BotSettingsShell({
     }
   }, [ui.settingsTab, ui.activeConnectorId]);
 
-  const mcpServers = appSettings?.mcpServers ?? [];
+  const mcpServers = snapshot.connectorConfigs.mcpServers ?? [];
   const mergedCatalog = getMergedConnectorCatalog(ui.pluginConnectors);
   const connectedCatalogCount = mergedCatalog.filter(
     (entry) => resolveConnectorState(entry, snapshot, ui.mcpStatus, mcpServers).connected,

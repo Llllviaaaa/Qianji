@@ -7,7 +7,7 @@
 import { useEffect, useState, type FormEvent, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { ChevronDown, ExternalLink, Eye, EyeOff, Lock, Pencil, Trash2 } from "lucide-react";
-import { useFrontendService } from "@qianji/client";
+import { useBotRpcService, useFrontendService } from "@qianji/client";
 import { ConnectorBrandIcon } from "./BotConnectorLogos";
 
 export interface GoogleOAuthStatusPayload {
@@ -93,7 +93,7 @@ export function GoogleCredentialSetupGuide({
 }
 
 export function BotGoogleOAuthConfigCard({ ctx }: { readonly ctx?: Context }): ReactElement {
-  const rpcService = useFrontendService("rpcService", ctx);
+  const rpcService = useBotRpcService(ctx);
   const navigationService = useFrontendService("navigationService", ctx);
 
   const [status, setStatus] = useState<GoogleOAuthStatusPayload | null>(null);

@@ -18,6 +18,7 @@ import type {
   BotPacingConfig,
   BotProcessSensorConfig,
   BotSlackConnectorConfig,
+  McpServerConfig,
   PendingBotApproval,
 } from "@qianji/protocol";
 import type { ConnectorSecrets } from "./connectors/connector-hub.ts";
@@ -53,6 +54,7 @@ export interface BotProactivePatch {
   slack?: Partial<BotSlackConnectorConfig> & { webhookUrl?: string };
   customWebhook?: Partial<BotCustomWebhookConnectorConfig> & { bearerToken?: string };
   appPolicies?: Record<string, Partial<BotConnectedAppPolicy> | null>;
+  mcpServers?: McpServerConfig[];
 }
 
 export class BotSecretVault {
@@ -312,6 +314,10 @@ export function applyBotProactivePatch(st: PersistedBotState, patch: BotProactiv
       };
     }
     st.connectorConfigs.appPolicies = curMap;
+  }
+
+  if (Array.isArray(patch.mcpServers)) {
+    st.connectorConfigs.mcpServers = patch.mcpServers.map((s) => ({ ...s }));
   }
 }
 

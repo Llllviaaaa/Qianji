@@ -807,12 +807,11 @@ describe("Industry-Standard MCP Connectors, OAuth 2.1 Refresh & Gmail Inbox Sync
     });
     expect(gmailTools.tools.map((t) => t.name)).toContain("gmail_search_messages");
 
-    // Expire token -> verify 401 refresh rotation on native Google Drive tool call
+    // Expire token -> verify 401 refresh rotation on native Google Drive tool call (inside Bot session)
     activeToken = "example_expired_google_token";
-    const sess = await host.ctx.sessions.create({ cwd: dataDir });
     const driveOut = await host.ctx.tools.execute(
       { id: "c1", name: "google_drive_search_files", args: { query: "路线图" } },
-      { sessionId: sess.id, cwd: dataDir, signal: new AbortController().signal },
+      { sessionId: connectRes.snapshot.mainSessionId, cwd: dataDir, signal: new AbortController().signal },
     );
     expect(driveOut.isError).not.toBe(true);
     expect(JSON.stringify(driveOut.content)).toContain("千机产品路线图");

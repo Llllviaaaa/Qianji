@@ -9,6 +9,7 @@ import {
   buildPromptPayload,
   harnessRuntimes,
   parseLeadingSlashCommand,
+  type HarnessRuntimes,
   type PromptInput,
   type RewindExecutionResult,
   type RewindMode,
@@ -50,6 +51,8 @@ export interface SessionHandleSnapshot {
 }
 
 export interface RetainSessionOptions {
+  /** Target Harness Host (`"agent"` on `/rpc` or `"bot"` on `/bot-rpc`). */
+  harness?: "agent" | "bot";
   /** Workspace directory used when starting an isolated runtime. */
   cwd?: string;
   /** Parent session file to fork from when creating a side-chat session. */
@@ -142,8 +145,9 @@ export async function resolveIsolatedSlashCommand(options: {
   readonly sessionFile: string | null;
   readonly wasStreaming: boolean;
   readonly payload: PromptInput;
+  readonly runtimes?: HarnessRuntimes;
 }): Promise<IsolatedSlashOutcome> {
-  const { runtimeId, cwd, sessionFile, wasStreaming, payload } = options;
+  const { runtimeId, cwd, sessionFile, wasStreaming, payload, runtimes = harnessRuntimes } = options;
   if (payload.images.length > 0) {
     return { kind: "passthrough", payload };
   }
@@ -160,7 +164,7 @@ export async function resolveIsolatedSlashCommand(options: {
   });
   if (handledByClient) return { kind: "handled-silent" };
 
-  const commandResult = await harnessRuntimes.runCommand(runtimeId, slash.name, slash.rawArgs);
+  const commandResult = await runtimes.runCommand(runtimeId, slash.name, slash.rawArgs);
   if (!commandResult.handled) {
     return { kind: "passthrough", payload };
   }
@@ -219,8 +223,9 @@ export async function dispatchIsolatedSessionPrompt(options: {
   readonly patch: (next: Partial<SessionHandleSnapshot>) => void;
   readonly compact: () => Promise<void>;
   readonly onTurnStart: (ts: number) => void;
+  readonly runtimes?: HarnessRuntimes;
 }): Promise<boolean> {
-  const { text, attachments, behavior, runtimeId, snapshot, patch, compact, onTurnStart } = options;
+  const { text, attachments, behavior, runtimeId, snapshot, patch, compact, onTurnStart, runtimes = harnessRuntimes } = options;
   const payload = buildPromptPayload(text, attachments);
   if (!payload.message && payload.images.length === 0) return false;
 
@@ -233,6 +238,7 @@ export async function dispatchIsolatedSessionPrompt(options: {
       sessionFile: snapshot.sessionFile,
       wasStreaming,
       payload,
+      runtimes,
     });
     if (slashOutcome.kind === "handled-silent") return true;
     if (slashOutcome.kind === "clear") {
@@ -282,9 +288,9 @@ export async function dispatchIsolatedSessionPrompt(options: {
   }
   try {
     if (wasStreaming) {
-      await harnessRuntimes.queue(runtimeId, behavior === "followUp" ? "followUp" : "steer", effectivePayload);
+      await runtimes.queue(runtimeId, behavior === "followUp" ? "followUp" : "steer", effectivePayload);
     } else {
-      await harnessRuntimes.prompt(runtimeId, effectivePayload);
+      await runtimes.prompt(runtimeId, effectivePayload);
     }
     return true;
   } catch (error) {

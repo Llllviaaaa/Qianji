@@ -9,7 +9,7 @@ import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { ArrowDown } from "lucide-react";
 import {
-  useAppStore, useFrontendService, useSessionHandle, useSessionState, type AttachmentPayload,
+  useFrontendService, useSessionHandle, type AttachmentPayload,
 } from "@qianji/client";
 import { BotChatComposer } from "./BotChatComposer";
 import { BotChatMessageStream } from "./BotChatMessageStream";
@@ -18,7 +18,7 @@ import { BotChatFloatingTopbar, filterVisibleBotMessages } from "./BotChatThread
 import { encodeBotModelKey } from "./BotModelsSettingsPane";
 import { BotSideChatDrawer } from "./BotSideChatDrawer";
 import {
-  openBotConnector, openBotFilePreview, openBotModal, patchBotUi, useBotController, useBotSnapshot, useBotUiState,
+  openBotConnector, openBotFilePreview, openBotModal, patchBotUi, toBotSessionFile, useBotController, useBotSnapshot, useBotUiState,
 } from "./botStore";
 import {
   patchComputerStudioUi, useComputerStudioSnapshot, useComputerStudioUi,
@@ -38,8 +38,6 @@ export function BotChatColumn(props: {
   const studioSnap = useComputerStudioSnapshot();
   const snapshot = useBotSnapshot();
   const ctrl = useBotController(ctx);
-  const sessionSnap = useSessionState(ctx);
-  const appSettings = useAppStore((s) => s.settings);
   const navigationService = useFrontendService("navigationService", ctx);
 
   const [reactedIds, setReactedIds] = useState<Readonly<Record<string, boolean>>>({});
@@ -47,49 +45,56 @@ export function BotChatColumn(props: {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
 
-  const availableModels = sessionSnap?.availableModels ?? [];
-  const resolvedBotModel = resolveEffectiveBotModel({
-    modelConfig: snapshot.modelConfig,
-    settingsProvider: appSettings?.provider,
-    settingsModel: appSettings?.model,
-    sessionModel: sessionSnap?.model ?? null,
-    availableModels,
-  });
-  const defaultFallbackModel = resolveEffectiveBotModel({
-    modelConfig: {},
-    settingsProvider: appSettings?.provider,
-    settingsModel: appSettings?.model,
-    sessionModel: sessionSnap?.model ?? null,
-    availableModels,
-  });
-  const desiredProvider = resolvedBotModel.provider;
-  const desiredModelId = resolvedBotModel.modelId;
-
   const targetSessionId = ui.activeSessionId ?? snapshot.mainSessionId;
-  const targetSessionFile =
-    targetSessionId !== ""
-      ? targetSessionId.startsWith("harness:")
-        ? targetSessionId
-        : `harness:${targetSessionId}`
-      : null;
+  const targetSessionFile = targetSessionId !== "" ? toBotSessionFile(targetSessionId) : null;
   const effectiveCwd = snapshot.botCwd || cwd;
   const canAttach = targetSessionFile !== null && effectiveCwd !== "";
+
+  const initialBotModel = resolveEffectiveBotModel({
+    modelConfig: snapshot.modelConfig,
+    settingsProvider: snapshot.defaultModel?.provider,
+    settingsModel: snapshot.defaultModel?.model,
+    sessionModel: null,
+    availableModels: ui.availableModels,
+  });
 
   const retained = useSessionHandle(
     canAttach ? targetSessionFile : null,
     canAttach
       ? {
+          harness: "bot",
           isolated: false,
           autoStart: true,
           cwd: effectiveCwd,
           permissionMode: "full-access",
           agentMode: "agent",
           thinkingLevel: "off",
-          ...(resolvedBotModel.modelInfo ? { model: resolvedBotModel.modelInfo } : {}),
+          ...(initialBotModel.modelInfo ? { model: initialBotModel.modelInfo } : {}),
         }
       : undefined,
     ctx,
   );
+
+  const availableModels =
+    retained.snapshot?.availableModels && retained.snapshot.availableModels.length > 0
+      ? retained.snapshot.availableModels
+      : ui.availableModels;
+  const resolvedBotModel = resolveEffectiveBotModel({
+    modelConfig: snapshot.modelConfig,
+    settingsProvider: snapshot.defaultModel?.provider,
+    settingsModel: snapshot.defaultModel?.model,
+    sessionModel: null,
+    availableModels,
+  });
+  const defaultFallbackModel = resolveEffectiveBotModel({
+    modelConfig: {},
+    settingsProvider: snapshot.defaultModel?.provider,
+    settingsModel: snapshot.defaultModel?.model,
+    sessionModel: null,
+    availableModels,
+  });
+  const desiredProvider = resolvedBotModel.provider;
+  const desiredModelId = resolvedBotModel.modelId;
 
   const currentProvider = retained.snapshot?.model?.provider ?? "";
   const currentModelId = retained.snapshot?.model?.id ?? "";
@@ -111,8 +116,8 @@ export function BotChatColumn(props: {
 
   const messages = retained.snapshot?.messages ?? [];
   const availableCommands = useMemo(
-    () => retained.snapshot?.commands ?? sessionSnap?.commands ?? [],
-    [retained.snapshot?.commands, sessionSnap?.commands],
+    () => retained.snapshot?.commands ?? [],
+    [retained.snapshot?.commands],
   );
   const knownSkills = useMemo(() => {
     const set = new Set<string>();
@@ -209,10 +214,11 @@ export function BotChatColumn(props: {
   };
 
   const mergedCatalog = getMergedConnectorCatalog(ui.pluginConnectors);
+  const botMcpServers = snapshot.connectorConfigs.mcpServers ?? [];
   const composerAvailableApps = mergedCatalog.map((entry) => ({
     id: entry.id,
     name: entry.name,
-    connected: resolveConnectorState(entry, snapshot, ui.mcpStatus, appSettings?.mcpServers ?? []).connected,
+    connected: resolveConnectorState(entry, snapshot, ui.mcpStatus, botMcpServers).connected,
   }));
 
   const handleSelectPrimaryModel = async (next: { provider: string; model: string } | null) => {

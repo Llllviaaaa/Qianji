@@ -135,19 +135,17 @@ export class BotStateStore {
   hasRemotePassword(): Promise<boolean> { return this.vault.has(REMOTE_SECRET_ID); }
   getConnectorSecrets(): Promise<ConnectorSecrets> { return readConnectorSecrets(this.vault); }
   persist(): void { this.persistState(); }
-  isBotSession(sessionId: string): boolean {
-    if (this.botSessionIds.has(sessionId)) return true;
-    const opened = this.sessions.peek(sessionId);
-    if (opened !== undefined && this.matchesBotWorkspace(opened.header.cwd)) {
-      this.botSessionIds.add(sessionId);
-      return true;
-    }
-    return false;
-  }
+  get isPrimaryAgentHost(): boolean { return this.config.asPrimaryAgent === true; }
+  isBotSession(sessionId: string): boolean { return this.botSessionIds.has(sessionId); }
   registerBotSession(sessionId: string): void { if (sessionId) this.botSessionIds.add(sessionId); }
   matchesBotWorkspace(cwd?: string): boolean { return Boolean(cwd && normalizeBotPath(cwd) === normalizeBotPath(this.botWorkspaceDir)); }
   readSoul(): string { return readBotSoulFile(this.soulFile); }
   readMemory(): string { return readBotMemoryFile(this.memoryFile); }
+  saveMemory(content: string): { content: string; updatedAt: string } {
+    if (Buffer.byteLength(content, "utf8") > 256 * 1024) throw new Error("MEMORY.md cannot exceed 256 KB");
+    writeFileAtomic(this.memoryFile, content, 0o600);
+    return { content, updatedAt: readFileMtimeShortDate(this.memoryFile) };
+  }
   resolvePrimaryModel(st: PersistedBotState): ModelRef | undefined {
     const chosen = st.modelConfig?.primary ?? this.config.defaultModel?.();
     return chosen?.provider && chosen?.model ? { provider: chosen.provider, model: chosen.model } : undefined;
@@ -241,6 +239,7 @@ export class BotStateStore {
     return buildBotSnapshotResult({
       st, botWorkspaceDir: this.botWorkspaceDir, memoryFile: this.memoryFile,
       soulContent: this.readSoul(), memoryUpdatedAt: readFileMtimeShortDate(this.memoryFile),
+      defaultModel: this.config.defaultModel?.(),
       computerStudio,
     });
   }
@@ -257,6 +256,9 @@ export class BotStateStore {
     await this.syncRuntimePaths(st, prevWs, prevStorage);
     await syncBotSessionsModel(this.sessions, st, this.resolvePrimaryModel(st), patch.modelConfig !== undefined);
     this.persistState();
+    if (patch.mcpServers !== undefined) {
+      await this.config.onMcpServersChanged?.(st.connectorConfigs?.mcpServers ?? []);
+    }
     return this.snapshot();
   }
 
@@ -330,7 +332,7 @@ export class BotStateStore {
     return buildBotActivityTrace({ sessions: this.sessions, st: await this.ensureLoaded(), botWorkspaceDir: this.botWorkspaceDir, activityId: params.activityId, sessionId: params.sessionId });
   }
   async recordScheduledRun(run: ScheduledRun, taskCwd?: string, taskScope?: string): Promise<boolean> {
-    const bridged = await bridgeScheduledRunToBotState({ sessions: this.sessions, st: await this.ensureLoaded(), botSessionIds: this.botSessionIds, botWorkspaceDir: this.botWorkspaceDir, run, taskCwd, taskScope });
+    const bridged = await bridgeScheduledRunToBotState({ sessions: this.sessions, st: await this.ensureLoaded(), botSessionIds: this.botSessionIds, botWorkspaceDir: this.botWorkspaceDir, run, taskCwd, taskScope, allowAllScopes: this.isPrimaryAgentHost });
     if (bridged) this.persistState();
     return bridged;
   }

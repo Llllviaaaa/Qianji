@@ -1,10 +1,6 @@
 /**
- * Coordinates built-in plugins, user global plugins (`<dataDir>/plugins`),
- * and active workspace-trusted project plugins (`<workspace>/.qianji/plugins`) with:
- * - dependency-aware topological mount & reverse-topological teardown (`@qianji/kernel`),
- * - true Cordis `FiberState` readiness reporting (`active` vs `pending` on unmet `inject`),
- * - isolated child Cordis scopes per active workspace (`WorkspacePluginScope`), and
- * - fiber-isolated fault tolerance with transactional HMR rollback (ADR 0016).
+ * Coordinates built-in, user (`<dataDir>/plugins`), and trusted-workspace plugins
+ * with topological mount/teardown, Cordis readiness reporting, and HMR rollback (ADR 0016).
  */
 import { existsSync } from "node:fs";
 import type { Context, Plugin } from "@deepseek-ai/cordis";
@@ -74,8 +70,9 @@ export interface PluginManagerOptions {
   dataDir: string;
   version: string;
   builtins?: (activeTrustedWorkspace?: string) => readonly BuiltinPluginDefinition[];
-  /** Optional read-only directories scanned as `builtin` tier (e.g. `resources/harness/bundled-plugins`). */
   bundledPluginsDirs?: readonly string[] | (() => readonly string[]);
+  extraUserPluginsDirs?: readonly string[];
+  hostMode?: PluginTargetMode;
   watchDebounceMs?: number;
   settledHmrGraceMs?: number;
   onChanged?: (notification: PluginChangedNotification) => void;
@@ -479,13 +476,10 @@ export class PluginManager {
         const key = workspacePluginKey(ws, id);
         updatePluginsStore(this.options.dataDir, (store) => {
           const prev = store.workspacePlugins[key];
-          const resetScopes = enabled && prev?.scopes?.agent === false && prev?.scopes?.bot === false;
-          store.workspacePlugins[key] = {
-            ...prev,
-            enabled,
-            ...(resetScopes ? { scopes: undefined } : {}),
-            ...(options.watch === undefined ? {} : { watch: options.watch }),
-          };
+          const nextScopes = enabled && this.options.hostMode !== undefined
+            ? { ...prev?.scopes, [this.options.hostMode]: true }
+            : (enabled && prev?.scopes?.agent === false && prev?.scopes?.bot === false ? undefined : prev?.scopes);
+          store.workspacePlugins[key] = { ...prev, enabled, ...(nextScopes === undefined ? { scopes: undefined } : { scopes: nextScopes }), ...(options.watch === undefined ? {} : { watch: options.watch }) };
         });
         this.activeWorkspace = ws;
       } else {
@@ -494,13 +488,10 @@ export class PluginManager {
         }
         updatePluginsStore(this.options.dataDir, (store) => {
           const prev = store.plugins[id];
-          const resetScopes = enabled && prev?.scopes?.agent === false && prev?.scopes?.bot === false;
-          store.plugins[id] = {
-            ...prev,
-            enabled,
-            ...(resetScopes ? { scopes: undefined } : {}),
-            ...(options.watch === undefined ? {} : { watch: options.watch }),
-          };
+          const nextScopes = enabled && this.options.hostMode !== undefined
+            ? { ...prev?.scopes, [this.options.hostMode]: true }
+            : (enabled && prev?.scopes?.agent === false && prev?.scopes?.bot === false ? undefined : prev?.scopes);
+          store.plugins[id] = { ...prev, enabled, ...(nextScopes === undefined ? { scopes: undefined } : { scopes: nextScopes }), ...(options.watch === undefined ? {} : { watch: options.watch }) };
         });
       }
       this.circuitBroken.delete(id);
@@ -817,8 +808,9 @@ export class PluginManager {
       }
 
       const clientEtag = this.clientEtags.get(candidate.id);
+      const clientRoutePrefix = this.options.hostMode === "bot" ? "/bot-plugins" : "/plugins";
       const clientPath = candidate.hasClient && candidate.clientEntry !== undefined
-        ? `/plugins/${encodeURIComponent(candidate.id)}/client.js`
+        ? `${clientRoutePrefix}/${encodeURIComponent(candidate.id)}/client.js`
         : undefined;
       return {
         id: candidate.id,
@@ -919,6 +911,8 @@ export class PluginManager {
         version: this.options.version,
         builtins: this.options.builtins?.(activeTrustedWs) ?? [],
         bundledPluginsDirs: this.resolveBundledPluginsDirs(),
+        ...(this.options.extraUserPluginsDirs === undefined ? {} : { extraUserPluginsDirs: this.options.extraUserPluginsDirs }),
+        ...(this.options.hostMode === undefined ? {} : { hostMode: this.options.hostMode }),
         ...(activeTrustedWs === undefined ? {} : { trustedWorkspace: activeTrustedWs }),
         warn: (format, ...args) => this.ctx.logger("plugins").warn(format, ...args),
       });

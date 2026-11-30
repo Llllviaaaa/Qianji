@@ -194,6 +194,7 @@ export class BotCompanionHarness implements Agents {
     this.host.notifyUpdated("turn-started", { sessionId: session.id, activityId: run.activityId });
 
     try {
+      await this.ctx.parallel("agent/before-start", session, run.controller.signal);
       outcome = await this.loop(session, run);
     } catch (error) {
       this.ctx.logger("bot-harness").error("run %s failed: %s", session.id, error);
@@ -210,6 +211,7 @@ export class BotCompanionHarness implements Agents {
     this.runs.delete(session.id);
     await this.host.onTurnSettled?.().catch(() => undefined);
     this.emit(session, { type: "agent-end", outcome });
+    await this.ctx.parallel("agent/settled", session, outcome).catch(() => undefined);
 
     const settledOutcome = outcome === "done" ? "done" : outcome === "aborted" ? "aborted" : "error";
     const settledActivity = await this.host
@@ -247,6 +249,7 @@ export class BotCompanionHarness implements Agents {
     for (let turn = 1; turn <= MAX_BOT_TURNS; turn += 1) {
       if (signal.aborted) return "aborted";
       this.emit(session, { type: "turn-start", turn });
+      await this.ctx.parallel("agent/turn-start", session, turn);
 
       const st = await this.host.ensureLoaded();
       ensureBotFullAccessPermission(session);
@@ -339,6 +342,7 @@ export class BotCompanionHarness implements Agents {
         await this.executeToolCalls(session, run, calls, signal);
         if (signal.aborted) return "aborted";
       }
+      await this.ctx.parallel("agent/turn-end", session, turn);
 
       if (this.drainQueue(session, run, run.steer) || calls.length > 0 || this.drainQueue(session, run, run.followUp)) {
         continue;

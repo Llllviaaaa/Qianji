@@ -4,7 +4,7 @@
 import { useState, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { Blocks, ChevronRight, Plus, Search } from "lucide-react";
-import { useAppStore, useFrontendService } from "@qianji/client";
+import { useBotRpcService } from "@qianji/client";
 import type { BotPluginConnectorCatalogItem } from "@qianji/protocol";
 import {
   CATEGORY_LABELS,
@@ -29,8 +29,7 @@ const FILTER_PILLS: ReadonlyArray<{ readonly id: FilterCat; readonly label: stri
 export function BotConnectorsConsole({ ctx }: { readonly ctx?: Context }): ReactElement {
   const ui = useBotUiState();
   const snapshot = useBotSnapshot();
-  const rpcService = useFrontendService("rpcService", ctx);
-  const appSettings = useAppStore((s) => s.settings);
+  const rpcService = useBotRpcService(ctx);
 
   const [scopeTab, setScopeTab] = useState<"available" | "connected">("available");
   const [category, setCategory] = useState<FilterCat>("all");
@@ -46,7 +45,7 @@ export function BotConnectorsConsole({ ctx }: { readonly ctx?: Context }): React
       .catch(() => undefined);
   };
 
-  const mcpServers = appSettings?.mcpServers ?? [];
+  const mcpServers = snapshot.connectorConfigs.mcpServers ?? [];
   const customMcpServers = mcpServers.filter((s) => !s.id.startsWith("preset-mcp-"));
   const mcpStatus = ui.mcpStatus;
   const allCatalog = getMergedConnectorCatalog(ui.pluginConnectors);

@@ -79,7 +79,7 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
     const connectorsSvc = ctx.get("connectors") as HostConnectorsService | undefined;
     const isBot = store.isBotSession(sessionId);
     if (!def.pluginId && def.connectorId) {
-      return store.isAppPolicyConnectedSync(def.connectorId);
+      return isBot && store.isAppPolicyConnectedSync(def.connectorId);
     }
     if (isBot) {
       if (def.name === "bg_process" || def.name === "diagnostics" || def.name === "request_permission") {
@@ -117,11 +117,11 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
     return true;
   });
 
-  ctx.on("session/created", (session) => {
-    if (store.matchesBotWorkspace(session.header.cwd)) {
+  if (config.asPrimaryAgent === true) {
+    ctx.on("session/created", (session) => {
       store.registerBotSession(session.id);
-    }
-  });
+    });
+  }
 
   const harnessHost = createBotHarnessHost(store, notifyUpdated, () => ctx.get("schedule") as Schedule | undefined);
   const botHarness = new BotCompanionHarness(ctx, harnessHost);
@@ -145,6 +145,9 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
     })();
   });
   ctx.provide("botHarness", botHarness);
+  if (config.asPrimaryAgent === true) {
+    ctx.provide("agents", botHarness);
+  }
 
   const pulseEngine = new ProactivePulseEngine({
     ctx,
@@ -332,7 +335,7 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
     const matchedTask = scheduleSvc?.list?.().find((t) => t.id === run.taskId);
     const taskCwd = run.cwd ?? matchedTask?.cwd;
     const taskScope = run.scope ?? matchedTask?.scope;
-    if (run.sessionId !== undefined && (taskScope === "bot" || store.matchesBotWorkspace(taskCwd))) {
+    if (run.sessionId !== undefined && (config.asPrimaryAgent === true || taskScope === "bot")) {
       store.registerBotSession(run.sessionId);
     }
     void store

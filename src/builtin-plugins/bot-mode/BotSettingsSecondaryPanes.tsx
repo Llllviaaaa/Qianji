@@ -12,7 +12,6 @@ import {
   MonitorPlay,
   ShieldCheck,
 } from "lucide-react";
-import { useAppStore } from "@qianji/client";
 import type { BotConnectorPolicyTier } from "@qianji/protocol";
 import { BotChannelsSettingsPane, BotDataControlSettingsPane } from "./BotChannelsAndDataPanes";
 import { getMergedConnectorCatalog, resolveConnectorState } from "./botConnectorCatalog";
@@ -42,8 +41,6 @@ export function BotSettingsSecondaryPane({
 }): ReactElement {
   const ui = useBotUiState();
   const snapshot = useBotSnapshot();
-  const appSettings = useAppStore((s) => s.settings);
-
   if (ui.settingsTab === "voice") {
     return <Live2DVoiceSettingsSection ctx={ctx} />;
   }
@@ -56,7 +53,7 @@ export function BotSettingsSecondaryPane({
     return <BotDataControlSettingsPane ctx={ctx} />;
   }
 
-  const mcpServers = appSettings?.mcpServers ?? [];
+  const mcpServers = snapshot.connectorConfigs.mcpServers ?? [];
   const mergedCatalog = getMergedConnectorCatalog(ui.pluginConnectors);
 
   if (ui.settingsTab === "browser") {

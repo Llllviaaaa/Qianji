@@ -7,12 +7,8 @@
  */
 import { Context, Service } from "@deepseek-ai/cordis";
 import { agent } from "../../lib/agent";
-import {
-  HARNESS_SESSION_PREFIX,
-  isHarnessSessionFile,
-  type RewindExecutionResult,
-  type RewindMode,
-} from "../../lib/harnessRuntime";
+import { isBotHarnessSessionFile, stripAnyHarnessSessionPrefix } from "../../lib/botHarnessRuntime";
+import type { RewindExecutionResult, RewindMode } from "../../lib/harnessRuntime";
 import { sameLocalPath } from "../../lib/pathIdentity";
 import { useAppStore } from "../../store";
 import type {
@@ -141,14 +137,15 @@ function buildSessionServiceSnapshot(): SessionServiceSnapshot {
 }
 
 function normalizeSessionId(raw: string): string {
-  const trimmed = raw.trim();
-  if (isHarnessSessionFile(trimmed)) {
-    return trimmed.slice(HARNESS_SESSION_PREFIX.length);
-  }
-  return trimmed;
+  return stripAnyHarnessSessionPrefix(raw);
+}
+
+function isBotSessionTarget(sessionId: string, options?: RetainSessionOptions): boolean {
+  return options?.harness === "bot" || isBotHarnessSessionFile(sessionId);
 }
 
 function isMainSessionTarget(sessionId: string, options?: RetainSessionOptions): boolean {
+  if (isBotSessionTarget(sessionId, options)) return false;
   if (options?.isolated === true || Boolean(options?.parentSessionFile)) return false;
   const normalized = normalizeSessionId(sessionId);
   if (normalized === "" || normalized === "active") return true;
@@ -163,12 +160,16 @@ function resolvePoolKey(sessionId: string, options?: RetainSessionOptions): {
   normalizedId: string;
   useMain: boolean;
 } {
-  const useMain = isMainSessionTarget(sessionId, options);
+  const isBot = isBotSessionTarget(sessionId, options);
+  const useMain = !isBot && isMainSessionTarget(sessionId, options);
   const normalizedId = normalizeSessionId(sessionId) || "active";
   if (useMain) {
     return { key: "main:active", normalizedId, useMain: true };
   }
-  const scopePrefix = options?.isolated === true || Boolean(options?.parentSessionFile) ? "isolated:" : "session:";
+  const isolated = options?.isolated === true || Boolean(options?.parentSessionFile);
+  const scopePrefix = isBot
+    ? (isolated ? "bot-isolated:" : "bot-session:")
+    : (isolated ? "isolated:" : "session:");
   return { key: `${scopePrefix}${normalizedId}`, normalizedId, useMain: false };
 }
 

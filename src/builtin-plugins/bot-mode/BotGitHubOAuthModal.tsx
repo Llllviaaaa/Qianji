@@ -9,7 +9,7 @@
 import { useEffect, useState, type FormEvent, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { Check, Copy, ExternalLink, Eye, EyeOff, Trash2, X } from "lucide-react";
-import { useFrontendService } from "@qianji/client";
+import { useBotRpcService, useFrontendService } from "@qianji/client";
 import type { BotSnapshotResult, McpServerConfig } from "@qianji/protocol";
 import { ConnectorBrandIcon } from "./BotConnectorLogos";
 import {
@@ -43,7 +43,7 @@ export function BotGitHubOAuthModal({
   readonly onCancelDeviceFlow?: () => void;
   readonly onClose: () => void;
 }): ReactElement | null {
-  const rpcService = useFrontendService("rpcService", ctx);
+  const rpcService = useBotRpcService(ctx);
   const navigationService = useFrontendService("navigationService", ctx);
 
   const [status, setStatus] = useState<GitHubOAuthStatusPayload | null>(null);

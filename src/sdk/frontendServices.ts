@@ -20,6 +20,7 @@ import {
 } from "./rootContext";
 import type {
   AppearanceCatalog,
+  BotRpcClient,
   BotTaskHandoffPayload,
   ComposerService,
   ComposerSessionBucket,
@@ -179,6 +180,7 @@ export function useSessionHandle(
   explicitCtx?: Context,
 ): SessionHandleHookResult {
   const service = useFrontendService("sessionService", explicitCtx);
+  const harness = options?.harness;
   const cwd = options?.cwd;
   const parentSessionFile = options?.parentSessionFile;
   const isolated = options?.isolated;
@@ -194,6 +196,7 @@ export function useSessionHandle(
     () =>
       hasOptions
         ? {
+            ...(harness === undefined ? {} : { harness }),
             ...(cwd === undefined ? {} : { cwd }),
             ...(parentSessionFile === undefined ? {} : { parentSessionFile }),
             ...(isolated === undefined ? {} : { isolated }),
@@ -207,6 +210,7 @@ export function useSessionHandle(
         : undefined,
     [
       hasOptions,
+      harness,
       cwd,
       parentSessionFile,
       isolated,
@@ -273,9 +277,19 @@ export function useMenusState(explicitCtx?: Context): MenuServiceSnapshot | unde
   return useServiceSnapshot(useFrontendService("menuService", explicitCtx));
 }
 
-/** Reactive snapshot of `rpcService` (Harness Host connection status & reconnect count). */
+/** Reactive snapshot of `rpcService` (Agent Harness Host connection status & reconnect count). */
 export function useRpcState(explicitCtx?: Context): RpcServiceSnapshot | undefined {
   return useServiceSnapshot(useFrontendService("rpcService", explicitCtx));
+}
+
+/** Isolated Bot Companion RPC client (`rpcService.bot`, bound to `/bot-rpc`). */
+export function useBotRpcService(explicitCtx?: Context): BotRpcClient | undefined {
+  return useFrontendService("rpcService", explicitCtx)?.bot;
+}
+
+/** Reactive snapshot of `rpcService.bot` (Bot Harness Host connection status & reconnect count). */
+export function useBotRpcState(explicitCtx?: Context): RpcServiceSnapshot | undefined {
+  return useServiceSnapshot(useBotRpcService(explicitCtx));
 }
 
 /** Reactive snapshot of `localeService` (active locale, fallback locale, registered namespaces). */
@@ -292,6 +306,7 @@ export { useSafeMode, useSlotOverrides };
 
 export type {
   AppearanceCatalog,
+  BotRpcClient,
   BotTaskHandoffPayload,
   ComposerService,
   ComposerSessionBucket,
