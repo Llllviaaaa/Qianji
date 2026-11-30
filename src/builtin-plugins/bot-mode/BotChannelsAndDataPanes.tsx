@@ -39,10 +39,8 @@ export function BotChannelsSettingsPane({ ctx }: { readonly ctx?: Context }): Re
   const im = snapshot.connectorConfigs.meetingsIm;
   const feishuConnected = im.feishuEnabled && Boolean(im.hasFeishuWebhook);
   const tgConnected = im.telegramEnabled && Boolean(im.hasTelegramToken);
-  const mailCfg = snapshot.connectorConfigs.email;
-  const gmailPol = snapshot.connectorConfigs.appPolicies?.gmail;
-  const gmailConnected = Boolean(gmailPol?.connected);
-  const anyMailConnected = mailCfg.enabled || gmailConnected;
+  const githubPol = snapshot.connectorConfigs.appPolicies?.github;
+  const githubConnected = Boolean(githubPol?.connected || snapshot.connectorConfigs.github?.enabled);
 
   return (
     <div className="qj-bset-stack">
@@ -198,42 +196,19 @@ export function BotChannelsSettingsPane({ ctx }: { readonly ctx?: Context }): Re
             )}
           </div>
 
-          <button type="button" className="qj-conn-row" onClick={() => openBotConnector("slack", "channels")}>
-            <ConnectorBrandIcon id="slack" size={36} />
+          <button type="button" className="qj-conn-row" onClick={() => openBotConnector("github", "channels")}>
+            <ConnectorBrandIcon id="github" size={36} />
             <div className="qj-conn-row-copy">
-              <div className="qj-conn-row-name">Slack 工作区</div>
-              <div className="qj-conn-row-sub">一键网页授权并细粒度控制频道写入权限</div>
-            </div>
-            <div className="qj-conn-row-right">
-              <span className="qj-conn-action-chip">打开连接器</span>
-              <ChevronRight size={14} className="qj-conn-row-chevron" />
-            </div>
-          </button>
-
-          <button
-            type="button"
-            className="qj-conn-row"
-            onClick={() =>
-              openBotConnector(
-                gmailConnected ? "gmail" : mailCfg.enabled ? (mailCfg.preset === "outlook" ? "outlook" : "imap_email") : "gmail",
-                "channels",
-              )
-            }
-          >
-            <ConnectorBrandIcon id="gmail" size={36} />
-            <div className="qj-conn-row-copy">
-              <div className="qj-conn-row-name">外部电子邮箱 (Gmail / Outlook / IMAP)</div>
+              <div className="qj-conn-row-name">GitHub 仓库动态</div>
               <div className="qj-conn-row-sub">
-                {gmailConnected
-                  ? `已连接 Gmail：${gmailPol?.accountLabel || "自动同步已开启"}`
-                  : mailCfg.enabled && mailCfg.emailAddress
-                    ? `已接入邮箱：${mailCfg.emailAddress}`
-                    : "一键登录授权 Gmail，或通过 ImapFlow 接入企业邮箱开启来信同步与草拟回复"}
+                {githubConnected
+                  ? `已连接 GitHub：${githubPol?.accountLabel || "自动同步已开启"}`
+                  : "一键登录授权 GitHub，追踪活跃仓库 Issue / PR 动态并经批准代发评论"}
               </div>
             </div>
             <div className="qj-conn-row-right">
-              <span className={`qj-conn-action-chip${anyMailConnected ? " connected" : ""}`}>
-                {anyMailConnected ? "已连接" : "去配置"}
+              <span className={`qj-conn-action-chip${githubConnected ? " connected" : ""}`}>
+                {githubConnected ? "已连接" : "去连接"}
               </span>
               <ChevronRight size={14} className="qj-conn-row-chevron" />
             </div>

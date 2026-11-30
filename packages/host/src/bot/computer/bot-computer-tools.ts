@@ -160,6 +160,43 @@ export async function executeLocalMachineAction(
   return textOutput(read.content);
 }
 
+export const BOT_WORKSPACE_INTERCEPTED_TOOLS = new Set([
+  "bash",
+  "powershell",
+  "bg_process",
+  "read",
+  "write",
+  "edit",
+  "ls",
+  "find",
+  "grep",
+  "diagnostics",
+]);
+
+function quotePosix(value: string): string {
+  return `'${value.replace(/'/g, "'\\''")}'`;
+}
+
+function applyTextEdits(
+  original: string,
+  args: Record<string, unknown>,
+  target: string,
+): { ok: true; updated: string } | { ok: false; message: string } {
+  let updated = original;
+  const edits = Array.isArray(args.edits)
+    ? (args.edits as Array<{ oldText?: string; newText?: string }>)
+    : typeof args.oldText === "string"
+      ? [{ oldText: args.oldText, newText: String(args.newText ?? "") }]
+      : [];
+  for (const item of edits) {
+    if (typeof item.oldText !== "string" || !updated.includes(item.oldText)) {
+      return { ok: false, message: `Could not find expected text in ${target}` };
+    }
+    updated = updated.replace(item.oldText, item.newText ?? "");
+  }
+  return { ok: true, updated };
+}
+
 export async function executeBotWorkspaceTool(params: {
   call: ToolCall;
   env: ToolEnv;
@@ -167,14 +204,7 @@ export async function executeBotWorkspaceTool(params: {
   localExec: LocalExecController;
 }): Promise<ToolOutput | undefined> {
   const { call, env, activeBox, localExec } = params;
-  const isWorkspaceTool =
-    call.name === "bash" ||
-    call.name === "powershell" ||
-    call.name === "read" ||
-    call.name === "write" ||
-    call.name === "edit" ||
-    call.name === "ls";
-  if (!isWorkspaceTool) return undefined;
+  if (!BOT_WORKSPACE_INTERCEPTED_TOOLS.has(call.name)) return undefined;
 
   if (activeBox) {
     if (call.name === "bash" || call.name === "powershell") {
@@ -195,14 +225,49 @@ export async function executeBotWorkspaceTool(params: {
       await activeBox.writeFile(String(call.args.path ?? ""), String(call.args.content ?? ""), { signal: env.signal });
       return textOutput(`Wrote ${String(call.args.path ?? "")} in box.`);
     }
+    if (call.name === "edit") {
+      const target = String(call.args.path ?? "");
+      const existing = await activeBox.readFile(target, { signal: env.signal });
+      const applied = applyTextEdits(existing.content, call.args, target);
+      if (!applied.ok) return textOutput(applied.message, true);
+      await activeBox.writeFile(target, applied.updated, { signal: env.signal });
+      return textOutput(`Edited ${target} in box.`);
+    }
     if (call.name === "ls") {
       const entries = await activeBox.listDir(String(call.args.path ?? "/workspace"), { signal: env.signal });
       return textOutput(entries.map((e) => `${e.kind === "dir" ? "[dir]" : "[file]"} ${e.name}`).join("\n") || "(empty)");
     }
-    return undefined;
+    if (call.name === "find") {
+      const root = typeof call.args.path === "string" && call.args.path.trim() !== "" ? call.args.path.trim() : "/workspace";
+      const pattern = typeof call.args.pattern === "string" && call.args.pattern.trim() !== "" ? call.args.pattern.trim() : "*";
+      const out = await activeBox.exec(
+        `find ${quotePosix(root)} -maxdepth 6 -name ${quotePosix(pattern)} 2>/dev/null | head -n 200`,
+        { cwd: "/workspace", signal: env.signal },
+      );
+      return textOutput(out.stdout.trim() || "(no matches)", out.exitCode !== 0 && out.stdout.trim() === "");
+    }
+    if (call.name === "grep") {
+      const pattern = String(call.args.pattern ?? call.args.query ?? "");
+      if (pattern === "") return textOutput("pattern is required", true);
+      const root = typeof call.args.path === "string" && call.args.path.trim() !== "" ? call.args.path.trim() : "/workspace";
+      const out = await activeBox.exec(
+        `grep -rnI -- ${quotePosix(pattern)} ${quotePosix(root)} 2>/dev/null | head -n 200`,
+        { cwd: "/workspace", signal: env.signal },
+      );
+      return textOutput(out.stdout.trim() || "(no matches)", out.exitCode > 1);
+    }
+    return textOutput("This host-only tool is unavailable inside Bot's virtual computer; use `bash` inside `/workspace` instead.", true);
   }
 
-  // Fallback when `box` is not running: enforce asymmetric local path guard on local workspace tools.
+  // Strict Virtual-Desktop-Only mode when `允许操作本机电脑` is turned OFF (`never`).
+  if (localExec.getPermission() === "never") {
+    return textOutput(
+      "已关闭「允许操作本机电脑」，当前仅允许在虚拟桌面内操作；但虚拟桌面尚未就绪，请启动本地 Docker 或在「设置 → 电脑」中配置远程执行节点。",
+      true,
+    );
+  }
+
+  // Fallback when `box` is not running and local access is enabled: enforce asymmetric local path guard.
   if (call.name === "read") {
     const res = await localExec.readFile(String(call.args.path ?? ""), { signal: env.signal });
     return textOutput(res.content);
@@ -214,19 +279,9 @@ export async function executeBotWorkspaceTool(params: {
   if (call.name === "edit") {
     const target = String(call.args.path ?? "");
     const existing = await localExec.readFile(target, { signal: env.signal });
-    let updated = existing.content;
-    const edits = Array.isArray(call.args.edits)
-      ? (call.args.edits as Array<{ oldText?: string; newText?: string }>)
-      : typeof call.args.oldText === "string"
-        ? [{ oldText: call.args.oldText, newText: String(call.args.newText ?? "") }]
-        : [];
-    for (const item of edits) {
-      if (typeof item.oldText !== "string" || !updated.includes(item.oldText)) {
-        return textOutput(`Could not find expected text in ${target}`, true);
-      }
-      updated = updated.replace(item.oldText, item.newText ?? "");
-    }
-    await localExec.writeFile(target, updated);
+    const applied = applyTextEdits(existing.content, call.args, target);
+    if (!applied.ok) return textOutput(applied.message, true);
+    await localExec.writeFile(target, applied.updated);
     return textOutput(`Edited ${target}`);
   }
   if (call.name === "ls") {
@@ -246,5 +301,12 @@ export async function executeBotWorkspaceTool(params: {
     const out = await localExec.exec(command, { signal: env.signal });
     return textOutput([out.stdout, out.stderr].filter(Boolean).join("\n") || `(exit ${out.exitCode})`, out.exitCode !== 0);
   }
-  return undefined;
+  const gate = await localExec.evaluateAccessGate({
+    sessionId: env.sessionId,
+    title: `本机工具操作：${call.name}`,
+    commandSignature: `local_tool://${call.name}`,
+    summary: `虚拟电脑未启动，分身请求在本机调用 ${call.name}。`,
+  });
+  if (!gate.allowed) return textOutput(gate.reason, true);
+  return textOutput("Virtual computer is offline; use `ls`, `read`, or `bash` in the Bot workspace.", true);
 }

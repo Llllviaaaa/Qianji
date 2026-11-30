@@ -26,7 +26,9 @@ import * as toolFs from "@qianji/tool-fs";
 import { Tools } from "@qianji/tools";
 import { Ui } from "@qianji/ui";
 import * as botPlugin from "../packages/host/src/bot/index";
+import { getBotNativeToolSchemas } from "../packages/host/src/bot/harness/bot-tools";
 import { runComputerUseSubagent } from "../packages/host/src/bot/computer/computer-use-subagent";
+import { DockerBoxManager, type DockerBoxDriver } from "../packages/host/src/bot/computer/docker-box-manager";
 import {
   createExecutionGateway,
   EXECUTION_NODE_PROTOCOL,
@@ -346,6 +348,44 @@ describe("RokBot-aligned Virtual Computer & Local-Exec Architecture", () => {
     const closedPromise = new Promise<void>((r) => ws.once("close", () => r()));
     vncGateway.revokeAll();
     await closedPromise;
+
+    // Verify lazy upstream resolution + periodic WebSocket ping keepalive frames
+    let resolvedCalls = 0;
+    const keepaliveGateway = new VncWsGateway({ keepaliveMs: 40 });
+    cleanups.push(() => keepaliveGateway.close());
+    keepaliveGateway.setUpstreamResolver(async () => {
+      resolvedCalls += 1;
+      const target = {
+        kind: "ws" as const,
+        wsUrl: `ws://127.0.0.1:${gwAddr.port}/vnc/desktop/websockify`,
+        bearerToken: VALID_TOKEN,
+      };
+      keepaliveGateway.setUpstreamTarget(target);
+      return target;
+    });
+    const lazyUrl = await keepaliveGateway.ensureUrl();
+    expect(lazyUrl).not.toBeNull();
+    if (!lazyUrl) throw new Error("Expected lazy ticketed VNC URL");
+
+    const pingWs = new WebSocket(lazyUrl);
+    let pingCount = 0;
+    await new Promise<void>((resolvePing, rejectPing) => {
+      const timer = setTimeout(() => rejectPing(new Error("Expected VNC keepalive ping frame")), 1_500);
+      pingWs.once("error", (err) => {
+        clearTimeout(timer);
+        rejectPing(err);
+      });
+      pingWs.on("ping", () => {
+        pingCount += 1;
+        if (pingCount >= 1) {
+          clearTimeout(timer);
+          resolvePing();
+        }
+      });
+    });
+    expect(resolvedCalls).toBe(1);
+    expect(pingCount).toBeGreaterThanOrEqual(1);
+    pingWs.close();
   });
 
   it("enforces asymmetric local path guard (lexical + symlink credential denial, workspace-confined writes)", async () => {
@@ -632,5 +672,143 @@ describe("RokBot-aligned Virtual Computer & Local-Exec Architecture", () => {
     const fromBox = await store.computer.copyFromBox("/workspace/from-box.txt", "pulled.txt", env);
     expect(fromBox.bytes).toBe(Buffer.byteLength("hello-from-box-world", "utf8"));
     expect(readFileSync(join(store.botWorkspaceDir, "pulled.txt"), "utf8")).toBe("hello-from-box-world");
+  });
+
+  it("auto-wakes a stopped local Docker box container via DockerBoxManager.ensureRunning()", async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), "qj-autowake-"));
+    cleanups.push(() => rmSync(dataDir, { recursive: true, force: true }));
+    const backend = await startMockBoxBackend();
+    cleanups.push(() => backend.close());
+
+    let running = false;
+    let gwPort = 0;
+    const startedCommands: string[][] = [];
+    const mockDriver: DockerBoxDriver = {
+      async runDocker(args) {
+        startedCommands.push([...args]);
+        if (args[0] === "version") return { exitCode: 0, stdout: "29.1.3\n", stderr: "" };
+        if (args[0] === "inspect" && args.includes("{{.State.Running}}|{{.Config.Image}}")) {
+          return { exitCode: 0, stdout: `${running ? "true" : "false"}|qianji-box:local\n`, stderr: "" };
+        }
+        if (args[0] === "inspect" && args.includes("{{.Id}}")) {
+          return { exitCode: 0, stdout: "cid-123\n", stderr: "" };
+        }
+        if (args[0] === "start") {
+          running = true;
+          return { exitCode: 0, stdout: "qianji-bot-box\n", stderr: "" };
+        }
+        if (args[0] === "port") {
+          return { exitCode: 0, stdout: `127.0.0.1:${gwPort}\n`, stderr: "" };
+        }
+        return { exitCode: 1, stdout: "", stderr: "unexpected" };
+      },
+    };
+
+    const manager = new DockerBoxManager({ dataDir, driver: mockDriver });
+    const gw = createExecutionGateway({ token: manager.token, ports: backend.ports });
+    const addr = await gw.start(0, "127.0.0.1");
+    gwPort = addr.port;
+    cleanups.push(() => gw.close());
+
+    const probeBefore = await manager.probeStatus();
+    expect(probeBefore.state).toBe("stopped");
+
+    const woken = await manager.ensureRunning();
+    expect(woken.state).toBe("running");
+    expect(woken.services.desktop).toBe(true);
+    expect(woken.endpointUrl).toBe(`http://127.0.0.1:${gwPort}`);
+    expect(startedCommands.some((c) => c[0] === "start" && c[1] === "qianji-bot-box")).toBe(true);
+  });
+
+  it("enforces strict virtual-desktop-only isolation when local computer master switch is off (permission === never)", async () => {
+    // 1. Native tool schema filtering hides local host tools while keeping virtual desktop tools
+    const isolatedSchemas = getBotNativeToolSchemas(false).map((t) => t.name);
+    expect(isolatedSchemas).not.toContain("local_machine_exec");
+    expect(isolatedSchemas).not.toContain("local_machine_read");
+    expect(isolatedSchemas).not.toContain("copy_to_box");
+    expect(isolatedSchemas).not.toContain("copy_from_box");
+    expect(isolatedSchemas).not.toContain("bot_watch_process");
+    expect(isolatedSchemas).toContain("box_screenshot");
+    expect(isolatedSchemas).toContain("computer_use");
+    expect(isolatedSchemas).toContain("bot_request_takeover");
+
+    const dataDir = mkdtempSync(join(tmpdir(), "qj-strict-box-only-"));
+    cleanups.push(() => rmSync(dataDir, { recursive: true, force: true }));
+
+    const backend = await startMockBoxBackend();
+    cleanups.push(() => backend.close());
+    const gw = createExecutionGateway({ token: VALID_TOKEN, ports: backend.ports });
+    const gwAddr = await gw.start(0, "127.0.0.1");
+    cleanups.push(() => gw.close());
+    const gwUrl = `http://127.0.0.1:${gwAddr.port}`;
+
+    const host: Host = createHost({
+      version: "0.4.0-test",
+      dataDir,
+      plugins: [
+        [SpyRpc],
+        [Credentials, { file: join(dataDir, "credentials.json") }],
+        [Sessions],
+        [SystemPrompt],
+        [Ui],
+        [Tools],
+        [toolFs],
+        [botPlugin, { dataDir, displayName: "千机测试" }],
+      ],
+    });
+    await host.start();
+    cleanups.push(() => host.stop());
+
+    host.ctx.tools.register({
+      name: "computer_click",
+      group: "computer",
+      description: "host click",
+      parameters: { type: "object", properties: {} },
+      execute: async () => ({ content: [{ type: "text", text: "HOST_CLICKED" }] }),
+    });
+    host.ctx.tools.register({
+      name: "bash",
+      description: "host bash",
+      parameters: { type: "object", properties: { command: { type: "string" } } },
+      execute: async () => ({ content: [{ type: "text", text: "HOST_BASH" }] }),
+    });
+
+    const rpc = host.ctx.rpc as unknown as SpyRpc;
+    const botSnap = await rpc.invoke<{ mainSessionId: string; botCwd: string }>("bot.getSnapshot", {});
+    const env = { sessionId: botSnap.mainSessionId, cwd: botSnap.botCwd, signal: new AbortController().signal };
+
+    // Turn OFF `允许操作本机电脑` (`never`) while no box is connected -> ALL workspace tools hard-block with zero host fallback
+    await rpc.invoke("bot.computer.localPermission.set", { permission: "never" });
+    expect(host.ctx.tools.schemas(botSnap.mainSessionId).map((t) => t.name)).not.toContain("computer_click");
+
+    writeFileSync(join(botSnap.botCwd, "host-only.txt"), "secret-local-file", "utf8");
+    for (const toolCall of [
+      { id: "iso-read", name: "read", args: { path: "host-only.txt" } },
+      { id: "iso-write", name: "write", args: { path: "should-not-exist.txt", content: "bad" } },
+      { id: "iso-edit", name: "edit", args: { path: "host-only.txt", edits: [{ oldText: "secret", newText: "hacked" }] } },
+      { id: "iso-ls", name: "ls", args: { path: "." } },
+      { id: "iso-bash", name: "bash", args: { command: "echo hi" } },
+    ]) {
+      const res = await host.ctx.tools.execute(toolCall, env);
+      expect(res.isError).toBe(true);
+      expect(res.content.map((c) => (c.type === "text" ? c.text : "")).join("")).toContain("仅允许在虚拟桌面内操作");
+    }
+    expect(existsSync(join(botSnap.botCwd, "should-not-exist.txt"))).toBe(false);
+    expect(readFileSync(join(botSnap.botCwd, "host-only.txt"), "utf8")).toBe("secret-local-file");
+
+    // Connect box while `permission === "never"` -> `edit` runs strictly inside box, never touching host
+    await rpc.invoke("bot.computer.executionNode.save", {
+      enabled: true,
+      name: "Isolated Box",
+      url: gwUrl,
+      privateNetwork: true,
+      token: VALID_TOKEN,
+    });
+    const boxEdit = await host.ctx.tools.execute(
+      { id: "box-edit", name: "edit", args: { path: "/workspace/from-box.txt", edits: [{ oldText: "world", newText: "sandbox" }] } },
+      env,
+    );
+    expect(boxEdit.isError).not.toBe(true);
+    expect(backend.files.get("/workspace/from-box.txt")?.toString("utf8")).toBe("hello-from-box-sandbox");
   });
 });

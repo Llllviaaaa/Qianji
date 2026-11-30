@@ -39,7 +39,7 @@ function normalizeBase(raw: string | undefined, fallback: string): string {
 
 export async function fetchGitHubViewerLogin(apiBase: string | undefined, token: string): Promise<string | undefined> {
   if (!token.trim()) return undefined;
-  const base = normalizeBase(apiBase, "https://api.github.com");
+  const base = normalizeBase(apiBase ?? process.env.QIANJI_GITHUB_API_BASE, "https://api.github.com");
   const res = await fetch(`${base}/user`, {
     headers: {
       Accept: "application/vnd.github+json",
@@ -57,7 +57,7 @@ export async function syncGitHubRepos(
   config: BotGitHubConnectorConfig,
   token?: string,
 ): Promise<{ items: GitHubIssueEntry[]; totalCount: number; discoveredRepos?: string[] }> {
-  const base = normalizeBase(config.apiBase, "https://api.github.com");
+  const base = normalizeBase(config.apiBase ?? process.env.QIANJI_GITHUB_API_BASE, "https://api.github.com");
   const headers: Record<string, string> = {
     Accept: "application/vnd.github+json",
     "User-Agent": "Qianji-Bot",
@@ -68,22 +68,28 @@ export async function syncGitHubRepos(
 
   let repos = config.watchedRepos.map((r) => r.trim()).filter(Boolean).slice(0, 5);
   let discoveredRepos: string[] | undefined;
+  let checkedRemoteRepos = false;
   if (repos.length === 0 && token?.trim()) {
     const repoRes = await fetch(`${base}/user/repos?sort=updated&per_page=5`, {
       headers,
       signal: AbortSignal.timeout(10_000),
     });
-    if (repoRes.ok) {
-      const list = (await repoRes.json()) as Array<{ full_name?: string }>;
-      repos = (Array.isArray(list) ? list : [])
-        .map((r) => r.full_name?.trim() ?? "")
-        .filter(Boolean)
-        .slice(0, 5);
-      if (repos.length > 0) discoveredRepos = repos;
+    if (!repoRes.ok) {
+      throw new Error(`GitHub 仓库列表获取失败：HTTP ${repoRes.status}`);
     }
+    checkedRemoteRepos = true;
+    const list = (await repoRes.json()) as Array<{ full_name?: string }>;
+    repos = (Array.isArray(list) ? list : [])
+      .map((r) => r.full_name?.trim() ?? "")
+      .filter(Boolean)
+      .slice(0, 5);
+    if (repos.length > 0) discoveredRepos = repos;
   }
   if (repos.length === 0) {
-    throw new Error("请先在独立浏览器登录 GitHub，或授权读取你最近活跃的仓库");
+    if (checkedRemoteRepos) {
+      return { items: [], totalCount: 0 };
+    }
+    throw new Error("请先登录 GitHub 授权读取你最近活跃的仓库");
   }
 
   const items: GitHubIssueEntry[] = [];
@@ -138,7 +144,7 @@ export async function postGitHubIssueComment(
   if (!m?.[1] || !m[2]) {
     throw new Error("GitHub 评论目标格式必须为 owner/repo#编号（如 acme/app#42）");
   }
-  const base = normalizeBase(config.apiBase, "https://api.github.com");
+  const base = normalizeBase(config.apiBase ?? process.env.QIANJI_GITHUB_API_BASE, "https://api.github.com");
   const res = await fetch(`${base}/repos/${m[1]}/issues/${m[2]}/comments`, {
     method: "POST",
     headers: {

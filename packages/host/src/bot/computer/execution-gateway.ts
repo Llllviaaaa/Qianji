@@ -313,7 +313,14 @@ export function createExecutionGateway(options: ExecutionGatewayOptions): Execut
       socket.end("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n");
       return;
     }
+    const clientSock = socket as Partial<Socket>;
+    clientSock.setNoDelay?.(true);
+    clientSock.setKeepAlive?.(true, 15_000);
+    clientSock.setTimeout?.(0);
     const upstream = net.connect({ host: boxHost, port: route.port }, () => {
+      upstream.setNoDelay(true);
+      upstream.setKeepAlive(true, 15_000);
+      upstream.setTimeout(0);
       const headerLines = [`GET ${route.path} HTTP/1.1`, `Host: ${boxHost}:${route.port}`];
       for (const [k, v] of Object.entries(req.headers)) {
         const lower = k.toLowerCase();

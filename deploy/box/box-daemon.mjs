@@ -3,9 +3,10 @@
 /**
  * Self-contained Linux desktop box supervisor & single-port `rokbot-execution/v1` gateway.
  *
- * Runs Xvfb (:99, 1280x800x24), Fluxbox, x11vnc (127.0.0.1:5900), websockify (127.0.0.1:6080),
- * internal exec/file HTTP daemon (:1337), X11 GUI HTTP daemon (:1339), and the authenticated
- * gateway (:8443) exposing `/health`, `/exec/*`, `/windows/*`, and `/vnc/desktop/*`.
+ * Runs Xvfb (:99, 1280x800x24), Openbox + xcompmgr + desktop-session.py (wallpaper & bottom dock),
+ * x11vnc (127.0.0.1:5900), websockify (127.0.0.1:6080), internal exec/file HTTP daemon (:1337),
+ * X11 GUI HTTP daemon (:1339), and the authenticated gateway (:8443) exposing `/health`, `/exec/*`,
+ * `/windows/*`, and `/vnc/desktop/*`.
  */
 import { spawn, execFile } from "node:child_process";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
@@ -33,15 +34,27 @@ if (!/^[A-Za-z0-9_-]{32,256}$/.test(NODE_TOKEN)) {
 }
 
 mkdirSync(WORKSPACE_ROOT, { recursive: true });
-const children = [];
+const children = new Set();
+let shuttingDown = false;
 
-function spawnManaged(cmd, args, env = {}) {
+function spawnManaged(cmd, args, opts = {}) {
+  const { env = {}, restartDelayMs } = opts;
   const child = spawn(cmd, args, {
     env: { ...process.env, DISPLAY, ...env },
-    stdio: ["ignore", "pipe", "pipe"],
+    stdio: ["ignore", "ignore", "pipe"],
   });
-  children.push(child);
+  children.add(child);
+  // Continuously drain stderr so long-running x11vnc/websockify processes never deadlock on the 64 KB pipe buffer.
+  child.stderr?.on("data", () => {});
   child.on("error", (err) => console.error(`[box-daemon] ${cmd} error:`, err.message));
+  child.once("exit", () => {
+    children.delete(child);
+    if (!shuttingDown && typeof restartDelayMs === "number" && restartDelayMs > 0) {
+      setTimeout(() => {
+        if (!shuttingDown) spawnManaged(cmd, args, opts);
+      }, restartDelayMs);
+    }
+  });
   return child;
 }
 
@@ -110,13 +123,39 @@ function probePort(port) {
   });
 }
 
-// Start X11 desktop stack
+// Clean stale X11 lock/socket left behind by abrupt container/WSL restarts before spawning Xvfb
+const DISPLAY_NUM = DISPLAY.replace(/^:/, "").split(".")[0] || "99";
+function cleanStaleX11Lock() {
+  for (const stale of [`/tmp/.X${DISPLAY_NUM}-lock`, `/tmp/.X11-unix/X${DISPLAY_NUM}`]) {
+    try { unlinkSync(stale); } catch { /* ignore */ }
+  }
+}
+
+// Start modern X11 desktop stack (Openbox + xcompmgr compositor + silk wallpaper & bottom dock)
+cleanStaleX11Lock();
 spawnManaged("Xvfb", [DISPLAY, "-screen", "0", `${SCREEN_W}x${SCREEN_H}x24`, "-ac", "+extension", "GLX"]);
 setTimeout(() => {
-  spawnManaged("fluxbox", []);
-  spawnManaged("x11vnc", ["-display", DISPLAY, "-listen", "127.0.0.1", "-rfbport", String(RFB_PORT), "-forever", "-shared", "-nopw", "-xkb"]);
-  spawnManaged("websockify", ["--web", "/usr/share/novnc", `127.0.0.1:${VNC_WS_PORT}`, `127.0.0.1:${RFB_PORT}`]);
-}, 800);
+  spawnManaged("openbox", []);
+  spawnManaged("xcompmgr", ["-c", "-f", "-n"]);
+  setTimeout(() => {
+    spawnManaged("python3", ["/opt/qianji-box/desktop-session.py"], {
+      env: {
+        QIANJI_BOX_WIDTH: String(SCREEN_W),
+        QIANJI_BOX_HEIGHT: String(SCREEN_H),
+      },
+    });
+  }, 500);
+  spawnManaged(
+    "x11vnc",
+    ["-display", DISPLAY, "-listen", "127.0.0.1", "-rfbport", String(RFB_PORT), "-forever", "-shared", "-nopw", "-xkb", "-quiet"],
+    { restartDelayMs: 600 },
+  );
+  spawnManaged(
+    "websockify",
+    ["--web", "/usr/share/novnc", `127.0.0.1:${VNC_WS_PORT}`, `127.0.0.1:${RFB_PORT}`],
+    { restartDelayMs: 600 },
+  );
+}, 700);
 
 // Upload staging map: uploadId -> { partPath, targetPath, bytes, hash }
 const uploads = new Map();
@@ -308,7 +347,13 @@ const gateway = http.createServer(async (req, res) => {
     return sendJson(res, 401, { error: "Unauthorized" });
   }
   if (req.method === "GET" && (req.url === "/health" || req.url === "/healthz")) {
-    const [execOk, windowsOk, desktopOk] = await Promise.all([probePort(EXEC_PORT), probePort(WINDOWS_PORT), probePort(VNC_WS_PORT)]);
+    const [execOk, windowsOk, vncWsOk, rfbOk] = await Promise.all([
+      probePort(EXEC_PORT),
+      probePort(WINDOWS_PORT),
+      probePort(VNC_WS_PORT),
+      probePort(RFB_PORT),
+    ]);
+    const desktopOk = vncWsOk && rfbOk;
     return sendJson(res, 200, {
       protocol: "rokbot-execution/v1",
       ready: execOk && windowsOk && desktopOk,
@@ -334,7 +379,13 @@ gateway.on("upgrade", (req, socket, head) => {
     socket.end("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n");
     return;
   }
+  socket.setNoDelay?.(true);
+  socket.setKeepAlive?.(true, 15_000);
+  socket.setTimeout?.(0);
   const upstream = net.connect({ host: "127.0.0.1", port: target.port }, () => {
+    upstream.setNoDelay(true);
+    upstream.setKeepAlive(true, 15_000);
+    upstream.setTimeout(0);
     const headerLines = [`GET ${target.path} HTTP/1.1`, `Host: 127.0.0.1:${target.port}`];
     for (const [k, v] of Object.entries(req.headers)) {
       if (k.toLowerCase() === "host" || k.toLowerCase() === "authorization" || v === undefined) continue;
@@ -357,6 +408,7 @@ gateway.listen(NODE_PORT, NODE_BIND, () => {
 
 for (const sig of ["SIGINT", "SIGTERM"]) {
   process.once(sig, () => {
+    shuttingDown = true;
     for (const child of children) {
       try { child.kill("SIGTERM"); } catch { /* ignore */ }
     }

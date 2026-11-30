@@ -152,7 +152,12 @@ export function resolveConnectorState(
       accountLabel: appPol?.accountLabel || gh.watchedRepos.join(", ") || undefined,
       connectedAt: appPol?.connectedAt,
       lastSyncAt,
-      authMethodUsed: mcpEnabled ? "GitHub 官方 MCP / CLI" : "GitHub Token Sync",
+      authMethodUsed:
+        appPol?.authKind === "oauth"
+          ? "GitHub 官方 OAuth"
+          : mcpEnabled
+            ? "GitHub 官方 MCP / CLI"
+            : "GitHub Token Sync",
       policyTier: appPol?.policy ?? (isNative ? legacyPermToTier(gh.permission) : "low-risk-auto"),
       appPolicy: appPol,
       readOnlyOnly: false,

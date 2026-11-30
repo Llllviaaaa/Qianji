@@ -18,8 +18,10 @@ import { McpOAuthTokenStore } from "../mcp-oauth-store.ts";
 import { HostConnectorsService } from "../plugin-connectors.ts";
 import type { WebServer } from "../web-server.ts";
 import { registerBotRpcMethods } from "./bot-rpc.ts";
+import { BOT_WORKSPACE_INTERCEPTED_TOOLS } from "./computer/bot-computer-tools.ts";
 import { LocalPathGuardError } from "./computer/local-path-guard.ts";
 import { VirtualComputerManager } from "./computer/manager.ts";
+import { registerGitHubConnectorTools } from "./connectors/github-tools.ts";
 import { registerGoogleWorkspaceTools } from "./connectors/google-workspace-tools.ts";
 import { BotCompanionHarness } from "./harness/bot-harness.ts";
 import { ProactivePulseEngine } from "./harness/bot-proactive-pulse.ts";
@@ -53,6 +55,7 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
   store.connectorsHub.setMcpGetter(() => ctx.get("mcp") as Mcp | undefined);
   store.connectorsHub.setOAuthStore(mcpOAuthStore);
   const disposeGoogleTools = registerGoogleWorkspaceTools(ctx.tools, mcpOAuthStore);
+  const disposeGitHubTools = registerGitHubConnectorTools(ctx.tools, mcpOAuthStore);
   ctx.inject(["mcp"], (inner) => {
     inner.mcp.setAuthProvider(mcpOAuthStore);
   });
@@ -79,6 +82,15 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
       return store.isAppPolicyConnectedSync(def.connectorId);
     }
     if (isBot) {
+      if (def.name === "bg_process" || def.name === "diagnostics") {
+        return false;
+      }
+      if (
+        store.computer.localExec.getPermission() === "never" &&
+        (def.group === "computer" || def.name.startsWith("computer_"))
+      ) {
+        return false;
+      }
       if (def.pluginId && manager && !manager.isPluginEnabledForMode(def.pluginId, "bot")) {
         return false;
       }
@@ -154,6 +166,7 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
 
   ctx.effect(() => async () => {
     offConnectors?.();
+    disposeGitHubTools();
     disposeGoogleTools();
     clearInterval(idleTimer);
     pulseEngine.stop();
@@ -236,25 +249,49 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
         return { allow: true };
       }
 
-      if (call.name !== "bash" && call.name !== "powershell") return undefined;
-      const cmd = typeof call.args.command === "string" ? call.args.command.trim() : "";
-      if (cmd === "" || !EXTERNAL_SIDE_EFFECT_RE.test(cmd)) return undefined;
+      if (BOT_WORKSPACE_INTERCEPTED_TOOLS.has(call.name)) {
+        if (
+          store.computer.getActiveBox() === null &&
+          process.env.VITEST !== "true" &&
+          process.env.NODE_ENV !== "test" &&
+          (call.name === "write" || call.name === "edit")
+        ) {
+          await store.computer.getSnapshot();
+        }
+        if (store.computer.getActiveBox() === null && store.computer.localExec.getPermission() === "never") {
+          return {
+            deny: true,
+            reason:
+              "已关闭「允许操作本机电脑」，当前仅允许在虚拟桌面内操作；但虚拟桌面尚未就绪，请启动本地 Docker 或在「设置 → 电脑」中配置远程执行节点。",
+          };
+        }
+      }
 
-      const approval = await store.enqueueApproval(
-        {
-          kind: "shell",
-          title: `执行外部操作：${cmd.slice(0, 48)}`,
-          commandSignature: `${cmd.slice(0, 64)} · 外部写操作`,
-          summary: "分身请求执行具有外部影响的命令，已自动挂入右侧「批准」栏等待你的确认。",
-          sessionId: env.sessionId,
-        },
-        cmd,
-      );
-      notifyUpdated("approval-queued", { approvalId: approval.id });
-      return {
-        deny: true,
-        reason: `External write operation queued in Bot Approvals panel (id: ${approval.id}). Tell the user they can approve or deny it in the right-side 批准 tab.`,
-      };
+      if (call.name === "bash" || call.name === "powershell") {
+        const cmd = typeof call.args.command === "string" ? call.args.command.trim() : "";
+        if (cmd !== "" && EXTERNAL_SIDE_EFFECT_RE.test(cmd)) {
+          const approval = await store.enqueueApproval(
+            {
+              kind: "shell",
+              title: `执行外部操作：${cmd.slice(0, 48)}`,
+              commandSignature: `${cmd.slice(0, 64)} · 外部写操作`,
+              summary: "分身请求执行具有外部影响的命令，已自动挂入右侧「批准」栏等待你的确认。",
+              sessionId: env.sessionId,
+            },
+            cmd,
+          );
+          notifyUpdated("approval-queued", { approvalId: approval.id });
+          return {
+            deny: true,
+            reason: `External write operation queued in Bot Approvals panel (id: ${approval.id}). Tell the user they can approve or deny it in the right-side 批准 tab.`,
+          };
+        }
+      }
+
+      if (BOT_WORKSPACE_INTERCEPTED_TOOLS.has(call.name) && store.computer.getActiveBox() !== null) {
+        return { allow: true };
+      }
+      return undefined;
     },
     true,
   );

@@ -17,7 +17,7 @@ import { CONNECTOR_CATALOG, resolveConnectorState, type ConnectorCatalogEntry } 
 import { ConnectorBrandIcon } from "./BotConnectorLogos";
 import { BotConnectorModal } from "./BotConnectorModals";
 import { BotConnectorPermissionSection } from "./BotConnectorPermissionSection";
-import { BotGoogleMcpModal } from "./BotGoogleMcpModal";
+import { BotGitHubOAuthModal } from "./BotGitHubOAuthModal";
 import { BotPluginConfigModal } from "./BotPluginsSettingsPane";
 import { patchBotUi, useBotController, useBotSnapshot, useBotUiState } from "./botStore";
 import { useBotConnectorActions } from "./useBotConnectorActions";
@@ -66,9 +66,9 @@ export function BotConnectorDetailView({
     onPluginMutated,
   });
 
-  const isGoogleNative = entry?.authMode === "google-oauth";
+  const isGitHubNative = entry?.authMode === "github-mcp";
   useEffect(() => {
-    if (!rpcService || (!mcpServerId && !isGoogleNative) || !entry) return undefined;
+    if (!rpcService || (!mcpServerId && !isGitHubNative) || !entry) return undefined;
     let cancelled = false;
     rpcService
       .call<{ tools?: BotMcpDiscoveredTool[] }>("bot.connector.mcpTools", {
@@ -82,7 +82,7 @@ export function BotConnectorDetailView({
     return () => {
       cancelled = true;
     };
-  }, [entry, isGoogleNative, mcpServerId, mcpStatus, rpcService]);
+  }, [entry, isGitHubNative, mcpServerId, mcpStatus, rpcService]);
 
   if (!entry || !state) {
     return (
@@ -180,14 +180,14 @@ export function BotConnectorDetailView({
             <div><span>授权方式</span><span>{entry.authLabel}</span></div>
             <div><span>开发者</span><span>{entry.publisher}</span></div>
             <div><span>类别</span><span>{entry.categoryLabel}</span></div>
-            {isGoogleNative && (
+            {isGitHubNative && (
               <div>
-                <span>Google 应用凭据</span>
+                <span>GitHub 应用凭据</span>
                 <button
                   type="button"
-                  data-testid="edit-google-oauth-creds-btn"
+                  data-testid="edit-github-oauth-creds-btn"
                   className="qj-conn-inline-link"
-                  onClick={() => actions.setGoogleModalOpen(true)}
+                  onClick={() => actions.setGithubModalOpen(true)}
                 >
                   <KeyRound size={12} />
                   <span>配置或修改 Client ID / Secret</span>
@@ -226,12 +226,12 @@ export function BotConnectorDetailView({
                 <button type="button" className="qj-soft-btn qj-conn-pill-btn" onClick={() => void actions.connectOneClick(true)}>
                   重新授权
                 </button>
-                {isGoogleNative && (
+                {isGitHubNative && (
                   <button
                     type="button"
-                    data-testid="edit-google-oauth-creds-btn"
+                    data-testid="edit-github-oauth-creds-btn"
                     className="qj-soft-btn qj-conn-pill-btn"
-                    onClick={() => actions.setGoogleModalOpen(true)}
+                    onClick={() => actions.setGithubModalOpen(true)}
                   >
                     <KeyRound size={12} />
                     <span>修改凭据</span>
@@ -247,15 +247,6 @@ export function BotConnectorDetailView({
                     }}
                   >
                     插件参数配置
-                  </button>
-                )}
-                {(entry.id === "calendar" || entry.id === "github") && (
-                  <button
-                    type="button"
-                    className="qj-soft-btn qj-conn-pill-btn"
-                    onClick={() => actions.setModalKind(entry.id === "github" ? "github-sync" : "calendar-sync")}
-                  >
-                    {entry.id === "calendar" ? "ICS 订阅源" : "PAT 同步配置"}
                   </button>
                 )}
               </div>
@@ -302,13 +293,17 @@ export function BotConnectorDetailView({
 
       <BotConnectorModal kind={actions.modalKind} defaultEmailPreset={entry.id === "outlook" ? "outlook" : "qq"} ctx={ctx} onClose={() => actions.setModalKind(null)} />
 
-      {(entry.id === "gmail" || entry.id === "calendar" || entry.id === "google_drive") && (
-        <BotGoogleMcpModal
-          open={actions.googleModalOpen}
-          connectorId={entry.id}
-          connectorName={entry.name}
+      {isGitHubNative && (
+        <BotGitHubOAuthModal
+          open={actions.githubModalOpen}
+          deviceFlow={actions.githubDeviceFlow}
           ctx={ctx}
-          onClose={() => actions.setGoogleModalOpen(false)}
+          onConnected={async (srv) => {
+            if (srv) await actions.saveMcpServerConfig(srv);
+          }}
+          onDeviceFlowStarted={(flow) => actions.startGitHubDeviceFlowPolling(flow)}
+          onCancelDeviceFlow={() => actions.cancelGitHubDeviceFlow()}
+          onClose={() => actions.setGithubModalOpen(false)}
         />
       )}
 

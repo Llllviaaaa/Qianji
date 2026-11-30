@@ -115,7 +115,20 @@ export function BotConnectorsConsole({ ctx }: { readonly ctx?: Context }): React
   });
 
   const featuredEntries = entriesWithState.filter((x) => x.entry.featured);
-  const showFeatured = scopeTab === "available" && category === "all" && q === "";
+  const showFeatured =
+    scopeTab === "available" &&
+    category === "all" &&
+    q === "" &&
+    entriesWithState.length > 3 &&
+    featuredEntries.length > 0;
+  const distinctCategories = new Set(allCatalog.map((c) => c.category));
+  const showCategoryPills = distinctCategories.size > 1;
+  const visibleCustomMcpServers =
+    category === "all" || category === "automation"
+      ? customMcpServers
+          .filter((s) => scopeTab === "available" || s.enabled)
+          .filter((s) => q === "" || `${s.name} ${s.url} ${s.command}`.toLowerCase().includes(q))
+      : [];
   const categoryOrder: readonly ConnectorCategoryId[] = ["office", "dev", "automation"];
 
   return (
@@ -127,7 +140,7 @@ export function BotConnectorsConsole({ ctx }: { readonly ctx?: Context }): React
             <input
               type="text"
               aria-label="搜索连接器"
-              placeholder="搜索 Gmail、Notion、Linear、Figma、GitHub 或 MCP…"
+              placeholder="搜索 GitHub、插件连接器或自定义 MCP…"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
@@ -176,20 +189,22 @@ export function BotConnectorsConsole({ ctx }: { readonly ctx?: Context }): React
             </button>
           </div>
 
-          <div className="qj-connector-cat-pills" role="tablist" aria-label="连接器分类">
-            {FILTER_PILLS.map((pill) => (
-              <button
-                key={pill.id}
-                type="button"
-                role="tab"
-                aria-selected={category === pill.id}
-                className={`qj-connector-cat-pill${category === pill.id ? " active" : ""}`}
-                onClick={() => setCategory(pill.id)}
-              >
-                {pill.label}
-              </button>
-            ))}
-          </div>
+          {showCategoryPills && (
+            <div className="qj-connector-cat-pills" role="tablist" aria-label="连接器分类">
+              {FILTER_PILLS.map((pill) => (
+                <button
+                  key={pill.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={category === pill.id}
+                  className={`qj-connector-cat-pill${category === pill.id ? " active" : ""}`}
+                  onClick={() => setCategory(pill.id)}
+                >
+                  {pill.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
@@ -254,14 +269,11 @@ export function BotConnectorsConsole({ ctx }: { readonly ctx?: Context }): React
         );
       })}
 
-      {(category === "all" || category === "automation") && customMcpServers.length > 0 && (
+      {visibleCustomMcpServers.length > 0 && (
         <section aria-label="自定义 MCP 服务器">
           <div className="qj-conn-group-title">自定义 MCP 服务器</div>
           <div className="qj-conn-list">
-            {customMcpServers
-              .filter((s) => scopeTab === "available" || s.enabled)
-              .filter((s) => q === "" || `${s.name} ${s.url} ${s.command}`.toLowerCase().includes(q))
-              .map((srv) => {
+            {visibleCustomMcpServers.map((srv) => {
                 const st = mcpStatus.find((x) => x.id === srv.id);
                 return (
                   <button
@@ -291,7 +303,7 @@ export function BotConnectorsConsole({ ctx }: { readonly ctx?: Context }): React
         </section>
       )}
 
-      {visibleEntries.length === 0 && (scopeTab === "connected" || q !== "") && customMcpServers.length === 0 && (
+      {visibleEntries.length === 0 && visibleCustomMcpServers.length === 0 && (
         <div className="qj-soft-empty">
           {scopeTab === "connected" ? "暂无已连接的外部应用，切换到「可用」一键连接" : "没有找到匹配的连接器"}
         </div>

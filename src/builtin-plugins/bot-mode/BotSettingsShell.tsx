@@ -108,8 +108,8 @@ export const BOT_SETTINGS_TABS: readonly BotSettingsTabMeta[] = [
   {
     id: "server",
     name: "电脑",
-    heading: "千机的电脑与本机权限",
-    subtitle: "配置分身专属虚拟桌面（本地 Docker 或远程执行节点）以及对这台电脑的访问权限",
+    heading: "电脑",
+    subtitle: "管理 Bot 的运行环境与这台电脑的访问权限",
     group: "guard",
     wide: true,
     Icon: HardDrive,
@@ -328,7 +328,7 @@ export function BotSettingsShell({
               </div>
 
               <div className="qj-bset-header-actions">
-                {(ui.settingsTab === "server" || ui.settingsTab === "browser") && (
+                {ui.settingsTab === "browser" && (
                   <button
                     type="button"
                     className="qj-bset-head-cta"

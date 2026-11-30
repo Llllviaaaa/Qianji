@@ -6,6 +6,16 @@ test("Agent ⇄ Bot 1:1 Muse layout matches Agent palette, opens Side-Chat drawe
 }) => {
   await app.setViewportSize({ width: 1440, height: 900 });
 
+  // Answer background semantic reflection (`:reflect`) out-of-band so it never races the main FIFO chat reply queue
+  const baseStream = harness.provider.stream.bind(harness.provider);
+  harness.provider.stream = async function* (request, signal) {
+    if (request.sessionId?.endsWith(":reflect")) {
+      yield* textReply("{}");
+      return;
+    }
+    yield* baseStream(request, signal);
+  };
+
   const modePill = app.locator("#mode-pill");
   await expect(modePill).toBeVisible();
   await expect(modePill).toHaveAttribute("data-mode", "agent");
@@ -71,7 +81,6 @@ test("Agent ⇄ Bot 1:1 Muse layout matches Agent palette, opens Side-Chat drawe
   // Send a real message and verify `<think>` reasoning block is stripped in both Muse bubble and Search modal
   harness.provider.push(
     textReply("<think>先查看工作区</think>工作区一切正常，随时准备协助。"),
-    textReply("{}"),
   );
   await chatInput.fill("帮我查看一下状态");
   await chatInput.press("Enter");
@@ -89,7 +98,6 @@ test("Agent ⇄ Bot 1:1 Muse layout matches Agent palette, opens Side-Chat drawe
   ).join("\n\n");
   harness.provider.push(
     textReply(`已完成长清单核查：\n\n${longSections}\n\n全部 24 项核查完毕。`),
-    textReply("{}"),
   );
   await chatInput.fill("生成完整多模块长清单测试自动滚到底部");
   await chatInput.press("Enter");
@@ -115,7 +123,7 @@ test("Agent ⇄ Bot 1:1 Muse layout matches Agent palette, opens Side-Chat drawe
   });
   await expect(app.getByTestId("bot-scroll-to-bottom-btn")).toBeVisible();
 
-  harness.provider.push(textReply("收到，已自动定位到最新消息底部。"), textReply("{}"));
+  harness.provider.push(textReply("收到，已自动定位到最新消息底部。"));
   await chatInput.fill("在顶部发消息也必须立即滚到底部看到最新消息");
   await chatInput.press("Enter");
   await expect(app.locator(".qj-sanctuary-bubble-user").last()).toContainText("在顶部发消息也必须立即滚到底部看到最新消息");
@@ -174,14 +182,61 @@ test("Agent ⇄ Bot 1:1 Muse layout matches Agent palette, opens Side-Chat drawe
   await app.getByRole("button", { name: "关闭设置" }).click();
   await expect(charStage).toHaveAttribute("data-preset", "warm-felt");
 
-  // Open Virtual Computer settings via companion status line & toggle Local <-> Remote
-  await app.getByTestId("bot-vserver-pill").click();
+  // Open Computer settings via right-sidebar ⚙️ button (must NOT be occluded by companion avatar)
+  await expect(app.getByTestId("bot-live-screen-card")).toBeVisible();
+  await app.getByTestId("bot-panel-settings-btn").click();
   await expect(settingsModal).toBeVisible();
-  await expect(app.getByText("一键重置环境")).toBeVisible();
+  await expect(app.getByTestId("vserver-manage-btn")).toBeVisible();
+
+  // Verify `允许操作本机电脑` master toggle switches cleanly between local approval policy & virtual-desktop-only mode
+  await expect(app.getByTestId("local-computer-master-switch")).toBeVisible();
+  const localMasterSwitch = app.getByRole("switch", { name: "允许操作本机电脑" });
+  await expect(localMasterSwitch).toBeVisible();
+  await expect(app.getByTestId("local-permission-group")).toBeVisible();
+  await localMasterSwitch.click();
+  await expect(app.getByTestId("local-computer-isolated-note")).toBeVisible();
+  await expect(app.getByTestId("local-permission-group")).toHaveCount(0);
+  await localMasterSwitch.click();
+  await expect(app.getByTestId("local-permission-group")).toBeVisible();
+
+  await app.getByTestId("vserver-manage-btn").click();
   await app.locator('[data-vserver-mode="remote"]').click();
   await expect(app.getByText("执行节点地址")).toBeVisible();
   await app.getByRole("button", { name: "关闭设置" }).click();
   await expect(app.getByTestId("bot-vserver-pill")).toContainText("远程执行节点");
+
+  // Verify RokBot-aligned portal desktop viewer: 1-click open, never obscured by 34px titlebar, and 3 guaranteed exits
+  await app.getByTestId("bot-header-computer-btn").click();
+  const viewerBackdrop = app.getByTestId("computer-desktop-viewer-backdrop");
+  const viewerHeader = app.getByTestId("computer-vnc-expanded-header");
+  const exitViewerBtn = app.getByTestId("computer-vnc-exit-fullscreen-btn");
+  await expect(viewerHeader).toBeVisible();
+  await expect(app.getByTestId("bot-companion-panel")).toBeVisible();
+  const headerBox = await viewerHeader.boundingBox();
+  expect(headerBox).not.toBeNull();
+  expect(headerBox?.y ?? 0).toBeGreaterThanOrEqual(34);
+
+  // Maximize inside window -> exit button stays strictly below 34px titlebar, and Escape ALWAYS exits
+  await app.getByTestId("computer-vnc-maximize-btn").click();
+  await expect(viewerBackdrop).toHaveAttribute("data-maximized", "true");
+  await expect(exitViewerBtn).toBeVisible();
+  const maxExitBox = await exitViewerBtn.boundingBox();
+  expect(maxExitBox).not.toBeNull();
+  expect(maxExitBox?.y ?? 0).toBeGreaterThanOrEqual(34);
+  await app.keyboard.press("Escape");
+  await expect(viewerHeader).toHaveCount(0);
+
+  // Clicking right-sidebar live screen card opens viewer directly -> top-right close button exits cleanly
+  await app.getByTestId("bot-live-screen-card").click();
+  await expect(viewerHeader).toBeVisible();
+  await exitViewerBtn.click();
+  await expect(viewerHeader).toHaveCount(0);
+
+  // Clicking backdrop margin outside viewer shell exits cleanly
+  await app.getByTestId("bot-header-computer-btn").click();
+  await expect(viewerHeader).toBeVisible();
+  await viewerBackdrop.click({ position: { x: 8, y: 8 } });
+  await expect(viewerHeader).toHaveCount(0);
 
   // Create a real Space via `创建空间`, open it in `资源库`, and hand off to Agent Workbench
   await app.locator('[data-bot-nav="spaces"]').click();

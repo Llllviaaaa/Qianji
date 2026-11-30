@@ -2,7 +2,7 @@
  * Connection, OAuth 2.1, Google Workspace MCP, GitHub CLI, and permission mutation
  * controller hook for `BotConnectorDetailView` (`useBotConnectorActions.ts`).
  */
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { useAppStore, useFrontendService } from "@qianji/client";
 import type {
@@ -14,6 +14,7 @@ import type {
 } from "@qianji/protocol";
 import type { ConnectorCatalogEntry, ResolvedConnectorState } from "./botConnectorCatalog";
 import type { ConnectorModalKind } from "./BotConnectorModals";
+import type { GitHubDeviceFlowState } from "./BotGitHubOAuthModal";
 import { botDataStore, useBotController } from "./botStore";
 
 const nowMs = (): number => Date.now();
@@ -37,10 +38,12 @@ export function useBotConnectorActions({
   const saveAppSettings = useAppStore((s) => s.saveSettings);
 
   const [oauthBusy, setOauthBusy] = useState(false);
-  const [googleModalOpen, setGoogleModalOpen] = useState(false);
+  const [githubModalOpen, setGithubModalOpen] = useState(false);
+  const [githubDeviceFlow, setGithubDeviceFlow] = useState<GitHubDeviceFlowState | null>(null);
   const [pluginConfigOpen, setPluginConfigOpen] = useState(false);
   const [pluginConfigHint, setPluginConfigHint] = useState<string | undefined>(undefined);
   const [modalKind, setModalKind] = useState<ConnectorModalKind>(null);
+  const deviceFlowSessionRef = useRef(0);
 
   const saveMcpServerConfig = async (serverConfig: McpServerConfig) => {
     if (!appSettings) return;
@@ -52,78 +55,98 @@ export function useBotConnectorActions({
     await rpcService?.call("mcp.reconnect", { serverId: serverConfig.id }).catch(() => undefined);
   };
 
+  const cancelGitHubDeviceFlow = () => {
+    deviceFlowSessionRef.current += 1;
+    setGithubDeviceFlow(null);
+    setOauthBusy(false);
+  };
+
+  const startGitHubDeviceFlowPolling = (flow: GitHubDeviceFlowState) => {
+    if (!rpcService) return;
+    deviceFlowSessionRef.current += 1;
+    const sessionToken = deviceFlowSessionRef.current;
+    setGithubDeviceFlow(flow);
+    setOauthBusy(true);
+    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(flow.userCode).catch(() => undefined);
+    }
+    void rpcService
+      .call<{
+        status: string;
+        accountLabel?: string;
+        serverConfig?: McpServerConfig;
+        snapshot?: BotSnapshotResult;
+      }>("bot.connector.githubDeviceFlowPoll", { flowId: flow.flowId })
+      .then(async (pollRes) => {
+        if (deviceFlowSessionRef.current !== sessionToken) return;
+        if (pollRes.serverConfig) await saveMcpServerConfig(pollRes.serverConfig);
+        if (pollRes.snapshot) botDataStore.set(pollRes.snapshot);
+        setGithubDeviceFlow(null);
+        setOauthBusy(false);
+        navigationService?.showToast(
+          `已登录授权并连接 GitHub${pollRes.accountLabel ? `（${pollRes.accountLabel}）` : ""}`,
+          "info",
+        );
+      })
+      .catch((err) => {
+        if (deviceFlowSessionRef.current !== sessionToken) return;
+        setGithubDeviceFlow(null);
+        setOauthBusy(false);
+        navigationService?.showToast(err instanceof Error ? err.message : "GitHub 浏览器授权未完成", "warning");
+      });
+  };
+
   const connectOneClick = async (forceInteractive = false) => {
     if (!entry) return;
 
-    if (entry.authMode === "google-oauth") {
+    if (entry.authMode === "github-mcp") {
       if (!rpcService) return;
+      let enteredDeviceFlow = false;
       setOauthBusy(true);
       try {
         const res = await rpcService.call<{
           status: string;
           accountLabel?: string;
+          authMethod?: string;
+          serverConfig?: McpServerConfig;
           snapshot?: BotSnapshotResult;
-        }>("bot.connector.googleOAuthConnect", {
-          connectorId: entry.id,
+          flowId?: string;
+          userCode?: string;
+          verificationUri?: string;
+          expiresIn?: number;
+          interval?: number;
+        }>("bot.connector.githubOAuthConnect", {
           forceInteractive,
         });
         if (res.status === "connected") {
+          if (res.serverConfig) await saveMcpServerConfig(res.serverConfig);
           if (res.snapshot) botDataStore.set(res.snapshot);
           navigationService?.showToast(
-            `已登录授权并连接 ${entry.name}${res.accountLabel ? `（${res.accountLabel}）` : ""}`,
+            `已登录授权并连接 GitHub${res.accountLabel ? `（${res.accountLabel}）` : ""}`,
             "info",
           );
-        } else if (res.status === "needs_app_credentials") {
-          setGoogleModalOpen(true);
-        }
-      } catch (err) {
-        navigationService?.showToast(err instanceof Error ? err.message : "Google 账号授权未完成", "warning");
-      } finally {
-        setOauthBusy(false);
-      }
-      return;
-    }
-
-    if (entry.authMode === "github-mcp" && entry.mcpPreset) {
-      if (!rpcService) return;
-      if (forceInteractive) {
-        setModalKind("github-sync");
-        return;
-      }
-      setOauthBusy(true);
-      try {
-        const ghRes = await rpcService.call<{
-          status: string;
-          accountLabel?: string;
-          serverConfig?: McpServerConfig;
-          snapshot?: BotSnapshotResult;
-        }>("bot.connector.githubAutoConnect", {});
-        if (ghRes.status === "connected" && ghRes.serverConfig) {
-          await saveMcpServerConfig(ghRes.serverConfig);
-          if (ghRes.snapshot) botDataStore.set(ghRes.snapshot);
-          navigationService?.showToast(`已复用 GitHub CLI 登录态连接（${ghRes.accountLabel ?? "GitHub"}）`, "info");
           return;
         }
-        try {
-          const oauthRes = await rpcService.call<{
-            ok: boolean;
-            serverConfig: McpServerConfig;
-            snapshot?: BotSnapshotResult;
-          }>("bot.connector.oauth", {
-            connectorId: entry.id,
-            serverId: entry.mcpPreset.serverId,
-            name: entry.name,
-            mcpUrl: entry.mcpPreset.url,
-            trustedReadOnly: entry.mcpPreset.trustedReadOnly,
+        if (res.status === "device_flow" && res.flowId && res.userCode && res.verificationUri) {
+          enteredDeviceFlow = true;
+          startGitHubDeviceFlowPolling({
+            flowId: res.flowId,
+            userCode: res.userCode,
+            verificationUri: res.verificationUri,
+            expiresIn: res.expiresIn ?? 900,
+            interval: res.interval ?? 5,
           });
-          await saveMcpServerConfig(oauthRes.serverConfig);
-          if (oauthRes.snapshot) botDataStore.set(oauthRes.snapshot);
-          navigationService?.showToast("已通过官方 OAuth 2.1 连接 GitHub MCP", "info");
-        } catch {
-          setModalKind("github-sync");
+          return;
         }
+        if (res.status === "needs_app_credentials") {
+          setGithubModalOpen(true);
+        }
+      } catch (err) {
+        navigationService?.showToast(err instanceof Error ? err.message : "GitHub 账号授权未完成", "warning");
       } finally {
-        setOauthBusy(false);
+        if (!enteredDeviceFlow) {
+          setOauthBusy(false);
+        }
       }
       return;
     }
@@ -241,12 +264,17 @@ export function useBotConnectorActions({
       navigationService?.showToast(`已断开「${entry.name}」`, "info");
       return;
     }
-    if (entry.authMode === "google-oauth") {
+    if (entry.authMode === "github-mcp") {
       const res = await rpcService
-        ?.call<{ ok: boolean; snapshot?: BotSnapshotResult }>("bot.connector.googleOAuthDisconnect", {
-          connectorId: entry.id,
-        })
+        ?.call<{ ok: boolean; snapshot?: BotSnapshotResult }>("bot.connector.githubOAuthDisconnect", {})
         .catch(() => undefined);
+      if (appSettings && entry.mcpPreset) {
+        await saveAppSettings({
+          ...appSettings,
+          mcpServers: appSettings.mcpServers.filter((s) => s.id !== entry.mcpPreset?.serverId),
+        });
+        await rpcService?.call("mcp.reconnect", {}).catch(() => undefined);
+      }
       if (res?.snapshot) botDataStore.set(res.snapshot);
       navigationService?.showToast(`已断开「${entry.name}」`, "info");
       return;
@@ -301,8 +329,12 @@ export function useBotConnectorActions({
 
   return {
     oauthBusy,
-    googleModalOpen,
-    setGoogleModalOpen,
+    githubModalOpen,
+    setGithubModalOpen,
+    githubDeviceFlow,
+    startGitHubDeviceFlowPolling,
+    cancelGitHubDeviceFlow,
+    saveMcpServerConfig,
     pluginConfigOpen,
     setPluginConfigOpen,
     pluginConfigHint,

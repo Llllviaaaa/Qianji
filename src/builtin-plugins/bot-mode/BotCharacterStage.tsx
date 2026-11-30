@@ -329,8 +329,8 @@ export function BotCharacterStage({ ctx }: { readonly ctx?: Context }): ReactEle
           action={effectiveAction}
           taskPhase={taskPresence.phase}
           moodMode={ui.characterMoodMode}
-          width={220}
-          height={236}
+          width={176}
+          height={172}
           stageVariant="companion"
           framingMode="half-body"
           isStreaming={isStreaming}

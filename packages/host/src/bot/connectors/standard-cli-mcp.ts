@@ -37,7 +37,7 @@ interface ExecResult {
 function execCommand(
   command: string,
   args: string[],
-  options?: { env?: NodeJS.ProcessEnv; timeoutMs?: number; signal?: AbortSignal },
+  options?: { env?: NodeJS.ProcessEnv; timeoutMs?: number; signal?: AbortSignal; stdin?: string },
 ): Promise<ExecResult> {
   return new Promise((resolve) => {
     const shell = process.platform === "win32" && (/\.(cmd|bat|ps1)$/i.test(command) || !/[\\/]/.test(command));
@@ -45,8 +45,11 @@ function execCommand(
       env: options?.env ?? process.env,
       shell,
       windowsHide: true,
-      stdio: ["ignore", "pipe", "pipe"],
+      stdio: [options?.stdin !== undefined ? "pipe" : "ignore", "pipe", "pipe"],
     });
+    if (options?.stdin !== undefined && child.stdin) {
+      child.stdin.end(options.stdin);
+    }
     let stdout = "";
     let stderr = "";
     let settled = false;
@@ -68,10 +71,10 @@ function execCommand(
     timer.unref?.();
     options?.signal?.addEventListener("abort", onAbort, { once: true });
 
-    child.stdout.on("data", (c: Buffer) => {
+    child.stdout?.on("data", (c: Buffer) => {
       stdout += c.toString("utf8");
     });
-    child.stderr.on("data", (c: Buffer) => {
+    child.stderr?.on("data", (c: Buffer) => {
       stderr += c.toString("utf8");
     });
     child.once("error", (err) => {
@@ -257,10 +260,38 @@ export async function runGwsInteractiveLogin(options: {
   };
 }
 
-export async function detectGitHubCliToken(): Promise<{ token: string; login?: string } | null> {
+export async function detectGitHubCliToken(apiBase?: string): Promise<{ token: string; login: string } | null> {
   const res = await execCommand("gh", ["auth", "token"], { timeoutMs: 4_000 });
   const token = res.stdout.trim();
   if (res.code !== 0 || !token) return null;
-  const login = await fetchGitHubViewerLogin("https://api.github.com", token).catch(() => undefined);
-  return { token, ...(login ? { login } : {}) };
+  const login = await fetchGitHubViewerLogin(apiBase, token).catch(() => undefined);
+  if (!login) return null;
+  return { token, login };
+}
+
+export async function detectGitCredentialToken(apiBase?: string): Promise<{ token: string; login: string } | null> {
+  const res = await execCommand("git", ["credential", "fill"], {
+    stdin: "protocol=https\nhost=github.com\n\n",
+    env: {
+      ...process.env,
+      GIT_TERMINAL_PROMPT: "0",
+      GCM_INTERACTIVE: "never",
+    },
+    timeoutMs: 3_500,
+  });
+  if (res.code !== 0 || !res.stdout) return null;
+  let password = "";
+  for (const line of res.stdout.split(/\r?\n/)) {
+    const idx = line.indexOf("=");
+    if (idx <= 0) continue;
+    const key = line.slice(0, idx).trim().toLowerCase();
+    if (key === "password") {
+      password = line.slice(idx + 1).trim();
+      break;
+    }
+  }
+  if (!password) return null;
+  const login = await fetchGitHubViewerLogin(apiBase, password).catch(() => undefined);
+  if (!login) return null;
+  return { token: password, login };
 }

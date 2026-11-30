@@ -1,18 +1,19 @@
 // eslint-disable-next-line @typescript-eslint/triple-slash-reference
 /// <reference path="./novnc.d.ts" />
 /**
- * Real `@novnc/novnc` RFB canvas (`BotVncCanvas`), ported from `OpenMausBot` `LiveDesktop.tsx`.
+ * Real `@novnc/novnc` RFB canvas surface (`BotVncCanvas`).
  *
- * Supports scaled `16:10` embedded desktop streaming (`viewOnly = !isTakeoverActive`),
- * `Ctrl+V`/`Cmd+V` clipboard forwarding, Unicode `typeOnDesktop`, and expandable
- * `fixed inset-0 z-50` full-window workspace (`[千机的桌面 · 正在控制 · 文本发送框 · 退出全屏 · ✓ 交还千机]`).
+ * Pure inline RFB surface: supports passive `viewOnly` live preview (right sidebar)
+ * and immediate interactive desktop control (`viewOnly = false`, inside the portal
+ * viewer modal) with `Ctrl+V`/`Cmd+V` clipboard bridge and Unicode text typing.
  */
 import { useEffect, useRef, useState, type ReactElement } from "react";
-import { Check, Hand, Loader2, Maximize2, Minimize2, RefreshCw, Send } from "lucide-react";
+import { Loader2, Maximize2, RefreshCw } from "lucide-react";
 import type RFB from "@novnc/novnc";
-import { openDesktopRfb, typeOnDesktop } from "./vncConnection";
+import { openDesktopRfb } from "./vncConnection";
 
 type VncConnectionState = "connecting" | "connected" | "disconnected";
+const RETRY_DELAYS_MS = [800, 1_500, 2_800, 4_500, 7_000] as const;
 
 function canMountDomRfb(): boolean {
   if (typeof window === "undefined" || typeof WebSocket === "undefined") return false;
@@ -22,49 +23,65 @@ function canMountDomRfb(): boolean {
 
 export function BotVncCanvas(props: {
   readonly wsUrl: string;
-  readonly isTakeoverActive: boolean;
+  readonly viewOnly: boolean;
   readonly posterSrc: string | null;
-  readonly expanded: boolean;
-  readonly onExpandedChange: (expanded: boolean) => void;
-  readonly onTakeControl: () => void;
-  readonly onHandBack: () => void;
-  readonly handingBack?: boolean;
+  readonly autoFocus?: boolean;
+  readonly onRequestExpand?: () => void;
+  readonly onRefreshUrl?: () => Promise<string | null | undefined> | void;
+  readonly onRfbReady?: (rfb: RFB | null) => void;
+  readonly onConnectionChange?: (state: VncConnectionState) => void;
 }): ReactElement {
   const {
     wsUrl,
-    isTakeoverActive,
+    viewOnly,
     posterSrc,
-    expanded,
-    onExpandedChange,
-    onTakeControl,
-    onHandBack,
-    handingBack = false,
+    autoFocus = false,
+    onRequestExpand,
+    onRefreshUrl,
+    onRfbReady,
+    onConnectionChange,
   } = props;
 
   const screenRef = useRef<HTMLDivElement | null>(null);
   const rfbRef = useRef<RFB | null>(null);
   const liveOnceRef = useRef(false);
-  const viewOnlyInitRef = useRef(!isTakeoverActive);
+  const autoRetryRef = useRef(0);
+  const viewOnlyInitRef = useRef(viewOnly);
+  const onRefreshUrlRef = useRef(onRefreshUrl);
+  const onRfbReadyRef = useRef(onRfbReady);
+  const onConnChangeRef = useRef(onConnectionChange);
   const [attempt, setAttempt] = useState(0);
-  const [textDraft, setTextDraft] = useState("");
   const connKey = `${wsUrl}:${attempt}`;
   const [connRecord, setConnRecord] = useState<{
     readonly key: string;
-    readonly state: "connected" | "disconnected";
+    readonly state: "connected" | "disconnected" | "reconnecting";
   } | null>(null);
 
+  const isReconnecting = connRecord !== null && connRecord.key === connKey && connRecord.state === "reconnecting";
   const connection: VncConnectionState =
-    connRecord !== null && connRecord.key === connKey ? connRecord.state : "connecting";
+    connRecord !== null && connRecord.key === connKey && connRecord.state !== "reconnecting"
+      ? connRecord.state
+      : "connecting";
 
   useEffect(() => {
-    viewOnlyInitRef.current = !isTakeoverActive;
+    onRefreshUrlRef.current = onRefreshUrl;
+    onRfbReadyRef.current = onRfbReady;
+    onConnChangeRef.current = onConnectionChange;
+  }, [onConnectionChange, onRefreshUrl, onRfbReady]);
+
+  useEffect(() => {
+    onConnChangeRef.current?.(connection);
+  }, [connection]);
+
+  useEffect(() => {
+    viewOnlyInitRef.current = viewOnly;
     if (rfbRef.current !== null) {
-      rfbRef.current.viewOnly = !isTakeoverActive;
-      if (isTakeoverActive) {
+      rfbRef.current.viewOnly = viewOnly;
+      if (!viewOnly && autoFocus) {
         rfbRef.current.focus({ preventScroll: true });
       }
     }
-  }, [isTakeoverActive]);
+  }, [autoFocus, viewOnly]);
 
   useEffect(() => {
     const container = screenRef.current;
@@ -76,10 +93,23 @@ export function BotVncCanvas(props: {
 
     const markDisconnected = () => {
       if (controller.signal.aborted) return;
-      setConnRecord({ key: connKey, state: "disconnected" });
-      if (liveOnceRef.current && attempt === 0) {
-        retryTimer = setTimeout(() => setAttempt(1), 1_000);
+      const retryIdx = autoRetryRef.current;
+      const retryDelay = RETRY_DELAYS_MS[retryIdx];
+      if (retryDelay !== undefined) {
+        autoRetryRef.current = retryIdx + 1;
+        setConnRecord({ key: connKey, state: "reconnecting" });
+        retryTimer = setTimeout(() => {
+          void Promise.resolve(onRefreshUrlRef.current?.())
+            .catch(() => undefined)
+            .finally(() => {
+              if (!controller.signal.aborted) {
+                setAttempt((prev) => prev + 1);
+              }
+            });
+        }, retryDelay);
+        return;
       }
+      setConnRecord({ key: connKey, state: "disconnected" });
     };
 
     void openDesktopRfb(container, wsUrl, {
@@ -87,6 +117,7 @@ export function BotVncCanvas(props: {
       signal: controller.signal,
       events: {
         connected: () => {
+          autoRetryRef.current = 0;
           liveOnceRef.current = true;
           setConnRecord({ key: connKey, state: "connected" });
         },
@@ -101,6 +132,7 @@ export function BotVncCanvas(props: {
         connected.viewOnly = viewOnlyInitRef.current;
         activeClient = connected;
         rfbRef.current = connected;
+        onRfbReadyRef.current?.(connected);
       },
       () => {
         markDisconnected();
@@ -111,15 +143,18 @@ export function BotVncCanvas(props: {
       controller.abort();
       if (retryTimer !== undefined) clearTimeout(retryTimer);
       activeClient?.disconnect();
-      if (rfbRef.current === activeClient) rfbRef.current = null;
+      if (rfbRef.current === activeClient) {
+        rfbRef.current = null;
+        onRfbReadyRef.current?.(null);
+      }
     };
   }, [attempt, connKey, wsUrl]);
 
   useEffect(() => {
-    if (connection === "connected" && isTakeoverActive) {
+    if (connection === "connected" && !viewOnly && autoFocus) {
       rfbRef.current?.focus({ preventScroll: true });
     }
-  }, [connection, expanded, isTakeoverActive]);
+  }, [autoFocus, connection, viewOnly]);
 
   return (
     <div
@@ -127,86 +162,9 @@ export function BotVncCanvas(props: {
       data-testid="computer-vnc-canvas"
       data-vnc-url={wsUrl}
       data-state={connection}
-      data-view-only={isTakeoverActive ? "false" : "true"}
-      data-expanded={expanded ? "true" : undefined}
-      className={expanded ? "qj-cs-vnc-expanded" : "qj-cs-vnc-inline"}
-      onKeyDown={(event) => {
-        if (expanded && event.key === "Escape" && !(event.target instanceof HTMLCanvasElement)) {
-          onExpandedChange(false);
-        }
-      }}
+      data-view-only={viewOnly ? "true" : "false"}
+      className="qj-cs-vnc-inline"
     >
-      {expanded && (
-        <header className="qj-cs-vnc-expanded-header" data-testid="computer-vnc-expanded-header">
-          <span className="qj-cs-vnc-expanded-title">千机的桌面</span>
-          {isTakeoverActive ? (
-            <span className="qj-cs-vnc-status-pill">
-              <span className="qj-cs-live-dot" aria-hidden="true" />
-              <span>正在控制</span>
-            </span>
-          ) : (
-            <button type="button" className="qj-cs-vnc-bar-btn" onClick={onTakeControl}>
-              <Hand size={13} />
-              <span>接管控制</span>
-            </button>
-          )}
-
-          <form
-            className="qj-cs-vnc-type-form"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (rfbRef.current === null || connection !== "connected" || textDraft === "") return;
-              if (!isTakeoverActive) onTakeControl();
-              rfbRef.current.viewOnly = false;
-              typeOnDesktop(rfbRef.current, textDraft);
-              setTextDraft("");
-            }}
-          >
-            <input
-              type="text"
-              value={textDraft}
-              onChange={(event) => setTextDraft(event.target.value)}
-              maxLength={4096}
-              autoComplete="off"
-              spellCheck={false}
-              placeholder="发送文本到桌面…"
-              aria-label="发送文本到桌面"
-              className="qj-cs-vnc-type-input"
-            />
-            <button
-              type="submit"
-              disabled={connection !== "connected" || textDraft === ""}
-              title="发送文本"
-              aria-label="发送文本"
-              className="qj-cs-vnc-bar-btn"
-            >
-              <Send size={13} />
-            </button>
-          </form>
-
-          <button
-            type="button"
-            data-testid="computer-vnc-exit-fullscreen-btn"
-            className="qj-cs-vnc-bar-btn"
-            onClick={() => onExpandedChange(false)}
-          >
-            <Minimize2 size={13.5} />
-            <span>退出全屏</span>
-          </button>
-
-          <button
-            type="button"
-            data-testid="computer-vnc-handback-btn"
-            disabled={handingBack}
-            className="qj-cs-vnc-bar-btn primary"
-            onClick={onHandBack}
-          >
-            {handingBack ? <Loader2 size={13.5} className="animate-spin" /> : <Check size={13.5} />}
-            <span>交还千机</span>
-          </button>
-        </header>
-      )}
-
       <div className="qj-cs-vnc-stage">
         {posterSrc !== null && connection !== "connected" && (
           <img src={posterSrc} alt="" aria-hidden="true" className="qj-cs-vnc-poster" />
@@ -219,17 +177,14 @@ export function BotVncCanvas(props: {
           className="qj-cs-vnc-mount"
         />
 
-        {!expanded && (
+        {viewOnly && onRequestExpand !== undefined && (
           <button
             type="button"
             data-testid="computer-vnc-expand-btn"
-            title="全屏打开完整桌面"
-            aria-label="全屏打开完整桌面"
+            title="打开完整交互桌面"
+            aria-label="打开完整交互桌面"
             className="qj-cs-screen-corner-pill"
-            onClick={() => {
-              if (!isTakeoverActive) onTakeControl();
-              onExpandedChange(true);
-            }}
+            onClick={onRequestExpand}
           >
             <Maximize2 size={11.5} />
             <span>全屏</span>
@@ -239,7 +194,7 @@ export function BotVncCanvas(props: {
         {connection === "connecting" && (
           <div role="status" className="qj-cs-vnc-overlay">
             <Loader2 size={16} className="animate-spin" />
-            <span>正在连接桌面画面…</span>
+            <span>{isReconnecting ? "正在自动重连桌面画面…" : "正在连接桌面画面…"}</span>
           </div>
         )}
 
@@ -248,10 +203,16 @@ export function BotVncCanvas(props: {
             <span>桌面实时连接已中断</span>
             <button
               type="button"
+              data-testid="computer-vnc-reconnect-btn"
               className="qj-cs-vnc-bar-btn"
-              onClick={() => setAttempt((prev) => prev + 1)}
+              onClick={() => {
+                autoRetryRef.current = 0;
+                void Promise.resolve(onRefreshUrlRef.current?.())
+                  .catch(() => undefined)
+                  .finally(() => setAttempt((prev) => prev + 1));
+              }}
             >
-              <RefreshCw size={12.5} />
+              <RefreshCw size={12} />
               <span>重新连接</span>
             </button>
           </div>
