@@ -6,6 +6,16 @@ test("Agent ⇄ Bot 1:1 Muse layout matches Agent palette, opens Side-Chat drawe
 }) => {
   await app.setViewportSize({ width: 1440, height: 900 });
 
+  // Answer background semantic reflection (`:reflect`) out-of-band so it never races the main FIFO chat reply queue
+  const baseStream = harness.provider.stream.bind(harness.provider);
+  harness.provider.stream = async function* (request, signal) {
+    if (request.sessionId?.endsWith(":reflect")) {
+      yield* textReply("{}");
+      return;
+    }
+    yield* baseStream(request, signal);
+  };
+
   const modePill = app.locator("#mode-pill");
   await expect(modePill).toBeVisible();
   await expect(modePill).toHaveAttribute("data-mode", "agent");
@@ -71,7 +81,6 @@ test("Agent ⇄ Bot 1:1 Muse layout matches Agent palette, opens Side-Chat drawe
   // Send a real message and verify `<think>` reasoning block is stripped in both Muse bubble and Search modal
   harness.provider.push(
     textReply("<think>先查看工作区</think>工作区一切正常，随时准备协助。"),
-    textReply("{}"),
   );
   await chatInput.fill("帮我查看一下状态");
   await chatInput.press("Enter");
@@ -89,7 +98,6 @@ test("Agent ⇄ Bot 1:1 Muse layout matches Agent palette, opens Side-Chat drawe
   ).join("\n\n");
   harness.provider.push(
     textReply(`已完成长清单核查：\n\n${longSections}\n\n全部 24 项核查完毕。`),
-    textReply("{}"),
   );
   await chatInput.fill("生成完整多模块长清单测试自动滚到底部");
   await chatInput.press("Enter");
@@ -115,7 +123,7 @@ test("Agent ⇄ Bot 1:1 Muse layout matches Agent palette, opens Side-Chat drawe
   });
   await expect(app.getByTestId("bot-scroll-to-bottom-btn")).toBeVisible();
 
-  harness.provider.push(textReply("收到，已自动定位到最新消息底部。"), textReply("{}"));
+  harness.provider.push(textReply("收到，已自动定位到最新消息底部。"));
   await chatInput.fill("在顶部发消息也必须立即滚到底部看到最新消息");
   await chatInput.press("Enter");
   await expect(app.locator(".qj-sanctuary-bubble-user").last()).toContainText("在顶部发消息也必须立即滚到底部看到最新消息");
