@@ -243,6 +243,18 @@ describe("RokBot-aligned Virtual Computer UI & Two-Part Settings", () => {
     expect(isolatedHtml).toContain('data-testid="local-computer-isolated-note"');
     expect(isolatedHtml).toContain("已限制为仅操作虚拟桌面");
     expect(isolatedHtml).not.toContain('data-testid="local-permission-group"');
+
+    // In remote mode without an enabled execution node, right-sidebar live screen card shows passive
+    // remote status pill instead of local one-click Docker setup button (never blocking card clicks).
+    botDataStore.set((prev) => ({
+      ...prev,
+      virtualServer: { ...prev.virtualServer, mode: "remote" },
+    }));
+    patchBotUi({ modal: null });
+    const remoteCardHtml = harness.renderHtml();
+    expect(remoteCardHtml).toContain('data-testid="bot-live-screen-card"');
+    expect(remoteCardHtml).toContain("远程节点未连接");
+    expect(remoteCardHtml).not.toContain('data-testid="live-card-setup-desktop-btn"');
   });
 
   it("exposes one-click virtual desktop setup buttons, live setupProgress, dismissible avatar approval bubble, and clean approvals tab", async () => {

@@ -31,7 +31,7 @@ export function BotDesktopViewerModal({ ctx }: { readonly ctx?: Context }): Reac
   const [vncConn, setVncConn] = useState<"connecting" | "connected" | "disconnected">("connecting");
   const rfbRef = useRef<RFB | null>(null);
 
-  const isRemote = snap.box.source === "execution-node";
+  const isRemote = snap.box.source === "execution-node" || botSnap.virtualServer.mode === "remote";
   const showLiveVnc = snap.box.desktopReady && snap.box.vncUrl !== null;
   const isHandoffPending = snap.handoff.status === "requested" || snap.handoff.status === "active";
   const setup = snap.setup;
@@ -236,7 +236,7 @@ export function BotDesktopViewerModal({ ctx }: { readonly ctx?: Context }): Reac
                     <span>启动本地虚拟桌面</span>
                   </button>
                 </>
-              ) : isRemote && snap.box.state === "error" ? (
+              ) : isRemote && (snap.box.state === "error" || !snap.executionNode.enabled) ? (
                 <>
                   <div>{snap.box.error || "远程执行节点未连接"}</div>
                   <button type="button" className="qj-cs-vnc-bar-btn primary" onClick={handleOpenSettings}>

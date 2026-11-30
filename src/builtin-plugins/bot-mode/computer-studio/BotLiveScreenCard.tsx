@@ -9,6 +9,7 @@
 import type { ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { AlertTriangle, Hand, Loader2, Play, Sparkles } from "lucide-react";
+import { useBotSnapshot } from "../botStore";
 import { BotVncCanvas } from "./BotVncCanvas";
 import { patchComputerStudioUi } from "./computerStudioStore";
 import { useComputerStudio } from "./useComputerStudio";
@@ -20,9 +21,10 @@ export function BotLiveScreenCard({
   readonly ctx?: Context;
   readonly displayName: string;
 }): ReactElement {
+  const botSnap = useBotSnapshot();
   const studio = useComputerStudio(ctx);
   const { snapshot: snap, ui } = studio;
-  const isRemote = snap.box.source === "execution-node";
+  const isRemote = snap.box.source === "execution-node" || botSnap.virtualServer.mode === "remote";
   const isHandoffActive = snap.handoff.status === "active";
   const isHandoffRequested = snap.handoff.status === "requested";
   const showLiveVnc = snap.box.desktopReady && snap.box.vncUrl !== null;
@@ -119,7 +121,7 @@ export function BotLiveScreenCard({
                 <Play size={11.5} />
                 <span>启动虚拟桌面</span>
               </button>
-            ) : isRemote && snap.box.state === "error" ? (
+            ) : isRemote && (snap.box.state === "error" || !snap.executionNode.enabled) ? (
               <span className="qj-rokbot-screen-ghost-pill">远程节点未连接</span>
             ) : (
               <span className="qj-rokbot-screen-ghost-pill">
