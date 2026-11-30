@@ -137,6 +137,13 @@ export function applyComputerEventNotification(event: BotComputerEventNotificati
       ...prev,
       handoff: event.handoff,
     }));
+    return;
+  }
+  if (event.kind === "setupProgress") {
+    computerStudioSnapshotStore.set((prev) => ({
+      ...prev,
+      setup: event.setup,
+    }));
   }
 }
 

@@ -28,7 +28,9 @@ export function BotSearchDialog({
   const navigationService = useFrontendService("navigationService", ctx);
   const { snapshot: mainChatSnap } = useSessionHandle(
     snapshot.mainSessionId ? `harness:${snapshot.mainSessionId}` : null,
-    snapshot.botCwd ? { isolated: false, autoStart: true, cwd: snapshot.botCwd } : { isolated: false, autoStart: false },
+    snapshot.botCwd
+      ? { isolated: false, autoStart: true, cwd: snapshot.botCwd, permissionMode: "full-access", agentMode: "agent" }
+      : { isolated: false, autoStart: false, permissionMode: "full-access", agentMode: "agent" },
     ctx,
   );
 

@@ -97,6 +97,29 @@
 
 .qj-portal-speech-bubble.interactive {
   pointer-events: auto;
+  padding-right: 26px;
+}
+
+.qj-portal-bubble-close-btn {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  border: 0;
+  background: transparent;
+  color: var(--qj-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.qj-portal-bubble-close-btn:hover {
+  background: var(--qj-bg-hover);
+  color: var(--qj-text-primary);
 }
 
 .qj-bubble-quick-actions {

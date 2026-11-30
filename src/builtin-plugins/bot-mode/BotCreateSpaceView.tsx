@@ -73,6 +73,7 @@ export function BotCreateSpaceView({
 
         <footer className="qj-bot-docked-footer">
           <BotChatComposer
+            ctx={ctx}
             draft={spaceDraft}
             quotedText={null}
             isStreaming={false}

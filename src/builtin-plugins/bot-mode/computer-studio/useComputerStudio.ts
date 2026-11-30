@@ -13,6 +13,7 @@ import type {
   BotExecutionNodeConfigInput,
   BotExecutionNodePublicConfig,
   BotExecutionNodeTestResult,
+  BotLocalBoxSetupState,
   LocalToolPermission,
 } from "@qianji/protocol";
 import { useBotUiState } from "../botStore";
@@ -125,6 +126,62 @@ export function useComputerStudio(ctx?: Context) {
     },
     [navigationService, rpcService],
   );
+
+  const setupLocalBox = useCallback(async (): Promise<{
+    ok: boolean;
+    message: string;
+    setup: BotLocalBoxSetupState;
+    snapshot: BotComputerSnapshot;
+  } | null> => {
+    const optimisticSetup: BotLocalBoxSetupState = {
+      stage: "detecting",
+      running: true,
+      stepIndex: 1,
+      totalSteps: 4,
+      stepLabel: "正在检测本机虚拟化与容器环境…",
+      updatedAt: Date.now(),
+    };
+    computerStudioSnapshotStore.set((prev) => ({ ...prev, setup: optimisticSetup }));
+    patchComputerStudioUi({ busyAction: "box:setupLocal", feedbackMessage: null });
+    try {
+      const res = await rpcService?.call<{
+        ok: boolean;
+        message: string;
+        setup: BotLocalBoxSetupState;
+        snapshot: BotComputerSnapshot;
+      }>("bot.computer.setupLocal", {}, { timeoutMs: 900_000 });
+      if (res?.snapshot) {
+        applyComputerStudioSnapshot(res.snapshot);
+        mirrorComputerSnapshotToBotStore(res.snapshot);
+      } else if (res?.setup) {
+        computerStudioSnapshotStore.set((prev) => ({ ...prev, setup: res.setup }));
+      }
+      if (res?.message) {
+        patchComputerStudioUi({ feedbackMessage: res.message });
+        navigationService?.showToast(res.message, res.ok ? "info" : "warning");
+      }
+      return res ?? null;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "一键配置本地虚拟桌面失败";
+      computerStudioSnapshotStore.set((prev) => ({
+        ...prev,
+        setup: {
+          stage: "error",
+          running: false,
+          stepIndex: prev.setup?.stepIndex ?? 1,
+          totalSteps: 4,
+          stepLabel: "配置未完成",
+          error: msg,
+          updatedAt: Date.now(),
+        },
+      }));
+      patchComputerStudioUi({ feedbackMessage: msg });
+      navigationService?.showToast(msg, "error");
+      return null;
+    } finally {
+      patchComputerStudioUi({ busyAction: null });
+    }
+  }, [navigationService, rpcService]);
 
   const saveExecutionNode = useCallback(
     async (
@@ -261,6 +318,7 @@ export function useComputerStudio(ctx?: Context) {
     ui,
     refreshSnapshot,
     runBoxAction,
+    setupLocalBox,
     saveExecutionNode,
     testExecutionNode,
     setLocalPermission,

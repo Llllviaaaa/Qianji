@@ -1,7 +1,6 @@
 /**
  * Atomic `<dataDir>/bot/` state store, WSL2/SSH VM orchestration & session coordinator.
  */
-import { randomUUID } from "node:crypto";
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { Context } from "@deepseek-ai/cordis";
@@ -26,8 +25,12 @@ import { resolveBotStorageDir, resolveBotWorkspaceDir, syncBotRuntimePaths } fro
 import {
   appendActivityRecord, buildBotSnapshotResult, completeBotHandoffRecord, createSideChatRecord,
   createSpaceRecord, deleteSideChatRecord, deleteSpaceRecord, ensureBotFullAccessPermission,
-  ensureMainBotSession, loadOrCreatePersistedBotState, resolveBotApprovalRecord, retireBotApprovalsRecord, syncBotSessionsModel,
+  ensureMainBotSession, loadOrCreatePersistedBotState, syncBotSessionsModel,
 } from "./store-actions.ts";
+import {
+  approvePendingSessionApprovals, clearBotApprovalHistoryRecord, enqueueBotApprovalRecord,
+  resolveBotApprovalRecord, retireBotApprovalsRecord, type LocalApprovalContinuation,
+} from "./store-approvals.ts";
 import {
   createRichFeedRecord, createRichGoalRecord, deleteFeedRecord, saveFeedInstructionsRecord,
   saveGoalViewPrefsRecord, toggleFeedLikeRecord, updateGoalRecord,
@@ -65,6 +68,8 @@ export class BotStateStore {
   private state: PersistedBotState | undefined;
   private readonly botSessionIds = new Set<string>();
   private readonly pendingCommands = new Map<string, string>();
+  private approvalListener: ((reason: string, extra?: Record<string, unknown>) => void) | undefined;
+  private localContinuationListener: ((cont: LocalApprovalContinuation) => void) | undefined;
   private lastVmActivityAt = Date.now();
   private activeVmExecCount = 0;
 
@@ -96,6 +101,7 @@ export class BotStateStore {
         retireApprovals: (ids, reason) => this.retireApprovals(ids, reason),
       },
       dockerDriver: config.dockerDriver,
+      provisionExecRunner: config.provisionExecRunner,
       localEndpointOverride: config.localEndpointOverride,
       fetchFn: config.fetchFn,
     });
@@ -107,6 +113,9 @@ export class BotStateStore {
     });
   }
 
+  get dataDir(): string {
+    return this.config.dataDir;
+  }
   get botStorageDir(): string {
     return resolveBotStorageDir(this.config.dataDir, this.state?.virtualServer.local.customStorageDir ?? this.config.storageDir);
   }
@@ -326,68 +335,63 @@ export class BotStateStore {
     return bridged;
   }
 
+  setApprovalListener(fn: ((reason: string, extra?: Record<string, unknown>) => void) | undefined): void { this.approvalListener = fn; }
+  setLocalContinuationListener(fn: ((cont: LocalApprovalContinuation) => void) | undefined): void { this.localContinuationListener = fn; }
   async enqueueApproval(
     entry: Omit<PendingBotApproval, "id" | "createdAt" | "expiresAt">,
     rawCommand?: string,
     ttlMs = 86_400_000 * 3,
   ): Promise<PendingBotApproval> {
-    const st = await this.ensureLoaded();
-    const now = Date.now();
-    const created: PendingBotApproval = { id: `apr-${randomUUID().slice(0, 8)}`, createdAt: now, expiresAt: now + ttlMs, ...entry };
-    if (rawCommand) this.pendingCommands.set(created.id, rawCommand);
-    st.pendingApprovals.unshift(created);
+    const created = enqueueBotApprovalRecord(await this.ensureLoaded(), this.pendingCommands, entry, rawCommand, ttlMs);
     this.persistState();
+    this.approvalListener?.("approval-queued", { approvalId: created.id });
     return created;
   }
   async retireApprovals(ids: readonly string[], reason: string): Promise<void> {
     if (retireBotApprovalsRecord(await this.ensureLoaded(), ids, reason, this.pendingCommands)) {
       this.persistState();
+      this.approvalListener?.("approval-retired");
     }
+  }
+  async approvePendingForSession(sessionId: string): Promise<ResolvedBotApproval[]> {
+    const resolved = approvePendingSessionApprovals(await this.ensureLoaded(), sessionId, this.pendingCommands, this.computer);
+    if (resolved.length > 0) {
+      this.persistState();
+      this.approvalListener?.("approval-resolved");
+    }
+    return resolved;
   }
   async resolveApproval(id: string, decision: "approved" | "denied"): Promise<ResolvedBotApproval> {
     const st = await this.ensureLoaded();
     const secrets = await this.getConnectorSecrets();
-    const resolved = await resolveBotApprovalRecord({
+    const { resolved, continuation } = await resolveBotApprovalRecord({
       st, id, decision, rawCmd: this.pendingCommands.get(id), botWorkspaceDir: this.botWorkspaceDir,
-      computer: this.computer,
+      pendingCommands: this.pendingCommands, computer: this.computer,
       executeOutbound: (approval) => this.connectorsHub.executeApprovedOutbound(approval, st, secrets),
     });
     this.pendingCommands.delete(id);
     this.persistState();
+    this.approvalListener?.("approval-resolved", { approvalId: id, decision });
+    if (continuation !== undefined) this.localContinuationListener?.(continuation);
     return resolved;
   }
+  async clearApprovalHistory(): Promise<number> {
+    const count = clearBotApprovalHistoryRecord(await this.ensureLoaded()); this.persistState(); return count;
+  }
   async createSpace(title: string, description?: string): Promise<BotSpaceSummary> {
-    const created = createSpaceRecord(await this.ensureLoaded(), this.botWorkspaceDir, title, description);
-    this.persistState(); return created;
+    const created = createSpaceRecord(await this.ensureLoaded(), this.botWorkspaceDir, title, description); this.persistState(); return created;
   }
-  async deleteSpace(id: string): Promise<void> {
-    deleteSpaceRecord(await this.ensureLoaded(), this.botWorkspaceDir, id); this.persistState();
-  }
-  async createGoal(
-    titleOrParams: string | BotGoalCreateParams,
-    category = "通用",
-    options?: { recordActivity?: boolean },
-  ): Promise<BotGoalItem> {
-    const created = createRichGoalRecord(
-      await this.ensureLoaded(),
-      this.botWorkspaceDir,
-      typeof titleOrParams === "string" ? { title: titleOrParams, category } : titleOrParams,
-      options,
-    );
+  async deleteSpace(id: string): Promise<void> { deleteSpaceRecord(await this.ensureLoaded(), this.botWorkspaceDir, id); this.persistState(); }
+  async createGoal(titleOrParams: string | BotGoalCreateParams, category = "通用", options?: { recordActivity?: boolean }): Promise<BotGoalItem> {
+    const created = createRichGoalRecord(await this.ensureLoaded(), this.botWorkspaceDir, typeof titleOrParams === "string" ? { title: titleOrParams, category } : titleOrParams, options);
     this.persistState(); return created;
   }
   async updateGoal(params: BotGoalUpdateParams): Promise<BotGoalItem | null> {
-    const updated = updateGoalRecord(await this.ensureLoaded(), params);
-    if (updated !== null) this.persistState();
-    return updated;
+    const updated = updateGoalRecord(await this.ensureLoaded(), params); if (updated !== null) this.persistState(); return updated;
   }
-  async deleteGoal(id: string): Promise<void> {
-    const st = await this.ensureLoaded();
-    st.goals = st.goals.filter((g) => g.id !== id); this.persistState();
-  }
+  async deleteGoal(id: string): Promise<void> { const st = await this.ensureLoaded(); st.goals = st.goals.filter((g) => g.id !== id); this.persistState(); }
   async saveGoalPrefs(patch: Partial<BotGoalViewPrefs>): Promise<BotGoalViewPrefs> {
-    const prefs = saveGoalViewPrefsRecord(await this.ensureLoaded(), patch);
-    this.persistState(); return prefs;
+    const prefs = saveGoalViewPrefsRecord(await this.ensureLoaded(), patch); this.persistState(); return prefs;
   }
   async createFeedItem(titleOrParams: string | BotFeedCreateParams, body = "", seedPrompt?: string): Promise<BotFeedItem> {
     const item = createRichFeedRecord(await this.ensureLoaded(), typeof titleOrParams === "string" ? { title: titleOrParams, body, seedPrompt } : titleOrParams);
@@ -400,27 +404,19 @@ export class BotStateStore {
       model: st.modelConfig?.patrol ?? st.modelConfig?.primary ?? this.config.defaultModel?.(),
       editionKind: params?.editionKind, force: params?.force, fetchFn: params?.fetchFn, nowMs: params?.nowMs,
     });
-    if (items.length > 0) this.persistState();
-    return items;
+    if (items.length > 0) this.persistState(); return items;
   }
   async toggleFeedLike(params: BotFeedToggleLikeParams): Promise<BotFeedItem | null> {
-    const item = toggleFeedLikeRecord(await this.ensureLoaded(), this.memoryFile, params);
-    if (item !== null) this.persistState();
-    return item;
+    const item = toggleFeedLikeRecord(await this.ensureLoaded(), this.memoryFile, params); if (item !== null) this.persistState(); return item;
   }
   async deleteFeedItem(id: string): Promise<boolean> {
-    const removed = deleteFeedRecord(await this.ensureLoaded(), id);
-    if (removed) this.persistState();
-    return removed;
+    const removed = deleteFeedRecord(await this.ensureLoaded(), id); if (removed) this.persistState(); return removed;
   }
   async saveFeedInstructions(instructions: string): Promise<string> {
-    const saved = saveFeedInstructionsRecord(await this.ensureLoaded(), instructions);
-    this.persistState(); return saved;
+    const saved = saveFeedInstructionsRecord(await this.ensureLoaded(), instructions); this.persistState(); return saved;
   }
   async proposeIdeas(drafts: readonly PersonalizedIdeaDraft[]): Promise<BotIdeaItem[]> {
-    const added = upsertPersonalizedIdeas(await this.ensureLoaded(), drafts);
-    if (added.length > 0) this.persistState();
-    return added;
+    const added = upsertPersonalizedIdeas(await this.ensureLoaded(), drafts); if (added.length > 0) this.persistState(); return added;
   }
   async feedbackIdea(id: string, sentiment: BotIdeaSentiment, ctx?: Context, model?: ModelRef): Promise<{ generated: BotIdeaItem[] }> {
     const st = await this.ensureLoaded();
@@ -428,20 +424,16 @@ export class BotStateStore {
     this.persistState(); return res;
   }
   async restoreIdea(id: string): Promise<boolean> {
-    const restored = restoreDismissedIdeaRecord(await this.ensureLoaded(), id);
-    if (restored) this.persistState();
-    return restored;
+    const restored = restoreDismissedIdeaRecord(await this.ensureLoaded(), id); if (restored) this.persistState(); return restored;
   }
   async launchIdea(id: string, scheduleSvc?: Schedule): Promise<IdeaLaunchOutcome> {
     const out = launchIdeaRecord({ st: await this.ensureLoaded(), botWorkspaceDir: this.botWorkspaceDir, id, scheduleSvc });
-    if (out.idea !== null) this.persistState();
-    return out;
+    if (out.idea !== null) this.persistState(); return out;
   }
   async refreshIdeas(ctx?: Context, model?: ModelRef): Promise<BotIdeaItem[]> {
     const st = await this.ensureLoaded();
     const added = await refreshPersonalizedIdeas({ ctx, st, sessions: this.sessions, model: model ?? st.modelConfig?.patrol ?? st.modelConfig?.primary });
-    if (added.length > 0) this.persistState();
-    return added;
+    if (added.length > 0) this.persistState(); return added;
   }
   async enableInbox(): Promise<{ inboxEnabled: boolean; inboxAddress: string }> {
     const st = await this.ensureLoaded(); st.inboxEnabled = true;

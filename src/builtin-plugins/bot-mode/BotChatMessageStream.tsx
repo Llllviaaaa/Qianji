@@ -3,8 +3,9 @@
  * extracted from `BotChatView` so every module stays well within the 420-line budget.
  */
 import type { ReactElement } from "react";
-import { ArrowUpRight } from "lucide-react";
-import type { BotTaskHandoffPayload } from "@qianji/protocol";
+import type { Context } from "@deepseek-ai/cordis";
+import { ArrowUpRight, ShieldCheck } from "lucide-react";
+import type { BotDeliverableFileCard, BotTaskHandoffPayload, PendingBotApproval } from "@qianji/protocol";
 import { CalendarTaskTileIcon } from "./BotAvatarArt";
 import { BotChatHeroStage } from "./BotCharacterStage";
 import {
@@ -13,6 +14,7 @@ import {
   BotLiveThinkingRow,
   stripBotThinking,
 } from "./BotChatThreadWidgets";
+import type { BotActiveFilePreviewTarget } from "./botUiAtoms";
 import { BotUserBubbleRow, type BotAttachedImage } from "./BotUserBubble";
 import { formatBotDividerTimestamp } from "./useBotChatScroll";
 
@@ -23,9 +25,11 @@ export interface BotChatVisibleMessage {
   readonly model?: string;
   readonly images?: readonly BotAttachedImage[];
   readonly usedSkills?: readonly string[];
+  readonly deliverables?: readonly BotDeliverableFileCard[];
 }
 
 export function BotChatMessageStream(props: {
+  readonly ctx?: Context;
   readonly isMain: boolean;
   readonly topTitle: string;
   readonly isHydratingHistory: boolean;
@@ -35,6 +39,7 @@ export function BotChatMessageStream(props: {
   readonly visibleMessages: readonly BotChatVisibleMessage[];
   readonly knownSkills?: ReadonlySet<string>;
   readonly embeddedTasks: readonly BotTaskHandoffPayload[];
+  readonly pendingApprovals?: readonly PendingBotApproval[];
   readonly runtimeError: string | null;
   readonly reactedIds: Readonly<Record<string, boolean>>;
   readonly moreMsgId: string | null;
@@ -45,11 +50,14 @@ export function BotChatMessageStream(props: {
   readonly onCopy: (body: string) => void;
   readonly onBranchSideChat: (body: string) => void;
   readonly onOpenInWorkbench: (msgId: string, body: string) => void;
+  readonly onOpenFile?: (target: BotActiveFilePreviewTarget) => void;
   readonly onSelectQuickOption: (option: string) => void;
+  readonly onResolveApproval?: (id: string, decision: "approved" | "denied") => void;
   readonly onTriggerHandoff: (task: BotTaskHandoffPayload) => void;
   readonly onOpenModels: () => void;
 }): ReactElement {
   const {
+    ctx,
     isMain,
     topTitle,
     isHydratingHistory,
@@ -59,6 +67,7 @@ export function BotChatMessageStream(props: {
     visibleMessages,
     knownSkills,
     embeddedTasks,
+    pendingApprovals = [],
     runtimeError,
     reactedIds,
     moreMsgId,
@@ -69,7 +78,9 @@ export function BotChatMessageStream(props: {
     onCopy,
     onBranchSideChat,
     onOpenInWorkbench,
+    onOpenFile,
     onSelectQuickOption,
+    onResolveApproval,
     onTriggerHandoff,
     onOpenModels,
   } = props;
@@ -102,11 +113,12 @@ export function BotChatMessageStream(props: {
                   knownSkills={knownSkills}
                   onCopy={onCopy}
                   onQuote={onQuote}
+                  onOpenFile={onOpenFile}
                 />
               );
             }
             const cleanContent = stripBotThinking(msg.content);
-            if (cleanContent.trim() === "") {
+            if (cleanContent.trim() === "" && (msg.deliverables?.length ?? 0) === 0) {
               return <BotLiveThinkingRow key={msg.id} />;
             }
             const reacted = reactedIds[msg.id] === true;
@@ -117,10 +129,12 @@ export function BotChatMessageStream(props: {
             return (
               <BotAssistantBubbleRow
                 key={msg.id}
+                ctx={ctx}
                 msgId={msg.id}
                 cleanContent={cleanContent}
                 replyModel={replyModel}
                 usedSkills={msg.usedSkills}
+                deliverables={msg.deliverables}
                 isStreaming={isStreaming}
                 reacted={reacted}
                 moreOpen={moreMsgId === msg.id}
@@ -131,6 +145,7 @@ export function BotChatMessageStream(props: {
                 onCopy={onCopy}
                 onBranchSideChat={onBranchSideChat}
                 onOpenInWorkbench={(body) => onOpenInWorkbench(msg.id, body)}
+                onOpenFile={onOpenFile}
                 onSelectQuickOption={onSelectQuickOption}
               />
             );
@@ -160,6 +175,46 @@ export function BotChatMessageStream(props: {
                 <span>在 Agent 工作台中打开</span>
                 <ArrowUpRight size={14} />
               </button>
+            </div>
+          </div>
+        ))}
+
+      {!isEmptyChat &&
+        onResolveApproval !== undefined &&
+        pendingApprovals.map((apr) => (
+          <div
+            key={apr.id}
+            className="qj-msg-row qj-sanctuary-msg-bot-row"
+            data-testid="bot-chat-inline-approval-card"
+            data-approval-id={apr.id}
+          >
+            <div className="qj-bot-inline-approval-card">
+              <div className="qj-bot-inline-approval-head">
+                <ShieldCheck size={15} strokeWidth={2} />
+                <div className="qj-bot-inline-approval-titles">
+                  <div className="qj-bot-inline-approval-title">{apr.title}</div>
+                  <div className="qj-bot-inline-approval-sub">{apr.commandSignature}</div>
+                </div>
+              </div>
+              {apr.summary && <p className="qj-bot-inline-approval-desc">{apr.summary}</p>}
+              <div className="qj-bot-inline-approval-actions">
+                <button
+                  type="button"
+                  data-testid={`chat-approve-btn-${apr.id}`}
+                  className="qj-primary-pill-btn"
+                  onClick={() => onResolveApproval(apr.id, "approved")}
+                >
+                  批准并执行
+                </button>
+                <button
+                  type="button"
+                  data-testid={`chat-deny-btn-${apr.id}`}
+                  className="qj-soft-btn surface"
+                  onClick={() => onResolveApproval(apr.id, "denied")}
+                >
+                  拒绝
+                </button>
+              </div>
             </div>
           </div>
         ))}

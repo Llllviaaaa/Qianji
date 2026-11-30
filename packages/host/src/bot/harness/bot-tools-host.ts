@@ -5,6 +5,7 @@
 import type { PendingBotApproval } from "@qianji/protocol";
 import type { Schedule, ScheduledTask } from "@qianji/schedule";
 import { createSpaceRecord } from "../store-actions.ts";
+import { isExplicitUserApprovalReply } from "../store-approvals.ts";
 import { isConnectorWriteAllowed, mutateWatchedProcessList, rememberPreferenceEntry } from "../store-proactive.ts";
 import { truncateCodepoints } from "../store-turn-namer.ts";
 import type { BotStateStore } from "../store.ts";
@@ -81,9 +82,17 @@ export function createBotHarnessHost(
     executeToolInVm: (call, env) => store.executeToolInVm(call, env),
     recordTurnProgress: (session, options) => store.recordTurnProgress(session, options),
     recordSettledTurn: (session, options) => store.recordSettledTurn(session, options),
-    onUserTurnEpoch: async (sessionId) => {
+    onUserTurnEpoch: async (sessionId, latestUserText) => {
+      if (
+        typeof latestUserText === "string" &&
+        isExplicitUserApprovalReply(latestUserText)
+      ) {
+        const approved = await store.approvePendingForSession(sessionId);
+        if (approved.length > 0) return;
+      }
       await store.computer.localExec.advanceDirectionEpoch(sessionId);
     },
+    hasLocalSessionGrant: (sessionId) => store.computer.localExec.hasSessionGrant(sessionId),
     onTurnSettled: async () => {
       await store.computer.applyPendingReloadIfIdle();
     },
@@ -435,5 +444,10 @@ export function createBotHarnessHost(
     boxScreenshot: (signal) => store.computer.boxScreenshot(signal),
     runComputerUse: (params) => store.computer.runComputerUse(params),
     executeLocalMachineTool: (kind, args, env) => store.computer.executeLocalMachineTool(kind, args, env),
+    setupVirtualDesktop: async () => {
+      const res = await store.computer.setupLocalBox();
+      notifyUpdated("computer-setup-local");
+      return { ok: res.ok, message: res.message, stage: res.setup.stage };
+    },
   };
 }

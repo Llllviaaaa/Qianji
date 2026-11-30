@@ -20,8 +20,9 @@ const KIND_LABELS: Record<string, string> = {
 export function BotCompanionApprovalsTab({ ctx }: { readonly ctx?: Context }): ReactElement {
   const snapshot = useBotSnapshot();
   const ctrl = useBotController(ctx);
+  const visibleRecent = snapshot.recentApprovals.filter((rec) => rec.timeLabel !== "已失效");
 
-  if (snapshot.pendingApprovals.length === 0 && snapshot.recentApprovals.length === 0) {
+  if (snapshot.pendingApprovals.length === 0 && visibleRecent.length === 0) {
     return (
       <div className="qj-animate-page-in qj-muse-panel-center-empty">
         <ShieldCheck size={20} strokeWidth={1.75} className="qj-muse-empty-icon" />
@@ -85,10 +86,20 @@ export function BotCompanionApprovalsTab({ ctx }: { readonly ctx?: Context }): R
         </div>
       ))}
 
-      {snapshot.recentApprovals.length > 0 && (
+      {visibleRecent.length > 0 && (
         <div className="qj-sheet-recent-block">
-          <div className="qj-sheet-day-title">最近审核记录</div>
-          {snapshot.recentApprovals.map((rec) => (
+          <div className="qj-sheet-recent-head">
+            <div className="qj-sheet-day-title">最近审核记录</div>
+            <button
+              type="button"
+              data-testid="clear-recent-approvals-btn"
+              className="qj-sheet-recent-clear-btn"
+              onClick={() => void ctrl.clearApprovalHistory()}
+            >
+              清空记录
+            </button>
+          </div>
+          {visibleRecent.map((rec) => (
             <div key={rec.id} className="qj-soft-card qj-sheet-recent-row">
               <div className="qj-sheet-recent-copy">
                 <div className="qj-sheet-card-title">{rec.title}</div>

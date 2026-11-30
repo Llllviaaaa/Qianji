@@ -3,6 +3,7 @@
  * for `BotChatView` (`src/builtin-plugins/bot-mode/BotChatThreadWidgets.tsx`).
  */
 import { useEffect, useRef, useState, type ReactElement } from "react";
+import type { Context } from "@deepseek-ai/cordis";
 import {
   ArrowUpRight,
   Check,
@@ -23,11 +24,15 @@ import {
 } from "lucide-react";
 import type { SessionServiceSnapshot } from "@qianji/client";
 import { Markdown } from "@qianji/client-primitives";
+import type { BotDeliverableFileCard } from "@qianji/protocol";
 import {
   extractBotQuickOptions,
   filterVisibleBotMessages,
   stripBotThinking,
 } from "./botChatMessageFilter";
+import { BotDeliverableCardList } from "./BotDeliverableCards";
+import { stripLocalMarkdownImages } from "./botDeliverableFiles";
+import type { BotActiveFilePreviewTarget } from "./botUiAtoms";
 
 export { extractBotQuickOptions, filterVisibleBotMessages, stripBotThinking };
 
@@ -289,10 +294,12 @@ export function BotChatFloatingTopbar(props: {
 }
 
 export function BotAssistantBubbleRow(props: {
+  readonly ctx?: Context;
   readonly msgId: string;
   readonly cleanContent: string;
   readonly replyModel?: string;
   readonly usedSkills?: readonly string[];
+  readonly deliverables?: readonly BotDeliverableFileCard[];
   readonly isStreaming: boolean;
   readonly reacted: boolean;
   readonly moreOpen: boolean;
@@ -303,21 +310,30 @@ export function BotAssistantBubbleRow(props: {
   readonly onCopy: (body: string) => void;
   readonly onBranchSideChat: (body: string) => void;
   readonly onOpenInWorkbench: (body: string) => void;
+  readonly onOpenFile?: (target: BotActiveFilePreviewTarget) => void;
   readonly onSelectQuickOption: (option: string) => void;
 }): ReactElement {
   const {
-    cleanContent, replyModel, usedSkills, isStreaming, reacted, moreOpen,
+    ctx, cleanContent, replyModel, usedSkills, deliverables, isStreaming, reacted, moreOpen,
     onToggleReaction, onQuote, onToggleMore, onCloseMore,
-    onCopy, onBranchSideChat, onOpenInWorkbench, onSelectQuickOption,
+    onCopy, onBranchSideChat, onOpenInWorkbench, onOpenFile, onSelectQuickOption,
   } = props;
 
   const { cleanBody, options } = extractBotQuickOptions(cleanContent);
+  const displayBody = deliverables && deliverables.length > 0 ? stripLocalMarkdownImages(cleanBody) : cleanBody;
   const copyTarget = cleanBody !== "" ? cleanBody : cleanContent;
 
   return (
     <div className="qj-msg-row qj-sanctuary-msg-bot-row">
       <div className="qj-sanctuary-bubble-bot">
-        {cleanBody !== "" && <Markdown content={cleanBody} isStreaming={isStreaming} />}
+        {displayBody !== "" && (
+          <Markdown
+            content={displayBody}
+            isStreaming={isStreaming}
+            onOpenFile={(path) => onOpenFile?.({ path })}
+          />
+        )}
+        <BotDeliverableCardList files={deliverables} ctx={ctx} onOpenFile={onOpenFile} />
         {options.length > 0 && (
           <div className="qj-muse-bubble-options" data-testid="bot-bubble-options-group">
             {options.map((opt) => (

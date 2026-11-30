@@ -1,0 +1,659 @@
+/*
+ * Muse + Grok Bot Rich-Media Composer Attachments, Deliverable File Cards,
+ * and In-Bot File Preview Modal (`src/styles/bot-files.css`).
+ */
+
+/* ── 1. Composer Drag-Over & Rich Media Thumbnail Strip ─────────────────── */
+
+.qj-muse-pill-composer.is-drag-over {
+  border-color: var(--qj-brand-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--qj-brand-primary) 18%, transparent), var(--muse-elevation-pill);
+}
+
+.qj-bot-composer-thumb {
+  position: relative;
+  width: 58px;
+  height: 58px;
+  border-radius: 12px;
+  overflow: visible;
+  flex-shrink: 0;
+}
+
+.qj-bot-composer-thumb-preview {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 1px solid var(--qj-border-default);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--qj-bg-subtle);
+  display: block;
+  cursor: pointer;
+}
+
+.qj-bot-composer-thumb-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.qj-bot-composer-thumb-remove {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--qj-border-default);
+  border-radius: 50%;
+  background: var(--qj-bg-surface);
+  color: var(--qj-text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+}
+
+.qj-bot-composer-thumb-remove:hover {
+  background: var(--qj-status-danger);
+  border-color: var(--qj-status-danger);
+  color: #ffffff;
+}
+
+.qj-bot-composer-media-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 240px;
+  height: 44px;
+  padding: 0 8px 0 6px;
+  border-radius: 12px;
+  border: 1px solid var(--qj-border-default);
+  background: var(--qj-bg-subtle);
+}
+
+.qj-bot-composer-media-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--qj-text-primary);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.qj-bot-composer-media-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--qj-bg-surface);
+  color: var(--qj-brand-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.qj-bot-composer-media-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.qj-bot-composer-media-name {
+  font-size: 12.5px;
+  font-weight: 560;
+  color: var(--qj-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.qj-bot-composer-media-meta {
+  font-size: 11px;
+  color: var(--qj-text-muted);
+  white-space: nowrap;
+}
+
+.qj-bot-composer-media-remove {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--qj-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.qj-bot-composer-media-remove:hover {
+  background: var(--qj-bg-hover);
+  color: var(--qj-text-primary);
+}
+
+.qj-bot-staging-chip {
+  color: var(--qj-text-secondary);
+}
+
+/* ── 2. Clickable User Attachments & Deliverable File Cards ────────────── */
+
+.qj-bot-user-image-btn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  border-radius: 14px;
+  cursor: pointer;
+  display: inline-flex;
+}
+
+.qj-bot-user-attachments button.dshc-file-attachment-chip {
+  border: 1px solid var(--qj-border-default);
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+.qj-bot-user-attachments button.dshc-file-attachment-chip:hover {
+  border-color: var(--qj-border-strong);
+  background: var(--qj-bg-hover);
+}
+
+.qj-bot-deliverable-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.qj-sanctuary-bubble-bot > .qj-bot-deliverable-list:first-child {
+  margin-top: 0;
+}
+
+.qj-bot-file-card {
+  width: 100%;
+  min-width: 256px;
+  max-width: 440px;
+  padding: 10px 12px;
+  border-radius: 15px;
+  border: 1px solid var(--qj-border-default);
+  background: var(--qj-bg-surface);
+  color: var(--qj-text-primary);
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease, transform 120ms ease;
+}
+
+.qj-bot-file-card:hover {
+  border-color: var(--qj-border-strong);
+  background: var(--qj-bg-hover);
+}
+
+.qj-bot-file-card:active {
+  transform: scale(0.99);
+}
+
+.qj-bot-file-card-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--qj-brand-primary) 12%, var(--qj-bg-subtle));
+  color: var(--qj-brand-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.qj-bot-file-card-icon.kind-pdf {
+  background: color-mix(in srgb, #e5484d 13%, var(--qj-bg-subtle));
+  color: #e5484d;
+}
+
+.qj-bot-file-card-icon.kind-csv {
+  background: color-mix(in srgb, #2e9e66 14%, var(--qj-bg-subtle));
+  color: #2e9e66;
+}
+
+.qj-bot-file-card-icon.kind-image,
+.qj-bot-file-card-icon.kind-svg {
+  background: color-mix(in srgb, #8e4ec6 14%, var(--qj-bg-subtle));
+  color: #8e4ec6;
+}
+
+.qj-bot-file-card-icon.kind-video,
+.qj-bot-file-card-icon.kind-audio {
+  background: color-mix(in srgb, #f76b15 14%, var(--qj-bg-subtle));
+  color: #f76b15;
+}
+
+.qj-bot-file-card-icon.kind-html {
+  background: color-mix(in srgb, #0090ff 14%, var(--qj-bg-subtle));
+  color: #0090ff;
+}
+
+.qj-bot-file-card-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.qj-bot-file-card-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--qj-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.qj-bot-file-card-sub {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--qj-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.qj-bot-file-card-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  background: var(--qj-bg-subtle);
+  color: var(--qj-text-secondary);
+  font-size: 12px;
+  font-weight: 540;
+  flex-shrink: 0;
+}
+
+.qj-bot-file-card:hover .qj-bot-file-card-cta,
+.qj-bot-image-artifact-card:hover .qj-bot-file-card-cta {
+  background: var(--qj-brand-primary);
+  color: var(--qj-brand-contrast);
+}
+
+.qj-bot-image-artifact-card {
+  width: 100%;
+  max-width: 380px;
+  padding: 0;
+  border-radius: 16px;
+  border: 1px solid var(--qj-border-default);
+  background: var(--qj-bg-surface);
+  overflow: hidden;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  transition: border-color 140ms ease, transform 120ms ease;
+}
+
+.qj-bot-image-artifact-card:hover {
+  border-color: var(--qj-border-strong);
+}
+
+.qj-bot-image-artifact-frame {
+  width: 100%;
+  max-height: 240px;
+  background: var(--qj-bg-subtle);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.qj-bot-image-artifact-frame img {
+  width: 100%;
+  max-height: 240px;
+  object-fit: cover;
+  display: block;
+}
+
+.qj-bot-image-artifact-foot {
+  padding: 9px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.qj-bot-image-artifact-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.qj-bot-lib-media-card {
+  width: 100%;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* ── 3. In-Bot Rich File Preview Modal ─────────────────────────────────── */
+
+.qj-bot-preview-backdrop {
+  top: 34px;
+  padding: 18px;
+}
+
+.qj-bot-file-preview-modal {
+  width: min(860px, 92vw);
+  height: min(760px, calc(100vh - 76px));
+  display: flex;
+  flex-direction: column;
+}
+
+.qj-bot-file-preview-modal.is-maximized {
+  width: calc(100vw - 36px);
+  height: calc(100vh - 70px);
+}
+
+.qj-bot-preview-head {
+  flex: 0 0 auto;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--qj-border-default);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.qj-bot-preview-head-left {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.qj-bot-preview-head-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.qj-bot-preview-title {
+  font-size: 15.5px;
+  font-weight: 620;
+  color: var(--qj-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.qj-bot-preview-sub {
+  font-size: 12px;
+  color: var(--qj-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.qj-bot-preview-head-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.qj-bot-preview-seg {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 9999px;
+  background: var(--qj-bg-subtle);
+  gap: 2px;
+}
+
+.qj-bot-preview-seg button {
+  height: 26px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--qj-text-secondary);
+  font-size: 12px;
+  font-weight: 540;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+
+.qj-bot-preview-seg button.active {
+  background: var(--qj-bg-surface);
+  color: var(--qj-text-primary);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.qj-bot-preview-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background: var(--qj-bg-app);
+}
+
+.qj-bot-preview-markdown {
+  padding: 22px 28px;
+  font-size: 14.5px;
+  line-height: 1.68;
+}
+
+.qj-bot-preview-code {
+  margin: 0;
+  padding: 18px 22px;
+  font-family: var(--qj-font-mono);
+  font-size: 12.5px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--qj-text-primary);
+}
+
+.qj-bot-preview-image-stage {
+  flex: 1 1 auto;
+  padding: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: auto;
+}
+
+.qj-bot-preview-image-stage img {
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 12px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
+}
+
+.qj-bot-preview-image-stage.is-full {
+  align-items: flex-start;
+  justify-content: flex-start;
+}
+
+.qj-bot-preview-image-stage.is-full img {
+  max-width: none;
+  max-height: none;
+}
+
+.qj-bot-preview-media-stage {
+  flex: 1 1 auto;
+  padding: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.qj-bot-preview-media-stage video {
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 12px;
+  background: #000000;
+}
+
+.qj-bot-preview-audio-stage {
+  flex: 1 1 auto;
+  padding: 36px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+}
+
+.qj-bot-preview-audio-disc {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--qj-brand-primary) 14%, var(--qj-bg-subtle));
+  color: var(--qj-brand-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.qj-bot-preview-audio-name {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.qj-bot-preview-audio-stage audio {
+  width: min(440px, 100%);
+}
+
+.qj-bot-preview-iframe {
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  min-height: 420px;
+  border: 0;
+  background: #ffffff;
+}
+
+.qj-bot-csv-wrap {
+  padding: 16px 20px;
+  overflow: auto;
+}
+
+.qj-bot-csv-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.qj-bot-csv-table th,
+.qj-bot-csv-table td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--qj-border-default);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.qj-bot-csv-table th {
+  font-weight: 600;
+  background: var(--qj-bg-subtle);
+  position: sticky;
+  top: 0;
+}
+
+.qj-bot-preview-state,
+.qj-bot-preview-binary-card {
+  flex: 1 1 auto;
+  padding: 40px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-align: center;
+  color: var(--qj-text-secondary);
+}
+
+.qj-bot-preview-state.is-error {
+  color: var(--qj-status-danger);
+}
+
+.qj-bot-preview-state-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--qj-text-primary);
+}
+
+.qj-bot-preview-state-sub {
+  max-width: 460px;
+  font-size: 12.5px;
+  color: var(--qj-text-secondary);
+  word-break: break-word;
+}
+
+.qj-bot-preview-binary-actions {
+  margin-top: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.qj-bot-preview-binary-actions button,
+.qj-bot-preview-foot-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.qj-bot-preview-truncation-note {
+  padding: 8px 18px;
+  border-top: 1px solid var(--qj-border-default);
+  background: var(--qj-bg-subtle);
+  font-size: 12px;
+  color: var(--qj-text-secondary);
+}
+
+.qj-bot-preview-foot {
+  flex: 0 0 auto;
+  padding: 12px 18px;
+  border-top: 1px solid var(--qj-border-default);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.qj-bot-preview-foot-path {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: var(--qj-font-mono);
+  font-size: 11.5px;
+  color: var(--qj-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.qj-bot-preview-foot-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}

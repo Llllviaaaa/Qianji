@@ -26,11 +26,23 @@ export type BotModalKind =
   | "settings"
   | "live-view"
   | "doc-preview"
+  | "file-preview"
   | "space-detail"
   | "report-issue"
   | "scheduled"
   | "activity-detail"
   | null;
+
+export interface BotActiveFilePreviewTarget {
+  readonly path: string;
+  readonly title?: string;
+  readonly description?: string;
+  readonly inlineText?: string;
+  readonly inlineDataBase64?: string;
+  readonly inlineMimeType?: string;
+  readonly sizeLabel?: string;
+  readonly updatedLabel?: string;
+}
 export type BotSettingsTab =
   | "general"
   | "models"
@@ -115,6 +127,7 @@ export interface BotUiState {
   readonly liveViewTargetUrl: string | null;
   readonly composerApps: readonly string[];
   readonly activeDoc: BotDocumentItem | null;
+  readonly activeFilePreview: BotActiveFilePreviewTarget | null;
   readonly activeSpace: BotSpaceSummary | null;
   readonly splitChatOpen: boolean;
   readonly splitChatWidth: number;
@@ -128,6 +141,7 @@ export interface BotUiState {
   readonly characterAction: BotActionId;
   readonly characterSpeech: string | null;
   readonly characterBurstNonce: number;
+  readonly dismissedApprovalIds: readonly string[];
 }
 
 export const INITIAL_BOT_UI_STATE: BotUiState = {
@@ -175,6 +189,7 @@ export const INITIAL_BOT_UI_STATE: BotUiState = {
   liveViewTargetUrl: null,
   composerApps: [],
   activeDoc: null,
+  activeFilePreview: null,
   activeSpace: null,
   splitChatOpen: false,
   splitChatWidth: DEFAULT_SPLIT_CHAT_WIDTH,
@@ -188,6 +203,7 @@ export const INITIAL_BOT_UI_STATE: BotUiState = {
   characterAction: "idle",
   characterSpeech: null,
   characterBurstNonce: 0,
+  dismissedApprovalIds: [],
 };
 
 export const botUiStore = createReactiveStore<BotUiState>(INITIAL_BOT_UI_STATE);
@@ -309,6 +325,24 @@ export function openBotLiveView(
         ? prev.modal
         : null,
     liveViewTargetUrl: targetUrl?.trim() ? targetUrl.trim() : null,
+    moreMenuOpen: false,
+    suspendedForHostSettings: false,
+    modalNonce: prev.modalNonce + 1,
+  }));
+}
+
+export function openBotFilePreview(
+  target: BotActiveFilePreviewTarget,
+  options?: { readonly returnToCurrent?: boolean },
+): void {
+  botUiStore.set((prev) => ({
+    ...prev,
+    modal: "file-preview",
+    returnModal:
+      options?.returnToCurrent === true && prev.modal !== null && prev.modal !== "file-preview"
+        ? prev.modal
+        : null,
+    activeFilePreview: target,
     moreMenuOpen: false,
     suspendedForHostSettings: false,
     modalNonce: prev.modalNonce + 1,

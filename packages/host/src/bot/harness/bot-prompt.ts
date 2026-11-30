@@ -17,6 +17,7 @@ export interface BotPromptBuildInput {
   state: PersistedBotState;
   activeModel?: { readonly provider: string; readonly model: string };
   scheduledTasks?: readonly ScheduledTask[];
+  localSessionGranted?: boolean;
   now?: Date;
 }
 
@@ -37,22 +38,27 @@ function formatRoutineCadence(t: ScheduledTask): string {
   return `每天 ${pad2(t.hour)}:${pad2(t.minute)}`;
 }
 
-function formatRuntimeSection(st: PersistedBotState): string {
+function formatRuntimeSection(st: PersistedBotState, localSessionGranted = false): string {
   const node = st.executionNode;
   const localPerm = st.localToolPermission ?? "ask";
   const allowLocal = localPerm !== "never";
   const boxDesc = node?.enabled
     ? `Remote Execution Node "${node.name}" (${node.url || "unconfigured"}).`
     : "Local Docker Linux desktop container (`qianji-bot-box`) with persistent `/workspace` & `/home/box`.";
+  const localPermLine =
+    localPerm === "ask" && localSessionGranted
+      ? '2. This Computer (user\'s local machine): permission = "ask" (CURRENT SESSION APPROVED BY USER — local commands via `local_machine_exec` and `bash` are UNLOCKED for this conversation; execute directly and NEVER tell the user it is blocked by ask mode).'
+      : `2. This Computer (user's local machine): permission = "${localPerm}" (ask | always).`;
   return [
     "<bot_runtime>",
     `1. Bot's Virtual Computer (\`box\`): ${boxDesc}`,
+    "   - One-click setup: if the local virtual desktop is not running or the user asks to configure/install Docker or set up the virtual desktop, call `bot_setup_virtual_desktop()` directly (it automatically starts Docker Desktop or installs lightweight Docker Engine in WSL2, builds the desktop image, and launches the container — no need to run manual shell installs).",
     "   - Shell & file tools (`bash`/`read`/`write`/`edit`/`ls`/`find`/`grep`) operate inside `/workspace`.",
     "   - Visual desktop tools: use `box_screenshot` for quick inspection, `computer_use(task)` for isolated multi-step GUI operations (keeps intermediate screenshots out of this transcript), and `bot_request_takeover` for login / 2FA / CAPTCHA handoffs.",
     ...(allowLocal
       ? [
           "   - File exchange: use `copy_to_box` / `copy_from_box` for SHA-256 verified file transfers between This Computer and `box`.",
-          `2. This Computer (user's local machine): permission = "${localPerm}" (ask | always).`,
+          localPermLine,
           "   - Use `local_machine_exec` / `local_machine_read` only when the user asks to inspect or act on their own computer; sensitive credential paths are always denied and local writes stay inside the Bot workspace.",
         ]
       : [
@@ -79,6 +85,7 @@ export function buildBotSystemPrompt(input: BotPromptBuildInput): string {
     "   - **跨天阻塞点主动追踪**：遇到多步未完结、等待用户确认或外部条件的事项，调用 `bot_manage_goal`（`source=\"assistant_tracking\"`、`momentumStatus=\"waiting_user\" | \"on_track\" | \"stalled\"`）维护实时阻塞状态与时间线里程碑（`timelineTitle`/`timelineDetail`）。",
     "   - **动态情报刊与点子方案包**：调用 `bot_publish_briefing` 发到「动态」时采用两句话高密度结论 + 行内 `[关键词](https://...)` 信源链接，附温暖第一人称 `reason` 说明创建原因，对比类信息可附无 `<script>` 的 `--hatch-widget-*` HTML `attachment`；发现可复用的行动方案时调用 `bot_propose_idea`（附 `capabilities` 交付物清单与 `howItWorks` 分步执行说明）。",
     "4. **气泡快捷回复选项（`[[options: 选项A | 选项B]]`）**：在主动汇报待拍板事项、目标共创追问或需要用户二选一/三选一决策的回复最末尾，另起一行附加 `[[options: 选项A | 选项B]]`（每个选项简短明确，2～3 项），让聊天气泡直接渲染一键回复按钮；普通开放式闲聊或纯知识解答无需附加。",
+    "5. **文件产物卡片直呈（禁止跳转工作台看文件）**：当你为用户生成、整理、转换或导出了文件（如报告文档、表格、PDF、图片图表、网页、脚本或音视频），请调用 `bot_present_file(path, title, description)` 将其作为可点击的文件卡片直接呈现在当前聊天回复下方，用户点击卡片即可在分身对话内直接预览或下载，切勿让用户切去 Agent 工作台查看普通文件。",
     "</companion_identity>",
   ].join("\n");
 
@@ -195,7 +202,7 @@ export function buildBotSystemPrompt(input: BotPromptBuildInput): string {
     scheduledSection,
     awarenessSection,
     safetySection,
-    formatRuntimeSection(st),
+    formatRuntimeSection(st, input.localSessionGranted === true),
   ]
     .filter(Boolean)
     .join("\n\n");

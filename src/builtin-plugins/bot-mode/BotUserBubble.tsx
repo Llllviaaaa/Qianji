@@ -9,6 +9,7 @@ import { useMemo, useState, type ReactElement, type ReactNode } from "react";
 import { Check, Copy, FileText, Folder, Reply, Sparkles } from "lucide-react";
 import { CONNECTOR_CATALOG } from "./botConnectorCatalog";
 import { ConnectorBrandIcon } from "./BotConnectorLogos";
+import type { BotActiveFilePreviewTarget } from "./botUiAtoms";
 
 export interface BotAttachedImage {
   readonly data: string;
@@ -177,8 +178,9 @@ export function BotUserBubbleRow(props: {
   readonly knownSkills?: ReadonlySet<string>;
   readonly onCopy?: (text: string) => void;
   readonly onQuote?: (snippet: string) => void;
+  readonly onOpenFile?: (target: BotActiveFilePreviewTarget) => void;
 }): ReactElement {
-  const { content, images, knownSkills, onCopy, onQuote } = props;
+  const { content, images, knownSkills, onCopy, onQuote, onOpenFile } = props;
   const [copied, setCopied] = useState(false);
 
   const parsed = useMemo(() => parseBotUserMessage(content, knownSkills), [content, knownSkills]);
@@ -251,19 +253,39 @@ export function BotUserBubbleRow(props: {
         {hasAttachments && (
           <div className="qj-bot-user-attachments">
             {images?.map((img, idx) => (
-              <img
+              <button
                 key={`img-${idx}`}
-                className="qj-bot-user-image"
-                src={`data:${img.mimeType};base64,${img.data}`}
-                alt={`图片附件 ${idx + 1}`}
-              />
+                type="button"
+                className="qj-bot-user-image-btn"
+                title="点击查看大图"
+                onClick={() =>
+                  onOpenFile?.({
+                    path: `pasted:user-img-${idx + 1}`,
+                    title: `图片附件 ${idx + 1}`,
+                    inlineDataBase64: img.data,
+                    inlineMimeType: img.mimeType,
+                  })
+                }
+              >
+                <img
+                  className="qj-bot-user-image"
+                  src={`data:${img.mimeType};base64,${img.data}`}
+                  alt={`图片附件 ${idx + 1}`}
+                />
+              </button>
             ))}
             {parsed.attachedFiles.map((file, idx) => (
-              <span key={`${file.path}-${idx}`} className="dshc-file-attachment-chip" title={file.path}>
+              <button
+                key={`${file.path}-${idx}`}
+                type="button"
+                className="dshc-file-attachment-chip"
+                title={`点击预览 ${file.path}`}
+                onClick={() => onOpenFile?.({ path: file.path, title: file.fileName })}
+              >
                 <FileText size={13.5} strokeWidth={1.8} className="dshc-file-attachment-icon" aria-hidden="true" />
                 <span className="dshc-file-attachment-name">{file.fileName}</span>
                 {file.ext && <span className="dshc-file-attachment-ext">{file.ext}</span>}
-              </span>
+              </button>
             ))}
           </div>
         )}

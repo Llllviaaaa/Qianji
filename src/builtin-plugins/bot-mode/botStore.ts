@@ -204,19 +204,46 @@ export function useBotController(ctx?: Context) {
 
   const resolveApproval = useCallback(
     async (id: string, decision: "approved" | "denied") => {
+      const target = botDataStore.get().pendingApprovals.find((a) => a.id === id);
+      const isLocalTarget =
+        target !== undefined &&
+        /^(?:local_exec|local_read|local_tool|local_gui|copy_to_box|copy_from_box):\/\//.test(
+          target.commandSignature,
+        );
+      botDataStore.set((prev) => ({
+        ...prev,
+        pendingApprovals: prev.pendingApprovals.filter((a) => {
+          if (a.id === id) return false;
+          if (
+            isLocalTarget &&
+            target.sessionId &&
+            a.sessionId === target.sessionId &&
+            /^(?:local_exec|local_read|local_tool|local_gui|copy_to_box|copy_from_box):\/\//.test(
+              a.commandSignature,
+            )
+          ) {
+            return false;
+          }
+          return true;
+        }),
+      }));
       try {
         await rpcService?.call("bot.approvals.resolve", { id, decision });
         await refresh();
       } catch {
-        botDataStore.set((prev) => ({
-          ...prev,
-          pendingApprovals: prev.pendingApprovals.filter((a) => a.id !== id),
-        }));
+        // Keep optimistic removal when offline.
       }
       navigationService?.showToast(decision === "approved" ? "已批准请求" : "已拒绝请求", "info");
     },
     [navigationService, refresh, rpcService],
   );
+
+  const clearApprovalHistory = useCallback(async () => {
+    botDataStore.set((prev) => ({ ...prev, recentApprovals: [] }));
+    await rpcService?.call("bot.approvals.clearHistory", {}).catch(() => undefined);
+    await refresh();
+    navigationService?.showToast("已清空审批记录", "info");
+  }, [navigationService, refresh, rpcService]);
 
   const saveSoul = useCallback(
     async (content: string) => {
@@ -405,6 +432,7 @@ export function useBotController(ctx?: Context) {
     updateSideChat,
     deleteSideChat,
     resolveApproval,
+    clearApprovalHistory,
     saveSoul,
     saveMemory,
     createSpace,

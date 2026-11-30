@@ -17,6 +17,7 @@ import {
   Video,
 } from "lucide-react";
 import {
+  openBotFilePreview,
   openBotModal,
   patchBotUi,
   useBotController,
@@ -251,8 +252,13 @@ export function BotLibraryView({ ctx }: { readonly ctx?: Context }): ReactElemen
                   type="button"
                   className="qj-muse-table-row"
                   onClick={() => {
-                    patchBotUi({ activeDoc: doc });
-                    openBotModal("doc-preview");
+                    openBotFilePreview({
+                      path: doc.path || doc.name,
+                      title: doc.name,
+                      inlineText: doc.content,
+                      sizeLabel: doc.sizeLabel,
+                      updatedLabel: doc.updatedLabel,
+                    });
                   }}
                 >
                   <span className="qj-muse-table-name">
@@ -275,12 +281,34 @@ export function BotLibraryView({ ctx }: { readonly ctx?: Context }): ReactElemen
             <div className="qj-muse-doc-empty">还没有{titleMap[ui.libSection]}</div>
           ) : (
             <div className="qj-sanctuary-bento-grid">
-              {filteredMedia.map((m) => (
-                <div key={m.id} className="qj-soft-card qj-sanctuary-space-card">
-                  <div className="qj-sanctuary-idea-title">{m.title}</div>
-                  <div className="qj-sheet-card-sub">{m.updatedLabel}</div>
-                </div>
-              ))}
+              {filteredMedia.map((m) => {
+                const rawTarget = m.urlOrPath?.trim() ?? "";
+                const dataMatch = /^data:([^;,]+);base64,(.+)$/i.exec(rawTarget);
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    disabled={!rawTarget}
+                    className="qj-soft-card qj-sanctuary-space-card qj-bot-lib-media-card"
+                    onClick={() => {
+                      if (!rawTarget) return;
+                      openBotFilePreview({
+                        path: dataMatch ? m.title : rawTarget,
+                        title: m.title,
+                        ...(dataMatch
+                          ? { inlineMimeType: dataMatch[1], inlineDataBase64: dataMatch[2] }
+                          : {}),
+                        updatedLabel: m.updatedLabel,
+                      });
+                    }}
+                  >
+                    <div className="qj-sanctuary-idea-title">{m.title}</div>
+                    <div className="qj-sheet-card-sub">
+                      {m.updatedLabel}{rawTarget ? " · 点击查看" : ""}
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           )
         )}

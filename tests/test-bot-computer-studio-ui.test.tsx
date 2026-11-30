@@ -20,6 +20,7 @@ import {
   FALLBACK_BOT_SNAPSHOT,
   INITIAL_BOT_UI_STATE,
   openBotModal,
+  patchBotUi,
 } from "../src/builtin-plugins/bot-mode/botStore";
 import {
   applyComputerEventNotification,
@@ -49,6 +50,7 @@ async function createStudioHarness(
   await registerFrontendServices(root, { shortcutTarget: null });
 
   const rpcCalls: Array<{ method: string; params: Record<string, unknown> | undefined }> = [];
+  vi.spyOn(root.navigationService, "showToast").mockImplementation(() => undefined);
   vi.spyOn(root.rpcService, "call").mockImplementation(
     async <T,>(method: string, params?: Record<string, unknown>) => {
       rpcCalls.push({ method, params });
@@ -241,5 +243,120 @@ describe("RokBot-aligned Virtual Computer UI & Two-Part Settings", () => {
     expect(isolatedHtml).toContain('data-testid="local-computer-isolated-note"');
     expect(isolatedHtml).toContain("已限制为仅操作虚拟桌面");
     expect(isolatedHtml).not.toContain('data-testid="local-permission-group"');
+  });
+
+  it("exposes one-click virtual desktop setup buttons, live setupProgress, dismissible avatar approval bubble, and clean approvals tab", async () => {
+    const harness = await createStudioHarness((method) => {
+      if (method === "bot.computer.setupLocal") {
+        return {
+          ok: true,
+          message: "本地虚拟桌面已配置完成并成功启动",
+          setup: {
+            stage: "ready",
+            running: false,
+            stepIndex: 4,
+            totalSteps: 4,
+            stepLabel: "本地虚拟桌面已就绪",
+            updatedAt: Date.now(),
+          },
+          snapshot: {
+            ...FALLBACK_COMPUTER_STUDIO_SNAPSHOT,
+            box: { ...FALLBACK_COMPUTER_STUDIO_SNAPSHOT.box, dockerAvailable: true, state: "running", desktopReady: true, vncUrl: "ws://127.0.0.1:49999/vnc/desktop/websockify?ticket=ok" },
+          },
+        };
+      }
+      return undefined;
+    });
+    cleanups.push(harness.dispose);
+
+    // 1. Live screen card & studio pane & settings all expose one-click setup button when Docker is absent
+    const cardHtml = harness.renderHtml();
+    expect(cardHtml).toContain('data-testid="live-card-setup-desktop-btn"');
+    expect(cardHtml).toContain("一键配置虚拟桌面");
+
+    openComputerStudio();
+    expect(harness.renderHtml()).toContain('data-testid="computer-setup-local-btn"');
+
+    // Live setupProgress event updates standby progress UI
+    applyComputerEventNotification({
+      kind: "setupProgress",
+      setup: {
+        stage: "installing-engine",
+        running: true,
+        stepIndex: 2,
+        totalSteps: 4,
+        stepLabel: "正在 WSL2 内自动安装轻量 Docker 引擎…",
+        updatedAt: Date.now(),
+      },
+    });
+    const progressHtml = harness.renderHtml();
+    expect(progressHtml).toContain('data-testid="computer-setup-progress"');
+    expect(progressHtml).toContain("正在 WSL2 内自动安装轻量 Docker 引擎");
+    expect(progressHtml).toContain("(2/4)");
+
+    // Triggering setupLocalBox calls bot.computer.setupLocal RPC
+    const studio = harness.getStudio();
+    await studio.setupLocalBox();
+    expect(harness.rpcCalls).toContainEqual({ method: "bot.computer.setupLocal", params: {} });
+    closeComputerStudio();
+
+    // Settings tab shows one-click setup when dockerAvailable is false
+    applyComputerStudioSnapshot(FALLBACK_COMPUTER_STUDIO_SNAPSHOT);
+    openBotModal("settings", "server");
+    expect(harness.renderHtml()).toContain('data-testid="vserver-setup-local-btn"');
+    patchBotUi({ modal: null });
+
+    // 2. Avatar bubble suppression & clean Approvals tab (filters out "已失效" auto-retired spam)
+    botDataStore.set({
+      ...FALLBACK_BOT_SNAPSHOT,
+      pendingApprovals: [
+        {
+          id: "apr-ui-1",
+          kind: "shell",
+          title: "执行本机命令：winget --version",
+          commandSignature: "local_exec://winget --version",
+          summary: "请求在本机执行命令",
+          sessionId: FALLBACK_BOT_SNAPSHOT.mainSessionId,
+          createdAt: Date.now(),
+          expiresAt: Date.now() + 60_000,
+        },
+      ],
+      recentApprovals: [
+        {
+          id: "apr-stale-1",
+          title: "自动作废条目",
+          summary: "用户已发送新指令，上一轮未确认的本机操作审批已自动作废",
+          decision: "denied",
+          timeLabel: "已失效",
+          resolvedAt: Date.now(),
+        },
+        {
+          id: "apr-real-1",
+          title: "已批准真实操作",
+          summary: "刚刚 · 用户手动批准执行",
+          decision: "approved",
+          timeLabel: "已批准",
+          resolvedAt: Date.now(),
+        },
+      ],
+    });
+
+    // When on activity tab, avatar shows dismissible bubble
+    patchBotUi({ rightPanelOpen: true, rightTab: "activity", dismissedApprovalIds: [] });
+    const withBubbleHtml = harness.renderHtml();
+    expect(withBubbleHtml).toContain('data-testid="bot-companion-speech-bubble"');
+    expect(withBubbleHtml).toContain('data-testid="companion-bubble-dismiss"');
+
+    // Dismissing current approval ID hides the avatar bubble immediately
+    patchBotUi({ dismissedApprovalIds: ["apr-ui-1"] });
+    expect(harness.renderHtml()).not.toContain('data-testid="bot-companion-speech-bubble"');
+
+    // Switching to approvals tab suppresses redundant bubble AND hides "已失效" noise while keeping real records + clear button
+    patchBotUi({ rightTab: "approvals", dismissedApprovalIds: [] });
+    const approvalsHtml = harness.renderHtml();
+    expect(approvalsHtml).not.toContain('data-testid="bot-companion-speech-bubble"');
+    expect(approvalsHtml).toContain("已批准真实操作");
+    expect(approvalsHtml).not.toContain("自动作废条目");
+    expect(approvalsHtml).toContain('data-testid="clear-recent-approvals-btn"');
   });
 });

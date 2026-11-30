@@ -9,6 +9,7 @@ import type { BrowserSession } from "@qianji/browser";
 import type { BotDocumentItem, BotMediaItem, BotServerMode } from "@qianji/protocol";
 import type { PluginManager } from "../plugin-manager.ts";
 import type { DockerBoxDriver } from "./computer/docker-box-manager.ts";
+import type { ProvisionExecRunner } from "./computer/local-box-provisioner.ts";
 import type { ComputerHelperInvoke } from "./computer/local-exec.ts";
 import type { ProcessProbeFn } from "./connectors/process-sensor.ts";
 import {
@@ -29,6 +30,7 @@ export interface BotStoreConfig {
   computerHelperPath?: string;
   computerHelperInvoker?: ComputerHelperInvoke;
   dockerDriver?: DockerBoxDriver;
+  provisionExecRunner?: ProvisionExecRunner;
   localEndpointOverride?: () => { url: string; token: string } | null;
   fetchFn?: typeof fetch;
   browserFactory?: (opts: { workspace: string; profileDir: string }) => BrowserSession;

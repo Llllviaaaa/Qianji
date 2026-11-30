@@ -16,6 +16,7 @@ import { McpOAuthTokenStore } from "../mcp-oauth-store.ts";
 import type { PluginManager } from "../plugin-manager.ts";
 import { registerBotConnectorRpcMethods } from "./bot-connector-rpc.ts";
 import { registerBotDiscoveryRpc } from "./bot-discovery-rpc.ts";
+import { registerBotFilesRpc } from "./bot-files-rpc.ts";
 import { registerBotThreadsRpc } from "./bot-threads-rpc.ts";
 import { registerBotComputerRpc } from "./computer/bot-computer-rpc.ts";
 import type { ProactivePulseEngine } from "./harness/bot-proactive-pulse.ts";
@@ -73,6 +74,7 @@ export function registerBotRpcMethods(
   registerBotConnectorRpcMethods(rpcCtx, store, mcpOAuthStore, notifyUpdated);
   registerBotThreadsRpc(rpcCtx, store, notifyUpdated);
   registerBotDiscoveryRpc(rpcCtx, store, pulse, notifyUpdated);
+  registerBotFilesRpc(rpcCtx, store);
   registerBotComputerRpc(rpcCtx, store, notifyUpdated);
 
   rpcCtx.rpc.method("bot.getSnapshot", async () => store.snapshot());
@@ -127,6 +129,12 @@ export function registerBotRpcMethods(
     const resolved = await store.resolveApproval(id, decision);
     notifyUpdated("approval-resolved");
     return { resolved };
+  });
+
+  rpcCtx.rpc.method("bot.approvals.clearHistory", async () => {
+    const cleared = await store.clearApprovalHistory();
+    notifyUpdated("approvals-cleared");
+    return { ok: true, cleared };
   });
 
   rpcCtx.rpc.method("bot.spaces.create", async (raw) => {

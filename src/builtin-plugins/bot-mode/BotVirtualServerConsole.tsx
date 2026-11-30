@@ -9,7 +9,7 @@
  */
 import { useState, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
-import { Check, Laptop, Loader2, Monitor, Server, Shield, Wifi } from "lucide-react";
+import { Check, Laptop, Loader2, Monitor, Play, Server, Shield, Sparkles, Wifi } from "lucide-react";
 import { Switch } from "@qianji/client-primitives";
 import type { BotExecutionNodeTestResult, LocalToolPermission } from "@qianji/protocol";
 import { useBotController, useBotSnapshot, useBotUiState } from "./botStore";
@@ -30,7 +30,8 @@ export function VirtualServerConsole({ ctx }: { readonly ctx?: Context }): React
   const ctrl = useBotController(ctx);
   const studio = useComputerStudio(ctx);
   const vs = snapshot.virtualServer;
-  const { box, executionNode, localComputer } = studio.snapshot;
+  const { box, executionNode, localComputer, setup } = studio.snapshot;
+  const isSetupRunning = setup?.running === true || studio.ui.busyAction === "box:setupLocal";
 
   const activeMode: "local" | "remote" = vs.mode === "remote" ? "remote" : "local";
   const [manageOpen, setManageOpen] = useState(false);
@@ -86,15 +87,17 @@ export function VirtualServerConsole({ ctx }: { readonly ctx?: Context }): React
     }
   };
 
-  const busy = ui.serverBusy || studio.ui.busyAction !== null;
+  const busy = ui.serverBusy || studio.ui.busyAction !== null || isSetupRunning;
   const envSummary =
     executionNode.enabled && executionNode.name
       ? `远程执行节点 · ${executionNode.name}`
-      : box.state === "running"
-        ? "内置桌面 · 运行中"
-        : box.dockerAvailable
-          ? "内置桌面 · 自动就绪"
-          : "内置桌面（需运行 Docker，或点击管理接入远程节点）";
+      : isSetupRunning
+        ? `${setup?.stepLabel || "正在配置本地虚拟桌面…"}${setup && setup.stepIndex > 0 ? ` (${setup.stepIndex}/${setup.totalSteps})` : ""}`
+        : box.state === "running"
+          ? "内置桌面 · 运行中"
+          : box.dockerAvailable
+            ? "内置桌面 · 自动就绪"
+            : "尚未配置本地容器环境（点击一键配置自动安装并启动，或接入远程节点）";
 
   return (
     <div className="qj-bset-stack" data-testid="bot-vserver-console">
@@ -120,15 +123,59 @@ export function VirtualServerConsole({ ctx }: { readonly ctx?: Context }): React
                 <div className="qj-bset-row-title">Bot 的运行环境</div>
                 <div className="qj-bset-row-desc">{envSummary}</div>
               </div>
-              <button
-                type="button"
-                data-testid="vserver-manage-btn"
-                className="qj-bset-btn soft sm"
-                onClick={() => setManageOpen(true)}
-              >
-                <span>管理</span>
-              </button>
+              <div className="qj-bset-inline-controls">
+                {!executionNode.enabled && box.state !== "running" && (
+                  isSetupRunning ? (
+                    <button
+                      type="button"
+                      data-testid="vserver-setup-local-btn"
+                      disabled
+                      className="qj-bset-btn primary sm"
+                    >
+                      <Loader2 size={13} className="animate-spin" />
+                      <span>配置中…</span>
+                    </button>
+                  ) : !box.dockerAvailable ? (
+                    <button
+                      type="button"
+                      data-testid="vserver-setup-local-btn"
+                      disabled={busy}
+                      className="qj-bset-btn primary sm"
+                      onClick={() => void studio.setupLocalBox()}
+                    >
+                      <Sparkles size={13} />
+                      <span>一键配置虚拟桌面</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      data-testid="vserver-start-local-btn"
+                      disabled={busy}
+                      className="qj-bset-btn primary sm"
+                      onClick={() => void studio.runBoxAction("start")}
+                    >
+                      <Play size={13} />
+                      <span>启动桌面</span>
+                    </button>
+                  )
+                )}
+                <button
+                  type="button"
+                  data-testid="vserver-manage-btn"
+                  className="qj-bset-btn soft sm"
+                  onClick={() => setManageOpen(true)}
+                >
+                  <span>管理</span>
+                </button>
+              </div>
             </div>
+            {(setup?.stage === "reboot-required" || setup?.error || (isSetupRunning && setup?.detail)) && (
+              <div className="qj-bset-subbar" data-testid="vserver-setup-status-bar">
+                <span className="qj-bset-muted-label">
+                  {setup?.detail ?? setup?.error}
+                </span>
+              </div>
+            )}
           </div>
         ) : (
           <>
@@ -171,6 +218,46 @@ export function VirtualServerConsole({ ctx }: { readonly ctx?: Context }): React
                 <p className="qj-vdesk-env-desc">连接自托管远程 Linux 执行节点（HTTPS + Bearer 密钥，单端口反代 VNC 与命令执行）</p>
               </button>
             </div>
+
+            {activeMode === "local" && box.state !== "running" && (
+              <div className="qj-bset-card" data-testid="vserver-local-setup-card">
+                <div className="qj-bset-row">
+                  <div className="qj-bset-row-copy">
+                    <div className="qj-bset-row-title">自动配置本地虚拟桌面</div>
+                    <div className="qj-bset-row-desc">
+                      {isSetupRunning
+                        ? envSummary
+                        : !box.dockerAvailable
+                          ? "自动检测并启动 Docker Desktop 或在 WSL2 内安装轻量容器引擎，随后构建并启动专属 Linux 桌面"
+                          : "容器环境已就绪，点击即可启动千机本地虚拟桌面"}
+                    </div>
+                  </div>
+                  {!box.dockerAvailable || isSetupRunning ? (
+                    <button
+                      type="button"
+                      data-testid="vserver-setup-local-btn"
+                      disabled={busy}
+                      className="qj-bset-btn primary sm"
+                      onClick={() => void studio.setupLocalBox()}
+                    >
+                      {isSetupRunning ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />}
+                      <span>{isSetupRunning ? "配置中…" : "一键配置虚拟桌面"}</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      data-testid="vserver-start-local-btn"
+                      disabled={busy}
+                      className="qj-bset-btn primary sm"
+                      onClick={() => void studio.runBoxAction("start")}
+                    >
+                      <Play size={13} />
+                      <span>启动桌面</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
 
             {activeMode === "remote" && (
               <div className="qj-bset-card" data-testid="exec-node-form">

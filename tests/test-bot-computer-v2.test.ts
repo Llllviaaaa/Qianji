@@ -28,7 +28,10 @@ import { Ui } from "@qianji/ui";
 import * as botPlugin from "../packages/host/src/bot/index";
 import { getBotNativeToolSchemas } from "../packages/host/src/bot/harness/bot-tools";
 import { runComputerUseSubagent } from "../packages/host/src/bot/computer/computer-use-subagent";
+import { resolveBoxBuildContextDir } from "../packages/host/src/bot/computer/box-context-assets";
 import { DockerBoxManager, type DockerBoxDriver } from "../packages/host/src/bot/computer/docker-box-manager";
+import { LocalBoxProvisioner } from "../packages/host/src/bot/computer/local-box-provisioner";
+import { isExplicitUserApprovalReply } from "../packages/host/src/bot/store-approvals";
 import {
   createExecutionGateway,
   EXECUTION_NODE_PROTOCOL,
@@ -810,5 +813,173 @@ describe("RokBot-aligned Virtual Computer & Local-Exec Architecture", () => {
     );
     expect(boxEdit.isError).not.toBe(true);
     expect(backend.files.get("/workspace/from-box.txt")?.toString("utf8")).toBe("hello-from-box-sandbox");
+  });
+
+  it("materializes bundled box context and runs one-click LocalBoxProvisioner (WSL2 install + reboot detection)", async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), "qj-provision-"));
+    cleanups.push(() => rmSync(dataDir, { recursive: true, force: true }));
+
+    // 1. Bundled build context materialization without repo lookup
+    const ctxDir = resolveBoxBuildContextDir(dataDir, {
+      skipRepoLookup: true,
+      bundledOverride: {
+        dockerfile: "FROM node:22-bookworm-slim\n",
+        boxDaemonMjs: "console.log('daemon');\n",
+        desktopSessionPy: "print('desktop')\n",
+      },
+    });
+    expect(ctxDir).toBe(join(dataDir, "bot", "box-build-context"));
+    expect(readFileSync(join(dataDir, "bot", "box-build-context", "Dockerfile"), "utf8")).toContain("node:22");
+    expect(existsSync(join(dataDir, "bot", "box-build-context", ".manifest-hash"))).toBe(true);
+
+    // 2. WSL2 auto-install flow -> ready
+    const backend = await startMockBoxBackend();
+    cleanups.push(() => backend.close());
+    let dockerUp = false;
+    let imageBuilt = false;
+    let running = false;
+    let gwPort = 0;
+
+    const mockDriver: DockerBoxDriver = {
+      async runDocker(args) {
+        if (args[0] === "version") {
+          return dockerUp ? { exitCode: 0, stdout: "28.1.0\n", stderr: "" } : { exitCode: 1, stdout: "", stderr: "down" };
+        }
+        if (args[0] === "image" && args[1] === "inspect") {
+          return imageBuilt ? { exitCode: 0, stdout: "sha256:img\n", stderr: "" } : { exitCode: 1, stdout: "", stderr: "missing" };
+        }
+        if (args[0] === "build") {
+          imageBuilt = true;
+          return { exitCode: 0, stdout: "built\n", stderr: "" };
+        }
+        if (args[0] === "inspect" && args.includes("{{.State.Running}}|{{.Config.Image}}")) {
+          return running ? { exitCode: 0, stdout: "true|qianji-box:local\n", stderr: "" } : { exitCode: 1, stdout: "", stderr: "none" };
+        }
+        if (args[0] === "inspect" && args.includes("{{.Id}}")) {
+          return running ? { exitCode: 0, stdout: "cid-new\n", stderr: "" } : { exitCode: 1, stdout: "", stderr: "none" };
+        }
+        if (args[0] === "run") {
+          running = true;
+          return { exitCode: 0, stdout: "cid-new\n", stderr: "" };
+        }
+        if (args[0] === "port") {
+          return { exitCode: 0, stdout: `127.0.0.1:${gwPort}\n`, stderr: "" };
+        }
+        return { exitCode: 0, stdout: "", stderr: "" };
+      },
+    };
+    const dockerBox = new DockerBoxManager({ dataDir, driver: mockDriver });
+    const gw = createExecutionGateway({ token: dockerBox.token, ports: backend.ports });
+    const addr = await gw.start(0, "127.0.0.1");
+    gwPort = addr.port;
+    cleanups.push(() => gw.close());
+
+    const seenStages: string[] = [];
+    const provisioner = new LocalBoxProvisioner({
+      dockerBox,
+      platform: "win32",
+      pollIntervalMs: 10,
+      engineWaitMs: 200,
+      existsFn: (p) => p.toLowerCase().endsWith("wsl.exe"),
+      execRunner: async (cmd, args) => {
+        if (args[0] === "-l" && args[1] === "-q") return { exitCode: 0, stdout: "Ubuntu\n", stderr: "" };
+        if (args.includes("command -v docker")) return { exitCode: 1, stdout: "", stderr: "" };
+        if (args.some((a) => a.includes("docker.io"))) {
+          dockerUp = true;
+          return { exitCode: 0, stdout: "installed\n", stderr: "" };
+        }
+        return { exitCode: 1, stdout: "", stderr: `unexpected ${cmd}` };
+      },
+      onProgress: (st) => seenStages.push(st.stage),
+    });
+
+    const outcome = await provisioner.setup();
+    expect(outcome.ok).toBe(true);
+    expect(outcome.setup.stage).toBe("ready");
+    expect(seenStages).toEqual(["detecting", "installing-engine", "building-image", "starting-container", "ready"]);
+
+    // 3. Reboot-required flow when fresh Windows has no WSL distro yet
+    dockerUp = false;
+    const rebootProv = new LocalBoxProvisioner({
+      dockerBox,
+      platform: "win32",
+      pollIntervalMs: 10,
+      engineWaitMs: 100,
+      existsFn: (p) => p.toLowerCase().endsWith("wsl.exe"),
+      execRunner: async (_cmd, args) => {
+        if (args[0] === "-l" && args[1] === "-q") return { exitCode: 0, stdout: "", stderr: "" };
+        if (args.some((a) => a.includes("--install"))) return { exitCode: 0, stdout: "reboot required", stderr: "" };
+        return { exitCode: 1, stdout: "", stderr: "0x80370114" };
+      },
+    });
+    const rebootOutcome = await rebootProv.setup();
+    expect(rebootOutcome.ok).toBe(false);
+    expect(rebootOutcome.setup.stage).toBe("reboot-required");
+  });
+
+  it("coalesces duplicate local approvals, unlocks ask-mode session on approval, and promotes explicit chat approval replies", async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), "qj-ask-grant-"));
+    cleanups.push(() => rmSync(dataDir, { recursive: true, force: true }));
+
+    const host: Host = createHost({
+      version: "0.4.0-test",
+      dataDir,
+      plugins: [
+        [SpyRpc],
+        [Credentials, { file: join(dataDir, "credentials.json") }],
+        [Sessions],
+        [SystemPrompt],
+        [Ui],
+        [Tools],
+      ],
+    });
+    await host.start();
+    cleanups.push(() => host.stop());
+
+    const store = new botPlugin.BotStateStore(
+      host.ctx.sessions,
+      { dataDir, displayName: "千机测试" },
+      host.ctx.get("credentials") as Credentials,
+    );
+    cleanups.push(() => store.computer.dispose());
+
+    const st0 = await store.ensureLoaded();
+    const env = { sessionId: st0.mainSessionId, cwd: store.botWorkspaceDir, signal: new AbortController().signal };
+
+    // Multiple local commands in the same session under `ask` coalesce into ONE pending approval card (zero flood!)
+    const firstAsk = await store.computer.executeLocalMachineTool("exec", { command: "echo STEP_1" }, env);
+    const secondAsk = await store.computer.executeLocalMachineTool("exec", { command: "echo STEP_2" }, env);
+    expect(firstAsk.isError).toBe(true);
+    expect(secondAsk.isError).toBe(true);
+    const stPending = await store.ensureLoaded();
+    expect(stPending.pendingApprovals.length).toBe(1);
+    const pendingId = stPending.pendingApprovals[0]?.id ?? "";
+    expect(pendingId).not.toBe("");
+
+    // Approving once executes the command with real output AND grants the session so follow-up commands work under `ask`!
+    const resolved = await store.resolveApproval(pendingId, "approved");
+    expect(resolved.decision).toBe("approved");
+    expect(resolved.summary).toContain("STEP_2");
+    expect(store.computer.localExec.hasSessionGrant(st0.mainSessionId)).toBe(true);
+
+    const followUp = await store.computer.executeLocalMachineTool("exec", { command: "echo UNLOCKED_NOW" }, env);
+    expect(followUp.isError).not.toBe(true);
+    expect(followUp.content.map((c) => (c.type === "text" ? c.text : "")).join("")).toContain("UNLOCKED_NOW");
+
+    // Revoking grant returns session to ask-gating, and explicit chat reply ("批准安装") promotes pending approval cleanly
+    store.computer.localExec.revokeSessionGrant(st0.mainSessionId);
+    expect(isExplicitUserApprovalReply("批准安装")).toBe(true);
+    expect(isExplicitUserApprovalReply("帮我看看今天天气")).toBe(false);
+    const gatedAgain = await store.computer.executeLocalMachineTool("exec", { command: "echo CHAT_OK" }, env);
+    expect(gatedAgain.isError).toBe(true);
+    const promoted = await store.approvePendingForSession(st0.mainSessionId);
+    expect(promoted.length).toBe(1);
+    expect(promoted[0]?.timeLabel).toBe("已批准");
+    expect(store.computer.localExec.hasSessionGrant(st0.mainSessionId)).toBe(true);
+
+    // Clearing history wipes recentApprovals
+    const cleared = await store.clearApprovalHistory();
+    expect(cleared).toBeGreaterThanOrEqual(2);
+    expect((await store.ensureLoaded()).recentApprovals.length).toBe(0);
   });
 });

@@ -30,7 +30,7 @@ import {
 import { useFrontendService } from "@qianji/client";
 import { Markdown } from "@qianji/client-primitives";
 import type { BotActivityEntry, BotActivityTraceStep } from "@qianji/protocol";
-import { patchBotUi, useBotController, useBotSnapshot, useBotUiState } from "./botStore";
+import { openBotFilePreview, patchBotUi, useBotController, useBotSnapshot, useBotUiState } from "./botStore";
 
 interface ActivityTraceRpcResponse {
   readonly entry: BotActivityEntry | null;
@@ -310,7 +310,10 @@ export function BotActivityDetailModal({ ctx }: { readonly ctx?: Context }): Rea
                     <span className="qj-trace-inspector-time">{mergedEntry.timeLabel}</span>
                   </div>
                   <div className="qj-trace-markdown-box">
-                    <Markdown content={summaryMarkdown} />
+                    <Markdown
+                      content={summaryMarkdown}
+                      onOpenFile={(path) => openBotFilePreview({ path }, { returnToCurrent: true })}
+                    />
                   </div>
                 </>
               ) : activeStep.kind === "start" ? (
@@ -338,7 +341,10 @@ export function BotActivityDetailModal({ ctx }: { readonly ctx?: Context }): Rea
 
                   {activeStep.reportMarkdown && (
                     <div className="qj-trace-markdown-box">
-                      <Markdown content={activeStep.reportMarkdown} />
+                      <Markdown
+                        content={activeStep.reportMarkdown}
+                        onOpenFile={(path) => openBotFilePreview({ path }, { returnToCurrent: true })}
+                      />
                     </div>
                   )}
 
