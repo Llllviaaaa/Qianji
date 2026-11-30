@@ -7,6 +7,7 @@
  * permission controls.
  */
 
+import type { McpServerConfig } from "./app-settings.ts";
 import type { PluginConnectorManifest } from "./plugin-methods.ts";
 
 export type BotConnectorPermission = "read-only" | "ask-write";
@@ -171,4 +172,6 @@ export interface BotConnectorsConfig {
   slack?: BotSlackConnectorConfig;
   customWebhook?: BotCustomWebhookConnectorConfig;
   appPolicies?: Record<string, BotConnectedAppPolicy>;
+  /** Bot-owned MCP server configurations (isolated from Agent `AppSettings.mcpServers`). */
+  mcpServers?: McpServerConfig[];
 }

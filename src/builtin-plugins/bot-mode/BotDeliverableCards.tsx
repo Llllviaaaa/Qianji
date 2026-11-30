@@ -19,7 +19,7 @@ import {
   Globe,
   Image as ImageIcon,
 } from "lucide-react";
-import { useFrontendService } from "@qianji/client";
+import { useBotRpcService } from "@qianji/client";
 import type { BotDeliverableFileCard, BotFileCardKind, BotFileReadResult } from "@qianji/protocol";
 import { botFileKindLabel } from "./botDeliverableFiles";
 import type { BotActiveFilePreviewTarget } from "./botUiAtoms";
@@ -63,7 +63,7 @@ function BotImageDeliverableCard({
   readonly ctx?: Context;
   readonly onOpenFile: (target: BotActiveFilePreviewTarget) => void;
 }): ReactElement {
-  const rpcService = useFrontendService("rpcService", ctx);
+  const rpcService = useBotRpcService(ctx);
   const [loaded, setLoaded] = useState<BotFileReadResult | null>(null);
 
   useEffect(() => {

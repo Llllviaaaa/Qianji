@@ -20,7 +20,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
-import { agent, useFrontendService } from "@qianji/client";
+import { agent, useBotRpcService, useFrontendService } from "@qianji/client";
 import type {
   BotFileCardKind,
   BotFileExportLocalResult,
@@ -71,7 +71,7 @@ function BotFilePreviewInner({
   readonly target: BotActiveFilePreviewTarget;
   readonly onClose: () => void;
 }): ReactElement {
-  const rpcService = useFrontendService("rpcService", ctx);
+  const rpcService = useBotRpcService(ctx);
   const navigationService = useFrontendService("navigationService", ctx);
   const isInlineOnly = target.path.startsWith("pasted:");
   const fallbackMeta = useMemo(

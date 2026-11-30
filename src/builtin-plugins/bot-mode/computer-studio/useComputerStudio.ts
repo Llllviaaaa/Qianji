@@ -3,7 +3,7 @@
  */
 import { useCallback, useEffect } from "react";
 import type { Context } from "@deepseek-ai/cordis";
-import { useFrontendService, useNavigationState } from "@qianji/client";
+import { useBotRpcService, useFrontendService, useNavigationState } from "@qianji/client";
 import type {
   BotBoxActionKind,
   BotBoxHandoffActionParams,
@@ -50,7 +50,7 @@ function mirrorComputerSnapshotToBotStore(snapshot: BotComputerSnapshot): void {
 }
 
 export function useComputerStudioRuntimeSync(ctx?: Context): void {
-  const rpcService = useFrontendService("rpcService", ctx);
+  const rpcService = useBotRpcService(ctx);
   const navState = useNavigationState(ctx);
   const botUi = useBotUiState();
   const studioUi = useComputerStudioUi();
@@ -78,7 +78,7 @@ export function useComputerStudioRuntimeSync(ctx?: Context): void {
 }
 
 export function useComputerStudio(ctx?: Context) {
-  const rpcService = useFrontendService("rpcService", ctx);
+  const rpcService = useBotRpcService(ctx);
   const navigationService = useFrontendService("navigationService", ctx);
   const snapshot = useComputerStudioSnapshot();
   const ui = useComputerStudioUi();

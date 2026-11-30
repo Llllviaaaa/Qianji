@@ -96,6 +96,7 @@ export type {
 
 export { RpcService } from "./rpcService";
 export type {
+  BotRpcClient,
   HostStatus,
   RpcCallOptions,
   RpcNotificationOptions,
@@ -151,6 +152,8 @@ export interface RegisterFrontendServicesOptions {
   shortcutTarget?: EventTarget | null;
   /** Custom JSON-RPC transport for `RpcService` (defaults to `harnessRuntimes`). */
   rpcTransport?: RpcTransport;
+  /** Custom JSON-RPC transport for `RpcService.bot` (defaults to `botHarnessRuntimes`). */
+  botRpcTransport?: RpcTransport;
   /** Custom host restart handler for `RpcService`. */
   onRestartHost?: () => Promise<void>;
   /** Custom session switch callback for `NavigationService`. */
@@ -183,6 +186,7 @@ export function registerFrontendServices(
     root.plugin(MenuService, { registry: options.contributionRegistry }),
     root.plugin(RpcService, {
       transport: options.rpcTransport,
+      botTransport: options.botRpcTransport,
       onRestartHost: options.onRestartHost,
     }),
     root.plugin(LocaleService, {

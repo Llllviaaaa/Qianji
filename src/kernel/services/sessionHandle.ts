@@ -3,12 +3,9 @@
  * sessions retained via `SessionService.retain()`.
  */
 import { agent } from "../../lib/agent";
+import { BOT_HARNESS_SESSION_PREFIX, botHarnessRuntimes, isBotHarnessSessionFile } from "../../lib/botHarnessRuntime";
 import { describeError } from "../../lib/errors";
-import {
-  HARNESS_SESSION_PREFIX,
-  harnessRuntimes,
-  isHarnessSessionFile,
-} from "../../lib/harnessRuntime";
+import { HARNESS_SESSION_PREFIX, harnessRuntimes, isHarnessSessionFile } from "../../lib/harnessRuntime";
 import {
   appendNotice,
   completeAssistant,
@@ -47,19 +44,22 @@ export {
   type SessionPoolEntry,
 };
 
-function toSessionFile(sessionId: string): string {
-  return isHarnessSessionFile(sessionId) ? sessionId : `${HARNESS_SESSION_PREFIX}${sessionId}`;
+function toSessionFile(sessionId: string, isBot: boolean): string {
+  if (isBotHarnessSessionFile(sessionId) || isHarnessSessionFile(sessionId)) return sessionId;
+  return `${isBot ? BOT_HARNESS_SESSION_PREFIX : HARNESS_SESSION_PREFIX}${sessionId}`;
 }
 
-function pickFallbackModel(explicit: ModelInfo | null, available: readonly ModelInfo[]): ModelInfo | null {
+function pickFallbackModel(explicit: ModelInfo | null, available: readonly ModelInfo[], isBot: boolean): ModelInfo | null {
   if (explicit !== null) return explicit;
-  const app = useAppStore.getState();
-  if (app.model !== null) return app.model;
-  const prefProvider = app.settings?.provider?.trim() ?? "";
-  const prefModel = app.settings?.model?.trim() ?? "";
-  if (prefProvider !== "" && prefModel !== "") {
-    const matched = available.find((m) => m.provider === prefProvider && m.id === prefModel);
-    if (matched !== undefined) return matched;
+  if (!isBot) {
+    const app = useAppStore.getState();
+    if (app.model !== null) return app.model;
+    const prefProvider = app.settings?.provider?.trim() ?? "";
+    const prefModel = app.settings?.model?.trim() ?? "";
+    if (prefProvider !== "" && prefModel !== "") {
+      const matched = available.find((m) => m.provider === prefProvider && m.id === prefModel);
+      if (matched !== undefined) return matched;
+    }
   }
   return available[0] ?? null;
 }
@@ -70,9 +70,11 @@ export function createIsolatedPoolEntry(
   options: RetainSessionOptions = {},
 ): SessionPoolEntry {
   const emitter = new ServiceEmitter(`session-handle:${key}`);
-  const appState = useAppStore.getState();
-  const initialModel = options.model ?? appState.model;
-  const initialCwd = options.cwd ?? appState.cwd;
+  const isBot = options.harness === "bot" || isBotHarnessSessionFile(sessionId);
+  const runtimes = isBot ? botHarnessRuntimes : harnessRuntimes;
+  const appState = isBot ? null : useAppStore.getState();
+  const initialModel = options.model ?? appState?.model ?? null;
+  const initialCwd = options.cwd ?? appState?.cwd ?? "";
   const sideFork = options.isolated === true || Boolean(options.parentSessionFile);
   let disposed = false;
   let autoStartWanted = options.autoStart === true;
@@ -82,7 +84,7 @@ export function createIsolatedPoolEntry(
 
   let snapshot: SessionHandleSnapshot = {
     sessionId,
-    sessionFile: options.parentSessionFile ? null : toSessionFile(sessionId),
+    sessionFile: options.parentSessionFile ? null : toSessionFile(sessionId, isBot),
     sessionName: null,
     cwd: initialCwd,
     runtimeId: null,
@@ -95,12 +97,12 @@ export function createIsolatedPoolEntry(
     retryStatus: null,
     stats: null,
     model: initialModel,
-    thinkingLevel: options.thinkingLevel ?? appState.thinkingLevel ?? "medium",
-    availableModels: appState.availableModels,
-    availableThinkingLevels: harnessRuntimes.thinkingLevels(initialModel),
-    commands: appState.commands,
-    permissionMode: options.permissionMode ?? (sideFork ? "read-only" : appState.settings?.permissionMode ?? "ask"),
-    agentMode: options.agentMode ?? (sideFork ? "ask" : appState.settings?.agentMode ?? "agent"),
+    thinkingLevel: options.thinkingLevel ?? appState?.thinkingLevel ?? "medium",
+    availableModels: appState?.availableModels ?? [],
+    availableThinkingLevels: runtimes.thinkingLevels(initialModel),
+    commands: appState?.commands ?? [],
+    permissionMode: options.permissionMode ?? (isBot ? "full-access" : sideFork ? "read-only" : appState?.settings?.permissionMode ?? "ask"),
+    agentMode: options.agentMode ?? (isBot ? "agent" : sideFork ? "ask" : appState?.settings?.agentMode ?? "agent"),
   };
 
   const patch = (next: Partial<SessionHandleSnapshot>): void => {
@@ -128,7 +130,7 @@ export function createIsolatedPoolEntry(
         });
         const rid = snapshot.runtimeId;
         if (rid) {
-          void harnessRuntimes.stats(rid).then((stats) => patch({ stats })).catch(() => undefined);
+          void runtimes.stats(rid).then((stats) => patch({ stats })).catch(() => undefined);
         }
         return;
       }
@@ -177,7 +179,7 @@ export function createIsolatedPoolEntry(
         };
         patch({
           model: nextModel,
-          availableThinkingLevels: harnessRuntimes.thinkingLevels(nextModel),
+          availableThinkingLevels: runtimes.thinkingLevels(nextModel),
         });
         return;
       }
@@ -204,7 +206,7 @@ export function createIsolatedPoolEntry(
     }
   };
 
-  const offRuntime = harnessRuntimes.subscribe((runtimeId, event) => {
+  const offRuntime = runtimes.subscribe((runtimeId, event) => {
     if (snapshot.runtimeId !== null && runtimeId === snapshot.runtimeId) {
       applyEvent(event);
     }
@@ -220,17 +222,17 @@ export function createIsolatedPoolEntry(
     const seedFile = options.parentSessionFile ?? snapshot.sessionFile ?? undefined;
     startPromise = (async () => {
       try {
-        const started = await harnessRuntimes.start(snapshot.cwd, seedFile, sideFork);
+        const started = await runtimes.start(snapshot.cwd, seedFile, sideFork);
         if (disposed) {
-          void harnessRuntimes.stop(started.runtimeId).catch(() => undefined);
+          void runtimes.stop(started.runtimeId).catch(() => undefined);
           return null;
         }
-        const stateInfo = await harnessRuntimes.state(started.runtimeId).catch(() => null);
+        const stateInfo = await runtimes.state(started.runtimeId).catch(() => null);
         const [models, cmds, initialHistory] = await Promise.all([
-          harnessRuntimes.models().catch(() => snapshot.availableModels as ModelInfo[]),
-          harnessRuntimes.commands(snapshot.cwd).catch(() => snapshot.commands as SlashCommand[]),
+          runtimes.models().catch(() => snapshot.availableModels as ModelInfo[]),
+          runtimes.commands(snapshot.cwd).catch(() => snapshot.commands as SlashCommand[]),
           snapshot.messages.length === 0
-            ? harnessRuntimes.messages(started.runtimeId).catch(() => snapshot.messages)
+            ? runtimes.messages(started.runtimeId).catch(() => snapshot.messages)
             : Promise.resolve(snapshot.messages),
         ]);
         let resolvedModel = stateInfo?.model ?? null;
@@ -242,21 +244,21 @@ export function createIsolatedPoolEntry(
             resolvedModel.provider !== desired.provider ||
             resolvedModel.id !== desired.id
           ) {
-            resolvedModel = await harnessRuntimes
+            resolvedModel = await runtimes
               .setModel(started.runtimeId, desired.provider, desired.id)
               .catch(() => resolvedModel ?? desired);
           }
         } else if (resolvedModel === null) {
-          const fallback = pickFallbackModel(snapshot.model, models);
+          const fallback = pickFallbackModel(snapshot.model, models, isBot);
           if (fallback !== null) {
-            resolvedModel = await harnessRuntimes
+            resolvedModel = await runtimes
               .setModel(started.runtimeId, fallback.provider, fallback.id)
               .catch(() => fallback);
           }
         }
         patch({
           runtimeId: started.runtimeId,
-          sessionFile: stateInfo?.sessionFile ?? harnessRuntimes.sessionFileOf(started.runtimeId) ?? snapshot.sessionFile,
+          sessionFile: stateInfo?.sessionFile ?? runtimes.sessionFileOf(started.runtimeId) ?? snapshot.sessionFile,
           sessionId: stateInfo?.sessionId ?? snapshot.sessionId,
           sessionName: stateInfo?.sessionName ?? snapshot.sessionName,
           messages: snapshot.messages.length === 0 ? initialHistory : snapshot.messages,
@@ -265,12 +267,12 @@ export function createIsolatedPoolEntry(
           model: resolvedModel,
           thinkingLevel: stateInfo?.thinkingLevel ?? snapshot.thinkingLevel,
           availableModels: models,
-          availableThinkingLevels: harnessRuntimes.thinkingLevels(resolvedModel),
+          availableThinkingLevels: runtimes.thinkingLevels(resolvedModel),
           commands: cmds,
           phase: "ready",
           error: null,
         });
-        await harnessRuntimes
+        await runtimes
           .setPermission(started.runtimeId, { permission: snapshot.permissionMode, agentMode: snapshot.agentMode })
           .catch(() => undefined);
         return started.runtimeId;
@@ -284,7 +286,7 @@ export function createIsolatedPoolEntry(
     return startPromise;
   };
 
-  const offHostStatus = harnessRuntimes.onHostStatus((status) => {
+  const offHostStatus = runtimes.onHostStatus((status) => {
     if (status === "connected" && autoStartWanted && snapshot.runtimeId === null && snapshot.cwd) {
       void ensureRuntime();
     }
@@ -310,7 +312,7 @@ export function createIsolatedPoolEntry(
         if (nextPerm !== snapshot.permissionMode || nextAgent !== snapshot.agentMode) {
           patch({ permissionMode: nextPerm, agentMode: nextAgent });
           if (snapshot.runtimeId !== null) {
-            void harnessRuntimes.setPermission(snapshot.runtimeId, { permission: nextPerm, agentMode: nextAgent }).catch(() => undefined);
+            void runtimes.setPermission(snapshot.runtimeId, { permission: nextPerm, agentMode: nextAgent }).catch(() => undefined);
           }
         }
       }
@@ -318,7 +320,7 @@ export function createIsolatedPoolEntry(
         pendingExplicitModel = nextOptions.model;
         patch({
           model: nextOptions.model,
-          availableThinkingLevels: harnessRuntimes.thinkingLevels(nextOptions.model),
+          availableThinkingLevels: runtimes.thinkingLevels(nextOptions.model),
         });
       }
       if (nextOptions.autoStart === true) {
@@ -339,10 +341,10 @@ export function createIsolatedPoolEntry(
         const latestModels =
           snapshot.availableModels.length > 0
             ? snapshot.availableModels
-            : await harnessRuntimes.models().catch(() => [] as ModelInfo[]);
-        const fallback = pickFallbackModel(null, latestModels);
+            : await runtimes.models().catch(() => [] as ModelInfo[]);
+        const fallback = pickFallbackModel(null, latestModels, isBot);
         if (fallback !== null) {
-          const confirmed = await harnessRuntimes
+          const confirmed = await runtimes
             .setModel(runtimeId, fallback.provider, fallback.id)
             .catch(() => fallback);
           patch({ model: confirmed, availableModels: latestModels });
@@ -359,12 +361,13 @@ export function createIsolatedPoolEntry(
         onTurnStart: (ts) => {
           activeTurnStartedAt = ts;
         },
+        runtimes,
       });
     },
 
     async abort() {
       const runtimeId = snapshot.runtimeId;
-      if (runtimeId) await harnessRuntimes.abort(runtimeId);
+      if (runtimeId) await runtimes.abort(runtimeId);
       activeTurnStartedAt = null;
       patch({
         isStreaming: false,
@@ -377,9 +380,9 @@ export function createIsolatedPoolEntry(
     async editAndResend(entryId, text, attachments = []) {
       const runtimeId = snapshot.runtimeId;
       if (!runtimeId || snapshot.isStreaming) return false;
-      const ok = await harnessRuntimes.rewind(runtimeId, entryId);
+      const ok = await runtimes.rewind(runtimeId, entryId);
       if (!ok) return false;
-      const refreshed = await harnessRuntimes.messages(runtimeId).catch(() => [...snapshot.messages]);
+      const refreshed = await runtimes.messages(runtimeId).catch(() => [...snapshot.messages]);
       patch({ messages: refreshed });
       return this.sendMessage(text, attachments);
     },
@@ -387,9 +390,9 @@ export function createIsolatedPoolEntry(
     async rewind(entryId, mode = "both") {
       const runtimeId = snapshot.runtimeId;
       if (!runtimeId || snapshot.isStreaming) return null;
-      const result = await harnessRuntimes.executeRewind(runtimeId, entryId, mode);
+      const result = await runtimes.executeRewind(runtimeId, entryId, mode);
       if (result.ok) {
-        const refreshed = await harnessRuntimes.messages(runtimeId).catch(() => [...snapshot.messages]);
+        const refreshed = await runtimes.messages(runtimeId).catch(() => [...snapshot.messages]);
         patch({ messages: refreshed });
       }
       return result;
@@ -398,12 +401,12 @@ export function createIsolatedPoolEntry(
     async fork(entryId) {
       const runtimeId = snapshot.runtimeId;
       if (!runtimeId) throw new Error("会话尚未启动");
-      const targetEntryId = entryId ?? (await harnessRuntimes.forkPoints(runtimeId)).at(-1)?.entryId;
+      const targetEntryId = entryId ?? (await runtimes.forkPoints(runtimeId)).at(-1)?.entryId;
       if (!targetEntryId) throw new Error("当前会话没有可分叉的检查点");
-      await harnessRuntimes.fork(runtimeId, targetEntryId);
-      const refreshed = await harnessRuntimes.messages(runtimeId).catch(() => [...snapshot.messages]);
+      await runtimes.fork(runtimeId, targetEntryId);
+      const refreshed = await runtimes.messages(runtimeId).catch(() => [...snapshot.messages]);
       patch({
-        sessionFile: harnessRuntimes.sessionFileOf(runtimeId) ?? snapshot.sessionFile,
+        sessionFile: runtimes.sessionFileOf(runtimeId) ?? snapshot.sessionFile,
         messages: refreshed,
       });
     },
@@ -411,41 +414,41 @@ export function createIsolatedPoolEntry(
     async clone() {
       const runtimeId = snapshot.runtimeId;
       if (!runtimeId) throw new Error("会话尚未启动");
-      await harnessRuntimes.clone(runtimeId);
-      const refreshed = await harnessRuntimes.messages(runtimeId).catch(() => [...snapshot.messages]);
+      await runtimes.clone(runtimeId);
+      const refreshed = await runtimes.messages(runtimeId).catch(() => [...snapshot.messages]);
       patch({
-        sessionFile: harnessRuntimes.sessionFileOf(runtimeId) ?? snapshot.sessionFile,
+        sessionFile: runtimes.sessionFileOf(runtimeId) ?? snapshot.sessionFile,
         messages: refreshed,
       });
     },
 
     async setModel(model) {
       pendingExplicitModel = model;
-      patch({ model, availableThinkingLevels: harnessRuntimes.thinkingLevels(model) });
+      patch({ model, availableThinkingLevels: runtimes.thinkingLevels(model) });
       const runtimeId = snapshot.runtimeId ?? (startPromise !== null ? await startPromise : null);
       if (runtimeId) {
         pendingExplicitModel = null;
-        const confirmed = await harnessRuntimes.setModel(runtimeId, model.provider, model.id);
-        patch({ model: confirmed, availableThinkingLevels: harnessRuntimes.thinkingLevels(confirmed) });
+        const confirmed = await runtimes.setModel(runtimeId, model.provider, model.id);
+        patch({ model: confirmed, availableThinkingLevels: runtimes.thinkingLevels(confirmed) });
       }
     },
 
     async setThinkingLevel(level) {
       patch({ thinkingLevel: level });
       const runtimeId = snapshot.runtimeId;
-      if (runtimeId) await harnessRuntimes.setThinkingLevel(runtimeId, level);
+      if (runtimeId) await runtimes.setThinkingLevel(runtimeId, level);
     },
 
     async setPermissionMode(mode) {
       patch({ permissionMode: mode });
       const runtimeId = snapshot.runtimeId;
-      if (runtimeId) await harnessRuntimes.setPermission(runtimeId, { permission: mode });
+      if (runtimeId) await runtimes.setPermission(runtimeId, { permission: mode });
     },
 
     async setAgentMode(mode) {
       patch({ agentMode: mode });
       const runtimeId = snapshot.runtimeId;
-      if (runtimeId) await harnessRuntimes.setPermission(runtimeId, { agentMode: mode });
+      if (runtimeId) await runtimes.setPermission(runtimeId, { agentMode: mode });
     },
 
     async compact() {
@@ -453,8 +456,8 @@ export function createIsolatedPoolEntry(
       if (!runtimeId) return;
       patch({ isCompacting: true });
       try {
-        await harnessRuntimes.compact(runtimeId);
-        const stats = await harnessRuntimes.stats(runtimeId).catch(() => snapshot.stats);
+        await runtimes.compact(runtimeId);
+        const stats = await runtimes.stats(runtimeId).catch(() => snapshot.stats);
         patch({ stats });
       } finally {
         patch({ isCompacting: false });
@@ -474,7 +477,7 @@ export function createIsolatedPoolEntry(
       emitter.clear();
       const runtimeId = snapshot.runtimeId;
       if (runtimeId !== null) {
-        void harnessRuntimes.stop(runtimeId).catch(() => undefined);
+        void runtimes.stop(runtimeId).catch(() => undefined);
       }
     },
   };

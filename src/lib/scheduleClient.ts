@@ -65,7 +65,7 @@ export function runFromHost(run: ScheduledRunInfo, task: ScheduledTask | undefin
 async function hostList(): Promise<ScheduledTask[]> {
   try {
     const { tasks } = await harnessRuntimes.call<ScheduleListResult>("schedule.list");
-    const mapped = tasks.map(taskFromHost);
+    const mapped = tasks.filter((task) => task.scope !== "bot").map(taskFromHost);
     hostTasks.clear();
     for (const task of mapped) hostTasks.set(task.id, task);
     return mapped;

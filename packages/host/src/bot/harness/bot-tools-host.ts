@@ -62,7 +62,7 @@ export function createBotHarnessHost(
   const listBotTasks = (): ScheduledTask[] => {
     const svc = getSchedule();
     if (!svc) return [];
-    return svc.list().filter((t) => t.scope === "bot" || store.matchesBotWorkspace(t.cwd));
+    return store.isPrimaryAgentHost ? svc.list() : svc.list().filter((t) => t.scope === "bot");
   };
 
   return {

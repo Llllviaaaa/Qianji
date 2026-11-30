@@ -8,8 +8,8 @@
  */
 import { useEffect, type ReactElement } from "react";
 import { Activity, Inbox, Target, Terminal } from "lucide-react";
-import { useRpcState, useSessionHandle, useWorkspaceState } from "@qianji/client";
-import { patchBotUi, useBotController, useBotSnapshot, useBotUiState } from "./botStore";
+import { useBotRpcState, useSessionHandle } from "@qianji/client";
+import { patchBotUi, toBotSessionFile, useBotController, useBotSnapshot, useBotUiState } from "./botStore";
 import {
   CO_PILOT_TASK_PROMPTS,
   setHoveredHeroTaskPreview,
@@ -30,23 +30,17 @@ export function BotHeroTaskDeck(): ReactElement {
   const ui = useBotUiState();
   const snapshot = useBotSnapshot();
   const ctrl = useBotController();
-  const workspaceSnap = useWorkspaceState();
-  const rpcSnap = useRpcState();
+  const rpcSnap = useBotRpcState();
 
   const targetSessionId = ui.activeSessionId ?? snapshot.mainSessionId;
-  const targetSessionFile =
-    targetSessionId === ""
-      ? null
-      : targetSessionId.startsWith("harness:")
-        ? targetSessionId
-        : `harness:${targetSessionId}`;
-  const effectiveCwd = snapshot.botCwd || workspaceSnap?.cwd || "";
+  const targetSessionFile = targetSessionId === "" ? null : toBotSessionFile(targetSessionId);
+  const effectiveCwd = snapshot.botCwd;
   const canAttach = targetSessionFile !== null && effectiveCwd !== "";
 
   const retained = useSessionHandle(
     canAttach ? targetSessionFile : null,
     canAttach
-      ? { isolated: false, autoStart: false, cwd: effectiveCwd, permissionMode: "full-access", agentMode: "agent" }
+      ? { harness: "bot", isolated: false, autoStart: false, cwd: effectiveCwd, permissionMode: "full-access", agentMode: "agent" }
       : undefined,
   );
 

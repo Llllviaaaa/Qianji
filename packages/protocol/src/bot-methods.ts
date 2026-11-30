@@ -323,6 +323,7 @@ export interface BotSnapshotResult {
   inboxItems: BotInboxItem[];
   connectors: BotConnectorItem[];
   modelConfig: BotModelConfig;
+  defaultModel?: BotModelRef;
   pacing: BotPacingConfig;
   connectorConfigs: BotConnectorsConfig;
   awareness: BotLiveAwarenessSummary;

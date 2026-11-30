@@ -3,18 +3,24 @@
  * `builtinPluginDefinitions` (agent-plugins.ts) wires them in.
  */
 import type { Context } from "@deepseek-ai/cordis";
+import type { SecretStore } from "@qianji/llm";
 import "@qianji/permissions";
 import "@qianji/session";
 import * as toolBash from "@qianji/tool-bash";
 import "@qianji/tools";
 import { fileSecretStore, type SecretCodec } from "./secrets.ts";
 
-/** Registers secrets.dat as the store for `{ secret }` refs and plugin secrets. */
+export type SecretStorePluginConfig =
+  | { file: string; codec: SecretCodec }
+  | { store: SecretStore };
+
+/** Registers secrets.dat (or a pre-built SecretStore) for `{ secret }` refs and plugin secrets. */
 export const secretStore = {
   name: "qianji-secret-store",
   inject: ["credentials"],
-  apply(ctx: Context, config: { file: string; codec: SecretCodec }) {
-    ctx.effect(() => ctx.credentials.registerStore(fileSecretStore(config.file, config.codec)), "secret store: secrets.dat");
+  apply(ctx: Context, config: SecretStorePluginConfig) {
+    const store = "store" in config ? config.store : fileSecretStore(config.file, config.codec);
+    ctx.effect(() => ctx.credentials.registerStore(store), "secret store: secrets.dat");
   },
 };
 

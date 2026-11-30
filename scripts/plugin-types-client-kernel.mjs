@@ -685,6 +685,7 @@ export interface SessionHandleSnapshot {
 }
 
 export interface RetainSessionOptions {
+  harness?: "agent" | "bot";
   cwd?: string;
   parentSessionFile?: string;
   isolated?: boolean;
@@ -735,7 +736,10 @@ export declare function useNavigationState(explicitCtx?: Context): Record<string
 export declare function useThemeState(explicitCtx?: Context): Record<string, unknown> | undefined;
 export declare function useShortcutsState(explicitCtx?: Context): Record<string, unknown> | undefined;
 export declare function useMenusState(explicitCtx?: Context): Record<string, unknown> | undefined;
+export type BotRpcClient = FrontendSubscribableService;
 export declare function useRpcState(explicitCtx?: Context): Record<string, unknown> | undefined;
+export declare function useBotRpcService(explicitCtx?: Context): BotRpcClient | undefined;
+export declare function useBotRpcState(explicitCtx?: Context): Record<string, unknown> | undefined;
 export declare function useLocaleState(explicitCtx?: Context): Record<string, unknown> | undefined;
 export declare function useResourcesState(explicitCtx?: Context): Record<string, unknown> | undefined;
 export declare function useSafeMode(): SafeModeSnapshot;

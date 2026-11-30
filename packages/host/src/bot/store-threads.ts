@@ -383,12 +383,12 @@ export async function bridgeScheduledRunToBotState(params: {
   run: ScheduledRun;
   taskCwd?: string;
   taskScope?: string;
+  allowAllScopes?: boolean;
 }): Promise<boolean> {
-  const { sessions, st, botSessionIds, botWorkspaceDir, run, taskCwd, taskScope } = params;
+  const { sessions, st, botSessionIds, botWorkspaceDir, run, taskCwd, taskScope, allowAllScopes } = params;
   const effectiveScope = run.scope ?? taskScope;
   const effectiveCwd = run.cwd ?? taskCwd ?? "";
-  const isSameWorkspace = effectiveCwd !== "" && normalizeBotPath(effectiveCwd) === normalizeBotPath(botWorkspaceDir);
-  if (effectiveScope !== "bot" && !isSameWorkspace) return false;
+  if (!allowAllScopes && effectiveScope !== "bot") return false;
 
   if (run.sessionId) botSessionIds.add(run.sessionId);
   const session = run.sessionId ? await sessions.get(run.sessionId).catch(() => undefined) : undefined;
@@ -410,7 +410,7 @@ export async function bridgeScheduledRunToBotState(params: {
     if (existing !== undefined) {
       const updated: BotSideThreadInfo = {
         ...existing,
-        ...(run.sessionId ? { sessionId: run.sessionId, sessionFile: `harness:${run.sessionId}` } : {}),
+        ...(run.sessionId ? { sessionId: run.sessionId, sessionFile: `bot-harness:${run.sessionId}` } : {}),
         title: existing.userRenamed === true ? existing.title : title,
         updatedAt: ts,
         snippet,
@@ -426,7 +426,7 @@ export async function bridgeScheduledRunToBotState(params: {
     st.sideThreads.unshift({
       id: `side-sched-${run.taskId.slice(0, 12)}`,
       sessionId: run.sessionId,
-      sessionFile: `harness:${run.sessionId}`,
+      sessionFile: `bot-harness:${run.sessionId}`,
       title,
       createdAt: run.startedAt,
       updatedAt: ts,
@@ -459,7 +459,7 @@ export async function bridgeScheduledRunToBotState(params: {
       kindLabel: "定时任务",
       summary: snippet,
       targetCwd: effectiveCwd || botWorkspaceDir,
-      ...(run.sessionId ? { targetSessionFile: `harness:${run.sessionId}` } : {}),
+      ...(run.sessionId ? { targetSessionFile: `bot-harness:${run.sessionId}` } : {}),
     },
   });
   return true;

@@ -16,6 +16,7 @@ import {
 } from "./BotSideDrawerMenus";
 import {
   patchBotUi,
+  toBotSessionFile,
   useBotController,
   useBotSnapshot,
   useBotUiState,
@@ -120,7 +121,7 @@ export function BotSideChatDrawer(props: {
           kindLabel: "旁聊任务接力",
           summary: th.snippet || th.title,
           targetCwd: snapshot.botCwd,
-          targetSessionFile: th.sessionFile || `harness:${th.sessionId}`,
+          targetSessionFile: th.sessionFile || toBotSessionFile(th.sessionId),
         })
       }
       onDelete={() => void ctrl.deleteSideChat(th.id)}

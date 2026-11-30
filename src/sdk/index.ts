@@ -21,6 +21,8 @@ import { useAppStore as internalUseAppStore } from "../store";
 import { useWorkbenchStore as internalUseWorkbenchStore } from "../stores/workbenchStore";
 import type { AttachmentPayload, SessionStats, UiMessage, UiToolCall } from "../types";
 import {
+  useBotRpcService,
+  useBotRpcState,
   useClientContext,
   useComposerState,
   useFrontendService,
@@ -426,6 +428,8 @@ export const qianjiClientSdk = {
   useShortcutsState,
   useMenusState,
   useRpcState,
+  useBotRpcService,
+  useBotRpcState,
   useLocaleState,
   useResourcesState,
   useSafeMode,

@@ -4,7 +4,7 @@
  */
 import { useCallback, useEffect } from "react";
 import type { Context } from "@deepseek-ai/cordis";
-import { useFrontendService } from "@qianji/client";
+import { useBotRpcService, useFrontendService } from "@qianji/client";
 import { createReactiveStore, useStoreValue } from "@qianji/client-store";
 import type {
   BotSnapshotResult,
@@ -160,14 +160,20 @@ export function syncBotScheduledTasks(
     return;
   }
   patchBotUi({
-    scheduledTasks: [heartbeat, ...wireTasks.filter((t) => t.id !== "heartbeat").map(mapWireTaskToSummary)],
+    scheduledTasks: [
+      heartbeat,
+      ...wireTasks
+        .filter((t) => t.id !== "heartbeat" && (t as { scope?: string }).scope !== "agent")
+        .map(mapWireTaskToSummary),
+    ],
   });
 }
 
 export function applyScheduleTaskNotification(raw: unknown): void {
   if (typeof raw !== "object" || raw === null) return;
-  const payload = raw as { id?: string; deleted?: boolean; task?: ExtendedTaskWire };
+  const payload = raw as { id?: string; deleted?: boolean; task?: ExtendedTaskWire & { scope?: string } };
   if (typeof payload.id !== "string") return;
+  if (payload.task?.scope === "agent") return;
   const current = botUiStore.get().scheduledTasks;
   if (payload.deleted === true) {
     patchBotUi({ scheduledTasks: current.filter((t) => t.id !== payload.id) });
@@ -305,7 +311,7 @@ export function parseNaturalScheduleInput(raw: string, nowMs: number = Date.now(
 }
 
 export function useBotScheduleManager(ctx?: Context) {
-  const rpcService = useFrontendService("rpcService", ctx);
+  const rpcService = useBotRpcService(ctx);
   const navigationService = useFrontendService("navigationService", ctx);
   const workspaceService = useFrontendService("workspaceService", ctx);
   const ui = useBotUiState();

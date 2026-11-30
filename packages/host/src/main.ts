@@ -16,6 +16,12 @@ import { join } from "node:path";
 import { Logger, type Exporter } from "@deepseek-ai/cordis";
 import { builtinPluginDefinitions, corePlugins } from "./agent-plugins.ts";
 import {
+  startBotCompanionHost,
+  syncBotHarnessDesktopOverlay,
+  type BotCompanionHostHandle,
+} from "./bot-host.ts";
+import { migrateLegacyBotHarnessData, resolveBotHarnessDataDir } from "./bot-migration.ts";
+import {
   applyDesktopMessage,
   cleanupLegacySeededPlugins,
   parseControlLine,
@@ -31,7 +37,7 @@ import { logFileExporter } from "./log-file.ts";
 import { PluginManager } from "./plugin-manager.ts";
 import * as pluginsRpc from "./plugins-rpc.ts";
 import { readDefaultModel } from "./providers.ts";
-import { dpapiCodec } from "./secrets.ts";
+import { dpapiCodec, fileSecretStore } from "./secrets.ts";
 import { watchEventLoopStalls } from "./stall-watch.ts";
 
 declare const QIANJI_HOST_VERSION: string | undefined;
@@ -85,11 +91,17 @@ export async function main(argv: readonly string[]): Promise<void> {
   })();
   let started = false;
   const managerRef: { current?: PluginManager } = {};
+  const botManagerRef: { current?: PluginManager } = {};
   const crashGuard = installHostCrashGuards({
     getLogsDir: () => activeLogsDir,
     isStarted: () => started,
-    onPluginError: (reason) => managerRef.current?.attributeExternalPluginError(reason),
-    onPluginStorm: (pluginId, error) => managerRef.current?.circuitBreakPlugin(pluginId, error),
+    onPluginError: (reason) =>
+      managerRef.current?.attributeExternalPluginError(reason)
+      ?? botManagerRef.current?.attributeExternalPluginError(reason),
+    onPluginStorm: (pluginId, error) => {
+      managerRef.current?.circuitBreakPlugin(pluginId, error);
+      botManagerRef.current?.circuitBreakPlugin(pluginId, error);
+    },
   });
 
   if (argv[0] === "run") {
@@ -119,9 +131,19 @@ export async function main(argv: readonly string[]): Promise<void> {
   }
 
   const providersFile = join(dataDir, "providers.json");
+  const botDataDir = resolveBotHarnessDataDir(dataDir);
   const defaultModel = () => readDefaultModel(providersFile);
   const codec = await dpapiCodec();
+  const providerSecretStore = codec !== undefined ? fileSecretStore(join(dataDir, "secrets.dat"), codec) : undefined;
   let reload: () => Promise<string[]> = async () => [];
+  let botHandle: BotCompanionHostHandle | undefined;
+  const reloadBoth = async (): Promise<string[]> => {
+    const [agentChanged, botChanged] = await Promise.all([
+      reload(),
+      botHandle !== undefined ? botHandle.reload() : Promise.resolve([]),
+    ]);
+    return [...agentChanged, ...botChanged];
+  };
   const host = createHost({
     version: HOST_VERSION,
     dataDir,
@@ -139,6 +161,9 @@ export async function main(argv: readonly string[]): Promise<void> {
 
     // Built-in plugins + dynamic user/workspace plugins managed uniformly by PluginManager.
     const logger = host.ctx.logger("harness");
+    for (const note of migrateLegacyBotHarnessData(dataDir, botDataDir)) {
+      logger.info("%s", note);
+    }
     // Plugins share this event loop, so a synchronous hang in one freezes every session (ADR 0017).
     stopStallWatch = watchEventLoopStalls({
       onStall: (blockedMs) => logger.warn("event loop blocked for %dms; every session and RPC waited", blockedMs),
@@ -154,6 +179,7 @@ export async function main(argv: readonly string[]): Promise<void> {
     const pluginManager = new PluginManager(host.ctx, {
       dataDir,
       version: HOST_VERSION,
+      hostMode: "agent",
       bundledPluginsDirs: () => resolveDesktopBundledPluginRoots(latestDesktopExe),
       builtins: (trustedWorkspace) => {
         const { config, problems } = readEffectiveHarnessConfig(dataDir, trustedWorkspace);
@@ -162,6 +188,7 @@ export async function main(argv: readonly string[]): Promise<void> {
           scheduler: { defaultModel },
           ...(computerHelper ? { computerHelper } : {}),
           ...(codec === undefined ? {} : { codec }),
+          ...(providerSecretStore === undefined ? {} : { secretStore: providerSecretStore }),
           bundledSkillsDirs: () => resolveDesktopBundledSkillRoots(latestDesktopExe),
           pluginTypesDir: () => resolveDesktopPluginTypesDir(latestDesktopExe),
           gateway: {
@@ -170,6 +197,7 @@ export async function main(argv: readonly string[]): Promise<void> {
             defaultModel,
             manager: () => managerRef.current,
             reload: () => reload(),
+            reloadProviders: reloadBoth,
           },
         });
       },
@@ -191,6 +219,24 @@ export async function main(argv: readonly string[]): Promise<void> {
     if (webServer === undefined) {
       throw new Error("web-server plugin must remain enabled when starting the HTTP/RPC host");
     }
+
+    botHandle = await startBotCompanionHost({
+      rootDataDir: dataDir,
+      botDataDir,
+      version: HOST_VERSION,
+      token,
+      parentWebServer: webServer,
+      defaultModel,
+      ...(providerSecretStore === undefined ? {} : { providerSecretStore }),
+      ...(codec === undefined ? {} : { codec }),
+      ...(computerHelper ? { computerHelper } : {}),
+      bundledPluginsDirs: () => resolveDesktopBundledPluginRoots(latestDesktopExe),
+      bundledSkillsDirs: () => resolveDesktopBundledSkillRoots(latestDesktopExe),
+      logExporters: [stderrExporter, fileLog],
+      reloadProviders: reloadBoth,
+    });
+    botManagerRef.current = botHandle.pluginManager;
+
     const port = await webServer.listen(options.port);
     started = true;
     process.stdout.write(`${JSON.stringify({ port })}\n`);
@@ -200,8 +246,8 @@ export async function main(argv: readonly string[]): Promise<void> {
       if (stopping) return;
       stopping = true;
       stopStallWatch();
-      void pluginManager
-        .dispose()
+      void Promise.resolve(botHandle?.stop())
+        .then(() => pluginManager.dispose())
         .then(() => host.stop())
         .then(() => fileLog.close())
         .finally(() => {
@@ -225,11 +271,13 @@ export async function main(argv: readonly string[]): Promise<void> {
             const level = command.desktop.settings.logLevel;
             fileLog.setLevel(typeof level === "string" ? level : undefined);
             for (const note of applyDesktopMessage(dataDir, command.desktop)) logger.info("%s", note);
+            syncBotHarnessDesktopOverlay(botDataDir, command.desktop);
             for (const root of resolveDesktopBundledPluginRoots(command.desktop.executable)) {
               pluginManager.addBundledPluginsDir(root);
+              botHandle?.pluginManager.addBundledPluginsDir(root);
             }
           }
-          await reload();
+          await reloadBoth();
         }).catch((error: unknown) => logger.error("control command failed: %s", error));
       });
       lines.on("close", shutdown);
@@ -237,6 +285,7 @@ export async function main(argv: readonly string[]): Promise<void> {
     }
   } catch (error) {
     stopStallWatch();
+    await botHandle?.stop().catch(() => undefined);
     crashGuard.dispose();
     await fileLog.close().catch(() => undefined);
     throw error;

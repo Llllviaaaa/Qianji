@@ -3,7 +3,7 @@
  * and pure formatters (`src/builtin-plugins/bot-mode/botDiscoveryActions.ts`).
  */
 import { useCallback } from "react";
-import type { useFrontendService } from "@qianji/client";
+import type { BotRpcClient, useFrontendService } from "@qianji/client";
 import type {
   BotFeedCreateParams, BotFeedEditionKind, BotFeedItem, BotGoalCreateParams,
   BotGoalItem, BotGoalTimelineEntry, BotGoalUpdateParams, BotGoalViewPrefs,
@@ -188,7 +188,7 @@ function applyOptimisticGoalPatch(goal: BotGoalItem, patch: BotGoalUpdateParams,
 }
 
 interface DiscoveryActionDeps {
-  readonly rpcService: ReturnType<typeof useFrontendService<"rpcService">>;
+  readonly rpcService: BotRpcClient | undefined;
   readonly navigationService: ReturnType<typeof useFrontendService<"navigationService">>;
   readonly refresh: () => Promise<void>;
 }

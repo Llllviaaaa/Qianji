@@ -48,6 +48,8 @@ export interface HarnessCallOptions {
 export interface ConnectHarnessOptions {
   connectTimeoutMs?: number;
   defaultCallTimeoutMs?: number;
+  /** WebSocket upgrade path on the host (defaults to `"rpc"`; Bot host uses `"bot-rpc"`). */
+  rpcPath?: string;
 }
 
 export interface HarnessConnection {
@@ -73,9 +75,10 @@ interface Pending {
 const DEFAULT_CONNECT_TIMEOUT_MS = 15_000;
 const DEFAULT_CALL_TIMEOUT_MS = 120_000;
 
-/** The `/rpc` WebSocket URL for a host base URL such as `http://127.0.0.1:1234/`. */
-export function rpcUrl(baseUrl: string): string {
-  const url = new URL("rpc", baseUrl);
+/** The WebSocket URL for a host base URL such as `http://127.0.0.1:1234/` and RPC path (`rpc` or `bot-rpc`). */
+export function rpcUrl(baseUrl: string, rpcPath = "rpc"): string {
+  const normalized = rpcPath.replace(/^\/+/, "") || "rpc";
+  const url = new URL(normalized, baseUrl);
   url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
   return url.toString();
 }
@@ -90,7 +93,7 @@ export function connectHarness(
   const defaultCallTimeoutMs = options?.defaultCallTimeoutMs ?? DEFAULT_CALL_TIMEOUT_MS;
 
   return new Promise((resolve, reject) => {
-    const socket = new WebSocket(rpcUrl(endpoint.baseUrl), clientSubprotocols(endpoint.token));
+    const socket = new WebSocket(rpcUrl(endpoint.baseUrl, options?.rpcPath), clientSubprotocols(endpoint.token));
     const pending = new Map<number, Pending>();
     const listeners = new Set<(method: string, params: unknown) => void>();
     const closeListeners = new Set<() => void>();

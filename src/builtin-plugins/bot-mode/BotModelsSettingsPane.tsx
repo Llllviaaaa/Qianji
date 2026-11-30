@@ -9,9 +9,9 @@
 import type { ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { Cpu, Sparkles } from "lucide-react";
-import { useFrontendService, useSessionState } from "@qianji/client";
+import { useFrontendService } from "@qianji/client";
 import type { BoundRenderFactoryFn } from "@qianji/client-slots";
-import { useBotController, useBotSnapshot } from "./botStore";
+import { useBotController, useBotSnapshot, useBotUiState } from "./botStore";
 
 export function encodeBotModelKey(ref?: { provider: string; model: string }): string {
   return ref?.provider && ref?.model ? `${ref.provider}::${ref.model}` : "";
@@ -30,13 +30,22 @@ export function BotModelsSettingsPane({
   readonly ctx?: Context;
   readonly renderFactory?: BoundRenderFactoryFn;
 }): ReactElement {
+  const ui = useBotUiState();
   const snapshot = useBotSnapshot();
   const ctrl = useBotController(ctx);
   const navigationService = useFrontendService("navigationService", ctx);
-  const sessionState = useSessionState(ctx);
 
-  const availableModels = sessionState?.availableModels ?? [];
-  const defaultModel = sessionState?.model ?? availableModels[0] ?? null;
+  const availableModels = ui.availableModels;
+  const defaultModel =
+    (snapshot.defaultModel
+      ? availableModels.find(
+          (m) => m.provider === snapshot.defaultModel?.provider && m.id === snapshot.defaultModel?.model,
+        ) ?? {
+          id: snapshot.defaultModel.model,
+          name: snapshot.defaultModel.model,
+          provider: snapshot.defaultModel.provider,
+        }
+      : availableModels[0]) ?? null;
   const modelCfg = snapshot.modelConfig;
 
   const effectivePrimaryLabel = (() => {

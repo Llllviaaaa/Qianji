@@ -8,11 +8,9 @@ import type { Context } from "@deepseek-ai/cordis";
 import { Pencil, Sparkles, X } from "lucide-react";
 import {
   openSettingsPage,
+  useBotRpcState,
   useFrontendService,
-  useRpcState,
   useSessionHandle,
-  useSessionState,
-  useWorkspaceState,
   type SessionHandle,
 } from "@qianji/client";
 import {
@@ -25,6 +23,7 @@ import { BotHeroTaskDeck } from "./BotHeroTaskDeck";
 import {
   openBotModal,
   patchBotUi,
+  toBotSessionFile,
   useBotController,
   useBotSnapshot,
   useBotUiState,
@@ -42,11 +41,6 @@ import {
   openLive2DShowcase,
   useLive2DDirectorState,
 } from "./live2d/live2dDirectorStore";
-
-function resolveActiveTargetSessionFile(targetSessionId: string): string {
-  if (targetSessionId === "") return "";
-  return targetSessionId.startsWith("harness:") ? targetSessionId : `harness:${targetSessionId}`;
-}
 
 const AUTO_VISIBLE_BUBBLE_PHASES: ReadonlySet<string> = new Set([
   "awaiting-approval",
@@ -66,45 +60,31 @@ export function useCompanionTaskRuntime(
 ): CompanionTaskRuntimeSnapshot {
   const ui = useBotUiState();
   const snapshot = useBotSnapshot();
-  const sessionSnap = useSessionState(ctx);
-  const workspaceSnap = useWorkspaceState(ctx);
-  const rpcSnap = useRpcState(ctx);
+  const rpcSnap = useBotRpcState(ctx);
   const hoveredPreview = useHoveredHeroTaskPreview();
 
   const targetSessionId = ui.activeSessionId ?? snapshot.mainSessionId;
-  const targetSessionFile = resolveActiveTargetSessionFile(targetSessionId);
-  const effectiveCwd = snapshot.botCwd || workspaceSnap?.cwd || "";
+  const targetSessionFile = toBotSessionFile(targetSessionId);
+  const effectiveCwd = snapshot.botCwd;
   const canAttach = targetSessionFile !== "" && effectiveCwd !== "";
 
   const retained = useSessionHandle(
     canAttach ? targetSessionFile : null,
     canAttach
-      ? { isolated: false, autoStart: true, cwd: effectiveCwd, permissionMode: "full-access", agentMode: "agent" }
+      ? { harness: "bot", isolated: false, autoStart: true, cwd: effectiveCwd, permissionMode: "full-access", agentMode: "agent" }
       : undefined,
     ctx,
   );
 
-  const isStreaming =
-    retained.snapshot?.isStreaming === true ||
-    (targetSessionFile !== "" &&
-      (sessionSnap?.runningSessionFiles?.includes(targetSessionFile) ?? false));
-
+  const isStreaming = retained.snapshot?.isStreaming === true;
   const retainedMessages = retained.snapshot?.messages;
-  const serviceMessages = sessionSnap?.messages;
-  const serviceSessionFile = sessionSnap?.sessionFile;
 
-  const toolActivity = useMemo(() => {
-    const msgs =
-      retainedMessages && retainedMessages.length > 0
-        ? retainedMessages
-        : targetSessionFile !== "" && serviceSessionFile === targetSessionFile
-          ? (serviceMessages ?? [])
-          : [];
-    return extractLiveSessionToolActivity(msgs as unknown as readonly LiveSessionMessageLike[]);
-  }, [retainedMessages, serviceMessages, serviceSessionFile, targetSessionFile]);
+  const toolActivity = useMemo(
+    () => extractLiveSessionToolActivity((retainedMessages ?? []) as unknown as readonly LiveSessionMessageLike[]),
+    [retainedMessages],
+  );
 
-  const runningWorkbenchCount =
-    sessionSnap?.runningSessionFiles?.filter((f) => f !== targetSessionFile).length ?? 0;
+  const runningWorkbenchCount = 0;
 
   const prevStreamingRef = useRef(isStreaming);
   const [justReplied, setJustReplied] = useState(false);

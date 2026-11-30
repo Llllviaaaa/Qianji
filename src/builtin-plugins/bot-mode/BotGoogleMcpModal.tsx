@@ -8,7 +8,7 @@
 import { useEffect, useState, type FormEvent, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { Eye, EyeOff, Trash2, X } from "lucide-react";
-import { useFrontendService } from "@qianji/client";
+import { useBotRpcService, useFrontendService } from "@qianji/client";
 import type { BotSnapshotResult } from "@qianji/protocol";
 import {
   GoogleCredentialSetupGuide,
@@ -30,7 +30,7 @@ export function BotGoogleMcpModal({
   readonly ctx?: Context;
   readonly onClose: () => void;
 }): ReactElement | null {
-  const rpcService = useFrontendService("rpcService", ctx);
+  const rpcService = useBotRpcService(ctx);
   const navigationService = useFrontendService("navigationService", ctx);
 
   const [status, setStatus] = useState<GoogleOAuthStatusPayload | null>(null);

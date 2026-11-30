@@ -3,6 +3,7 @@ import type { Context } from "@deepseek-ai/cordis";
 import { Terminal } from "lucide-react";
 import type { BotHandoffCompleteResult } from "@qianji/protocol";
 import {
+  useBotRpcService,
   useClientContributions,
   useFrontendService,
   useNavigationState,
@@ -89,7 +90,7 @@ export function CoreShellModeSwitch({ ctx }: { readonly ctx?: Context }): ReactE
  */
 export function BotHandoffReturnChip({ ctx }: { readonly ctx?: Context }): ReactElement | null {
   const navigationService = useFrontendService("navigationService", ctx);
-  const rpcService = useFrontendService("rpcService", ctx);
+  const rpcService = useBotRpcService(ctx);
   const navSnap = useNavigationState(ctx);
   const [submitting, setSubmitting] = useState(false);
 

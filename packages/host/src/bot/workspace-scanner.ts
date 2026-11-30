@@ -6,7 +6,7 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { dirname, extname, join, relative } from "node:path";
 import type { BrowserSession } from "@qianji/browser";
-import type { BotDocumentItem, BotMediaItem, BotServerMode } from "@qianji/protocol";
+import type { BotDocumentItem, BotMediaItem, BotServerMode, McpServerConfig } from "@qianji/protocol";
 import type { PluginManager } from "../plugin-manager.ts";
 import type { DockerBoxDriver } from "./computer/docker-box-manager.ts";
 import type { ProvisionExecRunner } from "./computer/local-box-provisioner.ts";
@@ -47,6 +47,10 @@ export interface BotStoreConfig {
   remoteWorkDir?: string;
   processProbe?: ProcessProbeFn;
   pluginManager?: () => PluginManager | undefined;
+  /** True when mounted as the primary `agents` engine inside the dedicated Bot Harness Host. */
+  asPrimaryAgent?: boolean;
+  /** Persists Bot-scoped MCP server configs into Bot Host's isolated `harness.json` and reloads MCP. */
+  onMcpServersChanged?: (servers: readonly McpServerConfig[]) => Promise<void> | void;
 }
 
 export function writeFileAtomic(file: string, content: string, mode?: number): void {

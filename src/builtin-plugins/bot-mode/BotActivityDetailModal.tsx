@@ -27,7 +27,7 @@ import {
   Terminal,
   X,
 } from "lucide-react";
-import { useFrontendService } from "@qianji/client";
+import { useBotRpcService } from "@qianji/client";
 import { Markdown } from "@qianji/client-primitives";
 import type { BotActivityEntry, BotActivityTraceStep } from "@qianji/protocol";
 import { openBotFilePreview, patchBotUi, useBotController, useBotSnapshot, useBotUiState } from "./botStore";
@@ -147,7 +147,7 @@ export function BotActivityDetailModal({ ctx }: { readonly ctx?: Context }): Rea
   const ui = useBotUiState();
   const snapshot = useBotSnapshot();
   const ctrl = useBotController(ctx);
-  const rpcService = useFrontendService("rpcService", ctx);
+  const rpcService = useBotRpcService(ctx);
 
   const rawEntry = ui.activeActivityEntry;
   const [traceRes, setTraceRes] = useState<ActivityTraceRpcResponse | null>(null);

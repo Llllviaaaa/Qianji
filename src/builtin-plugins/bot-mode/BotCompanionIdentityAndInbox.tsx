@@ -4,7 +4,6 @@
 import { useState, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { Heart, Mail, Pencil } from "lucide-react";
-import { useAppStore } from "@qianji/client";
 import { openBotModal, useBotController, useBotSnapshot } from "./botStore";
 
 export function BotCompanionIdentityTab({ ctx }: { readonly ctx?: Context }): ReactElement {
@@ -109,12 +108,11 @@ export function BotCompanionIdentityTab({ ctx }: { readonly ctx?: Context }): Re
 export function BotCompanionInboxTab({ ctx }: { readonly ctx?: Context }): ReactElement {
   const snapshot = useBotSnapshot();
   const ctrl = useBotController(ctx);
-  const appSettings = useAppStore((s) => s.settings);
 
   const hasImapMail = snapshot.connectorConfigs.email.enabled;
   const gmailPol = snapshot.connectorConfigs.appPolicies?.gmail;
   const gmailMcpConfigured = Boolean(
-    gmailPol?.connected || appSettings?.mcpServers?.some((s) => s.id === "preset-mcp-gmail" && s.enabled),
+    gmailPol?.connected || snapshot.connectorConfigs.mcpServers?.some((s) => s.id === "preset-mcp-gmail" && s.enabled),
   );
   const hasRealMail = hasImapMail || gmailMcpConfigured;
   const accountAddress =

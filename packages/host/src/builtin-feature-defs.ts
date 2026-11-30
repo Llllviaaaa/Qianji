@@ -22,7 +22,6 @@ import * as swarm from "@qianji/swarm";
 import * as toolGuards from "@qianji/tool-guards";
 import * as toolOutput from "@qianji/tool-output";
 import type { BuiltinPluginDefinition, FeatureOptions } from "./agent-plugins.ts";
-import * as botPlugin from "./bot/index.ts";
 import { resolveDesktopBundledSkillRoots, resolveDesktopPluginTypesDir } from "./control.ts";
 import type { HarnessConfig } from "./harness-config.ts";
 import { bashSandboxPlugin } from "./host-plugins.ts";
@@ -176,31 +175,6 @@ export function builtinFeatureDefinitions(dataDir: string, config: HarnessConfig
       hasClient: true,
       plugin: intelligentUi,
       inject: ["sessions", "tools", "systemPrompt"],
-    },
-    {
-      id: "bot-mode",
-      name: "千机常驻分身 (bot-mode)",
-      description: "提供常驻主聊天与旁聊、SOUL 人格契约、异步批准队列、主动情报流与本地/远端虚拟服务器管控服务",
-      enabled: config.bot.enabled !== false,
-      hasHost: true,
-      hasClient: true,
-      plugin: botPlugin,
-      inject: ["sessions", "tools"],
-      provides: ["botHarness"],
-      config: Object.assign(
-        {
-          dataDir,
-          ...(options.scheduler === undefined ? {} : { defaultModel: options.scheduler.defaultModel }),
-          ...(options.pluginManager === undefined ? {} : { pluginManager: options.pluginManager }),
-          ...((config.computer.helper ?? options.computerHelper) === undefined
-            ? {}
-            : { computerHelperPath: config.computer.helper ?? options.computerHelper }),
-        },
-        Object.fromEntries(
-          (["displayName", "avatarPreset", "serverMode", "localCpuCores", "localMemoryGb", "localDiskGb", "autoSleepIdle", "remoteHost", "remotePort", "remoteUser", "remoteWorkDir", "workspaceDir", "storageDir"] as const)
-            .flatMap((k) => (config.bot[k] === undefined ? [] : [[k, config.bot[k]]])),
-        ),
-      ),
     },
     {
       id: "memory",

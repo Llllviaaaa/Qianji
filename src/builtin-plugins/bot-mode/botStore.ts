@@ -3,7 +3,7 @@
  */
 import { useCallback, useEffect } from "react";
 import type { Context } from "@deepseek-ai/cordis";
-import { useFrontendService } from "@qianji/client";
+import { useBotRpcService, useFrontendService } from "@qianji/client";
 import type {
   BotAvatarPresetId,
   BotConnectorTestKind,
@@ -17,6 +17,8 @@ import type {
   BotSpaceSummary,
   BotTaskHandoffPayload,
   McpStatusResult,
+  ModelListResult,
+  ProviderListResult,
   ScheduleListResult,
 } from "@qianji/protocol";
 import {
@@ -70,7 +72,7 @@ export type BotServerConfigPatch = {
 };
 
 export function useBotController(ctx?: Context) {
-  const rpcService = useFrontendService("rpcService", ctx);
+  const rpcService = useBotRpcService(ctx);
   const navigationService = useFrontendService("navigationService", ctx);
   const workbenchService = useFrontendService("workbenchService", ctx);
   const workspaceService = useFrontendService("workspaceService", ctx);
@@ -78,15 +80,34 @@ export function useBotController(ctx?: Context) {
   const refresh = useCallback(async () => {
     if (rpcService === undefined) return;
     try {
-      const [snap, memRes, schedRes, pluginCatRes, mcpRes] = await Promise.all([
+      const [snap, memRes, schedRes, pluginCatRes, mcpRes, provRes] = await Promise.all([
         rpcService.call<BotSnapshotResult>("bot.getSnapshot", {}),
-        rpcService.call<{ content?: string }>("memory.get", {}).catch(() => null),
+        rpcService.call<{ content?: string }>("bot.memory.get", {}).catch(() => null),
         rpcService.call<ScheduleListResult>("schedule.list", {}).catch(() => null),
         rpcService
           .call<{ items?: BotPluginConnectorCatalogItem[] }>("bot.connector.pluginCatalog", {})
           .catch(() => null),
         rpcService.call<McpStatusResult>("mcp.status", {}).catch(() => null),
+        rpcService.call<ProviderListResult>("provider.list", {}).catch(() => null),
       ]);
+      const availableModels = Array.isArray(provRes?.providers)
+        ? (
+            await Promise.all(
+              provRes.providers.map(async (provider) => {
+                const listRes = await rpcService
+                  .call<ModelListResult>("model.list", { provider: provider.id })
+                  .catch(() => null);
+                return (listRes?.models ?? []).map((model) => ({
+                  id: model.id,
+                  name: model.name || model.id,
+                  provider: provider.id,
+                  ...(model.reasoning !== undefined ? { reasoning: model.reasoning } : {}),
+                  ...(model.contextWindow !== undefined ? { contextWindow: model.contextWindow } : {}),
+                }));
+              }),
+            )
+          ).flat()
+        : undefined;
       if (snap && typeof snap.mainSessionId === "string") {
         botDataStore.set(snap);
       }
@@ -94,6 +115,7 @@ export function useBotController(ctx?: Context) {
         ...(memRes && typeof memRes.content === "string" ? { memoryContent: memRes.content } : {}),
         ...(Array.isArray(pluginCatRes?.items) ? { pluginConnectors: pluginCatRes.items } : {}),
         ...(Array.isArray(mcpRes?.servers) ? { mcpStatus: mcpRes.servers } : {}),
+        ...(availableModels !== undefined ? { availableModels } : {}),
       });
       syncBotScheduledTasks(schedRes?.tasks ?? null, snap?.pacing ?? botDataStore.get().pacing);
     } catch {
@@ -258,7 +280,7 @@ export function useBotController(ctx?: Context) {
   const saveMemory = useCallback(
     async (content: string) => {
       patchBotUi({ memoryContent: content });
-      await rpcService?.call("memory.save", { content }).catch(() => undefined);
+      await rpcService?.call("bot.memory.save", { content }).catch(() => undefined);
       await refresh();
       navigationService?.showToast("已保存长期记忆", "info");
     },

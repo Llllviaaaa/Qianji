@@ -3,6 +3,7 @@
  */
 import type { Context } from "@deepseek-ai/cordis";
 import type { Credentials } from "@qianji/llm";
+import type { Mcp } from "@qianji/mcp";
 import {
   ErrorCode,
   type BotAvatarPresetId,
@@ -10,6 +11,7 @@ import {
   type BotRemoteAuthMethod,
   type BotServerActionKind,
   type BotServerMode,
+  type McpServerConfig,
 } from "@qianji/protocol";
 import { RpcError } from "@qianji/rpc";
 import { McpOAuthTokenStore } from "../mcp-oauth-store.ts";
@@ -23,6 +25,7 @@ import type { ProactivePulseEngine } from "./harness/bot-proactive-pulse.ts";
 import { registerBotPluginConnectorRpc } from "./plugin-connector-rpc.ts";
 import type { BotProactivePatch } from "./store-proactive.ts";
 import type { BotStateStore } from "./store.ts";
+import { readFileMtimeShortDate } from "./workspace-scanner.ts";
 
 function rethrowRpcError(err: unknown): never {
   if (err instanceof RpcError) throw err;
@@ -117,6 +120,50 @@ export function registerBotRpcMethods(
     const saved = store.saveSoul(p.content);
     notifyUpdated("soul-saved");
     return saved;
+  });
+
+  rpcCtx.rpc.method("bot.memory.get", async () => ({
+    content: store.readMemory(),
+    updatedAt: readFileMtimeShortDate(store.memoryFile),
+  }));
+
+  rpcCtx.rpc.method("bot.memory.save", (raw) => {
+    const p = asObject(raw);
+    if (typeof p.content !== "string") {
+      throw new RpcError(ErrorCode.InvalidParams, "content must be a string");
+    }
+    const saved = store.saveMemory(p.content);
+    notifyUpdated("memory-saved");
+    return saved;
+  });
+
+  rpcCtx.rpc.method("bot.mcp.save", async (raw) => {
+    const p = asObject(raw);
+    const server = p.server as McpServerConfig | undefined;
+    if (!server || typeof server !== "object" || typeof server.id !== "string" || server.id.trim() === "") {
+      throw new RpcError(ErrorCode.InvalidParams, "server.id must be a non-empty string");
+    }
+    const st = await store.ensureLoaded();
+    const existing = st.connectorConfigs?.mcpServers ?? [];
+    const nextServers = [...existing.filter((s) => s.id !== server.id), server];
+    const snapshot = await store.configureProactive({ mcpServers: nextServers });
+    const mcp = rpcCtx.get("mcp") as Mcp | undefined;
+    await mcp?.reconnect(server.id).catch(() => undefined);
+    notifyUpdated("bot-mcp-saved");
+    return { snapshot };
+  });
+
+  rpcCtx.rpc.method("bot.mcp.remove", async (raw) => {
+    const p = asObject(raw);
+    const serverId = reqString(p, "serverId");
+    const st = await store.ensureLoaded();
+    const existing = st.connectorConfigs?.mcpServers ?? [];
+    const nextServers = existing.filter((s) => s.id !== serverId);
+    const snapshot = await store.configureProactive({ mcpServers: nextServers });
+    const mcp = rpcCtx.get("mcp") as Mcp | undefined;
+    await mcp?.reconnect().catch(() => undefined);
+    notifyUpdated("bot-mcp-removed");
+    return { snapshot };
   });
 
   rpcCtx.rpc.method("bot.approvals.resolve", async (raw) => {

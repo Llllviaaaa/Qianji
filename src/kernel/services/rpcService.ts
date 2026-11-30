@@ -7,9 +7,10 @@
 import { Context, Service } from "@deepseek-ai/cordis";
 import { harnessRuntimes, type HostStatus } from "../../lib/harnessRuntime";
 import { useAppStore } from "../../store";
+import { createBotRpcClient, type BotRpcClient } from "./botRpcClient";
 import { ServiceEmitter, shallowEqualObject, trackContextEffect } from "./shared";
 
-export type { HostStatus };
+export type { BotRpcClient, HostStatus };
 
 declare module "@deepseek-ai/cordis" {
   interface Context {
@@ -44,6 +45,7 @@ export interface RpcServiceSnapshot {
 
 export interface RpcServiceOptions {
   transport?: RpcTransport;
+  botTransport?: RpcTransport;
   onRestartHost?: () => Promise<void>;
 }
 
@@ -58,14 +60,16 @@ interface RpcInternalState {
 
 export class RpcService extends Service {
   static provide = "rpcService";
+  readonly bot: BotRpcClient;
   private readonly internal: RpcInternalState;
 
   constructor(ctx: Context, options?: RpcServiceOptions) {
     super(ctx, "rpcService");
     const transport = options?.transport ?? harnessRuntimes;
+    const onRestartHost = options?.onRestartHost ?? (() => useAppStore.getState().restartHost());
     this.internal = {
       transport,
-      onRestartHost: options?.onRestartHost ?? (() => useAppStore.getState().restartHost()),
+      onRestartHost,
       wasDisconnected: false,
       snapshot: {
         hostStatus: "connected",
@@ -75,6 +79,16 @@ export class RpcService extends Service {
       emitter: new ServiceEmitter("rpcService"),
       reconnectEmitter: new ServiceEmitter("rpcService:reconnect"),
     };
+    this.bot = createBotRpcClient(ctx, {
+      ...(options?.botTransport === undefined ? {} : { transport: options.botTransport }),
+      onRestartHost,
+      isParentCallMocked: () => "mock" in this.call,
+      invokeParentCall: <T = unknown>(
+        method: string,
+        params?: Record<string, unknown>,
+        callOptions?: RpcCallOptions,
+      ) => this.call<T>(method, params, callOptions),
+    });
 
     const offStatus = transport.onHostStatus((status) => {
       const reconnected = status === "connected" && this.internal.wasDisconnected;

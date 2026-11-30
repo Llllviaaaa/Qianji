@@ -5,10 +5,11 @@
 import { useState, type FormEvent, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { Plus, Trash2 } from "lucide-react";
-import { useAppStore, useFrontendService } from "@qianji/client";
+import { useBotRpcService, useFrontendService } from "@qianji/client";
 import { Switch } from "@qianji/client-primitives";
-import type { McpServerConfig, McpServerStatus } from "@qianji/protocol";
+import type { BotSnapshotResult, McpServerConfig, McpServerStatus } from "@qianji/protocol";
 import { ConnectorBrandIcon } from "./BotConnectorLogos";
+import { botDataStore, useBotController } from "./botStore";
 
 interface HeaderPair {
   readonly id: string;
@@ -27,10 +28,9 @@ export function BotCustomMcpSheet({
   readonly existingStatus?: McpServerStatus;
   readonly onBack: () => void;
 }): ReactElement {
-  const rpcService = useFrontendService("rpcService", ctx);
+  const rpcService = useBotRpcService(ctx);
   const navigationService = useFrontendService("navigationService", ctx);
-  const appSettings = useAppStore((s) => s.settings);
-  const saveAppSettings = useAppStore((s) => s.saveSettings);
+  const ctrl = useBotController(ctx);
 
   const [transport, setTransport] = useState<"http" | "stdio">(existingServer?.transport ?? "http");
   const [authType, setAuthType] = useState<"oauth" | "none" | "token">(
@@ -57,7 +57,7 @@ export function BotCustomMcpSheet({
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const cleanName = name.trim();
-    if (!cleanName || !appSettings) return;
+    if (!cleanName || !rpcService) return;
     if (transport === "http" && !/^https?:\/\//i.test(url.trim())) {
       navigationService?.showToast("请填写有效的 https:// MCP 服务器 URL", "warning");
       return;
@@ -113,12 +113,12 @@ export function BotCustomMcpSheet({
         trustedReadOnly,
       };
 
-      await saveAppSettings({
-        ...appSettings,
-        mcpEnabled: true,
-        mcpServers: [...appSettings.mcpServers.filter((s) => s.id !== serverId), nextServer],
+      const saved = await rpcService.call<{ ok: boolean; snapshot?: BotSnapshotResult }>("bot.mcp.save", {
+        server: nextServer,
       });
-      await rpcService?.call("mcp.reconnect", { serverId }).catch(() => undefined);
+      if (saved?.snapshot) botDataStore.set(saved.snapshot);
+      await rpcService.call("mcp.reconnect", { serverId }).catch(() => undefined);
+      await ctrl.refresh();
       navigationService?.showToast(`已保存并连接 MCP 服务「${cleanName}」`, "info");
       onBack();
     } catch (err) {
@@ -129,13 +129,14 @@ export function BotCustomMcpSheet({
   };
 
   const handleDelete = async () => {
-    if (!existingServer || !appSettings) return;
-    await rpcService?.call("bot.connector.oauthDisconnect", { serverId: existingServer.id }).catch(() => undefined);
-    await saveAppSettings({
-      ...appSettings,
-      mcpServers: appSettings.mcpServers.filter((s) => s.id !== existingServer.id),
+    if (!existingServer || !rpcService) return;
+    await rpcService.call("bot.connector.oauthDisconnect", { serverId: existingServer.id }).catch(() => undefined);
+    const removed = await rpcService.call<{ ok: boolean; snapshot?: BotSnapshotResult }>("bot.mcp.remove", {
+      serverId: existingServer.id,
     });
-    await rpcService?.call("mcp.reconnect", {}).catch(() => undefined);
+    if (removed?.snapshot) botDataStore.set(removed.snapshot);
+    await rpcService.call("mcp.reconnect", {}).catch(() => undefined);
+    await ctrl.refresh();
     navigationService?.showToast(`已移除自定义 MCP「${existingServer.name}」`, "info");
     onBack();
   };

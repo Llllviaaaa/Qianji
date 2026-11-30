@@ -5,7 +5,7 @@
 import { useEffect, useState, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { ArrowLeft, ArrowUpRight, KeyRound, RefreshCw } from "lucide-react";
-import { useAppStore, useFrontendService } from "@qianji/client";
+import { useBotRpcService } from "@qianji/client";
 import { SlotHost } from "@qianji/client-slots";
 import type {
   BotActionPermissionLevel,
@@ -48,15 +48,14 @@ export function BotConnectorDetailView({
   const ui = useBotUiState();
   const snapshot = useBotSnapshot();
   const ctrl = useBotController(ctx);
-  const rpcService = useFrontendService("rpcService", ctx);
-  const appSettings = useAppStore((s) => s.settings);
+  const rpcService = useBotRpcService(ctx);
 
   const [discoveredTools, setDiscoveredTools] = useState<readonly BotMcpDiscoveredTool[]>([]);
 
   const entry = pluginEntry ?? CONNECTOR_CATALOG.find((c) => c.id === connectorId);
   const mcpServerId = entry?.mcpPreset?.serverId;
   const state = entry
-    ? resolveConnectorState(entry, snapshot, mcpStatus, appSettings?.mcpServers ?? [])
+    ? resolveConnectorState(entry, snapshot, mcpStatus, snapshot.connectorConfigs.mcpServers ?? [])
     : undefined;
 
   const actions = useBotConnectorActions({

@@ -142,7 +142,7 @@ export async function relocateBotSessions(params: {
     const nextSide = await migrateSession(side.sessionId);
     if (nextSide && nextSide.id !== side.sessionId) {
       side.sessionId = nextSide.id;
-      side.sessionFile = `harness:${nextSide.id}`;
+      side.sessionFile = `bot-harness:${nextSide.id}`;
     }
   }
 

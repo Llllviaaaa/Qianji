@@ -13,7 +13,7 @@ import type { Plugin } from "@deepseek-ai/cordis";
 import { AgentLoop } from "@qianji/agent-loop";
 import * as checkpoints from "@qianji/checkpoints";
 import { Commands } from "@qianji/commands";
-import { Credentials, LlmService, type LlmServiceConfig } from "@qianji/llm";
+import { Credentials, LlmService, type LlmServiceConfig, type SecretStore } from "@qianji/llm";
 import * as llmAnthropic from "@qianji/llm-anthropic";
 import * as llmGemini from "@qianji/llm-gemini";
 import * as llmOpenaiCompat from "@qianji/llm-openai-compat";
@@ -45,6 +45,8 @@ export { builtinFeatureDefinitions, swarmRpcPlugin, withMcpSecrets };
 export interface CoreOptions {
   /** DPAPI, when the host runs in Bun on Windows; `{ secret }` refs then resolve against secrets.dat. */
   codec?: SecretCodec;
+  /** Optional pre-built mutexed SecretStore (shared for `provider/*` across dual hosts). */
+  secretStore?: SecretStore;
   /** Optional `LlmService` configuration (retry budgets, `fallbackModels`, `fallbackCooldownMs`). */
   llm?: LlmServiceConfig;
 }
@@ -61,6 +63,8 @@ export interface GatewayOptions {
   defaultModel?: () => { provider: string; model: string } | undefined;
   manager?: () => PluginManager | undefined;
   reload?: () => Promise<string[]>;
+  /** Reload hook invoked after `provider.save` / `provider.delete` (reloads both Agent & Bot hosts). */
+  reloadProviders?: () => Promise<string[]>;
 }
 
 export interface FeatureOptions {
@@ -136,7 +140,7 @@ export function builtinPluginDefinitions(
       provides: ["rpc"],
       config: { token: gateway.token },
     },
-    options.codec !== undefined && {
+    (options.secretStore !== undefined || options.codec !== undefined) && {
       id: "secret-store",
       name: "系统加密凭据库 (secret-store)",
       description: "解析 secrets.dat 中受系统 DPAPI 加密保护的模型与服务密钥引用",
@@ -145,7 +149,9 @@ export function builtinPluginDefinitions(
       hasClient: false,
       plugin: secretStore,
       inject: ["credentials"],
-      config: { file: join(dataDir, "secrets.dat"), codec: options.codec },
+      config: options.secretStore !== undefined
+        ? { store: options.secretStore }
+        : { file: join(dataDir, "secrets.dat"), codec: options.codec },
     },
     {
       id: "agent-loop",
