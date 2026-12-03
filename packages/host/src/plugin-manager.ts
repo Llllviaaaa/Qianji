@@ -3,49 +3,33 @@
  * with topological mount/teardown, Cordis readiness reporting, and HMR rollback (ADR 0016).
  */
 import { existsSync } from "node:fs";
-import type { Context, Plugin } from "@deepseek-ai/cordis";
-import {
-  WorkspacePluginScope,
-  extractPluginDependencyMeta,
-  inspectCordisFiber,
-  onCordisFiberStatusChange,
-  reverseTopologicalOrder,
-  topologicalSortPlugins,
-} from "@qianji/kernel";
-import {
-  errorMessage,
-  redactSensitiveText,
-  type PluginChangedNotification,
-  type PluginClientBundleResult,
-  type PluginClientError,
-  type PluginInfo,
-  type PluginInstallParams,
-  type PluginMutationResult,
-  type PluginStatus,
-  type PluginTargetMode,
-  type PluginTier,
-  type WorkspaceTrustChangedNotification,
-  type WorkspaceTrustListResult,
+import type { Context } from "@deepseek-ai/cordis";
+import { WorkspacePluginScope, onCordisFiberStatusChange } from "@qianji/kernel";
+import type {
+  PluginChangedNotification,
+  PluginClientBundleResult,
+  PluginClientError,
+  PluginInfo,
+  PluginInstallParams,
+  PluginMutationResult,
+  PluginTargetMode,
+  WorkspaceTrustChangedNotification,
+  WorkspaceTrustListResult,
 } from "@qianji/protocol";
 import "@qianji/ui";
 import type { BuiltinPluginDefinition } from "./agent-plugins.ts";
-import { listConnectorsForPlugin } from "./bot/plugin-connector-rpc.ts";
-import { ClientBundleRegistry, createPluginsHttpHandler, type ClientRouteTarget } from "./client-bundles.ts";
-import { importExternalModule, installHostModuleBridge } from "./plugin-bridge.ts";
+import { ClientBundleRegistry, registerPluginsHttpRoute } from "./client-bundles.ts";
+import { collectActivePluginSkillRoots, type ActivePluginSkillRoot, type ResolvedCandidate } from "./plugin-candidates.ts";
 import { HostConnectorsService } from "./plugin-connectors.ts";
 import { installPlugin, removeUserPluginFiles, updateInstalledPlugin } from "./plugin-installer.ts";
+import { canonicalPath, pathComparisonKey, scanPluginsDirectory } from "./plugin-manifest.ts";
+import { reconcilePluginFibers } from "./plugin-reconciler.ts";
+import { PluginRuntimeState, type ResetPluginDiagnosticOptions } from "./plugin-runtime-state.ts";
 import {
-  canonicalPath,
-  pathComparisonKey,
-  readPluginManifest,
-  scanPluginsDirectory,
-} from "./plugin-manifest.ts";
-import {
-  buildUntrustedWorkspaceOverlay,
   getCurrentMountingPluginId,
-  matchPluginIdFromErrorStack,
-  runWithPluginId,
-  writePluginScopePatch,
+  validateAndWritePluginScopePatch,
+  writePluginConfigPatch,
+  writePluginEnabledPatch,
 } from "./plugin-scopes.ts";
 import {
   inspectWorkspaceTrust,
@@ -53,18 +37,8 @@ import {
   readPluginsStore,
   resolveWorkspacePluginsDir,
   setWorkspaceTrust,
-  updatePluginsStore,
-  workspacePluginKey,
 } from "./plugin-store.ts";
-import { collectActivePluginSkillRoots, resolveCandidates, type ActivePluginSkillRoot, type ResolvedCandidate } from "./plugin-candidates.ts";
-import {
-  errorDetailWithStack,
-  flushImmediate,
-  resolveCordisPluginExport,
-  signatureOf,
-} from "./plugin-util.ts";
 import { PluginWatcherController } from "./plugin-watchers.ts";
-import "./web-server.ts";
 
 export interface PluginManagerOptions {
   dataDir: string;
@@ -79,45 +53,13 @@ export interface PluginManagerOptions {
   onTrustChanged?: (notification: WorkspaceTrustChangedNotification) => void;
 }
 
-interface MountedFiber {
-  id: string;
-  tier: PluginTier;
-  workspaceKey?: string;
-  sourceKey: string;
-  signature: string;
-  plugin?: Plugin;
-  config: unknown;
-  fiber?: { dispose(): unknown };
-  ctx: Context;
-  inject: string[];
-  provides: string[];
-}
-
-interface PreparedCandidate {
-  candidate: ResolvedCandidate;
-  sourceKey: string;
-  signature: string;
-  needsMount: boolean;
-  skippedDueToError: boolean;
-  pluginToMount?: Plugin;
-  clientEtag?: string;
-}
-
 export class PluginManager {
   readonly bundles = new ClientBundleRegistry();
-  private readonly mounted = new Map<string, MountedFiber>();
-  private readonly errors = new Map<string, string>();
-  private readonly circuitBroken = new Set<string>();
-  private readonly clientErrors = new Map<string, PluginClientError>();
-  private readonly loggedClientErrorKeys = new Set<string>();
-  private readonly clientEtags = new Map<string, string>();
-  private readonly extraBundledDirs = new Set<string>();
+  private readonly state = new PluginRuntimeState();
   private readonly watcherController: PluginWatcherController;
   private readonly workspaceScope: WorkspacePluginScope;
   private readonly httpRouteFiber: { dispose(): unknown };
   private readonly offStatusListener: () => void;
-  private latestCandidates: ResolvedCandidate[] = [];
-  private latestSnapshot: PluginInfo[] = [];
   private activeWorkspace?: string;
   private importCounter = 0;
   private syncing = false;
@@ -129,9 +71,7 @@ export class PluginManager {
     private readonly ctx: Context,
     private readonly options: PluginManagerOptions,
   ) {
-    if (!ctx.get("connectors")) {
-      ctx.plugin(HostConnectorsService);
-    }
+    if (!ctx.get("connectors")) ctx.plugin(HostConnectorsService);
     ctx.get("tools")?.setPluginIdResolver(getCurrentMountingPluginId);
     ctx.inject(["tools"], (tCtx) => {
       tCtx.tools.setPluginIdResolver(getCurrentMountingPluginId);
@@ -144,46 +84,19 @@ export class PluginManager {
       triggerHmrSync: (forceIds) => this.sync({ reason: "hmr", forceIds }),
     });
     this.workspaceScope = new WorkspacePluginScope(ctx);
-    const httpBridgePlugin = {
-      name: "qianji-plugins-http-bridge",
-      inject: ["webServer"],
-      apply: (innerCtx: Context) => {
-        innerCtx.effect(
-          () => innerCtx.webServer.register({
-            kind: "prefix",
-            path: "/plugins",
-            handler: createPluginsHttpHandler(
-              this.bundles,
-              (pluginId, workspace) => this.resolveClientTarget(pluginId, workspace),
-            ),
-          }),
-          "plugins /plugins/* http handler",
-        );
-      },
-    };
-    this.httpRouteFiber = ctx.plugin(httpBridgePlugin);
+    this.httpRouteFiber = registerPluginsHttpRoute(
+      ctx,
+      this.bundles,
+      (pluginId, workspace) => this.state.resolveClientTarget(pluginId, workspace),
+    );
     this.offStatusListener = onCordisFiberStatusChange(ctx, () => {
       if (this.disposed || this.syncing) return;
       if (this.statusRefreshTimer !== undefined) clearTimeout(this.statusRefreshTimer);
       this.statusRefreshTimer = setTimeout(() => {
         this.statusRefreshTimer = undefined;
-        if (this.disposed || this.syncing || this.latestCandidates.length === 0) return;
-        const prevById = new Map(this.latestSnapshot.map((item) => [item.id, `${item.status}:${(item.missingInject ?? []).join(",")}`]));
-        const nextSnapshot = this.buildSnapshot(this.latestCandidates);
-        const changedIds = nextSnapshot
-          .filter((item) => prevById.get(item.id) !== `${item.status}:${(item.missingInject ?? []).join(",")}`)
-          .map((item) => item.id);
-        if (changedIds.length > 0) {
-          this.latestSnapshot = nextSnapshot;
-          const publicPlugins = this.activeWorkspace !== undefined
-            ? this.withUntrustedWorkspaceOverlay(this.latestSnapshot, this.activeWorkspace)
-            : [...this.latestSnapshot];
-          this.options.onChanged?.({
-            reason: "reloaded",
-            changedIds,
-            plugins: publicPlugins,
-          });
-        }
+        if (this.disposed || this.syncing) return;
+        const changedIds = this.state.refreshReadinessSnapshot(this.ctx, this.options.hostMode);
+        if (changedIds.length > 0) this.emitChanged("reloaded", changedIds);
       }, 0);
     });
   }
@@ -200,46 +113,22 @@ export class PluginManager {
   }
 
   activeSkillRoots(cwd?: string, mode?: PluginTargetMode): ActivePluginSkillRoot[] {
-    return collectActivePluginSkillRoots(this.latestCandidates, this.errors, cwd, this.currentTrustedWorkspace, mode);
+    return collectActivePluginSkillRoots(this.state.latestCandidates, this.state.errors, cwd, this.currentTrustedWorkspace, mode);
   }
 
   getCandidate(id: string): ResolvedCandidate | undefined {
-    return this.latestCandidates.find((c) => c.id === id);
+    return this.state.latestCandidates.find((c) => c.id === id);
   }
 
   isPluginEnabledForMode(id: string, mode: PluginTargetMode): boolean {
-    const cand = this.latestCandidates.find((c) => c.id === id);
+    const cand = this.state.latestCandidates.find((c) => c.id === id);
     if (cand === undefined) return true;
     return cand.enabled && cand.scopes[mode];
   }
 
   /** Register an additional read-only `bundled-plugins` directory at runtime (e.g. from desktop handshake). */
   addBundledPluginsDir(dir: string): boolean {
-    if (dir.trim() === "" || !existsSync(dir)) return false;
-    const normalized = canonicalPath(dir);
-    const key = pathComparisonKey(normalized);
-    for (const existing of this.extraBundledDirs) {
-      if (pathComparisonKey(existing) === key) return false;
-    }
-    this.extraBundledDirs.add(normalized);
-    return true;
-  }
-
-  private resolveBundledPluginsDirs(): string[] {
-    const raw = typeof this.options.bundledPluginsDirs === "function"
-      ? this.options.bundledPluginsDirs()
-      : (this.options.bundledPluginsDirs ?? []);
-    const seen = new Set<string>();
-    const dirs: string[] = [];
-    for (const entry of [...raw, ...this.extraBundledDirs]) {
-      if (entry.trim() === "" || !existsSync(entry)) continue;
-      const normalized = canonicalPath(entry);
-      const key = pathComparisonKey(normalized);
-      if (seen.has(key)) continue;
-      seen.add(key);
-      dirs.push(normalized);
-    }
-    return dirs;
+    return this.state.addBundledDir(dir);
   }
 
   private enqueue<T>(work: () => Promise<T>): Promise<T> {
@@ -249,8 +138,45 @@ export class PluginManager {
   }
 
   private notifyUserWarning(message: string): void {
-    const ui = this.ctx.get("ui");
-    ui?.notify(undefined, message, "warning");
+    this.ctx.get("ui")?.notify(undefined, message, "warning");
+  }
+
+  private publicSnapshot(workspace = this.activeWorkspace): PluginInfo[] {
+    return workspace !== undefined
+      ? this.state.withUntrustedOverlay(this.options.dataDir, this.options.builtins?.(undefined) ?? [], workspace)
+      : [...this.state.latestSnapshot];
+  }
+
+  private emitChanged(reason: PluginChangedNotification["reason"], changedIds: string[]): void {
+    this.options.onChanged?.({ reason, changedIds, plugins: this.publicSnapshot() });
+  }
+
+  private async buildMutationResult(id?: string, workspace?: string): Promise<PluginMutationResult> {
+    const plugins = await this.list(workspace);
+    const plugin = id === undefined ? undefined : plugins.find((entry) => entry.id === id);
+    return { ...(plugin === undefined ? {} : { plugin }), plugins };
+  }
+
+  private requireTrustedWorkspace(workspace: string): string {
+    const ws = canonicalPath(workspace);
+    if (!isWorkspaceTrusted(this.options.dataDir, ws)) {
+      throw new Error(`Workspace is not trusted: ${ws}`);
+    }
+    this.activeWorkspace = ws;
+    return ws;
+  }
+
+  private isProtectedBuiltin(id: string): boolean {
+    return (this.options.builtins?.(this.currentTrustedWorkspace) ?? []).some((e) => e.id === id && e.canDisable === false);
+  }
+
+  private isPinnedGateway(id: string): boolean {
+    return (this.options.builtins?.(this.currentTrustedWorkspace) ?? []).some((e) => e.id === id && e.canDisable === false && e.canOverride !== true);
+  }
+
+  private resetForMutation(id?: string, opts?: ResetPluginDiagnosticOptions): void {
+    this.watcherController.clearPending(id);
+    this.state.resetDiagnostics(id, opts);
   }
 
   /**
@@ -260,169 +186,54 @@ export class PluginManager {
   attributeExternalPluginError(
     reason: unknown,
   ): { pluginId: string; alreadyCircuitBroken: boolean } | undefined {
-    if (this.disposed || this.latestCandidates.length === 0) return undefined;
-    const pluginId = matchPluginIdFromErrorStack(reason, this.latestCandidates);
-    if (pluginId === undefined) return undefined;
-
-    const alreadyCircuitBroken = this.circuitBroken.has(pluginId);
-    if (alreadyCircuitBroken) {
-      return { pluginId, alreadyCircuitBroken: true };
-    }
-
-    this.errors.set(pluginId, `Unhandled async error: ${errorDetailWithStack(reason)}`);
-    this.latestSnapshot = this.buildSnapshot(this.latestCandidates);
-    const snapshot = this.activeWorkspace !== undefined
-      ? this.withUntrustedWorkspaceOverlay(this.latestSnapshot, this.activeWorkspace)
-      : [...this.latestSnapshot];
+    if (this.disposed) return undefined;
+    const attributed = this.state.attributeExternalError(this.ctx, reason, this.options.hostMode);
+    if (attributed === undefined || attributed.alreadyCircuitBroken) return attributed;
+    const snapshot = this.publicSnapshot();
     setImmediate(() => {
       if (this.disposed) return;
-      this.options.onChanged?.({
-        reason: "clientError",
-        changedIds: [pluginId],
-        plugins: snapshot,
-      });
+      this.options.onChanged?.({ reason: "clientError", changedIds: [attributed.pluginId], plugins: snapshot });
     });
-    return { pluginId, alreadyCircuitBroken: false };
-  }
-
-  private clearLoggedClientErrorKeys(id?: string): void {
-    if (id === undefined) {
-      this.loggedClientErrorKeys.clear();
-      return;
-    }
-    for (const key of [...this.loggedClientErrorKeys]) {
-      if (key.startsWith(`${id}\0`)) this.loggedClientErrorKeys.delete(key);
-    }
+    return attributed;
   }
 
   /** Circuit-break a rogue plugin that triggered an uncaught exception storm without killing the Host. */
   circuitBreakPlugin(pluginId: string, reason: unknown): void {
     if (this.disposed) return;
-    this.circuitBroken.add(pluginId);
+    this.state.circuitBroken.add(pluginId);
     this.watcherController.clearPending(pluginId);
     void this.enqueue(async () => {
       if (this.disposed) return;
-      const mounted = this.mounted.get(pluginId);
-      if (mounted !== undefined) {
-        try {
-          await mounted.fiber?.dispose();
-        } catch {
-          // Best-effort teardown of rogue plugin fiber.
-        }
-        this.mounted.delete(pluginId);
-      }
-      const candidate = this.latestCandidates.find((entry) => entry.id === pluginId);
-      if (candidate !== undefined && candidate.canDisable) {
-        candidate.enabled = false;
-        if (candidate.tier === "workspace" && candidate.workspace !== undefined) {
-          const wsKey = workspacePluginKey(candidate.workspace, pluginId);
-          updatePluginsStore(this.options.dataDir, (draft) => {
-            (draft.workspacePlugins[wsKey] ??= {}).enabled = false;
-          });
-        } else {
-          updatePluginsStore(this.options.dataDir, (draft) => {
-            (draft.plugins[pluginId] ??= {}).enabled = false;
-          });
-        }
-      }
-      this.errors.set(pluginId, `Circuit-broken after uncaught exception storm: ${errorDetailWithStack(reason)}`);
-      this.latestSnapshot = this.buildSnapshot(this.latestCandidates);
+      await this.state.teardownAndCircuitBreak(this.ctx, this.options.dataDir, pluginId, reason, this.options.hostMode);
       this.notifyUserWarning(`插件 ${pluginId} 因高频未捕获异常已被自动熔断隔离`);
-      const snapshot = this.activeWorkspace !== undefined
-        ? this.withUntrustedWorkspaceOverlay(this.latestSnapshot, this.activeWorkspace)
-        : [...this.latestSnapshot];
-      this.options.onChanged?.({
-        reason: "toggled",
-        changedIds: [pluginId],
-        plugins: snapshot,
-      });
+      this.emitChanged("toggled", [pluginId]);
     });
   }
 
   async reportClientError(id: string, err: PluginClientError, workspace?: string): Promise<PluginMutationResult> {
     await this.enqueue(async () => {
-      if (this.latestCandidates.length === 0 && !this.disposed) {
+      if (this.state.latestCandidates.length === 0 && !this.disposed) {
         await this.syncNow(workspace === undefined ? {} : { workspace });
       }
-      const dedupeKey = `${id}\0${err.phase}\0${err.etag ?? ""}\0${err.message}`;
-      if (!this.loggedClientErrorKeys.has(dedupeKey)) {
-        if (this.loggedClientErrorKeys.size >= 500) {
-          this.loggedClientErrorKeys.clear();
-        }
-        this.loggedClientErrorKeys.add(dedupeKey);
-        const cleanMessage = redactSensitiveText(err.message);
-        const cleanStack = err.stack !== undefined && err.stack.trim() !== ""
-          ? `\n${redactSensitiveText(err.stack.trim())}`
-          : "";
-        this.ctx.logger("plugins").error(
-          "[client:%s] plugin=%s: %s%s",
-          err.phase,
-          id,
-          cleanMessage,
-          cleanStack,
-        );
-      }
-      this.clientErrors.set(id, err);
-      if (this.latestCandidates.length > 0) {
-        this.latestSnapshot = this.buildSnapshot(this.latestCandidates);
-        const snapshot = this.activeWorkspace !== undefined
-          ? this.withUntrustedWorkspaceOverlay(this.latestSnapshot, this.activeWorkspace)
-          : [...this.latestSnapshot];
-        this.options.onChanged?.({
-          reason: "clientError",
-          changedIds: [id],
-          plugins: snapshot,
-        });
+      this.state.recordClientError(this.ctx, id, err);
+      if (this.state.latestCandidates.length > 0) {
+        this.state.latestSnapshot = this.state.buildSnapshot(this.ctx, this.state.latestCandidates, this.options.hostMode);
+        this.emitChanged("clientError", [id]);
       }
     });
-    const plugins = await this.list(workspace);
-    const plugin = plugins.find((entry) => entry.id === id);
-    return { ...(plugin === undefined ? {} : { plugin }), plugins };
+    return this.buildMutationResult(id, workspace);
   }
 
   async clearClientError(id: string, workspace?: string): Promise<PluginMutationResult> {
     await this.enqueue(async () => {
-      this.clearLoggedClientErrorKeys(id);
-      const removed = this.clientErrors.delete(id);
-      if (removed && this.latestCandidates.length > 0) {
-        this.latestSnapshot = this.buildSnapshot(this.latestCandidates);
-        const snapshot = this.activeWorkspace !== undefined
-          ? this.withUntrustedWorkspaceOverlay(this.latestSnapshot, this.activeWorkspace)
-          : [...this.latestSnapshot];
-        this.options.onChanged?.({
-          reason: "clientError",
-          changedIds: [id],
-          plugins: snapshot,
-        });
+      this.state.clearLoggedClientErrorKeys(id);
+      const removed = this.state.clientErrors.delete(id);
+      if (removed && this.state.latestCandidates.length > 0) {
+        this.state.latestSnapshot = this.state.buildSnapshot(this.ctx, this.state.latestCandidates, this.options.hostMode);
+        this.emitChanged("clientError", [id]);
       }
     });
-    const plugins = await this.list(workspace);
-    const plugin = plugins.find((entry) => entry.id === id);
-    return { ...(plugin === undefined ? {} : { plugin }), plugins };
-  }
-
-  private resolveClientTarget(pluginId: string, workspace?: string): ClientRouteTarget | undefined {
-    const info = this.latestSnapshot.find((entry) =>
-      entry.id === pluginId
-      && entry.enabled
-      && entry.status === "active"
-      && entry.hasClient
-      && entry.dir !== undefined
-      && (workspace === undefined || entry.workspace === undefined || pathComparisonKey(entry.workspace) === pathComparisonKey(workspace)),
-    );
-    if (info === undefined || info.dir === undefined) return undefined;
-    try {
-      const manifest = readPluginManifest(info.dir, info.tier, info.workspace);
-      if (manifest.clientEntry === undefined) return undefined;
-      return {
-        id: manifest.id,
-        dir: manifest.dir,
-        clientEntry: manifest.clientEntry,
-        ...(manifest.assetsDir === undefined ? {} : { assetsDir: manifest.assetsDir }),
-      };
-    } catch {
-      return undefined;
-    }
+    return this.buildMutationResult(id, workspace);
   }
 
   /** Synchronize mounted plugins with disk manifests, `plugins.json`, and `harness.json`. */
@@ -437,75 +248,45 @@ export class PluginManager {
   async list(workspace?: string): Promise<PluginInfo[]> {
     if (workspace !== undefined) {
       if (workspace.trim() === "") {
-        if (this.activeWorkspace !== undefined || (this.latestSnapshot.length === 0 && !this.disposed)) {
+        if (this.activeWorkspace !== undefined || (this.state.latestSnapshot.length === 0 && !this.disposed)) {
           await this.sync({ workspace: "" });
         }
-        return [...this.latestSnapshot];
+        return [...this.state.latestSnapshot];
       }
       const normalized = canonicalPath(workspace);
       if (this.activeWorkspace === undefined || pathComparisonKey(this.activeWorkspace) !== pathComparisonKey(normalized)) {
         await this.sync({ workspace: normalized });
       } else {
-        return this.enqueue(async () => this.withUntrustedWorkspaceOverlay(this.latestSnapshot, normalized));
+        return this.enqueue(async () => this.publicSnapshot(normalized));
       }
-      return this.withUntrustedWorkspaceOverlay(this.latestSnapshot, normalized);
+      return this.publicSnapshot(normalized);
     }
-    if (this.latestSnapshot.length === 0 && !this.disposed) {
+    if (this.state.latestSnapshot.length === 0 && !this.disposed) {
       await this.sync();
     }
-    return this.activeWorkspace !== undefined
-      ? this.withUntrustedWorkspaceOverlay(this.latestSnapshot, this.activeWorkspace)
-      : [...this.latestSnapshot];
-  }
-
-  private isProtectedBuiltin(id: string): boolean {
-    return (this.options.builtins?.(this.currentTrustedWorkspace) ?? []).some((e) => e.id === id && e.canDisable === false);
-  }
-
-  private isPinnedGateway(id: string): boolean {
-    return (this.options.builtins?.(this.currentTrustedWorkspace) ?? []).some((e) => e.id === id && e.canDisable === false && e.canOverride !== true);
+    return this.publicSnapshot();
   }
 
   async setEnabled(id: string, enabled: boolean, options: { workspace?: string; watch?: boolean } = {}): Promise<PluginMutationResult> {
     await this.enqueue(async () => {
-      if (options.workspace !== undefined && options.workspace.trim() !== "") {
-        const ws = canonicalPath(options.workspace);
-        if (!isWorkspaceTrusted(this.options.dataDir, ws)) {
-          throw new Error(`Workspace is not trusted: ${ws}`);
-        }
-        const key = workspacePluginKey(ws, id);
-        updatePluginsStore(this.options.dataDir, (store) => {
-          const prev = store.workspacePlugins[key];
-          const nextScopes = enabled && this.options.hostMode !== undefined
-            ? { ...prev?.scopes, [this.options.hostMode]: true }
-            : (enabled && prev?.scopes?.agent === false && prev?.scopes?.bot === false ? undefined : prev?.scopes);
-          store.workspacePlugins[key] = { ...prev, enabled, ...(nextScopes === undefined ? { scopes: undefined } : { scopes: nextScopes }), ...(options.watch === undefined ? {} : { watch: options.watch }) };
-        });
-        this.activeWorkspace = ws;
-      } else {
-        if (!enabled && this.isProtectedBuiltin(id)) {
-          throw new Error(`Plugin "${id}" is an essential host transport gateway and cannot be disabled`);
-        }
-        updatePluginsStore(this.options.dataDir, (store) => {
-          const prev = store.plugins[id];
-          const nextScopes = enabled && this.options.hostMode !== undefined
-            ? { ...prev?.scopes, [this.options.hostMode]: true }
-            : (enabled && prev?.scopes?.agent === false && prev?.scopes?.bot === false ? undefined : prev?.scopes);
-          store.plugins[id] = { ...prev, enabled, ...(nextScopes === undefined ? { scopes: undefined } : { scopes: nextScopes }), ...(options.watch === undefined ? {} : { watch: options.watch }) };
-        });
+      const ws = options.workspace !== undefined && options.workspace.trim() !== ""
+        ? this.requireTrustedWorkspace(options.workspace)
+        : undefined;
+      if (ws === undefined && !enabled && this.isProtectedBuiltin(id)) {
+        throw new Error(`Plugin "${id}" is an essential host transport gateway and cannot be disabled`);
       }
-      this.circuitBroken.delete(id);
-      this.watcherController.clearPending(id);
-      if (!enabled) {
-        this.errors.delete(id);
-        this.clientErrors.delete(id);
-        this.clearLoggedClientErrorKeys(id);
-      }
+      writePluginEnabledPatch({
+        dataDir: this.options.dataDir,
+        id,
+        enabled,
+        ...(ws === undefined ? {} : { workspace: ws }),
+        ...(options.watch === undefined ? {} : { watch: options.watch }),
+        ...(this.options.hostMode === undefined ? {} : { hostMode: this.options.hostMode }),
+      });
+      this.resetForMutation(id, { clearError: !enabled, clearClientError: !enabled });
       await this.syncNow({ reason: "toggled", forceIds: new Set([id]), ...(options.workspace === undefined ? {} : { workspace: options.workspace }) });
     });
-    const plugins = await this.list(options.workspace);
-    const plugin = plugins.find((entry) => entry.id === id);
-    return { ...(plugin === undefined ? {} : { plugin }), plugins };
+    return this.buildMutationResult(id, options.workspace);
   }
 
   async setScope(
@@ -515,95 +296,53 @@ export class PluginManager {
     workspace?: string,
   ): Promise<PluginMutationResult> {
     await this.enqueue(async () => {
-      if (this.latestCandidates.length === 0 && !this.disposed) {
+      if (this.state.latestCandidates.length === 0 && !this.disposed) {
         await this.syncNow(workspace === undefined ? {} : { workspace });
       }
-      const cand = this.latestCandidates.find((c) => c.id === id);
-      if (cand === undefined) throw new Error(`Unknown plugin "${id}"`);
-      if (!cand.targets.includes(mode)) {
-        throw new Error(`插件 "${cand.name}" 不支持 ${mode === "bot" ? "Bot 分身" : "Agent 工作台"} 形态`);
-      }
-      if (!modeEnabled && !cand.canDisable) {
-        throw new Error(`Plugin "${id}" cannot be disabled`);
-      }
-      let normWs: string | undefined;
-      if (workspace !== undefined && workspace.trim() !== "") {
-        normWs = canonicalPath(workspace);
-        if (!isWorkspaceTrusted(this.options.dataDir, normWs)) {
-          throw new Error(`Workspace is not trusted: ${normWs}`);
-        }
-        this.activeWorkspace = normWs;
-      }
-      const nextScopes = { ...cand.scopes, [mode]: modeEnabled };
-      writePluginScopePatch({
+      const normWs = workspace !== undefined && workspace.trim() !== ""
+        ? this.requireTrustedWorkspace(workspace)
+        : undefined;
+      validateAndWritePluginScopePatch({
         dataDir: this.options.dataDir,
         id,
+        mode,
+        modeEnabled,
         ...(normWs === undefined ? {} : { workspace: normWs }),
-        canDisable: cand.canDisable,
-        nextScopes,
+        candidate: this.state.latestCandidates.find((c) => c.id === id),
       });
-      this.circuitBroken.delete(id);
-      await this.syncNow({
-        reason: "toggled",
-        forceIds: new Set([id]),
-        ...(workspace === undefined ? {} : { workspace }),
-      });
+      this.state.circuitBroken.delete(id);
+      await this.syncNow({ reason: "toggled", forceIds: new Set([id]), ...(workspace === undefined ? {} : { workspace }) });
     });
-    const plugins = await this.list(workspace);
-    const plugin = plugins.find((entry) => entry.id === id);
-    return { ...(plugin === undefined ? {} : { plugin }), plugins };
+    return this.buildMutationResult(id, workspace);
   }
 
   async configure(id: string, config: Record<string, unknown>, options: { workspace?: string; watch?: boolean } = {}): Promise<PluginMutationResult> {
     await this.enqueue(async () => {
-      if (options.workspace !== undefined && options.workspace.trim() !== "") {
-        const ws = canonicalPath(options.workspace);
-        if (!isWorkspaceTrusted(this.options.dataDir, ws)) {
-          throw new Error(`Workspace is not trusted: ${ws}`);
-        }
-        const key = workspacePluginKey(ws, id);
-        updatePluginsStore(this.options.dataDir, (store) => {
-          const prev = store.workspacePlugins[key];
-          store.workspacePlugins[key] = {
-            ...prev,
-            config,
-            ...(options.watch === undefined ? {} : { watch: options.watch }),
-          };
-        });
-        this.activeWorkspace = ws;
-      } else {
-        if (this.isPinnedGateway(id)) {
-          throw new Error(`Plugin "${id}" is an essential host transport gateway and cannot be reconfigured`);
-        }
-        updatePluginsStore(this.options.dataDir, (store) => {
-          const prev = store.plugins[id];
-          store.plugins[id] = {
-            ...prev,
-            config,
-            ...(options.watch === undefined ? {} : { watch: options.watch }),
-          };
-        });
+      const ws = options.workspace !== undefined && options.workspace.trim() !== ""
+        ? this.requireTrustedWorkspace(options.workspace)
+        : undefined;
+      if (ws === undefined && this.isPinnedGateway(id)) {
+        throw new Error(`Plugin "${id}" is an essential host transport gateway and cannot be reconfigured`);
       }
-      this.watcherController.clearPending(id);
-      this.clientErrors.delete(id);
-      this.clearLoggedClientErrorKeys(id);
+      writePluginConfigPatch({
+        dataDir: this.options.dataDir,
+        id,
+        config,
+        ...(ws === undefined ? {} : { workspace: ws }),
+        ...(options.watch === undefined ? {} : { watch: options.watch }),
+      });
+      this.resetForMutation(id, { clearCircuitBreak: false, clearError: false, clearClientError: true });
       await this.syncNow({ reason: "configured", forceIds: new Set([id]), ...(options.workspace === undefined ? {} : { workspace: options.workspace }) });
     });
-    const plugins = await this.list(options.workspace);
-    const plugin = plugins.find((entry) => entry.id === id);
-    return { ...(plugin === undefined ? {} : { plugin }), plugins };
+    return this.buildMutationResult(id, options.workspace);
   }
 
   async reload(id?: string, workspace?: string): Promise<PluginMutationResult> {
     await this.enqueue(async () => {
       if (id !== undefined) {
-        const existing = this.latestSnapshot.find((entry) => entry.id === id);
+        const existing = this.state.latestSnapshot.find((entry) => entry.id === id);
         if (existing?.dir !== undefined) this.bundles.invalidateDir(existing.dir);
-        this.watcherController.clearPending(id);
-        this.circuitBroken.delete(id);
-        this.errors.delete(id);
-        this.clientErrors.delete(id);
-        this.clearLoggedClientErrorKeys(id);
+        this.resetForMutation(id);
         const forceIds = this.isPinnedGateway(id) ? undefined : new Set([id]);
         await this.syncNow({
           reason: "reloaded",
@@ -612,20 +351,14 @@ export class PluginManager {
         });
       } else {
         this.bundles.clear();
-        this.watcherController.clearPending();
-        this.circuitBroken.clear();
-        this.errors.clear();
-        this.clientErrors.clear();
-        this.clearLoggedClientErrorKeys();
+        this.resetForMutation();
         const reloadableIds = new Set(
-          this.latestSnapshot.filter((entry) => !this.isPinnedGateway(entry.id)).map((entry) => entry.id),
+          this.state.latestSnapshot.filter((entry) => !this.isPinnedGateway(entry.id)).map((entry) => entry.id),
         );
         await this.syncNow({ reason: "reloaded", forceIds: reloadableIds, ...(workspace === undefined ? {} : { workspace }) });
       }
     });
-    const plugins = await this.list(workspace);
-    const plugin = id === undefined ? undefined : plugins.find((entry) => entry.id === id);
-    return { ...(plugin === undefined ? {} : { plugin }), plugins };
+    return this.buildMutationResult(id, workspace);
   }
 
   async install(params: PluginInstallParams): Promise<PluginMutationResult> {
@@ -634,16 +367,10 @@ export class PluginManager {
       const installed = await installPlugin(this.options.dataDir, params);
       installedId = installed.manifest.id;
       this.bundles.invalidateDir(installed.manifest.dir);
-      this.watcherController.clearPending(installedId);
-      this.circuitBroken.delete(installedId);
-      this.errors.delete(installedId);
-      this.clientErrors.delete(installedId);
-      this.clearLoggedClientErrorKeys(installedId);
+      this.resetForMutation(installedId);
       await this.syncNow({ reason: "installed", forceIds: new Set([installedId]) });
     });
-    const plugins = await this.list();
-    const plugin = plugins.find((entry) => entry.id === installedId);
-    return { ...(plugin === undefined ? {} : { plugin }), plugins };
+    return this.buildMutationResult(installedId);
   }
 
   async update(id?: string): Promise<PluginMutationResult> {
@@ -652,71 +379,37 @@ export class PluginManager {
       const store = readPluginsStore(this.options.dataDir);
       const ids = id !== undefined
         ? [id]
-        : Object.entries(store.plugins)
-          .filter(([, patch]) => patch.origin !== undefined)
-          .map(([pluginId]) => pluginId);
+        : Object.entries(store.plugins).filter(([, patch]) => patch.origin !== undefined).map(([pluginId]) => pluginId);
       if (ids.length === 0) return;
-
       const updatedIds = new Set<string>();
       for (const pluginId of ids) {
         const updated = await updateInstalledPlugin(this.options.dataDir, pluginId);
         this.bundles.invalidateDir(updated.manifest.dir);
-        this.watcherController.clearPending(updated.manifest.id);
-        this.circuitBroken.delete(updated.manifest.id);
-        this.errors.delete(updated.manifest.id);
-        this.clientErrors.delete(updated.manifest.id);
-        this.clearLoggedClientErrorKeys(updated.manifest.id);
+        this.resetForMutation(updated.manifest.id);
         updatedIds.add(updated.manifest.id);
         targetId ??= updated.manifest.id;
       }
       await this.syncNow({ reason: "updated", forceIds: updatedIds });
     });
-    const plugins = await this.list();
-    const plugin = targetId === undefined ? undefined : plugins.find((entry) => entry.id === targetId);
-    return { ...(plugin === undefined ? {} : { plugin }), plugins };
+    return this.buildMutationResult(targetId);
   }
 
   async remove(id: string, workspace?: string): Promise<PluginMutationResult> {
     await this.enqueue(async () => {
-      const current = this.latestCandidates.find((entry) => entry.id === id) ?? this.latestSnapshot.find((entry) => entry.id === id);
+      const current = this.state.latestCandidates.find((entry) => entry.id === id) ?? this.state.latestSnapshot.find((entry) => entry.id === id);
       removeUserPluginFiles(this.options.dataDir, id, current?.tier === "user" ? current.dir : undefined);
       if (current?.dir !== undefined) this.bundles.invalidateDir(current.dir);
-      this.watcherController.clearPending(id);
-      this.circuitBroken.delete(id);
-      this.errors.delete(id);
-      this.clientErrors.delete(id);
-      this.clearLoggedClientErrorKeys(id);
-      this.clientEtags.delete(id);
+      this.resetForMutation(id, { clearEtag: true });
       await this.syncNow({ reason: "removed", forceIds: new Set([id]), ...(workspace === undefined ? {} : { workspace }) });
     });
-    const plugins = await this.list(workspace);
-    const plugin = plugins.find((entry) => entry.id === id);
-    return { ...(plugin === undefined ? {} : { plugin }), plugins };
+    return this.buildMutationResult(id, workspace);
   }
 
   async clientBundle(id: string, options: { workspace?: string; ifNoneMatch?: string } = {}): Promise<PluginClientBundleResult> {
-    if (this.latestSnapshot.length === 0 && !this.disposed) {
+    if (this.state.latestSnapshot.length === 0 && !this.disposed) {
       await this.sync(options.workspace === undefined ? {} : { workspace: options.workspace });
     }
-    const target = this.resolveClientTarget(id, options.workspace);
-    if (target === undefined || target.clientEntry === undefined) {
-      throw new Error(`No active client bundle for plugin "${id}"`);
-    }
-    let compiled: { etag: string; code: string };
-    try {
-      compiled = await this.bundles.compile(target.id, target.dir, target.clientEntry);
-    } catch (error) {
-      this.ctx.logger("plugins").error(
-        "plugin=%s client bundle compile failed: %s",
-        target.id,
-        errorDetailWithStack(error),
-      );
-      throw error;
-    }
-    if (options.ifNoneMatch !== undefined && options.ifNoneMatch === compiled.etag) {
-      return { notModified: true, etag: compiled.etag };
-    }
-    return { notModified: false, etag: compiled.etag, code: compiled.code };
+    return this.state.compileClientBundle(this.ctx, this.bundles, id, options);
   }
 
   workspaceTrustList(workspace?: string): WorkspaceTrustListResult {
@@ -728,14 +421,9 @@ export class PluginManager {
     await this.enqueue(async () => {
       const trustedList = setWorkspaceTrust(this.options.dataDir, normalized, trusted);
       this.activeWorkspace = normalized;
-      this.options.onTrustChanged?.({
-        workspace: normalized,
-        trusted,
-        trustedList,
-      });
+      this.options.onTrustChanged?.({ workspace: normalized, trusted, trustedList });
       const scanned = scanPluginsDirectory(resolveWorkspacePluginsDir(normalized), "workspace", normalized);
-      const affectedIds = new Set(scanned.manifests.map((item) => item.id));
-      await this.syncNow({ workspace: normalized, reason: "trust", forceIds: affectedIds });
+      await this.syncNow({ workspace: normalized, reason: "trust", forceIds: new Set(scanned.manifests.map((item) => item.id)) });
     });
     return inspectWorkspaceTrust(this.options.dataDir, normalized);
   }
@@ -749,146 +437,11 @@ export class PluginManager {
     }
     this.watcherController.dispose();
     await this.enqueue(async () => {
-      const orderedTeardown = reverseTopologicalOrder([...this.mounted.values()]);
-      for (const mounted of orderedTeardown) {
-        await mounted.fiber?.dispose();
-      }
-      this.mounted.clear();
+      await this.state.disposeAllFibers();
       await this.workspaceScope.dispose();
       await this.httpRouteFiber.dispose();
       this.bundles.clear();
-      this.clientErrors.clear();
-      this.clearLoggedClientErrorKeys();
-      this.latestCandidates = [];
-      this.latestSnapshot = [];
     });
-  }
-
-  private withUntrustedWorkspaceOverlay(base: readonly PluginInfo[], workspacePath: string): PluginInfo[] {
-    const builtins = new Set([
-      ...(this.options.builtins?.(undefined) ?? []).map((item) => item.id),
-      ...this.latestCandidates.filter((item) => item.tier === "builtin").map((item) => item.id),
-    ]);
-    return buildUntrustedWorkspaceOverlay(base, workspacePath, this.options.dataDir, builtins);
-  }
-
-  private buildSnapshot(candidates: readonly ResolvedCandidate[]): PluginInfo[] {
-    const connectorsSvc = this.ctx.get("connectors") as HostConnectorsService | undefined;
-    return candidates.map((candidate): PluginInfo => {
-      const err = this.errors.get(candidate.id);
-      const clientErr = candidate.enabled ? this.clientErrors.get(candidate.id) : undefined;
-      const mounted = this.mounted.get(candidate.id);
-      const mergedConnectors = listConnectorsForPlugin(
-        candidate.id,
-        candidate.name,
-        candidate.connectors,
-        connectorsSvc,
-      );
-      let status: PluginStatus;
-      let missingInject: string[] | undefined;
-
-      if (!candidate.enabled) {
-        status = "disabled";
-      } else if (mounted === undefined || err?.startsWith("Unhandled async error:")) {
-        status = "errored";
-      } else if (!candidate.hasHost || mounted.fiber === undefined) {
-        status = "active";
-      } else {
-        const readiness = inspectCordisFiber(mounted.ctx, mounted.fiber, mounted.inject);
-        if (readiness.status === "active") {
-          status = "active";
-        } else if (readiness.status === "pending") {
-          status = "pending";
-          if (readiness.missingInject.length > 0) {
-            missingInject = readiness.missingInject;
-          }
-        } else {
-          status = "errored";
-        }
-      }
-
-      const clientEtag = this.clientEtags.get(candidate.id);
-      const clientRoutePrefix = this.options.hostMode === "bot" ? "/bot-plugins" : "/plugins";
-      const clientPath = candidate.hasClient && candidate.clientEntry !== undefined
-        ? `${clientRoutePrefix}/${encodeURIComponent(candidate.id)}/client.js`
-        : undefined;
-      return {
-        id: candidate.id,
-        name: candidate.name,
-        version: candidate.version,
-        ...(candidate.description === undefined ? {} : { description: candidate.description }),
-        tier: mounted?.tier ?? candidate.tier,
-        status,
-        enabled: candidate.enabled,
-        ...(candidate.canDisable ? {} : { canDisable: false }),
-        overridesBuiltin: mounted !== undefined ? (mounted.tier !== "builtin" && candidate.overridesBuiltin) : candidate.overridesBuiltin,
-        removable: candidate.removable,
-        hasHost: candidate.hasHost,
-        hasClient: candidate.hasClient,
-        ...(candidate.hasSkills ? { hasSkills: true } : {}),
-        ...(clientPath === undefined ? {} : { clientPath }),
-        ...(clientEtag === undefined ? {} : { clientEtag }),
-        ...(candidate.dir === undefined ? {} : { dir: candidate.dir }),
-        ...(candidate.workspace === undefined ? {} : { workspace: candidate.workspace }),
-        watch: candidate.watch,
-        ...(candidate.origin === undefined ? {} : { origin: candidate.origin }),
-        ...(candidate.publicConfig === undefined ? {} : { config: candidate.publicConfig }),
-        ...(candidate.configSchema === undefined ? {} : { configSchema: candidate.configSchema }),
-        ...(candidate.inject.length > 0 ? { inject: [...candidate.inject] } : {}),
-        ...(candidate.provides.length > 0 ? { provides: [...candidate.provides] } : {}),
-        ...(missingInject === undefined ? {} : { missingInject }),
-        ...(err === undefined ? {} : { error: err }),
-        ...(clientErr === undefined ? {} : { clientError: clientErr }),
-        targets: [...candidate.targets],
-        scopes: { ...candidate.scopes },
-        ...(mergedConnectors.length > 0 ? { connectors: mergedConnectors } : {}),
-      };
-    });
-  }
-
-  private resolveRollbackFiber(
-    candidate: ResolvedCandidate,
-    previous: MountedFiber | undefined,
-    replacedMounted: ReadonlyMap<string, MountedFiber>,
-  ): MountedFiber | undefined {
-    const existing = previous ?? replacedMounted.get(candidate.id);
-    if (existing?.plugin !== undefined) return existing;
-    const fb = candidate.fallbackBuiltin;
-    if (fb === undefined) return undefined;
-    return {
-      id: candidate.id,
-      tier: "builtin",
-      sourceKey: "builtin:builtin:::",
-      signature: signatureOf(fb.config),
-      plugin: fb.plugin,
-      config: fb.config,
-      ctx: this.ctx,
-      inject: fb.inject,
-      provides: fb.provides,
-    };
-  }
-
-  private async tryRestoreRollback(
-    candidate: ResolvedCandidate,
-    rollback: MountedFiber | undefined,
-    detail: string,
-    msg: string,
-    changed: string[],
-  ): Promise<boolean> {
-    if (candidate.tier === "builtin" || rollback?.plugin === undefined) return false;
-    try {
-      const restored = rollback.ctx.plugin(rollback.plugin, rollback.config);
-      await restored;
-      this.mounted.set(candidate.id, { ...rollback, fiber: restored });
-      this.errors.set(candidate.id, `HMR reload failed (rolled back): ${detail}`);
-      this.ctx.logger("plugins").error("plugin=%s failed, restored previous fiber: %s", candidate.id, detail);
-      this.notifyUserWarning(`插件 ${candidate.name} 热重载失败（已回滚旧版本）：${msg}`);
-      if (!changed.includes(candidate.id)) changed.push(candidate.id);
-      return true;
-    } catch (restoreError) {
-      this.ctx.logger("plugins").error("plugin=%s rollback failed: %s", candidate.id, errorDetailWithStack(restoreError));
-      return false;
-    }
   }
 
   private async syncNow(params: {
@@ -902,276 +455,34 @@ export class PluginManager {
       if (params.workspace !== undefined) {
         this.activeWorkspace = params.workspace.trim() === "" ? undefined : canonicalPath(params.workspace);
       }
-
       const activeTrustedWs = this.currentTrustedWorkspace;
-      const activeWsKey = activeTrustedWs !== undefined ? pathComparisonKey(activeTrustedWs) : undefined;
-
-      const candidates = resolveCandidates({
+      const { candidates, changed } = await reconcilePluginFibers({
+        ctx: this.ctx,
         dataDir: this.options.dataDir,
         version: this.options.version,
         builtins: this.options.builtins?.(activeTrustedWs) ?? [],
-        bundledPluginsDirs: this.resolveBundledPluginsDirs(),
+        bundledPluginsDirs: this.state.resolveBundledDirs(this.options.bundledPluginsDirs),
         ...(this.options.extraUserPluginsDirs === undefined ? {} : { extraUserPluginsDirs: this.options.extraUserPluginsDirs }),
         ...(this.options.hostMode === undefined ? {} : { hostMode: this.options.hostMode }),
         ...(activeTrustedWs === undefined ? {} : { trustedWorkspace: activeTrustedWs }),
-        warn: (format, ...args) => this.ctx.logger("plugins").warn(format, ...args),
+        ...(params.forceIds === undefined ? {} : { forceIds: params.forceIds }),
+        bundles: this.bundles,
+        workspaceScope: this.workspaceScope,
+        state: this.state,
+        nextImportTag: () => `${Date.now()}-${++this.importCounter}`,
+        notifyUserWarning: (msg) => this.notifyUserWarning(msg),
       });
 
-      // 4. Unmount removed, disabled, tier-switched, or inactive-workspace fibers in reverse topological order.
-      const changed: string[] = [];
-      const candidateById = new Map(candidates.map((c) => [c.id, c]));
-      const toUnmount: MountedFiber[] = [];
-      const replacedMounted = new Map<string, MountedFiber>();
-      for (const mounted of this.mounted.values()) {
-        const target = candidateById.get(mounted.id);
-        const stillWanted = target !== undefined
-          && target.enabled
-          && target.manifestError === undefined
-          && target.tier === mounted.tier
-          && (mounted.tier !== "workspace" || mounted.workspaceKey === activeWsKey);
-        if (!stillWanted) {
-          toUnmount.push(mounted);
-          if (target !== undefined && target.enabled && target.tier !== mounted.tier) {
-            replacedMounted.set(mounted.id, mounted);
-          }
-        }
-      }
-
-      for (const mounted of reverseTopologicalOrder(toUnmount)) {
-        await mounted.fiber?.dispose();
-        this.mounted.delete(mounted.id);
-        this.clientEtags.delete(mounted.id);
-        this.clientErrors.delete(mounted.id);
-        changed.push(mounted.id);
-      }
-
-      const currentScopeWs = this.workspaceScope.activeWorkspacePath;
-      if (currentScopeWs !== undefined && (activeWsKey === undefined || pathComparisonKey(currentScopeWs) !== activeWsKey)) {
-        await this.workspaceScope.dispose();
-      }
-
-      // 5. Prepare external bundles & imports, extract dependency metadata, and topologically sort before mounting.
-      const externalNeeded = candidates.some(
-        (c) => c.enabled && c.builtinPlugin === undefined && c.hasHost && c.hostEntry !== undefined,
-      );
-      if (externalNeeded) await installHostModuleBridge();
-
-      const preparedList: PreparedCandidate[] = [];
-      for (const candidate of candidates) {
-        if (candidate.manifestError !== undefined) {
-          const rollback = !candidate.canDisable ? this.resolveRollbackFiber(candidate, undefined, replacedMounted) : undefined;
-          const restored = await this.tryRestoreRollback(candidate, rollback, candidate.manifestError, redactSensitiveText(candidate.manifestError), changed);
-          if (!restored) this.errors.set(candidate.id, candidate.manifestError);
-          continue;
-        }
-        if (!candidate.enabled) continue;
-
-        const sourceKey = `${candidate.tier}:${candidate.dir ?? "builtin"}:${candidate.hostEntry ?? ""}:${candidate.clientEntry ?? ""}:${candidate.skillsDir ?? ""}`;
-        const sig = signatureOf(candidate.effectiveConfig);
-        const pinnedGateway = candidate.tier === "builtin" && !candidate.canDisable && !candidate.canOverride;
-        const force = !pinnedGateway && params.forceIds?.has(candidate.id) === true;
-        if (this.circuitBroken.has(candidate.id) && !force) continue;
-        if (force) this.circuitBroken.delete(candidate.id);
-        const current = this.mounted.get(candidate.id);
-
-        if (current !== undefined && (pinnedGateway || (!force && current.sourceKey === sourceKey && current.signature === sig))) {
-          candidate.inject = current.inject;
-          candidate.provides = current.provides;
-          preparedList.push({ candidate, sourceKey, signature: sig, needsMount: false, skippedDueToError: false });
-          continue;
-        }
-
-        if (candidate.builtinPlugin !== undefined || (candidate.tier === "builtin" && candidate.dir === undefined)) {
-          preparedList.push({
-            candidate, sourceKey, signature: sig, needsMount: true, skippedDueToError: false,
-            ...(candidate.builtinPlugin === undefined ? {} : { pluginToMount: candidate.builtinPlugin }),
-          });
-          continue;
-        }
-
-        let clientEtag: string | undefined;
-        if (candidate.clientEntry !== undefined && candidate.dir !== undefined) {
-          try {
-            clientEtag = (await this.bundles.compile(candidate.id, candidate.dir, candidate.clientEntry)).etag;
-          } catch (error) {
-            const msg = redactSensitiveText(errorMessage(error));
-            const detail = errorDetailWithStack(error);
-            if (current !== undefined && force) {
-              this.errors.set(candidate.id, `Client bundle error (kept previous state): ${detail}`);
-              this.ctx.logger("plugins").error("plugin=%s client bundle compile failed (kept previous state): %s", candidate.id, detail);
-              this.notifyUserWarning(`插件 ${candidate.name} 前端热更新失败：${msg}`);
-              changed.push(candidate.id);
-              candidate.inject = current.inject;
-              candidate.provides = current.provides;
-              preparedList.push({ candidate, sourceKey, signature: sig, needsMount: false, skippedDueToError: true });
-              continue;
-            }
-            if (current !== undefined) {
-              await current.fiber?.dispose();
-              this.mounted.delete(candidate.id);
-            }
-            if (!(await this.tryRestoreRollback(candidate, this.resolveRollbackFiber(candidate, undefined, replacedMounted), detail, msg, changed))) {
-              this.errors.set(candidate.id, detail);
-              this.ctx.logger("plugins").error("plugin=%s client bundle compile failed: %s", candidate.id, detail);
-              this.notifyUserWarning(`插件 ${candidate.name} 前端编译失败：${msg}`);
-              changed.push(candidate.id);
-            }
-            preparedList.push({ candidate, sourceKey, signature: sig, needsMount: false, skippedDueToError: true });
-            continue;
-          }
-        }
-
-        if (!candidate.hasHost || candidate.hostEntry === undefined) {
-          preparedList.push({
-            candidate, sourceKey, signature: sig, needsMount: true, skippedDueToError: false,
-            ...(clientEtag === undefined ? {} : { clientEtag }),
-          });
-          continue;
-        }
-
-        let nextPlugin: Plugin;
-        try {
-          this.importCounter += 1;
-          const mod = await importExternalModule(candidate.hostEntry, `${Date.now()}-${this.importCounter}`, candidate.dir);
-          nextPlugin = resolveCordisPluginExport(mod, candidate.id, candidate.inject);
-          const depMeta = extractPluginDependencyMeta(mod, { inject: candidate.inject, provides: candidate.provides });
-          candidate.inject = depMeta.inject;
-          candidate.provides = depMeta.provides;
-        } catch (error) {
-          const msg = redactSensitiveText(errorMessage(error));
-          const detail = errorDetailWithStack(error);
-          if (current !== undefined && current.plugin !== undefined) {
-            this.errors.set(candidate.id, `HMR reload failed (rolled back): ${detail}`);
-            this.ctx.logger("plugins").error("plugin=%s reload import failed, keeping previous fiber: %s", candidate.id, detail);
-            this.notifyUserWarning(`插件 ${candidate.name} 热重载失败（已回滚旧版本）：${msg}`);
-            changed.push(candidate.id);
-            candidate.inject = current.inject;
-            candidate.provides = current.provides;
-            preparedList.push({ candidate, sourceKey, signature: sig, needsMount: false, skippedDueToError: true });
-            continue;
-          }
-          if (current !== undefined) {
-            await current.fiber?.dispose();
-            this.mounted.delete(candidate.id);
-          }
-          if (!(await this.tryRestoreRollback(candidate, this.resolveRollbackFiber(candidate, undefined, replacedMounted), detail, msg, changed))) {
-            this.errors.set(candidate.id, detail);
-            this.ctx.logger("plugins").error("plugin=%s import failed: %s", candidate.id, detail);
-            this.notifyUserWarning(`插件 ${candidate.name} 加载失败：${msg}`);
-            changed.push(candidate.id);
-          }
-          preparedList.push({ candidate, sourceKey, signature: sig, needsMount: false, skippedDueToError: true });
-          continue;
-        }
-
-        preparedList.push({
-          candidate, sourceKey, signature: sig, needsMount: true, skippedDueToError: false, pluginToMount: nextPlugin,
-          ...(clientEtag === undefined ? {} : { clientEtag }),
-        });
-      }
-
-      const preparedById = new Map(preparedList.map((item) => [item.candidate.id, item]));
-      const { ordered, cycles } = topologicalSortPlugins(preparedList.map((item) => item.candidate));
-      for (const cycle of cycles) {
-        this.ctx.logger("plugins").warn("plugin dependency cycle detected: %s", cycle.join(" -> "));
-      }
-
-      for (const orderedCandidate of ordered) {
-        const prepared = preparedById.get(orderedCandidate.id);
-        if (prepared === undefined || !prepared.needsMount || prepared.skippedDueToError) continue;
-
-        const { candidate, sourceKey, signature: sig, pluginToMount, clientEtag } = prepared;
-        const previous = this.mounted.get(candidate.id);
-        const targetCtx = candidate.tier === "workspace" && candidate.workspace !== undefined && candidate.workspaceKey !== undefined
-          ? await this.workspaceScope.ensure(candidate.workspaceKey, candidate.workspace)
-          : this.ctx;
-
-        if (!candidate.hasHost || pluginToMount === undefined) {
-          if (previous !== undefined) await previous.fiber?.dispose();
-          this.mounted.set(candidate.id, {
-            id: candidate.id,
-            tier: candidate.tier,
-            ...(candidate.workspaceKey === undefined ? {} : { workspaceKey: candidate.workspaceKey }),
-            sourceKey,
-            signature: sig,
-            config: candidate.effectiveConfig,
-            ctx: targetCtx,
-            inject: candidate.inject,
-            provides: candidate.provides,
-          });
-          if (clientEtag !== undefined) {
-            if (this.clientEtags.get(candidate.id) !== clientEtag) {
-              this.clientErrors.delete(candidate.id);
-              this.clearLoggedClientErrorKeys(candidate.id);
-            }
-            this.clientEtags.set(candidate.id, clientEtag);
-          }
-          this.errors.delete(candidate.id);
-          if (!changed.includes(candidate.id)) changed.push(candidate.id);
-          continue;
-        }
-
-        if (previous !== undefined) {
-          await previous.fiber?.dispose();
-          this.mounted.delete(candidate.id);
-        }
-
-        let nextFiber: { dispose(): unknown } | undefined;
-        try {
-          nextFiber = runWithPluginId(candidate.id, () =>
-            targetCtx.plugin(pluginToMount, candidate.effectiveConfig),
-          );
-          await nextFiber;
-          this.mounted.set(candidate.id, {
-            id: candidate.id,
-            tier: candidate.tier,
-            ...(candidate.workspaceKey === undefined ? {} : { workspaceKey: candidate.workspaceKey }),
-            sourceKey,
-            signature: sig,
-            plugin: pluginToMount,
-            config: candidate.effectiveConfig,
-            fiber: nextFiber,
-            ctx: targetCtx,
-            inject: candidate.inject,
-            provides: candidate.provides,
-          });
-          if (clientEtag !== undefined) {
-            if (this.clientEtags.get(candidate.id) !== clientEtag) {
-              this.clientErrors.delete(candidate.id);
-              this.clearLoggedClientErrorKeys(candidate.id);
-            }
-            this.clientEtags.set(candidate.id, clientEtag);
-          }
-          this.errors.delete(candidate.id);
-          if (!changed.includes(candidate.id)) changed.push(candidate.id);
-        } catch (error) {
-          const msg = redactSensitiveText(errorMessage(error));
-          const detail = errorDetailWithStack(error);
-          await nextFiber?.dispose();
-          if (await this.tryRestoreRollback(candidate, this.resolveRollbackFiber(candidate, previous, replacedMounted), detail, msg, changed)) {
-            continue;
-          }
-          this.errors.set(candidate.id, detail);
-          this.ctx.logger("plugins").error("plugin=%s apply failed: %s", candidate.id, detail);
-          if (candidate.tier !== "builtin") this.notifyUserWarning(`插件 ${candidate.name} 启动失败：${msg}`);
-          if (!changed.includes(candidate.id)) changed.push(candidate.id);
-        }
-      }
-
-      // Let Cordis settle cross-fiber `inject` activations/suspensions before inspecting `FiberState`.
-      await flushImmediate();
-
-      // 6. Build public snapshot and reconcile file watchers.
-      this.latestCandidates = candidates;
-      this.latestSnapshot = this.buildSnapshot(candidates);
+      this.state.latestCandidates = candidates;
+      this.state.latestSnapshot = this.state.buildSnapshot(this.ctx, candidates, this.options.hostMode);
       this.watcherController.reconcile(candidates);
 
       if (params.reason !== undefined && (changed.length > 0 || params.reason === "trust" || params.reason === "toggled" || params.reason === "configured")) {
-        const snapshot = this.activeWorkspace !== undefined ? this.withUntrustedWorkspaceOverlay(this.latestSnapshot, this.activeWorkspace) : [...this.latestSnapshot];
-        this.options.onChanged?.({ reason: params.reason, changedIds: changed.length > 0 ? changed : [...(params.forceIds ?? [])], plugins: snapshot });
+        this.emitChanged(params.reason, changed.length > 0 ? changed : [...(params.forceIds ?? [])]);
       }
-      if (params.reason !== undefined && (changed.length > 0 || params.reason === "trust" || params.reason === "toggled" || params.reason === "reloaded")) (this.ctx.get("commands") as { notifyChanged?: (r: string) => void } | undefined)?.notifyChanged?.("plugins-skills");
-
+      if (params.reason !== undefined && (changed.length > 0 || params.reason === "trust" || params.reason === "toggled" || params.reason === "reloaded")) {
+        (this.ctx.get("commands") as { notifyChanged?: (r: string) => void } | undefined)?.notifyChanged?.("plugins-skills");
+      }
       return changed;
     } finally {
       this.syncing = false;
