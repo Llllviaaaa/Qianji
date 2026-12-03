@@ -1,8 +1,15 @@
 //! Skills, themes and pets: listing them, installing themes and pets, and the
 //! one-time copy from Pi's directories (P6a).
 
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use serde::Serialize;
+
+use crate::commands::desktop::open_workspace_in_file_manager;
+use crate::commands::workspace::validate_workspace_directory;
+use crate::error::AppError;
 use crate::harness_host::harness_data_dir;
-use crate::*;
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -264,6 +271,8 @@ pub(crate) fn collect_resources(
 
 #[cfg(test)]
 mod tests {
+    use std::time::{SystemTime, UNIX_EPOCH};
+
     use super::*;
 
     #[test]

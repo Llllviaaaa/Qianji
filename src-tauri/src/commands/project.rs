@@ -4,8 +4,9 @@ use std::path::Path;
 
 use tauri::State;
 
+use crate::config::{normalize_path_key, projects_path, save_json_list, ProjectConfig};
 use crate::error::AppError;
-use crate::{normalize_path_key, projects_path, save_json_list, AppState, ProjectConfig};
+use crate::AppState;
 
 #[tauri::command]
 pub(crate) fn list_projects_cmd(
