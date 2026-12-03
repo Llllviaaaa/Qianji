@@ -9,9 +9,9 @@ import {
   useThemeState,
   useWorkspaceState,
 } from "@qianji/client";
-import type { CoreShellTopbarProps, SlotComponentProps } from "@qianji/client-slots";
+import { LegacyContributionHost, type CoreShellTopbarProps, type SlotComponentProps } from "@qianji/client-slots";
 import { BotHandoffReturnChip } from "./CoreShellModeSwitch";
-import { aggregateDiffStats, LegacyContributionHost, resolveActiveSessionTitle } from "./shellHelpers";
+import { aggregateDiffStats, resolveActiveSessionTitle } from "./shellHelpers";
 
 const NOOP_UNSUB = (): void => undefined;
 
@@ -129,9 +129,7 @@ export function CoreShellTopbar(props: SlotComponentProps<CoreShellTopbarProps, 
             className="icon-button"
             data-sidebar-toggle=""
             onClick={() => {
-              if (typeof window !== "undefined") {
-                window.dispatchEvent(new CustomEvent("qianji:sidebar-toggle-request"));
-              } else {
+              if (navigationService?.emitSidebarCommand({ type: "toggle-request" }) !== true) {
                 navigationService?.toggleSidebar();
               }
             }}
@@ -201,11 +199,7 @@ export function CoreShellTopbar(props: SlotComponentProps<CoreShellTopbarProps, 
                     disabled={cwd === ""}
                     onClick={() => {
                       setMoreOpen(false);
-                      if (typeof window !== "undefined") {
-                        window.dispatchEvent(new CustomEvent("qianji:open-workspace-preferred", { detail: { cwd } }));
-                      } else {
-                        void workspaceService?.openInFileManager(cwd);
-                      }
+                      void workspaceService?.openWorkspaceInPreferredEditor(cwd);
                     }}
                   >
                     打开工作区目录
@@ -232,9 +226,7 @@ export function CoreShellTopbar(props: SlotComponentProps<CoreShellTopbarProps, 
                     disabled={!connected || !hasMessages}
                     onClick={() => {
                       setMoreOpen(false);
-                      if (typeof window !== "undefined") {
-                        window.dispatchEvent(new CustomEvent("qianji:export-markdown-request"));
-                      }
+                      void navigationService?.requestExportMarkdown();
                     }}
                   >
                     导出为 Markdown...
@@ -278,14 +270,7 @@ export function CoreShellTopbar(props: SlotComponentProps<CoreShellTopbarProps, 
                       void sessionService
                         ?.archiveSession(sessionFile)
                         .then(() => {
-                          try {
-                            if (typeof window !== "undefined") {
-                              window.localStorage.removeItem("qianji:active-runtime");
-                              window.localStorage.removeItem("qianji:last-task");
-                            }
-                          } catch {
-                            // Ignore restricted storage environments.
-                          }
+                          sessionService.clearPersistedTaskState();
                           navigationService?.forgetSessions([sessionFile]);
                           navigationService?.navigate({ kind: "home", workspace: cwd });
                           navigationService?.showToast("已归档对话", "info");
@@ -371,9 +356,11 @@ export function CoreShellTopbar(props: SlotComponentProps<CoreShellTopbarProps, 
                 {contributions.topbarActions.map((action) => (
                   <span key={action.id} className="pid-wb-plugin-action">
                     <LegacyContributionHost
-                      id={action.id}
+                      entryId={action.id}
                       pluginId={action.pluginId}
                       slotKey="topbarActions"
+                      legacySlot="topbarActions"
+                      boundaryEntryId={`legacy:topbarActions:${action.id}`}
                       renderFn={action.render}
                       context={{ cwd, sessionFile }}
                       compact

@@ -24,7 +24,6 @@ const OVERSIZED_CEILINGS: Record<string, number> = {
   "src/lib/intelligentUi.ts": 533,
   "src/lib/clientPluginRuntime.ts": 636,
   "src/lib/harnessRuntime.ts": 858,
-  "src/components/SideChatPanel.tsx": 789,
   "src/store/runtime.ts": 625,
   "src/stores/workbenchStore.ts": 581,
   "src/components/ModelPicker.tsx": 522,

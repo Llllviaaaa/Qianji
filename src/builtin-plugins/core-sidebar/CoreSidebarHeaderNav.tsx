@@ -32,20 +32,11 @@ import type {
 } from "@qianji/client-slots";
 import {
   compactTimestamp,
-  dispatchSidebarClosePopovers,
-  dispatchSidebarClosePreview,
-  dispatchSidebarSearchActive,
   sameLocalPath,
 } from "./sidebarHelpers";
 
 const COLLAPSED_PLUGIN_PAGE_LIMIT = 3;
 const COLLAPSED_PLUGIN_PAGE_HEAD = 2;
-
-export function dispatchSidebarSearchQuery(query: string): void {
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent("qianji:sidebar-search-query", { detail: query }));
-  }
-}
 
 function readIsNarrowViewport(): boolean {
   return typeof window !== "undefined" && window.innerWidth > 0 && window.innerWidth <= 760;
@@ -59,15 +50,7 @@ export function CoreSidebarHeader(props: SlotComponentProps<SidebarHeaderSlotPro
   const workspaceSnap = useWorkspaceState(ctx);
   const themeSnap = useThemeState(ctx);
 
-  const [searchOpen, setSearchOpen] = useState(() => {
-    if (typeof window === "undefined") return false;
-    const win = window as Window & { __qianjiSidebarSearchPending?: boolean };
-    if (win.__qianjiSidebarSearchPending === true) {
-      win.__qianjiSidebarSearchPending = false;
-      return true;
-    }
-    return false;
-  });
+  const [searchOpen, setSearchOpen] = useState(() => navigationService?.consumeSidebarSearchPending() === true);
   const [query, setQuery] = useState("");
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [isNarrow, setIsNarrow] = useState(readIsNarrowViewport);
@@ -89,39 +72,38 @@ export function CoreSidebarHeader(props: SlotComponentProps<SidebarHeaderSlotPro
   }, []);
 
   useEffect(() => {
-    dispatchSidebarSearchActive(searchOpen);
+    navigationService?.emitSidebarCommand({ type: "set-search-active", active: searchOpen });
     if (searchOpen && typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
       window.requestAnimationFrame(() => searchInputRef.current?.focus());
     }
-  }, [searchOpen]);
+  }, [navigationService, searchOpen]);
 
   useEffect(() => {
-    if (typeof window === "undefined") return undefined;
-    const onSearchRequested = () => {
-      const win = window as Window & { __qianjiSidebarSearchPending?: boolean };
-      win.__qianjiSidebarSearchPending = false;
-      setSearchOpen(true);
-      setNotificationsOpen(false);
-      window.requestAnimationFrame(() => searchInputRef.current?.focus());
-    };
-    const onClearSearch = () => {
-      setQuery("");
-      setSearchOpen(false);
-      dispatchSidebarSearchQuery("");
-    };
-    const onClosePopovers = () => {
-      setSearchOpen(false);
-      setNotificationsOpen(false);
-    };
-    window.addEventListener("qianji:sidebar-search-request", onSearchRequested);
-    window.addEventListener("qianji:sidebar-clear-search", onClearSearch);
-    window.addEventListener("qianji:sidebar-close-popovers", onClosePopovers);
-    return () => {
-      window.removeEventListener("qianji:sidebar-search-request", onSearchRequested);
-      window.removeEventListener("qianji:sidebar-clear-search", onClearSearch);
-      window.removeEventListener("qianji:sidebar-close-popovers", onClosePopovers);
-    };
-  }, []);
+    if (navigationService === undefined) return undefined;
+    return navigationService.onSidebarCommand((command) => {
+      switch (command.type) {
+        case "focus-search":
+          navigationService.consumeSidebarSearchPending();
+          setSearchOpen(true);
+          setNotificationsOpen(false);
+          if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
+            window.requestAnimationFrame(() => searchInputRef.current?.focus());
+          }
+          return true;
+        case "clear-search":
+          setQuery("");
+          setSearchOpen(false);
+          navigationService.emitSidebarCommand({ type: "set-search-query", query: "" });
+          return true;
+        case "close-popovers":
+          setSearchOpen(false);
+          setNotificationsOpen(false);
+          return true;
+        default:
+          return false;
+      }
+    });
+  }, [navigationService]);
 
   useEffect(() => {
     if ((!searchOpen && !notificationsOpen) || typeof document === "undefined") return undefined;
@@ -157,13 +139,13 @@ export function CoreSidebarHeader(props: SlotComponentProps<SidebarHeaderSlotPro
 
   const updateQuery = (next: string) => {
     setQuery(next);
-    dispatchSidebarSearchQuery(next);
+    navigationService?.emitSidebarCommand({ type: "set-search-query", query: next });
   };
 
   const handleNewTask = () => {
     setNotificationsOpen(false);
-    dispatchSidebarClosePopovers();
-    dispatchSidebarClosePreview();
+    navigationService?.emitSidebarCommand({ type: "close-popovers" });
+    navigationService?.emitSidebarCommand({ type: "close-preview" });
     if (props.onNewTask !== undefined) {
       props.onNewTask();
     } else {
@@ -192,9 +174,7 @@ export function CoreSidebarHeader(props: SlotComponentProps<SidebarHeaderSlotPro
               title={`固定侧栏 (${toggleSidebarShortcut})`}
               aria-label="固定侧栏"
               onClick={() => {
-                if (typeof window !== "undefined") {
-                  window.dispatchEvent(new Event("qianji:sidebar-pin"));
-                }
+                navigationService?.emitSidebarCommand({ type: "pin" });
               }}
             >
               <Pin size={14} strokeWidth={1.75} />
@@ -206,7 +186,9 @@ export function CoreSidebarHeader(props: SlotComponentProps<SidebarHeaderSlotPro
               className="icon-button sidebar-close-button"
               title="收起侧栏"
               aria-label="收起侧栏"
-              onClick={dispatchSidebarClosePreview}
+              onClick={() => {
+                navigationService?.emitSidebarCommand({ type: "close-preview" });
+              }}
             >
               <X size={14} strokeWidth={1.75} />
             </button>
@@ -219,7 +201,7 @@ export function CoreSidebarHeader(props: SlotComponentProps<SidebarHeaderSlotPro
             aria-expanded={searchOpen}
             onClick={() => {
               const next = !searchOpen;
-              dispatchSidebarClosePopovers();
+              navigationService?.emitSidebarCommand({ type: "close-popovers" });
               setSearchOpen(next);
               setNotificationsOpen(false);
             }}
@@ -234,7 +216,7 @@ export function CoreSidebarHeader(props: SlotComponentProps<SidebarHeaderSlotPro
             aria-expanded={notificationsOpen}
             onClick={() => {
               const next = !notificationsOpen;
-              dispatchSidebarClosePopovers();
+              navigationService?.emitSidebarCommand({ type: "close-popovers" });
               setNotificationsOpen(next);
               setSearchOpen(false);
             }}
@@ -299,7 +281,7 @@ export function CoreSidebarHeader(props: SlotComponentProps<SidebarHeaderSlotPro
                     className="sidebar-notification-open"
                     onClick={() => {
                       setNotificationsOpen(false);
-                      dispatchSidebarClosePreview();
+                      navigationService?.emitSidebarCommand({ type: "close-preview" });
                       navigationService?.markNotificationRead(notification.id);
                       const targetSession = notification.sessionFile
                         ? sessions.find((item) => sameLocalPath(item.file, notification.sessionFile))
@@ -419,8 +401,8 @@ export function CoreSidebarPrimaryNav(props: SlotComponentProps<SidebarNavSlotPr
   const newChatShortcut = themeSnap?.shortcutNewChat || "Ctrl+Shift+N";
 
   const closeOverlays = () => {
-    dispatchSidebarClosePopovers();
-    dispatchSidebarClosePreview();
+    navigationService?.emitSidebarCommand({ type: "close-popovers" });
+    navigationService?.emitSidebarCommand({ type: "close-preview" });
   };
 
   return (

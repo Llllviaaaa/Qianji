@@ -1,5 +1,4 @@
-import { useId, type ReactNode } from "react";
-import { SlotKernelErrorBoundary } from "@qianji/client-slots";
+import { useId } from "react";
 import type { SessionServiceSnapshot, TranscriptDensity, UiMessage } from "@qianji/client";
 
 type SessionItem = SessionServiceSnapshot["sessions"][number];
@@ -10,9 +9,6 @@ export interface PanelSizeBounds {
   readonly fallback: number;
   readonly step: number;
 }
-
-export const SIDEBAR_WIDTH_KEY = "qianji:sidebar-width";
-export const WORKSPACE_PANEL_WIDTH_KEY = "qianji:workspace-panel-width";
 
 export const SIDEBAR_BOUNDS: PanelSizeBounds = {
   min: 200,
@@ -44,27 +40,6 @@ export function clampPanelSize(value: number, bounds: PanelSizeBounds, maxOverri
   const upper = maxOverride === undefined ? bounds.max : Math.max(bounds.min, Math.min(bounds.max, maxOverride));
   if (!Number.isFinite(value)) return bounds.fallback;
   return Math.round(Math.min(upper, Math.max(bounds.min, value)));
-}
-
-export function readStoredPanelSize(key: string, bounds: PanelSizeBounds): number {
-  if (typeof window === "undefined") return bounds.fallback;
-  try {
-    const raw = window.localStorage.getItem(key);
-    if (raw === null) return bounds.fallback;
-    const parsed = Number(raw);
-    return Number.isFinite(parsed) ? clampPanelSize(parsed, bounds) : bounds.fallback;
-  } catch {
-    return bounds.fallback;
-  }
-}
-
-export function writeStoredPanelSize(key: string, size: number): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(key, String(Math.round(size)));
-  } catch {
-    // Ignore storage write errors in restricted webviews.
-  }
 }
 
 export function resolveWorkspacePanelMaxWidth(viewportWidth: number, scale: number, sidebarWidth: number): number {
@@ -133,52 +108,5 @@ export function DockLeftIcon({ open = false, size = 15 }: { readonly open?: bool
       <path d="M6.25 2.5V13.5" stroke="currentColor" strokeWidth="1.25" />
       <rect x="1.75" y="2.25" width="12.5" height="11.5" rx="2.5" stroke="currentColor" strokeWidth="1.3" />
     </svg>
-  );
-}
-
-function LegacyContributionBody<C>({
-  renderFn,
-  context,
-}: {
-  readonly renderFn: (ctx: C) => ReactNode;
-  readonly context: C;
-}): ReactNode {
-  return renderFn(context);
-}
-
-/** Fault-isolated renderer for legacy `ctx.contributions` items inside built-in core plugins. */
-export function LegacyContributionHost<C>({
-  id,
-  pluginId,
-  slotKey,
-  renderFn,
-  context,
-  compact = false,
-}: {
-  readonly id: string;
-  readonly pluginId?: string;
-  readonly slotKey: string;
-  readonly renderFn: (ctx: C) => ReactNode;
-  readonly context: C;
-  readonly compact?: boolean;
-}): ReactNode {
-  const resolvedPluginId = pluginId ?? "builtin";
-  return (
-    <div
-      data-qj-plugin={resolvedPluginId}
-      data-qj-slot={slotKey}
-      data-qj-legacy-slot={slotKey}
-      data-qj-entry={id}
-      style={{ display: "contents" }}
-    >
-      <SlotKernelErrorBoundary
-        pluginId={resolvedPluginId}
-        entryId={`legacy:${slotKey}:${id}`}
-        slotKey={slotKey}
-        compact={compact}
-      >
-        <LegacyContributionBody renderFn={renderFn} context={context} />
-      </SlotKernelErrorBoundary>
-    </div>
   );
 }

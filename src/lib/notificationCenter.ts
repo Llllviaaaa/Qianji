@@ -1,6 +1,7 @@
 import type { AppNotification } from "../types";
+import { STORAGE_KEYS } from "./storageKeys";
 
-const NOTIFICATION_STORAGE_KEY = "qianji:notifications:v1";
+const NOTIFICATION_STORAGE_KEY = STORAGE_KEYS.notifications;
 const MAX_NOTIFICATIONS = 50;
 
 export type NotificationDraft = Omit<AppNotification, "createdAt" | "read"> & {

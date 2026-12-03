@@ -1,5 +1,5 @@
+import { redactSensitiveText } from "@qianji/protocol";
 import type { AppNotification, Toast } from "./types";
-import { redactSensitiveText } from "./lib/redact";
 import {
   appendNotification,
   persistNotifications,

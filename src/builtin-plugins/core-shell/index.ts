@@ -64,11 +64,7 @@ export const coreShellPlugin: Plugin.Object = {
     const dispatchTerminalShortcut = () => {
       ctx.navigationService.closeSettings();
       ctx.navigationService.setHubView(null);
-      if (typeof window !== "undefined") {
-        window.dispatchEvent(new CustomEvent("qianji:toggle-terminal-shortcut"));
-      } else {
-        ctx.workbenchService.toggleBottom();
-      }
+      ctx.workbenchService.toggleTerminalShortcutPanel();
     };
 
     const isPaneAvailable = (paneId: string): boolean => {
@@ -125,13 +121,7 @@ export const coreShellPlugin: Plugin.Object = {
             !sc.inTerminal &&
             !ctx.navigationService.getSnapshot().settingsOpen,
           run: () => {
-            if (typeof window !== "undefined") {
-              const ev = new CustomEvent("qianji:sidebar-toggle-request", { cancelable: true });
-              window.dispatchEvent(ev);
-              if (!ev.defaultPrevented) {
-                ctx.navigationService.toggleSidebar();
-              }
-            } else {
+            if (!ctx.navigationService.emitSidebarCommand({ type: "toggle-request" })) {
               ctx.navigationService.toggleSidebar();
             }
           },
@@ -143,10 +133,8 @@ export const coreShellPlugin: Plugin.Object = {
           label: "打开设置",
           allowInEditable: true,
           run: () => {
-            if (isBotStageActive() && typeof window !== "undefined") {
-              const ev = new CustomEvent("qianji:bot-open-settings", { cancelable: true });
-              window.dispatchEvent(ev);
-              if (ev.defaultPrevented) return;
+            if (isBotStageActive() && ctx.navigationService.requestBotOpenSettings()) {
+              return;
             }
             ctx.navigationService.openSettings("general");
           },
@@ -223,9 +211,7 @@ export const coreShellPlugin: Plugin.Object = {
       allowInEditable: true,
       when: (sc) => !isBotStageActive() && !sc.inTerminal && !ctx.navigationService.getSnapshot().settingsOpen,
       run: () => {
-        if (typeof window !== "undefined") {
-          window.dispatchEvent(new CustomEvent("qianji:sidebar-search-open"));
-        } else {
+        if (!ctx.navigationService.emitSidebarCommand({ type: "open-search" })) {
           ctx.navigationService.setSidebarVisible(true);
         }
       },
@@ -298,28 +284,10 @@ export const coreShellPlugin: Plugin.Object = {
       allowInEditable: true,
       when: (sc) => !sc.inTerminal && ctx.workspaceService.getSnapshot().cwd !== "",
       run: async () => {
-        if (typeof window !== "undefined") {
-          window.dispatchEvent(
-            new CustomEvent("qianji:open-workspace-preferred", {
-              detail: { cwd: ctx.workspaceService.getSnapshot().cwd },
-            }),
-          );
-        } else {
-          await ctx.workspaceService.openInFileManager();
-        }
+        await ctx.workspaceService.openWorkspaceInPreferredEditor(
+          ctx.workspaceService.getSnapshot().cwd,
+        );
       },
-    });
-
-    ctx.effect(() => {
-      if (typeof window === "undefined") return () => undefined;
-      const onSetMode = (event: Event) => {
-        const detail = (event as CustomEvent<string>).detail;
-        if (detail === "bot" || detail === "agent") {
-          ctx.navigationService.setShellMode(detail);
-        }
-      };
-      window.addEventListener("qianji:set-shell-mode", onSetMode);
-      return () => window.removeEventListener("qianji:set-shell-mode", onSetMode);
     });
 
     // Notify user non-blockingly when a slot override abdicates back to fallback (ADR 0023 §5.1).

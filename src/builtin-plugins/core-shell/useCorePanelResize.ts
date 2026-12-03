@@ -2,34 +2,31 @@ import {
   useCallback,
   useEffect,
   useRef,
-  useState,
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import {
   clampPanelSize,
-  readStoredPanelSize,
   resolveWorkspacePanelMaxWidth,
   SIDEBAR_BOUNDS,
   WORKSPACE_PANEL_BOUNDS,
-  WORKSPACE_PANEL_WIDTH_KEY,
-  writeStoredPanelSize,
 } from "./shellHelpers";
 
 export function useCorePanelResize({
   sidebarWidth,
   sidebarVisible,
+  workspacePanelWidth,
   layoutScale,
   onSidebarWidthChange,
+  onWorkspacePanelWidthChange,
 }: {
   readonly sidebarWidth: number;
   readonly sidebarVisible: boolean;
+  readonly workspacePanelWidth: number;
   readonly layoutScale: number;
   readonly onSidebarWidthChange: (nextWidth: number) => void;
+  readonly onWorkspacePanelWidthChange: (nextWidth: number) => void;
 }) {
-  const [workspacePanelWidth, setWorkspacePanelWidth] = useState(() =>
-    readStoredPanelSize(WORKSPACE_PANEL_WIDTH_KEY, WORKSPACE_PANEL_BOUNDS),
-  );
   const cleanupRef = useRef<(() => void) | null>(null);
 
   useEffect(
@@ -114,10 +111,9 @@ export function useCorePanelResize({
       const viewportWidth = typeof window !== "undefined" ? window.innerWidth : 1440;
       const maxWidth = resolveWorkspacePanelMaxWidth(viewportWidth, layoutScale, sidebarVisible ? sidebarWidth : 0);
       const clamped = clampPanelSize(nextWidth, WORKSPACE_PANEL_BOUNDS, maxWidth);
-      setWorkspacePanelWidth(clamped);
-      writeStoredPanelSize(WORKSPACE_PANEL_WIDTH_KEY, clamped);
+      onWorkspacePanelWidthChange(clamped);
     },
-    [layoutScale, sidebarVisible, sidebarWidth],
+    [layoutScale, onWorkspacePanelWidthChange, sidebarVisible, sidebarWidth],
   );
 
   const beginWorkspaceResize = useCallback(

@@ -1,5 +1,3 @@
-import type { ReactNode } from "react";
-import { SlotKernelErrorBoundary } from "@qianji/client-slots";
 import type {
   NavigationSnapshot,
   SessionServiceSnapshot,
@@ -15,34 +13,8 @@ export const PINNED_SESSIONS_KEY = "qianji:pinned-sessions";
 export const COLLAPSED_PROJECTS_KEY = "qianji:collapsed-projects";
 export const GROUP_MODE_KEY = "qianji:sidebar-group-mode";
 export const SIDEBAR_PROJECT_ORDER_KEY = "qianji:sidebar-project-order";
-export const ACTIVE_RUNTIME_KEY = "qianji:active-runtime";
-export const LAST_TASK_KEY = "qianji:last-task";
 export const VISIBLE_THREADS_PER_PROJECT = 5;
 export const VISIBLE_RECENT_THREADS = 15;
-
-export function dispatchSidebarClosePreview(): void {
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new Event("qianji:sidebar-close-preview"));
-  }
-}
-
-export function dispatchSidebarSearchActive(active: boolean): void {
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent("qianji:sidebar-search-active", { detail: active }));
-  }
-}
-
-export function dispatchSidebarClosePopovers(): void {
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new Event("qianji:sidebar-close-popovers"));
-  }
-}
-
-export function dispatchSidebarClearSearch(): void {
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new Event("qianji:sidebar-clear-search"));
-  }
-}
 
 export function compactTimestamp(timestamp: number, now = Date.now()): string {
   if (!timestamp || !Number.isFinite(timestamp)) return "";
@@ -345,45 +317,4 @@ export function buildSidebarProjectGroups(options: {
     if (leftLatest !== rightLatest) return rightLatest - leftLatest;
     return repoName(leftPath).localeCompare(repoName(rightPath));
   });
-}
-
-function LegacySidebarBody<C>({
-  renderFn,
-  context,
-}: {
-  readonly renderFn: (ctx: C) => ReactNode;
-  readonly context: C;
-}): ReactNode {
-  return renderFn(context);
-}
-
-export function LegacySidebarSectionHost<C>({
-  id,
-  pluginId,
-  renderFn,
-  context,
-}: {
-  readonly id: string;
-  readonly pluginId?: string;
-  readonly renderFn: (ctx: C) => ReactNode;
-  readonly context: C;
-}): ReactNode {
-  const resolvedPluginId = pluginId ?? "builtin";
-  return (
-    <div
-      data-qj-plugin={resolvedPluginId}
-      data-qj-slot="leftSidebar"
-      data-qj-legacy-slot="leftSidebar"
-      data-qj-entry={id}
-      style={{ display: "contents" }}
-    >
-      <SlotKernelErrorBoundary
-        pluginId={resolvedPluginId}
-        entryId={`legacy:leftSidebar:${id}`}
-        slotKey="leftSidebar"
-      >
-        <LegacySidebarBody renderFn={renderFn} context={context} />
-      </SlotKernelErrorBoundary>
-    </div>
-  );
 }

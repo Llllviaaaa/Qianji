@@ -3,11 +3,12 @@ import { describeError } from "../lib/errors";
 import { subscribeToRuntimes } from "../lib/agent";
 import { harnessRuntimes } from "../lib/harnessRuntime";
 import { sameLocalPath } from "../lib/pathIdentity";
+import { clearPersistedTaskState, STORAGE_KEYS } from "../lib/storageKeys";
 import { useAppStore } from "../store";
 import type { ConnectionState, SessionInfo } from "../types";
 
-export const ACTIVE_RUNTIME_KEY = "qianji:active-runtime";
-export const LAST_TASK_KEY = "qianji:last-task";
+export const ACTIVE_RUNTIME_KEY = STORAGE_KEYS.activeRuntime;
+export const LAST_TASK_KEY = STORAGE_KEYS.lastTask;
 
 interface PersistedTask {
   cwd: string;
@@ -93,8 +94,7 @@ export function useRuntimeBootstrap({
           && !current.sessions.some((session) => sameLocalPath(session.file, current.sessionFile));
         if (restoredSessionMissing) {
           const workspace = current.cwd;
-          window.localStorage.removeItem(ACTIVE_RUNTIME_KEY);
-          window.localStorage.removeItem(LAST_TASK_KEY);
+          clearPersistedTaskState();
           try {
             await current.disconnect();
           } catch (error) {
@@ -103,7 +103,7 @@ export function useRuntimeBootstrap({
           current.prepareNewTask();
           onDraftModeChange(true);
           if (workspace) {
-            window.localStorage.setItem("qianji:last-workspace", workspace);
+            window.localStorage.setItem(STORAGE_KEYS.lastWorkspace, workspace);
             onDraftWorkspaceChange(workspace);
           }
         } else {
@@ -126,7 +126,7 @@ export function useRuntimeBootstrap({
   useEffect(() => {
     if (!runtimeRecoveryDone || !autoConnect || autoConnectedRef.current || connection !== "disconnected") return;
     const lastTask = readPersistedTask();
-    const lastWorkspace = lastTask?.cwd || window.localStorage.getItem("qianji:last-workspace");
+    const lastWorkspace = lastTask?.cwd || window.localStorage.getItem(STORAGE_KEYS.lastWorkspace);
     if (!lastWorkspace) return;
     const restoredSession = lastTask?.sessionFile
       && sessions.some((session) => sameLocalPath(session.file, lastTask.sessionFile))
@@ -143,7 +143,7 @@ export function useRuntimeBootstrap({
   useEffect(() => {
     if (!runtimeId || !cwd) return;
     window.localStorage.setItem(ACTIVE_RUNTIME_KEY, runtimeId);
-    window.localStorage.setItem("qianji:last-workspace", cwd);
+    window.localStorage.setItem(STORAGE_KEYS.lastWorkspace, cwd);
     if (!draftMode && sessionFile) {
       window.localStorage.setItem(LAST_TASK_KEY, JSON.stringify({ cwd, sessionFile } satisfies PersistedTask));
     } else {

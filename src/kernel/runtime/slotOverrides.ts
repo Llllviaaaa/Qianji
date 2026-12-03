@@ -7,8 +7,9 @@
  * to automatic election.
  */
 import { useSyncExternalStore } from "react";
+import { STORAGE_KEYS } from "../../lib/storageKeys";
 
-export const SLOT_OVERRIDES_STORAGE_KEY = "qianji:slot-overrides";
+export const SLOT_OVERRIDES_STORAGE_KEY = STORAGE_KEYS.slotOverrides;
 
 export type RuntimePluginTier = "builtin" | "user" | "workspace";
 

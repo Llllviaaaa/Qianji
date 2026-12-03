@@ -56,6 +56,7 @@ export type {
   NavigationServiceOptions,
   NavigationSnapshot,
   SettingsPageId,
+  SidebarUiCommand,
   UiShellMode,
 } from "./navigationService";
 

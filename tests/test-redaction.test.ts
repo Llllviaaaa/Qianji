@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { redactSensitiveText } from "../src/lib/redact";
+import { redactSensitiveText } from "@qianji/protocol";
 import { test } from "vitest";
 
 test("redaction", async () => {

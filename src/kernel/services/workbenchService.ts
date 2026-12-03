@@ -6,6 +6,7 @@
  * without leaking raw Zustand store internals.
  */
 import { Context, Service } from "@deepseek-ai/cordis";
+import { STORAGE_KEYS } from "../../lib/storageKeys";
 import type {
   PaneDropZone,
   WorkbenchSplitDirection,
@@ -36,10 +37,45 @@ declare module "@deepseek-ai/cordis" {
   }
 }
 
+const MIN_WORKSPACE_PANEL_WIDTH = 268;
+const MAX_WORKSPACE_PANEL_WIDTH = 1080;
+const DEFAULT_WORKSPACE_PANEL_WIDTH = 460;
+const MIN_BOTTOM_PANEL_HEIGHT = 140;
+const MAX_BOTTOM_PANEL_HEIGHT = 560;
+const DEFAULT_BOTTOM_PANEL_HEIGHT = 240;
+
+function clampDimension(value: number, min: number, max: number, fallback: number): number {
+  if (!Number.isFinite(value)) return fallback;
+  return Math.min(max, Math.max(min, Math.round(value)));
+}
+
+function readStoredDimension(key: string, min: number, max: number, fallback: number): number {
+  if (typeof window === "undefined") return fallback;
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (raw === null) return fallback;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) && parsed > 0 ? clampDimension(parsed, min, max, fallback) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeStoredDimension(key: string, value: number): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(key, String(Math.round(value)));
+  } catch {
+    // Ignore storage write errors in restricted webviews.
+  }
+}
+
 export interface WorkbenchServiceSnapshot {
   readonly rightOpen: boolean;
   readonly rightMaximized: boolean;
+  readonly workspacePanelWidth: number;
   readonly bottomOpen: boolean;
+  readonly bottomPanelHeight: number;
   readonly activeBottomTab: string;
   readonly inspectorOpen: boolean;
   readonly openPanes: readonly string[];
@@ -56,7 +92,10 @@ export interface WorkbenchServiceSnapshot {
   readonly terminalCreateNonce: number;
 }
 
-function buildWorkbenchSnapshot(): WorkbenchServiceSnapshot {
+function buildWorkbenchSnapshot(
+  workspacePanelWidth: number,
+  bottomPanelHeight: number,
+): WorkbenchServiceSnapshot {
   const wb = useWorkbenchStore.getState();
   const layout = useWorkbenchLayoutStore.getState();
   const cwd = useAppStore.getState().cwd || wb.activeFileCwd || undefined;
@@ -70,7 +109,9 @@ function buildWorkbenchSnapshot(): WorkbenchServiceSnapshot {
   return {
     rightOpen: wb.rightOpen,
     rightMaximized: wb.rightMaximized,
+    workspacePanelWidth,
     bottomOpen: wb.bottomOpen,
+    bottomPanelHeight,
     activeBottomTab: wb.activeBottomTab,
     inspectorOpen: layout.inspectorOpen,
     openPanes: layout.openPanes,
@@ -89,6 +130,8 @@ function buildWorkbenchSnapshot(): WorkbenchServiceSnapshot {
 }
 
 interface WorkbenchInternalState {
+  workspacePanelWidth: number;
+  bottomPanelHeight: number;
   snapshot: WorkbenchServiceSnapshot;
   readonly emitter: ServiceEmitter;
 }
@@ -99,17 +142,27 @@ export class WorkbenchService extends Service {
 
   constructor(ctx: Context) {
     super(ctx, "workbenchService");
+    const initialRightWidth = readStoredDimension(
+      STORAGE_KEYS.workspacePanelWidth,
+      MIN_WORKSPACE_PANEL_WIDTH,
+      MAX_WORKSPACE_PANEL_WIDTH,
+      DEFAULT_WORKSPACE_PANEL_WIDTH,
+    );
+    const initialBottomHeight = readStoredDimension(
+      STORAGE_KEYS.bottomPanelHeight,
+      MIN_BOTTOM_PANEL_HEIGHT,
+      MAX_BOTTOM_PANEL_HEIGHT,
+      DEFAULT_BOTTOM_PANEL_HEIGHT,
+    );
     this.internal = {
-      snapshot: buildWorkbenchSnapshot(),
+      workspacePanelWidth: initialRightWidth,
+      bottomPanelHeight: initialBottomHeight,
+      snapshot: buildWorkbenchSnapshot(initialRightWidth, initialBottomHeight),
       emitter: new ServiceEmitter("workbenchService"),
     };
 
     const sync = () => {
-      const next = buildWorkbenchSnapshot();
-      if (!shallowEqualObject(this.internal.snapshot, next)) {
-        this.internal.snapshot = next;
-        this.internal.emitter.emit();
-      }
+      this.publish();
     };
 
     const offWb = useWorkbenchStore.subscribe(sync);
@@ -126,6 +179,17 @@ export class WorkbenchService extends Service {
     });
   }
 
+  private publish(): void {
+    const next = buildWorkbenchSnapshot(
+      this.internal.workspacePanelWidth,
+      this.internal.bottomPanelHeight,
+    );
+    if (!shallowEqualObject(this.internal.snapshot, next)) {
+      this.internal.snapshot = next;
+      this.internal.emitter.emit();
+    }
+  }
+
   getSnapshot(): WorkbenchServiceSnapshot {
     return this.internal.snapshot;
   }
@@ -133,6 +197,36 @@ export class WorkbenchService extends Service {
   subscribe(listener: () => void): () => void {
     const rawUnsub = this.internal.emitter.add(listener);
     return trackContextEffect(this.ctx, rawUnsub);
+  }
+
+  setWorkspacePanelWidth(width: number): void {
+    const clamped = clampDimension(
+      width,
+      MIN_WORKSPACE_PANEL_WIDTH,
+      MAX_WORKSPACE_PANEL_WIDTH,
+      DEFAULT_WORKSPACE_PANEL_WIDTH,
+    );
+    if (this.internal.workspacePanelWidth === clamped) return;
+    this.internal.workspacePanelWidth = clamped;
+    writeStoredDimension(STORAGE_KEYS.workspacePanelWidth, clamped);
+    this.publish();
+  }
+
+  setBottomPanelHeight(height: number): void {
+    const clamped = clampDimension(
+      height,
+      MIN_BOTTOM_PANEL_HEIGHT,
+      MAX_BOTTOM_PANEL_HEIGHT,
+      DEFAULT_BOTTOM_PANEL_HEIGHT,
+    );
+    if (this.internal.bottomPanelHeight === clamped) return;
+    this.internal.bottomPanelHeight = clamped;
+    writeStoredDimension(STORAGE_KEYS.bottomPanelHeight, clamped);
+    this.publish();
+  }
+
+  toggleTerminalShortcutPanel(): void {
+    useWorkbenchLayoutStore.getState().toggleTerminalShortcutPanel();
   }
 
   openPane(paneId: string): void {

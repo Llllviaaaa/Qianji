@@ -1,6 +1,7 @@
 import type { ModelInfo } from "../types";
+import { STORAGE_KEYS } from "./storageKeys";
 
-const MODEL_CATALOG_STORAGE_KEY = "qianji:model-catalog:v1";
+const MODEL_CATALOG_STORAGE_KEY = STORAGE_KEYS.modelCatalog;
 const MAX_CACHED_MODELS = 1_000;
 
 export interface CachedModelCatalog {

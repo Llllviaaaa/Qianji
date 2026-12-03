@@ -432,6 +432,22 @@ export declare function SlotFactoryHost(props: {
   readonly fallback?: ReactNode;
 }): ReactNode;
 export declare function SlotRoot(props: { readonly fallback?: ReactNode }): ReactNode;
+export interface LegacyContributionHostProps<TCtx = unknown> {
+  readonly pluginId?: string;
+  readonly entryId: string;
+  readonly slotKey: string;
+  readonly domSlot?: string;
+  readonly legacySlot?: string;
+  readonly boundaryEntryId?: string;
+  readonly renderFn: (ctx: TCtx) => ReactNode;
+  readonly context: TCtx;
+  readonly compact?: boolean;
+  readonly className?: string;
+  readonly as?: "div" | "span";
+}
+export declare function LegacyContributionHost<TCtx = unknown>(
+  props: LegacyContributionHostProps<TCtx>,
+): ReactNode;
 `;
 
 export const CLIENT_PRIMITIVES_DTS = `import type {
@@ -712,10 +728,54 @@ export interface SessionHandleHookResult {
   readonly snapshot: SessionHandleSnapshot | null;
 }
 
+export type SidebarUiCommand =
+  | { readonly type: "pin" }
+  | { readonly type: "close-preview" }
+  | { readonly type: "toggle-request" }
+  | { readonly type: "open-search" }
+  | { readonly type: "focus-search" }
+  | { readonly type: "set-search-active"; readonly active: boolean }
+  | { readonly type: "set-search-query"; readonly query: string }
+  | { readonly type: "clear-search" }
+  | { readonly type: "close-popovers" };
+
 export interface FrontendSubscribableService<S = Record<string, unknown>> {
   getSnapshot(...args: unknown[]): S;
   subscribe(listener: () => void): () => void;
   [method: string]: unknown;
+}
+
+export interface NavigationServiceBridge extends FrontendSubscribableService {
+  onAppQuitRequest(handler: () => void | Promise<void>): () => void;
+  requestAppQuit(): Promise<boolean>;
+  onExportMarkdownRequest(handler: () => void | Promise<void>): () => void;
+  requestExportMarkdown(): Promise<boolean>;
+  onBotOpenSettings(handler: () => boolean | void): () => void;
+  requestBotOpenSettings(): boolean;
+  onSidebarCommand(handler: (command: SidebarUiCommand) => boolean | void): () => void;
+  emitSidebarCommand(command: SidebarUiCommand): boolean;
+  markSidebarSearchPending(): void;
+  consumeSidebarSearchPending(): boolean;
+}
+
+export interface WorkspaceServiceBridge extends FrontendSubscribableService {
+  refreshEditors(): Promise<readonly Record<string, unknown>[]>;
+  openWorkspaceInPreferredEditor(cwd?: string): Promise<void>;
+}
+
+export interface WorkbenchServiceBridge extends FrontendSubscribableService {
+  setWorkspacePanelWidth(width: number): void;
+  setBottomPanelHeight(height: number): void;
+  toggleTerminalShortcutPanel(): void;
+}
+
+export interface ComposerServiceBridge extends FrontendSubscribableService {
+  onFocusInput(listener: (sessionKey: string) => void): () => void;
+  focusInput(sessionKey?: string): boolean;
+}
+
+export interface SessionServiceBridge extends FrontendSubscribableService {
+  clearPersistedTaskState(): void;
 }
 
 export declare function useClientContext(explicitCtx?: Context): Context | undefined;
@@ -748,15 +808,22 @@ export declare function useSlotOverrides(): Readonly<Record<string, string>>;
 
 export const CORDIS_CLIENT_KERNEL_AUGMENTATION = `
 import type { ClientSlotsService } from "@qianji/client-slots";
-import type { FrontendSubscribableService } from "@qianji/client";
+import type {
+  ComposerServiceBridge,
+  FrontendSubscribableService,
+  NavigationServiceBridge,
+  SessionServiceBridge,
+  WorkbenchServiceBridge,
+  WorkspaceServiceBridge,
+} from "@qianji/client";
 
 export interface Context {
   slots: ClientSlotsService;
-  sessionService: FrontendSubscribableService;
-  workspaceService: FrontendSubscribableService;
-  composerService: FrontendSubscribableService;
-  workbenchService: FrontendSubscribableService;
-  navigationService: FrontendSubscribableService;
+  sessionService: SessionServiceBridge;
+  workspaceService: WorkspaceServiceBridge;
+  composerService: ComposerServiceBridge;
+  workbenchService: WorkbenchServiceBridge;
+  navigationService: NavigationServiceBridge;
   themeService: FrontendSubscribableService;
   shortcutService: FrontendSubscribableService;
   menuService: FrontendSubscribableService;

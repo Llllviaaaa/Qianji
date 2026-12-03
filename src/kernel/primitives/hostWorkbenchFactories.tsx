@@ -23,7 +23,7 @@ import { ReviewDiffTab as HostReviewDiffTab } from "../../components/workbench/R
 import { TerminalPanel as HostTerminalPanel } from "../../components/workbench/TerminalPanel";
 import { WorkbenchContextCard } from "../../components/workbench/WorkbenchContextCard";
 import { agent } from "../../lib/agent";
-import type { CodeReviewScope } from "../../lib/codeReview";
+import { buildCodeReviewPrompt, type CodeReviewScope } from "../../lib/codeReview";
 import { deriveSubagentActivities, deriveTaskPlan } from "../../lib/envSources";
 import { describeError } from "../../lib/errors";
 import {
@@ -231,17 +231,7 @@ function HostReviewFactory({
           current.prepareNewTask();
           if (wsTarget !== "") await useAppStore.getState().connect(wsTarget);
         }
-        const scope =
-          target.mode === "base-branch"
-            ? `审查当前分支相对于基线分支 ${target.baseBranch} 的代码更改。先运行 git merge-base HEAD ${target.baseBranch}，再检查从合并基点到 HEAD 的差异。`
-            : "审查当前未提交的代码更改，包括已暂存、未暂存和未跟踪文件。";
-        const sent = await useAppStore.getState().sendMessage(
-          [
-            scope,
-            "只报告由这些更改引入、作者明确会修复的离散问题，重点检查正确性、回归风险、安全性和缺失测试；按严重程度列出发现。没有可操作问题时请直接说明。",
-            "需要定位到具体改动行的意见，请另起一行输出 ::code-comment{title=\"[P1] 简短标题\" body=\"问题、触发场景和修复方向\" file=\"相对或绝对文件路径\" start=行号 end=行号 priority=1}。正文保持普通 Markdown，不要输出 JSON。",
-          ].join("\n\n"),
-        );
+        const sent = await useAppStore.getState().sendMessage(buildCodeReviewPrompt(target));
         if (sent) {
           ctx?.get("navigationService")?.setDraftMode(false);
         }

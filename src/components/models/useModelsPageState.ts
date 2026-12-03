@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { agent } from "../../lib/agent";
+import { describeError } from "../../lib/errors";
 import { harnessProviders, type ProviderSummary } from "../../lib/harnessProviders";
 import { buildModelCatalog, groupProviders, modelKey } from "../../lib/modelProviders";
 import { queryKeys } from "../../lib/queries";
@@ -10,7 +11,6 @@ import { useAppStore } from "../../store";
 import type { AppSettings, ModelProviderConfig, ModelProviderInput } from "../../types";
 import {
   checkProviderWithElapsed,
-  errorText,
   type AccordionEntry,
   type CheckState,
   type Notice,
@@ -58,7 +58,7 @@ export function useModelsPageState(form: AppSettings, update: Update) {
 
   const loading = providersQuery.isFetching || refreshMutation.isPending;
   const failure = refreshMutation.error ?? providersQuery.error;
-  const loadError = failure ? errorText(failure) : "";
+  const loadError = failure ? describeError(failure) : "";
 
   const [query, setQuery] = useState("");
   const [expandedId, setExpandedId] = useState<string | null | undefined>(undefined);
@@ -143,7 +143,7 @@ export function useModelsPageState(form: AppSettings, update: Update) {
       await harnessProviders.setKey(provider.id, apiKey);
       applyProviders(await harnessProviders.list(), `已连接 ${provider.name}`);
     } catch (error) {
-      setNotice({ kind: "error", text: `连接 ${provider.name} 失败：${errorText(error)}` });
+      setNotice({ kind: "error", text: `连接 ${provider.name} 失败：${describeError(error)}` });
     } finally {
       setConnecting(null);
     }
@@ -181,7 +181,7 @@ export function useModelsPageState(form: AppSettings, update: Update) {
       setNotice({ kind: "success", text: `已启用 ${preset.name}` });
       void reloadProviderCatalog();
     } catch (error) {
-      setNotice({ kind: "error", text: `启用 ${preset.name} 失败：${errorText(error)}` });
+      setNotice({ kind: "error", text: `启用 ${preset.name} 失败：${describeError(error)}` });
     } finally {
       setConnecting(null);
     }
@@ -196,7 +196,7 @@ export function useModelsPageState(form: AppSettings, update: Update) {
       await harnessProviders.setKey(provider.id, "");
       applyProviders(await harnessProviders.list(), `已断开 ${provider.name}`);
     } catch (error) {
-      setNotice({ kind: "error", text: `断开失败：${errorText(error)}` });
+      setNotice({ kind: "error", text: `断开失败：${describeError(error)}` });
     } finally {
       setConnecting(null);
     }
@@ -271,7 +271,7 @@ export function useModelsPageState(form: AppSettings, update: Update) {
       setExpandedId(null);
       await afterConfigChange(`已移除 ${provider.name}`);
     } catch (error) {
-      setNotice({ kind: "error", text: `删除失败：${errorText(error)}` });
+      setNotice({ kind: "error", text: `删除失败：${describeError(error)}` });
     }
   };
 

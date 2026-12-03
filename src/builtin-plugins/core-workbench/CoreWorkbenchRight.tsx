@@ -34,7 +34,6 @@ import {
 
 export { CoreWorkbenchTilingGrid } from "./CoreWorkbenchTilingGrid";
 
-const WORKSPACE_PANEL_WIDTH_KEY = "qianji:workspace-panel-width";
 const MIN_RIGHT_WIDTH = 268;
 const MAX_RIGHT_WIDTH = 1080;
 const DEFAULT_RIGHT_WIDTH = 460;
@@ -47,18 +46,6 @@ function maxViewportRightWidth(layoutScale = 1): number {
 
 function clampRightWidth(width: number, layoutScale = 1): number {
   return Math.min(maxViewportRightWidth(layoutScale), Math.max(MIN_RIGHT_WIDTH, Math.round(width)));
-}
-
-function readPersistedRightWidth(): number {
-  if (typeof window === "undefined") return DEFAULT_RIGHT_WIDTH;
-  try {
-    const raw = window.localStorage.getItem(WORKSPACE_PANEL_WIDTH_KEY);
-    if (raw === null) return DEFAULT_RIGHT_WIDTH;
-    const parsed = Number(raw);
-    return Number.isFinite(parsed) && parsed > 0 ? clampRightWidth(parsed) : DEFAULT_RIGHT_WIDTH;
-  } catch {
-    return DEFAULT_RIGHT_WIDTH;
-  }
 }
 
 /** Right workbench shell registered on `shell.workbench.right`. */
@@ -80,17 +67,21 @@ export function CoreWorkbenchRight({
   useSlotRegistryVersion(registry);
 
   const layoutScale = theme?.resolvedScale ?? 1;
-  const [panelWidth, setPanelWidth] = useState(readPersistedRightWidth);
+  const [fallbackWidth, setFallbackWidth] = useState(DEFAULT_RIGHT_WIDTH);
+  const panelWidth = workbench?.workspacePanelWidth ?? fallbackWidth;
+  const setPanelWidth = useCallback(
+    (next: number | ((prev: number) => number)) => {
+      const current = workbenchService?.getSnapshot().workspacePanelWidth ?? panelWidth;
+      const target = typeof next === "function" ? next(current) : next;
+      if (workbenchService !== undefined) {
+        workbenchService.setWorkspacePanelWidth(target);
+      } else {
+        setFallbackWidth(target);
+      }
+    },
+    [panelWidth, workbenchService],
+  );
   const resizeCleanupRef = useRef<(() => void) | null>(null);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    try {
-      window.localStorage.setItem(WORKSPACE_PANEL_WIDTH_KEY, String(panelWidth));
-    } catch {
-      // Ignore storage write errors.
-    }
-  }, [panelWidth]);
 
   useEffect(
     () => () => {
@@ -190,7 +181,7 @@ export function CoreWorkbenchRight({
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", cleanup);
     window.addEventListener("pointercancel", cleanup);
-  }, [effectiveWidth, layoutScale]);
+  }, [effectiveWidth, layoutScale, setPanelWidth]);
 
   if (!rightOpen || (!inspectorOpen && activePanes.length === 0)) return null;
 

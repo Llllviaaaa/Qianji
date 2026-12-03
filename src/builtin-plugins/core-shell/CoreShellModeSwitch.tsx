@@ -10,8 +10,7 @@ import {
   useRpcState,
   useThemeState,
 } from "@qianji/client";
-import type { BoundRenderSlotFn } from "@qianji/client-slots";
-import { LegacyContributionHost } from "./shellHelpers";
+import { LegacyContributionHost, type BoundRenderSlotFn } from "@qianji/client-slots";
 
 const NOOP_UNSUB = (): void => undefined;
 
@@ -158,9 +157,11 @@ export function CoreShellStatusbar({
         {leftLegacyStatusItems.map((item) => (
           <LegacyContributionHost
             key={item.id}
-            id={item.id}
+            entryId={item.id}
             pluginId={item.pluginId}
             slotKey="status.bar"
+            legacySlot="status.bar"
+            boundaryEntryId={`legacy:status.bar:${item.id}`}
             renderFn={item.render}
             context={{ cwd: effectiveCwd, sessionFile }}
             compact
@@ -172,9 +173,11 @@ export function CoreShellStatusbar({
         {rightLegacyStatusItems.map((item) => (
           <LegacyContributionHost
             key={item.id}
-            id={item.id}
+            entryId={item.id}
             pluginId={item.pluginId}
             slotKey="status.bar"
+            legacySlot="status.bar"
+            boundaryEntryId={`legacy:status.bar:${item.id}`}
             renderFn={item.render}
             context={{ cwd: effectiveCwd, sessionFile }}
             compact
@@ -224,9 +227,11 @@ export function CoreShellGlobalChrome({
         {contributions.overlays.map((overlay) => (
           <LegacyContributionHost
             key={overlay.id}
-            id={overlay.id}
+            entryId={overlay.id}
             pluginId={overlay.pluginId}
             slotKey="overlays"
+            legacySlot="overlays"
+            boundaryEntryId={`legacy:overlays:${overlay.id}`}
             renderFn={overlay.render}
             context={{ cwd: effectiveCwd, sessionFile }}
           />

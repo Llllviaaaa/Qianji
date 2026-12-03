@@ -10,6 +10,7 @@ import { agent } from "../../lib/agent";
 import { isBotHarnessSessionFile, stripAnyHarnessSessionPrefix } from "../../lib/botHarnessRuntime";
 import type { RewindExecutionResult, RewindMode } from "../../lib/harnessRuntime";
 import { sameLocalPath } from "../../lib/pathIdentity";
+import { clearPersistedTaskState } from "../../lib/storageKeys";
 import { useAppStore } from "../../store";
 import type {
   AppSettings,
@@ -303,10 +304,15 @@ export class SessionService extends Service {
     await state.setSessionName(trimmed);
   }
 
+  clearPersistedTaskState(): void {
+    clearPersistedTaskState();
+  }
+
   async archiveSession(sessionFile: string): Promise<void> {
     await agent.archiveSession(sessionFile);
     const state = useAppStore.getState();
     if (state.sessionFile !== null && sameLocalPath(state.sessionFile, sessionFile)) {
+      clearPersistedTaskState();
       await state.disconnect().catch(() => undefined);
     }
     await state.refreshSessions();
@@ -320,6 +326,7 @@ export class SessionService extends Service {
   async deleteSession(sessionFile: string): Promise<void> {
     const state = useAppStore.getState();
     if (state.sessionFile !== null && sameLocalPath(state.sessionFile, sessionFile)) {
+      clearPersistedTaskState();
       await state.abort().catch(() => undefined);
       await state.disconnect().catch(() => undefined);
     }

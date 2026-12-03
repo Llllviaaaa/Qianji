@@ -229,11 +229,7 @@ export function CoreShellMenubar(props: SlotComponentProps<CoreShellMenubarProps
                   disabled={cwd === ""}
                   onClick={() => {
                     closeMenu();
-                    if (typeof window !== "undefined") {
-                      window.dispatchEvent(new CustomEvent("qianji:open-workspace-preferred", { detail: { cwd } }));
-                    } else {
-                      void workspaceService?.openInFileManager(cwd);
-                    }
+                    void workspaceService?.openWorkspaceInPreferredEditor(cwd);
                   }}
                 >
                   打开工作区目录  Ctrl+Shift+O
@@ -243,9 +239,7 @@ export function CoreShellMenubar(props: SlotComponentProps<CoreShellMenubarProps
                   disabled={!connected || !hasMessages}
                   onClick={() => {
                     closeMenu();
-                    if (typeof window !== "undefined") {
-                      window.dispatchEvent(new CustomEvent("qianji:export-markdown-request"));
-                    }
+                    void navigationService?.requestExportMarkdown();
                   }}
                 >
                   导出为 Markdown...
@@ -256,11 +250,9 @@ export function CoreShellMenubar(props: SlotComponentProps<CoreShellMenubarProps
                   type="button"
                   onClick={() => {
                     closeMenu();
-                    if (typeof window !== "undefined") {
-                      window.dispatchEvent(new CustomEvent("qianji:app-quit-request"));
-                    } else {
-                      void appWindow?.close();
-                    }
+                    void (navigationService?.requestAppQuit() ?? Promise.resolve(false)).then((handled) => {
+                      if (!handled) void appWindow?.close();
+                    });
                   }}
                 >
                   退出
@@ -345,11 +337,7 @@ export function CoreShellMenubar(props: SlotComponentProps<CoreShellMenubarProps
                     closeMenu();
                     navigationService?.closeSettings();
                     navigationService?.setHubView(null);
-                    if (typeof window !== "undefined") {
-                      window.dispatchEvent(new CustomEvent("qianji:toggle-terminal-shortcut"));
-                    } else {
-                      workbenchService?.toggleBottom();
-                    }
+                    workbenchService?.toggleTerminalShortcutPanel();
                   }}
                 >
                   集成终端  Ctrl+J

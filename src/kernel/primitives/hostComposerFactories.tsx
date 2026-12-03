@@ -18,7 +18,6 @@ import { ComposerDirectiveBar } from "../../components/composer/ComposerDirectiv
 import { ComposerSuggestionMenus } from "../../components/composer/ComposerSuggestionMenus";
 import { useComposerSuggestionsAndDrop } from "../../components/composer/useComposerSuggestionsAndDrop";
 import { insertNewlineAtSelection, resolveChatEnterAction } from "../../lib/composerKeys";
-import { rewindController } from "../../lib/rewindController";
 import { findMentionCandidates } from "../../lib/workspaceSearch";
 import { useAppStore } from "../../store";
 import type { AttachmentPayload, SlashCommand } from "../../types";
@@ -123,25 +122,24 @@ function HostComposerInputFactory({
     [composerService, sessionKey],
   );
 
-  // Bind main composer draft to `rewindController` so `/rewind` restores text & focuses input.
+  // Focus & move caret to end when `composerService.focusInput(sessionKey)` fires (e.g. after `/rewind`).
   useEffect(() => {
-    if (disabled || isolated) return undefined;
-    return rewindController.bindTextBridge({
-      getText: () => textRef.current,
-      setText: (nextText, focus) => {
-        updateDraft(nextText);
-        setCaret(nextText.length);
-        if (focus && typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
-          window.requestAnimationFrame(() => {
-            const el = textareaRef.current;
-            if (el === null) return;
-            el.focus();
-            el.setSelectionRange(nextText.length, nextText.length);
-          });
-        }
-      },
+    if (disabled || isolated || composerService === undefined) return undefined;
+    return composerService.onFocusInput((targetKey) => {
+      if (targetKey !== sessionKey) return;
+      if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
+        window.requestAnimationFrame(() => {
+          const el = textareaRef.current;
+          if (el === null) return;
+          const end = textRef.current.length;
+          el.focus();
+          el.setSelectionRange(end, end);
+        });
+      } else {
+        textareaRef.current?.focus();
+      }
     });
-  }, [disabled, isolated, updateDraft]);
+  }, [composerService, disabled, isolated, sessionKey]);
 
   // Auto-grow `<textarea>` up to 160px on text changes.
   useEffect(() => {

@@ -2,17 +2,14 @@
  * Pure tiling layout math, slot-registry pane discovery, and fault-isolated
  * legacy contribution wrapper for `core-workbench` (ADR 0023).
  */
-import { createElement, useSyncExternalStore, type ReactNode } from "react";
+import { useSyncExternalStore } from "react";
 import type {
   ClientWorkbenchTabContribution,
   PaneDropZone,
   WorkbenchSplitDirection,
   WorkbenchTileNode,
 } from "@qianji/client";
-import {
-  SlotKernelErrorBoundary,
-  type SlotRegistry,
-} from "@qianji/client-slots";
+import type { SlotRegistry } from "@qianji/client-slots";
 
 export interface NormalizedRect {
   readonly left: number;
@@ -316,45 +313,4 @@ export function resolvePaneTitle(
   const known = KNOWN_PANE_TITLES[paneId];
   if (known !== undefined) return known;
   return legacyTabs.find((tab) => tab.id === paneId)?.label ?? paneId;
-}
-
-function LegacyBodyInvoker<TCtx>({
-  renderFn,
-  context,
-}: {
-  readonly renderFn: (ctx: TCtx) => ReactNode;
-  readonly context: TCtx;
-}): ReactNode {
-  return renderFn(context);
-}
-
-/** Fault-isolated child Fiber wrapper for legacy `ctx.contributions` render callbacks. */
-export function LegacyContributionHost<TCtx>({
-  pluginId,
-  entryId,
-  slotKey,
-  renderFn,
-  context,
-}: {
-  readonly pluginId: string;
-  readonly entryId: string;
-  readonly slotKey: string;
-  readonly renderFn: (ctx: TCtx) => ReactNode;
-  readonly context: TCtx;
-}): ReactNode {
-  return createElement(
-    "div",
-    {
-      "data-qj-plugin": pluginId,
-      "data-qj-slot": slotKey,
-      "data-qj-entry": entryId,
-      style: { display: "contents" },
-    },
-    createElement(SlotKernelErrorBoundary, {
-      pluginId,
-      entryId,
-      slotKey,
-      children: createElement(LegacyBodyInvoker<TCtx>, { renderFn, context }),
-    }),
-  );
 }

@@ -1,26 +1,28 @@
 /**
  * Frontend Cordis `workspaceService` (ADR 0023 Phase 2).
  *
- * Wraps active workspace directory, project options, Git snapshot/restore,
- * workspace trust status, directory/file IO, and external opener actions.
+ * Wraps active workspace directory, project options, detected editors, Git
+ * snapshot/restore, workspace trust status, directory/file IO, and external
+ * opener actions behind a typed Cordis service.
  */
 import { Context, Service } from "@deepseek-ai/cordis";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import type {
-  WorkspaceTrustChangedNotification,
-  WorkspaceTrustEntry,
-  WorkspaceTrustListResult,
-} from "@qianji/protocol";
+import type { WorkspaceTrustChangedNotification } from "@qianji/protocol";
 import { agent } from "../../lib/agent";
+import { describeError } from "../../lib/errors";
 import { harnessRuntimes } from "../../lib/harnessRuntime";
-import { normalizeLocalPath, sameLocalPath } from "../../lib/pathIdentity";
+import { sameLocalPath } from "../../lib/pathIdentity";
 import { pluginClient } from "../../lib/pluginClient";
+import { queryKeys } from "../../lib/queries";
+import { queryClient } from "../../lib/queryClient";
+import { preferredEditorFor } from "../../lib/workspaceEditors";
 import { useAppStore } from "../../store";
 import type {
   GitSnapshot,
   ProjectConfig,
   WorkspaceDirEntry,
+  WorkspaceEditorInfo,
   WorkspaceFileContent,
 } from "../../types";
 import {
@@ -30,6 +32,17 @@ import {
   shallowEqualObject,
   trackContextEffect,
 } from "./shared";
+import {
+  dedupeWorkspaces,
+  defaultTrustStatus,
+  readStoredWorkspace,
+  trustFromListResult,
+  writeStoredWorkspace,
+  type WorkspaceServiceSnapshot,
+  type WorkspaceTrustStatus,
+} from "./workspaceHelpers";
+
+export type { WorkspaceServiceSnapshot, WorkspaceTrustStatus };
 
 declare module "@deepseek-ai/cordis" {
   interface Context {
@@ -37,101 +50,10 @@ declare module "@deepseek-ai/cordis" {
   }
 }
 
-const LAST_WORKSPACE_KEY = "qianji:last-workspace";
-
-export interface WorkspaceTrustStatus {
-  readonly workspace: string;
-  readonly trusted: boolean;
-  readonly hasProjectPlugins: boolean;
-  readonly hasProjectConfig: boolean;
-  readonly pluginIds: readonly string[];
-  readonly trustedList: readonly WorkspaceTrustEntry[];
-}
-
-export interface WorkspaceServiceSnapshot {
-  readonly cwd: string;
-  readonly draftWorkspace: string;
-  readonly workspaceOptions: readonly string[];
-  readonly projects: readonly ProjectConfig[];
-  readonly git: GitSnapshot | null;
-  readonly trust: WorkspaceTrustStatus;
-  readonly connected: boolean;
-  readonly hostConnected: boolean;
-}
-
-function readStoredWorkspace(): string {
-  try {
-    return typeof window !== "undefined" ? window.localStorage.getItem(LAST_WORKSPACE_KEY) ?? "" : "";
-  } catch {
-    return "";
-  }
-}
-
-function writeStoredWorkspace(workspace: string): void {
-  try {
-    if (typeof window !== "undefined") {
-      window.localStorage.setItem(LAST_WORKSPACE_KEY, workspace);
-    }
-  } catch {
-    // Ignore storage write errors in restricted webviews.
-  }
-}
-
-function dedupeWorkspaces(paths: readonly string[]): string[] {
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const raw of paths) {
-    const trimmed = raw.trim();
-    if (trimmed === "") continue;
-    const key = normalizeLocalPath(trimmed);
-    if (key === "" || seen.has(key)) continue;
-    seen.add(key);
-    out.push(trimmed);
-  }
-  return out;
-}
-
-function defaultTrustStatus(workspace: string, trustedList: readonly WorkspaceTrustEntry[] = []): WorkspaceTrustStatus {
-  const trusted = workspace !== "" && trustedList.some((entry) => sameLocalPath(entry.path, workspace));
-  return {
-    workspace,
-    trusted,
-    hasProjectPlugins: false,
-    hasProjectConfig: false,
-    pluginIds: [],
-    trustedList,
-  };
-}
-
-function trustFromListResult(
-  workspace: string,
-  result: WorkspaceTrustListResult,
-): { readonly status: WorkspaceTrustStatus; readonly canonicalWorkspace: string } {
-  const current = result.current;
-  if (current !== undefined) {
-    return {
-      status: {
-        // Keep the caller's workspace string so snapshot lookup stays aligned even when
-        // Host canonicalizes symlinks or Windows 8.3 short paths (`RUNNER~1` -> `runneradmin`).
-        workspace: workspace !== "" ? workspace : current.workspace,
-        trusted: current.trusted,
-        hasProjectPlugins: current.hasProjectPlugins,
-        hasProjectConfig: current.hasProjectConfig,
-        pluginIds: [...current.pluginIds],
-        trustedList: [...result.trusted],
-      },
-      canonicalWorkspace: current.workspace,
-    };
-  }
-  return {
-    status: defaultTrustStatus(workspace, result.trusted),
-    canonicalWorkspace: workspace,
-  };
-}
-
 interface WorkspaceInternalState {
   draftWorkspace: string;
   projects: readonly ProjectConfig[];
+  editors: readonly WorkspaceEditorInfo[];
   overrideGit: { cwd: string; snapshot: GitSnapshot | null } | null;
   trust: WorkspaceTrustStatus;
   trustCanonicalWorkspace: string;
@@ -151,6 +73,7 @@ export class WorkspaceService extends Service {
     this.internal = {
       draftWorkspace: initialDraft,
       projects: [],
+      editors: [],
       overrideGit: null,
       trust: defaultTrustStatus(initialCwd),
       trustCanonicalWorkspace: initialCwd,
@@ -161,21 +84,7 @@ export class WorkspaceService extends Service {
     this.internal.snapshot = this.computeSnapshot();
 
     const syncSnapshot = () => {
-      const next = this.computeSnapshot();
-      const prev = this.internal.snapshot;
-      const unchanged =
-        prev.cwd === next.cwd
-        && prev.draftWorkspace === next.draftWorkspace
-        && prev.git === next.git
-        && prev.connected === next.connected
-        && prev.hostConnected === next.hostConnected
-        && prev.projects === next.projects
-        && shallowEqualArray(prev.workspaceOptions, next.workspaceOptions)
-        && shallowEqualObject(prev.trust, next.trust);
-      if (!unchanged) {
-        this.internal.snapshot = next;
-        this.internal.emitter.emit();
-      }
+      this.publish();
     };
 
     const offStore = useAppStore.subscribe(() => {
@@ -223,20 +132,10 @@ export class WorkspaceService extends Service {
       void this.refreshTrust().catch(() => undefined);
     });
 
-    const onProjectsChanged = () => {
-      void this.refreshProjects();
-    };
-    if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
-      window.addEventListener("qianji:projects-changed", onProjectsChanged);
-    }
-
     ctx.effect(() => () => {
       offStore();
       offTrust();
       offPluginChanged();
-      if (typeof window !== "undefined" && typeof window.removeEventListener === "function") {
-        window.removeEventListener("qianji:projects-changed", onProjectsChanged);
-      }
       this.internal.emitter.clear();
     });
   }
@@ -271,6 +170,7 @@ export class WorkspaceService extends Service {
       draftWorkspace: this.internal.draftWorkspace,
       workspaceOptions: options,
       projects: this.internal.projects,
+      editors: this.internal.editors,
       git,
       trust,
       connected: app.connection === "running",
@@ -288,6 +188,7 @@ export class WorkspaceService extends Service {
       && prev.connected === next.connected
       && prev.hostConnected === next.hostConnected
       && prev.projects === next.projects
+      && prev.editors === next.editors
       && shallowEqualArray(prev.workspaceOptions, next.workspaceOptions)
       && shallowEqualObject(prev.trust, next.trust);
     if (!unchanged) {
@@ -303,6 +204,27 @@ export class WorkspaceService extends Service {
   subscribe(listener: () => void): () => void {
     const rawUnsub = this.internal.emitter.add(listener);
     return trackContextEffect(this.ctx, rawUnsub);
+  }
+
+  setWorkspaceEditors(editors: readonly WorkspaceEditorInfo[]): void {
+    if (shallowEqualArray(this.internal.editors, editors)) return;
+    this.internal.editors = [...editors];
+    this.publish();
+  }
+
+  async refreshEditors(): Promise<readonly WorkspaceEditorInfo[]> {
+    if (!isTauriEnvironment()) return this.internal.editors;
+    try {
+      const list = await queryClient.fetchQuery({
+        queryKey: queryKeys.workspaceEditors(),
+        queryFn: () => agent.listWorkspaceEditors(),
+        staleTime: Infinity,
+      });
+      this.setWorkspaceEditors(list);
+    } catch {
+      // Keep last known editors list when backend is unavailable.
+    }
+    return this.internal.editors;
   }
 
   syncDraftWorkspace(workspace: string): void {
@@ -337,11 +259,7 @@ export class WorkspaceService extends Service {
     if (isTauriEnvironment()) {
       void agent
         .registerProject(trimmed)
-        .then(() => {
-          if (typeof window !== "undefined") {
-            window.dispatchEvent(new Event("qianji:projects-changed"));
-          }
-        })
+        .then(() => this.refreshProjects())
         .catch(() => undefined);
     }
   }
@@ -454,6 +372,26 @@ export class WorkspaceService extends Service {
       return;
     }
     await agent.openWorkspaceInFileManager(target);
+  }
+
+  /** Open `cwd` (or active workspace) in the preferred configured IDE, falling back to OS file manager. */
+  async openWorkspaceInPreferredEditor(cwd?: string): Promise<void> {
+    const target = (cwd ?? this.effectiveCwd()).trim();
+    if (target === "") return;
+    const editors = this.internal.editors.length > 0
+      ? this.internal.editors
+      : await this.refreshEditors();
+    const defaultOpener = useAppStore.getState().settings?.defaultFileOpener;
+    const editor = preferredEditorFor(target, [...editors], defaultOpener);
+    try {
+      if (editor !== null) {
+        await agent.openFileInEditor(target, editor.id, { workspace: target });
+      } else {
+        await agent.openWorkspaceInFileManager(target);
+      }
+    } catch (error) {
+      useAppStore.getState().showToast(`打开工作区失败：${describeError(error)}`, "error");
+    }
   }
 
   async stageGitFiles(paths: string[], cwd?: string): Promise<void> {
