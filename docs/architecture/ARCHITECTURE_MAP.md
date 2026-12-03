@@ -1,32 +1,33 @@
-# Qianji Architecture Map & Day-1 Entropy Audit
+# Qianji Architecture Map (Post-Governance Reference)
 
-> **Baseline Commit**: `71f6e8d4eabb7808ae22afdba838c06ec3dc95db` (`origin/master`, branched from `origin/main` on 2026-12-03)
+> **Baseline Commit**: `71f6e8d4eabb7808ae22afdba838c06ec3dc95db` (Wave 0, 2026-12-03)
+> **Post-Governance Commit**: `efe4a9705881165d3b3eac49c6306976b970f1a9` (PRs `#208`–`#216`, `344 files changed`, `+23,924 / -32,777`, **net `-8,853 LOC`**)
 > **Governing ADRs**: [ADR 0005](../adr/0005-repository-layout.md), [ADR 0016](../adr/0016-dynamic-plugins-and-hmr.md), [ADR 0017](../adr/0017-plugin-trust-model.md), [ADR 0023](../adr/0023-frontend-microkernel-and-core-pluginization.md), [ADR 0024](../adr/0024-agent-loop-v2-architecture.md), [ADR 0025](../adr/0025-architecture-entropy-governance.md)
 > **Companion Ledgers**: [TASK_POOL.md](TASK_POOL.md) · [ENTROPY_REDUCTION_PROGRESS.md](ENTROPY_REDUCTION_PROGRESS.md) · [PENDING_DECISIONS.md](PENDING_DECISIONS.md)
 
 ---
 
-## 1. Three-Plane Architecture & Verified Codebase Footprint
+## 1. Three-Plane Architecture & Post-Governance Codebase Footprint
 
-Qianji runs across three strictly isolated execution planes that do not share memory or module graphs (enforced by [`eslint.config.js`](../../eslint.config.js) and [`tests/test-package-boundaries.test.ts`](../../tests/test-package-boundaries.test.ts)):
+Qianji runs across three strictly isolated execution planes that do not share memory or module graphs (mechanically enforced by [`eslint.config.js`](../../eslint.config.js), [`tests/test-package-boundaries.test.ts`](../../tests/test-package-boundaries.test.ts), [`tests/test-reachability.test.ts`](../../tests/test-reachability.test.ts), [`tests/test-file-size-ratchet.test.ts`](../../tests/test-file-size-ratchet.test.ts), [`tests/test-plugin-file-size.test.ts`](../../tests/test-plugin-file-size.test.ts), and [`tests/test-rust-hygiene.test.ts`](../../tests/test-rust-hygiene.test.ts)):
 
 ```mermaid
 flowchart LR
   subgraph Shell["Plane 1: Desktop Shell (src-tauri/)"]
-    Tauri["Tauri 2 Rust Process\n23 .rs files / 11,133 LOC\n63 #[tauri::command]"]
+    Tauri["Tauri 2 Rust Process\n41 .rs files / 11,535 LOC (all <= 578L)\n0 use crate::*; · 63 #[tauri::command]"]
     TauriStore["settings.json + DPAPI secrets.dat\nprojects.json + PTY + WebView2 Guard"]
   end
 
   subgraph Host["Plane 2: Harness Host (packages/*)"]
     AgentHost["Agent Cordis Host\n/rpc, /plugins"]
-    BotHost["Bot Companion Cordis Host\n/bot-rpc, /bot-plugins, /bot-ui-sandbox\n(60 files / 19,569 LOC)"]
-    HostPkgs["37 Workspace Packages\n242 src/*.ts / 66,252 LOC\n80 test/*.ts / 20,606 LOC"]
+    BotHost["Bot Companion Cordis Host\n/bot-rpc, /bot-plugins, /bot-ui-sandbox"]
+    HostPkgs["37 Workspace Packages\n256 src/*.ts / 66,362 LOC (all <= 491L)\n81 test/*.ts / 20,819 LOC"]
   end
 
   subgraph Renderer["Plane 3: React 19 Renderer (src/)"]
-    Microkernel["Microkernel Shell (src/App.tsx 54L)\n46 Core Slots · 11 Domain Services\n17 Public Primitives"]
-    Builtins["15 Built-in Client Plugins\nsrc/builtin-plugins/* (8 Core + 7 Feature)"]
-    Bundled["12 Bundled Plugins\nplugins/* (30 files / 13,318 LOC)"]
+    Microkernel["Microkernel Shell (src/App.tsx 54L)\n46 Core Slots · Typed Cordis Services\n0 new CustomEvent · 0 Unreachable Files"]
+    Builtins["15 Built-in Client Plugins\nsrc/builtin-plugins/* (8 Core + 7 Feature)\nUnified src/store/ (12 files)"]
+    Bundled["12 Bundled Plugins\nplugins/* (51 files / 13,838 LOC, all <= 475L)"]
   end
 
   Renderer -- "Tauri IPC (invoke)" --> Shell
@@ -34,129 +35,105 @@ flowchart LR
   Shell -- "stdin desktop settings\n+ process lifecycle" --> Host
 ```
 
-### Plane Breakdown
+### Verified Footprint (Baseline `71f6e8d` -> Post-Governance `efe4a97`)
 
-| Plane | Directory | Files | Physical LOC | Primary Ownership |
-|---|---|---:|---:|---|
-| **Desktop Shell** | `src-tauri/src/` | 23 `.rs` | 11,133 | Native windows/tray, WebView2 crash guard (`webview_guard.rs` 674L), DPAPI `secrets.dat` (`secret_store.rs` 112L), `settings.json` (`config.rs` 734L), PTY terminal (`terminal.rs` 578L), Git/FS/desktop launchers (`commands/*`), desktop logs (`desktop_log.rs` 833L), Windows computer-use (`computer.rs` 1,627L) |
-| **Harness Host** | `packages/*/src/` | 242 `.ts` (37 pkgs) | 66,252 | Dual isolated Cordis hosts (`packages/host`: 112 files / 33,736L = 50.9% of Host), Agent Loop V2, sessions/FTS, LLM adapters/failover, MCP, tools, subagents, swarm, Bot companion runtime (`packages/host/src/bot/`: 60 files / 19,569L) |
-| **Host Tests** | `packages/*/test/` | 80 `.ts` | 20,606 | Package-level unit & integration suites |
-| **Renderer TS/TSX** | `src/` | 476 (471 non-`.d.ts`) | 116,546 | Microkernel (`src/App.tsx` 54L, `src/kernel/`, `src/sdk/`), 15 built-in client plugins (`src/builtin-plugins/`), host-internal UI & adapters (`src/components/`, `src/lib/`, `src/store/`, `src/stores/`) |
-| **Renderer CSS** | `src/styles*` | 31 `.css` | 38,580 | `@layer theme, base (300L), plugin-ui, legacy (src/styles.css 8,433L / watermark 8,451), skin (10,395L), components (19,363L), plugin-skin, utilities` (`index.css` 89L) |
-| **Bundled Plugins** | `plugins/` | 30 `.ts`/`.tsx` (12 dirs) | 13,318 | External-format official plugins (`goal-tracker`, `observability`, `permission`, `question`, `session-usage`, `smart-rewind`, `memory`, `code-review`, `diagram-viewer`, `side-chat`, `web-preview`, etc.) |
+| Plane / Surface | Baseline (`71f6e8d`) | Post-Governance (`efe4a97`) | Max File & Guardrail |
+|---|---:|---:|---|
+| **Desktop Shell (`src-tauri/src/`)** | 23 `.rs` / 11,133L | **41 `.rs` / 11,535L** | Max **578L** (`terminal.rs`, down from 1,627L); `<= 600L` & 0 `use crate::*;` locked in [`tests/test-rust-hygiene.test.ts`](../../tests/test-rust-hygiene.test.ts) |
+| **Harness Host (`packages/*/src/`)** | 242 `.ts` / 66,252L | **256 `.ts` / 66,362L** | Max **491L** (`plugin-manager.ts`, down from 1,180L); `OVERSIZED_CEILINGS = {}` locked in [`tests/test-file-size-ratchet.test.ts`](../../tests/test-file-size-ratchet.test.ts) |
+| **Renderer TS/TSX (`src/`)** | 476 (471 non-`.d.ts`) / 116,546L | **444 (439 non-`.d.ts`) / 108,258L** (`-32 files / -8,288L`) | Max **500L** (`builtinCorePlugins.ts`, down from 850L); **439/439 reachable** locked in [`tests/test-reachability.test.ts`](../../tests/test-reachability.test.ts) |
+| **Bundled Plugins (`plugins/`)** | 30 `.ts`/`.tsx` / 13,318L | **51 `.ts`/`.tsx` / 13,838L** | Max **475L** (`goal-tracker/engine.ts`, down from 1,434L); `<= 500L` locked in [`tests/test-plugin-file-size.test.ts`](../../tests/test-plugin-file-size.test.ts) |
+| **Legacy CSS (`src/styles.css`)** | 8,433L (watermark 8,451) | **5,649L (watermark 5,649)** (`-2,784L / -33.0%`) | Locked in [`tests/test-architecture-guardrails.test.ts`](../../tests/test-architecture-guardrails.test.ts) |
+| **Modular CSS (`src/styles/*`)** | 30 files / 30,147L | **30 files / 30,147L** | Total CSS: 31 files / 35,796L (down from 38,580L) |
+| **Automated Test Suites** | 111 `tests/` + 80 pkg + 14 `e2e/` | **114 `tests/` + 81 pkg + 14 `e2e/`** | +4 governance/regression suites (`test-reachability`, `test-plugin-file-size`, `test-rust-hygiene`, `test-wave4-frontend-bridges`) |
 
 ---
 
 ## 2. Package Dependency DAG (`packages/*`)
 
-Verified against [`tests/test-package-boundaries.test.ts`](../../tests/test-package-boundaries.test.ts):
+Verified cycle-free and boundary-clean by [`tests/test-package-boundaries.test.ts`](../../tests/test-package-boundaries.test.ts):
 
-- **10 Contract Packages** (may import only other contract packages):
+- **10 Contract Packages** (import only other contract packages):
   `agent`, `commands`, `kernel`, `llm`, `protocol`, `rpc`, `session`, `system-prompt`, `tools`, `ui`
+  - `@qianji/protocol` (`packages/protocol/src/utils.ts`): single cross-plane home for `isRecord`, `MAX_WIDGET_ID_LEN`, strict/lenient `normalizeWidgetId`, `errorMessage`, plus modular `self-guard` (`self-guard.ts`, `self-guard-shell.ts`, `self-guard-matchers.ts`) with zero Node type leakage in `plugin-types/`.
+  - `@qianji/kernel` (`packages/kernel/src/index.ts`, `atomic-fs.ts`): single Host-contract home for `bindCallerEffect` and race-safe `writeFileAtomic` / `writeJsonAtomic` (PID + monotonic sequence counter + `mkdirSync` + `.tmp` error cleanup).
 - **1 Loop Package** (`@qianji/host`-only import boundary; mounted as overridable builtin `id: "agent-loop"` per [ADR 0023](../adr/0023-frontend-microkernel-and-core-pluginization.md) §6):
   `agent-loop` (6 files, 1,439L)
-- **1 Test-Only Package** (`test/` only):
-  `testkit`
-- **24 Feature / Implementation Packages** (contracts only, plus 4 explicit `IMPLEMENTATION_EDGES`):
-  `browser`, `checkpoints`, `computer`, `hooks`, `intelligent-ui`, `llm-anthropic`, `llm-google`, `llm-openai-compat`, `llm-openai-responses`, `mcp`, `memory`, `permissions`, `plan`, `pricing`, `prompt-context`, `schedule`, `session-jsonl`, `session-search-fts`, `subagents`, `swarm`, `tool-bash`, `tool-fs`, `tool-guards`, `tool-output`
-  - Allowed horizontal edges (`IMPLEMENTATION_EDGES`):
-    1. `memory -> permissions`
-    2. `session-search-fts -> session-jsonl`
-    3. `swarm -> pricing`
-    4. `swarm -> subagents`
-- **1 Composition Root**:
-  `packages/host` (112 `src/*.ts` files, 33,736L — hosts both the Agent Cordis runtime and the Bot Companion Cordis runtime in one sidecar process).
-- **Renderer Import Rule** ([ADR 0005](../adr/0005-repository-layout.md)):
-  `src/` may only import `@qianji/protocol` from `packages/*` plus frontend-local client contract aliases (`@qianji/client`, `@qianji/client-slots`, `@qianji/client-store`, `@qianji/client-primitives`). `src/builtin-plugins/*` are mechanically held to external-plugin parity by [`eslint.config.js`](../../eslint.config.js).
+- **1 Test-Only Package**: `testkit`
+- **24 Feature / Implementation Packages** (contracts only, plus 4 unchanged `IMPLEMENTATION_EDGES`: `memory -> permissions`, `session-search-fts -> session-jsonl`, `swarm -> pricing`, `swarm -> subagents`):
+  `browser` (modularized `driver.ts` + `cdp-client.ts` + `page-helpers.ts`), `checkpoints`, `computer`, `hooks`, `intelligent-ui`, `llm-anthropic`, `llm-google`, `llm-openai-compat`, `llm-openai-responses`, `mcp` (`index.ts` + `rpc-methods.ts`), `memory`, `permissions`, `plan`, `pricing`, `prompt-context`, `schedule`, `session-jsonl`, `session-search-fts`, `subagents`, `swarm`, `tool-bash`, `tool-fs`, `tool-guards`, `tool-output`.
+- **1 Composition Root (`packages/host`)**: 119 `src/*.ts` files (33,728L), hosting isolated Agent (`/rpc`, `/plugins`) and Bot Companion (`/bot-rpc`, `/bot-plugins`, `/bot-ui-sandbox`) Cordis runtimes with canonical `rpc-params.ts`, `bot/connectors/oauth-shared.ts`, shared `createMcpHostPlugin`/`fileRevision`/`createPluginSkillsResolver`, and modularized `plugin-manager.ts` (`plugin-runtime-state.ts`, `plugin-reconciler.ts`, `plugin-scopes.ts`), `client-bundles.ts` (`client-bundle-css.ts`, `client-bundle-compiler.ts`), and `plugin-dev-tools.ts` (`plugin-dev-actions.ts`).
+- **Renderer Import Rule** ([ADR 0005](../adr/0005-repository-layout.md)): `src/` imports only `@qianji/protocol` from `packages/*` plus local client contract aliases (`@qianji/client`, `@qianji/client-slots`, `@qianji/client-store`, `@qianji/client-primitives`).
 
 ---
 
-## 3. State Ownership & Communication Map
+## 3. Canonical State Ownership & Communication Architecture
 
-| Layer | Authoritative Store / Medium | Owners & Paths | Known Entropy / Drift |
+| Layer | Authoritative Store / Medium | Canonical Owners | Post-Governance Invariants |
 |---|---|---|---|
-| **Desktop Shell** | `settings.json` (`AppSettings`), DPAPI `secrets.dat`, `projects.json` | `src-tauri/src/config.rs`, `secret_store.rs`, `commands/project.rs` | Synced to Host via stdin `{"desktop":...}`; React `DEFAULTS` still anchored on dead `src/components/SettingsModal.tsx` instead of `@qianji/protocol`. |
-| **Harness Host (Agent)** | JSONL sessions, SQLite FTS, `harness.json`, `providers.json`, `plugin-store` | `packages/session-jsonl`, `packages/session-search-fts`, `packages/host/src/*` | 13+ ad-hoc atomic write helpers across Host and feature packages (some lacking unique tmp suffix or error cleanup). |
-| **Harness Host (Bot)** | `<dataDir>/bot/state.json`, `bot/harness.json` | `packages/host/src/bot/store*.ts` (9 files / 3,432L), `bot-host.ts` | Isolated Cordis runtime, but `BotCompanionHarness` (`bot-harness.ts` 425L) maintains a parallel turn loop beside `packages/agent-loop` (tracked in [PENDING_DECISIONS.md](PENDING_DECISIONS.md)). |
-| **Renderer Core Stores** | 4 Zustand stores | `src/store/index.ts` (`useAppStore`, 6 slices), `src/stores/workbenchStore.ts`, `src/stores/workbenchLayoutStore.ts`, `src/stores/intelligentUiStore.ts` | Split `src/store/` vs `src/stores/` directories; dead `src/store/selectors.ts` (36L); oversized `runtime.ts` (625L) and `workbenchStore.ts` (561L). |
-| **Renderer Plugin Stores** | 5 plugin-local stores | `botStore.ts`, `botScheduleStore.ts`, `computerStudioStore.ts`, `live2dDirectorStore.ts`, `swarmStore.ts` | Scoped to `bot-mode` (91 files / 26,746L) and `swarm` (17 files / 5,328L). |
-| **Renderer Service Mesh** | 11 Cordis frontend services + `slots` / `styles` | `src/kernel/services/*`, `src/kernel/slots/*`, `src/sdk/*` | Bypassed by 16 untyped `window` `CustomEvent("qianji:*")` channels and ~18 duplicated `localStorage`/`sessionStorage` keys. |
-| **Renderer Query Cache** | TanStack Query (`src/lib/queries.ts`) | 24 query keys defined | Only 12/24 live (8 completely unused + 4 used solely by dead monoliths); `useMicrokernelBootstrap.ts` fetches `workspaceEditors` via raw `useState`/`useEffect` instead of `queryKeys.workspaceEditors`. |
+| **Desktop Shell** | `settings.json` (`AppSettings`), DPAPI `secrets.dat`, `projects.json` | `src-tauri/src/config.rs` (`+ config/storage.rs`), `secret_store.rs`, `commands/project.rs` | Tri-end `AppSettings` parity verified against `DEFAULT_APP_SETTINGS` (`@qianji/protocol` -> `src/types.ts`); all 63 `#[tauri::command]` wire names preserved 1:1; explicit Rust imports (0 `use crate::*;`). |
+| **Harness Host (Agent)** | JSONL sessions, SQLite FTS, `harness.json`, `providers.json`, `plugin-store` | `packages/session-jsonl`, `packages/session-search-fts`, `packages/host/src/*` | All sync atomic persistence routed through `@qianji/kernel` (`writeFileAtomic` / `writeJsonAtomic`); all 12 Host RPC modules validate params & map errors through `packages/host/src/rpc-params.ts`. |
+| **Harness Host (Bot)** | `<dataDir>/bot/state.json`, `bot/harness.json` | `packages/host/src/bot/store*.ts`, `bot-host.ts`, `bot/connectors/oauth-shared.ts` | Isolated Bot Cordis runtime; OAuth connectors share canonical PKCE/loopback/HTML/retry primitives in `oauth-shared.ts`. (`BotCompanionHarness` extraction tracked in [PENDING_DECISIONS.md](PENDING_DECISIONS.md) PD-06.) |
+| **Renderer Core Store** | Unified `src/store/` (12 files, all `<= 449L`; `src/stores/` removed) | `src/store/index.ts` (`useAppStore`), `runtime.ts` + `runtimeConfigActions.ts`, `workbenchStore.ts` + `workbenchFileBuffers.ts`, `workbenchLayoutStore.ts`, `intelligentUiStore.ts`, `context.ts`, `sessions.ts`, `transcript.ts`, `ui.ts`, `types.ts` | Zero split store directories; `src/store/selectors.ts` dead file removed; all files within 500L budget. |
+| **Renderer Plugin Stores** | 5 plugin-local stores | `botStore.ts`, `botScheduleStore.ts`, `computerStudioStore.ts`, `live2dDirectorStore.ts`, `swarmStore.ts` | Scoped inside `src/builtin-plugins/{bot-mode,swarm}` (lazy chunking tracked in PD-09). |
+| **Renderer Service Mesh** | 11 Cordis frontend services + `@qianji/client-slots` (`LegacyContributionHost`) | `src/kernel/services/*` (`navigationService` + `navigationTypes`, `workspaceService` + `workspaceHelpers`, `workbenchService`, `composerService`, `sessionService`, etc.), `src/lib/storageKeys.ts` | **Zero `new CustomEvent(...)` in `src/`** (16 intra-frontend channels replaced with typed Cordis service bridges; only the 1 native Rust tray listener `qianji:set-shell-mode` remains in `navigationTypes.ts:160`); single `rewindController.bindTextBridge`; centralized `STORAGE_KEYS`. |
+| **Renderer Query Cache** | TanStack Query (`src/lib/queries.ts`) | **11** strictly live query keys (pruned from 24) | `workspaceEditors` routed through `queryKeys.workspaceEditors()` -> `workspaceService`. |
 
 ---
 
-## 4. Tech Stack & Extension Surface Inventory
+## 4. Deep-Module Decomposition Map (Across All Three Planes)
 
-- **Frontend**: React 19, Vite 7, Tailwind CSS v4 (`@tailwindcss/vite`), Zustand 5, TanStack Query 5, CodeMirror 6, xterm.js 6, Mermaid 12, PlantUML, PixiJS 7 / Live2D, noVNC, Lucide icons, Motion.
-- **Host / Kernel**: TypeScript 5.9, Node >= 22, Bun 1.4.4 (sidecar build), `@deepseek-ai/cordis` 4, `@deepseek-ai/schemastery` 3, TypeBox, `ws`.
-- **Desktop Shell**: Tauri 2 (`Cargo.toml`, Rust 1.96.1), `portable-pty`, Windows DPAPI, WebView2 (`webview2-com`), Windows capture/UIAutomation (`#[cfg(windows)]`), GLib-free Windows dependency tree.
-- **Testing & Quality**: Vitest 5 (187 test files, 963 tests), Playwright E2E, ESLint 10 (`typescript-eslint` + `react-hooks`), Cargo `fmt`/`clippy`/`test`/`audit`, custom hygiene/link/secret-scan/boundary/file-size-ratchet scripts.
-- **Built-in Client Plugins (`src/builtin-plugins/`)**: 15 directories = **8 non-disableable core plugins** + **7 disableable feature plugins** (`code-review`, `web-preview`, `side-chat`, `diagram-viewer`, `intelligent-ui`, `bot-mode`, `swarm`). Four IDs (`code-review`, `diagram-viewer`, `side-chat`, `web-preview`) split host/legacy contributions in `plugins/<id>` and slot panes in `src/builtin-plugins/<id>`.
+- **Desktop Shell (`src-tauri/src/` — 8 monoliths split into cohesive Rust 2021 submodules, all `<= 600L`)**:
+  - `computer.rs` -> `computer/{capture, window, uia, input}.rs` (`#[cfg(windows)]`)
+  - `commands/desktop.rs` -> `commands/desktop/{editor_catalog, editors, launchers}.rs`
+  - `commands/git.rs` -> `commands/git/{snapshot, mutations, checkpoints}.rs`
+  - `commands/pull_request.rs` -> `commands/pull_request/{gh_cli, worktrees}.rs`
+  - `desktop_log.rs` -> `desktop_log/{crash, lifecycle, redact}.rs`
+  - `config.rs` -> `config.rs` (retains `pub(crate) struct AppSettings`) + `config/storage.rs`
+  - `webview_guard.rs` -> `webview_guard/policy.rs`
+  - `commands/commit.rs` -> `commands/commit/prompt.rs`
+- **Harness Host & Protocol (`packages/*` — 6 monoliths split, all `<= 491L`, 0 ceilings)**:
+  - `packages/host/src/plugin-manager.ts` -> `plugin-runtime-state.ts`, `plugin-reconciler.ts`, `plugin-scopes.ts`
+  - `packages/protocol/src/self-guard.ts` -> `self-guard-shell.ts`, `self-guard-matchers.ts`
+  - `packages/browser/src/driver.ts` -> `cdp-client.ts`, `page-helpers.ts`
+  - `packages/host/src/client-bundles.ts` -> `client-bundle-css.ts`, `client-bundle-compiler.ts`
+  - `packages/mcp/src/index.ts` -> `rpc-methods.ts`
+  - `packages/host/src/plugin-dev-tools.ts` -> `plugin-dev-actions.ts`
+- **Renderer (`src/` — 7 monoliths split, all `<= 500L`, 0 ceilings, 0 unreachable files)**:
+  - `src/lib/harnessRuntime.ts` -> `harnessTransport.ts`, `harnessSessionStream.ts`, `harnessRewind.ts`
+  - `src/components/SideChatPanel.tsx` -> `src/components/side-chat/{useSideChatSession, sideChatRuntime, sideChatHelpers}.ts`
+  - `src/store/runtime.ts` -> `runtimeConfigActions.ts`
+  - `src/lib/clientPluginRuntime.ts` -> `clientPluginLoader.ts`
+  - `src/store/workbenchStore.ts` -> `workbenchFileBuffers.ts`
+  - `src/lib/intelligentUi.ts` -> `intelligentUiSpec.ts`
+  - `src/components/ModelPicker.tsx` -> `src/components/models/{ModelPickerMenu, ThinkingLevelMenu}.tsx`
+  - `src/main.tsx` (`458L -> 39L`) -> dynamically imports `src/dev/devFixtures.ts` under `import.meta.env.DEV`
+- **Bundled Plugins (`plugins/` — 9 monoliths split across 6 plugins, all 51 files `<= 475L`)**:
+  - `smart-rewind/client.tsx` -> `store.ts`, `styles.ts`, `banner.tsx`, `dialog.tsx`
+  - `goal-tracker/{host.ts, client.tsx}` -> `model.ts`, `engine.ts`, `tools.ts`, `styles.ts`
+  - `session-usage/{client.tsx, host.ts}` -> `formatters.ts`, `store.ts`, `styles.ts`, `popover.tsx`, `metrics.ts`, `inspector.ts`
+  - `observability/{host.ts, log-parser.ts}` -> `exporter.ts`, `commands.ts`, `log-files.ts`, `line-parsers.ts`
+  - `permission/host.ts` -> `grants-store.ts`, `request-tool.ts`
+  - `question/client.tsx` -> `approval-card.tsx`
 
 ---
 
-## 5. Twelve-Domain Duplicate Implementation & Spec Deviation Inventory
+## 5. Mechanical Guardrails & Preserved Compatibility Boundaries
 
-### Domain 1 — UI Components & Design System
-- **Dead Legacy Monoliths (46 genuinely dead files, 8,991 LOC)**: TS-AST reachability from `src/main.tsx` (422/471) + `src/dev/tauriStub.ts` (425/471) shows 46 unreachable `.ts`/`.tsx` files (8,538L), plus 2 files (`src/components/SettingsModal.tsx` 310L, `src/components/settings/settingsNavigation.tsx` 165L) kept artificially reachable solely because `tauriStub.ts` imports `DEFAULTS` from `SettingsModal.tsx` instead of `@qianji/protocol`. (Two unreachable files are barrels: `src/components/ui/index.ts` [17L, keep/wire into primitives] and `src/builtin-plugins/bot-mode/computer-studio/index.ts` [5L, test barrel].)
-  - Unreachable clusters: `src/components/shell/*` (12 files), `src/components/Sidebar.tsx` + `src/components/sidebar/*` (11 files), dead workbench views (`BottomWorkbench`, `RightWorkbench`, `TaskSummaryTab`, `WorkbenchPaneBody`, `WorkbenchPaneFrame`, `WorkbenchTopbarControls` — 6 files), `ConversationMessages.tsx`, `HostStatusBanner.tsx`, `WorkspaceTrustBanner.tsx`, `plugins/PluginModeScopePills.tsx`, dead bot-mode OAuth views (`BotGoogleMcpModal.tsx` 248L, `BotGoogleOAuthConfigCard.tsx` 349L), and dead hooks/libs (`useClock`, `usePanelResize`, `claudeCrabSheets`, `diagnostics`, `diffHunks`, `navigationHistory`, `sessionTitle`, `sidebarProjectOrder`, `store/selectors`).
-- **Dual-UI `host.*` Factories vs Standalone Fallbacks (~4,500 LOC duplication)**: 13 `src/builtin-plugins/*` views invoke `renderFactory("host.*", ..., { fallback: <FullStandaloneReimpl /> })`. Because `host*Factories` always register on boot, production renders `src/components/*` while parallel fallback views drift. Tracked in [PENDING_DECISIONS.md](PENDING_DECISIONS.md) #4.
-- **Duplicated `LegacyContributionHost` (3 copies)**: `core-settings/CoreSettingsShell.tsx:126`, `core-shell/shellHelpers.tsx:150`, `core-workbench/tilingHelpers.ts:332`.
-- **CSS Surface**: 38,580L across 31 files (`src/styles.css` 8,433L, `skin-*` 10,395L, `bot-*` 12,235L); `.pid-*` retirement tracked in [PENDING_DECISIONS.md](PENDING_DECISIONS.md) #7.
+### Active Automated Guardrails
+1. **Renderer AST Reachability** ([`tests/test-reachability.test.ts`](../../tests/test-reachability.test.ts)): 0 unreachable non-ambient `.ts`/`.tsx` files under `src/` from `src/main.tsx` + `src/dev/tauriStub.ts`.
+2. **Source File Size Ratchet** ([`tests/test-file-size-ratchet.test.ts`](../../tests/test-file-size-ratchet.test.ts)): `OVERSIZED_CEILINGS = {}` locked permanently empty; every file under `src/` and `packages/*/src/` `<= 500L`.
+3. **Bundled Plugin Size Guardrail** ([`tests/test-plugin-file-size.test.ts`](../../tests/test-plugin-file-size.test.ts)): every file under `plugins/` `<= 500L` (zero exceptions).
+4. **Rust Shell Hygiene** ([`tests/test-rust-hygiene.test.ts`](../../tests/test-rust-hygiene.test.ts)): 0 `use crate::*;`, 0 non-test crate-root globs in `lib.rs`, every `src-tauri/src/**/*.rs` file `<= 600L`.
+5. **Strict ESLint & Boundary Gates** ([`eslint.config.js`](../../eslint.config.js), [`tests/test-package-boundaries.test.ts`](../../tests/test-package-boundaries.test.ts), [`tests/test-architecture-guardrails.test.ts`](../../tests/test-architecture-guardrails.test.ts)): `@typescript-eslint/no-explicit-any: "error"`, `no-console: "error"`, raw slot `.render()` banned across `src/App.tsx`, `src/components/**`, and `src/builtin-plugins/**`, `LEGACY_STYLES_WATERMARK = 5649`, ADR 0005/0023 import boundaries, and tri-end `AppSettings` parity ([`tests/test-appsettings-alignment.test.ts`](../../tests/test-appsettings-alignment.test.ts)).
+6. **CI Coverage** ([`.github/workflows/ci.yml`](../../.github/workflows/ci.yml), [`.github/workflows/secret-scan.yml`](../../.github/workflows/secret-scan.yml)): runs on `push` to `[main, master]` and `pull_request` with 40-char commit SHA pins.
 
-### Domain 2 — Business Logic & Domain Models
-- `packages/host/src/builtin-feature-defs.ts` vs `packages/host/src/bot-builtin-defs.ts` duplicate `mcpHostPlugin`/`botMcpHostPlugin`, `fileRevision()`, and shared registrations.
-- `src/main.tsx` (458L) embeds 426 lines of inline DEV fixtures/timers instead of isolating them in `src/dev/devFixtures.ts`.
-- `packages/host/src/bot/harness/bot-harness.ts` (425L) maintains a separate agent turn/streaming loop beside `packages/agent-loop` (tracked in [PENDING_DECISIONS.md](PENDING_DECISIONS.md) #6).
-- **13 Oversized Files in [`tests/test-file-size-ratchet.test.ts`](../../tests/test-file-size-ratchet.test.ts)** (`OVERSIZED_CEILINGS`):
-  `packages/host/src/plugin-manager.ts` (1180/1188), `src/lib/harnessRuntime.ts` (850/858), `packages/protocol/src/self-guard.ts` (849/849), `packages/browser/src/driver.ts` (809/809), `src/components/SideChatPanel.tsx` (789/789), `packages/host/src/client-bundles.ts` (647/657), `src/store/runtime.ts` (625/625), `src/lib/clientPluginRuntime.ts` (612/636), `packages/mcp/src/index.ts` (572/622), `src/stores/workbenchStore.ts` (561/581), `packages/host/src/plugin-dev-tools.ts` (559/561), `src/lib/intelligentUi.ts` (524/533), `src/components/ModelPicker.tsx` (522/522).
-
-### Domain 3 — API Interfaces & Data Contracts
-- **81+ RPC methods across 16 `*-rpc.ts` files** lack a canonical parameter validation module: `asObject` duplicated 8× (+ `asParams`, `params`), `reqString` duplicated 6× (+ `requiredString`, `requiredStr`), `rethrowRpcError` duplicated 3× (+ `rethrowBotFileError`, `rethrowComputerError`).
-- **11 Uninvoked Rust `#[tauri::command]` handlers** (out of 63): 5 in `pull_request.rs`, 4 in `memory.rs`, 2 in `packages.rs` (tracked in [PENDING_DECISIONS.md](PENDING_DECISIONS.md) #5; preserved until product sign-off).
-- Dead `src/lib/diagnostics.ts` (20L) unused by any live renderer path.
-
-### Domain 4 — State Management & Data Flow
-- Split store directories (`src/store/` vs `src/stores/`) and dead `src/store/selectors.ts`.
-- **16 untyped `window` `CustomEvent("qianji:*")` channels** (`app-quit-request`, `export-markdown-request`, `open-workspace-preferred`, `toggle-terminal-shortcut`, `bot-open-settings`, `set-shell-mode`, `projects-changed`, plus 9 `sidebar-*` events).
-- `useMicrokernelBootstrap.ts` (461L) directly orchestrates Zustand stores, Tauri IPC, raw `useState`/`useEffect` for `workspaceEditors`, and 4 `window` listeners.
-- Duplicated `localStorage` key strings (`qianji:last-workspace`, `qianji:active-runtime`, `qianji:last-task`, `qianji:workspace-panel-width`) across core plugins and runtime bootstrap.
-
-### Domain 5 — Data Access & Caching
-- **13+ ad-hoc atomic file writers** (`writeJsonAtomic` ×3, `writeJsonAtomically` ×1, `writeFileAtomically` ×2, `writeFileAtomic` ×1, `writeAtomic` ×1, `writeAtomicUtf8` ×1, plus inline `renameSync` in 5 files). Several use `${file}.${process.pid}.tmp` without unique counter/nonce (concurrent write race) or fail to unlink temp files on error.
-- **TanStack Query drift (`src/lib/queries.ts`)**: 12 of 24 query keys are unused or referenced solely by dead monoliths.
-
-### Domain 6 — Config & Environment Variables
-- `AppSettings` tri-end parity passes [`tests/test-appsettings-alignment.test.ts`](../../tests/test-appsettings-alignment.test.ts), but React `DEFAULTS` is anchored in dead `SettingsModal.tsx`.
-- Legacy env fallbacks (`PID_HARNESS_TOKEN`, `PID_COMPUTER_HELPER`, `PID_SECRET_`, `ROKBOT_BOX_IMAGE`) are scattered across files; `.env` parsing (`readLocalDotEnvVars`) is duplicated in `github-oauth.ts` and `google-oauth.ts` (deprecation of `PID_*` tracked in [PENDING_DECISIONS.md](PENDING_DECISIONS.md) #3).
-
-### Domain 7 — Error Handling & Retry Mechanisms
-- Error stringification fragmented across 5 helpers (`describeError`, 3× `errorText` including a 3-line pass-through in `modelPageHelpers.tsx`, `errorMessage`) plus 5 RPC error rethrow helpers.
-- LLM failover (`packages/llm/src/{service,failover}.ts`) and slot abdication / Safe Mode (`src/kernel/slots/abdication.ts`, `src/kernel/runtime/safeMode.ts`) are well-encapsulated with zero duplicate retry engines.
-
-### Domain 8 — Logging & Observability
-- Three-plane logging (`desktop_log.rs` 833L, `packages/host/src/log-file.ts` 106L, `src/lib/crashLogger.ts` 245L, `plugins/observability/` 9 files / 3,527L) is cohesive, but `plugins/observability/{host.ts (987L), log-parser.ts (944L)}` exceed 500L outside the ratchet and `desktop_log.rs` mixes panic hooks, crash forensics, rotation, and redaction.
-
-### Domain 9 — Permissions & Auth
-- `packages/protocol/src/self-guard.ts` (849L) embeds a full shell AST/command guard monolith inside `@qianji/protocol`.
-- Bot OAuth connectors (`github-oauth.ts`, `github-device-flow.ts`, `google-oauth.ts`, `mcp-oauth.ts`, 1,520L total) duplicate `base64Url` (4×), `escapeHtml` (3× + 1× in `bot-feed-edition.ts`), `readLocalDotEnvVars` (2×), PKCE generation, and loopback HTTP callback handling.
-- `packages/permissions`, `webview_guard.rs`, and [ADR 0017](../adr/0017-plugin-trust-model.md) trust model are clean and consistent.
-
-### Domain 10 — Naming, Directory Structure & Module Boundaries
-- `src-tauri/src/lib.rs` glob-prelude (`use crate::*;` across **9 of 23 `.rs` files**: `lib.rs`, `config.rs`, `platform.rs`, `commands/{commit,desktop,packages,pull_request,settings,workspace}.rs`) obscures real cross-module dependencies.
-- Docstring/index drift: `docs/adr/README.md` omitted ADR 0024 (fixed in Wave 1); `src/kernel/runtime/registerDefaultBuiltinPlugins.ts` docstring says `"13 (8+5)"` instead of `15 (8+7)`.
-- [`eslint.config.js`](../../eslint.config.js) raw `.render()` ban omits `src/builtin-plugins/**`.
-
-### Domain 11 — Shared Utilities & Public Infrastructure
-- `isRecord` / `isObjectRecord` / `isObject`: **17 copies** across repo.
-- `bindCallerEffect`: **3 byte-for-byte copies** across contract packages (`packages/commands`, `packages/system-prompt`, `packages/tools`).
-- `normalizeWidgetId`: **3 copies** (`src/builtin-plugins/intelligent-ui/artifactParser.ts`, `src/lib/intelligentUi.ts`, `packages/intelligent-ui/src/core.ts` — note throw vs fallback semantics).
-- `LegacyContributionHost`: **3 copies** across built-in core plugins.
-- Pass-through/dead shims: `src/lib/redact.ts` (2L), `src/lib/clientPluginStyles.ts` (22L), `modelPageHelpers.tsx` `errorText` (3L), `src/lib/claudeCrabSheets.ts` (5L dead).
-
-### Domain 12 — Tests, Build & Developer Toolchain
-- ESLint across 974 files reports **0 errors, 0 warnings** (0 active warnings for `@typescript-eslint/no-explicit-any` and `no-console`, only 14 `eslint-disable` comments repo-wide) — ready to promote both rules to `"error"`.
-- **10 test suites** still import or assert against dead monolith components (`test-architecture-guardrails`, `test-claude-workbench`, `test-plugin-extension-points`, `test-mcp-and-skills-pages`, `test-sidebar-and-frontend-hardening`, `test-sidebar-project-order`, `test-diff-hunks`, `test-navigation-history`, `test-session-title`, `test-appsettings-alignment`).
-- [`tests/test-file-size-ratchet.test.ts`](../../tests/test-file-size-ratchet.test.ts) does not yet cover `plugins/` (9 files > 500L, max 1,434L) or `src-tauri/src/` (9 files > 500L, max 1,627L).
-- **Windows Vitest concurrency note (discovered in Wave 0)**: 7 suites independently invoke `generatePluginTypes` + `tsc --noEmit` in parallel; under default full-core workers on Windows they can hit the 60s timeout (`--maxWorkers=2` passes 100%). Sharing or caching generated `plugin-types` in tests is tracked for Wave 7.
-- `.github/workflows/ci.yml` and `.github/workflows/secret-scan.yml` triggered `push.branches: [main]` only — extended to `[main, master]` in Wave 1.
+### Preserved External Plugin & Desktop Contracts (Verified Intact)
+All public compatibility guarantees remain 100% preserved and tracked in [PENDING_DECISIONS.md](PENDING_DECISIONS.md):
+- `@pid/*` external plugin aliases & `pid` manifest key (PD-01)
+- Legacy `ctx.contributions` & `dsh-better-sidebar` shim (PD-02)
+- `PID_HARNESS_TOKEN` / `PID_COMPUTER_HELPER` / `<workspace>/.pid/` fallbacks (PD-03)
+- `host.*` factory vs `src/builtin-plugins/*` fallback views & `SideChatPanel` parity (PD-04)
+- All 63/63 Rust `#[tauri::command]` wire handlers (PD-05)
+- Safe Mode (`Ctrl+Shift+Alt+R` / `--safe-mode`), slot Abdication, and overridable backend `agent-loop`
+- All `.pid-*` legacy CSS selectors (PD-07)

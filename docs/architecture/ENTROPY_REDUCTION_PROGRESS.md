@@ -1,58 +1,73 @@
-# Architecture Entropy Reduction Progress Ledger
+# Architecture Entropy Reduction Progress Ledger (Final Closure)
 
-> **Mission Branch**: `master` (created strictly from `origin/main` at `71f6e8d4eabb7808ae22afdba838c06ec3dc95db`)
-> **Governance Spec**: [ADR 0025](../adr/0025-architecture-entropy-governance.md) · [ARCHITECTURE_MAP.md](ARCHITECTURE_MAP.md) · [TASK_POOL.md](TASK_POOL.md)
-
----
-
-## 1. Key Entropy Metrics (Baseline vs Target)
-
-| Metric | Wave 0 Baseline (`71f6e8d`) | Current (`Wave 1`) | Target (`Wave 7`) | Guardrail |
-|---|---:|---:|---:|---|
-| Unreachable `src/` TS/TSX files (from `main.tsx` + `tauriStub.ts`) | 46 files (~8,991 LOC) | 46 files (~8,991 LOC) | 0 files | `tests/test-reachability.test.ts` (Wave 2) |
-| Legacy monolith-coupled test suites | 10 suites | 10 suites | 0 suites | Migrated in Wave 2 |
-| `OVERSIZED_CEILINGS` in `src/` & `packages/*/src/` (>500L) | 13 files (max 1,180L) | 13 files (max 1,180L) | 0 files | [`tests/test-file-size-ratchet.test.ts`](../../tests/test-file-size-ratchet.test.ts) |
-| Oversized `plugins/` TS/TSX files (>500L) | 9 files (max 1,434L) | 9 files (max 1,434L) | 0 files | Ratchet extended in Wave 7 |
-| Oversized `src-tauri/src/` Rust files (>600L) | 8 files (max 1,627L) | 8 files (max 1,627L) | 0 files (>650L) | `tests/test-rust-hygiene.test.ts` (Wave 6) |
-| Rust `use crate::*;` glob-prelude files | 9 / 23 files | 9 / 23 files | 0 files | `tests/test-rust-hygiene.test.ts` (Wave 6) |
-| Duplicate `isRecord` / `isObjectRecord` / `isObject` definitions | 17 copies | 17 copies | 1 canonical (`@qianji/protocol`) | Wave 3 + Wave 5 |
-| Duplicate `bindCallerEffect` definitions | 3 copies | 3 copies | 1 canonical (`@qianji/kernel`) | Wave 3 |
-| Ad-hoc atomic file write helpers (`packages/*`) | 13+ copies | 13+ copies | 1 canonical (`@qianji/kernel`) | Wave 3 |
-| Duplicate Host RPC param / error helpers | 17+ copies across 12+ files | 17+ copies | 1 canonical (`packages/host/src/rpc-params.ts`) | Wave 3 |
-| Duplicate `LegacyContributionHost` components | 3 copies | 3 copies | 1 canonical (`@qianji/client-slots`) | Wave 5 |
-| Untyped `window` `CustomEvent("qianji:*")` channels | 16 channels | 16 channels | 0 channels (typed Cordis services) | Wave 5 |
-| Unused / dead-only TanStack Query keys (`src/lib/queries.ts`) | 12 / 24 keys | 12 / 24 keys | 0 unused keys | Wave 2 |
-| ESLint `@typescript-eslint/no-explicit-any` & `no-console` | `"warn"` (0 active hits) | `"warn"` (0 active hits) | `"error"` | [`eslint.config.js`](../../eslint.config.js) (Wave 2) |
-| ESLint raw `.render()` coverage of `src/builtin-plugins/**` | Excluded | Excluded | Enforced | [`eslint.config.js`](../../eslint.config.js) (Wave 2) |
-| CI `push.branches` includes `master` | No (`[main]` only) | **Yes (`[main, master]`)** | Yes | [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) |
+> **Mission Branch**: `master` (bootstrapped strictly from `origin/main` at `71f6e8d4eabb7808ae22afdba838c06ec3dc95db`)
+> **Pre-Closure Code HEAD**: `efe4a9705881165d3b3eac49c6306976b970f1a9` (`344 files changed`, `+23,924 / -32,777`, **net `-8,853 LOC`** across PRs `#208`–`#216`)
+> **Governance Spec**: [ADR 0025](../adr/0025-architecture-entropy-governance.md) · [ARCHITECTURE_MAP.md](ARCHITECTURE_MAP.md) · [TASK_POOL.md](TASK_POOL.md) · [PENDING_DECISIONS.md](PENDING_DECISIONS.md)
 
 ---
 
-## 2. Wave 0 Baseline Verification Record (`71f6e8d4eabb7808ae22afdba838c06ec3dc95db`)
+## 1. Quantitative Entropy Reduction Scoreboard (Baseline vs Post-Governance)
 
-- **Branch Bootstrap**: `origin/master` created strictly from `origin/main` (`71f6e8d4eabb7808ae22afdba838c06ec3dc95db`) and pushed once. Confirmed `origin/main` and `origin/develop` untouched.
-- **`npm ci --prefer-offline`**: PASS (677 added / 716 audited). Pre-existing notices: `npm audit` reports 2 vulnerabilities (1 high, 1 critical); npm 11 `allowScripts` notice for `bun@1.4.4` and `esbuild@0.28.2`.
-- **`npm run typecheck`**: PASS (0 errors across all 4 tsconfigs).
-- **`npm run lint`**: PASS (0 errors, 0 warnings across 974 files).
-- **`npm test` (Vitest 5)**: **187/187 test files, 963/963 tests PASS** on unmodified `origin/master`.
-  - *Windows Concurrency Finding*: Running raw `npm test` under default full-core workers on Windows caused 7 suites that simultaneously execute `generatePluginTypes` + `tsc --noEmit` to hit the 60s `testTimeout`/`hookTimeout` (`180 passed / 7 timed out`). Re-running those 7 suites with `--maxWorkers=2` passed 7/7 files (37/37 tests). Optimization is scheduled in Wave 7 (`W7-2`).
-- **`npm run test:doc-links`**: PASS (90 Markdown files checked).
-- **`npm run test:public-hygiene`**: PASS.
-- **`npm run test:github-config`**: PASS (8 YAML files parsed).
-- **`node scripts/scan-secrets.mjs`**: PASS (1,335 files, 5,138 Git blobs checked).
-- **`cargo check --manifest-path src-tauri/Cargo.toml`**: PASS (0 errors, 0 warnings).
+| Metric | Wave 0 Baseline (`71f6e8d`) | Post-Governance (`efe4a97`) | Delta / Outcome | Mechanical Guardrail |
+|---|---:|---:|---|---|
+| Unreachable `src/` TS/TSX files (from `main.tsx` + `tauriStub.ts`) | 46 files (~8,991 LOC) | **0 files** (439/439 reachable) | **-46 files (-100%)** | [`tests/test-reachability.test.ts`](../../tests/test-reachability.test.ts) |
+| Legacy monolith-coupled test suites | 10 suites | **0 suites** | **-10 suites (-100%)** | Migrated to live microkernel plugins (PR `#210`) |
+| `OVERSIZED_CEILINGS` in `src/` & `packages/*/src/` (>500L) | 13 files (max 1,180L) | **0 files (`{}`)** (max 500L / 491L) | **-13 files (-100%)** | [`tests/test-file-size-ratchet.test.ts`](../../tests/test-file-size-ratchet.test.ts) |
+| Oversized `plugins/` TS/TSX files (>500L) | 9 files (max 1,434L) | **0 files** (51 files, max 475L) | **-9 files (-100%)** | [`tests/test-plugin-file-size.test.ts`](../../tests/test-plugin-file-size.test.ts) |
+| Oversized `src-tauri/src/` Rust files (>600L) | 8 files (max 1,627L) | **0 files** (41 files, max 578L) | **-8 files (-100%)** | [`tests/test-rust-hygiene.test.ts`](../../tests/test-rust-hygiene.test.ts) |
+| Rust `use crate::*;` glob-prelude files | 9 / 23 files | **0 / 41 files** | **-9 files (-100%)** | [`tests/test-rust-hygiene.test.ts`](../../tests/test-rust-hygiene.test.ts) |
+| Legacy CSS `src/styles.css` & watermark | 8,433L (watermark 8,451) | **5,649L (watermark 5,649)** | **-2,784L (-33.0%)** | [`tests/test-architecture-guardrails.test.ts`](../../tests/test-architecture-guardrails.test.ts) |
+| Duplicate `isRecord` / `isObjectRecord` / `isObject` (`src/` + `packages/`) | 17 repo-wide | **1 canonical** (`packages/protocol/src/utils.ts`) | **Single source** across `src/` + `packages/*` (3 standalone external-bundle helpers in `plugins/`) | PR `#211` + PR `#216` |
+| Duplicate `bindCallerEffect` definitions | 3 copies | **1 canonical** (`packages/kernel/src/index.ts`) | **-2 duplicates** | PR `#211` |
+| Duplicate `normalizeWidgetId` definitions | 3 copies | **1 canonical** (`packages/protocol/src/utils.ts`) | **-2 duplicates** | PR `#211` + PR `#216` |
+| Ad-hoc sync atomic file write helpers (`packages/*`) | 13+ copies | **1 canonical** (`packages/kernel/src/atomic-fs.ts`) | **Race-safe PID+seq + `.tmp` cleanup** | PR `#211` |
+| Duplicate Host RPC param / error helpers (`packages/host`) | 17+ copies (12+ files) | **1 canonical** (`packages/host/src/rpc-params.ts`) | **12/12 Host RPC modules unified** | PR `#211` |
+| Duplicate Bot OAuth `base64Url` / `escapeHtml` / PKCE / loopback | 4× each | **1 canonical** (`packages/host/src/bot/connectors/oauth-shared.ts`) | **All OAuth connectors unified** | PR `#211` |
+| Duplicate `errorText` helpers | 3 copies | **0** (plane-canonical `errorMessage` + `describeError`) | **-3 duplicates** | PR `#211` + PR `#215` |
+| Duplicate `LegacyContributionHost` components | 5 copies (incl. `core-sidebar`/`core-composer`) | **1 canonical** (`@qianji/client-slots`) | **-4 duplicates** | PR `#215` |
+| Renderer `window` `new CustomEvent("qianji:*")` calls | 16 channels / 34 sites | **0 calls** (typed Cordis services; 1 Rust tray listener retained) | **-100% intra-frontend events** | PR `#215` + `test-wave4-frontend-bridges` |
+| Split store directories (`src/store/` vs `src/stores/`) | 2 directories | **1 unified `src/store/`** (`src/stores/` removed) | **Unified** | PR `#216` |
+| TanStack Query keys (`src/lib/queries.ts`) | 24 (12 dead/unused) | **11 live keys** | **-13 dead keys** | PR `#210` |
+| ESLint `@typescript-eslint/no-explicit-any` & `no-console` | `"warn"` | **`"error"`** (0 errors / 0 warnings) | **Hard CI gate** | [`eslint.config.js`](../../eslint.config.js) |
+| ESLint raw `.render()` coverage of `src/builtin-plugins/**` | Excluded | **Enforced** | **Hard CI gate** | [`eslint.config.js`](../../eslint.config.js) |
+| CI `push.branches` includes `master` | `[main]` only | **`[main, master]`** | **Active** | [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) |
 
 ---
 
-## 3. Wave Delivery Log
+## 2. Plane-Level LOC & File Count Delta (`71f6e8d` -> `efe4a97`)
 
-| Wave | Branch | PR -> `master` | Status | Summary |
-|---|---|---|---|---|
-| **Wave 0** | `origin/master` (`71f6e8d`) | — (bootstrap from `origin/main`) | Done | Baseline verified green (963/963 tests, 0 lint/typecheck/cargo errors). |
-| **Wave 1** | `refactor/wave-1-architecture-governance` | PR #1 (pending) | In Progress | ADR 0025, ADR index fix (0024+0025), 4 architecture ledgers, CI `master` triggers. |
-| **Wave 2** | `refactor/wave-2-dead-monoliths-and-gates` | Pending | In Progress | Dead monolith purge (~46 files / ~9k LOC), legacy test migration, AST reachability & ESLint gates. |
-| **Wave 3** | `refactor/wave-3-host-canonicalization` | Pending | In Progress | Canonical `@qianji/protocol` / `@qianji/kernel` helpers, atomic FS, RPC params, Bot OAuth shared module. |
-| **Wave 4** | `refactor/wave-4-host-decomposition` | Pending | Planned | Split 6 oversized Host & Protocol files to <=500L and retire their ratchet ceilings. |
-| **Wave 5** | `refactor/wave-5-renderer-architecture` | Pending | Planned | `LegacyContributionHost` unification, store unification, 0 remaining `OVERSIZED_CEILINGS`, typed service mesh replacing 16 `CustomEvent` channels. |
-| **Wave 6** | `refactor/wave-6-rust-shell-decoupling` | Pending | In Progress | Eliminate `use crate::*;` across all 9 Rust files, decompose oversized Rust modules, add `test-rust-hygiene.test.ts`. |
-| **Wave 7** | `refactor/wave-7-plugins-and-closure` | Pending | Planned | Split 9 oversized bundled plugin files, extend file-size ratchet to `plugins/`, optimize shared `plugin-types` test setup, final regression sweep. |
+| Plane / Surface | Baseline (`71f6e8d`) | Post-Governance (`efe4a97`) | Net Change |
+|---|---:|---:|---:|
+| Desktop Shell (`src-tauri/src/*.rs`) | 23 files / 11,133L | 41 files / 11,535L | +18 modular files / +402L |
+| Harness Host (`packages/*/src/*.ts`) | 242 files / 66,252L | 256 files / 66,362L | +14 modular files / +110L |
+| Renderer (`src/` all `.ts`/`.tsx`) | 476 files / 116,546L | 444 files / 108,258L | **-32 files / -8,288L** |
+| Bundled Plugins (`plugins/**/*.ts(x)`) | 30 files / 13,318L | 51 files / 13,838L | +21 modular files / +520L |
+| CSS (`src/styles.css` + `src/styles/*`) | 31 files / 38,580L | 31 files / 35,796L | **-2,784L** |
+| Tests (`tests/` + `packages/*/test` + `e2e/`) | 205 files / 59,053L | 209 files / 59,701L | +4 suites / +648L |
+| **Total Repo Diff (`71f6e8d..efe4a97`)** | — | — | **344 files, +23,924 / -32,777 (net -8,853 LOC)** |
+
+---
+
+## 3. Complete Wave & PR Delivery Ledger (`master`)
+
+| Wave | Branch | PR -> `master` | Merge Commit | Status | Summary |
+|---|---|---|---|---|---|
+| **Wave 0** | `origin/master` | — (bootstrap) | `71f6e8d` | Done | Created `origin/master` from `origin/main`; verified green baseline (963/963 tests, 0 lint/typecheck/cargo errors). |
+| **Wave 1** | `refactor/wave-1-architecture-governance` | `#208` | `b63b8fb` | Merged | Authored ADR 0025, indexed ADR 0024+0025, created 4 architecture ledgers, extended CI workflows to `[main, master]`. |
+| **Wave 6** | `refactor/wave-6-rust-shell-decoupling` | `#209` | `221c336` | Merged | Eliminated `use crate::*;` (9 -> 0), split 8 Rust monoliths (`<= 600L`, 63/63 commands intact), added `test-rust-hygiene.test.ts`. |
+| **Wave 2** | `refactor/wave-2-dead-monoliths-and-gates` | `#210` | `2e9dd16` | Merged | Purged 46 dead `src/` monoliths + 1 dead test (`-8,834 LOC`), migrated 9 legacy tests, extracted `devFixtures.ts`, promoted strict ESLint errors, added `test-reachability.test.ts`. |
+| **Wave 3** | `refactor/wave-3-host-canonicalization` | `#211` | `3af5104` | Merged | Canonicalized `@qianji/protocol` utils, `@qianji/kernel` `bindCallerEffect` & race-safe `atomic-fs`, `rpc-params.ts`, `oauth-shared.ts`, and dual-harness shared defs. |
+| **Wave 7A** | `refactor/wave-7a-plugins-decomposition` | `#212` | `d7dd6af` | Merged | Decomposed all 9 oversized bundled plugins (`51/51` files `<= 475L`) and added `test-plugin-file-size.test.ts`. |
+| **Wave 5A** | `refactor/wave-5a-host-deep-modules` | `#213` | `cb76da4` | Merged | Decomposed all 6 oversized `packages/*` modules (`<= 491L`) and retired all 6 `packages/*` entries from `OVERSIZED_CEILINGS`. |
+| **Wave 7B-CSS** | `refactor/wave-7b-css-and-toolchain` | `#214` | `7ba0778` | Merged | Pruned 2,784L orphaned CSS (`src/styles.css` `8,433 -> 5,649L`, watermark `5649`, 0 `.pid-*` touched) and cleaned `tsconfig.tools.json`. |
+| **Wave 4** | `refactor/wave-4-frontend-unification` | `#215` | `8f87459` | Merged | Unified `LegacyContributionHost` (5 -> 1), replaced intra-frontend `CustomEvent` channels with typed Cordis services (0 `new CustomEvent`), deduplicated helpers/storage keys, decomposed `SideChatPanel.tsx`. |
+| **Wave 5B** | `refactor/wave-5b-renderer-deep-modules` | `#216` | `efe4a97` | Merged | Adopted `@qianji/protocol` utils in `src/`, unified `src/stores/*` -> `src/store/`, decomposed final 6 `src/` monoliths (`<= 493L`), locked `OVERSIZED_CEILINGS = {}`. |
+| **Wave 7C** | `refactor/wave-7c-final-governance-ledger` | Final PR (pending merge) | — | In Review | Final post-governance audit metrics, ledger closure across `docs/architecture/`, and full end-to-end verification sweep. |
+
+---
+
+## 4. Verification Record
+
+- **Wave 0 Baseline (`71f6e8d`)**: `typecheck` PASS, `lint` PASS (0/0), Vitest PASS (`187/187` files, `963/963` tests), `test:doc-links` PASS (90 MD), `test:public-hygiene` PASS, `test:github-config` PASS (8 YAML), `scan-secrets` PASS, `cargo check` PASS (0 warnings).
+- **Per-Wave Verification (`#208`–`#216`)**: Every PR passed independent `@verifier` review (Ousterhout Deletion Test, boundary/import cycle audit, zero Node type leakage in `plugin-types/`, `typecheck`, `lint`, Vitest, `build`, `test:harness-host` for Host/plugin waves, and `cargo fmt`/`clippy`/`test` for Rust) before squash-merging to `master`.
+- **Untouched Protected Branches**: `origin/main` and `origin/develop` remained completely untouched at `71f6e8d4eabb7808ae22afdba838c06ec3dc95db` throughout the entire mission.
