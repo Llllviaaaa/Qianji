@@ -21,16 +21,10 @@ const RATCHET_SLACK = 50;
 
 /** Physical line counts on 2026-11-12. Lower these as the files get split; never raise them. */
 const OVERSIZED_CEILINGS: Record<string, number> = {
-  "packages/host/src/plugin-manager.ts": 1188,
-  "packages/host/src/plugin-dev-tools.ts": 561,
   "src/lib/intelligentUi.ts": 533,
   "src/lib/clientPluginRuntime.ts": 636,
   "src/lib/harnessRuntime.ts": 858,
-  "packages/browser/src/driver.ts": 809,
-  "packages/protocol/src/self-guard.ts": 849,
   "src/components/SideChatPanel.tsx": 789,
-  "packages/mcp/src/index.ts": 571,
-  "packages/host/src/client-bundles.ts": 657,
   "src/store/runtime.ts": 625,
   "src/stores/workbenchStore.ts": 581,
   "src/components/ModelPicker.tsx": 522,

@@ -268,6 +268,98 @@ export function writePluginScopePatch(input: {
   });
 }
 
+export function validateAndWritePluginScopePatch(input: {
+  dataDir: string;
+  id: string;
+  mode: PluginTargetMode;
+  modeEnabled: boolean;
+  workspace?: string;
+  candidate: {
+    name: string;
+    targets: readonly PluginTargetMode[];
+    scopes: PluginModeScopes;
+    canDisable: boolean;
+  } | undefined;
+}): void {
+  const cand = input.candidate;
+  if (cand === undefined) throw new Error(`Unknown plugin "${input.id}"`);
+  if (!cand.targets.includes(input.mode)) {
+    throw new Error(`插件 "${cand.name}" 不支持 ${input.mode === "bot" ? "Bot 分身" : "Agent 工作台"} 形态`);
+  }
+  if (!input.modeEnabled && !cand.canDisable) {
+    throw new Error(`Plugin "${input.id}" cannot be disabled`);
+  }
+  writePluginScopePatch({
+    dataDir: input.dataDir,
+    id: input.id,
+    ...(input.workspace === undefined ? {} : { workspace: input.workspace }),
+    canDisable: cand.canDisable,
+    nextScopes: { ...cand.scopes, [input.mode]: input.modeEnabled },
+  });
+}
+
+export function writePluginEnabledPatch(input: {
+  dataDir: string;
+  id: string;
+  enabled: boolean;
+  workspace?: string;
+  watch?: boolean;
+  hostMode?: PluginTargetMode;
+}): void {
+  const mergeEntry = <T extends { scopes?: Partial<PluginModeScopes>; enabled?: boolean; watch?: boolean }>(
+    prev: T | undefined,
+  ) => {
+    const nextScopes = input.enabled && input.hostMode !== undefined
+      ? { ...prev?.scopes, [input.hostMode]: true }
+      : (input.enabled && prev?.scopes?.agent === false && prev?.scopes?.bot === false ? undefined : prev?.scopes);
+    return {
+      ...prev,
+      enabled: input.enabled,
+      ...(nextScopes === undefined ? { scopes: undefined } : { scopes: nextScopes }),
+      ...(input.watch === undefined ? {} : { watch: input.watch }),
+    };
+  };
+  if (input.workspace !== undefined) {
+    const key = workspacePluginKey(input.workspace, input.id);
+    updatePluginsStore(input.dataDir, (store) => {
+      store.workspacePlugins[key] = mergeEntry(store.workspacePlugins[key]);
+    });
+    return;
+  }
+  updatePluginsStore(input.dataDir, (store) => {
+    store.plugins[input.id] = mergeEntry(store.plugins[input.id]);
+  });
+}
+
+export function writePluginConfigPatch(input: {
+  dataDir: string;
+  id: string;
+  config: Record<string, unknown>;
+  workspace?: string;
+  watch?: boolean;
+}): void {
+  if (input.workspace !== undefined) {
+    const key = workspacePluginKey(input.workspace, input.id);
+    updatePluginsStore(input.dataDir, (store) => {
+      const prev = store.workspacePlugins[key];
+      store.workspacePlugins[key] = {
+        ...prev,
+        config: input.config,
+        ...(input.watch === undefined ? {} : { watch: input.watch }),
+      };
+    });
+    return;
+  }
+  updatePluginsStore(input.dataDir, (store) => {
+    const prev = store.plugins[input.id];
+    store.plugins[input.id] = {
+      ...prev,
+      config: input.config,
+      ...(input.watch === undefined ? {} : { watch: input.watch }),
+    };
+  });
+}
+
 export function matchPluginIdFromErrorStack(
   reason: unknown,
   candidates: ReadonlyArray<{ id: string; enabled: boolean; dir?: string; builtinPlugin?: unknown }>,
