@@ -6,6 +6,7 @@
  * 2. A zero-eval, CSP-safe recursive-descent expression parser for live formulas
  * 3. A Cool-Gray Minimalist sandboxed HTML escape pod (`sandbox="allow-scripts"` + `connect-src 'none'`)
  */
+import { isRecord, normalizeWidgetId } from "@qianji/protocol";
 import type { UiMessage, UiToolCall } from "../types";
 import {
   getCachedSessionIntelligentUi,
@@ -13,6 +14,15 @@ import {
   messageMayContainIntelligentUi,
   setCachedSessionIntelligentUi,
 } from "./intelligentUiCache";
+import {
+  coerceStateMap,
+  parseDeclarativeSpec,
+  type IntelligentUiArtifact,
+  type IntelligentUiEngine,
+  type IntelligentUiVersionGroup,
+  type SessionIntelligentUiSummary,
+  type TurnWidgetRef,
+} from "./intelligentUiSpec";
 import { normalizedToolName } from "./toolPresentation";
 
 export { INTELLIGENT_UI_FENCE_LANGUAGE, messageMayContainIntelligentUi };
@@ -21,250 +31,7 @@ export const INTELLIGENT_UI_COMPOSER_ACTION_ID = "intelligent-ui-trigger";
 
 export * from "./intelligentUiFormula";
 export * from "./intelligentUiSandbox";
-
-export type IntelligentUiEngine = "declarative" | "html";
-export type IntelligentUiStateValue = number | string | boolean;
-export type IntelligentUiStateMap = Record<string, IntelligentUiStateValue>;
-
-export interface IntelligentUiControlOption {
-  label: string;
-  value: string | number;
-}
-
-export interface IntelligentUiControlItem {
-  key: string;
-  label: string;
-  kind: "slider" | "number" | "text" | "select" | "toggle";
-  min?: number;
-  max?: number;
-  step?: number;
-  unit?: string;
-  placeholder?: string;
-  help?: string;
-  options?: IntelligentUiControlOption[];
-}
-
-export interface IntelligentUiStatItem {
-  label: string;
-  formula?: string;
-  value?: string | number;
-  prefix?: string;
-  suffix?: string;
-  decimals?: number;
-  caption?: string;
-  tone?: "default" | "accent" | "good" | "warn";
-}
-
-export interface IntelligentUiChartDatum {
-  label: string;
-  value?: number;
-  formula?: string;
-  secondaryValue?: number;
-  secondaryFormula?: string;
-  tone?: "accent" | "muted" | "good" | "warn";
-}
-
-export interface IntelligentUiTableColumn {
-  key: string;
-  label: string;
-  align?: "left" | "right" | "center";
-  sortable?: boolean;
-}
-
-export interface IntelligentUiChecklistItem {
-  id: string;
-  label: string;
-  detail?: string;
-  checked?: boolean;
-}
-
-export interface IntelligentUiTabItem {
-  id: string;
-  label: string;
-  content?: string;
-  blocks?: IntelligentUiBlock[];
-}
-
-export type IntelligentUiBlock =
-  | {
-      type: "controls";
-      title?: string;
-      columns?: number;
-      items: IntelligentUiControlItem[];
-    }
-  | {
-      type: "stats";
-      title?: string;
-      columns?: number;
-      items: IntelligentUiStatItem[];
-    }
-  | {
-      type: "chart";
-      title?: string;
-      subtitle?: string;
-      kind?: "bar" | "line" | "area" | "donut";
-      unit?: string;
-      secondaryLabel?: string;
-      height?: number;
-      series: IntelligentUiChartDatum[];
-    }
-  | {
-      type: "table";
-      title?: string;
-      searchable?: boolean;
-      columns: IntelligentUiTableColumn[];
-      rows: Array<Record<string, unknown>>;
-    }
-  | {
-      type: "tabs";
-      items: IntelligentUiTabItem[];
-    }
-  | {
-      type: "form";
-      title?: string;
-      description?: string;
-      submitLabel?: string;
-      promptTemplate?: string;
-      fields?: IntelligentUiControlItem[];
-    }
-  | {
-      type: "callout";
-      tone?: "neutral" | "info" | "warn" | "good";
-      title?: string;
-      body: string;
-    }
-  | {
-      type: "checklist";
-      title?: string;
-      submitLabel?: string;
-      promptTemplate?: string;
-      items: IntelligentUiChecklistItem[];
-    };
-
-export interface IntelligentUiDeclarativeSpec {
-  state?: IntelligentUiStateMap;
-  blocks: IntelligentUiBlock[];
-}
-
-export interface IntelligentUiArtifact {
-  id: string;
-  version: number;
-  title: string;
-  subtitle?: string;
-  engine: IntelligentUiEngine;
-  spec?: IntelligentUiDeclarativeSpec;
-  html?: string;
-  updatedAt: string;
-  running?: boolean;
-}
-
-export interface IntelligentUiVersionGroup {
-  id: string;
-  versions: IntelligentUiArtifact[];
-  latest: IntelligentUiArtifact;
-}
-
-export interface TurnWidgetRef {
-  id: string;
-  version: number;
-  action: "render" | "update" | "fence";
-}
-
-export interface SessionIntelligentUiSummary {
-  groupsById: Map<string, IntelligentUiVersionGroup>;
-  orderedGroups: IntelligentUiVersionGroup[];
-  turnWidgetsByMessageId: Map<string, TurnWidgetRef[]>;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-export function normalizeWidgetId(raw: unknown, fallback = "widget"): string {
-  if (typeof raw !== "string") return fallback;
-  const normalized = raw
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9_-]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-  return (normalized || fallback).slice(0, 80);
-}
-
-function coerceStateMap(raw: unknown): IntelligentUiStateMap {
-  if (!isRecord(raw)) return {};
-  const result: IntelligentUiStateMap = {};
-  for (const [key, value] of Object.entries(raw)) {
-    if (typeof value === "number" && Number.isFinite(value)) {
-      result[key] = value;
-    } else if (typeof value === "string" || typeof value === "boolean") {
-      result[key] = value;
-    }
-  }
-  return result;
-}
-
-function parseDeclarativeSpec(raw: unknown): IntelligentUiDeclarativeSpec | undefined {
-  let candidate: unknown = raw;
-  if (typeof raw === "string" && raw.trim()) {
-    try {
-      candidate = JSON.parse(raw);
-    } catch {
-      return undefined;
-    }
-  }
-  if (!isRecord(candidate) || !Array.isArray(candidate.blocks) || candidate.blocks.length === 0) {
-    return undefined;
-  }
-  const blocks = candidate.blocks.filter(
-    (item): item is IntelligentUiBlock => isRecord(item) && typeof item.type === "string" && item.type.trim() !== "",
-  );
-  if (blocks.length === 0) return undefined;
-  return {
-    state: coerceStateMap(candidate.state),
-    blocks,
-  };
-}
-
-/**
- * Extracts initial default state for a declarative spec, combining `spec.state`
- * with sensible defaults inferred from `controls` / `form.fields`.
- */
-export function buildInitialWidgetState(spec?: IntelligentUiDeclarativeSpec): IntelligentUiStateMap {
-  if (!spec) return {};
-  const merged: IntelligentUiStateMap = { ...(spec.state ?? {}) };
-  const seedControl = (item: IntelligentUiControlItem) => {
-    if (!item?.key || item.key in merged) return;
-    if (item.kind === "toggle") {
-      merged[item.key] = false;
-    } else if (item.kind === "select") {
-      const first = item.options?.[0]?.value;
-      merged[item.key] = first !== undefined ? first : "";
-    } else if (item.kind === "slider" || item.kind === "number") {
-      merged[item.key] = typeof item.min === "number" ? item.min : 0;
-    } else {
-      merged[item.key] = "";
-    }
-  };
-  const walkBlocks = (blocks: readonly IntelligentUiBlock[]) => {
-    for (const block of blocks) {
-      if (block.type === "controls" && Array.isArray(block.items)) {
-        block.items.forEach(seedControl);
-      } else if (block.type === "form" && Array.isArray(block.fields)) {
-        block.fields.forEach(seedControl);
-      } else if (block.type === "tabs" && Array.isArray(block.items)) {
-        for (const tab of block.items) {
-          if (Array.isArray(tab.blocks)) walkBlocks(tab.blocks);
-        }
-      }
-    }
-  };
-  walkBlocks(spec.blocks);
-  return merged;
-}
-
-/* ============================================================================
- * Artifact Extraction & Version History Derivation
- * ========================================================================== */
+export * from "./intelligentUiSpec";
 
 function artifactFromDetails(details: unknown): IntelligentUiArtifact | null {
   if (!isRecord(details) || typeof details.id !== "string" || typeof details.title !== "string") {
@@ -274,7 +41,7 @@ function artifactFromDetails(details: unknown): IntelligentUiArtifact | null {
   if (engine === "html") {
     if (typeof details.html !== "string" || !details.html.trim()) return null;
     return {
-      id: normalizeWidgetId(details.id),
+      id: normalizeWidgetId(details.id, "widget"),
       version: typeof details.version === "number" && details.version > 0 ? details.version : 1,
       title: details.title.trim(),
       ...(typeof details.subtitle === "string" && details.subtitle.trim() ? { subtitle: details.subtitle.trim() } : {}),
@@ -286,7 +53,7 @@ function artifactFromDetails(details: unknown): IntelligentUiArtifact | null {
   const spec = parseDeclarativeSpec(details.spec);
   if (!spec) return null;
   return {
-    id: normalizeWidgetId(details.id),
+    id: normalizeWidgetId(details.id, "widget"),
     version: typeof details.version === "number" && details.version > 0 ? details.version : 1,
     title: details.title.trim(),
     ...(typeof details.subtitle === "string" && details.subtitle.trim() ? { subtitle: details.subtitle.trim() } : {}),
@@ -316,7 +83,7 @@ function artifactFromToolCall(
   const args = isRecord(call.args) ? call.args : {};
   const rawId = typeof args.id === "string" && args.id.trim() ? args.id : previous?.id;
   if (!rawId) return null;
-  const id = normalizeWidgetId(rawId);
+  const id = normalizeWidgetId(rawId, "widget");
   const title = typeof args.title === "string" && args.title.trim()
     ? args.title.trim()
     : previous?.title;
@@ -475,7 +242,7 @@ export function deriveSessionIntelligentUis(messages: readonly UiMessage[]): Ses
       const normalized = normalizedToolName(call.name);
       if (normalized !== "render_ui" && normalized !== "update_ui") continue;
       const rawId = isRecord(call.args) && typeof call.args.id === "string"
-        ? normalizeWidgetId(call.args.id)
+        ? normalizeWidgetId(call.args.id, "widget")
         : undefined;
       const previous = rawId ? groupsById.get(rawId)?.latest : undefined;
       const artifact = artifactFromToolCall(call, normalized, previous, message.timestamp);

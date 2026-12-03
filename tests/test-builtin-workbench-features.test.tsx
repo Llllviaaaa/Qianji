@@ -84,8 +84,8 @@ import {
 } from "../src/lib/clientPluginRuntime";
 import { bindClientRootContext } from "../src/sdk/rootContext";
 import { useAppStore } from "../src/store";
-import { useWorkbenchLayoutStore } from "../src/stores/workbenchLayoutStore";
-import { useWorkbenchStore } from "../src/stores/workbenchStore";
+import { useWorkbenchLayoutStore } from "../src/store/workbenchLayoutStore";
+import { useWorkbenchStore } from "../src/store/workbenchStore";
 
 function createMemoryStorage() {
   const data = new Map<string, string>();

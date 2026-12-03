@@ -1,0 +1,199 @@
+import { create } from "zustand";
+import type { WorkbenchOpenNotification } from "@qianji/protocol";
+import { clientContributions } from "../lib/clientContributions";
+import { harnessRuntimes } from "../lib/harnessRuntime";
+import {
+  createWorkbenchFileActions,
+  matchesWorkbenchFileCwd,
+  previewKindForPath,
+  resolveWorkspaceActiveFilePath,
+  resolveWorkspacePreviewUrl,
+  type OpenFileOptions,
+  type OpenWorkbenchFile,
+  type WorkbenchFileActions,
+  type WorkbenchFileViewMode,
+  type WorkbenchPreviewKind,
+} from "./workbenchFileBuffers";
+
+export {
+  matchesWorkbenchFileCwd,
+  previewKindForPath,
+  resolveWorkspaceActiveFilePath,
+  resolveWorkspacePreviewUrl,
+  type OpenFileOptions,
+  type OpenWorkbenchFile,
+  type WorkbenchFileViewMode,
+  type WorkbenchPreviewKind,
+};
+
+export type BuiltinWorkbenchTab =
+  | "files"
+  | "editor"
+  | "review"
+  | "preview"
+  | "summary"
+  | "side-chat";
+
+function normalizeWorkbenchTabId(tab: string): string {
+  const trimmed = tab.trim();
+  if (
+    trimmed === "code"
+    && !clientContributions.getSnapshot().rightWorkbenchTabs.some((entry) => entry.id === "code")
+  ) {
+    return "editor";
+  }
+  return trimmed || "files";
+}
+
+export interface WorkbenchState extends WorkbenchFileActions {
+  rightOpen: boolean;
+  rightMaximized: boolean;
+  activeTab: string;
+  openFiles: OpenWorkbenchFile[];
+  activeFilePath: string | null;
+  activeFileCwd: string | null;
+  activeFilePathByWorkspace: Record<string, string | null>;
+  previewUrl: string;
+  summaryFocus: "overview" | "diagnostics";
+  bottomOpen: boolean;
+  activeBottomTab: string;
+  terminalCreateNonce: number;
+
+  toggleRight: () => void;
+  setRightOpen: (open: boolean) => void;
+  toggleRightMaximized: () => void;
+  openTab: (tab: string) => void;
+  openFilesTab: () => void;
+  openReview: () => void;
+  openPreview: (url?: string) => void;
+  setPreviewUrl: (url: string) => void;
+  openSummary: (focus?: "overview" | "diagnostics") => void;
+  openSideChat: () => void;
+  toggleBottom: () => void;
+  setBottomOpen: (open: boolean) => void;
+  openBottomTerminal: () => void;
+  requestNewTerminal: () => void;
+  bumpTerminalCreateNonce: () => void;
+  setActiveBottomTab: (tab: string) => void;
+  resetForTest: () => void;
+}
+
+const initialState = {
+  rightOpen: false,
+  rightMaximized: false,
+  activeTab: "summary",
+  openFiles: [] as OpenWorkbenchFile[],
+  activeFilePath: null as string | null,
+  activeFileCwd: null as string | null,
+  activeFilePathByWorkspace: {} as Record<string, string | null>,
+  previewUrl: "",
+  summaryFocus: "overview" as "overview" | "diagnostics",
+  bottomOpen: false,
+  activeBottomTab: "terminal",
+  terminalCreateNonce: 0,
+};
+
+export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
+  ...initialState,
+  ...createWorkbenchFileActions(set, get),
+
+  toggleRight: () => set((state) => ({
+    rightOpen: !state.rightOpen,
+    rightMaximized: state.rightOpen ? false : state.rightMaximized,
+  })),
+
+  setRightOpen: (open) => set((state) => ({
+    rightOpen: open,
+    rightMaximized: open ? state.rightMaximized : false,
+  })),
+
+  toggleRightMaximized: () => set((state) => ({
+    rightOpen: true,
+    rightMaximized: !state.rightMaximized,
+  })),
+
+  openTab: (tab) => set({ rightOpen: true, activeTab: normalizeWorkbenchTabId(tab) }),
+
+  openFilesTab: () => set({ rightOpen: true, activeTab: "files" }),
+
+  openReview: () => set({ rightOpen: true, activeTab: "review" }),
+  openPreview: (url) => set((state) => ({ rightOpen: true, activeTab: "preview", previewUrl: url !== undefined ? url : state.previewUrl })),
+  setPreviewUrl: (url) => set({ previewUrl: url }),
+  openSummary: (focus = "overview") => set({ rightOpen: true, activeTab: "summary", summaryFocus: focus }),
+  openSideChat: () => set({ rightOpen: true, activeTab: "side-chat" }),
+  toggleBottom: () => set((state) => ({ bottomOpen: !state.bottomOpen })),
+  setBottomOpen: (open) => set({ bottomOpen: open }),
+  openBottomTerminal: () => set({ bottomOpen: true, activeBottomTab: "terminal" }),
+  requestNewTerminal: () => set((state) => ({ bottomOpen: true, activeBottomTab: "terminal", terminalCreateNonce: state.terminalCreateNonce + 1 })),
+  bumpTerminalCreateNonce: () => set((state) => ({ terminalCreateNonce: state.terminalCreateNonce + 1 })),
+  setActiveBottomTab: (tab) => set({ bottomOpen: true, activeBottomTab: tab }),
+  resetForTest: () => set({ ...initialState }),
+}));
+
+/** Apply a `workbench/open` notification from the Host (`sidebar_open` tool / `workbench.open` RPC). */
+export function applyWorkbenchOpenNotification(
+  payload: WorkbenchOpenNotification,
+  fallbackCwd: string,
+): void {
+  const store = useWorkbenchStore.getState();
+  const targetCwd = payload.cwd || fallbackCwd;
+  switch (payload.target) {
+    case "terminal":
+      store.openBottomTerminal();
+      break;
+    case "files":
+      store.openFilesTab();
+      break;
+    case "editor":
+    case "code":
+      if (
+        payload.target === "code"
+        && clientContributions.getSnapshot().rightWorkbenchTabs.some((tab) => tab.id === "code")
+      ) {
+        store.openTab("code");
+        break;
+      }
+      if (payload.path && targetCwd) {
+        void store.openFile(targetCwd, payload.path, {
+          line: payload.line,
+          endLine: payload.endLine,
+        });
+      } else {
+        store.openTab("editor");
+      }
+      break;
+    case "review":
+      store.openReview();
+      break;
+    case "preview":
+      store.openPreview(payload.url);
+      break;
+    case "summary":
+      store.openSummary("overview");
+      break;
+    case "side-chat":
+      store.openSideChat();
+      break;
+    default: {
+      const targetId = payload.target?.trim();
+      if (targetId) {
+        const isBottomPluginTab = clientContributions
+          .getSnapshot()
+          .bottomPanelTabs.some((tab) => tab.id === targetId);
+        if (isBottomPluginTab) {
+          store.setActiveBottomTab(targetId);
+        } else {
+          store.openTab(targetId);
+        }
+      }
+      break;
+    }
+  }
+}
+
+export function bindWorkbenchNotifications(getContext: () => { cwd: string }): () => void {
+  return harnessRuntimes.onNotification("workbench/open", (params) => {
+    if (!params || typeof params !== "object") return;
+    applyWorkbenchOpenNotification(params as WorkbenchOpenNotification, getContext().cwd);
+  });
+}

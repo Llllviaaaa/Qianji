@@ -18,7 +18,7 @@ import { pluginClient } from "../lib/pluginClient";
 import { requestOpenHubPage, requestOpenSettings } from "../lib/shellBridge";
 import { messageImagesToAttachments, rewindController } from "../lib/rewindController";
 import { useAppStore as internalUseAppStore } from "../store";
-import { useWorkbenchStore as internalUseWorkbenchStore } from "../stores/workbenchStore";
+import { useWorkbenchStore as internalUseWorkbenchStore } from "../store/workbenchStore";
 import type { AttachmentPayload, SessionStats, UiMessage, UiToolCall } from "../types";
 import {
   useBotRpcService,

@@ -47,7 +47,7 @@ import {
 import { tagFiberPluginId } from "../src/lib/clientPluginRuntime.ts";
 import { connectHarness } from "../src/lib/harnessClient.ts";
 import { HarnessRuntimes } from "../src/lib/harnessRuntime.ts";
-import { useWorkbenchStore } from "../src/stores/workbenchStore.ts";
+import { useWorkbenchStore } from "../src/store/workbenchStore.ts";
 
 const PLUGINS_ROOT = resolve(process.cwd(), "plugins");
 const OBSERVABILITY_DIR = resolve(PLUGINS_ROOT, "observability");

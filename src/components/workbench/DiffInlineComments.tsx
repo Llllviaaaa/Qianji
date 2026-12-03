@@ -5,7 +5,7 @@ import {
   dispatchWorkbenchPrompt,
   formatDraftDiffCommentsPrompt,
   type DraftDiffComment,
-} from "../../stores/workbenchLayoutStore";
+} from "../../store/workbenchLayoutStore";
 
 export function normalizeReviewPath(path: string): string {
   return path.trim().replace(/\\/g, "/").replace(/^\.\//, "").toLowerCase();

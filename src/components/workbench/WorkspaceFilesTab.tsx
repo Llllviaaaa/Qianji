@@ -15,7 +15,7 @@ import {
 import { useSyncOnChange } from "../../hooks/useSyncOnChange";
 import { agent } from "../../lib/agent";
 import { describeError } from "../../lib/errors";
-import { resolveWorkspaceActiveFilePath, useWorkbenchStore } from "../../stores/workbenchStore";
+import { resolveWorkspaceActiveFilePath, useWorkbenchStore } from "../../store/workbenchStore";
 import type { WorkspaceDirEntry } from "../../types";
 import { useFileActions } from "../WorkspaceOpeners";
 

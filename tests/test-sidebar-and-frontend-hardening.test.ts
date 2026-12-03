@@ -28,13 +28,13 @@ import {
 import { sessionEditedPaths } from "../src/lib/sessionEdits";
 import { groupTranscriptMessages } from "../src/lib/transcriptTurns";
 import { useAppStore } from "../src/store";
-import { useIntelligentUiStore } from "../src/stores/intelligentUiStore";
+import { useIntelligentUiStore } from "../src/store/intelligentUiStore";
 import {
   applyWorkbenchOpenNotification,
   matchesWorkbenchFileCwd,
   resolveWorkspaceActiveFilePath,
   useWorkbenchStore,
-} from "../src/stores/workbenchStore";
+} from "../src/store/workbenchStore";
 import type { TranscriptEvent } from "../src/lib/transcript";
 import type { ExtensionUIRequest, UiMessage } from "../src/types";
 
@@ -119,10 +119,10 @@ describe("Sidebar Persistence, Minimize Guard & Reversible Narrow Viewport", () 
 
     const settingsSource = readFileSync(resolve(__dirname, "../src/components/settings/AppearanceSettingsPage.tsx"), "utf8");
     const shortcutServiceSource = readFileSync(resolve(__dirname, "../src/kernel/services/shortcutService.ts"), "utf8");
-    const modelPickerSource = readFileSync(resolve(__dirname, "../src/components/ModelPicker.tsx"), "utf8");
+    const modelPickerMenuSource = readFileSync(resolve(__dirname, "../src/components/models/ModelPickerMenu.tsx"), "utf8");
     expect(settingsSource).toContain("shortcutToggleSidebar");
     expect(shortcutServiceSource).toContain('[data-shortcut-recorder="true"]');
-    expect(modelPickerSource).toContain('if (customInputOpen || levelsOpen === "keyboard") return;');
+    expect(modelPickerMenuSource).toContain('if (customInputOpen || levelsOpen === "keyboard") return;');
   });
 
   it("reversibly restores effective visibility when returning from narrow to wide viewport", () => {

@@ -25,7 +25,7 @@ import { describeError } from "../../lib/errors";
 import { perFileDiffStats } from "../../lib/gitDiffStats";
 import { changesEditedBy, sessionEditedPaths } from "../../lib/sessionEdits";
 import { useAppStore } from "../../store";
-import { useWorkbenchStore } from "../../stores/workbenchStore";
+import { useWorkbenchStore } from "../../store/workbenchStore";
 import type { ExtensionUIRequest } from "../../types";
 import { useWorkbenchPaneAvailable } from "../runtime/featureSlotQueries";
 

@@ -10,7 +10,7 @@ import {
   keymap,
   lineNumbers,
 } from "@codemirror/view";
-import { useWorkbenchStore, type OpenWorkbenchFile } from "../../stores/workbenchStore";
+import { useWorkbenchStore, type OpenWorkbenchFile } from "../../store/workbenchStore";
 
 const languageCache = new Map<string, Extension>();
 

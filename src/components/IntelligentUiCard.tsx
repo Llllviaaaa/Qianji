@@ -9,8 +9,8 @@ import {
   type IntelligentUiStateValue,
   type IntelligentUiVersionGroup,
 } from "../lib/intelligentUi";
-import { useIntelligentUiStore } from "../stores/intelligentUiStore";
-import { useWorkbenchStore } from "../stores/workbenchStore";
+import { useIntelligentUiStore } from "../store/intelligentUiStore";
+import { useWorkbenchStore } from "../store/workbenchStore";
 import { DeclarativeBlocksRenderer } from "./intelligent-ui/DeclarativeBlocksRenderer";
 import { IntelligentUiHeader } from "./intelligent-ui/IntelligentUiHeader";
 import {

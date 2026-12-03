@@ -15,7 +15,7 @@ import { agent } from "../../lib/agent";
 import { describeError } from "../../lib/errors";
 import { harnessRuntimes, isRpcMethodNotFound } from "../../lib/harnessRuntime";
 import { useAppStore } from "../../store";
-import { useWorkbenchStore } from "../../stores/workbenchStore";
+import { useWorkbenchStore } from "../../store/workbenchStore";
 
 export interface WorkbenchContextCardProps {
   cwd: string;

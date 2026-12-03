@@ -1,3 +1,5 @@
+import { isRecord } from "@qianji/protocol";
+
 export const RICH_CONTENT_LANGUAGE = "qianji-rich";
 export const LEGACY_RICH_CONTENT_LANGUAGE = "pidesktop-rich";
 export const RICH_CONTENT_MAX_BYTES = 32 * 1024;
@@ -84,10 +86,6 @@ interface ParseState {
 }
 
 type UnknownRecord = Record<string, unknown>;
-
-function isRecord(value: unknown): value is UnknownRecord {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function assertKeys(value: UnknownRecord, allowed: readonly string[]): void {
   const allowedKeys = new Set(allowed);

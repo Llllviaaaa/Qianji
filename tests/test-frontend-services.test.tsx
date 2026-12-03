@@ -28,8 +28,8 @@ import {
 import { harnessRuntimes } from "../src/lib/harnessRuntime";
 import { pluginClient } from "../src/lib/pluginClient";
 import { useAppStore } from "../src/store";
-import { useWorkbenchLayoutStore } from "../src/stores/workbenchLayoutStore";
-import { useWorkbenchStore } from "../src/stores/workbenchStore";
+import { useWorkbenchLayoutStore } from "../src/store/workbenchLayoutStore";
+import { useWorkbenchStore } from "../src/store/workbenchStore";
 import type { AttachmentPayload, ModelInfo, UiMessage } from "../src/types";
 
 function makeKeyEvent(

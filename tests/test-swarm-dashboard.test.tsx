@@ -31,8 +31,8 @@ import { installSessionScopeAdapter, registerFrontendServices, type HostStatus, 
 import { ClientContributionRegistry } from "../src/lib/clientContributions";
 import { bindClientRootContext } from "../src/sdk/rootContext";
 import { useAppStore } from "../src/store";
-import { useWorkbenchLayoutStore } from "../src/stores/workbenchLayoutStore";
-import { useWorkbenchStore } from "../src/stores/workbenchStore";
+import { useWorkbenchLayoutStore } from "../src/store/workbenchLayoutStore";
+import { useWorkbenchStore } from "../src/store/workbenchStore";
 
 function buildFixtureSnapshot(): SwarmSnapshotResult {
   const zeroUsage = { inputTokens: 8_000, outputTokens: 2_000, cacheReadTokens: 4_000, cacheWriteTokens: 1_000, totalTokens: 10_000 };

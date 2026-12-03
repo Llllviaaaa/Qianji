@@ -1,7 +1,7 @@
 import { Suspense, lazy, useMemo } from "react";
 import { Folder } from "lucide-react";
-import { useWorkbenchLayoutStore } from "../../stores/workbenchLayoutStore";
-import { matchesWorkbenchFileCwd, useWorkbenchStore } from "../../stores/workbenchStore";
+import { useWorkbenchLayoutStore } from "../../store/workbenchLayoutStore";
+import { matchesWorkbenchFileCwd, useWorkbenchStore } from "../../store/workbenchStore";
 import { WorkspaceFilesTab } from "./WorkspaceFilesTab";
 
 const LazyCodeEditorTab = lazy(() =>

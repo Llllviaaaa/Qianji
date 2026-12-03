@@ -1,18 +1,10 @@
 /**
- * Pure dynamic client-side plugin loader, module normalizer, and zero-reload
- * Fiber HMR reconciler (ADR 0016). Bound to Qianji's unified frontend in
- * `src/lib/clientPluginBootstrap.ts`.
+ * Pure dynamic client-side plugin reconciler and transactional zero-reload
+ * Fiber HMR coordinator (`src/lib/clientPluginRuntime.ts`, ADR 0016).
+ * Bound to Qianji's unified frontend in `src/lib/clientPluginBootstrap.ts`.
  */
-import type {
-  PluginChangedNotification,
-  PluginClearClientErrorParams,
-  PluginClientBundleParams,
-  PluginClientBundleResult,
-  PluginInfo,
-  PluginReportClientErrorParams,
-} from "@qianji/protocol";
+import type { PluginInfo } from "@qianji/protocol";
 import { resolveContextPluginId, tagFiberPluginId } from "../kernel/runtime/fiberIdentity";
-import type { CrashLogLimiter, FrontendLogSink } from "./crashLogger";
 import {
   currentStyleSeq,
   injectPluginScopedStyle,
@@ -21,6 +13,25 @@ import {
   rollbackBundleScopedStyles,
   snapshotBundleScopedStyles,
 } from "../kernel/runtime/pluginStyles";
+import {
+  createClientBundleEvaluator,
+  executeBrowserBundleScript,
+  normalizeSharedModule,
+  pluginSourceKey,
+  resolveCordisPlugin,
+  type ClientContextLike,
+  type ClientFiberLike,
+  type ClientPluginActivationError,
+  type ClientPluginRenderError,
+  type ClientPluginRuntimeHandle,
+  type ClientPluginRuntimeMeta,
+  type ClientPluginRuntimeOptions,
+  type ClientPluginTransport,
+  type ModuleFactory,
+  type ModuleLoaderGlobal,
+  type ModuleLoaderPayload,
+  type MountedClientPlugin,
+} from "./clientPluginLoader";
 import {
   bindClientErrorReporting,
   clearClientRenderError,
@@ -35,6 +46,23 @@ import {
 } from "./clientPluginState";
 
 export { injectPluginScopedStyle, removeAllPluginScopedStyles, wrapPluginScopedCss } from "../kernel/runtime/pluginStyles";
+export { resolveContextPluginId, tagFiberPluginId };
+export {
+  executeBrowserBundleScript,
+  normalizeSharedModule,
+  resolveCordisPlugin,
+  type ClientContextLike,
+  type ClientFiberLike,
+  type ClientPluginActivationError,
+  type ClientPluginRenderError,
+  type ClientPluginRuntimeHandle,
+  type ClientPluginRuntimeMeta,
+  type ClientPluginRuntimeOptions,
+  type ClientPluginTransport,
+  type ModuleFactory,
+  type ModuleLoaderGlobal,
+  type ModuleLoaderPayload,
+};
 export {
   clearClientRenderError,
   getClientPluginErrors,
@@ -46,196 +74,10 @@ export {
   subscribeClientPluginErrors,
 } from "./clientPluginState";
 
-export type ModuleFactory = (require: (specifier: string) => unknown) => unknown;
-
-export interface ModuleLoaderPayload {
-  id: string;
-  factory: ModuleFactory;
-}
-
-export interface ModuleLoaderGlobal {
-  load(payload: ModuleLoaderPayload): void;
-}
-
-export interface ClientFiberLike extends Partial<PromiseLike<unknown>> {
-  state?: number;
-  dispose(): Promise<void>;
-}
-
-export interface ClientContextLike<P = unknown> {
-  plugin(plugin: P, config?: Record<string, unknown>): ClientFiberLike;
-  on?(event: string, listener: (...args: unknown[]) => void): () => void;
-}
-
-export interface ClientPluginRuntimeMeta {
-  id: string;
-  etag: string;
-  configKey: string;
-  config: Record<string, unknown>;
-  reloadEpoch: number;
-}
-
-export interface ClientPluginRenderError {
-  message: string;
-  stack?: string;
-  failedEtag: string;
-  failedConfigKey: string;
-  failedReloadEpoch: number;
-  failedSlots: Readonly<Record<string, string>>;
-}
-
-export interface ClientPluginActivationError {
-  message: string;
-  stack?: string;
-  failedSourceKey: string;
-  failedEtag: string;
-  failedConfigKey: string;
-  failedReloadEpoch: number;
-}
-
-export { resolveContextPluginId, tagFiberPluginId };
-
 const globalStyleHost = globalThis as unknown as {
   __qianjiInjectPluginStyle?: (pluginId: string, css: string, styleKey?: string) => () => void;
 };
 globalStyleHost.__qianjiInjectPluginStyle ??= injectPluginScopedStyle;
-
-/** Normalize an ES module namespace into an object compatible with both raw CJS `require()` and esbuild `__toESM`. */
-export function normalizeSharedModule(raw: unknown): unknown {
-  if ((typeof raw !== "object" && typeof raw !== "function") || raw === null) {
-    return raw;
-  }
-  if (typeof raw === "function") {
-    return raw;
-  }
-  const source = raw as Record<string, unknown>;
-  const normalized: Record<string, unknown> = { __esModule: true };
-  for (const key of Reflect.ownKeys(source)) {
-    if (typeof key === "string" && key !== "__esModule") {
-      normalized[key] = source[key];
-    }
-  }
-  const defaultExport = normalized.default;
-  if ((typeof defaultExport === "object" || typeof defaultExport === "function") && defaultExport !== null) {
-    for (const key of Object.keys(defaultExport)) {
-      if (!(key in normalized)) {
-        normalized[key] = (defaultExport as Record<string, unknown>)[key];
-      }
-    }
-  } else if (!("default" in normalized)) {
-    normalized.default = normalized;
-  }
-  return normalized;
-}
-
-/** Extract a Cordis plugin function/class/object from a CJS/ESM module's exports. */
-export function resolveCordisPlugin<P = unknown>(pluginId: string, exported: unknown): P {
-  if (typeof exported === "function") {
-    return exported as P;
-  }
-  if (typeof exported === "object" && exported !== null) {
-    const record = exported as Record<string, unknown>;
-    if (typeof record.apply === "function") {
-      return exported as P;
-    }
-    const def = record.default;
-    if (typeof def === "function") {
-      return def as P;
-    }
-    if (typeof def === "object" && def !== null && typeof (def as Record<string, unknown>).apply === "function") {
-      return def as P;
-    }
-  }
-  throw new Error(`客户端插件 "${pluginId}" 未导出有效的 Cordis 插件（需导出默认插件或 apply(ctx) 函数）`);
-}
-
-/** Execute a bundle string via a temporary same-origin `blob:` `<script>` tag. */
-export async function executeBrowserBundleScript(code: string, pluginId: string): Promise<void> {
-  if (typeof document === "undefined" || typeof Blob === "undefined" || typeof URL.createObjectURL !== "function") {
-    throw new Error(`当前运行环境不支持加载客户端插件 "${pluginId}" 的脚本`);
-  }
-  const blob = new Blob([`${code}\n//# sourceURL=qianji-plugin://${encodeURIComponent(pluginId)}/client.js`], {
-    type: "text/javascript",
-  });
-  const url = URL.createObjectURL(blob);
-  const script = document.createElement("script");
-  script.async = false;
-  script.src = url;
-
-  let scriptError: unknown;
-  const onWindowError = (event: ErrorEvent): void => {
-    if (event.filename === url || event.filename.includes(encodeURIComponent(pluginId))) {
-      scriptError = event.error ?? new Error(event.message || `加载客户端插件 "${pluginId}" 脚本失败`);
-      event.preventDefault();
-    }
-  };
-  window.addEventListener("error", onWindowError);
-
-  try {
-    await new Promise<void>((resolve, reject) => {
-      script.onload = () => resolve();
-      script.onerror = () => reject(new Error(`无法加载客户端插件 "${pluginId}" 的脚本束`));
-      document.head.appendChild(script);
-    });
-    if (scriptError !== undefined) {
-      throw scriptError instanceof Error ? scriptError : new Error(String(scriptError));
-    }
-  } finally {
-    window.removeEventListener("error", onWindowError);
-    script.remove();
-    URL.revokeObjectURL(url);
-  }
-}
-
-export interface ClientPluginTransport {
-  list(workspace?: string): Promise<PluginInfo[]>;
-  clientBundle(params: PluginClientBundleParams): Promise<PluginClientBundleResult>;
-  reportClientError?(params: PluginReportClientErrorParams): Promise<unknown>;
-  clearClientError?(params: PluginClearClientErrorParams): Promise<unknown>;
-  onChanged(listener: (payload?: PluginChangedNotification) => void): () => void;
-  onTrustChanged(listener: () => void): () => void;
-  onHostReconnect?(listener: () => void): () => void;
-}
-
-export interface ClientPluginRuntimeOptions {
-  transport: ClientPluginTransport;
-  modules: Record<string, () => Promise<unknown>>;
-  executeScript?: (code: string, pluginId: string) => Promise<void>;
-  frontendErrorSink?: FrontendLogSink;
-  frontendErrorLimiter?: CrashLogLimiter;
-  targetGlobal?: {
-    __ModuleLoader__?: ModuleLoaderGlobal;
-    __qianjiInjectPluginStyle?: (pluginId: string, css: string, styleKey?: string) => () => void;
-  };
-}
-
-interface MountedClientPlugin<P> {
-  id: string;
-  sourceKey: string;
-  etag: string;
-  configKey: string;
-  config: Record<string, unknown>;
-  plugin: P;
-  fiber: ClientFiberLike;
-}
-
-interface CachedBundle {
-  etag: string;
-  code: string;
-  factory: ModuleFactory;
-}
-
-function pluginSourceKey(plugin: Pick<PluginInfo, "id" | "tier" | "workspace">, fallbackWorkspace?: string): string {
-  return plugin.tier === "workspace"
-    ? `workspace:${plugin.workspace ?? fallbackWorkspace ?? ""}:${plugin.id}`
-    : `${plugin.tier}:${plugin.id}`;
-}
-
-export interface ClientPluginRuntimeHandle {
-  setWorkspace(workspace: string | undefined): void;
-  sync(): Promise<void>;
-  dispose(): Promise<void>;
-}
 
 /**
  * Install `window.__ModuleLoader__`, reconcile active external client plugins
@@ -259,25 +101,13 @@ export function createClientPluginRuntime<P = unknown>(
     limiter: options.frontendErrorLimiter,
   });
 
-  const resolvedModules = new Map<string, unknown>();
-  let preloadPromise: Promise<void> | undefined;
-
-  const factories = new Map<string, ModuleFactory>();
-  const capture: { payload?: ModuleLoaderPayload } = {};
-  const latestCapturedFactory = (): ModuleFactory | undefined => capture.payload?.factory;
-
-  const previousLoader = targetGlobal.__ModuleLoader__;
-  const previousStyleInjector = targetGlobal.__qianjiInjectPluginStyle;
-  targetGlobal.__qianjiInjectPluginStyle = injectPluginScopedStyle;
-  targetGlobal.__ModuleLoader__ = {
-    load(payload: ModuleLoaderPayload) {
-      if (typeof payload?.id === "string" && typeof payload.factory === "function") {
-        factories.set(payload.id, payload.factory);
-        capture.payload = payload;
-      }
-      previousLoader?.load(payload);
-    },
-  };
+  const evaluator = createClientBundleEvaluator({
+    transport,
+    moduleLoaders,
+    executeScript,
+    styleInjector: injectPluginScopedStyle,
+    targetGlobal,
+  });
 
   let mountingPluginId: string | undefined;
   const offInternalPlugin = typeof root.on === "function"
@@ -294,64 +124,123 @@ export function createClientPluginRuntime<P = unknown>(
       })
     : undefined;
 
-  const ensureSharedModules = (): Promise<void> => {
-    preloadPromise ??= (async () => {
-      const entries = await Promise.all(
-        Object.entries(moduleLoaders).map(async ([specifier, load]) => [specifier, normalizeSharedModule(await load())] as const),
-      );
-      for (const [specifier, value] of entries) {
-        resolvedModules.set(specifier, value);
-      }
-    })();
-    return preloadPromise;
-  };
-
-  const requireShared = (specifier: string): unknown => {
-    if (resolvedModules.has(specifier)) {
-      return resolvedModules.get(specifier);
-    }
-    throw new Error(`客户端插件请求了未注册的共享模块 "${specifier}"`);
-  };
-
   const mounted = new Map<string, MountedClientPlugin<P>>();
-  const bundleCache = new Map<string, CachedBundle>();
   const seenPluginIds = new Set<string>();
   let workspace: string | undefined;
   let disposed = false;
   let syncChain: Promise<void> = Promise.resolve();
 
-  const loadFactory = async (
-    plugin: PluginInfo,
+  const mountTaggedFiber = (pluginId: string, plugin: P, config: Record<string, unknown>): ClientFiberLike => {
+    mountingPluginId = pluginId;
+    try {
+      const fiber = root.plugin(plugin, config);
+      if (typeof fiber === "object" && fiber !== null) {
+        tagFiberPluginId(fiber, pluginId);
+      }
+      return fiber;
+    } finally {
+      mountingPluginId = undefined;
+    }
+  };
+
+  const swapMountedPlugin = async (
+    item: PluginInfo,
     sourceKey: string,
-  ): Promise<{ etag: string; code: string; factory: ModuleFactory; executedFreshScript: boolean }> => {
-    const cached = bundleCache.get(sourceKey);
-    if (cached !== undefined && plugin.clientEtag !== undefined && cached.etag === plugin.clientEtag) {
-      return { ...cached, executedFreshScript: false };
+    config: Record<string, unknown>,
+    configKey: string,
+    reloadEpoch: number,
+    current: MountedClientPlugin<P> | undefined,
+  ): Promise<void> => {
+    const bundleStyleSnap = snapshotBundleScopedStyles(item.id);
+    const seqBefore = currentStyleSeq();
+    let loadedEtag = item.clientEtag;
+
+    try {
+      const loaded = await evaluator.loadFactory(item, sourceKey, workspace);
+      loadedEtag = loaded.etag;
+      if (disposed) return;
+      const exported = loaded.factory(evaluator.requireShared);
+      const nextPlugin = resolveCordisPlugin<P>(item.id, exported);
+
+      if (current !== undefined) {
+        await current.fiber.dispose().catch(() => undefined);
+      }
+      let nextFiber: ClientFiberLike | undefined;
+      try {
+        nextFiber = mountTaggedFiber(item.id, nextPlugin, config);
+        if (typeof nextFiber.then === "function") {
+          if (nextFiber.state === 0) {
+            const asyncFiber = nextFiber;
+            nextFiber.then(undefined, (err: unknown) => {
+              void asyncFiber.dispose().catch(() => undefined);
+              if (mounted.get(sourceKey)?.fiber === asyncFiber) {
+                mounted.delete(sourceKey);
+              }
+              const msg = err instanceof Error ? err.message : String(err);
+              const stack = err instanceof Error ? err.stack : undefined;
+              setClientActivationError(item.id, {
+                message: msg,
+                ...(stack === undefined ? {} : { stack }),
+                etag: loaded.etag,
+                failedSourceKey: sourceKey,
+                failedConfigKey: configKey,
+                failedReloadEpoch: reloadEpoch,
+              });
+            });
+          } else {
+            await (nextFiber as PromiseLike<unknown>);
+          }
+        }
+        if (loaded.executedFreshScript) {
+          pruneStaleBundleStyles(item.id, seqBefore);
+        }
+        mounted.set(sourceKey, {
+          id: item.id,
+          sourceKey,
+          etag: loaded.etag,
+          configKey,
+          config,
+          plugin: nextPlugin,
+          fiber: nextFiber,
+        });
+        setClientRuntimeMeta(item.id, {
+          id: item.id,
+          etag: loaded.etag,
+          configKey,
+          config,
+        });
+        setClientActivationError(item.id, undefined);
+      } catch (mountError) {
+        await nextFiber?.dispose().catch(() => undefined);
+        rollbackBundleScopedStyles(item.id, bundleStyleSnap, seqBefore);
+        if (current !== undefined) {
+          try {
+            const restoredFiber = mountTaggedFiber(item.id, current.plugin, current.config);
+            if (typeof restoredFiber.then === "function" && restoredFiber.state !== 0) {
+              await (restoredFiber as PromiseLike<unknown>);
+            }
+            mounted.set(sourceKey, { ...current, fiber: restoredFiber });
+          } catch {
+            mounted.delete(sourceKey);
+            setClientRuntimeMeta(item.id, undefined);
+          }
+        }
+        throw mountError;
+      }
+    } catch (error) {
+      rollbackBundleScopedStyles(item.id, bundleStyleSnap, seqBefore);
+      const message = error instanceof Error ? error.message : String(error);
+      const stack = error instanceof Error ? error.stack : undefined;
+      setClientActivationError(item.id, {
+        message,
+        ...(stack === undefined ? {} : { stack }),
+        ...(loadedEtag === undefined ? {} : { etag: loadedEtag }),
+        failedSourceKey: sourceKey,
+        failedConfigKey: configKey,
+        failedReloadEpoch: reloadEpoch,
+      });
+      console.error(`[qianji-client-plugins] failed to load "${item.id}":`, error);
     }
-    const effectiveWorkspace = plugin.tier === "workspace" ? (plugin.workspace ?? workspace) : workspace;
-    const response = await transport.clientBundle({
-      id: plugin.id,
-      ...(effectiveWorkspace === undefined || effectiveWorkspace === "" ? {} : { workspace: effectiveWorkspace }),
-      ...(cached === undefined ? {} : { ifNoneMatch: cached.etag }),
-    });
-    if (response.notModified === true && cached !== undefined) {
-      return { ...cached, executedFreshScript: false };
-    }
-    const code = response.code;
-    if (typeof code !== "string" || code.trim() === "") {
-      throw new Error(`客户端插件 "${plugin.id}" 返回了空脚本内容`);
-    }
-    capture.payload = undefined;
-    factories.delete(plugin.id);
-    await executeScript(code, plugin.id);
-    const factory = factories.get(plugin.id) ?? latestCapturedFactory();
-    if (factory === undefined) {
-      throw new Error(`客户端插件 "${plugin.id}" 未通过 window.__ModuleLoader__.load 注册模块工厂`);
-    }
-    factories.set(plugin.id, factory);
-    const entry: CachedBundle = { etag: response.etag, code, factory };
-    bundleCache.set(sourceKey, entry);
-    return { ...entry, executedFreshScript: true };
   };
 
   const reconcileOnce = async (): Promise<void> => {
@@ -390,12 +279,10 @@ export function createClientPluginRuntime<P = unknown>(
         await active.fiber.dispose().catch(() => undefined);
       }
     }
-    for (const key of [...bundleCache.keys()]) {
-      if (!validKeys.has(key)) bundleCache.delete(key);
-    }
+    evaluator.pruneCache(validKeys);
 
     if (desired.length === 0) return;
-    await ensureSharedModules();
+    await evaluator.ensureSharedModules();
     if (disposed) return;
 
     for (const item of desired) {
@@ -428,113 +315,7 @@ export function createClientPluginRuntime<P = unknown>(
         continue;
       }
 
-      const bundleStyleSnap = snapshotBundleScopedStyles(item.id);
-      const seqBefore = currentStyleSeq();
-      let loadedEtag = item.clientEtag;
-
-      try {
-        const loaded = await loadFactory(item, sourceKey);
-        loadedEtag = loaded.etag;
-        if (disposed) return;
-        const exported = loaded.factory(requireShared);
-        const nextPlugin = resolveCordisPlugin<P>(item.id, exported);
-
-        if (current !== undefined) {
-          await current.fiber.dispose().catch(() => undefined);
-        }
-        let nextFiber: ClientFiberLike | undefined;
-        try {
-          mountingPluginId = item.id;
-          try {
-            nextFiber = root.plugin(nextPlugin, config);
-            if (typeof nextFiber === "object" && nextFiber !== null) {
-              tagFiberPluginId(nextFiber, item.id);
-            }
-          } finally {
-            mountingPluginId = undefined;
-          }
-          if (typeof nextFiber.then === "function") {
-            if (nextFiber.state === 0) {
-              const asyncFiber = nextFiber;
-              nextFiber.then(undefined, (err: unknown) => {
-                void asyncFiber.dispose().catch(() => undefined);
-                if (mounted.get(sourceKey)?.fiber === asyncFiber) {
-                  mounted.delete(sourceKey);
-                }
-                const msg = err instanceof Error ? err.message : String(err);
-                const stack = err instanceof Error ? err.stack : undefined;
-                setClientActivationError(item.id, {
-                  message: msg,
-                  ...(stack === undefined ? {} : { stack }),
-                  etag: loaded.etag,
-                  failedSourceKey: sourceKey,
-                  failedConfigKey: configKey,
-                  failedReloadEpoch: reloadEpoch,
-                });
-              });
-            } else {
-              await (nextFiber as PromiseLike<unknown>);
-            }
-          }
-          if (loaded.executedFreshScript) {
-            pruneStaleBundleStyles(item.id, seqBefore);
-          }
-          mounted.set(sourceKey, {
-            id: item.id,
-            sourceKey,
-            etag: loaded.etag,
-            configKey,
-            config,
-            plugin: nextPlugin,
-            fiber: nextFiber,
-          });
-          setClientRuntimeMeta(item.id, {
-            id: item.id,
-            etag: loaded.etag,
-            configKey,
-            config,
-          });
-          setClientActivationError(item.id, undefined);
-        } catch (mountError) {
-          await nextFiber?.dispose().catch(() => undefined);
-          rollbackBundleScopedStyles(item.id, bundleStyleSnap, seqBefore);
-          if (current !== undefined) {
-            try {
-              mountingPluginId = item.id;
-              let restoredFiber: ClientFiberLike;
-              try {
-                restoredFiber = root.plugin(current.plugin, current.config);
-                if (typeof restoredFiber === "object" && restoredFiber !== null) {
-                  tagFiberPluginId(restoredFiber, item.id);
-                }
-              } finally {
-                mountingPluginId = undefined;
-              }
-              if (typeof restoredFiber.then === "function" && restoredFiber.state !== 0) {
-                await (restoredFiber as PromiseLike<unknown>);
-              }
-              mounted.set(sourceKey, { ...current, fiber: restoredFiber });
-            } catch {
-              mounted.delete(sourceKey);
-              setClientRuntimeMeta(item.id, undefined);
-            }
-          }
-          throw mountError;
-        }
-      } catch (error) {
-        rollbackBundleScopedStyles(item.id, bundleStyleSnap, seqBefore);
-        const message = error instanceof Error ? error.message : String(error);
-        const stack = error instanceof Error ? error.stack : undefined;
-        setClientActivationError(item.id, {
-          message,
-          ...(stack === undefined ? {} : { stack }),
-          ...(loadedEtag === undefined ? {} : { etag: loadedEtag }),
-          failedSourceKey: sourceKey,
-          failedConfigKey: configKey,
-          failedReloadEpoch: reloadEpoch,
-        });
-        console.error(`[qianji-client-plugins] failed to load "${item.id}":`, error);
-      }
+      await swapMountedPlugin(item, sourceKey, config, configKey, reloadEpoch, current);
     }
   };
 
@@ -550,9 +331,7 @@ export function createClientPluginRuntime<P = unknown>(
         const ids = payload.changedIds.length > 0 ? payload.changedIds : [...seenPluginIds];
         for (const id of ids) {
           clearClientRenderError(id, true);
-          for (const key of [...bundleCache.keys()]) {
-            if (key.endsWith(`:${id}`)) bundleCache.delete(key);
-          }
+          evaluator.invalidatePlugin(id);
         }
       }
       void sync();
@@ -583,16 +362,7 @@ export function createClientPluginRuntime<P = unknown>(
       disposed = true;
       offInternalPlugin?.();
       for (const unsub of unsubscribers) unsub();
-      if (targetGlobal.__ModuleLoader__ !== undefined && previousLoader === undefined) {
-        delete targetGlobal.__ModuleLoader__;
-      } else if (previousLoader !== undefined) {
-        targetGlobal.__ModuleLoader__ = previousLoader;
-      }
-      if (previousStyleInjector === undefined) {
-        delete targetGlobal.__qianjiInjectPluginStyle;
-      } else {
-        targetGlobal.__qianjiInjectPluginStyle = previousStyleInjector;
-      }
+      evaluator.dispose();
       const activeList = [...mounted.values()].reverse();
       mounted.clear();
       for (const active of activeList) {

@@ -19,15 +19,8 @@ const FILE_LINE_BUDGET = 500;
 /** How far below its ceiling a file may drop before the ceiling must be lowered. */
 const RATCHET_SLACK = 50;
 
-/** Physical line counts on 2026-11-12. Lower these as the files get split; never raise them. */
-const OVERSIZED_CEILINGS: Record<string, number> = {
-  "src/lib/intelligentUi.ts": 533,
-  "src/lib/clientPluginRuntime.ts": 636,
-  "src/lib/harnessRuntime.ts": 858,
-  "src/store/runtime.ts": 625,
-  "src/stores/workbenchStore.ts": 581,
-  "src/components/ModelPicker.tsx": 522,
-};
+/** Zero legacy exceptions: every `.ts`/`.tsx` source file under `src/` and `packages/<name>/src` fits within `FILE_LINE_BUDGET`. */
+const OVERSIZED_CEILINGS: Record<string, number> = {};
 
 function countPhysicalLines(absolutePath: string): number {
   return readFileSync(absolutePath, "utf8").replace(/\r\n/g, "\n").replace(/\n$/, "").split("\n").length;
@@ -67,6 +60,10 @@ describe("source file size ratchet", () => {
       }
     }
     expect(violations).toEqual([]);
+  });
+
+  it("keeps OVERSIZED_CEILINGS permanently empty (zero legacy exceptions)", () => {
+    expect(Object.keys(OVERSIZED_CEILINGS)).toEqual([]);
   });
 
   it("lowers ceilings as files shrink, and drops entries that no longer need one", () => {

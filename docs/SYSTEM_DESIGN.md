@@ -339,7 +339,7 @@ Rust 层在 V2 架构重构后实现了大幅瘦身（移除了 HTTP 客户端 `
 - **[`transcript.ts`](../src/store/transcript.ts)**：管理当前会话的 `UiMessage[]` 消息流、流式生成状态、自动/手动压缩（Compaction）、实时计划步骤（Plan）以及可编辑的 `managedFollowUpQueue` 队列。
 - **[`ui.ts`](../src/store/ui.ts)**：管理 Host 发起的交互审批队列（`extensionRequest`）、通知中心（`notifications` / `toasts`）与输入框预填状态。
 
-此外，工作台面板状态与生成式 UI 状态分别解耦至独立的 [`workbenchStore.ts`](../src/stores/workbenchStore.ts) 与 [`intelligentUiStore.ts`](../src/stores/intelligentUiStore.ts)，并通过 [`useAppStore`](../src/store/index.ts) 与前端服务（[`src/kernel/services/index.ts`](../src/kernel/services/index.ts)）按需订阅字段，避免流式输出期间无关组件重渲染。
+此外，工作台面板状态与生成式 UI 状态分别解耦至独立的 [`workbenchStore.ts`](../src/store/workbenchStore.ts) 与 [`intelligentUiStore.ts`](../src/store/intelligentUiStore.ts)，并通过 [`useAppStore`](../src/store/index.ts) 与前端服务（[`src/kernel/services/index.ts`](../src/kernel/services/index.ts)）按需订阅字段，避免流式输出期间无关组件重渲染。
 
 ### 6.2 纯函数转录归约器 (`transcript.ts`)
 [`src/lib/transcript.ts`](../src/lib/transcript.ts) 是前端对话状态的核心纯函数引擎：
@@ -352,7 +352,7 @@ Rust 层在 V2 架构重构后实现了大幅瘦身（移除了 HTTP 客户端 `
 2. **中央对话舞台 ([`CoreConversationTranscript.tsx`](../src/builtin-plugins/core-conversation/CoreConversationTranscript.tsx) & [`Composer.tsx`](../src/components/Composer.tsx))**：
    - 支持三档信息密度切换（紧凑 / 标准 / 宽松）、Mermaid 与 PlantUML 图表渲染（`diagram-viewer`）、KaTeX 数学公式、富内容面板（Rich Content）、内联 Intelligent UI 交互卡片（[`IntelligentUiCard.tsx`](../src/components/IntelligentUiCard.tsx)）、目标进度控制卡（`goal-tracker`）及会话用量/上下文悬浮卡（`session-usage`）。
    - 底部 Composer 集成 `@` 工作区文件引用、`/` 斜杠命令菜单（含 `/ui`、`/goal`、`/review`、`/preview`、`/side`、`/btw`、`/rewind`、`/usage`、`/logs`、`/mcp-*`、`/skill:*`）、图片粘贴上传、Local/Worktree 环境切换、Execute/Plan/Ask 模式切换、权限等级切换与分组模型选择器。
-3. **右侧自由分屏平铺工作台 ([`CoreWorkbenchRight.tsx`](../src/builtin-plugins/core-workbench/CoreWorkbenchRight.tsx) & [`workbenchLayoutStore.ts`](../src/stores/workbenchLayoutStore.ts))**：
+3. **右侧自由分屏平铺工作台 ([`CoreWorkbenchRight.tsx`](../src/builtin-plugins/core-workbench/CoreWorkbenchRight.tsx) & [`workbenchLayoutStore.ts`](../src/store/workbenchLayoutStore.ts))**：
    - 支持垂直/水平多面板二叉树平铺布局、分割线拖拽调比、按住标题栏指针拖拽停靠/互换、单面板最大化以及自适应形态的 **环境与上下文检查器 ([`CoreInspectorSections.tsx`](../src/builtin-plugins/core-workbench/CoreInspectorSections.tsx))**（单独打开时居中展示、单栏时侧边停靠、水平分屏时收敛为顶栏悬浮弹层）。
    - 内置与插件面板保持各自独立运行状态，包括：**代码工作区 ([`CodeWorkspacePane.tsx`](../src/components/workbench/CodeWorkspacePane.tsx))**（CodeMirror 6 多标签编辑器、可折叠文件树与全文搜索抽屉、自定义 `file.viewer` 预览器）、**代码审查 (`ReviewDiffTab`)**（多维度 Diff、Hunk 级操作、[`DiffInlineComments.tsx`](../src/components/workbench/DiffInlineComments.tsx) 行内批注与 PR 创建/检出）、**内置预览 (`BrowserPreviewTab`)**、**可停靠 ConPTY 终端 (`TerminalPanel`)**、**侧边聊天 (`SideChatTab`)** 以及插件挂载标签页（如 `IntelligentUiCanvasTab` 画布、`observability` 系统可观测面板）。
 4. **底部终端工作台 ([`CoreWorkbenchBottom.tsx`](../src/builtin-plugins/core-workbench/CoreWorkbenchBottom.tsx) / [`TerminalPanel.tsx`](../src/components/workbench/TerminalPanel.tsx))**：多标签 Xterm.js 集成终端（亦支持停靠入右侧工作台分屏）及扩展抽屉标签页（`bottomPanelTabs`），支持多 Shell 切换、终端内搜索（`Ctrl+F`）、退出码徽章与后台输出高亮点提醒。

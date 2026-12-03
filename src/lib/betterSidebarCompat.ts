@@ -13,7 +13,7 @@ import {
 import { resolveContextPluginId } from "./clientPluginRuntime";
 import { HARNESS_SESSION_PREFIX, isHarnessSessionFile } from "./harnessRuntime";
 import { useAppStore } from "../store";
-import { useWorkbenchStore } from "../stores/workbenchStore";
+import { useWorkbenchStore } from "../store/workbenchStore";
 
 declare module "@deepseek-ai/cordis" {
   interface Context {
