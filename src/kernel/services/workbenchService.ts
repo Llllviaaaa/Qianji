@@ -13,14 +13,14 @@ import type {
   WorkbenchTileNode,
 } from "../../lib/workbenchTiling";
 import { useAppStore } from "../../store";
-import { useWorkbenchLayoutStore } from "../../stores/workbenchLayoutStore";
+import { useWorkbenchLayoutStore } from "../../store/workbenchLayoutStore";
 import {
   matchesWorkbenchFileCwd,
   resolveWorkspaceActiveFilePath,
   useWorkbenchStore,
   type OpenFileOptions,
   type OpenWorkbenchFile,
-} from "../../stores/workbenchStore";
+} from "../../store/workbenchStore";
 import { ServiceEmitter, shallowEqualObject, trackContextEffect } from "./shared";
 
 export type {

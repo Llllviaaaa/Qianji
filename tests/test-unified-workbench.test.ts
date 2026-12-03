@@ -12,7 +12,7 @@ import { HarnessRuntimes } from "../src/lib/harnessRuntime";
 import {
   applyWorkbenchOpenNotification,
   useWorkbenchStore,
-} from "../src/stores/workbenchStore";
+} from "../src/store/workbenchStore";
 
 afterEach(() => {
   useWorkbenchStore.getState().resetForTest();

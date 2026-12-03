@@ -50,7 +50,7 @@ import { extractInlineThinking, foldThinking } from "../../lib/thinkingDisplay";
 import { normalizeTranscriptDensity } from "../../lib/transcriptDensity";
 import { groupTranscriptMessages } from "../../lib/transcriptTurns";
 import { useAppStore } from "../../store";
-import { useWorkbenchStore } from "../../stores/workbenchStore";
+import { useWorkbenchStore } from "../../store/workbenchStore";
 import type { UiMessage, UiToolCall, WorkStep } from "../../types";
 import { SlotKernelContext } from "../slots/boundaries";
 import { clientSlotsRegistry } from "../slots/registry";

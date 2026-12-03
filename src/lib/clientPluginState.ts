@@ -7,7 +7,7 @@
 import type { PluginClearClientErrorParams, PluginReportClientErrorParams } from "@qianji/protocol";
 import { bindDefaultAbdicationHost } from "../kernel/slots/abdication";
 import { reportFrontendError, type CrashLogLimiter, type FrontendLogSink } from "./crashLogger";
-import type { ClientPluginActivationError, ClientPluginRenderError, ClientPluginRuntimeMeta } from "./clientPluginRuntime";
+import type { ClientPluginActivationError, ClientPluginRenderError, ClientPluginRuntimeMeta } from "./clientPluginLoader";
 
 let activationErrorsSnapshot: Readonly<Record<string, string>> = {};
 let activationErrorDetailsSnapshot: Readonly<Record<string, ClientPluginActivationError>> = {};

@@ -15,6 +15,7 @@ import type {
   SlotFactorySpec,
   SlotRegistry,
 } from "@qianji/client-slots";
+import { normalizeWidgetId } from "@qianji/protocol";
 import { IntelligentUiCard } from "../../components/IntelligentUiCard";
 import { ModelPicker } from "../../components/ModelPicker";
 import { ModelsPage } from "../../components/ModelsPage";
@@ -31,10 +32,7 @@ import { agent } from "../../lib/agent";
 import { mergeAppearanceCatalog } from "../../lib/appearanceCatalog";
 import { useClientContributions } from "../../lib/clientContributions";
 import { describeError } from "../../lib/errors";
-import {
-  deriveSessionIntelligentUis,
-  normalizeWidgetId,
-} from "../../lib/intelligentUi";
+import { deriveSessionIntelligentUis } from "../../lib/intelligentUi";
 import { filterHiddenModels } from "../../lib/modelProviders";
 import { groupTranscriptMessages } from "../../lib/transcriptTurns";
 import { useAppStore } from "../../store";
@@ -350,7 +348,7 @@ function HostIntelligentUiInlineFactory(
       : typeof props.call.args?.id === "string"
         ? props.call.args.id
         : "");
-  const widgetId = rawId.trim() !== "" ? normalizeWidgetId(rawId) : "";
+  const widgetId = rawId.trim() !== "" ? normalizeWidgetId(rawId, "widget") : "";
   const group = widgetId !== "" ? summary.groupsById.get(widgetId) : undefined;
   if (group === undefined) return null;
   const turnRefs = props.messageId !== undefined ? summary.turnWidgetsByMessageId.get(props.messageId) : undefined;

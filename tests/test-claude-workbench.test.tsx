@@ -29,8 +29,8 @@ import {
   formatDraftDiffCommentsPrompt,
   selectDraftCommentsForCwd,
   useWorkbenchLayoutStore,
-} from "../src/stores/workbenchLayoutStore";
-import { useWorkbenchStore } from "../src/stores/workbenchStore";
+} from "../src/store/workbenchLayoutStore";
+import { useWorkbenchStore } from "../src/store/workbenchStore";
 import type { GitSnapshot, UiMessage } from "../src/types";
 
 function syncStoreInitial<T extends object>(store: { getState: () => T; getInitialState: () => T }): () => void {

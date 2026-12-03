@@ -3,6 +3,7 @@
  * and CSP-sandboxed HTML builder for the built-in `intelligent-ui` plugin (ADR 0023).
  */
 import type { UiMessage, UiToolCall } from "@qianji/client";
+import { isRecord, normalizeWidgetId } from "@qianji/protocol";
 
 export type IntelligentUiEngine = "declarative" | "html";
 export type IntelligentUiStateValue = number | string | boolean;
@@ -70,16 +71,6 @@ export interface IntelligentUiVersionGroup {
   latest: IntelligentUiArtifact;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function normalizeWidgetId(raw: unknown, fallback = "widget"): string {
-  if (typeof raw !== "string") return fallback;
-  const cleaned = raw.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "");
-  return (cleaned || fallback).slice(0, 80);
-}
-
 function coerceState(raw: unknown): IntelligentUiStateMap {
   if (!isRecord(raw)) return {};
   const out: IntelligentUiStateMap = {};
@@ -125,7 +116,7 @@ function artifactFromToolCall(
   const source = isRecord(call.details) && typeof call.details.id === "string" ? call.details : call.args;
   const rawId = typeof source.id === "string" && source.id.trim() !== "" ? source.id : previous?.id;
   if (rawId === undefined) return null;
-  const id = normalizeWidgetId(rawId);
+  const id = normalizeWidgetId(rawId, "widget");
   const title = typeof source.title === "string" && source.title.trim() !== "" ? source.title.trim() : previous?.title;
   if (title === undefined) return null;
   const subtitle = typeof source.subtitle === "string" && source.subtitle.trim() !== "" ? source.subtitle.trim() : previous?.subtitle;
@@ -224,7 +215,9 @@ export function deriveSessionWidgets(messages: readonly UiMessage[]): readonly I
     for (const call of msg.toolCalls ?? []) {
       const tool = normalizeToolName(call.name);
       if (tool !== "render_ui" && tool !== "update_ui") continue;
-      const rawId = isRecord(call.args) && typeof call.args.id === "string" ? normalizeWidgetId(call.args.id) : undefined;
+      const rawId = isRecord(call.args) && typeof call.args.id === "string"
+        ? normalizeWidgetId(call.args.id, "widget")
+        : undefined;
       const prev = rawId !== undefined ? groupsById.get(rawId)?.latest : undefined;
       const artifact = artifactFromToolCall(call, tool, prev, msg.timestamp);
       if (artifact === null) continue;

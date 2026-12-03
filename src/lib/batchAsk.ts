@@ -1,5 +1,6 @@
 /** PiDeck `ask_question` batch envelope. RPC can only open one input dialog, so the
  *  extension stuffs the questionnaire JSON into `ctx.ui.input(title, placeholder)`. */
+import { isRecord } from "@qianji/protocol";
 
 export const BATCH_ASK_ENVELOPE_KEY = "__piDeckBatchAsk";
 export const BATCH_ASK_PLACEHOLDER = "__piDeckBatchAsk__";
@@ -37,10 +38,6 @@ export interface BatchAskAnswer {
   value: string | boolean | null;
   label?: string;
   wasCustom?: boolean;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
 function asType(value: unknown): BatchAskType {

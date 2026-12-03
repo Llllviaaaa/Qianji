@@ -18,8 +18,8 @@ import {
 import { useSyncOnChange } from "../../hooks/useSyncOnChange";
 import { agent } from "../../lib/agent";
 import { useAppStore } from "../../store";
-import { dispatchWorkbenchPrompt } from "../../stores/workbenchLayoutStore";
-import { resolveWorkspacePreviewUrl, useWorkbenchStore } from "../../stores/workbenchStore";
+import { dispatchWorkbenchPrompt } from "../../store/workbenchLayoutStore";
+import { resolveWorkspacePreviewUrl, useWorkbenchStore } from "../../store/workbenchStore";
 
 function looksLikeWorkspaceHtmlPath(raw: string): boolean {
   const trimmed = raw.trim();

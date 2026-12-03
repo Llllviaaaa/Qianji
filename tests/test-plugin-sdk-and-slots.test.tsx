@@ -24,7 +24,7 @@ import {
 } from "../src/lib/clientContributions";
 import { BetterSidebarCompatService } from "../src/lib/clientPluginBootstrap";
 import { tagFiberPluginId, wrapPluginScopedCss } from "../src/lib/clientPluginRuntime";
-import { useWorkbenchStore } from "../src/stores/workbenchStore";
+import { useWorkbenchStore } from "../src/store/workbenchStore";
 import { generatePluginTypes } from "../scripts/generate-plugin-types.mjs";
 
 interface MockStyleNode {

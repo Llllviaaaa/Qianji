@@ -5,8 +5,8 @@
 import { deriveSessionIntelligentUis, INTELLIGENT_UI_CANVAS_TAB_ID } from "../../lib/intelligentUi";
 import { groupTranscriptMessages } from "../../lib/transcriptTurns";
 import { useAppStore } from "../../store";
-import { useIntelligentUiStore } from "../../stores/intelligentUiStore";
-import { useWorkbenchStore } from "../../stores/workbenchStore";
+import { useIntelligentUiStore } from "../../store/intelligentUiStore";
+import { useWorkbenchStore } from "../../store/workbenchStore";
 import type { UiMessage } from "../../types";
 import { isWorkbenchPaneAvailable } from "../runtime/featureSlotQueries";
 

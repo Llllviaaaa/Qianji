@@ -18,7 +18,7 @@ import { resolveWorkspacePath } from "../lib/workspaceEditors";
 import { INTELLIGENT_UI_FENCE_LANGUAGE, parseIntelligentUiFence } from "../lib/intelligentUi";
 import { SlotHost } from "@qianji/client-slots";
 import { useCodeBlockSlotStatus } from "../kernel/runtime/featureSlotQueries";
-import { useIntelligentUiStore } from "../stores/intelligentUiStore";
+import { useIntelligentUiStore } from "../store/intelligentUiStore";
 import { SlotEntryHost } from "./common/ErrorBoundary";
 import { DiagramBlock, diagramKindForLanguage } from "./DiagramBlock";
 import { IntelligentUiCard } from "./IntelligentUiCard";

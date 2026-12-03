@@ -28,7 +28,7 @@ import {
   useWorkbenchStore,
   type OpenWorkbenchFile,
   type WorkbenchFileViewMode,
-} from "../../stores/workbenchStore";
+} from "../../store/workbenchStore";
 import { DynamicDocumentPreview } from "./DynamicDocumentPreview";
 
 const LazyCodeMirrorSurface = lazy(() => import("./CodeMirrorSurface"));

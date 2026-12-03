@@ -50,7 +50,7 @@ import { DiagramBlock } from "../components/DiagramBlock";
 import { qianjiClientSdk } from "../sdk";
 import { bindClientRootContext } from "../sdk/rootContext";
 import { useAppStore } from "../store";
-import { useWorkbenchStore } from "../stores/workbenchStore";
+import { useWorkbenchStore } from "../store/workbenchStore";
 
 declare global {
   interface Window {

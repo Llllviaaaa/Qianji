@@ -33,8 +33,8 @@ import {
 import { SlotStoreRegistry } from "../src/kernel/store";
 import { clientContributions } from "../src/lib/clientContributions";
 import { useAppStore } from "../src/store";
-import { useWorkbenchLayoutStore } from "../src/stores/workbenchLayoutStore";
-import { useWorkbenchStore } from "../src/stores/workbenchStore";
+import { useWorkbenchLayoutStore } from "../src/store/workbenchLayoutStore";
+import { useWorkbenchStore } from "../src/store/workbenchStore";
 import type { SessionInfo } from "../src/types";
 
 function createMockRpcTransport() {

@@ -4,7 +4,7 @@ import { buildSandboxedWidgetHtml, deriveSessionIntelligentUis, serializeWidgetS
 import { groupTranscriptMessages } from "../../lib/transcriptTurns";
 import { showToast } from "../../notifications";
 import { useAppStore } from "../../store";
-import { useIntelligentUiStore } from "../../stores/intelligentUiStore";
+import { useIntelligentUiStore } from "../../store/intelligentUiStore";
 import { IntelligentUiCard } from "../IntelligentUiCard";
 
 const CANVAS_STARTERS = [

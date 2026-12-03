@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, test } from "vitest";
 import { CodeEditorTab } from "../src/components/workbench/CodeEditorTab";
 import { useAppStore } from "../src/store";
-import { useWorkbenchStore } from "../src/stores/workbenchStore";
+import { useWorkbenchStore } from "../src/store/workbenchStore";
 
 const CWD = "D:\\work\\demo";
 

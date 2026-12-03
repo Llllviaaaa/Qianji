@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSyncOnChange } from "../../hooks/useSyncOnChange";
 import { Markdown } from "../Markdown";
-import type { OpenWorkbenchFile, WorkbenchPreviewKind } from "../../stores/workbenchStore";
+import type { OpenWorkbenchFile, WorkbenchPreviewKind } from "../../store/workbenchStore";
 
 function escapeHtmlAttr(value: string): string {
   return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");

@@ -17,8 +17,8 @@ import { useAppStore } from "../../store";
 import {
   selectDraftCommentsForCwd,
   useWorkbenchLayoutStore,
-} from "../../stores/workbenchLayoutStore";
-import { useWorkbenchStore } from "../../stores/workbenchStore";
+} from "../../store/workbenchLayoutStore";
+import { useWorkbenchStore } from "../../store/workbenchStore";
 import type { GitFileChange, GitSnapshot } from "../../types";
 import { DiffFileCard, type ComposingCommentTarget } from "./DiffFileCard";
 import { DraftReviewSubmitBar, normalizeReviewPath } from "./DiffInlineComments";
