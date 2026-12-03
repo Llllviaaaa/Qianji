@@ -7,8 +7,9 @@
  * into `<dataDir>/bot/box-build-context/` atomically with SHA-256 caching.
  */
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { writeFileAtomic } from "@qianji/kernel";
 
 declare const QIANJI_BUNDLED_BOX_DOCKERFILE: string | undefined;
 declare const QIANJI_BUNDLED_BOX_DAEMON_MJS: string | undefined;
@@ -31,12 +32,6 @@ function readBundledAssets(): BoxBuildContextAssets | null {
     return null;
   }
   return { dockerfile, boxDaemonMjs, desktopSessionPy };
-}
-
-function writeAtomicUtf8(targetPath: string, content: string): void {
-  const tmpPath = `${targetPath}.${process.pid}.${Date.now()}.tmp`;
-  writeFileSync(tmpPath, content, "utf8");
-  renameSync(tmpPath, targetPath);
 }
 
 export function materializeBoxBuildContext(
@@ -72,10 +67,10 @@ export function materializeBoxBuildContext(
     }
   }
 
-  writeAtomicUtf8(dockerfilePath, assets.dockerfile);
-  writeAtomicUtf8(daemonPath, assets.boxDaemonMjs);
-  writeAtomicUtf8(sessionPath, assets.desktopSessionPy);
-  writeAtomicUtf8(hashFile, `${digest}\n`);
+  writeFileAtomic(dockerfilePath, assets.dockerfile);
+  writeFileAtomic(daemonPath, assets.boxDaemonMjs);
+  writeFileAtomic(sessionPath, assets.desktopSessionPy);
+  writeFileAtomic(hashFile, `${digest}\n`);
   return contextDir;
 }
 

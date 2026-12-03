@@ -5,7 +5,7 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Context } from "@deepseek-ai/cordis";
+import type { Context, Plugin } from "@deepseek-ai/cordis";
 import * as browser from "@qianji/browser";
 import * as computer from "@qianji/computer";
 import * as hooks from "@qianji/hooks";
@@ -16,6 +16,7 @@ import * as memory from "@qianji/memory";
 import { Permissions } from "@qianji/permissions";
 import * as plan from "@qianji/plan";
 import * as promptContext from "@qianji/prompt-context";
+import type { PluginTargetMode } from "@qianji/protocol";
 import { Schedule } from "@qianji/schedule";
 import * as subagents from "@qianji/subagents";
 import * as swarm from "@qianji/swarm";
@@ -27,17 +28,23 @@ import type { HarnessConfig } from "./harness-config.ts";
 import { bashSandboxPlugin } from "./host-plugins.ts";
 import { McpOAuthTokenStore } from "./mcp-oauth-store.ts";
 import * as pluginDevTools from "./plugin-dev-tools.ts";
+import type { PluginManager } from "./plugin-manager.ts";
 import * as providers from "./providers.ts";
 import { readSecretFile, type McpServerSecrets } from "./secrets.ts";
 
-const mcpHostPlugin = {
-  name: "qianji-mcp-host",
-  inject: ["sessions", "tools", "ui"],
-  apply(ctx: Context, cfg: McpPluginConfig) {
-    const authProvider = new McpOAuthTokenStore(() => ctx.get("credentials") as Credentials | undefined);
-    ctx.plugin(Mcp, { ...cfg, authProvider });
-  },
-};
+/** Build an isolated MCP host bridge plugin bound to the hosting Cordis context's `credentials`. */
+export function createMcpHostPlugin(pluginName: string): Plugin {
+  return {
+    name: pluginName,
+    inject: ["sessions", "tools", "ui"],
+    apply(ctx: Context, cfg: McpPluginConfig) {
+      const authProvider = new McpOAuthTokenStore(() => ctx.get("credentials") as Credentials | undefined);
+      ctx.plugin(Mcp, { ...cfg, authProvider });
+    },
+  };
+}
+
+const mcpHostPlugin = createMcpHostPlugin("qianji-mcp-host");
 
 /** MCP servers with their env and headers from the desktop's encrypted secrets, in memory only. */
 export function withMcpSecrets(servers: readonly McpServerConfig[], secrets: Record<string, McpServerSecrets>): McpServerConfig[] {
@@ -48,12 +55,27 @@ export function withMcpSecrets(servers: readonly McpServerConfig[], secrets: Rec
   });
 }
 
-function fileRevision(file: string): string {
+export function fileRevision(file: string): string {
   try {
     return readFileSync(file, "utf8");
   } catch {
     return "";
   }
+}
+
+export function createPluginSkillsResolver(
+  getManager: (() => PluginManager | undefined) | undefined,
+  mode: PluginTargetMode,
+): (cwd?: string) => Array<{ pluginId: string; dir: string; scope: "project" | "builtin" | "user" }> {
+  return (cwd?: string) => {
+    const manager = getManager?.();
+    if (!manager) return [];
+    return manager.activeSkillRoots(cwd, mode).map((root) => ({
+      pluginId: root.pluginId,
+      dir: root.dir,
+      scope: root.tier === "workspace" ? "project" : root.tier === "builtin" ? "builtin" : "user",
+    }));
+  };
 }
 
 /** Built-in capability & policy plugins configured via `harness.json` and `providers.json`. */
@@ -109,15 +131,7 @@ export function builtinFeatureDefinitions(dataDir: string, config: HarnessConfig
         contextFiles: config.contextFiles.enabled,
         instructions: config.prompt.instructions,
         bundledSkillsDirs: options.bundledSkillsDirs ?? (() => resolveDesktopBundledSkillRoots()),
-        pluginSkills: (cwd?: string) => {
-          const manager = options.pluginManager?.();
-          if (!manager) return [];
-          return manager.activeSkillRoots(cwd, "agent").map((root) => ({
-            pluginId: root.pluginId,
-            dir: root.dir,
-            scope: root.tier === "workspace" ? "project" : root.tier === "builtin" ? "builtin" : "user",
-          }));
-        },
+        pluginSkills: createPluginSkillsResolver(options.pluginManager, "agent"),
       },
     },
     {

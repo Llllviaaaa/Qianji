@@ -3,9 +3,10 @@
  * Surfaces genuine documents, media files, and learned preferences in Bot Mode.
  */
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
-import { dirname, extname, join, relative } from "node:path";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { extname, join, relative } from "node:path";
 import type { BrowserSession } from "@qianji/browser";
+import { writeFileAtomic } from "@qianji/kernel";
 import type { BotDocumentItem, BotMediaItem, BotServerMode, McpServerConfig } from "@qianji/protocol";
 import type { PluginManager } from "../plugin-manager.ts";
 import type { DockerBoxDriver } from "./computer/docker-box-manager.ts";
@@ -51,13 +52,6 @@ export interface BotStoreConfig {
   asPrimaryAgent?: boolean;
   /** Persists Bot-scoped MCP server configs into Bot Host's isolated `harness.json` and reloads MCP. */
   onMcpServersChanged?: (servers: readonly McpServerConfig[]) => Promise<void> | void;
-}
-
-export function writeFileAtomic(file: string, content: string, mode?: number): void {
-  mkdirSync(dirname(file), { recursive: true });
-  const temp = `${file}.${process.pid}.${Date.now()}.tmp`;
-  writeFileSync(temp, content, mode === undefined ? "utf8" : { encoding: "utf8", mode });
-  renameSync(temp, file);
 }
 
 export function applyBotConfigOverlay(target: PersistedBotState, config: BotStoreConfig): void {
@@ -209,7 +203,7 @@ export function extractLearnedPreferencesFromMemory(memoryFile: string): string[
 
 export function readBotSoulFile(soulFile: string): string {
   if (!existsSync(soulFile)) {
-    writeFileAtomic(soulFile, DEFAULT_SOUL_MARKDOWN, 0o600);
+    writeFileAtomic(soulFile, DEFAULT_SOUL_MARKDOWN, { mode: 0o600 });
     return DEFAULT_SOUL_MARKDOWN;
   }
   try {
@@ -231,7 +225,7 @@ export function writeBotSoulFile(soulFile: string, content: string): { content: 
   if (Buffer.byteLength(content, "utf8") > MAX_SOUL_BYTES) {
     throw new Error("SOUL.md cannot exceed 128 KB");
   }
-  writeFileAtomic(soulFile, content, 0o600);
+  writeFileAtomic(soulFile, content, { mode: 0o600 });
   return { content, updatedAt: formatShortDate(Date.now()) };
 }
 

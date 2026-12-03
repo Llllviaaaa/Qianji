@@ -2,8 +2,8 @@
  * Streamable HTTP MCP transport with dynamic OAuth 2.1 Bearer header injection
  * and transparent `401 Unauthorized` token refresh retry (`packages/mcp/src/http-client.ts`).
  */
+import { errorMessage } from "@qianji/protocol";
 import {
-  errorText,
   parseSse,
   PROTOCOL_VERSION,
   SUPPORTED_PROTOCOL_VERSIONS,
@@ -214,7 +214,7 @@ export class HttpMcpClient implements McpClient {
 
   private dispatchNotification(message: JsonRpcMessage): void {
     void Promise.resolve(this.notificationHandler?.(message)).catch((error) => {
-      console.error(`MCP notification handler failed: ${errorText(error)}`);
+      console.error(`MCP notification handler failed: ${errorMessage(error)}`);
     });
   }
 
@@ -270,7 +270,7 @@ export class HttpMcpClient implements McpClient {
         for (const message of parseSse(buffer)) this.dispatchNotification(message);
       } catch (error) {
         if (this.closing || controller.signal.aborted) return;
-        console.error(`MCP HTTP event stream disconnected: ${errorText(error)}`);
+        console.error(`MCP HTTP event stream disconnected: ${errorMessage(error)}`);
       } finally {
         if (this.eventStreamAbort === controller) this.eventStreamAbort = undefined;
       }

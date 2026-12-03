@@ -3,6 +3,7 @@
  * for `BotStateStore` (`packages/host/src/bot/store-proactive.ts`).
  */
 import { existsSync, readFileSync } from "node:fs";
+import { writeFileAtomic } from "@qianji/kernel";
 import type { Credentials } from "@qianji/llm";
 import type {
   BotCalendarConnectorConfig,
@@ -28,7 +29,6 @@ import {
   buildDefaultPacingConfig,
   type PersistedBotState,
 } from "./defaults.ts";
-import { writeFileAtomic } from "./workspace-scanner.ts";
 
 export const EMAIL_SECRET_ID = "bot/email-password";
 export const TELEGRAM_SECRET_ID = "bot/telegram-token";
@@ -336,7 +336,7 @@ export function rememberPreferenceEntry(
     const existing = existsSync(memoryFile) ? readFileSync(memoryFile, "utf8") : "# MEMORY.md\n";
     if (!existing.includes(clean)) {
       const next = `${existing.trimEnd()}\n- ${clean}\n`;
-      writeFileAtomic(memoryFile, next, 0o600);
+      writeFileAtomic(memoryFile, next, { mode: 0o600 });
     }
   } catch {
     // Keep memory state even if disk write fails.

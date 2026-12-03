@@ -5,19 +5,11 @@
  */
 import { fileURLToPath } from "node:url";
 import type { Plugin } from "@deepseek-ai/cordis";
-import { redactSensitiveText } from "@qianji/protocol";
+import { isRecord, redactSensitiveText } from "@qianji/protocol";
 import { pathComparisonKey } from "./plugin-manifest.ts";
-
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 export function signatureOf(value: unknown): string {
   return JSON.stringify(value ?? null, (_key, item: unknown) => (typeof item === "function" ? "[function]" : item));
-}
-
-export function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 export function errorDetailWithStack(error: unknown): string {

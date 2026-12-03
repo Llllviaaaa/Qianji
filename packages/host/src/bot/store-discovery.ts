@@ -4,6 +4,7 @@
  */
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
+import { writeFileAtomic } from "@qianji/kernel";
 import type {
   BotActivityEntry,
   BotActivityKind,
@@ -37,7 +38,6 @@ import {
   stripMarkdownFormatting,
   upsertActivityEntry,
 } from "./store-activity-helpers.ts";
-import { writeFileAtomic } from "./workspace-scanner.ts";
 
 const MAX_GOAL_TIMELINE = 30;
 

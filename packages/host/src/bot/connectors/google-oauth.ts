@@ -9,9 +9,7 @@
  *   OAuth Broker (`QIANJI_GOOGLE_OAUTH_BROKER_URL`) to open `accounts.google.com`
  *   directly in the user's browser and store refreshable tokens in OS Keychain.
  */
-import { createHash, randomBytes } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
-import { createServer } from "node:http";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { Credentials } from "@qianji/llm";
@@ -21,6 +19,12 @@ import {
   type BrowserOpener,
   type McpOAuthResult,
 } from "./mcp-oauth.ts";
+import {
+  createPkceChallenge,
+  fetchWithOAuthRetry,
+  readLocalDotEnvVars,
+  startOAuthLoopbackServer,
+} from "./oauth-shared.ts";
 
 declare const QIANJI_BUILTIN_GOOGLE_CLIENT_ID: string | undefined;
 declare const QIANJI_BUILTIN_GOOGLE_CLIENT_SECRET: string | undefined;
@@ -70,42 +74,6 @@ export interface GoogleOAuthEndpoints {
 
 export function googleOAuthVaultServerId(connectorId: GoogleConnectorId): string {
   return `google-oauth/${connectorId}`;
-}
-
-function base64Url(buf: Buffer): string {
-  return buf.toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
-}
-
-function escapeHtml(text: string): string {
-  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-}
-
-function readLocalDotEnvVars(): Record<string, string> {
-  const out: Record<string, string> = {};
-  const candidates = [
-    join(process.cwd(), ".env.local"),
-    join(process.cwd(), ".env"),
-  ];
-  for (const filePath of candidates) {
-    if (!existsSync(filePath)) continue;
-    try {
-      const lines = readFileSync(filePath, "utf8").split(/\r?\n/);
-      for (const line of lines) {
-        const trimmed = line.trim();
-        if (!trimmed || trimmed.startsWith("#")) continue;
-        const eq = trimmed.indexOf("=");
-        if (eq <= 0) continue;
-        const key = trimmed.slice(0, eq).trim();
-        const rawVal = trimmed.slice(eq + 1).trim().replace(/^['"]|['"]$/g, "");
-        if (key && rawVal && out[key] === undefined) {
-          out[key] = rawVal;
-        }
-      }
-    } catch {
-      // Ignore unreadable local env files.
-    }
-  }
-  return out;
 }
 
 function readInstalledGoogleSecretFile(): { clientId?: string; clientSecret?: string } {
@@ -317,65 +285,23 @@ export async function runGoogleOAuthFlow(
     throw new Error("当前构建未配置千机 Google OAuth Client ID");
   }
 
-  const verifier = base64Url(randomBytes(32));
-  const challenge = base64Url(createHash("sha256").update(verifier).digest());
-  const state = base64Url(randomBytes(24));
+  const { verifier, challenge, state } = createPkceChallenge();
   const scope = GOOGLE_CONNECTOR_SCOPES[connectorId].join(" ");
-  const timeoutMs = options?.timeoutMs ?? 180_000;
-
-  let resolveCallback: ((val: { code: string; redirectUri: string }) => void) | undefined;
-  let rejectCallback: ((err: Error) => void) | undefined;
-  const codePromise = new Promise<{ code: string; redirectUri: string }>((res, rej) => {
-    resolveCallback = res;
-    rejectCallback = rej;
+  const loopback = await startOAuthLoopbackServer({
+    state,
+    timeoutMs: options?.timeoutMs,
+    signal: options?.signal,
+    messages: {
+      errorHeading: "Google 授权未完成",
+      stateMismatchBody: "Google OAuth 校验失败（state 不匹配）",
+      stateMismatchError: "Google OAuth 回调缺少授权码或 state 校验失败",
+      successHeading: "Google 账号授权成功，已连接至千机 (Qianji)",
+      successDetail: "你可以关闭此页面并返回千机桌面端。",
+      timeoutError: "浏览器 Google 登录授权超时（180 秒），请重试",
+      abortError: "已取消 Google 账号授权",
+    },
   });
-
-  const server = createServer((req, res) => {
-    const reqUrl = new URL(req.url ?? "/", "http://127.0.0.1");
-    if (reqUrl.pathname !== "/oauth/callback") {
-      res.writeHead(404).end("Not Found");
-      return;
-    }
-    const errParam = reqUrl.searchParams.get("error");
-    const errDesc = reqUrl.searchParams.get("error_description");
-    if (errParam) {
-      res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
-      res.end(
-        `<!doctype html><meta charset="utf-8"><body style="font-family:system-ui,sans-serif;padding:48px;text-align:center"><h2>Google 授权未完成</h2><p>${escapeHtml(errDesc || errParam)}</p></body>`,
-      );
-      rejectCallback?.(new Error(errDesc || errParam));
-      return;
-    }
-    const code = reqUrl.searchParams.get("code");
-    const retState = reqUrl.searchParams.get("state");
-    if (!code || retState !== state) {
-      res.writeHead(400, { "content-type": "text/html; charset=utf-8" });
-      res.end("<!doctype html><meta charset=\"utf-8\"><body>Google OAuth 校验失败（state 不匹配）</body>");
-      rejectCallback?.(new Error("Google OAuth 回调缺少授权码或 state 校验失败"));
-      return;
-    }
-    res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
-    res.end(
-      "<!doctype html><meta charset=\"utf-8\"><body style=\"font-family:system-ui,sans-serif;padding:48px;text-align:center\"><h2>Google 账号授权成功，已连接至千机 (Qianji)</h2><p>你可以关闭此页面并返回千机桌面端。</p></body>",
-    );
-    resolveCallback?.({ code, redirectUri });
-  });
-
-  await new Promise<void>((res, rej) => {
-    server.once("error", rej);
-    server.listen(0, "127.0.0.1", () => res());
-  });
-  const addr = server.address();
-  const port = typeof addr === "object" && addr ? addr.port : 0;
-  const redirectUri = `http://127.0.0.1:${port}/oauth/callback`;
-
-  const timer = setTimeout(() => {
-    rejectCallback?.(new Error("浏览器 Google 登录授权超时（180 秒），请重试"));
-  }, timeoutMs);
-  timer.unref?.();
-
-  const onAbort = () => rejectCallback?.(new Error("已取消 Google 账号授权"));
-  options?.signal?.addEventListener("abort", onAbort, { once: true });
+  const { redirectUri } = loopback;
 
   try {
     const authEndpoint =
@@ -401,7 +327,7 @@ export async function runGoogleOAuthFlow(
     const opener = options?.openBrowser ?? defaultOpenSystemBrowser;
     await opener(authUrl.toString());
 
-    const { code } = await codePromise;
+    const { code } = await loopback.codePromise;
     const tokenBody = new URLSearchParams({
       grant_type: "authorization_code",
       code,
@@ -452,9 +378,7 @@ export async function runGoogleOAuthFlow(
       ...(accountEmail ? { accountEmail } : {}),
     };
   } finally {
-    clearTimeout(timer);
-    options?.signal?.removeEventListener("abort", onAbort);
-    server.close();
+    loopback.close();
   }
 }
 
@@ -465,34 +389,12 @@ export async function googleApiFetch(
   init?: RequestInit,
   fetchImpl: typeof fetch = fetch,
 ): Promise<Response> {
-  const serverId = googleOAuthVaultServerId(connectorId);
-  const authHeaders = await oauthStore.headers(serverId, url);
-  if (!authHeaders) {
-    throw new Error(`Google ${connectorId} 尚未完成 OAuth 授权或令牌已失效，请重新点击连接`);
-  }
-  const mergedHeaders = (extra: Record<string, string>): Record<string, string> => {
-    const base: Record<string, string> = {};
-    if (init?.headers) {
-      const hdrs = new Headers(init.headers);
-      hdrs.forEach((v, k) => {
-        base[k] = v;
-      });
-    }
-    return { ...base, ...extra };
-  };
-
-  const firstRes = await fetchImpl(url, {
-    ...init,
-    headers: mergedHeaders(authHeaders),
-    signal: init?.signal ?? AbortSignal.timeout(12_000),
-  });
-  if (firstRes.status !== 401) return firstRes;
-
-  const retryAuth = await oauthStore.onUnauthorized(serverId, url);
-  if (!retryAuth) return firstRes;
-  return fetchImpl(url, {
-    ...init,
-    headers: mergedHeaders(retryAuth),
-    signal: init?.signal ?? AbortSignal.timeout(12_000),
+  return fetchWithOAuthRetry({
+    oauthStore,
+    serverId: googleOAuthVaultServerId(connectorId),
+    url,
+    missingAuthError: `Google ${connectorId} 尚未完成 OAuth 授权或令牌已失效，请重新点击连接`,
+    init,
+    fetchImpl,
   });
 }

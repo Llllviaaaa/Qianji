@@ -3,10 +3,13 @@
  * `@qianji/intelligent-ui`.
  */
 
+import { isRecord, MAX_WIDGET_ID_LEN, normalizeWidgetId } from "@qianji/protocol";
+
+export { MAX_WIDGET_ID_LEN, normalizeWidgetId };
+
 export const NAMESPACE = "qianji-intelligent-ui";
 export const LEGACY_NAMESPACE = "pid-intelligent-ui";
 export const MAX_PAYLOAD_BYTES = 96 * 1024;
-export const MAX_WIDGET_ID_LEN = 80;
 export const MAX_TITLE_LEN = 120;
 export const MAX_SUBTITLE_LEN = 240;
 
@@ -43,25 +46,6 @@ export interface UpdateUiInput {
   spec?: Record<string, unknown> | string;
   html?: string;
   state?: Record<string, unknown>;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-export function normalizeWidgetId(raw: unknown): string {
-  if (typeof raw !== "string") {
-    throw new Error('Widget "id" must be a non-empty string.');
-  }
-  const trimmed = raw
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9_-]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-  if (!trimmed) {
-    throw new Error('Widget "id" must contain at least one alphanumeric character.');
-  }
-  return trimmed.slice(0, MAX_WIDGET_ID_LEN);
 }
 
 function normalizeTitle(raw: unknown, fallback?: string): string {

@@ -14,20 +14,8 @@ import { RpcError } from "@qianji/rpc";
 import type { ToolDefinition } from "@qianji/tools";
 import type { HostConnectorsService } from "../plugin-connectors.ts";
 import type { PluginManager } from "../plugin-manager.ts";
+import { asObject, reqString, rethrowRpcError } from "../rpc-params.ts";
 import type { BotStateStore } from "./store.ts";
-
-function asObject(raw: unknown): Record<string, unknown> {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
-  return raw as Record<string, unknown>;
-}
-
-function reqString(p: Record<string, unknown>, key: string): string {
-  const val = p[key];
-  if (typeof val !== "string" || val.trim() === "") {
-    throw new RpcError(ErrorCode.InvalidParams, `${key} must be a non-empty string`);
-  }
-  return val.trim();
-}
 
 function hasMissingRequiredConfig(
   configSchema: Record<string, unknown> | undefined,
@@ -187,9 +175,7 @@ export function registerBotPluginConnectorRpc(
     let accountLabel = `${manager?.getCandidate(pluginId)?.name ?? pluginId}（插件已连接）`;
 
     if (reg?.connect) {
-      const res = await reg.connect({ config: currentCfg, forceInteractive }).catch((err: unknown) => {
-        throw new RpcError(ErrorCode.InternalError, err instanceof Error ? err.message : String(err));
-      });
+      const res = await reg.connect({ config: currentCfg, forceInteractive }).catch(rethrowRpcError);
       if (res.requireConfigModal) {
         return { status: "needs_config", message: res.message };
       }

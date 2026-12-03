@@ -13,6 +13,7 @@ import {
   topologicalSortPlugins,
 } from "@qianji/kernel";
 import {
+  errorMessage,
   redactSensitiveText,
   type PluginChangedNotification,
   type PluginClientBundleResult,
@@ -58,7 +59,6 @@ import {
 import { collectActivePluginSkillRoots, resolveCandidates, type ActivePluginSkillRoot, type ResolvedCandidate } from "./plugin-candidates.ts";
 import {
   errorDetailWithStack,
-  errorMessage,
   flushImmediate,
   resolveCordisPluginExport,
   signatureOf,

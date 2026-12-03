@@ -9,6 +9,7 @@ import type { Mcp, McpServerConfig } from "@qianji/mcp";
 import { ErrorCode } from "@qianji/protocol";
 import { RpcError } from "@qianji/rpc";
 import type { McpOAuthTokenStore } from "../mcp-oauth-store.ts";
+import { asObject, optString, reqString, rethrowRpcError } from "../rpc-params.ts";
 import { fetchGitHubViewerLogin } from "./connectors/cloud-connectors.ts";
 import {
   clearGitHubOAuthClientConfig,
@@ -23,34 +24,6 @@ import {
 import type { McpOAuthTokenRecord } from "./connectors/mcp-oauth.ts";
 import { detectGitCredentialToken, detectGitHubCliToken } from "./connectors/standard-cli-mcp.ts";
 import type { BotStateStore } from "./store.ts";
-
-type Params = Record<string, unknown>;
-
-function asObject(raw: unknown): Params {
-  if (raw === undefined || raw === null) return {};
-  if (typeof raw !== "object" || Array.isArray(raw)) {
-    throw new RpcError(ErrorCode.InvalidParams, "params must be an object");
-  }
-  return raw as Params;
-}
-
-function reqString(p: Params, key: string): string {
-  const val = p[key];
-  if (typeof val !== "string" || val.trim() === "") {
-    throw new RpcError(ErrorCode.InvalidParams, `${key} must be a non-empty string`);
-  }
-  return val.trim();
-}
-
-function optString(p: Params, key: string): string | undefined {
-  const val = p[key];
-  return typeof val === "string" && val.trim() !== "" ? val.trim() : undefined;
-}
-
-function rethrowRpcError(err: unknown): never {
-  if (err instanceof RpcError) throw err;
-  throw new RpcError(ErrorCode.InternalError, err instanceof Error ? err.message : String(err));
-}
 
 function buildGitHubMcpConfig(): McpServerConfig {
   return {
@@ -130,9 +103,9 @@ export function registerGitHubConnectorRpcMethods(
 
   rpcCtx.rpc.method("bot.connector.githubOAuthConfigSave", async (raw) => {
     const p = asObject(raw);
-    const clientId = optString(p, "clientId");
-    const clientSecret = optString(p, "clientSecret");
-    const brokerUrl = optString(p, "brokerUrl");
+    const clientId = optString(p, "clientId", { strict: false });
+    const clientSecret = optString(p, "clientSecret", { strict: false });
+    const brokerUrl = optString(p, "brokerUrl", { strict: false });
     const clearSecret = p.clearSecret === true;
     if (!clientId && !brokerUrl) {
       throw new RpcError(ErrorCode.InvalidParams, "clientId or brokerUrl must be a non-empty string");
@@ -187,9 +160,9 @@ export function registerGitHubConnectorRpcMethods(
   rpcCtx.rpc.method("bot.connector.githubOAuthConnect", async (raw, ctx) => {
     const p = asObject(raw);
     const forceInteractive = p.forceInteractive === true;
-    const clientId = optString(p, "clientId");
-    const clientSecret = optString(p, "clientSecret");
-    const brokerUrl = optString(p, "brokerUrl");
+    const clientId = optString(p, "clientId", { strict: false });
+    const clientSecret = optString(p, "clientSecret", { strict: false });
+    const brokerUrl = optString(p, "brokerUrl", { strict: false });
 
     try {
       const creds = getCredentials();

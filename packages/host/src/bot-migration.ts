@@ -14,22 +14,15 @@ import {
   readFileSync,
   renameSync,
   rmSync,
-  writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
+import { writeFileAtomic } from "@qianji/kernel";
 import { migrateWorkspaceArtifacts } from "./bot/storage-paths.ts";
 
 const MIGRATION_MARKER = ".migrated-v1";
 
 export function resolveBotHarnessDataDir(rootDataDir: string): string {
   return join(rootDataDir, "bot-harness");
-}
-
-function writeAtomic(file: string, content: string): void {
-  mkdirSync(dirname(file), { recursive: true });
-  const temp = `${file}.${process.pid}.${Date.now()}.tmp`;
-  writeFileSync(temp, content, "utf8");
-  renameSync(temp, file);
 }
 
 function moveFileSafe(src: string, dst: string): boolean {
@@ -107,8 +100,8 @@ function migrateBotSchedules(rootDataDir: string, botDataDir: string): { tasks: 
   }
   if (botTasks.length === 0) return { tasks: 0, runs: 0 };
 
-  writeAtomic(botSchedulesFile, `${JSON.stringify(botTasks, null, 2)}\n`);
-  writeAtomic(rootSchedulesFile, `${JSON.stringify(agentTasks, null, 2)}\n`);
+  writeFileAtomic(botSchedulesFile, `${JSON.stringify(botTasks, null, 2)}\n`);
+  writeFileAtomic(rootSchedulesFile, `${JSON.stringify(agentTasks, null, 2)}\n`);
 
   let movedRuns = 0;
   const rootRunsFile = join(rootDataDir, "schedule-runs.jsonl");
@@ -131,8 +124,8 @@ function migrateBotSchedules(rootDataDir: string, botDataDir: string): { tasks: 
       agentLines.push(line);
     }
     if (botLines.length > 0) {
-      writeAtomic(botRunsFile, `${botLines.join("\n")}\n`);
-      writeAtomic(rootRunsFile, agentLines.length > 0 ? `${agentLines.join("\n")}\n` : "");
+      writeFileAtomic(botRunsFile, `${botLines.join("\n")}\n`);
+      writeFileAtomic(rootRunsFile, agentLines.length > 0 ? `${agentLines.join("\n")}\n` : "");
     }
   }
   return { tasks: botTasks.length, runs: movedRuns };
@@ -172,7 +165,7 @@ export function migrateLegacyBotHarnessData(rootDataDir: string, botDataDir: str
         }
       }
       if (stateMutated) {
-        writeAtomic(targetStateFile, `${JSON.stringify(raw, null, 2)}\n`);
+        writeFileAtomic(targetStateFile, `${JSON.stringify(raw, null, 2)}\n`);
       }
 
       const movedSessions = moveBotSessionLogs(join(rootDataDir, "sessions"), join(botDataDir, "sessions"), sessionIds);
@@ -187,7 +180,7 @@ export function migrateLegacyBotHarnessData(rootDataDir: string, botDataDir: str
             : ""))
           .filter((t) => t !== "");
         if (bullets.length > 0) {
-          writeAtomic(botMemoryFile, `# Bot Memory\n\n${bullets.map((b) => `- ${b}`).join("\n")}\n`);
+          writeFileAtomic(botMemoryFile, `# Bot Memory\n\n${bullets.map((b) => `- ${b}`).join("\n")}\n`);
           notes.push(`initialized isolated Bot memory.md with ${bullets.length} learned preference(s)`);
         }
       }
@@ -218,6 +211,6 @@ export function migrateLegacyBotHarnessData(rootDataDir: string, botDataDir: str
     }
   }
 
-  writeAtomic(markerFile, `${new Date().toISOString()}\n`);
+  writeFileAtomic(markerFile, `${new Date().toISOString()}\n`);
   return notes;
 }

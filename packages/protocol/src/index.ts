@@ -1,4 +1,5 @@
 export * from "./version.ts";
+export * from "./utils.ts";
 export * from "./jsonrpc.ts";
 export * from "./handshake.ts";
 export * from "./methods.ts";

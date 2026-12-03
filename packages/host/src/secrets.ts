@@ -10,11 +10,9 @@
  * - The desktop's `mcp-secrets.dat`: `{ "<serverId>": { env, headers } }`,
  *   merged into MCP server configs in memory, never written to harness.json.
  */
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { writeFileAtomic } from "@qianji/kernel";
 import type { SecretStore } from "@qianji/llm";
-
-let tempSeq = 0;
 
 export interface SecretCodec {
   protect(plaintext: Buffer): Buffer;
@@ -85,10 +83,7 @@ export function readSecretFile<T extends object>(file: string, codec: SecretCode
 export function writeSecretFile(file: string, value: object, codec: SecretCodec): void {
   const plaintext = Buffer.from(JSON.stringify(value), "utf8");
   try {
-    mkdirSync(dirname(file), { recursive: true });
-    const temp = `${file}.${process.pid}.${++tempSeq}.tmp`;
-    writeFileSync(temp, codec.protect(plaintext), { mode: 0o600 });
-    renameSync(temp, file);
+    writeFileAtomic(file, codec.protect(plaintext), { mode: 0o600 });
   } finally {
     plaintext.fill(0);
   }

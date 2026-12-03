@@ -29,6 +29,7 @@ import {
   type UsageSummaryResult,
 } from "@qianji/protocol";
 import { currentBranch, sessionMarkdown, settledSeq, type Session, type SessionEvent, type SessionSummary } from "@qianji/session";
+import { asObject, optNumber, reqString, type RpcParams } from "./rpc-params.ts";
 import { RpcError, type RpcCall } from "./rpc.ts";
 
 export const name = "qianji-sessions-rpc";
@@ -127,26 +128,6 @@ async function summarizeDroppedBranch(
   return summary;
 }
 
-type Params = Record<string, unknown>;
-
-function params(value: unknown): Params {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new RpcError(ErrorCode.InvalidParams, "params must be an object");
-  return value as Params;
-}
-
-function str(p: Params, key: string): string {
-  const value = p[key];
-  if (typeof value !== "string" || value === "") throw new RpcError(ErrorCode.InvalidParams, `${key} must be a non-empty string`);
-  return value;
-}
-
-function optionalSeq(p: Params, key: string): number | undefined {
-  const value = p[key];
-  if (value === undefined) return undefined;
-  if (!Number.isInteger(value) || (value as number) < 0) throw new RpcError(ErrorCode.InvalidParams, `${key} must be a non-negative integer`);
-  return value as number;
-}
-
 function effortOf(value: unknown): Effort {
   if (typeof value !== "string") {
     throw new RpcError(ErrorCode.InvalidParams, "effort must be a non-empty effort identifier");
@@ -210,8 +191,8 @@ export function apply(ctx: Context, config: Config = {}): void {
     if (forSession?.size === 0) subscribers.delete(sessionId);
   };
 
-  const session = async (p: Params): Promise<Session> => {
-    const id = str(p, "sessionId");
+  const session = async (p: RpcParams): Promise<Session> => {
+    const id = reqString(p, "sessionId", { trim: false, allowWhitespace: true });
     const found = await ctx.sessions.get(id);
     if (found === undefined) throw new RpcError(ErrorCode.SessionNotFound, `No session ${id}`);
     return found;
@@ -227,8 +208,11 @@ export function apply(ctx: Context, config: Config = {}): void {
     if (runnerFor(target.id).status(target.id).running) throw new RpcError(ErrorCode.SessionBusy, `Session ${target.id} is running`);
   };
 
-  const model = (p: Params): ModelChoice => {
-    const choice = { provider: str(p, "provider"), model: str(p, "model") };
+  const model = (p: RpcParams): ModelChoice => {
+    const choice = {
+      provider: reqString(p, "provider", { trim: false, allowWhitespace: true }),
+      model: reqString(p, "model", { trim: false, allowWhitespace: true }),
+    };
     if (!ctx.llm.listProviders().some((provider) => provider.id === choice.provider)) {
       throw new RpcError(ErrorCode.InvalidParams, `Unknown provider ${choice.provider}`);
     }
@@ -242,14 +226,17 @@ export function apply(ctx: Context, config: Config = {}): void {
     return cost > 0 ? { ...summary, estimatedCostUsd: cost } : summary;
   };
 
-  const methods: Record<string, (p: Params, call: RpcCall) => unknown> = {
+  const methods: Record<string, (p: RpcParams, call: RpcCall) => unknown> = {
     "session.create": (p): SessionResult => {
-      const cwd = str(p, "cwd");
+      const cwd = reqString(p, "cwd", { trim: false, allowWhitespace: true });
       if (!isAbsolute(cwd) || !existsSync(cwd) || !statSync(cwd).isDirectory()) {
         throw new RpcError(ErrorCode.InvalidParams, "cwd must be the absolute path of an existing directory");
       }
       const fallback = config.defaultModel;
-      const chosen = p.model === undefined ? (typeof fallback === "function" ? fallback() : fallback) : model(params(p.model));
+      const chosen =
+        p.model === undefined
+          ? (typeof fallback === "function" ? fallback() : fallback)
+          : model(asObject(p.model, { allowNullish: false }));
       const created = ctx.sessions.create({ cwd });
       if (chosen !== undefined) created.setModel(chosen);
       if (p.effort !== undefined) created.setEffort(effortOf(p.effort));
@@ -266,7 +253,7 @@ export function apply(ctx: Context, config: Config = {}): void {
       }
       const cwd = typeof p.cwd === "string" && p.cwd.trim() !== "" ? p.cwd.trim() : undefined;
       const includeArchived = p.includeArchived === true;
-      const limit = optionalSeq(p, "limit");
+      const limit = optNumber(p, "limit", { integer: true, min: 0 });
       const hits = await ctx.sessions.search(p.query, {
         ...(cwd === undefined ? {} : { cwd }),
         ...(includeArchived ? { includeArchived: true } : {}),
@@ -290,7 +277,7 @@ export function apply(ctx: Context, config: Config = {}): void {
 
     "session.subscribe": async (p, call): Promise<SessionSubscribeResult> => {
       const target = await session(p);
-      const afterSeq = optionalSeq(p, "afterSeq") ?? 0;
+      const afterSeq = optNumber(p, "afterSeq", { integer: true, min: 0 }) ?? 0;
       let forSession = subscribers.get(target.id);
       if (forSession === undefined) {
         forSession = new Map();
@@ -317,7 +304,7 @@ export function apply(ctx: Context, config: Config = {}): void {
     },
 
     "session.unsubscribe": (p, call) => {
-      unsubscribe(str(p, "sessionId"), call.signal);
+      unsubscribe(reqString(p, "sessionId", { trim: false, allowWhitespace: true }), call.signal);
       return {};
     },
 
@@ -349,7 +336,7 @@ export function apply(ctx: Context, config: Config = {}): void {
 
     "session.fork": async (p): Promise<SessionResult> => {
       const source = await session(p);
-      const seq = optionalSeq(p, "seq") ?? source.lastSeq;
+      const seq = optNumber(p, "seq", { integer: true, min: 0 }) ?? source.lastSeq;
       if (seq > source.lastSeq) throw new RpcError(ErrorCode.InvalidParams, `seq ${seq} is past the end (${source.lastSeq})`);
       // A side chat may start while its source runs: it copies up to the last settled point.
       if (p.side === true) return { session: ctx.sessions.fork(source, settledSeq(source.events, seq), { side: true }).summary() };
@@ -359,7 +346,7 @@ export function apply(ctx: Context, config: Config = {}): void {
     "session.rewind": async (p, call): Promise<AppendResult> => {
       const target = await session(p);
       idle(target);
-      const toSeq = optionalSeq(p, "toSeq");
+      const toSeq = optNumber(p, "toSeq", { integer: true, min: 0 });
       if (toSeq === undefined || toSeq > target.lastSeq) throw new RpcError(ErrorCode.InvalidParams, "toSeq must be a seq of this session");
       const reason = typeof p.reason === "string" ? p.reason : undefined;
       if (p.branchSummary !== undefined && typeof p.branchSummary !== "string") {
@@ -391,7 +378,7 @@ export function apply(ctx: Context, config: Config = {}): void {
 
     "session.rename": async (p): Promise<AppendResult> => {
       const target = await session(p);
-      return { seq: target.append("label", { title: str(p, "title") }).seq };
+      return { seq: target.append("label", { title: reqString(p, "title", { trim: false, allowWhitespace: true }) }).seq };
     },
 
     "session.archive": async (p): Promise<AppendResult> => {
@@ -410,7 +397,7 @@ export function apply(ctx: Context, config: Config = {}): void {
 
     "session.export": async (p): Promise<SessionExportResult> => {
       const target = await session(p);
-      const destination = str(p, "destination");
+      const destination = reqString(p, "destination", { trim: false, allowWhitespace: true });
       if (!isAbsolute(destination)) throw new RpcError(ErrorCode.InvalidParams, "destination must be an absolute path");
       mkdirSync(dirname(destination), { recursive: true });
       writeFileSync(destination, sessionMarkdown(target.events));
@@ -450,6 +437,6 @@ export function apply(ctx: Context, config: Config = {}): void {
   };
 
   for (const [method, handler] of Object.entries(methods)) {
-    ctx.effect(() => ctx.rpc.method(method, (raw, call) => handler(params(raw ?? {}), call)), `${name}: ${method}`);
+    ctx.effect(() => ctx.rpc.method(method, (raw, call) => handler(asObject(raw), call)), `${name}: ${method}`);
   }
 }

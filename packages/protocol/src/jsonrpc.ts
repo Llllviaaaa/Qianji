@@ -4,6 +4,8 @@
  * result are checked where the method is handled.
  */
 
+import { isRecord } from "./utils.ts";
+
 export type JsonRpcId = string | number;
 
 export interface JsonRpcRequest<P = unknown> {
@@ -61,10 +63,6 @@ export type ErrorCodeName = keyof typeof ErrorCode;
 export type DecodeResult =
   | { ok: true; message: JsonRpcMessage }
   | { ok: false; error: JsonRpcErrorObject; id: JsonRpcId | null };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function isId(value: unknown): value is JsonRpcId {
   return typeof value === "string" || (typeof value === "number" && Number.isFinite(value));

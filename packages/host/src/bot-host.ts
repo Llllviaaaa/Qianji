@@ -12,11 +12,12 @@
  *   MCP servers & OAuth tokens, tools/commands/UI buses, plugins state, and
  *   primary `agents` engine (`BotCompanionHarness` — zero `AgentLoop`).
  */
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { Exporter } from "@deepseek-ai/cordis";
+import { writeJsonAtomic } from "@qianji/kernel";
 import type { SecretStore } from "@qianji/llm";
-import type { McpServerConfig } from "@qianji/protocol";
+import { isRecord, type McpServerConfig } from "@qianji/protocol";
 import { corePlugins } from "./agent-plugins.ts";
 import { botBuiltinPluginDefinitions, createScopedWebServerPlugin } from "./bot-builtin-defs.ts";
 import { resolveDesktopBundledPluginRoots } from "./control.ts";
@@ -30,20 +31,11 @@ import type { WebServer } from "./web-server.ts";
 
 export { botBuiltinPluginDefinitions, createScopedWebServerPlugin };
 
-function writeJsonAtomic(file: string, value: unknown): void {
-  mkdirSync(dirname(file), { recursive: true });
-  const temp = `${file}.${process.pid}.${Date.now()}.tmp`;
-  writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`, "utf8");
-  renameSync(temp, file);
-}
-
 function readJsonRecord(file: string): Record<string, unknown> {
   if (!existsSync(file)) return {};
   try {
     const parsed: unknown = JSON.parse(readFileSync(file, "utf8"));
-    return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
-      ? (parsed as Record<string, unknown>)
-      : {};
+    return isRecord(parsed) ? parsed : {};
   } catch {
     return {};
   }

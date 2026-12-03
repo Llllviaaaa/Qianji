@@ -26,6 +26,7 @@ import type { Config as ComputerConfig } from "@qianji/computer";
 import type { Config as HooksConfig } from "@qianji/hooks";
 import type { Config as McpConfig } from "@qianji/mcp";
 import type { Config as PermissionsConfig } from "@qianji/permissions";
+import { isRecord } from "@qianji/protocol";
 import type { Config as SubagentsConfig } from "@qianji/subagents";
 
 export interface HarnessLlmConfig {
@@ -97,10 +98,6 @@ export function defaultHarnessConfig(): HarnessConfig {
   };
 }
 
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function applyHarnessLayer(config: HarnessConfig, file: string): string[] {
   let raw: string;
   try {
@@ -115,12 +112,12 @@ function applyHarnessLayer(config: HarnessConfig, file: string): string[] {
   } catch {
     return [`${file} is not valid JSON; using defaults`];
   }
-  if (!isObject(parsed)) return [`${file} is not an object; using defaults`];
+  if (!isRecord(parsed)) return [`${file} is not an object; using defaults`];
   const problems: string[] = [];
   const section = (key: keyof HarnessConfig): Record<string, unknown> | undefined => {
     const value = parsed[key];
     if (value === undefined) return undefined;
-    if (isObject(value)) return value;
+    if (isRecord(value)) return value;
     problems.push(`${key} must be an object; using its defaults`);
     return undefined;
   };

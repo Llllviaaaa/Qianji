@@ -3,9 +3,8 @@
  * Resource Indicators + RFC 7591 Dynamic Client Registration + S256 PKCE +
  * `refresh_token` rotation for Remote MCP servers (`packages/host/src/bot/connectors/mcp-oauth.ts`).
  */
-import { createHash, randomBytes } from "node:crypto";
 import { spawn } from "node:child_process";
-import { createServer } from "node:http";
+import { createPkceChallenge, startOAuthLoopbackServer } from "./oauth-shared.ts";
 
 export interface McpOAuthMetadata {
   issuer: string;
@@ -34,10 +33,6 @@ export type McpOAuthResult = McpOAuthTokenRecord & {
 };
 
 export type BrowserOpener = (url: string) => void | Promise<void>;
-
-function base64Url(buf: Buffer): string {
-  return buf.toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
-}
 
 export function defaultOpenSystemBrowser(url: string): void {
   if (process.platform === "win32") {
@@ -155,10 +150,6 @@ export async function discoverMcpOAuthMetadata(
   };
 }
 
-function escapeHtml(text: string): string {
-  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-}
-
 function negotiateScope(explicitScope: string | undefined, scopesSupported: readonly string[] | undefined): string | undefined {
   const parts = (explicitScope ?? "").split(/\s+/).map((s) => s.trim()).filter(Boolean);
   if (scopesSupported?.includes("offline_access") && !parts.includes("offline_access")) {
@@ -181,64 +172,22 @@ export async function runMcpOAuthFlow(
 ): Promise<McpOAuthResult> {
   const fetchImpl = options?.fetchImpl ?? fetch;
   const meta = await discoverMcpOAuthMetadata(mcpUrl, fetchImpl);
-  const timeoutMs = options?.timeoutMs ?? 180_000;
-  const verifier = base64Url(randomBytes(32));
-  const challenge = base64Url(createHash("sha256").update(verifier).digest());
-  const state = base64Url(randomBytes(24));
-
-  let resolveCode!: (value: { code: string; redirectUri: string }) => void;
-  let rejectCode!: (reason: Error) => void;
-  const codePromise = new Promise<{ code: string; redirectUri: string }>((res, rej) => {
-    resolveCode = res;
-    rejectCode = rej;
+  const { verifier, challenge, state } = createPkceChallenge();
+  const loopback = await startOAuthLoopbackServer({
+    state,
+    timeoutMs: options?.timeoutMs,
+    signal: options?.signal,
+    messages: {
+      errorHeading: "授权未完成",
+      stateMismatchBody: "授权校验失败（state 不匹配）",
+      stateMismatchError: "OAuth 回调缺少授权码或 state 校验失败",
+      successHeading: "授权成功，已连接至千机 (Qianji)",
+      successDetail: "你可以关闭此标签页并返回千机桌面端。",
+      timeoutError: "浏览器 OAuth 授权超时（180 秒），请重试",
+      abortError: "用户已取消 OAuth 授权",
+    },
   });
-
-  const server = createServer((req, res) => {
-    const reqUrl = new URL(req.url ?? "/", "http://127.0.0.1");
-    if (reqUrl.pathname !== "/oauth/callback") {
-      res.writeHead(404).end("Not Found");
-      return;
-    }
-    const errParam = reqUrl.searchParams.get("error");
-    const errDesc = reqUrl.searchParams.get("error_description");
-    if (errParam) {
-      res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
-      res.end(
-        `<!doctype html><meta charset="utf-8"><body style="font-family:sans-serif;padding:40px;text-align:center"><h2>授权未完成</h2><p>${escapeHtml(errDesc || errParam)}</p></body>`,
-      );
-      rejectCode(new Error(errDesc || errParam));
-      return;
-    }
-    const code = reqUrl.searchParams.get("code");
-    const retState = reqUrl.searchParams.get("state");
-    if (!code || retState !== state) {
-      res.writeHead(400, { "content-type": "text/html; charset=utf-8" });
-      res.end("<!doctype html><meta charset=\"utf-8\"><body>授权校验失败（state 不匹配）</body>");
-      rejectCode(new Error("OAuth 回调缺少授权码或 state 校验失败"));
-      return;
-    }
-    res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
-    res.end(
-      "<!doctype html><meta charset=\"utf-8\"><body style=\"font-family:system-ui,sans-serif;padding:48px;text-align:center\"><h2>授权成功，已连接至千机 (Qianji)</h2><p>你可以关闭此标签页并返回千机桌面端。</p></body>",
-    );
-    resolveCode({ code, redirectUri });
-  });
-
-  await new Promise<void>((res, rej) => {
-    server.once("error", rej);
-    server.listen(0, "127.0.0.1", () => res());
-  });
-  const addr = server.address();
-  const port = typeof addr === "object" && addr ? addr.port : 0;
-  const redirectUri = `http://127.0.0.1:${port}/oauth/callback`;
-
-  const timer = setTimeout(() => {
-    rejectCode(new Error("浏览器 OAuth 授权超时（180 秒），请重试"));
-  }, timeoutMs);
-  timer.unref?.();
-
-  const onAbort = () => rejectCode(new Error("用户已取消 OAuth 授权"));
-  options?.signal?.addEventListener("abort", onAbort, { once: true });
+  const { redirectUri } = loopback;
 
   try {
     let clientId = options?.clientId?.trim() || "";
@@ -294,7 +243,7 @@ export async function runMcpOAuthFlow(
     const opener = options?.openBrowser ?? defaultOpenSystemBrowser;
     await opener(authUrl.toString());
 
-    const { code } = await codePromise;
+    const { code } = await loopback.codePromise;
     const tokenBody = new URLSearchParams({
       grant_type: "authorization_code",
       code,
@@ -339,9 +288,7 @@ export async function runMcpOAuthFlow(
       ...(expiresIn !== undefined ? { expiresIn, expiresAt: Date.now() + expiresIn * 1_000 } : {}),
     };
   } finally {
-    clearTimeout(timer);
-    options?.signal?.removeEventListener("abort", onAbort);
-    server.close();
+    loopback.close();
   }
 }
 

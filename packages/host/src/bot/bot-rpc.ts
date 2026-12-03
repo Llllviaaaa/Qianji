@@ -16,6 +16,7 @@ import {
 import { RpcError } from "@qianji/rpc";
 import { McpOAuthTokenStore } from "../mcp-oauth-store.ts";
 import type { PluginManager } from "../plugin-manager.ts";
+import { asObject, reqString, rethrowRpcError } from "../rpc-params.ts";
 import { registerBotConnectorRpcMethods } from "./bot-connector-rpc.ts";
 import { registerBotDiscoveryRpc } from "./bot-discovery-rpc.ts";
 import { registerBotFilesRpc } from "./bot-files-rpc.ts";
@@ -26,29 +27,6 @@ import { registerBotPluginConnectorRpc } from "./plugin-connector-rpc.ts";
 import type { BotProactivePatch } from "./store-proactive.ts";
 import type { BotStateStore } from "./store.ts";
 import { readFileMtimeShortDate } from "./workspace-scanner.ts";
-
-function rethrowRpcError(err: unknown): never {
-  if (err instanceof RpcError) throw err;
-  throw new RpcError(ErrorCode.InternalError, err instanceof Error ? err.message : String(err));
-}
-
-type Params = Record<string, unknown>;
-
-function asObject(raw: unknown): Params {
-  if (raw === undefined || raw === null) return {};
-  if (typeof raw !== "object" || Array.isArray(raw)) {
-    throw new RpcError(ErrorCode.InvalidParams, "params must be an object");
-  }
-  return raw as Params;
-}
-
-function reqString(p: Params, key: string): string {
-  const val = p[key];
-  if (typeof val !== "string" || val.trim() === "") {
-    throw new RpcError(ErrorCode.InvalidParams, `${key} must be a non-empty string`);
-  }
-  return val;
-}
 
 const VALID_SERVER_ACTIONS = new Set<BotServerActionKind>([
   "start",
@@ -298,7 +276,7 @@ export function registerBotRpcMethods(
   rpcCtx.rpc.method("bot.liveView.execDiag", async (raw) => {
     const p = asObject(raw);
     const snap = await store.snapshot();
-    return store.liveView.execDiag(reqString(p, "command"), snap.virtualServer).catch(rethrowRpcError);
+    return store.liveView.execDiag(reqString(p, "command", { trim: false }), snap.virtualServer).catch(rethrowRpcError);
   });
 
   rpcCtx.rpc.method("bot.data.reset", async () => {
@@ -312,7 +290,7 @@ export function registerBotRpcMethods(
     const activity = await store.completeHandoff({
       handoffId: typeof p.handoffId === "string" ? p.handoffId : "handoff",
       title: typeof p.title === "string" ? p.title : undefined,
-      summary: reqString(p, "summary"),
+      summary: reqString(p, "summary", { trim: false }),
     });
     notifyUpdated("handoff-completed");
     return { ok: true, activity };

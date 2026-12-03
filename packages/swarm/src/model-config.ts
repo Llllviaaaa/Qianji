@@ -3,9 +3,10 @@
  * `ctx.llm` available-model enumeration, role model + effort resolution priority,
  * and live waiting-member hot-swap (`@qianji/swarm`).
  */
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { Context } from "@deepseek-ai/cordis";
+import { writeJsonAtomic } from "@qianji/kernel";
 import type { ModelInfo } from "@qianji/llm";
 import type {
   SwarmAvailableModelInfo,
@@ -30,8 +31,6 @@ export const SWARM_MEMBER_ROLES: readonly SwarmMemberRole[] = [
   "verifier",
   "monitor",
 ] as const;
-
-let configTmpSeq = 0;
 
 export function swarmGlobalConfigPath(dataDir: string): string {
   return join(dataDir, "swarms", "config.json");
@@ -129,12 +128,7 @@ export function saveSwarmGlobalConfig(
 ): void {
   if (dataDir === undefined || dataDir.trim() === "") return;
   try {
-    const filePath = swarmGlobalConfigPath(dataDir);
-    mkdirSync(dirname(filePath), { recursive: true });
-    configTmpSeq += 1;
-    const tmpPath = `${filePath}.tmp-${process.pid}-${configTmpSeq}`;
-    writeFileSync(tmpPath, JSON.stringify(settings, null, 2), "utf8");
-    renameSync(tmpPath, filePath);
+    writeJsonAtomic(swarmGlobalConfigPath(dataDir), settings);
   } catch {
     // Best-effort atomic write so transient filesystem contention never crashes a run.
   }

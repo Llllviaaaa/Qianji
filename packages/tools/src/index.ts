@@ -13,6 +13,7 @@
  * result the model can read.
  */
 import { Context, Service } from "@deepseek-ai/cordis";
+import { bindCallerEffect } from "@qianji/kernel";
 import type { ToolResultContent, ToolSchema } from "@qianji/llm";
 import { argumentProblem, MAX_SCHEMA_DEPTH } from "./schema-validate.ts";
 
@@ -102,23 +103,6 @@ export interface ToolDefinition<Args extends Record<string, unknown> = Record<st
 
 export function textOutput(text: string, isError = false): ToolOutput {
   return isError ? { content: [{ type: "text", text }], isError } : { content: [{ type: "text", text }] };
-}
-
-function bindCallerEffect(ctx: Context | undefined, dispose: () => void, label: string): () => void {
-  let disposed = false;
-  const once = (): void => {
-    if (disposed) return;
-    disposed = true;
-    dispose();
-  };
-  if (ctx?.fiber?.uid != null && ctx.fiber.state !== 5) {
-    try {
-      return ctx.effect(() => once, label) as unknown as () => void;
-    } catch {
-      return once;
-    }
-  }
-  return once;
 }
 
 const ACTIVATE_TOOLS_PARAMETERS: ToolDefinition["parameters"] = {

@@ -3,11 +3,14 @@ import {
   ErrorCode,
   clientSubprotocols,
   decodeMessage,
+  errorMessage,
   failure,
   isCompatibleProtocol,
   isNotification,
+  isRecord,
   isRequest,
   isResponse,
+  normalizeWidgetId,
   parseProtocolVersion,
   readOfferedSubprotocols,
   SUBPROTOCOL,
@@ -97,5 +100,33 @@ describe("handshake subprotocols", () => {
     expect(readOfferedSubprotocols(`${SUBPROTOCOL}, qianji.token.short`).token).toBeUndefined();
     expect(readOfferedSubprotocols(`${SUBPROTOCOL}, qianji.token.${sample}, qianji.token.${sample}`).token).toBeUndefined();
     expect(readOfferedSubprotocols(undefined)).toEqual({ speaksProtocol: false, token: undefined });
+  });
+});
+
+describe("protocol shared utils", () => {
+  it("guards plain non-array objects with isRecord", () => {
+    expect(isRecord({})).toBe(true);
+    expect(isRecord({ a: 1 })).toBe(true);
+    expect(isRecord(null)).toBe(false);
+    expect(isRecord(undefined)).toBe(false);
+    expect(isRecord([])).toBe(false);
+    expect(isRecord("str")).toBe(false);
+    expect(isRecord(42)).toBe(false);
+  });
+
+  it("normalizes widget IDs strictly by default and leniently with fallback", () => {
+    expect(normalizeWidgetId("  ROI Calc #1! ")).toBe("roi-calc-1");
+    expect(normalizeWidgetId("a".repeat(120))).toHaveLength(80);
+    expect(() => normalizeWidgetId(123)).toThrow('Widget "id" must be a non-empty string.');
+    expect(() => normalizeWidgetId("!!!")).toThrow('Widget "id" must contain at least one alphanumeric character.');
+    expect(normalizeWidgetId(null, "widget")).toBe("widget");
+    expect(normalizeWidgetId("!!!", "fallback-id")).toBe("fallback-id");
+    expect(normalizeWidgetId("  My_Chart ", "widget")).toBe("my_chart");
+  });
+
+  it("extracts concise messages with errorMessage", () => {
+    expect(errorMessage(new Error("boom"))).toBe("boom");
+    expect(errorMessage("plain")).toBe("plain");
+    expect(errorMessage(404)).toBe("404");
   });
 });
