@@ -89,6 +89,7 @@ interface ComposerInternalState {
   readonly registry: ClientContributionRegistry;
   readonly buckets: Map<string, ComposerSessionBucket>;
   readonly snapshotCache: Map<string, ComposerSnapshot>;
+  readonly focusListeners: Set<(sessionKey: string) => void>;
   readonly emitter: ServiceEmitter;
 }
 
@@ -103,6 +104,7 @@ export class ComposerService extends Service {
       registry,
       buckets: new Map(),
       snapshotCache: new Map(),
+      focusListeners: new Set(),
       emitter: new ServiceEmitter("composerService"),
     };
 
@@ -136,6 +138,7 @@ export class ComposerService extends Service {
       offContributions();
       this.internal.buckets.clear();
       this.internal.snapshotCache.clear();
+      this.internal.focusListeners.clear();
       this.internal.emitter.clear();
     });
   }
@@ -199,6 +202,28 @@ export class ComposerService extends Service {
   subscribe(listener: () => void): () => void {
     const rawUnsub = this.internal.emitter.add(listener);
     return trackContextEffect(this.ctx, rawUnsub);
+  }
+
+  /** Subscribe to focus requests for mounted composer inputs (auto-disposed with the caller's Fiber). */
+  onFocusInput(listener: (sessionKey: string) => void): () => void {
+    this.internal.focusListeners.add(listener);
+    return trackContextEffect(this.ctx, () => {
+      this.internal.focusListeners.delete(listener);
+    });
+  }
+
+  /** Ask the active composer input for `sessionKey` to focus and place caret at the end. */
+  focusInput(sessionKey?: string): boolean {
+    const { key } = this.resolveKey(sessionKey);
+    if (this.internal.focusListeners.size === 0) return false;
+    for (const listener of [...this.internal.focusListeners]) {
+      try {
+        listener(key);
+      } catch (error) {
+        console.error("[qianji-service:composerService] focus listener threw:", error);
+      }
+    }
+    return true;
   }
 
   getDraft(sessionKey?: string): string {

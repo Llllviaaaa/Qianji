@@ -20,7 +20,7 @@ import {
   removeAllPluginScopedStyles,
   rollbackBundleScopedStyles,
   snapshotBundleScopedStyles,
-} from "./clientPluginStyles";
+} from "../kernel/runtime/pluginStyles";
 import {
   bindClientErrorReporting,
   clearClientRenderError,
@@ -34,7 +34,7 @@ import {
   unbindClientErrorReporting,
 } from "./clientPluginState";
 
-export { injectPluginScopedStyle, removeAllPluginScopedStyles, wrapPluginScopedCss } from "./clientPluginStyles";
+export { injectPluginScopedStyle, removeAllPluginScopedStyles, wrapPluginScopedCss } from "../kernel/runtime/pluginStyles";
 export {
   clearClientRenderError,
   getClientPluginErrors,

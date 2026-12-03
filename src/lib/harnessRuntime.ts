@@ -22,6 +22,7 @@ import type {
 } from "@qianji/protocol";
 import type { ExtensionUIRequest, ForkPoint, ModelInfo, SessionStats, SlashCommand, UiMessage } from "../types";
 import type { SessionTreeNode } from "./sessionTree";
+import { describeError } from "./errors";
 import { connectHarness, harnessEndpoint, isRpcMethodNotFound, type HarnessConnection } from "./harnessClient";
 import { effortForLevel, forkPointsOf, sessionTreeOf } from "./hostSessions";
 import { buildResumeEvents, replaySessionToUi, seedTranslatorFromStatus } from "./harnessReplay";
@@ -706,7 +707,7 @@ export class HarnessRuntimes {
           await this.rpc();
           return;
         } catch (error) {
-          if (errorText(error).includes(KEEPS_CRASHING)) {
+          if (describeError(error).includes(KEEPS_CRASHING)) {
             this.setHostStatus("failed");
             return;
           }
@@ -826,13 +827,6 @@ export class HarnessRuntimes {
       if (requestId) for (const runtime of this.runtimes.values()) this.emit(runtime.id, [{ type: "ui-cancel", requestId }]);
     }
   }
-}
-
-/** An error's text: Tauri rejects `invoke` with `{ kind, message }`, not an Error. */
-function errorText(error: unknown): string {
-  if (error instanceof Error) return error.message;
-  if (typeof error === "object" && error !== null && "message" in error) return String((error as { message: unknown }).message);
-  return String(error);
 }
 
 /** What `state` reports about a runtime. */

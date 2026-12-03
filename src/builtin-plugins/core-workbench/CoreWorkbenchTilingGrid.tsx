@@ -30,9 +30,10 @@ import {
   useWorkspaceState,
   type PaneDropZone,
 } from "@qianji/client";
-import type {
-  SlotComponentProps,
-  WorkbenchTilingGridSlotProps,
+import {
+  LegacyContributionHost,
+  type SlotComponentProps,
+  type WorkbenchTilingGridSlotProps,
 } from "@qianji/client-slots";
 import {
   buildEffectiveTree,
@@ -40,7 +41,6 @@ import {
   filterRegisteredPanes,
   hitTestPaneTarget,
   isPaneRegistered,
-  LegacyContributionHost,
   resolvePaneTitle,
   useSlotRegistryVersion,
   type WorkbenchTileSash,

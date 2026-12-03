@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { motion } from "motion/react";
 import { CircleAlert, CloudDownload, KeyRound, LoaderCircle, Plus, X } from "lucide-react";
 import { agent } from "../../lib/agent";
+import { describeError } from "../../lib/errors";
 import {
   defaultBaseUrlPlaceholder,
   endpointPreview,
@@ -16,7 +17,6 @@ import type { ModelProviderInput, ModelProviderModel } from "../../types";
 import { ApiCandidatePicker } from "./ApiCandidatePicker";
 import {
   effectiveModelThinking,
-  errorText,
   Toggle,
 } from "./modelPageHelpers";
 import { SelectedModelsList } from "./SelectedModelsList";
@@ -137,7 +137,7 @@ export function CustomProviderEditor({
       setPickerOpen(models.length > 0);
       if (models.length === 0) setError("该接口没有返回模型列表，请手动添加模型 ID。");
     } catch (nextError) {
-      setError(`获取模型失败：${errorText(nextError)}`);
+      setError(`获取模型失败：${describeError(nextError)}`);
     } finally {
       setDiscovering(false);
     }
@@ -171,7 +171,7 @@ export function CustomProviderEditor({
       await agent.saveModelProvider(normalizedDraft);
       await onSaved(normalizedDraft);
     } catch (nextError) {
-      setError(errorText(nextError));
+      setError(describeError(nextError));
       setBusy(false);
     }
   };

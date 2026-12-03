@@ -3,8 +3,8 @@
  *
  * Owns main-stage route state (`home` / `session` / `hub` / `plugin-page`),
  * back/forward navigation history, settings modal/page state, primary sidebar
- * visibility/width, and mirrors `toasts`, `notifications`, `extensionRequest`,
- * and `extensionWidgets` from Qianji's store.
+ * visibility/width, typed shell/sidebar/bot action bridges, and mirrors
+ * `toasts`, `notifications`, `extensionRequest`, and `extensionWidgets`.
  */
 import { Context, Service } from "@deepseek-ai/cordis";
 import {
@@ -21,95 +21,41 @@ import {
   requestOpenHubPage,
   requestOpenSettings,
   resolveSettingsPageId,
-  type SettingsPageId,
 } from "../../lib/shellBridge";
-import type { BotTaskHandoffPayload, UiShellMode } from "@qianji/protocol";
 import { useAppStore } from "../../store";
-import type {
-  AppNotification,
-  ExtensionUIRequest,
-  Toast,
-} from "../../types";
+import type { Toast } from "../../types";
+import {
+  bindNativeShellModeListener,
+  NavigationActionBus,
+  normalizePluginPageId,
+  routeKey,
+  type BotTaskHandoffPayload,
+  type NavigationHubView,
+  type NavigationInternalState,
+  type NavigationRoute,
+  type NavigationServiceOptions,
+  type NavigationSnapshot,
+  type SettingsPageId,
+  type SidebarUiCommand,
+  type UiShellMode,
+} from "./navigationTypes";
 import { ServiceEmitter, shallowEqualObject, trackContextEffect } from "./shared";
 
-export type { BotTaskHandoffPayload, SettingsPageId, UiShellMode };
+export type {
+  BotTaskHandoffPayload,
+  NavigationHubView,
+  NavigationRoute,
+  NavigationServiceOptions,
+  NavigationSnapshot,
+  SettingsPageId,
+  SidebarUiCommand,
+  UiShellMode,
+};
 
 declare module "@deepseek-ai/cordis" {
   interface Context {
     navigationService: NavigationService;
   }
-}
-
-export type NavigationHubView = "scheduled" | "plugins" | `plugin:${string}`;
-
-export type NavigationRoute =
-  | { readonly kind: "home"; readonly workspace: string }
-  | { readonly kind: "session"; readonly cwd: string; readonly file: string }
-  | { readonly kind: "hub"; readonly view: NavigationHubView }
-  | { readonly kind: "plugin-page"; readonly pageId: string };
-
-export interface NavigationSnapshot {
-  readonly shellMode: UiShellMode;
-  readonly activeBotHandoff: BotTaskHandoffPayload | null;
-  readonly handoffBannerText: string | null;
-  readonly activeRoute: NavigationRoute;
-  readonly hubView: NavigationHubView | null;
-  readonly newTask: boolean;
-  readonly draftMode: boolean;
-  readonly settingsOpen: boolean;
-  readonly settingsPage: SettingsPageId;
-  readonly sidebarVisible: boolean;
-  readonly sidebarWidth: number;
-  readonly canGoBack: boolean;
-  readonly canGoForward: boolean;
-  readonly toasts: readonly Toast[];
-  readonly notifications: readonly AppNotification[];
-  readonly extensionRequest: ExtensionUIRequest | null;
-  readonly extensionWidgets: Readonly<Record<string, string[]>>;
-}
-
-export interface NavigationServiceOptions {
-  /** Optional hook invoked when navigating to a session route; defaults to `useAppStore.getState().switchSession`. */
-  onSwitchSession?: (cwd: string, file: string) => void | Promise<void>;
-}
-
-function routeKey(route: NavigationRoute): string {
-  switch (route.kind) {
-    case "home":
-      return `home:${normalizeLocalPath(route.workspace)}`;
-    case "session":
-      return `session:${normalizeLocalPath(route.file)}`;
-    case "hub":
-      return `hub:${route.view}`;
-    case "plugin-page":
-      return `plugin-page:${route.pageId}`;
-  }
-}
-
-function normalizePluginPageId(raw: string): string {
-  const trimmed = raw.trim();
-  return trimmed.startsWith("plugin:") ? trimmed.slice("plugin:".length) : trimmed;
-}
-
-interface NavigationInternalState {
-  shellMode: UiShellMode;
-  syncedInitialSettingsMode: boolean;
-  activeBotHandoff: BotTaskHandoffPayload | null;
-  handoffBannerText: string | null;
-  handoffBannerTimer: ReturnType<typeof setTimeout> | null;
-  activeRoute: NavigationRoute;
-  hubView: NavigationHubView | null;
-  draftMode: boolean;
-  settingsOpen: boolean;
-  settingsPage: SettingsPageId;
-  sidebarVisible: boolean;
-  sidebarWidth: number;
-  backStack: NavigationRoute[];
-  forwardStack: NavigationRoute[];
-  forwardingShellBridge: boolean;
-  readonly onSwitchSession: (cwd: string, file: string) => void | Promise<void>;
-  snapshot: NavigationSnapshot;
-  readonly emitter: ServiceEmitter;
 }
 
 export class NavigationService extends Service {
@@ -146,6 +92,7 @@ export class NavigationService extends Service {
         ?? ((cwd, file) => useAppStore.getState().switchSession(cwd, file)),
       snapshot: null as unknown as NavigationSnapshot,
       emitter: new ServiceEmitter("navigationService"),
+      actions: new NavigationActionBus(),
     };
     this.internal.snapshot = this.computeSnapshot();
     writeStoredSidebarPinned(this.internal.sidebarVisible);
@@ -168,12 +115,16 @@ export class NavigationService extends Service {
       this.publish();
     });
 
+    const offNativeShellMode = bindNativeShellModeListener((mode) => this.setShellMode(mode));
+
     ctx.effect(() => () => {
       offStore();
+      offNativeShellMode();
       if (this.internal.handoffBannerTimer !== null) {
         clearTimeout(this.internal.handoffBannerTimer);
         this.internal.handoffBannerTimer = null;
       }
+      this.internal.actions.clear();
       this.internal.emitter.clear();
     });
   }
@@ -233,9 +184,7 @@ export class NavigationService extends Service {
         this.internal.hubView = null;
         this.internal.draftMode = true;
         this.syncDraftWorkspace(target.workspace);
-        if (syncStore) {
-          useAppStore.getState().prepareNewTask();
-        }
+        if (syncStore) useAppStore.getState().prepareNewTask();
         break;
       case "session":
         this.internal.activeRoute = { kind: "session", cwd: target.cwd, file: target.file };
@@ -449,6 +398,59 @@ export class NavigationService extends Service {
     this.flashHandoffBanner(bannerText ?? "已将完成摘要回传千机 Bot");
     this.setShellMode("bot");
     this.publish();
+  }
+
+  private registerAction<T>(set: Set<T>, handler: T): () => void {
+    set.add(handler);
+    return trackContextEffect(this.ctx, () => {
+      set.delete(handler);
+    });
+  }
+
+  onAppQuitRequest(handler: () => void | Promise<void>): () => void {
+    return this.registerAction(this.internal.actions.appQuitHandlers, handler);
+  }
+
+  requestAppQuit(): Promise<boolean> {
+    return this.internal.actions.emitAsync(this.internal.actions.appQuitHandlers, "appQuit");
+  }
+
+  onExportMarkdownRequest(handler: () => void | Promise<void>): () => void {
+    return this.registerAction(this.internal.actions.exportMarkdownHandlers, handler);
+  }
+
+  requestExportMarkdown(): Promise<boolean> {
+    return this.internal.actions.emitAsync(this.internal.actions.exportMarkdownHandlers, "exportMarkdown");
+  }
+
+  onBotOpenSettings(handler: () => boolean | void): () => void {
+    return this.registerAction(this.internal.actions.botOpenSettingsHandlers, handler);
+  }
+
+  requestBotOpenSettings(): boolean {
+    return this.internal.actions.emitCancelable(this.internal.actions.botOpenSettingsHandlers, "botOpenSettings");
+  }
+
+  onSidebarCommand(handler: (command: SidebarUiCommand) => boolean | void): () => void {
+    return this.registerAction(this.internal.actions.sidebarCommandHandlers, handler);
+  }
+
+  emitSidebarCommand(command: SidebarUiCommand): boolean {
+    return this.internal.actions.emitCancelable(
+      this.internal.actions.sidebarCommandHandlers,
+      `sidebar:${command.type}`,
+      command,
+    );
+  }
+
+  markSidebarSearchPending(): void {
+    this.internal.actions.sidebarSearchPending = true;
+  }
+
+  consumeSidebarSearchPending(): boolean {
+    const pending = this.internal.actions.sidebarSearchPending;
+    this.internal.actions.sidebarSearchPending = false;
+    return pending;
   }
 
   showToast(message: string, kind: Toast["kind"] | "success" = "info"): void {

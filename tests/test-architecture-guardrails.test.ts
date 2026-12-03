@@ -275,23 +275,23 @@ describe("Phase 5: Architectural guardrails, watermarks, ESLint gates & template
     const bootstrapSource = readFileSync(join(REPO_ROOT, "src/kernel/runtime/useMicrokernelBootstrap.ts"), "utf8");
     const appSource = readFileSync(join(REPO_ROOT, "src/App.tsx"), "utf8");
 
-    const menubarDispatches = menubarSource.match(/qianji:export-markdown-request/g) ?? [];
-    const topbarDispatches = topbarSource.match(/qianji:export-markdown-request/g) ?? [];
-    const bootstrapHandlers = bootstrapSource.match(/addEventListener\(\s*["']qianji:export-markdown-request["']/g) ?? [];
+    const menubarCalls = menubarSource.match(/requestExportMarkdown\s*\(/g) ?? [];
+    const topbarCalls = topbarSource.match(/requestExportMarkdown\s*\(/g) ?? [];
+    const bootstrapHandlers = bootstrapSource.match(/onExportMarkdownRequest\s*\(/g) ?? [];
     assert.equal(
-      menubarDispatches.length,
+      menubarCalls.length,
       1,
-      `CoreShellMenubar.tsx must dispatch qianji:export-markdown-request in exactly one menu item (found ${menubarDispatches.length})`,
+      `CoreShellMenubar.tsx must invoke requestExportMarkdown() in exactly one menu item (found ${menubarCalls.length})`,
     );
     assert.equal(
-      topbarDispatches.length,
+      topbarCalls.length,
       1,
-      `CoreShellTopbar.tsx must dispatch qianji:export-markdown-request in exactly one menu item (found ${topbarDispatches.length})`,
+      `CoreShellTopbar.tsx must invoke requestExportMarkdown() in exactly one menu item (found ${topbarCalls.length})`,
     );
     assert.equal(
       bootstrapHandlers.length,
       1,
-      `useMicrokernelBootstrap.ts must register exactly one qianji:export-markdown-request listener (found ${bootstrapHandlers.length})`,
+      `useMicrokernelBootstrap.ts must register exactly one onExportMarkdownRequest() handler (found ${bootstrapHandlers.length})`,
     );
     assert.ok(
       !menubarSource.includes("exportSessionMarkdown")

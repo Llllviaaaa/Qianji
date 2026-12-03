@@ -25,7 +25,7 @@ import {
   type WorkbenchSlotContext,
 } from "@qianji/client";
 import {
-  SlotKernelErrorBoundary,
+  LegacyContributionHost,
   type ComposerAttachmentsSlotProps,
   type ComposerSlotBaseProps,
   type ComposerStatusSlotProps,
@@ -37,62 +37,6 @@ import {
   PERMISSION_OPTIONS,
   resolveComposerSessionKey,
 } from "./composerHelpers";
-
-/* ── Fault-isolated bridge helper for legacy ctx.contributions composer slots ── */
-
-function LegacyComposerContribRunner({
-  renderFn,
-  context,
-}: {
-  readonly renderFn: (ctx: WorkbenchSlotContext) => ReactNode;
-  readonly context: WorkbenchSlotContext;
-}): ReactNode {
-  return renderFn(context);
-}
-
-function LegacyComposerContribBox({
-  id,
-  pluginId,
-  slotKey,
-  legacySlotName,
-  renderFn,
-  context,
-  className,
-  compact = false,
-}: {
-  readonly id: string;
-  readonly pluginId?: string;
-  readonly slotKey: string;
-  readonly legacySlotName?: string;
-  readonly renderFn: (ctx: WorkbenchSlotContext) => ReactNode;
-  readonly context: WorkbenchSlotContext;
-  readonly className?: string;
-  readonly compact?: boolean;
-}): ReactNode {
-  const ownerPlugin = pluginId ?? "builtin";
-  const resolvedSlot = legacySlotName ?? slotKey;
-  if (className === undefined) {
-    return (
-      <div
-        data-qj-plugin={ownerPlugin}
-        data-qj-slot={resolvedSlot}
-        data-qj-entry={id}
-        style={{ display: "contents" }}
-      >
-        <SlotKernelErrorBoundary pluginId={ownerPlugin} entryId={id} slotKey={slotKey} compact={compact}>
-          <LegacyComposerContribRunner renderFn={renderFn} context={context} />
-        </SlotKernelErrorBoundary>
-      </div>
-    );
-  }
-  return (
-    <span className={className} data-qj-plugin={ownerPlugin} data-qj-slot={resolvedSlot} data-qj-entry={id}>
-      <SlotKernelErrorBoundary pluginId={ownerPlugin} entryId={id} slotKey={slotKey} compact={compact}>
-        <LegacyComposerContribRunner renderFn={renderFn} context={context} />
-      </SlotKernelErrorBoundary>
-    </span>
-  );
-}
 
 /* ── composer.banners (legacy ctx.contributions.composerBanners bridge) ── */
 
@@ -108,26 +52,18 @@ export function CoreComposerBanners({
   const ctx: WorkbenchSlotContext = { cwd, sessionFile, variant };
   return (
     <>
-      {contributions.composerBanners.map((banner) => {
-        const ownerPlugin = banner.pluginId ?? "builtin";
-        return (
-          <div
-            key={banner.id}
-            className="composer-plugin-banner"
-            data-qj-plugin={ownerPlugin}
-            data-qj-slot="composerBanners"
-            data-qj-entry={banner.id}
-          >
-            <SlotKernelErrorBoundary
-              pluginId={ownerPlugin}
-              entryId={banner.id}
-              slotKey="composer.banners"
-            >
-              <LegacyComposerContribRunner renderFn={banner.render} context={ctx} />
-            </SlotKernelErrorBoundary>
-          </div>
-        );
-      })}
+      {contributions.composerBanners.map((banner) => (
+        <LegacyContributionHost
+          key={banner.id}
+          entryId={banner.id}
+          pluginId={banner.pluginId}
+          slotKey="composer.banners"
+          domSlot="composerBanners"
+          renderFn={banner.render}
+          context={ctx}
+          className="composer-plugin-banner"
+        />
+      ))}
     </>
   );
 }
@@ -365,12 +301,13 @@ export function CoreComposerToolbar({
 
       {!isolated &&
         contributions.composerToolbar.map((action) => (
-          <LegacyComposerContribBox
+          <LegacyContributionHost
             key={action.id}
-            id={action.id}
+            as="span"
+            entryId={action.id}
             pluginId={action.pluginId}
             slotKey="composer.toolbar"
-            legacySlotName="composerToolbar"
+            domSlot="composerToolbar"
             renderFn={action.render}
             context={contribCtx}
             className="composer-plugin-action"
@@ -417,12 +354,13 @@ export function CoreComposerStatus({
   return (
     <>
       {matchedContribs.map((item) => (
-        <LegacyComposerContribBox
+        <LegacyContributionHost
           key={item.id}
-          id={item.id}
+          as="span"
+          entryId={item.id}
           pluginId={item.pluginId}
           slotKey="composer.status"
-          legacySlotName="composerStatus"
+          domSlot="composerStatus"
           renderFn={item.render}
           context={contribCtx}
           className="composer-plugin-status"

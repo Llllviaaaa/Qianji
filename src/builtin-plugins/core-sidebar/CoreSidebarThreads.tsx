@@ -13,7 +13,6 @@ import {
 import { CoreSidebarProjectSection } from "./CoreSidebarProjectSection";
 import { CoreSidebarSessionRow } from "./CoreSidebarSessionRow";
 import {
-  dispatchSidebarClosePreview,
   formatSessionTitle,
   groupSessionsByTimeBucket,
   sameLocalPath,
@@ -152,7 +151,7 @@ export function CoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSlotP
           state.setFilterMenuOpen(false);
           void state.workspaceService?.pickFolder().then((selected) => {
             if (selected) {
-              dispatchSidebarClosePreview();
+              state.navigationService?.emitSidebarCommand({ type: "close-preview" });
               state.navigationService?.navigate({ kind: "home", workspace: selected });
             }
           });
@@ -203,7 +202,7 @@ export function CoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSlotP
               onClick={() => {
                 void state.workspaceService?.pickFolder().then((selected) => {
                   if (selected) {
-                    dispatchSidebarClosePreview();
+                    state.navigationService?.emitSidebarCommand({ type: "close-preview" });
                     state.navigationService?.navigate({ kind: "home", workspace: selected });
                   }
                 });
@@ -269,14 +268,14 @@ export function CoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSlotP
                   state.setProjectMenu(null);
                   state.setThreadMenu(null);
                   if (collapsed) state.toggleCollapsedProject(workspace);
-                  dispatchSidebarClosePreview();
+                  state.navigationService?.emitSidebarCommand({ type: "close-preview" });
                   state.workspaceService?.selectWorkspace(workspace);
                   state.navigationService?.navigate({ kind: "home", workspace });
                 }}
                 onNewProjectSession={() => {
                   state.setProjectMenu(null);
                   state.setThreadMenu(null);
-                  dispatchSidebarClosePreview();
+                  state.navigationService?.emitSidebarCommand({ type: "close-preview" });
                   state.workspaceService?.selectWorkspace(workspace);
                   state.navigationService?.navigate({ kind: "home", workspace });
                 }}

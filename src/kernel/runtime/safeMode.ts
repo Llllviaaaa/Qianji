@@ -13,8 +13,9 @@
  */
 import { useSyncExternalStore } from "react";
 import type { PluginChangedNotification, PluginInfo } from "@qianji/protocol";
+import { STORAGE_KEYS } from "../../lib/storageKeys";
 
-export const SAFE_MODE_STORAGE_KEY = "qianji:safe-mode";
+export const SAFE_MODE_STORAGE_KEY = STORAGE_KEYS.safeMode;
 
 export type SafeModeReason = "query" | "window-flag" | "session-storage" | "hotkey" | "manual";
 

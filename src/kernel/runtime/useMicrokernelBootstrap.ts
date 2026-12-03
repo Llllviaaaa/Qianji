@@ -6,7 +6,8 @@
  * sync, shell navigation & rewind bridges, scheduled task notifications, and file
  * opener providers shared across core and external plugins.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { invoke } from "@tauri-apps/api/core";
 import type { UnlistenFn } from "@tauri-apps/api/event";
 import { save as saveDialog } from "@tauri-apps/plugin-dialog";
@@ -20,13 +21,14 @@ import { describeError } from "../../lib/errors";
 import { harnessRuntimes } from "../../lib/harnessRuntime";
 import { INTELLIGENT_UI_CANVAS_TAB_ID } from "../../lib/intelligentUi";
 import { installPluginKeybindings } from "../../lib/pluginKeybindings";
+import { queryKeys } from "../../lib/queries";
+import { queryClient } from "../../lib/queryClient";
 import { hasActiveStreamingTasks, requestAppQuit } from "../../lib/quitGuard";
 import { rewindController } from "../../lib/rewindController";
 import { scheduleClient } from "../../lib/scheduleClient";
 import { bindShellNavigation } from "../../lib/shellBridge";
 import { useAppStore } from "../../store";
 import { useIntelligentUiStore } from "../../stores/intelligentUiStore";
-import { useWorkbenchLayoutStore } from "../../stores/workbenchLayoutStore";
 import { bindWorkbenchNotifications, useWorkbenchStore } from "../../stores/workbenchStore";
 import type { WorkspaceEditorInfo } from "../../types";
 import { clientSlotsRegistry } from "../slots/registry";
@@ -44,6 +46,7 @@ const DEV_CONVERSATION_FIXTURES = new Set([
 ]);
 
 const NOOP_UNSUB = (): void => undefined;
+const EMPTY_EDITORS: WorkspaceEditorInfo[] = [];
 
 export interface MicrokernelFileActionsConfig {
   readonly workspace: string;
@@ -243,7 +246,7 @@ export function useMicrokernelBootstrap(): MicrokernelBootstrapResult {
       setText: (text, focus) => {
         const key = activeComposerKey();
         root.composerService?.setDraft(text, key);
-        if (focus === true && typeof document !== "undefined") {
+        if (focus === true && root.composerService?.focusInput(key) !== true && typeof document !== "undefined") {
           const input = document.querySelector<HTMLTextAreaElement>(".composer-input");
           input?.focus();
         }
@@ -331,85 +334,61 @@ export function useMicrokernelBootstrap(): MicrokernelBootstrapResult {
     };
   }, [draftMode, hubView, sessionFile, setViewedSession, settingsOpen]);
 
-  // Host file opener context shared by Markdown, ToolCall, and Workbench file viewers.
-  const [workspaceEditors, setWorkspaceEditors] = useState<WorkspaceEditorInfo[]>([]);
+  // Host file opener context shared by Markdown, ToolCall, Workbench file viewers, and `workspaceService`.
+  const workspaceEditorsQuery = useQuery(
+    {
+      queryKey: queryKeys.workspaceEditors(),
+      queryFn: () => agent.listWorkspaceEditors(),
+      enabled: isTauri,
+      staleTime: Infinity,
+    },
+    queryClient,
+  );
+  const workspaceEditors = workspaceEditorsQuery.data ?? EMPTY_EDITORS;
+
   useEffect(() => {
-    if (!isTauri) return;
-    let cancelled = false;
-    void agent
-      .listWorkspaceEditors()
-      .then((list) => {
-        if (!cancelled) setWorkspaceEditors(list);
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [isTauri]);
+    root.workspaceService?.setWorkspaceEditors(workspaceEditors);
+  }, [root, workspaceEditors]);
 
   const preferredEditor = useMemo(
     () => preferredEditorFor(effectiveWorkspace, workspaceEditors, settings?.defaultFileOpener),
     [effectiveWorkspace, settings?.defaultFileOpener, workspaceEditors],
   );
-  const preferredEditorRef = useRef<WorkspaceEditorInfo | null>(preferredEditor);
-  useEffect(() => {
-    preferredEditorRef.current = preferredEditor;
-  }, [preferredEditor]);
 
-  // Shell-level desktop event bridges for core-shell menubar/topbar/shortcuts (quit guard,
-  // Markdown export, preferred-IDE workspace opening, and terminal shortcut target).
+  // Typed desktop shell action bridges for `core-shell` menubar/topbar (quit guard & Markdown export).
   useEffect(() => {
-    if (typeof window === "undefined") return undefined;
-    const onQuitRequest = () => {
-      void requestAppQuit().catch((error) => {
+    const nav = root.navigationService;
+    if (nav === undefined) return undefined;
+    const offQuit = nav.onAppQuitRequest(async () => {
+      try {
+        await requestAppQuit();
+      } catch (error) {
         useAppStore.getState().showToast(`退出失败：${describeError(error)}`, "error");
-      });
-    };
-    const onExportMarkdown = () => {
+      }
+    });
+    const offExport = nav.onExportMarkdownRequest(async () => {
       const current = useAppStore.getState();
       const baseName = (current.sessionName || "conversation")
         .replace(/[<>:"/\\|?*]+/g, "-")
         .slice(0, 64);
-      void saveDialog({
-        title: "导出对话为 Markdown",
-        defaultPath: `${baseName}.md`,
-        filters: [{ name: "Markdown", extensions: ["md"] }],
-      })
-        .then(async (destination) => {
-          if (typeof destination !== "string" || destination.trim() === "") return;
-          const savedPath = await useAppStore.getState().exportSession(destination);
-          useAppStore.getState().showToast(`已导出到 ${savedPath}`, "info");
-        })
-        .catch((error) => {
-          useAppStore.getState().showToast(`导出失败：${describeError(error)}`, "error");
+      try {
+        const destination = await saveDialog({
+          title: "导出对话为 Markdown",
+          defaultPath: `${baseName}.md`,
+          filters: [{ name: "Markdown", extensions: ["md"] }],
         });
-    };
-    const onOpenWorkspacePreferred = (event: Event) => {
-      const detailCwd = (event as CustomEvent<{ cwd?: string }>).detail?.cwd;
-      const target = (detailCwd || activeWorkspaceRef.current || "").trim();
-      if (target === "") return;
-      const editor = preferredEditorRef.current;
-      const action = editor !== null
-        ? agent.openFileInEditor(target, editor.id, { workspace: target })
-        : agent.openWorkspaceInFileManager(target);
-      void action.catch((error) => {
-        useAppStore.getState().showToast(`打开工作区失败：${describeError(error)}`, "error");
-      });
-    };
-    const onToggleTerminalShortcut = () => {
-      useWorkbenchLayoutStore.getState().toggleTerminalShortcutPanel();
-    };
-    window.addEventListener("qianji:app-quit-request", onQuitRequest);
-    window.addEventListener("qianji:export-markdown-request", onExportMarkdown);
-    window.addEventListener("qianji:open-workspace-preferred", onOpenWorkspacePreferred);
-    window.addEventListener("qianji:toggle-terminal-shortcut", onToggleTerminalShortcut);
+        if (typeof destination !== "string" || destination.trim() === "") return;
+        const savedPath = await useAppStore.getState().exportSession(destination);
+        useAppStore.getState().showToast(`已导出到 ${savedPath}`, "info");
+      } catch (error) {
+        useAppStore.getState().showToast(`导出失败：${describeError(error)}`, "error");
+      }
+    });
     return () => {
-      window.removeEventListener("qianji:app-quit-request", onQuitRequest);
-      window.removeEventListener("qianji:export-markdown-request", onExportMarkdown);
-      window.removeEventListener("qianji:open-workspace-preferred", onOpenWorkspacePreferred);
-      window.removeEventListener("qianji:toggle-terminal-shortcut", onToggleTerminalShortcut);
+      offExport();
+      offQuit();
     };
-  }, []);
+  }, [root]);
 
   const onOpenPreview = useCallback(
     (path: string, line?: number) => {

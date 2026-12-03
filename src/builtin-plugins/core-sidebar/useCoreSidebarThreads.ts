@@ -7,14 +7,9 @@ import {
 } from "@qianji/client";
 import type { SidebarThreadsSlotProps, SlotComponentProps } from "@qianji/client-slots";
 import {
-  ACTIVE_RUNTIME_KEY,
   buildSidebarProjectGroups,
   COLLAPSED_PROJECTS_KEY,
-  dispatchSidebarClearSearch,
-  dispatchSidebarClosePopovers,
-  dispatchSidebarClosePreview,
   formatSessionTitle,
-  LAST_TASK_KEY,
   PINNED_SESSIONS_KEY,
   readGroupMode,
   readStringList,
@@ -64,23 +59,22 @@ export function useCoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSl
   }>({ query: "", includeArchived: false, items: [] });
 
   useEffect(() => {
-    if (typeof window === "undefined") return undefined;
-    const onQuery = (event: Event) => {
-      const custom = event as CustomEvent<string>;
-      if (typeof custom.detail === "string") setQuery(custom.detail);
-    };
-    const onClosePopovers = () => {
-      setFilterMenuOpen(false);
-      setProjectMenu(null);
-      setThreadMenu(null);
-    };
-    window.addEventListener("qianji:sidebar-search-query", onQuery);
-    window.addEventListener("qianji:sidebar-close-popovers", onClosePopovers);
-    return () => {
-      window.removeEventListener("qianji:sidebar-search-query", onQuery);
-      window.removeEventListener("qianji:sidebar-close-popovers", onClosePopovers);
-    };
-  }, []);
+    if (navigationService === undefined) return undefined;
+    return navigationService.onSidebarCommand((command) => {
+      switch (command.type) {
+        case "set-search-query":
+          setQuery(command.query);
+          return true;
+        case "close-popovers":
+          setFilterMenuOpen(false);
+          setProjectMenu(null);
+          setThreadMenu(null);
+          return true;
+        default:
+          return false;
+      }
+    });
+  }, [navigationService]);
 
   useEffect(() => {
     if (workspaceView !== "archived" || sessionService === undefined) return undefined;
@@ -266,9 +260,9 @@ export function useCoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSl
       setProjectMenu(null);
       setThreadMenu(null);
       setQuery("");
-      dispatchSidebarClearSearch();
-      dispatchSidebarClosePopovers();
-      dispatchSidebarClosePreview();
+      navigationService?.emitSidebarCommand({ type: "clear-search" });
+      navigationService?.emitSidebarCommand({ type: "close-popovers" });
+      navigationService?.emitSidebarCommand({ type: "close-preview" });
       setCollapsedProjects((prev) => {
         if (!prev.some((p) => sameLocalPath(p, session.cwd))) return prev;
         const next = prev.filter((p) => !sameLocalPath(p, session.cwd));
@@ -285,16 +279,11 @@ export function useCoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSl
       unpinSession(session.file);
       navigationService?.forgetSessions([session.file]);
       if (sameLocalPath(session.file, activeSessionFile)) {
-        try {
-          window.localStorage.removeItem(ACTIVE_RUNTIME_KEY);
-          window.localStorage.removeItem(LAST_TASK_KEY);
-        } catch {
-          // Ignore storage errors.
-        }
+        sessionService?.clearPersistedTaskState();
         navigationService?.navigate({ kind: "home", workspace: session.cwd || activeCwd });
       }
     },
-    [activeCwd, activeSessionFile, navigationService, unpinSession],
+    [activeCwd, activeSessionFile, navigationService, sessionService, unpinSession],
   );
 
   const handleArchiveSession = useCallback(
@@ -349,7 +338,7 @@ export function useCoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSl
       void workspaceService
         .createWorktree(workspace)
         .then((createdPath) => {
-          dispatchSidebarClosePreview();
+          navigationService?.emitSidebarCommand({ type: "close-preview" });
           navigationService?.navigate({ kind: "home", workspace: createdPath });
           navigationService?.showToast("已创建永久工作树", "info");
         })

@@ -8,6 +8,7 @@
  * Commands it does not know answer `null` and are logged, so a scenario that
  * needs one more shows it in the console.
  */
+import { STORAGE_KEYS } from "../lib/storageKeys";
 import {
   DEFAULT_SETTINGS,
   type AppSettings,
@@ -30,7 +31,7 @@ const params = new URLSearchParams(window.location.search);
 const baseUrl = params.get("host") ?? "";
 const token = params.get("token") ?? "";
 const workspace = params.get("workspace") ?? "";
-if (workspace !== "") window.localStorage.setItem("qianji:last-workspace", workspace);
+if (workspace !== "") window.localStorage.setItem(STORAGE_KEYS.lastWorkspace, workspace);
 
 let settings: AppSettings = { ...DEFAULT_SETTINGS };
 const projects: ProjectConfig[] = workspace === "" ? [] : [{ path: workspace, name: workspace.split(/[\\/]/).pop() ?? workspace, pinned: false, hidden: false }];

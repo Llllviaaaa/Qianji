@@ -418,3 +418,70 @@ export function SlotRoot({
     </SlotKernelProvider>
   );
 }
+
+export interface LegacyContributionHostProps<TCtx> {
+  readonly pluginId?: string;
+  readonly entryId: string;
+  readonly slotKey: string;
+  /** Optional `data-qj-slot` attribute override (defaults to `slotKey`). */
+  readonly domSlot?: string;
+  /** Optional `data-qj-legacy-slot` attribute value. */
+  readonly legacySlot?: string;
+  /** Optional error-boundary `entryId` override (defaults to `entryId`). */
+  readonly boundaryEntryId?: string;
+  readonly renderFn: (ctx: TCtx) => ReactNode;
+  readonly context: TCtx;
+  readonly compact?: boolean;
+  readonly className?: string;
+  /** Wrapper element tag (defaults to `"div"`). */
+  readonly as?: "div" | "span";
+}
+
+function LegacyContributionBody<TCtx>({
+  renderFn,
+  context,
+}: {
+  readonly renderFn: (ctx: TCtx) => ReactNode;
+  readonly context: TCtx;
+}): ReactNode {
+  return renderFn(context);
+}
+
+/**
+ * Fault-isolated child Fiber wrapper for legacy `ctx.contributions` render callbacks.
+ * Keeps synchronous throws and React Hooks isolated inside `<SlotKernelErrorBoundary>`.
+ */
+export function LegacyContributionHost<TCtx>({
+  pluginId,
+  entryId,
+  slotKey,
+  domSlot,
+  legacySlot,
+  boundaryEntryId,
+  renderFn,
+  context,
+  compact = false,
+  className,
+  as: Tag = "div",
+}: LegacyContributionHostProps<TCtx>): ReactNode {
+  const resolvedPluginId = pluginId ?? "builtin";
+  return (
+    <Tag
+      data-qj-plugin={resolvedPluginId}
+      data-qj-slot={domSlot ?? slotKey}
+      data-qj-legacy-slot={legacySlot}
+      data-qj-entry={entryId}
+      className={className}
+      style={className === undefined ? { display: "contents" } : undefined}
+    >
+      <SlotKernelErrorBoundary
+        pluginId={resolvedPluginId}
+        entryId={boundaryEntryId ?? entryId}
+        slotKey={slotKey}
+        compact={compact}
+      >
+        <LegacyContributionBody renderFn={renderFn} context={context} />
+      </SlotKernelErrorBoundary>
+    </Tag>
+  );
+}

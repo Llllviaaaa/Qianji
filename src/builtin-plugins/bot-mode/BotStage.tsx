@@ -6,7 +6,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactElement,
 } from "react";
-import { useNavigationState } from "@qianji/client";
+import { useFrontendService, useNavigationState } from "@qianji/client";
 import type { SlotComponentProps } from "@qianji/client-slots";
 import { applyStageGazeMove } from "./BotCharacterRig";
 import { BotChatColumn } from "./BotChatView";
@@ -43,6 +43,7 @@ export function BotStage(
   const { ctx, cwd = "", renderFactory } = props;
   const ui = useBotUiState();
   const studioUi = useComputerStudioUi();
+  const navigationService = useFrontendService("navigationService", ctx);
   const navState = useNavigationState(ctx);
   useBotController(ctx);
   useComputerStudioRuntimeSync(ctx);
@@ -51,15 +52,13 @@ export function BotStage(
   const prevHostSettingsOpenRef = useRef(false);
 
   useEffect(() => {
-    if (typeof window === "undefined") return undefined;
-    const onOpenSettings = (event: Event) => {
-      event.preventDefault();
+    if (navigationService === undefined) return undefined;
+    return navigationService.onBotOpenSettings(() => {
       const cur = botUiStore.get();
       openBotModal("settings", cur.settingsTab || "general");
-    };
-    window.addEventListener("qianji:bot-open-settings", onOpenSettings);
-    return () => window.removeEventListener("qianji:bot-open-settings", onOpenSettings);
-  }, []);
+      return true;
+    });
+  }, [navigationService]);
 
   useEffect(() => {
     const isOpen = navState?.settingsOpen === true;

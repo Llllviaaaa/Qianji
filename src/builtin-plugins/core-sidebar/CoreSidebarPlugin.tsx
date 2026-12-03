@@ -8,12 +8,12 @@ import {
   useThemeState,
   useWorkspaceState,
 } from "@qianji/client";
-import type {
-  CoreShellSidebarProps,
-  SidebarFooterSlotProps,
-  SlotComponentProps,
+import {
+  LegacyContributionHost,
+  type CoreShellSidebarProps,
+  type SidebarFooterSlotProps,
+  type SlotComponentProps,
 } from "@qianji/client-slots";
-import { dispatchSidebarClosePopovers, dispatchSidebarClosePreview, LegacySidebarSectionHost } from "./sidebarHelpers";
 
 const NOOP_UNSUB = (): void => undefined;
 
@@ -24,8 +24,8 @@ export function CoreSidebarFooter(props: SlotComponentProps<SidebarFooterSlotPro
   const settingsShortcut = themeSnap?.shortcutSettings || "Ctrl+,";
 
   const handleOpenSettings = () => {
-    dispatchSidebarClosePopovers();
-    dispatchSidebarClosePreview();
+    navigationService?.emitSidebarCommand({ type: "close-popovers" });
+    navigationService?.emitSidebarCommand({ type: "close-preview" });
     if (props.onOpenSettings !== undefined) {
       props.onOpenSettings("general");
     } else {
@@ -109,9 +109,12 @@ export function CoreSidebarRoot(props: SlotComponentProps<CoreShellSidebarProps,
           {renderSlot("sidebar.sections", { cwd, sessionFile })}
           {contributions.leftSidebar.map((section) => (
             <div key={section.id} className="pid-sidebar-plugin-section">
-              <LegacySidebarSectionHost
-                id={section.id}
+              <LegacyContributionHost
+                entryId={section.id}
                 pluginId={section.pluginId}
+                slotKey="leftSidebar"
+                legacySlot="leftSidebar"
+                boundaryEntryId={`legacy:leftSidebar:${section.id}`}
                 renderFn={section.render}
                 context={{ cwd, sessionFile }}
               />

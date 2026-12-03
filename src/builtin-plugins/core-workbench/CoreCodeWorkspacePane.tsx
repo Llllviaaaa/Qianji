@@ -19,13 +19,14 @@ import {
   type OpenWorkbenchFile,
 } from "@qianji/client";
 import { Markdown } from "@qianji/client-primitives";
-import type {
-  SlotComponentProps,
-  WorkbenchFileViewerSlotProps,
-  WorkbenchPaneSlotProps,
+import {
+  LegacyContributionHost,
+  type SlotComponentProps,
+  type WorkbenchFileViewerSlotProps,
+  type WorkbenchPaneSlotProps,
 } from "@qianji/client-slots";
 import { CoreWorkspaceFileTree } from "./CoreWorkspaceFileTree";
-import { LegacyContributionHost, useSlotRegistryVersion } from "./tilingHelpers";
+import { useSlotRegistryVersion } from "./tilingHelpers";
 
 const EMPTY_OPEN_FILES: readonly OpenWorkbenchFile[] = [];
 

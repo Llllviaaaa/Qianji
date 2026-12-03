@@ -161,6 +161,7 @@ export {
 export {
   createBoundRenderers,
   createResourceCell,
+  LegacyContributionHost,
   resolveChainItems,
   SessionArea,
   SessionProvider,
@@ -172,6 +173,7 @@ export {
   useResource,
   useSlotScope,
   WrapperErrorBoundary,
+  type LegacyContributionHostProps,
   type ResourceCell,
   type ResourceServiceLike,
   type SessionAreaProps,

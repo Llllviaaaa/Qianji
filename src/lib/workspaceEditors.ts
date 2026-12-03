@@ -8,8 +8,9 @@
  */
 import type { WorkspaceEditorInfo } from "../types";
 import { normalizeLocalPath } from "./pathIdentity";
+import { STORAGE_KEYS } from "./storageKeys";
 
-const STORAGE_KEY = "qianji:project-editors:v1";
+const STORAGE_KEY = STORAGE_KEYS.projectEditors;
 
 type EditorStorage = Pick<Storage, "getItem" | "setItem">;
 

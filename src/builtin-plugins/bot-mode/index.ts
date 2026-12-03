@@ -3,7 +3,7 @@
  *
  * Registers `bot.rail` and `bot.stage` component factories plus Bot-scoped
  * shortcuts (`Ctrl+K` global search, `Ctrl+J` side-chat drawer toggle, and
- * `qianji:bot-open-settings` interception) while adhering 100% to ADR 0023
+ * `navigationService.onBotOpenSettings` interception) while adhering 100% to ADR 0023
  * external-plugin import parity.
  */
 import type { Context, Plugin } from "@deepseek-ai/cordis";

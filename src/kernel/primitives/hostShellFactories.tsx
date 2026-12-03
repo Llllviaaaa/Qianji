@@ -20,6 +20,7 @@ import { GitActionButton } from "../../components/GitActionButton";
 import { LivePlanBar } from "../../components/LivePlanBar";
 import { SessionChangeCard } from "../../components/SessionChangeCard";
 import { agent } from "../../lib/agent";
+import { buildCodeReviewPrompt } from "../../lib/codeReview";
 import { describeError } from "../../lib/errors";
 import { perFileDiffStats } from "../../lib/gitDiffStats";
 import { changesEditedBy, sessionEditedPaths } from "../../lib/sessionEdits";
@@ -187,12 +188,7 @@ function HostSessionChangeCardFactory({
       current.prepareNewTask();
       if (targetWs !== "") await useAppStore.getState().connect(targetWs);
     }
-    const prompt = [
-      "审查当前未提交的代码更改，包括已暂存、未暂存和未跟踪文件。",
-      "只报告由这些更改引入、作者明确会修复的离散问题，重点检查正确性、回归风险、安全性和缺失测试；按严重程度列出发现。没有可操作问题时请直接说明。",
-      "需要定位到具体改动行的意见，请另起一行输出 ::code-comment{title=\"[P1] 简短标题\" body=\"问题、触发场景和修复方向\" file=\"相对或绝对文件路径\" start=行号 end=行号 priority=1}。正文保持普通 Markdown，不要输出 JSON。",
-    ].join("\n\n");
-    const sent = await useAppStore.getState().sendMessage(prompt);
+    const sent = await useAppStore.getState().sendMessage(buildCodeReviewPrompt());
     if (sent) {
       ctx?.get("navigationService")?.setDraftMode(false);
     }

@@ -9,7 +9,6 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
-  type ReactElement,
   type ReactNode,
 } from "react";
 import type { Context } from "@deepseek-ai/cordis";
@@ -37,7 +36,7 @@ import {
 } from "@qianji/client";
 import {
   ClientSlotsService,
-  SlotKernelErrorBoundary,
+  LegacyContributionHost,
   clientSlotsRegistry,
   type CoreShellModalProps,
   type SettingsShellSlotProps,
@@ -111,46 +110,6 @@ function resolveRegistry(ctx: Context | undefined): SlotRegistry {
     return (svc as { registry: SlotRegistry }).registry;
   }
   return clientSlotsRegistry;
-}
-
-function LegacyRenderBridge({
-  render,
-  context,
-}: {
-  readonly render: (ctx: SettingsSlotContext) => ReactNode;
-  readonly context: SettingsSlotContext;
-}): ReactNode {
-  return render(context);
-}
-
-function LegacyContributionHost({
-  render,
-  context,
-  pluginId,
-  entryId,
-  slotKey,
-  className,
-}: {
-  readonly render: (ctx: SettingsSlotContext) => ReactNode;
-  readonly context: SettingsSlotContext;
-  readonly pluginId: string;
-  readonly entryId: string;
-  readonly slotKey: string;
-  readonly className?: string;
-}): ReactElement {
-  return (
-    <div
-      data-qj-plugin={pluginId}
-      data-qj-slot={slotKey}
-      data-qj-entry={entryId}
-      className={className}
-      style={className === undefined ? { display: "contents" } : undefined}
-    >
-      <SlotKernelErrorBoundary pluginId={pluginId} entryId={entryId} slotKey={slotKey}>
-        <LegacyRenderBridge render={render} context={context} />
-      </SlotKernelErrorBoundary>
-    </div>
-  );
 }
 
 function matchingLegacySections(
@@ -389,7 +348,7 @@ export function CoreSettingsShell({
 
               {activeMeta?.legacyPluginPage !== undefined && !hasNativePageEntry ? (
                 <LegacyContributionHost
-                  render={activeMeta.legacyPluginPage.render}
+                  renderFn={activeMeta.legacyPluginPage.render}
                   context={slotContext}
                   pluginId={activeMeta.legacyPluginPage.pluginId ?? "builtin"}
                   entryId={activeMeta.legacyPluginPage.id}
@@ -405,7 +364,7 @@ export function CoreSettingsShell({
                 <section key={section.id} className="settings-layered-section settings-plugin-section">
                   {section.title !== undefined && section.title !== "" && <h2>{section.title}</h2>}
                   <LegacyContributionHost
-                    render={section.render}
+                    renderFn={section.render}
                     context={slotContext}
                     pluginId={section.pluginId ?? "builtin"}
                     entryId={section.id}

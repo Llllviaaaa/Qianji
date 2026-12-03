@@ -19,6 +19,7 @@ import {
   clampPanelSize,
   resolveActiveSessionTitle,
   SIDEBAR_BOUNDS,
+  WORKSPACE_PANEL_BOUNDS,
 } from "./shellHelpers";
 import { useCorePanelResize } from "./useCorePanelResize";
 
@@ -28,6 +29,7 @@ export function CoreShellRoot(props: SlotComponentProps<CoreRootSlotProps, "root
   const { renderSlot, renderSlotChain, renderFactory, ctx } = props;
 
   const navigationService = useFrontendService("navigationService", ctx);
+  const workbenchService = useFrontendService("workbenchService", ctx);
   const themeService = useFrontendService("themeService", ctx);
 
   const navSnap = useNavigationState(ctx);
@@ -164,52 +166,45 @@ export function CoreShellRoot(props: SlotComponentProps<CoreRootSlotProps, "root
   }, [isNarrowViewport, navigationService]);
 
   useEffect(() => {
-    if (typeof window === "undefined") return undefined;
-    const onPin = () => {
-      setHoverCloseScheduled(false);
-      setSidebarHoverPreview(false);
-      navigationService?.setSidebarVisible(true);
-    };
-    const onClosePreview = () => {
-      setHoverCloseScheduled(false);
-      setSidebarHoverPreview(false);
-    };
-    const onToggleRequest = (event: Event) => {
-      event.preventDefault();
-      handleToggleSidebar();
-    };
-    const onSearchOpen = () => {
-      setHoverCloseScheduled(false);
-      if (!sidebarVisible) {
-        setSidebarHoverPreview(true);
+    if (navigationService === undefined) return undefined;
+    return navigationService.onSidebarCommand((command) => {
+      switch (command.type) {
+        case "pin":
+          setHoverCloseScheduled(false);
+          setSidebarHoverPreview(false);
+          navigationService.setSidebarVisible(true);
+          return true;
+        case "close-preview":
+          setHoverCloseScheduled(false);
+          setSidebarHoverPreview(false);
+          return true;
+        case "toggle-request":
+          handleToggleSidebar();
+          return true;
+        case "open-search": {
+          setHoverCloseScheduled(false);
+          if (!sidebarVisible) {
+            setSidebarHoverPreview(true);
+          }
+          navigationService.markSidebarSearchPending();
+          const dispatchSearch = () => {
+            navigationService.emitSidebarCommand({ type: "focus-search" });
+          };
+          if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
+            window.requestAnimationFrame(() => window.requestAnimationFrame(dispatchSearch));
+          } else {
+            dispatchSearch();
+          }
+          return true;
+        }
+        case "set-search-active":
+          setSidebarSearchActive(command.active);
+          if (command.active) setHoverCloseScheduled(false);
+          return true;
+        default:
+          return false;
       }
-      (window as Window & { __qianjiSidebarSearchPending?: boolean }).__qianjiSidebarSearchPending = true;
-      const dispatchSearch = () => {
-        window.dispatchEvent(new CustomEvent("qianji:sidebar-search-request"));
-      };
-      if (typeof window.requestAnimationFrame === "function") {
-        window.requestAnimationFrame(() => window.requestAnimationFrame(dispatchSearch));
-      } else {
-        dispatchSearch();
-      }
-    };
-    const onSearchActive = (event: Event) => {
-      const active = (event as CustomEvent<boolean>).detail === true;
-      setSidebarSearchActive(active);
-      if (active) setHoverCloseScheduled(false);
-    };
-    window.addEventListener("qianji:sidebar-pin", onPin);
-    window.addEventListener("qianji:sidebar-close-preview", onClosePreview);
-    window.addEventListener("qianji:sidebar-toggle-request", onToggleRequest);
-    window.addEventListener("qianji:sidebar-search-open", onSearchOpen);
-    window.addEventListener("qianji:sidebar-search-active", onSearchActive);
-    return () => {
-      window.removeEventListener("qianji:sidebar-pin", onPin);
-      window.removeEventListener("qianji:sidebar-close-preview", onClosePreview);
-      window.removeEventListener("qianji:sidebar-toggle-request", onToggleRequest);
-      window.removeEventListener("qianji:sidebar-search-open", onSearchOpen);
-      window.removeEventListener("qianji:sidebar-search-active", onSearchActive);
-    };
+    });
   }, [handleToggleSidebar, navigationService, sidebarVisible]);
 
   // Dismiss hover-preview sidebar on outside pointerdown or Escape.
@@ -246,11 +241,26 @@ export function CoreShellRoot(props: SlotComponentProps<CoreRootSlotProps, "root
     [navigationService],
   );
 
+  const [fallbackWorkspaceWidth, setFallbackWorkspaceWidth] = useState(WORKSPACE_PANEL_BOUNDS.fallback);
+  const workspacePanelWidth = workbenchSnap?.workspacePanelWidth ?? fallbackWorkspaceWidth;
+  const handleWorkspacePanelWidthChange = useCallback(
+    (nextWidth: number) => {
+      if (workbenchService !== undefined) {
+        workbenchService.setWorkspacePanelWidth(nextWidth);
+      } else {
+        setFallbackWorkspaceWidth(nextWidth);
+      }
+    },
+    [workbenchService],
+  );
+
   const resize = useCorePanelResize({
     sidebarWidth,
     sidebarVisible,
+    workspacePanelWidth,
     layoutScale,
     onSidebarWidthChange: handleSidebarWidthChange,
+    onWorkspacePanelWidthChange: handleWorkspacePanelWidthChange,
   });
 
   const botAvailable = (slotsRegistry?.getFactoryCandidates("bot.stage").length ?? 0) > 0;

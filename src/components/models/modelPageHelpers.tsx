@@ -1,4 +1,3 @@
-import { describeError } from "../../lib/errors";
 import { harnessProviders, type ProviderSummary } from "../../lib/harnessProviders";
 import {
   formatTokenCount,
@@ -70,10 +69,6 @@ export const CONTEXT_WINDOW_PRESETS: ReadonlyArray<readonly [number, string]> = 
   [1_000_000, "1M"],
   [1_048_576, "1M (1048K)"],
 ];
-
-export function errorText(error: unknown): string {
-  return describeError(error);
-}
 
 export function effectiveModelThinking(reasoning: boolean, level?: ModelThinkingLevel | null): ModelThinkingLevel {
   if (!reasoning) return "off";

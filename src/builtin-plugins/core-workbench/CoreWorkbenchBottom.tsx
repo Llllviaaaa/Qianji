@@ -15,35 +15,22 @@ import {
   useWorkbenchState,
   useWorkspaceState,
 } from "@qianji/client";
-import type {
-  CoreWorkbenchBottomProps,
-  SlotComponentProps,
-} from "@qianji/client-slots";
 import {
   LegacyContributionHost,
+  type CoreWorkbenchBottomProps,
+  type SlotComponentProps,
+} from "@qianji/client-slots";
+import {
   listRegisteredBottomTabIds,
   useSlotRegistryVersion,
 } from "./tilingHelpers";
 
-const BOTTOM_PANEL_HEIGHT_KEY = "qianji:bottom-panel-height";
 const DEFAULT_BOTTOM_HEIGHT = 240;
 const MIN_BOTTOM_HEIGHT = 140;
 const MAX_BOTTOM_HEIGHT = 560;
 
 function clampHeight(height: number): number {
   return Math.min(MAX_BOTTOM_HEIGHT, Math.max(MIN_BOTTOM_HEIGHT, Math.round(height)));
-}
-
-function readPersistedBottomHeight(): number {
-  if (typeof window === "undefined") return DEFAULT_BOTTOM_HEIGHT;
-  try {
-    const raw = window.localStorage.getItem(BOTTOM_PANEL_HEIGHT_KEY);
-    if (raw === null) return DEFAULT_BOTTOM_HEIGHT;
-    const parsed = Number(raw);
-    return Number.isFinite(parsed) && parsed > 0 ? clampHeight(parsed) : DEFAULT_BOTTOM_HEIGHT;
-  } catch {
-    return DEFAULT_BOTTOM_HEIGHT;
-  }
 }
 
 export function CoreWorkbenchBottom({
@@ -73,17 +60,21 @@ export function CoreWorkbenchBottom({
   if (bottomOpen && !everOpened) {
     setEverOpened(true);
   }
-  const [height, setHeight] = useState(readPersistedBottomHeight);
+  const [fallbackHeight, setFallbackHeight] = useState(DEFAULT_BOTTOM_HEIGHT);
+  const height = workbench?.bottomPanelHeight ?? fallbackHeight;
+  const setHeight = useCallback(
+    (next: number | ((prev: number) => number)) => {
+      const current = workbenchService?.getSnapshot().bottomPanelHeight ?? height;
+      const target = typeof next === "function" ? next(current) : next;
+      if (workbenchService !== undefined) {
+        workbenchService.setBottomPanelHeight(target);
+      } else {
+        setFallbackHeight(target);
+      }
+    },
+    [height, workbenchService],
+  );
   const resizeCleanupRef = useRef<(() => void) | null>(null);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    try {
-      window.localStorage.setItem(BOTTOM_PANEL_HEIGHT_KEY, String(height));
-    } catch {
-      // Ignore storage write errors.
-    }
-  }, [height]);
 
   useEffect(
     () => () => {
@@ -125,7 +116,7 @@ export function CoreWorkbenchBottom({
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", cleanup);
     window.addEventListener("pointercancel", cleanup);
-  }, [height, layoutScale]);
+  }, [height, layoutScale, setHeight]);
 
   if (!everOpened) return null;
 

@@ -1,17 +1,16 @@
 /** The task on screen and its runtimes: connecting, model and effort, settings, Git. */
+import { redactSensitiveText } from "@qianji/protocol";
 import { describeError } from "../lib/errors";
 import { agent } from "../lib/agent";
 import { harnessRuntimes } from "../lib/harnessRuntime";
 import { effortForLevel } from "../lib/hostSessions";
-import { redactSensitiveText } from "../lib/redact";
 import { readStoredModelCatalog } from "../lib/modelCatalogCache";
+import { STORAGE_KEYS } from "../lib/storageKeys";
 import { customThinkingLevelsForModel, fallbackThinkingLevel, mergeThinkingLevels, modelThinkingKey } from "../lib/thinkingLevels";
 import { agentBrowserFromMessages, computerFromMessages } from "../lib/toolPanels";
 import type { AppSettings } from "../types";
 import type { GetState, SetState, StoreContext } from "./context";
 import type { RuntimeSlice } from "./types";
-
-const WEB_SETTINGS_KEY = "qianji:settings:v1";
 
 function isTauriRuntime(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -19,7 +18,7 @@ function isTauriRuntime(): boolean {
 
 function readWebSettings(): AppSettings | null {
   try {
-    const parsed = JSON.parse(window.localStorage.getItem(WEB_SETTINGS_KEY) || "null");
+    const parsed = JSON.parse(window.localStorage.getItem(STORAGE_KEYS.webSettings) || "null");
     return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed as AppSettings : null;
   } catch {
     return null;
@@ -614,7 +613,7 @@ export function createRuntimeSlice(set: SetState, get: GetState, ctx: StoreConte
       }
 
       if (!isTauriRuntime()) {
-        window.localStorage.setItem(WEB_SETTINGS_KEY, JSON.stringify(settings));
+        window.localStorage.setItem(STORAGE_KEYS.webSettings, JSON.stringify(settings));
         return;
       }
       await agent.setSettings(settings);
