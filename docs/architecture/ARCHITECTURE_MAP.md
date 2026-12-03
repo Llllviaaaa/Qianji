@@ -108,7 +108,7 @@ Verified cycle-free and boundary-clean by [`tests/test-package-boundaries.test.t
   - `src/lib/intelligentUi.ts` -> `intelligentUiSpec.ts`
   - `src/components/ModelPicker.tsx` -> `src/components/models/{ModelPickerMenu, ThinkingLevelMenu}.tsx`
   - `src/main.tsx` (`458L -> 39L`) -> dynamically imports `src/dev/devFixtures.ts` under `import.meta.env.DEV`
-- **Bundled Plugins (`plugins/` — 9 monoliths split across 7 plugins, all 51 files `<= 475L`)**:
+- **Bundled Plugins (`plugins/` — 9 monoliths split across 6 plugins, all 51 files `<= 475L`)**:
   - `smart-rewind/client.tsx` -> `store.ts`, `styles.ts`, `banner.tsx`, `dialog.tsx`
   - `goal-tracker/{host.ts, client.tsx}` -> `model.ts`, `engine.ts`, `tools.ts`, `styles.ts`
   - `session-usage/{client.tsx, host.ts}` -> `formatters.ts`, `store.ts`, `styles.ts`, `popover.tsx`, `metrics.ts`, `inspector.ts`

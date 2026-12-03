@@ -14,7 +14,7 @@
 | Legacy monolith-coupled test suites | 10 suites | **0 suites** | **-10 suites (-100%)** | Migrated to live microkernel plugins (PR `#210`) |
 | `OVERSIZED_CEILINGS` in `src/` & `packages/*/src/` (>500L) | 13 files (max 1,180L) | **0 files (`{}`)** (max 500L / 491L) | **-13 files (-100%)** | [`tests/test-file-size-ratchet.test.ts`](../../tests/test-file-size-ratchet.test.ts) |
 | Oversized `plugins/` TS/TSX files (>500L) | 9 files (max 1,434L) | **0 files** (51 files, max 475L) | **-9 files (-100%)** | [`tests/test-plugin-file-size.test.ts`](../../tests/test-plugin-file-size.test.ts) |
-| Oversized `src-tauri/src/` Rust files (>600L) | 9 files (max 1,627L) | **0 files** (41 files, max 578L) | **-9 files (-100%)** | [`tests/test-rust-hygiene.test.ts`](../../tests/test-rust-hygiene.test.ts) |
+| Oversized `src-tauri/src/` Rust files (>600L) | 8 files (max 1,627L) | **0 files** (41 files, max 578L) | **-8 files (-100%)** | [`tests/test-rust-hygiene.test.ts`](../../tests/test-rust-hygiene.test.ts) |
 | Rust `use crate::*;` glob-prelude files | 9 / 23 files | **0 / 41 files** | **-9 files (-100%)** | [`tests/test-rust-hygiene.test.ts`](../../tests/test-rust-hygiene.test.ts) |
 | Legacy CSS `src/styles.css` & watermark | 8,433L (watermark 8,451) | **5,649L (watermark 5,649)** | **-2,784L (-33.0%)** | [`tests/test-architecture-guardrails.test.ts`](../../tests/test-architecture-guardrails.test.ts) |
 | Duplicate `isRecord` / `isObjectRecord` / `isObject` (`src/` + `packages/`) | 17 repo-wide | **1 canonical** (`packages/protocol/src/utils.ts`) | **Single source** across `src/` + `packages/*` (3 standalone external-bundle helpers in `plugins/`) | PR `#211` + PR `#216` |
