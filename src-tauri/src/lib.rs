@@ -16,43 +16,21 @@ mod workspace_files;
 
 pub use desktop_log::install_panic_hook;
 
-// The crate root doubles as a prelude: config.rs, platform.rs and every module
-// under commands/ start with `use crate::*;`, so the std, serde and tauri
-// imports below and the glob re-imports of each module are shared by all of
-// them. Removing an import that looks unused here can break a sibling module.
 use std::collections::HashMap;
-use std::fs;
-use std::path::{Component, Path, PathBuf};
-use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use base64::Engine;
-use serde::{Deserialize, Serialize};
 use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    AppHandle, Manager, State,
+    AppHandle, Manager,
 };
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
-use commands::commit::*;
-use commands::desktop::*;
-use commands::git::*;
-use commands::memory::*;
-use commands::packages::*;
-use commands::project::*;
-use commands::pull_request::*;
-use commands::settings::*;
-use commands::workspace::*;
-use config::*;
-use error::AppError;
-use extensions::ensure_personal_instructions;
-use platform::*;
+use crate::config::{load_json_list, load_settings, projects_path, AppSettings, ProjectConfig};
 
 #[cfg(windows)]
-static KEEP_AWAKE: AtomicBool = AtomicBool::new(false);
+pub(crate) static KEEP_AWAKE: AtomicBool = AtomicBool::new(false);
 static STREAMING_GUARD_ACTIVE: AtomicBool = AtomicBool::new(false);
 static QUIT_CONFIRM_OPEN: AtomicBool = AtomicBool::new(false);
 static EXPLICIT_EXIT: AtomicBool = AtomicBool::new(false);
@@ -97,11 +75,11 @@ unsafe extern "system" fn console_ctrl_handler(ctrl_type: u32) -> i32 {
     0
 }
 
-struct AppState {
-    settings: Mutex<AppSettings>,
-    projects: Mutex<Vec<ProjectConfig>>,
-    workspace_searches: Mutex<HashMap<String, Arc<AtomicBool>>>,
-    terminal_sessions: terminal::TerminalSessions,
+pub(crate) struct AppState {
+    pub(crate) settings: Mutex<AppSettings>,
+    pub(crate) projects: Mutex<Vec<ProjectConfig>>,
+    pub(crate) workspace_searches: Mutex<HashMap<String, Arc<AtomicBool>>>,
+    pub(crate) terminal_sessions: terminal::TerminalSessions,
 }
 
 impl Drop for AppState {
@@ -382,51 +360,51 @@ pub fn run() {
             set_streaming_guard,
             is_safe_mode,
             desktop_log::log_frontend_error,
-            quick_chat_dir,
-            list_projects_cmd,
-            register_project_cmd,
-            save_project_cmd,
-            remove_local_project_cmd,
-            get_settings,
-            set_settings,
-            get_local_memory,
-            set_local_memory,
-            export_local_memory,
-            delete_local_memory,
-            read_attachment,
-            git_snapshot,
-            git_repository_root,
-            git_restore_files,
-            git_stage_files,
-            git_unstage_files,
-            git_apply_patch,
-            git_last_turn_snapshot,
-            git_list_branches,
-            git_checkout_branch,
-            git_compare,
-            git_review_snapshot,
-            git_list_commits,
-            git_commit_snapshot,
-            git_default_branch,
-            git_commit,
-            git_push,
-            git_commit_message_prompt,
-            list_resources,
-            open_appearance_directory,
-            install_appearance_extension,
-            list_workspace_dir,
-            search_workspace_files,
-            cancel_workspace_search,
-            read_workspace_file,
-            write_workspace_file,
-            open_workspace_in_file_manager,
-            list_workspace_editors,
-            open_workspace_in_editor,
-            open_file_in_editor,
-            open_file_in_default_app,
-            reveal_path_in_file_manager,
-            list_terminal_apps,
-            open_workspace_in_terminal_app,
+            commands::desktop::quick_chat_dir,
+            commands::project::list_projects_cmd,
+            commands::project::register_project_cmd,
+            commands::project::save_project_cmd,
+            commands::project::remove_local_project_cmd,
+            commands::settings::get_settings,
+            commands::settings::set_settings,
+            commands::memory::get_local_memory,
+            commands::memory::set_local_memory,
+            commands::memory::export_local_memory,
+            commands::memory::delete_local_memory,
+            commands::desktop::read_attachment,
+            commands::git::snapshot::git_snapshot,
+            commands::git::git_repository_root,
+            commands::git::mutations::git_restore_files,
+            commands::git::mutations::git_stage_files,
+            commands::git::mutations::git_unstage_files,
+            commands::git::mutations::git_apply_patch,
+            commands::git::checkpoints::git_last_turn_snapshot,
+            commands::git::snapshot::git_list_branches,
+            commands::git::snapshot::git_checkout_branch,
+            commands::git::snapshot::git_compare,
+            commands::git::snapshot::git_review_snapshot,
+            commands::git::snapshot::git_list_commits,
+            commands::git::snapshot::git_commit_snapshot,
+            commands::commit::git_default_branch,
+            commands::commit::git_commit,
+            commands::commit::git_push,
+            commands::commit::prompt::git_commit_message_prompt,
+            commands::packages::list_resources,
+            commands::packages::open_appearance_directory,
+            commands::packages::install_appearance_extension,
+            commands::workspace::list_workspace_dir,
+            commands::workspace::search_workspace_files,
+            commands::workspace::cancel_workspace_search,
+            commands::workspace::read_workspace_file,
+            commands::workspace::write_workspace_file,
+            commands::desktop::launchers::open_workspace_in_file_manager,
+            commands::desktop::editors::list_workspace_editors,
+            commands::desktop::editors::open_workspace_in_editor,
+            commands::desktop::editors::open_file_in_editor,
+            commands::desktop::launchers::open_file_in_default_app,
+            commands::desktop::launchers::reveal_path_in_file_manager,
+            commands::desktop::launchers::list_terminal_apps,
+            commands::desktop::launchers::open_workspace_in_terminal_app,
             terminal::terminal_shells,
             terminal::terminal_create,
             terminal::terminal_write,
@@ -434,13 +412,13 @@ pub fn run() {
             terminal::terminal_close,
             harness_host::harness_endpoint,
             harness_host::restart_harness_host,
-            list_pull_requests,
-            checkout_pull_request,
-            pull_request_draft_prompt,
-            create_pull_request,
-            get_pull_request_detail,
-            list_worktrees,
-            create_worktree
+            commands::pull_request::list_pull_requests,
+            commands::pull_request::checkout_pull_request,
+            commands::pull_request::pull_request_draft_prompt,
+            commands::pull_request::create_pull_request,
+            commands::pull_request::get_pull_request_detail,
+            commands::pull_request::worktrees::list_worktrees,
+            commands::pull_request::worktrees::create_worktree
         ])
         .build(tauri::generate_context!())
         .expect("error while building Qianji");

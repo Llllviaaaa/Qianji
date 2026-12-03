@@ -2,7 +2,10 @@
 //! launching child processes without flashing a console window, and ending a
 //! child's whole process tree.
 
-use crate::*;
+use std::path::PathBuf;
+use std::process::Command;
+
+use crate::error::AppError;
 
 #[cfg(windows)]
 pub(crate) fn windows_registry_path_entries() -> Vec<PathBuf> {
@@ -136,6 +139,12 @@ pub(crate) fn kill_process_tree(pid: u32) -> Result<(), AppError> {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(windows)]
+    use std::fs;
+    #[cfg(windows)]
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    #[cfg(windows)]
     use super::*;
 
     #[cfg(windows)]

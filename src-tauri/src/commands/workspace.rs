@@ -1,7 +1,18 @@
 //! Reading the workspace tree, searching it, and opening files in it.
 
+use std::fs;
+use std::path::{Component, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+
+use base64::Engine;
+use serde::Serialize;
+use tauri::State;
+
+use crate::error::AppError;
+use crate::platform::strip_windows_prefix;
 use crate::workspace_files::{self, WorkspaceDirEntry};
-use crate::*;
+use crate::AppState;
 
 #[tauri::command(async)]
 pub(crate) fn list_workspace_dir(
@@ -270,6 +281,8 @@ pub(crate) fn validate_workspace_directory(path: &str) -> Result<PathBuf, AppErr
 
 #[cfg(test)]
 mod tests {
+    use std::time::{SystemTime, UNIX_EPOCH};
+
     use super::*;
 
     #[test]

@@ -1,6 +1,17 @@
 //! Reading and writing app settings from the renderer.
 
-use crate::*;
+#[cfg(windows)]
+use std::sync::atomic::Ordering;
+
+use tauri::State;
+
+use crate::config::{
+    redact_mcp_secrets, resolve_mcp_secret_placeholders, save_settings, AppSettings,
+};
+use crate::error::AppError;
+use crate::extensions::ensure_personal_instructions;
+use crate::harness_host::{self, HarnessHost};
+use crate::AppState;
 
 #[tauri::command]
 pub(crate) fn get_settings(state: State<'_, AppState>) -> Result<AppSettings, AppError> {
@@ -14,7 +25,7 @@ pub(crate) fn get_settings(state: State<'_, AppState>) -> Result<AppSettings, Ap
 #[tauri::command(async)]
 pub(crate) fn set_settings(
     state: State<'_, AppState>,
-    host: State<'_, crate::harness_host::HarnessHost>,
+    host: State<'_, HarnessHost>,
     mut settings: AppSettings,
 ) -> Result<(), AppError> {
     let current = state
@@ -183,7 +194,7 @@ pub(crate) fn set_settings(
         .settings
         .lock()
         .map_err(|_| AppError::Locked("state lock poisoned".to_string()))? = settings;
-    crate::harness_host::push_settings(&host, &saved);
+    harness_host::push_settings(&host, &saved);
     Ok(())
 }
 

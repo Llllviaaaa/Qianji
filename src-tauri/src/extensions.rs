@@ -5,7 +5,7 @@ use crate::error::AppError;
 use std::fs;
 use std::path::PathBuf;
 
-use crate::app_config_dir;
+use crate::config::app_config_dir;
 
 pub(crate) fn ensure_personal_instructions(contents: &str) -> Result<PathBuf, AppError> {
     let path = app_config_dir().join("personal-instructions.md");
