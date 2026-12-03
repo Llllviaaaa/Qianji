@@ -23,9 +23,16 @@
 
 ### PD-04: Dual-UI `host.*` Factories vs `src/builtin-plugins/*` Standalone Fallbacks (~4,500 LOC)
 - **Location**: 13 views under `src/builtin-plugins/*` calling `renderFactory("host.*", ..., { fallback: <FullStandaloneReimpl /> })` (e.g., `code-review/ReviewDiffTabFallback` vs `components/workbench/ReviewDiffTab.tsx`; `web-preview/BrowserPreviewTabFallback` vs `BrowserPreviewTab.tsx`; `diagram-viewer/DiagramBlock.tsx` vs `components/DiagramBlock.tsx`; `intelligent-ui/artifactParser.ts` vs `lib/intelligentUi.ts`; `CoreTerminalPane`, `CoreCodeWorkspacePane`, `CoreMessageItem`, `CoreComposerInput`, `SideChatTab`) alongside `src/kernel/primitives/host*Factories.tsx`.
-- **Why Deferred**: Removing either side changes the production UI execution model or test fallback contract.
+- **Wave 4 Concrete Parity Audit (`SideChatPanel` vs `src/builtin-plugins/side-chat/SideChatTab.tsx`)**:
+  - In Wave 4 (PR `#215`), `SideChatPanel.tsx` was decomposed below 500L (`789L -> 215L` + `src/components/side-chat/*`) rather than prematurely retired into `<SessionArea>` because `SideChatPanel` carries production capabilities not yet implemented in `side-chat/SideChatTab.tsx` / `sessionHandle.ts`:
+    1. **`ExtensionDialog` (`ui-request` approvals + `notify` toasts)**: currently dropped by `sessionHandle.ts`.
+    2. **`expired` runtime phase handling**: explicit expired-session recovery state.
+    3. **Automatic parent-turn re-fork & `"主对话已有新进展"` sync banner**: tracks parent session advancement and offers one-click sync.
+    4. **Same-path fork guard + `agent.bindSession` lifecycle** and **`/clear` / `/compact` command handling**.
+    5. **`Composer.tsx` coupling**: `Composer.tsx` is still referenced by [`AGENTS.md`](../../AGENTS.md) §3.3, [`tests/test-architecture-guardrails.test.ts`](../../tests/test-architecture-guardrails.test.ts), [`eslint.config.js`](../../eslint.config.js), and 3 test suites.
+- **Why Deferred**: Removing either side changes the production UI execution model or test fallback contract, and requires closing the concrete feature parity gaps above first.
 - **Options**:
-  - **Option A**: Graduate `src/builtin-plugins/*` standalone UIs to full feature parity and retire `host*Factories` + legacy `src/components/*` views.
+  - **Option A**: Port the 4 missing session/UI features into `sessionHandle.ts` & `src/builtin-plugins/*` standalone UIs to reach 100% parity, then retire `host*Factories`, `SideChatPanel`, `Composer.tsx`, and legacy `src/components/*` views.
   - **Option B**: Strip dormant standalone fallback re-implementations down to minimal lightweight fallbacks until full plugin parity migration is funded.
 
 ### PD-05: 11 Uninvoked Rust `#[tauri::command]` Handlers
@@ -33,18 +40,18 @@
   - `src-tauri/src/commands/pull_request.rs` (5 commands): `list_pull_requests`, `checkout_pull_request`, `pull_request_draft_prompt`, `create_pull_request`, `get_pull_request_detail`
   - `src-tauri/src/commands/memory.rs` (4 commands): `get_local_memory` (stub-only), `set_local_memory`, `export_local_memory`, `delete_local_memory`
   - `src-tauri/src/commands/packages.rs` (2 commands): `open_appearance_directory`, `install_appearance_extension`
-- **Why Deferred**: Unknown whether desktop PR management, local-memory Tauri commands, or appearance extension installation are upcoming roadmap features, external plugin IPC targets, or retired capabilities. Wave 6 preserves all 63 command wire names identically.
+- **Why Deferred**: Unknown whether desktop PR management, local-memory Tauri commands, or appearance extension installation are upcoming roadmap features, external plugin IPC targets, or retired capabilities. Wave 6 (PR `#209`) preserved all 63/63 command wire names and registration order identically.
 - **Decision Needed**: Confirm keep (roadmap/API contract) vs retire for each of the three command groups.
 
-### PD-06: `packages/host/src/bot/` (60 Files, 19.6k LOC) & `BotCompanionHarness` Extraction
-- **Location**: `packages/host/src/bot/` (58% of `packages/host` LOC) and `packages/host/src/bot/harness/bot-harness.ts` (425L).
+### PD-06: `packages/host/src/bot/` (60+ Files, ~19.6k LOC) & `BotCompanionHarness` Extraction
+- **Location**: `packages/host/src/bot/` (~58% of `packages/host` LOC) and `packages/host/src/bot/harness/bot-harness.ts` (425L).
 - **Why Deferred**: Extracting Bot into a dedicated `@qianji/bot` workspace package and unifying turn-execution primitives with `packages/agent-loop` is a significant package-topology change affecting build packaging (`prepare-harness-host.mjs`) and dual-harness isolation tests.
-- **Decision Needed**: Confirm whether Bot remains co-located inside `@qianji/host` or should be extracted into `@qianji/bot` in a post-Wave-7 initiative.
+- **Decision Needed**: Confirm whether Bot remains co-located inside `@qianji/host` or should be extracted into `@qianji/bot` in a follow-up initiative.
 
 ### PD-07: Legacy CSS Retirement & `.pid-*` Class Prefix Compatibility
-- **Location**: `src/styles.css` (8,433L, `@layer legacy`) and `src/styles/skin-*.css` (10,395L, `@layer skin`).
-- **Why Deferred**: Third-party `global-skin` plugins ([ADR 0023](../adr/0023-frontend-microkernel-and-core-pluginization.md)) may target existing `.pid-*` selectors; bulk renaming or removing selectors requires a documented skin migration guide.
-- **Decision Needed**: Define selector stability policy for `global-skin` plugins (CSS custom property tokens `--qj-*` only vs class-name stability guarantees).
+- **Location**: `src/styles.css` (pruned `8,433L -> 5,649L` in Wave 7B-CSS / PR `#214`, `@layer legacy`) and `src/styles/skin-*.css` (10,395L, `@layer skin`).
+- **Why Deferred**: Third-party `global-skin` plugins ([ADR 0023](../adr/0023-frontend-microkernel-and-core-pluginization.md)) may target existing `.pid-*` selectors; Wave 7B-CSS preserved 100% of `.pid-*` rules and all live-subject rules while deleting only provably orphaned pre-ADR-0023 monolith selectors.
+- **Decision Needed**: Define selector stability policy for `global-skin` plugins (CSS custom property tokens `--qj-*` only vs class-name stability guarantees) before retiring `.pid-*` or remaining `@layer legacy` rules.
 
 ### PD-08: `window.__qianjiDiagramComponent` Global Bridge
 - **Location**: `src/lib/clientPluginBootstrap.ts` -> `plugins/diagram-viewer/client.tsx`.
@@ -52,7 +59,7 @@
 - **Decision Needed**: Confirm migrating `plugins/diagram-viewer` to a typed `@qianji/client-slots` factory/component export and whether `window.__qianjiDiagramComponent` can be deprecated afterward.
 
 ### PD-09: Heavy Built-in Feature Plugins Bundle Splitting (`bot-mode` & `swarm`)
-- **Location**: `src/builtin-plugins/bot-mode/` (91 files / 26,746 LOC, bundling PixiJS, Live2D, noVNC) and `src/builtin-plugins/swarm/` (17 files / 5,328 LOC).
+- **Location**: `src/builtin-plugins/bot-mode/` (bundling PixiJS, Live2D, noVNC) and `src/builtin-plugins/swarm/`.
 - **Why Deferred**: Converting built-in feature plugins to `React.lazy` async chunks changes startup/chunk loading semantics and test mocking behavior, though it could significantly shrink initial renderer bundle parse time.
 - **Decision Needed**: Confirm whether to lazy-load heavy disableable built-in plugins (`bot-mode`, `swarm`) via dynamic `import()` chunks in Vite.
 
@@ -62,4 +69,4 @@
 
 | ID | Topic | Resolution | Wave / Reference |
 |---|---|---|---|
-| **PD-10** | CI Workflow Branch Triggers (`.github/workflows/ci.yml`, `secret-scan.yml`) | Added `master` alongside `main` in `on.push.branches: [main, master]` while preserving all 40-char SHA action pins. | Wave 1 (`refactor/wave-1-architecture-governance`) |
+| **PD-10** | CI Workflow Branch Triggers (`.github/workflows/ci.yml`, `secret-scan.yml`) | Added `master` alongside `main` in `on.push.branches: [main, master]` while preserving all 40-char SHA action pins. | Wave 1 (PR `#208`, `b63b8fb`) |
