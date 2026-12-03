@@ -4,6 +4,7 @@
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { Context } from "@deepseek-ai/cordis";
+import { writeFileAtomic, writeJsonAtomic } from "@qianji/kernel";
 import type { Credentials } from "@qianji/llm";
 import type {
   BotActivityEntry, BotActivityGetTraceParams, BotActivityGetTraceResult, BotConnectorTestKind,
@@ -48,7 +49,7 @@ import {
   recordSettledBotTurn, recordTurnProgressInState, updateSideChatRecord, type TurnRecordOptions,
 } from "./store-threads.ts";
 import { applyVirtualServerPatch, refreshLiveLocalMetrics, runVirtualServerAction, type ServerRuntimeDeps, type VirtualServerPatch } from "./virtual-server.ts";
-import { applyBotConfigOverlay, readBotMemoryFile, readBotSoulFile, readFileMtimeShortDate, writeBotSoulFile, writeFileAtomic, type BotStoreConfig } from "./workspace-scanner.ts";
+import { applyBotConfigOverlay, readBotMemoryFile, readBotSoulFile, readFileMtimeShortDate, writeBotSoulFile, type BotStoreConfig } from "./workspace-scanner.ts";
 
 export type { BotStoreConfig };
 
@@ -143,7 +144,7 @@ export class BotStateStore {
   readMemory(): string { return readBotMemoryFile(this.memoryFile); }
   saveMemory(content: string): { content: string; updatedAt: string } {
     if (Buffer.byteLength(content, "utf8") > 256 * 1024) throw new Error("MEMORY.md cannot exceed 256 KB");
-    writeFileAtomic(this.memoryFile, content, 0o600);
+    writeFileAtomic(this.memoryFile, content, { mode: 0o600 });
     return { content, updatedAt: readFileMtimeShortDate(this.memoryFile) };
   }
   resolvePrimaryModel(st: PersistedBotState): ModelRef | undefined {
@@ -200,7 +201,7 @@ export class BotStateStore {
   }
 
   private persistState(): void {
-    if (this.state !== undefined) writeFileAtomic(this.stateFile, `${JSON.stringify(this.state, null, 2)}\n`);
+    if (this.state !== undefined) writeJsonAtomic(this.stateFile, this.state);
   }
 
   async ensureLoaded(): Promise<PersistedBotState> {

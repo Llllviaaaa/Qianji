@@ -16,6 +16,7 @@ import {
   type BotFileStageUploadResult,
 } from "@qianji/protocol";
 import { RpcError } from "@qianji/rpc";
+import { asObject, optString, reqString, rethrowRpcError } from "../rpc-params.ts";
 import {
   boundWebServerPort,
   classifyBotFile,
@@ -54,13 +55,8 @@ interface PreviewTicketEntry {
   readonly expiresAt: number;
 }
 
-function rethrowBotFileError(err: unknown): never {
-  if (err instanceof RpcError) throw err;
-  if (err instanceof LocalPathGuardError) {
-    throw new RpcError(ErrorCode.InvalidParams, err.message);
-  }
-  throw new RpcError(ErrorCode.InternalError, err instanceof Error ? err.message : String(err));
-}
+const classifyBotFileError = (err: unknown): number | undefined =>
+  err instanceof LocalPathGuardError ? ErrorCode.InvalidParams : undefined;
 
 async function resolveActiveBox(store: BotStateStore, rawPath: string): Promise<RemoteBox | null> {
   const current = store.computer.getActiveBox();
@@ -293,9 +289,8 @@ export function registerBotFilesRpc(rpcCtx: Context, store: BotStateStore): void
 
   rpcCtx.rpc.method("bot.files.read", async (raw): Promise<BotFileReadResult> => {
     try {
-      const p = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
-      const rawPath = typeof p.path === "string" ? p.path.trim() : "";
-      if (rawPath === "") throw new RpcError(ErrorCode.InvalidParams, "path must be a non-empty string");
+      const p = asObject(raw);
+      const rawPath = reqString(p, "path");
       const maxBytes =
         typeof p.maxBytes === "number" && Number.isFinite(p.maxBytes)
           ? Math.max(1024, Math.min(2 * 1024 * 1024, Math.round(p.maxBytes)))
@@ -322,18 +317,16 @@ export function registerBotFilesRpc(rpcCtx: Context, store: BotStateStore): void
       }
       return await readFromLocal(rawPath, meta, maxBytes);
     } catch (err) {
-      rethrowBotFileError(err);
+      rethrowRpcError(err, classifyBotFileError);
     }
   });
 
   rpcCtx.rpc.method("bot.files.stageUpload", async (raw): Promise<BotFileStageUploadResult> => {
     try {
-      const p = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
-      const rawName = typeof p.fileName === "string" ? p.fileName.trim() : "";
-      const rawMime = typeof p.mimeType === "string" && p.mimeType.trim() !== "" ? p.mimeType.trim() : "application/octet-stream";
-      const dataBase64 = typeof p.dataBase64 === "string" ? p.dataBase64.trim() : "";
-      if (rawName === "") throw new RpcError(ErrorCode.InvalidParams, "fileName must be a non-empty string");
-      if (dataBase64 === "") throw new RpcError(ErrorCode.InvalidParams, "dataBase64 must be a non-empty string");
+      const p = asObject(raw);
+      const rawName = reqString(p, "fileName");
+      const rawMime = optString(p, "mimeType", { strict: false }) ?? "application/octet-stream";
+      const dataBase64 = reqString(p, "dataBase64");
 
       const bytes = Buffer.from(dataBase64, "base64");
       if (bytes.length > MAX_STAGE_UPLOAD_BYTES) {
@@ -372,16 +365,15 @@ export function registerBotFilesRpc(rpcCtx: Context, store: BotStateStore): void
       }
       return { path: primaryPath, localPath, fileName: safeName, mimeType: rawMime, size: bytes.length };
     } catch (err) {
-      rethrowBotFileError(err);
+      rethrowRpcError(err, classifyBotFileError);
     }
   });
 
   rpcCtx.rpc.method("bot.files.exportLocal", async (raw): Promise<BotFileExportLocalResult> => {
     try {
-      const p = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
-      const rawPath = typeof p.path === "string" ? p.path.trim() : "";
-      const rawDest = typeof p.destPath === "string" && p.destPath.trim() !== "" ? p.destPath.trim() : undefined;
-      if (rawPath === "") throw new RpcError(ErrorCode.InvalidParams, "path must be a non-empty string");
+      const p = asObject(raw);
+      const rawPath = reqString(p, "path");
+      const rawDest = optString(p, "destPath", { strict: false });
 
       const meta = classifyBotFile(rawPath);
       const safeFileName = sanitizeUploadFileName(meta.fileName);
@@ -420,7 +412,7 @@ export function registerBotFilesRpc(rpcCtx: Context, store: BotStateStore): void
       );
       return { localPath: destPath, fileName: basename(destPath), bytes: written.bytes };
     } catch (err) {
-      rethrowBotFileError(err);
+      rethrowRpcError(err, classifyBotFileError);
     }
   });
 }

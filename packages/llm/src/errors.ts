@@ -1,3 +1,4 @@
+import { isRecord } from "@qianji/protocol";
 import type { LlmErrorInfo, LlmErrorKind } from "./types.ts";
 
 const MAX_RAW_JSON_CHARS = 4_000;
@@ -108,10 +109,6 @@ function decodeHtmlEntities(text: string): string {
     .replace(/&#39;|&apos;/gi, "'")
     .replace(/\s+/g, " ")
     .trim();
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function nonEmptyString(value: unknown): string | undefined {

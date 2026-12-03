@@ -9,7 +9,6 @@ import "@qianji/commands";
 import "@qianji/llm";
 import "@qianji/mcp";
 import {
-  ErrorCode,
   PROTOCOL_VERSION,
   type CommandListResult,
   type CommandRunResult,
@@ -18,22 +17,14 @@ import "@qianji/session";
 import "@qianji/tools";
 import "./host-info.ts";
 import type { PluginManager } from "./plugin-manager.ts";
-import { RpcError, type RpcCall } from "./rpc.ts";
+import { asObject, optString, reqString } from "./rpc-params.ts";
+import type { RpcCall } from "./rpc.ts";
 
 export const name = "qianji-commands-rpc";
 export const inject = ["rpc", "commands", "sessions", "agents", "llm", "tools", "hostInfo"];
 
 export interface Config {
   manager?: PluginManager | (() => PluginManager | undefined);
-}
-
-type Params = Record<string, unknown>;
-
-function params(value: unknown): Params {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    throw new RpcError(ErrorCode.InvalidParams, "params must be an object");
-  }
-  return value as Params;
 }
 
 function resolveManager(config: Config): PluginManager | undefined {
@@ -198,8 +189,8 @@ export function apply(ctx: Context, config: Config = {}): void {
   ctx.effect(
     () =>
       ctx.rpc.method("command.list", async (raw): Promise<CommandListResult> => {
-        const p = params(raw ?? {});
-        const cwd = typeof p.cwd === "string" && p.cwd.trim() !== "" ? p.cwd.trim() : undefined;
+        const p = asObject(raw);
+        const cwd = optString(p, "cwd", { strict: false });
         return { commands: await ctx.commands.list(cwd) };
       }),
     `${name}: command.list`,
@@ -208,18 +199,16 @@ export function apply(ctx: Context, config: Config = {}): void {
   ctx.effect(
     () =>
       ctx.rpc.method("command.run", async (raw, call: RpcCall): Promise<CommandRunResult> => {
-        const p = params(raw ?? {});
-        if (typeof p.name !== "string" || p.name.trim() === "") {
-          throw new RpcError(ErrorCode.InvalidParams, "name must be a non-empty string");
-        }
-        const sessionId = typeof p.sessionId === "string" && p.sessionId.trim() !== "" ? p.sessionId.trim() : undefined;
-        let cwd = typeof p.cwd === "string" && p.cwd.trim() !== "" ? p.cwd.trim() : undefined;
+        const p = asObject(raw);
+        const cmdName = reqString(p, "name", { trim: false });
+        const sessionId = optString(p, "sessionId", { strict: false });
+        let cwd = optString(p, "cwd", { strict: false });
         if (cwd === undefined && sessionId !== undefined) {
           const found = await ctx.sessions.get(sessionId);
           cwd = found?.header.cwd;
         }
         const args = typeof p.args === "string" ? p.args : "";
-        return ctx.commands.run(p.name, args, {
+        return ctx.commands.run(cmdName, args, {
           ...(sessionId === undefined ? {} : { sessionId }),
           cwd: cwd ?? process.cwd(),
           signal: call.signal,

@@ -2,8 +2,9 @@
  * Crash-resilient disk state persistence (`<dataDir>/swarms/<swarmId>/state.json`)
  * and `working -> stopped -> revive` restart hydration (`@qianji/swarm`).
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { writeJsonAtomic } from "@qianji/kernel";
 import type {
   SwarmAlertInfo,
   SwarmBoardMessage,
@@ -45,22 +46,12 @@ export interface PersistedSwarmState {
   alerts: SwarmAlertInfo[];
 }
 
-let stateTmpSeq = 0;
-
 export function swarmStatePath(dataDir: string, swarmId: string): string {
   return join(dataDir, "swarms", swarmId, "state.json");
 }
 
 export function swarmManifestPath(dataDir: string, swarmId: string): string {
   return join(dataDir, "swarms", swarmId, "manifest.json");
-}
-
-function writeJsonAtomic(filePath: string, payload: unknown): void {
-  mkdirSync(dirname(filePath), { recursive: true });
-  stateTmpSeq += 1;
-  const tmpPath = `${filePath}.tmp-${process.pid}-${stateTmpSeq}`;
-  writeFileSync(tmpPath, JSON.stringify(payload, null, 2), "utf8");
-  renameSync(tmpPath, filePath);
 }
 
 export function savePersistedSwarm(dataDir: string | undefined, state: PersistedSwarmState): void {

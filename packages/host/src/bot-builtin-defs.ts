@@ -2,19 +2,17 @@
  * Built-in Cordis plugin definitions for the isolated Bot Companion Host
  * (`packages/host/src/bot-builtin-defs.ts`).
  */
-import { readFileSync } from "node:fs";
 import type { IncomingMessage } from "node:http";
 import { join } from "node:path";
 import type { Context, Plugin } from "@deepseek-ai/cordis";
 import * as browser from "@qianji/browser";
 import * as computer from "@qianji/computer";
 import * as intelligentUi from "@qianji/intelligent-ui";
-import type { Credentials, SecretStore } from "@qianji/llm";
+import type { SecretStore } from "@qianji/llm";
 import * as llmAnthropic from "@qianji/llm-anthropic";
 import * as llmGemini from "@qianji/llm-gemini";
 import * as llmOpenaiCompat from "@qianji/llm-openai-compat";
 import * as llmOpenaiResponses from "@qianji/llm-openai-responses";
-import { Mcp, type Config as McpPluginConfig } from "@qianji/mcp";
 import * as memory from "@qianji/memory";
 import { Pricing } from "@qianji/pricing";
 import * as promptContext from "@qianji/prompt-context";
@@ -28,13 +26,13 @@ import * as toolGuards from "@qianji/tool-guards";
 import * as toolOutput from "@qianji/tool-output";
 import type { BuiltinPluginDefinition } from "./agent-plugins.ts";
 import * as botPlugin from "./bot/index.ts";
+import { createMcpHostPlugin, createPluginSkillsResolver, fileRevision } from "./builtin-feature-defs.ts";
 import * as commandsRpc from "./commands-rpc.ts";
 import { resolveDesktopBundledSkillRoots } from "./control.ts";
 import * as diagnostics from "./diagnostics.ts";
 import type { HarnessConfig } from "./harness-config.ts";
 import { bashSandboxPlugin, configRpcPlugin, secretStore } from "./host-plugins.ts";
 import * as llmRpc from "./llm-rpc.ts";
-import { McpOAuthTokenStore } from "./mcp-oauth-store.ts";
 import type { PluginManager } from "./plugin-manager.ts";
 import * as providerAdmin from "./provider-admin.ts";
 import * as providers from "./providers.ts";
@@ -44,22 +42,7 @@ import * as sessionsRpc from "./sessions-rpc.ts";
 import * as uiRpc from "./ui-rpc.ts";
 import type { WebRoute, WebServer, WebUpgradeRoute } from "./web-server.ts";
 
-const botMcpHostPlugin = {
-  name: "qianji-bot-mcp-host",
-  inject: ["sessions", "tools", "ui"],
-  apply(ctx: Context, cfg: McpPluginConfig) {
-    const authProvider = new McpOAuthTokenStore(() => ctx.get("credentials") as Credentials | undefined);
-    ctx.plugin(Mcp, { ...cfg, authProvider });
-  },
-};
-
-function fileRevision(file: string): string {
-  try {
-    return readFileSync(file, "utf8");
-  } catch {
-    return "";
-  }
-}
+const botMcpHostPlugin = createMcpHostPlugin("qianji-bot-mcp-host");
 
 /**
  * Cordis plugin exposing a scoped `webServer` adapter into `botHost` that
@@ -242,15 +225,7 @@ export function botBuiltinPluginDefinitions(params: BotBuiltinDefsParams): Built
         contextFiles: false,
         instructions: "",
         bundledSkillsDirs: params.bundledSkillsDirs ?? (() => resolveDesktopBundledSkillRoots()),
-        pluginSkills: (cwd?: string) => {
-          const manager = params.manager();
-          if (!manager) return [];
-          return manager.activeSkillRoots(cwd, "bot").map((root) => ({
-            pluginId: root.pluginId,
-            dir: root.dir,
-            scope: root.tier === "workspace" ? "project" : root.tier === "builtin" ? "builtin" : "user",
-          }));
-        },
+        pluginSkills: createPluginSkillsResolver(params.manager, "bot"),
       },
     }),
     botDef("intelligent-ui", "Intelligent UI 交互式界面 (intelligent-ui)", "支持在 Bot 对话流内渲染交互界面", intelligentUi, {

@@ -7,11 +7,11 @@
  * `{ env }`. Nothing here writes a key into providers.json. After a change
  * the host reloads, so the adapters pick it up at once.
  */
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
 import type { Context } from "@deepseek-ai/cordis";
+import { writeJsonAtomic } from "@qianji/kernel";
 import { LlmError, type ModelInfo, type SecretRef } from "@qianji/llm";
-import { ErrorCode } from "@qianji/protocol";
+import { ErrorCode, isRecord } from "@qianji/protocol";
 import { entryProblem, resolveActiveProtocolMap, type Api, type ProviderEntry } from "./providers.ts";
 import { RpcError } from "./rpc.ts";
 import { readSecretFile, writeSecretFile, type SecretCodec } from "./secrets.ts";
@@ -51,15 +51,8 @@ const secretId = (provider: string) => `provider/${provider}`;
 function readFile(file: string): { providers: unknown[]; [key: string]: unknown } {
   if (!existsSync(file)) return { providers: [] };
   const parsed: unknown = JSON.parse(readFileSync(file, "utf8"));
-  const value = typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};
+  const value = isRecord(parsed) ? parsed : {};
   return { ...value, providers: Array.isArray(value.providers) ? value.providers : [] };
-}
-
-function writeFile(file: string, value: unknown): void {
-  mkdirSync(dirname(file), { recursive: true });
-  const temp = `${file}.${process.pid}.tmp`;
-  writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`);
-  renameSync(temp, file);
 }
 
 function keySource(ref: SecretRef | undefined): ProviderConfigInfo["keySource"] {
@@ -150,7 +143,7 @@ export function apply(ctx: Context, config: Config): void {
       const index = entries.findIndex((item) => item?.id === originalId);
       const providers = index < 0 ? [...entries, entry] : entries.map((item, at) => (at === index ? entry : item));
       const defaultModel = file.defaultModel as { provider?: string } | undefined;
-      writeFile(config.file, {
+      writeJsonAtomic(config.file, {
         ...file,
         providers,
         ...(defaultModel?.provider === originalId && originalId !== entry.id ? { defaultModel: { ...defaultModel, provider: entry.id } } : {}),
@@ -165,7 +158,7 @@ export function apply(ctx: Context, config: Config): void {
       const file = readFile(config.file);
       const providers = (file.providers as ProviderEntry[]).filter((entry) => entry?.id !== id);
       if (providers.length === file.providers.length) invalid(`No provider named ${id}`);
-      writeFile(config.file, { ...file, providers });
+      writeJsonAtomic(config.file, { ...file, providers });
       const stored = secrets();
       if (stored[secretId(id)] !== undefined) {
         const next = { ...stored };

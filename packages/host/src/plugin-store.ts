@@ -5,13 +5,15 @@
  * Kept separate from `<dataDir>/harness.json`, which `desktop-settings.ts`
  * rewrites whenever desktop settings change.
  */
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import type {
-  PluginInstallOrigin,
-  PluginModeScopes,
-  WorkspaceTrustEntry,
-  WorkspaceTrustListResult,
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { writeJsonAtomic } from "@qianji/kernel";
+import {
+  isRecord,
+  type PluginInstallOrigin,
+  type PluginModeScopes,
+  type WorkspaceTrustEntry,
+  type WorkspaceTrustListResult,
 } from "@qianji/protocol";
 import { canonicalPath, pathComparisonKey, scanPluginsDirectory } from "./plugin-manifest.ts";
 import { sanitizeStoredScopes } from "./plugin-scopes.ts";
@@ -42,17 +44,6 @@ export interface PluginsStoreData {
 interface TrustedWorkspacesFile {
   version: 1;
   trusted: WorkspaceTrustEntry[];
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function writeJsonAtomically(file: string, data: unknown): void {
-  mkdirSync(dirname(file), { recursive: true });
-  const temp = `${file}.${process.pid}.${Date.now()}.tmp`;
-  writeFileSync(temp, `${JSON.stringify(data, null, 2)}\n`, "utf8");
-  renameSync(temp, file);
 }
 
 export function pluginsStorePath(dataDir: string): string {
@@ -127,7 +118,7 @@ export function readPluginsStore(dataDir: string): PluginsStoreData {
 }
 
 export function writePluginsStore(dataDir: string, store: PluginsStoreData): void {
-  writeJsonAtomically(pluginsStorePath(dataDir), store);
+  writeJsonAtomic(pluginsStorePath(dataDir), store);
 }
 
 export function updatePluginsStore(dataDir: string, mutator: (draft: PluginsStoreData) => void): PluginsStoreData {
@@ -173,7 +164,7 @@ export function setWorkspaceTrust(dataDir: string, workspacePath: string, truste
     existing.push({ path: normalized, trustedAt: new Date().toISOString() });
   }
   const payload: TrustedWorkspacesFile = { version: 1, trusted: existing };
-  writeJsonAtomically(trustedWorkspacesPath(dataDir), payload);
+  writeJsonAtomic(trustedWorkspacesPath(dataDir), payload);
   return existing;
 }
 

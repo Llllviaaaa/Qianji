@@ -17,23 +17,14 @@ import {
   type LocalToolPermission,
 } from "@qianji/protocol";
 import { RpcError } from "@qianji/rpc";
+import { asObject, rethrowRpcError, type RpcParams } from "../../rpc-params.ts";
 import type { BotStateStore } from "../store.ts";
 import { LocalPathGuardError } from "./local-path-guard.ts";
-
-type Params = Record<string, unknown>;
 
 const VALID_BOX_ACTIONS = new Set<BotBoxActionKind>(["start", "stop", "restart", "recreate"]);
 const VALID_PERMISSIONS = new Set<LocalToolPermission>(["ask", "always", "never"]);
 
-function asObject(raw: unknown): Params {
-  if (raw === undefined || raw === null) return {};
-  if (typeof raw !== "object" || Array.isArray(raw)) {
-    throw new RpcError(ErrorCode.InvalidParams, "params must be an object");
-  }
-  return raw as Params;
-}
-
-function parseExecutionNodeInput(p: Params): BotExecutionNodeConfigInput {
+function parseExecutionNodeInput(p: RpcParams): BotExecutionNodeConfigInput {
   return {
     ...(typeof p.enabled === "boolean" ? { enabled: p.enabled } : {}),
     ...(typeof p.name === "string" ? { name: p.name } : {}),
@@ -44,17 +35,15 @@ function parseExecutionNodeInput(p: Params): BotExecutionNodeConfigInput {
   };
 }
 
-function rethrowComputerError(err: unknown): never {
-  if (err instanceof RpcError) throw err;
-  if (err instanceof LocalPathGuardError) {
-    throw new RpcError(ErrorCode.InvalidParams, err.message);
-  }
-  const message = err instanceof Error ? err.message : String(err);
+const classifyComputerError = (err: unknown, message: string): number | undefined => {
+  if (err instanceof LocalPathGuardError) return ErrorCode.InvalidParams;
   if (/Invalid execution node|Execution node .* required|Use HTTPS/i.test(message)) {
-    throw new RpcError(ErrorCode.InvalidParams, message);
+    return ErrorCode.InvalidParams;
   }
-  throw new RpcError(ErrorCode.InternalError, message);
-}
+  return undefined;
+};
+
+const handleComputerError = (err: unknown): never => rethrowRpcError(err, classifyComputerError);
 
 export function registerBotComputerRpc(
   rpcCtx: Context,
@@ -69,7 +58,7 @@ export function registerBotComputerRpc(
   });
 
   rpcCtx.rpc.method("bot.computer.getSnapshot", async () => {
-    return store.computer.getSnapshot().catch(rethrowComputerError);
+    return store.computer.getSnapshot().catch(handleComputerError);
   });
 
   rpcCtx.rpc.method("bot.computer.boxAction", async (raw) => {
@@ -78,13 +67,13 @@ export function registerBotComputerRpc(
     if (typeof action !== "string" || !VALID_BOX_ACTIONS.has(action)) {
       throw new RpcError(ErrorCode.InvalidParams, `Invalid box action: ${String(p.action)}`);
     }
-    const res = await store.computer.performBoxAction(action).catch(rethrowComputerError);
+    const res = await store.computer.performBoxAction(action).catch(handleComputerError);
     notifyUpdated("computer-box-action");
     return res;
   });
 
   rpcCtx.rpc.method("bot.computer.setupLocal", async () => {
-    const res = await store.computer.setupLocalBox().catch(rethrowComputerError);
+    const res = await store.computer.setupLocalBox().catch(handleComputerError);
     notifyUpdated("computer-setup-local");
     return res;
   });
@@ -93,7 +82,7 @@ export function registerBotComputerRpc(
     const p = asObject(raw);
     const res = await store.computer
       .saveExecutionNode(parseExecutionNodeInput(p))
-      .catch(rethrowComputerError);
+      .catch(handleComputerError);
     notifyUpdated("computer-execution-node-saved");
     return res;
   });
@@ -102,7 +91,7 @@ export function registerBotComputerRpc(
     const p = asObject(raw);
     return store.computer
       .testExecutionNode(parseExecutionNodeInput(p))
-      .catch(rethrowComputerError);
+      .catch(handleComputerError);
   });
 
   rpcCtx.rpc.method("bot.computer.localPermission.set", async (raw) => {
@@ -111,7 +100,7 @@ export function registerBotComputerRpc(
     if (typeof permission !== "string" || !VALID_PERMISSIONS.has(permission)) {
       throw new RpcError(ErrorCode.InvalidParams, `Invalid local permission: ${String(p.permission)}`);
     }
-    const res = await store.computer.setLocalPermission(permission).catch(rethrowComputerError);
+    const res = await store.computer.setLocalPermission(permission).catch(handleComputerError);
     notifyUpdated("computer-local-permission");
     return res;
   });
@@ -130,7 +119,7 @@ export function registerBotComputerRpc(
         ...(typeof p.targetUrlOrApp === "string" ? { targetUrlOrApp: p.targetUrlOrApp } : {}),
         ...(typeof p.sessionId === "string" ? { sessionId: p.sessionId } : {}),
       })
-      .catch(rethrowComputerError);
+      .catch(handleComputerError);
     notifyUpdated("computer-handoff");
     return res;
   });

@@ -5,6 +5,14 @@
  * 3. Isolated child context scopes for active workspace plugins (`.pid/plugins`).
  */
 import type { Context, Fiber } from "@deepseek-ai/cordis";
+import { isRecord } from "@qianji/protocol";
+
+export {
+  writeFileAtomic,
+  writeJsonAtomic,
+  type WriteFileAtomicOptions,
+  type WriteJsonAtomicOptions,
+} from "./atomic-fs.ts";
 
 /** Cordis `FiberState` numeric constants (`@deepseek-ai/cordis` enum values). */
 export const CordisFiberState = {
@@ -37,8 +45,25 @@ export interface FiberReadinessReport {
   missingInject: string[];
 }
 
-function isObjectRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+/**
+ * Bind an idempotent disposer to the caller's active Cordis fiber when available
+ * (and not currently unloading), falling back to a standalone idempotent disposer.
+ */
+export function bindCallerEffect(ctx: Context | undefined, dispose: () => void, label: string): () => void {
+  let disposed = false;
+  const once = (): void => {
+    if (disposed) return;
+    disposed = true;
+    dispose();
+  };
+  if (ctx?.fiber?.uid != null && ctx.fiber.state !== CordisFiberState.UNLOADING) {
+    try {
+      return ctx.effect(() => once, label) as unknown as () => void;
+    } catch {
+      return once;
+    }
+  }
+  return once;
 }
 
 function normalizeStringList(raw: unknown): string[] {
@@ -64,7 +89,7 @@ export function parseInjectDeclaration(raw: unknown): string[] {
   if (Array.isArray(raw)) {
     return normalizeStringList(raw);
   }
-  if (isObjectRecord(raw)) {
+  if (isRecord(raw)) {
     const keys = Object.keys(raw);
     if (
       keys.length > 0
@@ -102,7 +127,7 @@ export function extractPluginDependencyMeta(
   };
 
   inspectTarget(plugin);
-  if (isObjectRecord(plugin) && "default" in plugin) {
+  if (isRecord(plugin) && "default" in plugin) {
     inspectTarget(plugin.default);
   }
 
@@ -215,7 +240,7 @@ export function inspectCordisFiber(
   fiber: unknown,
   declaredInject: readonly string[] = [],
 ): FiberReadinessReport {
-  if (!isObjectRecord(fiber)) {
+  if (!isRecord(fiber)) {
     return { status: "disposed", missingInject: [...declaredInject] };
   }
 
@@ -223,7 +248,7 @@ export function inspectCordisFiber(
   const state = typeof fiber.state === "number" ? fiber.state : CordisFiberState.ACTIVE;
   const fiberInject = parseInjectDeclaration(fiber.inject);
   const allRequired = [...new Set([...fiberInject, ...declaredInject])];
-  const store = isObjectRecord(fiber.store) ? fiber.store : undefined;
+  const store = isRecord(fiber.store) ? fiber.store : undefined;
 
   const missingInject = allRequired.filter((serviceName) => {
     if (store !== undefined && serviceName in store && store[serviceName] !== undefined) {

@@ -6,8 +6,9 @@
  * startup failures are guaranteed to reach disk even if buffered streams have
  * not flushed or the process is about to terminate.
  */
-import { appendFileSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { writeFileAtomic } from "@qianji/kernel";
 import { redactSensitiveText } from "@qianji/protocol";
 
 export type CrashKind = "uncaughtException" | "unhandledRejection" | "startupFailure";
@@ -112,17 +113,10 @@ function appendHostCrashRecordSync(
         .filter((item) => item !== "");
       const kept = lines.slice(-Math.max(0, KEEP_CRASH_LINES - 1));
       const payload = `${[...kept, JSON.stringify(record)].join("\n")}\n`;
-      const tmpPath = join(logsDir, `${HOST_CRASHES_FILE}.tmp`);
       try {
-        writeFileSync(tmpPath, payload, "utf8");
-        renameSync(tmpPath, crashesPath);
+        writeFileAtomic(crashesPath, payload);
         return;
       } catch {
-        try {
-          rmSync(tmpPath, { force: true });
-        } catch {
-          // Ignore cleanup errors.
-        }
         writeFileSync(crashesPath, payload, "utf8");
         return;
       }

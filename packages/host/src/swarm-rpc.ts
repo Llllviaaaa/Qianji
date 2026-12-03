@@ -29,13 +29,12 @@ import {
   type SwarmWorktreeDiffResult,
 } from "@qianji/protocol";
 import "@qianji/swarm";
+import { asObject, optBool, optNumber, optString, reqString, type RpcParams } from "./rpc-params.ts";
 import { RpcError } from "./rpc.ts";
 
 export const name = "qianji-swarm-rpc";
 export const inject = ["rpc", "swarm"];
 export const MEMBER_DELTA_THROTTLE_MS = 150;
-
-type Params = Record<string, unknown>;
 
 const VALID_TASK_ACTIONS = new Set<SwarmTaskMutateAction>(["create", "claim", "start", "verify", "complete", "block", "fail", "update", "delete"]);
 const VALID_TASK_STATUSES = new Set<SwarmTaskStatus>(["pending", "claimed", "in_progress", "verifying", "completed", "blocked", "failed"]);
@@ -43,55 +42,14 @@ const VALID_MEMBER_ACTIONS = new Set<SwarmMemberControlAction>(["nudge", "switch
 const VALID_RUN_ACTIONS = new Set<SwarmRunControlAction>(["pause", "resume", "stop", "complete", "setTitle", "dismissAlert"]);
 const VALID_ROLES = new Set<SwarmMemberRole>(["coordinator", "planner", "explorer", "worker", "verifier", "monitor"]);
 
-function asParams(value: unknown): Params {
-  if (value === undefined || value === null) return {};
-  if (typeof value !== "object" || Array.isArray(value)) throw new RpcError(ErrorCode.InvalidParams, "params must be an object");
-  return value as Params;
-}
-
-function requiredStr(p: Params, key: string, trim = true): string {
-  const raw = p[key];
-  if (typeof raw !== "string" || raw.trim() === "") throw new RpcError(ErrorCode.InvalidParams, `${key} must be a non-empty string`);
-  return trim ? raw.trim() : raw;
-}
-
-function optionalStr(p: Params, key: string, trim = true): string | undefined {
-  const raw = p[key];
-  if (raw === undefined) return undefined;
-  if (typeof raw !== "string") throw new RpcError(ErrorCode.InvalidParams, `${key} must be a string`);
-  const value = trim ? raw.trim() : raw;
-  return value === "" ? undefined : value;
-}
-
-function optionalBool(p: Params, key: string): boolean | undefined {
-  const raw = p[key];
-  if (raw === undefined) return undefined;
-  if (typeof raw !== "boolean") throw new RpcError(ErrorCode.InvalidParams, `${key} must be a boolean`);
-  return raw;
-}
-
-function optionalNonNegInt(p: Params, key: string): number | undefined {
-  const raw = p[key];
-  if (raw === undefined) return undefined;
-  if (typeof raw !== "number" || !Number.isInteger(raw) || raw < 0) throw new RpcError(ErrorCode.InvalidParams, `${key} must be a non-negative integer`);
-  return raw;
-}
-
-function optionalPositiveInt(p: Params, key: string): number | undefined {
-  const raw = p[key];
-  if (raw === undefined) return undefined;
-  if (typeof raw !== "number" || !Number.isInteger(raw) || raw <= 0) throw new RpcError(ErrorCode.InvalidParams, `${key} must be a positive integer`);
-  return raw;
-}
-
-function optionalStringArray(p: Params, key: string): string[] | undefined {
+function optionalStringArray(p: RpcParams, key: string): string[] | undefined {
   const raw = p[key];
   if (raw === undefined) return undefined;
   if (!Array.isArray(raw) || !raw.every((item) => typeof item === "string")) throw new RpcError(ErrorCode.InvalidParams, `${key} must be an array of strings`);
   return raw.map((item) => item.trim()).filter((item) => item !== "");
 }
 
-function optionalSeqArray(p: Params, key: string): number[] | undefined {
+function optionalSeqArray(p: RpcParams, key: string): number[] | undefined {
   const raw = p[key];
   if (raw === undefined) return undefined;
   if (!Array.isArray(raw) || !raw.every((item) => typeof item === "number" && Number.isInteger(item) && item >= 0)) {
@@ -103,7 +61,7 @@ function optionalSeqArray(p: Params, key: string): number[] | undefined {
 function optionalRoleModelEntry(raw: unknown, label: string): SwarmRoleModelConfig | null | undefined {
   if (raw === undefined || raw === null) return raw;
   if (typeof raw !== "object" || Array.isArray(raw)) throw new RpcError(ErrorCode.InvalidParams, `${label} must be an object`);
-  const rec = raw as Params;
+  const rec = raw as RpcParams;
   if (rec.provider !== undefined && typeof rec.provider !== "string") throw new RpcError(ErrorCode.InvalidParams, `${label}.provider must be a string`);
   if (rec.model !== undefined && typeof rec.model !== "string") throw new RpcError(ErrorCode.InvalidParams, `${label}.model must be a string`);
   if (rec.effort !== undefined && rec.effort !== null && typeof rec.effort !== "string") {
@@ -116,13 +74,13 @@ function optionalRoleModelEntry(raw: unknown, label: string): SwarmRoleModelConf
   return { provider, model, ...(effort === undefined ? {} : { effort }) };
 }
 
-function optionalRoleModels(p: Params, key: string): Partial<Record<SwarmMemberRole, SwarmRoleModelConfig>> | undefined {
+function optionalRoleModels(p: RpcParams, key: string): Partial<Record<SwarmMemberRole, SwarmRoleModelConfig>> | undefined {
   const raw = p[key];
   if (raw === undefined) return undefined;
   if (raw === null) return {};
   if (typeof raw !== "object" || Array.isArray(raw)) throw new RpcError(ErrorCode.InvalidParams, `${key} must be an object`);
   const out: Partial<Record<SwarmMemberRole, SwarmRoleModelConfig>> = {};
-  for (const [role, val] of Object.entries(raw as Params)) {
+  for (const [role, val] of Object.entries(raw as RpcParams)) {
     if (!VALID_ROLES.has(role as SwarmMemberRole)) throw new RpcError(ErrorCode.InvalidParams, `Invalid swarm role: ${role}`);
     const parsed = optionalRoleModelEntry(val, `${key}.${role}`);
     if (parsed !== undefined && parsed !== null) out[role as SwarmMemberRole] = parsed;
@@ -130,11 +88,11 @@ function optionalRoleModels(p: Params, key: string): Partial<Record<SwarmMemberR
   return out;
 }
 
-function optionalGlobalConfig(p: Params, key: string): SwarmModelSettings | undefined {
+function optionalGlobalConfig(p: RpcParams, key: string): SwarmModelSettings | undefined {
   const raw = p[key];
   if (raw === undefined) return undefined;
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) throw new RpcError(ErrorCode.InvalidParams, `${key} must be an object`);
-  const rec = raw as Params;
+  const rec = raw as RpcParams;
   const defaultWorkerModel = optionalRoleModelEntry(rec.defaultWorkerModel, `${key}.defaultWorkerModel`);
   const roleModels = optionalRoleModels(rec, "roleModels") ?? {};
   return {
@@ -208,12 +166,12 @@ export function apply(ctx: Context): void {
     lastMemberDeltaAt.clear();
   }, `${name}: memberDelta throttle cleanup`);
 
-  const methods: Record<string, (p: Params) => unknown> = {
+  const methods: Record<string, (p: RpcParams) => unknown> = {
     [SWARM_RPC_METHODS.list]: (p): Promise<SwarmListResult> =>
       withSwarmErrors(() => {
-        const cwd = optionalStr(p, "cwd");
-        const sessionId = optionalStr(p, "sessionId");
-        const includeStopped = optionalBool(p, "includeStopped") ?? optionalBool(p, "includeCompleted");
+        const cwd = optString(p, "cwd");
+        const sessionId = optString(p, "sessionId");
+        const includeStopped = optBool(p, "includeStopped") ?? optBool(p, "includeCompleted");
         return ctx.swarm.listSwarms({
           ...(cwd === undefined ? {} : { cwd }),
           ...(sessionId === undefined ? {} : { sessionId }),
@@ -222,15 +180,15 @@ export function apply(ctx: Context): void {
       }),
 
     [SWARM_RPC_METHODS.get]: (p): Promise<SwarmGetResult> =>
-      withSwarmErrors(() => ctx.swarm.getSnapshot(requiredStr(p, "swarmId"))),
+      withSwarmErrors(() => ctx.swarm.getSnapshot(reqString(p, "swarmId"))),
 
     [SWARM_RPC_METHODS.create]: (p): Promise<SwarmCreateResult> =>
       withSwarmErrors(() => {
-        const goal = requiredStr(p, "goal", false);
-        const title = optionalStr(p, "title");
-        const cwd = optionalStr(p, "cwd");
-        const coordinatorSessionId = optionalStr(p, "coordinatorSessionId");
-        const stallTimeoutMs = optionalPositiveInt(p, "stallTimeoutMs");
+        const goal = reqString(p, "goal", { trim: false });
+        const title = optString(p, "title");
+        const cwd = optString(p, "cwd");
+        const coordinatorSessionId = optString(p, "coordinatorSessionId");
+        const stallTimeoutMs = optNumber(p, "stallTimeoutMs", { integer: true, min: 1 });
         const roleModels = optionalRoleModels(p, "roleModels");
         return ctx.swarm.createSwarm({
           goal,
@@ -244,12 +202,12 @@ export function apply(ctx: Context): void {
 
     [SWARM_RPC_METHODS.boardRead]: (p): Promise<SwarmBoardReadResult> =>
       withSwarmErrors(() => {
-        const swarmId = requiredStr(p, "swarmId");
-        const channel = optionalStr(p, "channel");
-        const since = optionalNonNegInt(p, "since");
+        const swarmId = reqString(p, "swarmId");
+        const channel = optString(p, "channel");
+        const since = optNumber(p, "since", { integer: true, min: 0 });
         const seqs = optionalSeqArray(p, "seqs");
-        const limit = optionalPositiveInt(p, "limit");
-        const readerName = optionalStr(p, "readerName");
+        const limit = optNumber(p, "limit", { integer: true, min: 1 });
+        const readerName = optString(p, "readerName");
         return ctx.swarm.readBoard({
           swarmId,
           ...(channel === undefined ? {} : { channel }),
@@ -262,11 +220,11 @@ export function apply(ctx: Context): void {
 
     [SWARM_RPC_METHODS.boardPost]: (p): Promise<SwarmBoardPostResult> =>
       withSwarmErrors(() => {
-        const swarmId = requiredStr(p, "swarmId");
-        const text = requiredStr(p, "text", false);
-        const channel = optionalStr(p, "channel");
-        const sender = optionalStr(p, "sender");
-        const replyToSeq = optionalNonNegInt(p, "replyToSeq");
+        const swarmId = reqString(p, "swarmId");
+        const text = reqString(p, "text", { trim: false });
+        const channel = optString(p, "channel");
+        const sender = optString(p, "sender");
+        const replyToSeq = optNumber(p, "replyToSeq", { integer: true, min: 0 });
         return ctx.swarm.postBoardMessage({
           swarmId,
           text,
@@ -278,20 +236,20 @@ export function apply(ctx: Context): void {
 
     [SWARM_RPC_METHODS.tasksMutate]: (p): Promise<SwarmTasksMutateResult> =>
       withSwarmErrors(() => {
-        const swarmId = requiredStr(p, "swarmId");
-        const actionRaw = requiredStr(p, "action") as SwarmTaskMutateAction;
+        const swarmId = reqString(p, "swarmId");
+        const actionRaw = reqString(p, "action") as SwarmTaskMutateAction;
         if (!VALID_TASK_ACTIONS.has(actionRaw)) throw new RpcError(ErrorCode.InvalidParams, `Invalid task action: ${actionRaw}`);
-        const statusRaw = optionalStr(p, "status") as SwarmTaskStatus | undefined;
+        const statusRaw = optString(p, "status") as SwarmTaskStatus | undefined;
         if (statusRaw !== undefined && !VALID_TASK_STATUSES.has(statusRaw)) throw new RpcError(ErrorCode.InvalidParams, `Invalid task status: ${statusRaw}`);
-        const taskId = optionalStr(p, "taskId");
-        const title = optionalStr(p, "title");
-        const description = optionalStr(p, "description", false);
-        const assignee = optionalStr(p, "assignee");
+        const taskId = optString(p, "taskId");
+        const title = optString(p, "title");
+        const description = optString(p, "description", { trim: false });
+        const assignee = optString(p, "assignee");
         const dependsOn = optionalStringArray(p, "dependsOn");
         const ownedFiles = optionalStringArray(p, "ownedFiles");
-        const verificationNotes = optionalStr(p, "verificationNotes", false);
-        const expectedRevision = optionalNonNegInt(p, "expectedRevision");
-        const actor = optionalStr(p, "actor");
+        const verificationNotes = optString(p, "verificationNotes", { trim: false });
+        const expectedRevision = optNumber(p, "expectedRevision", { integer: true, min: 0 });
+        const actor = optString(p, "actor");
         return ctx.swarm.mutateTask({
           swarmId,
           action: actionRaw,
@@ -310,17 +268,17 @@ export function apply(ctx: Context): void {
 
     [SWARM_RPC_METHODS.memberControl]: (p): Promise<SwarmMemberControlResult> =>
       withSwarmErrors(() => {
-        const swarmId = requiredStr(p, "swarmId");
-        const memberName = requiredStr(p, "name");
-        const actionRaw = requiredStr(p, "action") as SwarmMemberControlAction;
+        const swarmId = reqString(p, "swarmId");
+        const memberName = reqString(p, "name");
+        const actionRaw = reqString(p, "action") as SwarmMemberControlAction;
         if (!VALID_MEMBER_ACTIONS.has(actionRaw)) throw new RpcError(ErrorCode.InvalidParams, `Invalid member action: ${actionRaw}`);
-        const message = optionalStr(p, "message", false);
-        const interrupt = optionalBool(p, "interrupt");
-        const provider = optionalStr(p, "provider");
-        const model = optionalStr(p, "model");
-        const reason = optionalStr(p, "reason", false);
-        const applyChanges = optionalBool(p, "applyChanges");
-        const forceKillUnmerged = optionalBool(p, "forceKillUnmerged");
+        const message = optString(p, "message", { trim: false });
+        const interrupt = optBool(p, "interrupt");
+        const provider = optString(p, "provider");
+        const model = optString(p, "model");
+        const reason = optString(p, "reason", { trim: false });
+        const applyChanges = optBool(p, "applyChanges");
+        const forceKillUnmerged = optBool(p, "forceKillUnmerged");
         return ctx.swarm.controlMember({
           swarmId,
           name: memberName,
@@ -337,12 +295,12 @@ export function apply(ctx: Context): void {
 
     [SWARM_RPC_METHODS.runControl]: (p): Promise<SwarmRunControlResult> =>
       withSwarmErrors(() => {
-        const swarmId = requiredStr(p, "swarmId");
-        const actionRaw = requiredStr(p, "action") as SwarmRunControlAction;
+        const swarmId = reqString(p, "swarmId");
+        const actionRaw = reqString(p, "action") as SwarmRunControlAction;
         if (!VALID_RUN_ACTIONS.has(actionRaw)) throw new RpcError(ErrorCode.InvalidParams, `Invalid run action: ${actionRaw}`);
-        const title = optionalStr(p, "title");
-        const alertId = optionalStr(p, "alertId");
-        const forceStopUnmerged = optionalBool(p, "forceStopUnmerged");
+        const title = optString(p, "title");
+        const alertId = optString(p, "alertId");
+        const forceStopUnmerged = optBool(p, "forceStopUnmerged");
         return ctx.swarm.controlRun({
           swarmId,
           action: actionRaw,
@@ -354,23 +312,23 @@ export function apply(ctx: Context): void {
 
     [SWARM_RPC_METHODS.worktreeDiff]: (p): Promise<SwarmWorktreeDiffResult> =>
       withSwarmErrors(() => {
-        const swarmId = requiredStr(p, "swarmId");
-        const memberName = optionalStr(p, "name") ?? requiredStr(p, "memberName");
+        const swarmId = reqString(p, "swarmId");
+        const memberName = optString(p, "name") ?? reqString(p, "memberName");
         return ctx.swarm.getWorktreeDiff(swarmId, memberName);
       }),
 
     [SWARM_RPC_METHODS.configGet]: (p): Promise<SwarmConfigGetResult> =>
       withSwarmErrors(() => {
-        const swarmId = optionalStr(p, "swarmId");
+        const swarmId = optString(p, "swarmId");
         return ctx.swarm.getConfig(swarmId === undefined ? {} : { swarmId });
       }),
 
     [SWARM_RPC_METHODS.configUpdate]: (p): Promise<SwarmConfigUpdateResult> =>
       withSwarmErrors(() => {
         const globalConfig = optionalGlobalConfig(p, "globalConfig");
-        const swarmId = optionalStr(p, "swarmId");
+        const swarmId = optString(p, "swarmId");
         const sessionOverrides = optionalRoleModels(p, "sessionOverrides");
-        const applyToWaitingMembers = optionalBool(p, "applyToWaitingMembers");
+        const applyToWaitingMembers = optBool(p, "applyToWaitingMembers");
         return ctx.swarm.updateConfig({
           ...(globalConfig === undefined ? {} : { globalConfig }),
           ...(swarmId === undefined ? {} : { swarmId }),
@@ -381,6 +339,6 @@ export function apply(ctx: Context): void {
   };
 
   for (const [method, handler] of Object.entries(methods)) {
-    ctx.effect(() => ctx.rpc.method(method, (raw) => handler(asParams(raw))), `${name}: ${method}`);
+    ctx.effect(() => ctx.rpc.method(method, (raw) => handler(asObject(raw))), `${name}: ${method}`);
   }
 }

@@ -1,9 +1,10 @@
 /**
  * Skill discovery, enablement state, and Settings RPC handlers for `@qianji/prompt-context`.
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { Context } from "@deepseek-ai/cordis";
+import { writeFileAtomic, writeJsonAtomic } from "@qianji/kernel";
 import {
   ErrorCode,
   type MemoryScope,
@@ -121,10 +122,7 @@ export function setSkillEnabledState(dataDir: string, skillPath: string, enabled
   if (!enabled) {
     filtered.push(canonicalSkillPath(skillPath));
   }
-  mkdirSync(dirname(file), { recursive: true });
-  const temp = `${file}.${process.pid}.${Date.now()}.tmp`;
-  writeFileSync(temp, `${JSON.stringify({ version: 1, disabled: filtered }, null, 2)}\n`, "utf8");
-  renameSync(temp, file);
+  writeJsonAtomic(file, { version: 1, disabled: filtered });
 }
 
 /** The `name` and `description` of a SKILL.md's front matter. */
@@ -384,13 +382,6 @@ function buildSkillMarkdown(skillName: string, description: string, body?: strin
   return `---\nname: ${cleanName}\ndescription: ${JSON.stringify(cleanDesc)}\n---\n\n${contentBody}\n`;
 }
 
-function writeFileAtomically(file: string, content: string): void {
-  mkdirSync(dirname(file), { recursive: true });
-  const temp = `${file}.${process.pid}.${Date.now()}.tmp`;
-  writeFileSync(temp, content, "utf8");
-  renameSync(temp, file);
-}
-
 export function registerSkillRpc(rpcCtx: Context, pluginName: string, config: SkillsConfig): void {
   const { dataDir } = config;
   const getReadOnlyRoots = (cwd?: string) => [
@@ -430,7 +421,7 @@ export function registerSkillRpc(rpcCtx: Context, pluginName: string, config: Sk
       const skillFile = resolve(join(rootDir, slug, "SKILL.md"));
       if (existsSync(skillFile)) throw new RpcError(ErrorCode.InvalidParams, `技能 ${slug} 已存在`);
       const content = buildSkillMarkdown(slug, rawDesc, typeof p.body === "string" ? p.body : undefined);
-      writeFileAtomically(skillFile, content);
+      writeFileAtomic(skillFile, content);
       setSkillEnabledState(dataDir, skillFile, true);
       notifyCommands();
       return {
@@ -450,7 +441,7 @@ export function registerSkillRpc(rpcCtx: Context, pluginName: string, config: Sk
       if (!fields.description || fields.description.trim() === "") {
         throw new RpcError(ErrorCode.InvalidParams, "SKILL.md 顶部 Frontmatter 必须包含非空的 description 字段");
       }
-      writeFileAtomically(file, p.content);
+      writeFileAtomic(file, p.content);
       notifyCommands();
       return { skills: listSkills(dataDir, cwd, config.bundledSkillsDirs, config.pluginSkills) };
     },

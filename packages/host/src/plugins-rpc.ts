@@ -14,6 +14,7 @@ import {
   type WorkspaceTrustListResult,
 } from "@qianji/protocol";
 import type { PluginManager } from "./plugin-manager.ts";
+import { asObject, optBool, optString, reqString, rethrowRpcError } from "./rpc-params.ts";
 import { RpcError } from "./rpc.ts";
 
 export const name = "qianji-plugins-rpc";
@@ -25,48 +26,13 @@ export interface PluginsRpcConfig {
 
 const CHANNELS: readonly PluginInstallChannel[] = ["local", "archive", "git", "npm"];
 
-function asObject(params: unknown): Record<string, unknown> {
-  return typeof params === "object" && params !== null && !Array.isArray(params)
-    ? (params as Record<string, unknown>)
-    : {};
-}
-
-function requiredString(obj: Record<string, unknown>, key: string): string {
-  const value = obj[key];
-  if (typeof value !== "string" || value.trim() === "") {
-    throw new RpcError(ErrorCode.InvalidParams, `${key} must be a non-empty string`);
-  }
-  return value.trim();
-}
-
-function optionalString(obj: Record<string, unknown>, key: string): string | undefined {
-  const value = obj[key];
-  if (value === undefined) return undefined;
-  if (typeof value !== "string") {
-    throw new RpcError(ErrorCode.InvalidParams, `${key} must be a string`);
-  }
-  return value.trim() === "" ? undefined : value.trim();
-}
-
-function optionalBoolean(obj: Record<string, unknown>, key: string): boolean | undefined {
-  const value = obj[key];
-  if (value === undefined) return undefined;
-  if (typeof value !== "boolean") {
-    throw new RpcError(ErrorCode.InvalidParams, `${key} must be a boolean`);
-  }
-  return value;
-}
-
 async function wrapPluginAction<T>(fn: () => Promise<T>): Promise<T> {
   try {
     return await fn();
   } catch (error) {
-    if (error instanceof RpcError) throw error;
-    const message = error instanceof Error ? error.message : String(error);
-    if (message.startsWith("Workspace is not trusted:")) {
-      throw new RpcError(ErrorCode.PermissionDenied, message);
-    }
-    throw new RpcError(ErrorCode.InvalidParams, message);
+    rethrowRpcError(error, (_err, message) =>
+      message.startsWith("Workspace is not trusted:") ? ErrorCode.PermissionDenied : ErrorCode.InvalidParams,
+    );
   }
 }
 
@@ -85,9 +51,9 @@ export function apply(ctx: Context, config: PluginsRpcConfig): void {
 
     "plugin.enable": (params): Promise<PluginMutationResult> => {
       const p = asObject(params);
-      const id = requiredString(p, "id");
-      const workspace = optionalString(p, "workspace");
-      const watch = optionalBoolean(p, "watch");
+      const id = reqString(p, "id");
+      const workspace = optString(p, "workspace");
+      const watch = optBool(p, "watch");
       return wrapPluginAction(() => manager.setEnabled(id, true, {
         ...(workspace === undefined ? {} : { workspace }),
         ...(watch === undefined ? {} : { watch }),
@@ -96,9 +62,9 @@ export function apply(ctx: Context, config: PluginsRpcConfig): void {
 
     "plugin.disable": (params): Promise<PluginMutationResult> => {
       const p = asObject(params);
-      const id = requiredString(p, "id");
-      const workspace = optionalString(p, "workspace");
-      const watch = optionalBoolean(p, "watch");
+      const id = reqString(p, "id");
+      const workspace = optString(p, "workspace");
+      const watch = optBool(p, "watch");
       return wrapPluginAction(() => manager.setEnabled(id, false, {
         ...(workspace === undefined ? {} : { workspace }),
         ...(watch === undefined ? {} : { watch }),
@@ -107,27 +73,27 @@ export function apply(ctx: Context, config: PluginsRpcConfig): void {
 
     "plugin.setScope": (params): Promise<PluginMutationResult> => {
       const p = asObject(params);
-      const id = requiredString(p, "id");
-      const rawMode = requiredString(p, "mode");
+      const id = reqString(p, "id");
+      const rawMode = reqString(p, "mode");
       if (rawMode !== "agent" && rawMode !== "bot") {
         throw new RpcError(ErrorCode.InvalidParams, 'mode must be "agent" or "bot"');
       }
       if (typeof p.enabled !== "boolean") {
         throw new RpcError(ErrorCode.InvalidParams, "enabled must be a boolean");
       }
-      const workspace = optionalString(p, "workspace");
+      const workspace = optString(p, "workspace");
       return wrapPluginAction(() => manager.setScope(id, rawMode, p.enabled as boolean, workspace));
     },
 
     "plugin.configure": (params): Promise<PluginMutationResult> => {
       const p = asObject(params);
-      const id = requiredString(p, "id");
+      const id = reqString(p, "id");
       const rawConfig = p.config;
       if (typeof rawConfig !== "object" || rawConfig === null || Array.isArray(rawConfig)) {
         throw new RpcError(ErrorCode.InvalidParams, "config must be a JSON object");
       }
-      const workspace = optionalString(p, "workspace");
-      const watch = optionalBoolean(p, "watch");
+      const workspace = optString(p, "workspace");
+      const watch = optBool(p, "watch");
       return wrapPluginAction(() => manager.configure(id, rawConfig as Record<string, unknown>, {
         ...(workspace === undefined ? {} : { workspace }),
         ...(watch === undefined ? {} : { watch }),
@@ -136,20 +102,20 @@ export function apply(ctx: Context, config: PluginsRpcConfig): void {
 
     "plugin.reload": (params): Promise<PluginMutationResult> => {
       const p = asObject(params);
-      const id = optionalString(p, "id");
-      const workspace = optionalString(p, "workspace");
+      const id = optString(p, "id");
+      const workspace = optString(p, "workspace");
       return wrapPluginAction(() => manager.reload(id, workspace));
     },
 
     "plugin.install": (params): Promise<PluginMutationResult> => {
       const p = asObject(params);
-      const channel = requiredString(p, "channel") as PluginInstallChannel;
+      const channel = reqString(p, "channel") as PluginInstallChannel;
       if (!CHANNELS.includes(channel)) {
         throw new RpcError(ErrorCode.InvalidParams, `channel must be one of ${CHANNELS.join(", ")}`);
       }
-      const spec = requiredString(p, "spec");
-      const link = optionalBoolean(p, "link");
-      const watch = optionalBoolean(p, "watch");
+      const spec = reqString(p, "spec");
+      const link = optBool(p, "link");
+      const watch = optBool(p, "watch");
       return wrapPluginAction(() => manager.install({
         channel,
         spec,
@@ -160,22 +126,22 @@ export function apply(ctx: Context, config: PluginsRpcConfig): void {
 
     "plugin.update": (params): Promise<PluginMutationResult> => {
       const p = asObject(params);
-      const id = optionalString(p, "id");
+      const id = optString(p, "id");
       return wrapPluginAction(() => manager.update(id));
     },
 
     "plugin.remove": (params): Promise<PluginMutationResult> => {
       const p = asObject(params);
-      const id = requiredString(p, "id");
-      const workspace = optionalString(p, "workspace");
+      const id = reqString(p, "id");
+      const workspace = optString(p, "workspace");
       return wrapPluginAction(() => manager.remove(id, workspace));
     },
 
     "plugin.clientBundle": (params): Promise<PluginClientBundleResult> => {
       const p = asObject(params);
-      const id = requiredString(p, "id");
-      const workspace = optionalString(p, "workspace");
-      const ifNoneMatch = optionalString(p, "ifNoneMatch");
+      const id = reqString(p, "id");
+      const workspace = optString(p, "workspace");
+      const ifNoneMatch = optString(p, "ifNoneMatch");
       return wrapPluginAction(() => manager.clientBundle(id, {
         ...(workspace === undefined ? {} : { workspace }),
         ...(ifNoneMatch === undefined ? {} : { ifNoneMatch }),
@@ -184,15 +150,15 @@ export function apply(ctx: Context, config: PluginsRpcConfig): void {
 
     "plugin.reportClientError": (params): Promise<PluginMutationResult> => {
       const p = asObject(params);
-      const id = requiredString(p, "id");
-      const rawPhase = requiredString(p, "phase");
+      const id = reqString(p, "id");
+      const rawPhase = reqString(p, "phase");
       if (rawPhase !== "load" && rawPhase !== "render") {
         throw new RpcError(ErrorCode.InvalidParams, "phase must be 'load' or 'render'");
       }
-      const message = requiredString(p, "message");
-      const stack = optionalString(p, "stack");
-      const etag = optionalString(p, "etag");
-      const workspace = optionalString(p, "workspace");
+      const message = reqString(p, "message");
+      const stack = optString(p, "stack");
+      const etag = optString(p, "etag");
+      const workspace = optString(p, "workspace");
       return wrapPluginAction(() => manager.reportClientError(
         id,
         {
@@ -207,21 +173,21 @@ export function apply(ctx: Context, config: PluginsRpcConfig): void {
 
     "plugin.clearClientError": (params): Promise<PluginMutationResult> => {
       const p = asObject(params);
-      const id = requiredString(p, "id");
-      const workspace = optionalString(p, "workspace");
+      const id = reqString(p, "id");
+      const workspace = optString(p, "workspace");
       return wrapPluginAction(() => manager.clearClientError(id, workspace));
     },
 
     "workspace.trust.list": (params): WorkspaceTrustListResult => {
       const p = asObject(params);
-      const workspace = optionalString(p, "workspace");
+      const workspace = optString(p, "workspace");
       return manager.workspaceTrustList(workspace);
     },
 
     "workspace.trust.set": (params): Promise<WorkspaceTrustListResult> => {
       const p = asObject(params);
-      const workspace = requiredString(p, "workspace");
-      const trusted = optionalBoolean(p, "trusted");
+      const workspace = reqString(p, "workspace");
+      const trusted = optBool(p, "trusted");
       if (trusted === undefined) {
         throw new RpcError(ErrorCode.InvalidParams, "trusted must be a boolean");
       }

@@ -12,6 +12,7 @@ import {
 } from "@qianji/protocol";
 import { RpcError } from "@qianji/rpc";
 import type { McpOAuthTokenStore } from "../mcp-oauth-store.ts";
+import { asObject, optString, reqString, rethrowRpcError } from "../rpc-params.ts";
 import {
   clearGoogleOAuthClientConfig,
   googleOAuthVaultServerId,
@@ -24,34 +25,6 @@ import {
 import { runMcpOAuthFlow } from "./connectors/mcp-oauth.ts";
 import { registerGitHubConnectorRpcMethods } from "./github-connector-rpc.ts";
 import type { BotStateStore } from "./store.ts";
-
-type Params = Record<string, unknown>;
-
-function asObject(raw: unknown): Params {
-  if (raw === undefined || raw === null) return {};
-  if (typeof raw !== "object" || Array.isArray(raw)) {
-    throw new RpcError(ErrorCode.InvalidParams, "params must be an object");
-  }
-  return raw as Params;
-}
-
-function reqString(p: Params, key: string): string {
-  const val = p[key];
-  if (typeof val !== "string" || val.trim() === "") {
-    throw new RpcError(ErrorCode.InvalidParams, `${key} must be a non-empty string`);
-  }
-  return val.trim();
-}
-
-function optString(p: Params, key: string): string | undefined {
-  const val = p[key];
-  return typeof val === "string" && val.trim() !== "" ? val.trim() : undefined;
-}
-
-function rethrowRpcError(err: unknown): never {
-  if (err instanceof RpcError) throw err;
-  throw new RpcError(ErrorCode.InternalError, err instanceof Error ? err.message : String(err));
-}
 
 const VALID_CONNECTOR_KINDS = new Set<BotConnectorTestKind>([
   "email",
@@ -99,15 +72,18 @@ export function registerBotConnectorRpcMethods(
     const p = asObject(raw);
     const connectorId = reqString(p, "connectorId");
     const mcpUrl = reqString(p, "mcpUrl");
-    const serverId = resolveServerId(connectorId, optString(p, "serverId"));
+    const serverId = resolveServerId(connectorId, optString(p, "serverId", { strict: false }));
     const trustedReadOnly = p.trustedReadOnly === true;
-    const displayName = optString(p, "name") ?? connectorId;
+    const displayName = optString(p, "name", { strict: false }) ?? connectorId;
+    const clientId = optString(p, "clientId", { strict: false });
+    const clientSecret = optString(p, "clientSecret", { strict: false });
+    const scope = optString(p, "scope", { strict: false });
     try {
       const oauth = await runMcpOAuthFlow(mcpUrl, {
         signal: ctx.signal,
-        ...(optString(p, "clientId") ? { clientId: optString(p, "clientId") } : {}),
-        ...(optString(p, "clientSecret") ? { clientSecret: optString(p, "clientSecret") } : {}),
-        ...(optString(p, "scope") ? { scope: optString(p, "scope") } : {}),
+        ...(clientId ? { clientId } : {}),
+        ...(clientSecret ? { clientSecret } : {}),
+        ...(scope ? { scope } : {}),
       });
       await mcpOAuthStore.save(serverId, oauth);
 
@@ -162,14 +138,14 @@ export function registerBotConnectorRpcMethods(
     const serverId = reqString(p, "serverId");
     const token = reqString(p, "token");
     const cleanToken = token.replace(/^Bearer\s+/i, "").trim();
-    await mcpOAuthStore.saveStaticBearer(serverId, cleanToken, optString(p, "issuer") ?? "bearer-token");
+    await mcpOAuthStore.saveStaticBearer(serverId, cleanToken, optString(p, "issuer", { strict: false }) ?? "bearer-token");
     return { ok: true };
   });
 
   rpcCtx.rpc.method("bot.connector.oauthDisconnect", async (raw) => {
     const p = asObject(raw);
     const serverId = reqString(p, "serverId");
-    const connectorId = optString(p, "connectorId");
+    const connectorId = optString(p, "connectorId", { strict: false });
     await mcpOAuthStore.delete(serverId);
     await getMcp()
       ?.upsertRuntimeServer({
@@ -210,8 +186,8 @@ export function registerBotConnectorRpcMethods(
   rpcCtx.rpc.method("bot.connector.googleOAuthConfigSave", async (raw) => {
     const p = asObject(raw);
     const clientId = reqString(p, "clientId");
-    const clientSecret = optString(p, "clientSecret");
-    const brokerUrl = optString(p, "brokerUrl");
+    const clientSecret = optString(p, "clientSecret", { strict: false });
+    const brokerUrl = optString(p, "brokerUrl", { strict: false });
     const clearSecret = p.clearSecret === true;
     try {
       const creds = getCredentials();
@@ -244,9 +220,9 @@ export function registerBotConnectorRpcMethods(
     }
     const connectorId: GoogleConnectorId = rawId;
     const forceInteractive = p.forceInteractive === true;
-    const clientId = optString(p, "clientId");
-    const clientSecret = optString(p, "clientSecret");
-    const brokerUrl = optString(p, "brokerUrl");
+    const clientId = optString(p, "clientId", { strict: false });
+    const clientSecret = optString(p, "clientSecret", { strict: false });
+    const brokerUrl = optString(p, "brokerUrl", { strict: false });
 
     try {
       const creds = getCredentials();
@@ -323,8 +299,8 @@ export function registerBotConnectorRpcMethods(
 
   rpcCtx.rpc.method("bot.connector.mcpTools", async (raw) => {
     const p = asObject(raw);
-    const serverId = optString(p, "serverId");
-    const connectorId = optString(p, "connectorId");
+    const serverId = optString(p, "serverId", { strict: false });
+    const connectorId = optString(p, "connectorId", { strict: false });
     const tools =
       (
         rpcCtx.get("tools") as

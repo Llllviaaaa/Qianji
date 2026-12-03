@@ -14,6 +14,7 @@ import {
   CLIENT_SDK_EXPORTS,
   CLIENT_SHARED_EXTERNALS,
   CLIENT_SLOT_CATALOG,
+  errorMessage,
   type PluginInfo,
 } from "@qianji/protocol";
 import { textOutput, type ToolEnv, type ToolOutput } from "@qianji/tools";
@@ -43,7 +44,6 @@ import {
   scaffoldPluginFiles,
   slugifyPluginFolder,
 } from "./plugin-scaffold.ts";
-import { errorMessage } from "./plugin-util.ts";
 import { verifyPluginDirectory } from "./plugin-verify.ts";
 import "./rpc.ts";
 

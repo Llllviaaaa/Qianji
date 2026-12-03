@@ -10,9 +10,10 @@
  * Writing the files keeps a headless run or a restart on the same settings
  * the desktop last sent.
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import type { PluginInstallOrigin } from "@qianji/protocol";
+import { writeJsonAtomic } from "@qianji/kernel";
+import { isRecord, type PluginInstallOrigin } from "@qianji/protocol";
 import { harnessFromDesktop, type DesktopMessage } from "./desktop-settings.ts";
 import { HARNESS_TOGGLED_PLUGIN_IDS, pluginEnabledInHarness, readHarnessConfig } from "./harness-config.ts";
 import { managedPluginDirName, managedPluginsRoot } from "./plugin-installer.ts";
@@ -53,18 +54,11 @@ export function parseControlLine(line: string): ControlCommand | undefined {
   throw new Error("unknown control command");
 }
 
-function writeJson(file: string, value: unknown): void {
-  mkdirSync(dirname(file), { recursive: true });
-  const temp = `${file}.${process.pid}.tmp`;
-  writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`);
-  renameSync(temp, file);
-}
-
 function readJson(file: string): Record<string, unknown> | undefined {
   if (!existsSync(file)) return undefined;
   try {
     const value: unknown = JSON.parse(readFileSync(file, "utf8"));
-    return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
+    return isRecord(value) ? value : undefined;
   } catch {
     return undefined;
   }
@@ -327,7 +321,7 @@ export function applyDesktopMessage(dataDir: string, message: DesktopMessage): s
   const harnessFile = join(dataDir, "harness.json");
   const prevHarness = readHarnessConfig(harnessFile).config;
   const { config, defaultModel } = harnessFromDesktop(message);
-  writeJson(harnessFile, config);
+  writeJsonAtomic(harnessFile, config);
 
   if (existsSync(pluginsStorePath(dataDir))) {
     const flippedSet = new Set<string>(
@@ -359,7 +353,7 @@ export function applyDesktopMessage(dataDir: string, message: DesktopMessage): s
   if (defaultModel !== undefined && (current?.provider !== defaultModel.provider || current?.model !== defaultModel.model)) {
     providers.defaultModel = defaultModel;
   }
-  if (!existsSync(providersFile) || JSON.stringify(readJson(providersFile)) !== JSON.stringify(providers)) writeJson(providersFile, providers);
+  if (!existsSync(providersFile) || JSON.stringify(readJson(providersFile)) !== JSON.stringify(providers)) writeJsonAtomic(providersFile, providers);
 
   // The first time the desktop runs on the harness, its scheduled tasks move here once.
   const schedulesFile = join(dataDir, "schedules.json");
@@ -372,7 +366,7 @@ export function applyDesktopMessage(dataDir: string, message: DesktopMessage): s
       notes.push(`${desktopFile} is not valid JSON; no scheduled tasks imported`);
     }
     const tasks = importDesktopTasks(desktopTasks);
-    writeJson(schedulesFile, tasks);
+    writeJsonAtomic(schedulesFile, tasks);
     if (tasks.length > 0) notes.push(`imported ${tasks.length} scheduled task(s) from ${desktopFile}`);
   }
 

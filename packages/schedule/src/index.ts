@@ -10,11 +10,12 @@
  * Rust scheduler keeps its own tasks for the Pi engine until P5, so the two
  * never fire the same task.
  */
-import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { randomUUID } from "node:crypto";
 import { Context, Service } from "@deepseek-ai/cordis";
 import type { RunOutcome } from "@qianji/agent";
+import { writeJsonAtomic } from "@qianji/kernel";
 import {
   ErrorCode,
   type ScheduleListResult,
@@ -72,13 +73,6 @@ function readTasks(file: string): ScheduledTask[] {
   if (!existsSync(file)) return [];
   const parsed: unknown = JSON.parse(readFileSync(file, "utf8"));
   return Array.isArray(parsed) ? (parsed as ScheduledTask[]) : [];
-}
-
-function writeJsonAtomic(file: string, value: unknown): void {
-  mkdirSync(dirname(file), { recursive: true });
-  const temp = `${file}.${process.pid}.tmp`;
-  writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`);
-  renameSync(temp, file);
 }
 
 export class Schedule extends Service {

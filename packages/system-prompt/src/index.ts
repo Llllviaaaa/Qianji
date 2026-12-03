@@ -4,6 +4,7 @@
  * before every model call, so sections may change between turns.
  */
 import { Context, Service } from "@deepseek-ai/cordis";
+import { bindCallerEffect } from "@qianji/kernel";
 import type { ToolSchema } from "@qianji/llm";
 
 declare module "@deepseek-ai/cordis" {
@@ -40,23 +41,6 @@ interface Section {
   id: string;
   order: number;
   render: SectionRender;
-}
-
-function bindCallerEffect(ctx: Context | undefined, dispose: () => void, label: string): () => void {
-  let disposed = false;
-  const once = (): void => {
-    if (disposed) return;
-    disposed = true;
-    dispose();
-  };
-  if (ctx?.fiber?.uid != null && ctx.fiber.state !== 5) {
-    try {
-      return ctx.effect(() => once, label) as unknown as () => void;
-    } catch {
-      return once;
-    }
-  }
-  return once;
 }
 
 export class SystemPrompt extends Service {

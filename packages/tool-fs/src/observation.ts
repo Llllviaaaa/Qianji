@@ -5,6 +5,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import type { Context } from "@deepseek-ai/cordis";
+import { isRecord } from "@qianji/protocol";
 import type { ToolCall, ToolDecision, ToolEnv, ToolOutput } from "@qianji/tools";
 import { collectFileErrorDiagnostics } from "./diagnostics.ts";
 import { MAX_TEXT_READ_BYTES } from "./file-guards.ts";
@@ -29,10 +30,6 @@ const OBSERVED_TOOLS = new Set(["read", "edit", "write"]);
 const realpathNative = typeof realpathSync.native === "function" ? realpathSync.native : realpathSync;
 const FAST_HASH_VERIFY_BYTES = 2 * 1024 * 1024;
 const MAX_SUMMARY_DIAGNOSTICS = 20;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 export function canonicalObservedPath(filePath: string): string {
   let resolved = filePath;

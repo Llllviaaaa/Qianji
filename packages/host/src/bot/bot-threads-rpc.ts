@@ -3,31 +3,12 @@
  * (`packages/host/src/bot/bot-threads-rpc.ts`).
  */
 import type { Context } from "@deepseek-ai/cordis";
-import {
-  ErrorCode,
-  type BotActivityGetTraceResult,
-  type BotSideChatUpdateResult,
+import type {
+  BotActivityGetTraceResult,
+  BotSideChatUpdateResult,
 } from "@qianji/protocol";
-import { RpcError } from "@qianji/rpc";
+import { asObject, reqString } from "../rpc-params.ts";
 import type { BotStateStore } from "./store.ts";
-
-type Params = Record<string, unknown>;
-
-function asObject(raw: unknown): Params {
-  if (raw === undefined || raw === null) return {};
-  if (typeof raw !== "object" || Array.isArray(raw)) {
-    throw new RpcError(ErrorCode.InvalidParams, "params must be an object");
-  }
-  return raw as Params;
-}
-
-function reqString(p: Params, key: string): string {
-  const val = p[key];
-  if (typeof val !== "string" || val.trim() === "") {
-    throw new RpcError(ErrorCode.InvalidParams, `${key} must be a non-empty string`);
-  }
-  return val;
-}
 
 export function registerBotThreadsRpc(
   rpcCtx: Context,

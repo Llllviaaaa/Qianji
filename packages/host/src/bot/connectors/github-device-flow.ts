@@ -5,6 +5,7 @@
 import { randomBytes } from "node:crypto";
 import { fetchGitHubViewerLogin } from "./cloud-connectors.ts";
 import { defaultOpenSystemBrowser, type BrowserOpener, type McpOAuthResult } from "./mcp-oauth.ts";
+import { base64Url } from "./oauth-shared.ts";
 
 export const GITHUB_OAUTH_SCOPES: readonly string[] = ["repo", "read:org", "read:user"];
 
@@ -33,10 +34,6 @@ interface PendingGitHubDeviceFlow {
 }
 
 const pendingDeviceFlows = new Map<string, PendingGitHubDeviceFlow>();
-
-function base64Url(buf: Buffer): string {
-  return buf.toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
-}
 
 export function buildGitHubTokenRecord(
   tokenJson: {

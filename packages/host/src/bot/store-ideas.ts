@@ -5,6 +5,7 @@
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import type { Context } from "@deepseek-ai/cordis";
+import { writeFileAtomic } from "@qianji/kernel";
 import { BlockAssembler } from "@qianji/llm";
 import type {
   BotIdeaBuildStatus, BotIdeaCapabilityItem, BotIdeaCapabilityKind,
@@ -16,7 +17,6 @@ import { STARTER_IDEA_SECTIONS, type PersistedBotState } from "./defaults.ts";
 import { appendActivityRecord, createSpaceRecord, reconcileFeedAndGoalsState } from "./store-discovery.ts";
 import { rememberPreferenceEntry } from "./store-proactive.ts";
 import { stripThinkAndConnectorNoise, truncateCodepoints } from "./store-turn-namer.ts";
-import { writeFileAtomic } from "./workspace-scanner.ts";
 
 const MAX_AI_IDEAS = 8;
 const VALID_CAP_KINDS = new Set<BotIdeaCapabilityKind>(["space", "schedule", "doc", "goal", "workbench", "reminder"]);

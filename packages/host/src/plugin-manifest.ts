@@ -5,7 +5,7 @@
  */
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
-import type { PluginConnectorManifest, PluginTargetMode, PluginTier } from "@qianji/protocol";
+import { isRecord, type PluginConnectorManifest, type PluginTargetMode, type PluginTier } from "@qianji/protocol";
 import { parseManifestConnectors, parseManifestTargets } from "./plugin-scopes.ts";
 
 export interface DiscoveredPluginManifest {
@@ -52,10 +52,6 @@ const CLIENT_CANDIDATES = [
   "lib/client.js",
   "dist/client.js",
 ] as const;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function hasAnySkillMarkdown(dir: string): boolean {
   try {

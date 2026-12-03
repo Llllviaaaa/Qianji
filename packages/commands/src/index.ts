@@ -8,6 +8,7 @@
  * `commands/changed`.
  */
 import { Context, Service } from "@deepseek-ai/cordis";
+import { bindCallerEffect } from "@qianji/kernel";
 
 declare module "@deepseek-ai/cordis" {
   interface Context {
@@ -69,23 +70,6 @@ export function parseSlashCommand(text: string): { name: string; rawArgs: string
   const match = /^\/([a-zA-Z0-9][a-zA-Z0-9:_-]*)(?:\s+([\s\S]*))?$/.exec(trimmed);
   if (match?.[1] === undefined) return undefined;
   return { name: match[1], rawArgs: (match[2] ?? "").trim() };
-}
-
-function bindCallerEffect(ctx: Context | undefined, dispose: () => void, label: string): () => void {
-  let disposed = false;
-  const once = (): void => {
-    if (disposed) return;
-    disposed = true;
-    dispose();
-  };
-  if (ctx?.fiber?.uid != null && ctx.fiber.state !== 5) {
-    try {
-      return ctx.effect(() => once, label) as unknown as () => void;
-    } catch {
-      return once;
-    }
-  }
-  return once;
 }
 
 export class Commands extends Service {

@@ -9,6 +9,7 @@ import { Context, Service } from "@deepseek-ai/cordis";
 import "@qianji/commands";
 import {
   ErrorCode,
+  errorMessage,
   type McpGetPromptResult,
   type McpPromptsResult,
   type McpReadResourceResult,
@@ -22,7 +23,6 @@ import "@qianji/tools";
 import "@qianji/ui";
 import {
   createClient,
-  errorText,
   promptResultMarkdown,
   resourceContent,
   type ConnectedServer,
@@ -38,7 +38,6 @@ import { registerAllMcpTools, resolveMcpServer, type McpServerConfig } from "./t
 
 export {
   createClient,
-  errorText,
   parseSse,
   promptListMarkdown,
   promptResultMarkdown,
@@ -345,7 +344,7 @@ export class Mcp extends Service {
         this.ctx.ui.notify(undefined, `MCP 通知 · ${label}\n工具列表已动态刷新（当前 ${tools.length} 个工具）。`, "info");
         this.ctx.emit("mcp/changed");
       } catch (error) {
-        this.ctx.logger("mcp").warn("failed to refresh tools for %s: %s", label, errorText(error));
+        this.ctx.logger("mcp").warn("failed to refresh tools for %s: %s", label, errorMessage(error));
       }
     });
     this.refreshLocks.set(serverId, next);
@@ -361,7 +360,7 @@ export class Mcp extends Service {
       config,
       connected: false,
       toolCount: 0,
-      error: errorText(error),
+      error: errorMessage(error),
     });
     this.rebuildToolRegistrations();
     this.ctx.emit("mcp/changed");
@@ -422,8 +421,8 @@ export class Mcp extends Service {
       return { config, client, tools, ...connection };
     } catch (error) {
       client.close();
-      this.statusMap.set(config.id, { config, connected: false, toolCount: 0, error: errorText(error) });
-      this.ctx.logger("mcp").warn("%s did not connect: %s", label, errorText(error));
+      this.statusMap.set(config.id, { config, connected: false, toolCount: 0, error: errorMessage(error) });
+      this.ctx.logger("mcp").warn("%s did not connect: %s", label, errorMessage(error));
       return null;
     }
   }

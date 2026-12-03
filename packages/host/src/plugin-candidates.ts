@@ -6,19 +6,20 @@
  */
 import type { Plugin } from "@deepseek-ai/cordis";
 import { extractPluginDependencyMeta } from "@qianji/kernel";
-import type {
-  PluginConnectorManifest,
-  PluginInstallOrigin,
-  PluginModeScopes,
-  PluginTargetMode,
-  PluginTier,
+import {
+  errorMessage,
+  isRecord,
+  type PluginConnectorManifest,
+  type PluginInstallOrigin,
+  type PluginModeScopes,
+  type PluginTargetMode,
+  type PluginTier,
 } from "@qianji/protocol";
 import type { BuiltinPluginDefinition } from "./agent-plugins.ts";
 import { managedPluginsRoot } from "./plugin-installer.ts";
 import { pathComparisonKey, readPluginManifest, scanPluginsDirectory, type DiscoveredPluginManifest } from "./plugin-manifest.ts";
 import { AGENT_ONLY_BUILTIN_IDS, BOT_ONLY_BUILTIN_IDS, resolveTargetsAndScopes } from "./plugin-scopes.ts";
 import { readPluginsStore, resolveWorkspacePluginsDir, workspacePluginKey } from "./plugin-store.ts";
-import { errorMessage, isRecord } from "./plugin-util.ts";
 
 export interface BuiltinFallbackSpec {
   plugin: Plugin;

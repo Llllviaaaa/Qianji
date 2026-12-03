@@ -4,6 +4,7 @@
  */
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { StringDecoder } from "node:string_decoder";
+import { errorMessage } from "@qianji/protocol";
 import { HttpMcpClient } from "./http-client.ts";
 
 export const PROTOCOL_VERSION = "2025-11-25";
@@ -126,10 +127,6 @@ export interface McpClient {
   listPrompts(): Promise<McpPrompt[]>;
   getPrompt(name: string, args: Record<string, string>): Promise<McpPromptResult>;
   close(): void;
-}
-
-export function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 export function safeEnvironment(config: McpServerConfig): NodeJS.ProcessEnv {
@@ -351,7 +348,7 @@ class StdioMcpClient implements McpClient {
       }
       if (message.method && message.id === undefined) {
         void Promise.resolve(this.notificationHandler?.(message)).catch((error) => {
-          console.error(`MCP notification handler failed: ${errorText(error)}`);
+          console.error(`MCP notification handler failed: ${errorMessage(error)}`);
         });
       }
     }

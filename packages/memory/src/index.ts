@@ -3,10 +3,11 @@
  * for global user preferences + `<cwd>/.qianji/memory.md` for project conventions),
  * independent injection switches, and unified-diff confirmation before Agent writes.
  */
-import { existsSync, mkdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, rmSync, statSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import type { Context } from "@deepseek-ai/cordis";
+import { writeFileAtomic } from "@qianji/kernel";
 import "@qianji/permissions";
 import { ErrorCode, type MemoryExportResult, type MemoryGetResult } from "@qianji/protocol";
 import { RpcError } from "@qianji/rpc";
@@ -243,13 +244,6 @@ function scopeOf(p: RpcParams): MemoryScope {
   throw new RpcError(ErrorCode.InvalidParams, "scope must be 'user' or 'project'");
 }
 
-function writeFileAtomically(file: string, content: string): void {
-  mkdirSync(dirname(file), { recursive: true });
-  const temp = `${file}.${process.pid}.${Date.now()}.tmp`;
-  writeFileSync(temp, content, "utf8");
-  renameSync(temp, file);
-}
-
 export function apply(ctx: Context, config: Config): void {
   if (config.userEnabled !== false || config.projectEnabled !== false) {
     ctx.effect(
@@ -364,7 +358,7 @@ export function apply(ctx: Context, config: Config): void {
           ? resolve(projectMemoryPath(requiredExistingCwd(p)))
           : globalMemoryPath();
         const content = await readMemory(sourcePath);
-        writeFileAtomically(destination, content);
+        writeFileAtomic(destination, content);
         return { path: destination };
       },
     };

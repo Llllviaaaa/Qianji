@@ -4,12 +4,13 @@
  */
 import { AsyncLocalStorage } from "node:async_hooks";
 import { pathToFileURL } from "node:url";
-import type {
-  PluginConnectorManifest,
-  PluginInfo,
-  PluginModeScopes,
-  PluginTargetMode,
-  PluginTier,
+import {
+  isRecord,
+  type PluginConnectorManifest,
+  type PluginInfo,
+  type PluginModeScopes,
+  type PluginTargetMode,
+  type PluginTier,
 } from "@qianji/protocol";
 import { pathComparisonKey, scanPluginsDirectory } from "./plugin-manifest.ts";
 import {
@@ -54,10 +55,6 @@ export const AGENT_ONLY_BUILTIN_IDS = new Set<string>([
 
 /** Built-in plugins exclusively targeting Bot companion mode. */
 export const BOT_ONLY_BUILTIN_IDS = new Set<string>(["bot-mode"]);
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 export function parseManifestTargets(raw: unknown): PluginTargetMode[] | undefined {
   if (!Array.isArray(raw)) return undefined;

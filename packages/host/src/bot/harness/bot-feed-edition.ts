@@ -7,6 +7,7 @@ import type { Context } from "@deepseek-ai/cordis";
 import { BlockAssembler } from "@qianji/llm";
 import type { BotFeedAttachment, BotFeedCreateParams, BotFeedEditionKind, BotFeedItem } from "@qianji/protocol";
 import type { ModelRef, Sessions } from "@qianji/session";
+import { escapeHtml } from "../connectors/oauth-shared.ts";
 import { DEFAULT_FEED_INSTRUCTIONS, type PersistedBotState } from "../defaults.ts";
 import { appendActivityRecord, createRichFeedRecord } from "../store-discovery.ts";
 import { upsertPersonalizedIdeas } from "../store-ideas.ts";
@@ -30,10 +31,6 @@ export function resolveEditionKind(explicit?: BotFeedEditionKind, nowMs = Date.n
   if (hour >= 5 && hour < 11) return "morning";
   if (hour >= 11 && hour < 17) return "midday";
   return "evening";
-}
-
-function escapeHtml(raw: string): string {
-  return raw.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 
 export function sanitizeWidgetHtml(rawHtml: string): string {

@@ -1,12 +1,18 @@
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { Context, Service } from "@deepseek-ai/cordis";
 import { describe, expect, it } from "vitest";
 import {
   WorkspacePluginScope,
+  bindCallerEffect,
   extractPluginDependencyMeta,
   inspectCordisFiber,
   onCordisFiberStatusChange,
   reverseTopologicalOrder,
   topologicalSortPlugins,
+  writeFileAtomic,
+  writeJsonAtomic,
 } from "../src/index.ts";
 
 describe("@qianji/kernel", () => {
@@ -166,5 +172,60 @@ describe("@qianji/kernel", () => {
     await scope.dispose();
     expect([...activeMarkers]).toEqual([]);
     await root.fiber.dispose();
+  });
+
+  it("binds idempotent disposers to caller Cordis fibers and falls back cleanly without a fiber", async () => {
+    let calls = 0;
+    const standalone = bindCallerEffect(undefined, () => {
+      calls += 1;
+    }, "standalone");
+    standalone();
+    standalone();
+    expect(calls).toBe(1);
+
+    const root = new Context();
+    let fiberDisposed = 0;
+    const fiber = root.plugin({
+      name: "effect-owner",
+      apply(inner: Context) {
+        bindCallerEffect(inner, () => {
+          fiberDisposed += 1;
+        }, "owned-effect");
+      },
+    });
+    await fiber;
+    expect(fiberDisposed).toBe(0);
+    await fiber.dispose();
+    expect(fiberDisposed).toBe(1);
+    await root.fiber.dispose();
+  });
+
+  it("atomically writes text, binary, and JSON files and cleans up temp files on write/rename error", () => {
+    const dir = mkdtempSync(join(tmpdir(), "qianji-atomic-fs-"));
+    try {
+      const nestedText = join(dir, "nested", "notes.txt");
+      writeFileAtomic(nestedText, "hello atomic\n");
+      expect(readFileSync(nestedText, "utf8")).toBe("hello atomic\n");
+
+      const binaryFile = join(dir, "secret.bin");
+      writeFileAtomic(binaryFile, new Uint8Array([1, 2, 3, 4]), { mode: 0o600 });
+      expect([...readFileSync(binaryFile)]).toEqual([1, 2, 3, 4]);
+
+      const jsonFile = join(dir, "state.json");
+      writeJsonAtomic(jsonFile, { version: 1, ok: true });
+      writeJsonAtomic(jsonFile, { version: 2, ok: true });
+      expect(readFileSync(jsonFile, "utf8")).toBe('{\n  "version": 2,\n  "ok": true\n}\n');
+      expect(readdirSync(dir).filter((name) => name.endsWith(".tmp"))).toEqual([]);
+
+      // Target path is an existing non-empty directory -> renameSync fails; temp file MUST be unlinked.
+      const dirCollision = join(dir, "occupied-dir");
+      mkdirSync(dirCollision, { recursive: true });
+      writeFileAtomic(join(dirCollision, "child.txt"), "keep");
+      expect(() => writeFileAtomic(dirCollision, "should-fail")).toThrow();
+      expect(existsSync(join(dirCollision, "child.txt"))).toBe(true);
+      expect(readdirSync(dir).filter((name) => name.endsWith(".tmp"))).toEqual([]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
