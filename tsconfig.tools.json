@@ -1,5 +1,5 @@
 {
-  "//": "Type-checks the code that ships outside the Vite bundle: the Pi extensions embedded into the Rust binary and the assertion scripts behind `npm run test:unit`. tsx only transpiles, so without this project those files reach users unchecked.",
+  "//": "Type-checks repository tooling under scripts/ and the Vitest suite under tests/ that run outside the Vite bundle.",
   "compilerOptions": {
     "target": "ES2022",
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
@@ -26,5 +26,5 @@
     }
   },
   "//include": "The two ambient declaration files come from src/ because the .tsx scripts render components that rely on them.",
-  "include": ["scripts", "tests", "src-tauri/resources/*.ts", "src/vite-env.d.ts", "src/plantuml-core.d.ts"]
+  "include": ["scripts", "tests", "src/vite-env.d.ts", "src/plantuml-core.d.ts"]
 }
