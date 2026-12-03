@@ -118,7 +118,7 @@ flowchart TB
 - **启动与安全鉴权**：Rust 生成 32 字节随机高熵 Token（Base64URL 编码），通过环境变量 `QIANJI_HARNESS_TOKEN` 注入子进程（绝不出现在命令行参数中，防止被系统进程列表窥探）。启动参数为 `--data-dir <dir> --port 0 --page-origin <origin>... --exit-with-stdin`。
 - **端口握手**：Host 绑定 `127.0.0.1` 随机可用端口后，在 `stdout` 输出唯一一行 `{"port": n}`，此后 `stdout` 静默，所有结构化日志输出至 `stderr` 与 `~/.qianji/logs/host-*.log`。
 - **Stdin 控制通道与防孤儿进程**：Rust 持有 Host 的 `stdin` 句柄，启动时及每次保存设置时写入一行 `{"desktop": {...}}` JSON 快照（由 [`desktop-settings.ts`](../packages/host/src/desktop-settings.ts) 转换为 `harness.json` 并触发差量热重载）。当主进程退出或意外崩溃时，`stdin` 管道关闭，Host 立即执行优雅停机，杜绝残留孤儿进程。
-- **指数退避崩溃恢复**：若 Host 异常退出，[`harness_host.rs`](../src-tauri/src/harness_host.rs) 按 `0.5s → 1s → 2s → 4s → 8s` 指数退避自动拉起；若 60 秒内连续崩溃满 5 次则熔断停止，向前端推送 `harness-host-status` 事件并在顶部展示故障恢复横幅（[`HostStatusBanner.tsx`](../src/components/HostStatusBanner.tsx)）。
+- **指数退避崩溃恢复**：若 Host 异常退出，[`harness_host.rs`](../src-tauri/src/harness_host.rs) 按 `0.5s → 1s → 2s → 4s → 8s` 指数退避自动拉起；若 60 秒内连续崩溃满 5 次则熔断停止，向前端推送 `harness-host-status` 事件并在顶部展示故障恢复横幅（[`CoreShellModeSwitch.tsx`](../src/builtin-plugins/core-shell/CoreShellModeSwitch.tsx)）。
 
 #### 2. 前端与 Harness Host 的 JSON-RPC 2.0 协议（[ADR 0002](adr/0002-client-protocol.md)）
 - **连接与握手**：前端通过 Tauri `harness_endpoint` 获取 `{ baseUrl, token }`，建立 `ws://127.0.0.1:<port>/rpc` 连接。利用 WebSocket 子协议头 `Sec-WebSocket-Protocol: qianji.v1, qianji.token.<token>` 完成鉴权，首帧发送 `initialize` 校验主次协议版本（当前 `1.0`）。
@@ -339,7 +339,7 @@ Rust 层在 V2 架构重构后实现了大幅瘦身（移除了 HTTP 客户端 `
 - **[`transcript.ts`](../src/store/transcript.ts)**：管理当前会话的 `UiMessage[]` 消息流、流式生成状态、自动/手动压缩（Compaction）、实时计划步骤（Plan）以及可编辑的 `managedFollowUpQueue` 队列。
 - **[`ui.ts`](../src/store/ui.ts)**：管理 Host 发起的交互审批队列（`extensionRequest`）、通知中心（`notifications` / `toasts`）与输入框预填状态。
 
-此外，工作台面板状态与生成式 UI 状态分别解耦至独立的 [`workbenchStore.ts`](../src/stores/workbenchStore.ts) 与 [`intelligentUiStore.ts`](../src/stores/intelligentUiStore.ts)，并通过 [`useSlices`](../src/store/selectors.ts) 按需订阅字段，避免流式输出期间无关组件重渲染。
+此外，工作台面板状态与生成式 UI 状态分别解耦至独立的 [`workbenchStore.ts`](../src/stores/workbenchStore.ts) 与 [`intelligentUiStore.ts`](../src/stores/intelligentUiStore.ts)，并通过 [`useAppStore`](../src/store/index.ts) 与前端服务（[`src/kernel/services/index.ts`](../src/kernel/services/index.ts)）按需订阅字段，避免流式输出期间无关组件重渲染。
 
 ### 6.2 纯函数转录归约器 (`transcript.ts`)
 [`src/lib/transcript.ts`](../src/lib/transcript.ts) 是前端对话状态的核心纯函数引擎：
@@ -348,14 +348,14 @@ Rust 层在 V2 架构重构后实现了大幅瘦身（移除了 HTTP 客户端 `
 
 ### 6.3 统一原生工作台布局 (`Workbench`)
 主界面采用四区域响应式自适应布局（支持拖拽调整宽度/高度与 UI 缩放比例）：
-1. **左侧导航栏 ([`Sidebar.tsx`](../src/components/Sidebar.tsx))**：按项目/最近会话层级树展示与排序、置顶与内联重命名/归档操作、FTS5 全文搜索框、插件注册的原生主导航页（`pages`）与常驻分区（`leftSidebar`）、设置左栏扩展页（`settings.pages`）以及新建对话按钮。
-2. **中央对话舞台 ([`ConversationMessages.tsx`](../src/components/ConversationMessages.tsx) & [`Composer.tsx`](../src/components/Composer.tsx))**：
+1. **左侧导航栏 ([`CoreSidebarPlugin.tsx`](../src/builtin-plugins/core-sidebar/CoreSidebarPlugin.tsx))**：按项目/最近会话层级树展示与排序、置顶与内联重命名/归档操作、FTS5 全文搜索框、插件注册的原生主导航页（`pages`）与常驻分区（`leftSidebar`）、设置左栏扩展页（`settings.pages`）以及新建对话按钮。
+2. **中央对话舞台 ([`CoreConversationTranscript.tsx`](../src/builtin-plugins/core-conversation/CoreConversationTranscript.tsx) & [`Composer.tsx`](../src/components/Composer.tsx))**：
    - 支持三档信息密度切换（紧凑 / 标准 / 宽松）、Mermaid 与 PlantUML 图表渲染（`diagram-viewer`）、KaTeX 数学公式、富内容面板（Rich Content）、内联 Intelligent UI 交互卡片（[`IntelligentUiCard.tsx`](../src/components/IntelligentUiCard.tsx)）、目标进度控制卡（`goal-tracker`）及会话用量/上下文悬浮卡（`session-usage`）。
    - 底部 Composer 集成 `@` 工作区文件引用、`/` 斜杠命令菜单（含 `/ui`、`/goal`、`/review`、`/preview`、`/side`、`/btw`、`/rewind`、`/usage`、`/logs`、`/mcp-*`、`/skill:*`）、图片粘贴上传、Local/Worktree 环境切换、Execute/Plan/Ask 模式切换、权限等级切换与分组模型选择器。
-3. **右侧自由分屏平铺工作台 ([`RightWorkbench.tsx`](../src/components/workbench/RightWorkbench.tsx) & [`workbenchLayoutStore.ts`](../src/stores/workbenchLayoutStore.ts))**：
-   - 支持垂直/水平多面板二叉树平铺布局、分割线拖拽调比、按住标题栏指针拖拽停靠/互换、单面板最大化以及自适应形态的 **环境与上下文检查器 ([`TaskSummaryTab.tsx`](../src/components/workbench/TaskSummaryTab.tsx))**（单独打开时居中展示、单栏时侧边停靠、水平分屏时收敛为顶栏悬浮弹层）。
+3. **右侧自由分屏平铺工作台 ([`CoreWorkbenchRight.tsx`](../src/builtin-plugins/core-workbench/CoreWorkbenchRight.tsx) & [`workbenchLayoutStore.ts`](../src/stores/workbenchLayoutStore.ts))**：
+   - 支持垂直/水平多面板二叉树平铺布局、分割线拖拽调比、按住标题栏指针拖拽停靠/互换、单面板最大化以及自适应形态的 **环境与上下文检查器 ([`CoreInspectorSections.tsx`](../src/builtin-plugins/core-workbench/CoreInspectorSections.tsx))**（单独打开时居中展示、单栏时侧边停靠、水平分屏时收敛为顶栏悬浮弹层）。
    - 内置与插件面板保持各自独立运行状态，包括：**代码工作区 ([`CodeWorkspacePane.tsx`](../src/components/workbench/CodeWorkspacePane.tsx))**（CodeMirror 6 多标签编辑器、可折叠文件树与全文搜索抽屉、自定义 `file.viewer` 预览器）、**代码审查 (`ReviewDiffTab`)**（多维度 Diff、Hunk 级操作、[`DiffInlineComments.tsx`](../src/components/workbench/DiffInlineComments.tsx) 行内批注与 PR 创建/检出）、**内置预览 (`BrowserPreviewTab`)**、**可停靠 ConPTY 终端 (`TerminalPanel`)**、**侧边聊天 (`SideChatTab`)** 以及插件挂载标签页（如 `IntelligentUiCanvasTab` 画布、`observability` 系统可观测面板）。
-4. **底部终端工作台 ([`BottomWorkbench.tsx`](../src/components/workbench/BottomWorkbench.tsx) / [`TerminalPanel.tsx`](../src/components/workbench/TerminalPanel.tsx))**：多标签 Xterm.js 集成终端（亦支持停靠入右侧工作台分屏）及扩展抽屉标签页（`bottomPanelTabs`），支持多 Shell 切换、终端内搜索（`Ctrl+F`）、退出码徽章与后台输出高亮点提醒。
+4. **底部终端工作台 ([`CoreWorkbenchBottom.tsx`](../src/builtin-plugins/core-workbench/CoreWorkbenchBottom.tsx) / [`TerminalPanel.tsx`](../src/components/workbench/TerminalPanel.tsx))**：多标签 Xterm.js 集成终端（亦支持停靠入右侧工作台分屏）及扩展抽屉标签页（`bottomPanelTabs`），支持多 Shell 切换、终端内搜索（`Ctrl+F`）、退出码徽章与后台输出高亮点提醒。
 
 ---
 

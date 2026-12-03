@@ -58,8 +58,16 @@ const BUILTIN_PLUGIN_BASE_PATTERNS = [
   },
 ];
 
+const FORBID_RAW_SLOT_RENDER_SYNTAX = {
+  selector:
+    "CallExpression[callee.type='MemberExpression'][callee.object.name!='mermaid'][callee.object.name!='renderer'][callee.property.name='render']",
+  message:
+    "Never invoke plugin contribution .render() directly in host or builtin-plugin components; mount via <SlotEntryHost>, <PluginSlot>, or <SlotHost> so synchronous throws and Hooks stay isolated in a child Fiber.",
+};
+
 const BUILTIN_PLUGIN_DYNAMIC_SYNTAX = [
   ...RENDERER_DYNAMIC_IMPORT_SYNTAX,
+  FORBID_RAW_SLOT_RENDER_SYNTAX,
   {
     selector:
       ":matches(ImportExpression, TSImportType) > :matches(Literal.source[value=/(?:^|[\\\\/])(?:src[\\\\/]|\\.\\.(?:[\\\\/]\\.\\.)*[\\\\/])(?:store|stores|lib|kernel[\\\\/]services)(?:[\\\\/]|$)/], TemplateLiteral.source[expressions.length=0][quasis.0.value.cooked=/(?:^|[\\\\/])(?:src[\\\\/]|\\.\\.(?:[\\\\/]\\.\\.)*[\\\\/])(?:store|stores|lib|kernel[\\\\/]services)(?:[\\\\/]|$)/])",
@@ -103,18 +111,17 @@ export default tseslint.config(
   ...tseslint.configs.recommended,
 
   {
-    // `any` is tolerated at a few Pi payload boundaries. Non-null assertions are
-    // errors: every one that existed was a guarantee the type checker could be
-    // shown instead.
+    // Strict typing and console hygiene: explicit `any`, non-null assertions,
+    // and stray `console.log` calls are all errors.
     rules: {
-      "@typescript-eslint/no-explicit-any": "warn",
+      "@typescript-eslint/no-explicit-any": "error",
       "@typescript-eslint/no-non-null-assertion": "error",
       "@typescript-eslint/no-unused-vars": [
         "error",
         { argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrors: "none" },
       ],
       eqeqeq: ["error", "always", { null: "ignore" }],
-      "no-console": ["warn", { allow: ["warn", "error"] }],
+      "no-console": ["error", { allow: ["warn", "error"] }],
     },
   },
 
@@ -150,12 +157,7 @@ export default tseslint.config(
       "no-restricted-syntax": [
         "error",
         ...RENDERER_DYNAMIC_IMPORT_SYNTAX,
-        {
-          selector:
-            "CallExpression[callee.type='MemberExpression'][callee.object.name!='mermaid'][callee.property.name='render']",
-          message:
-            "Never invoke plugin contribution .render() directly in host components; mount via <SlotEntryHost> or <PluginSlot> so synchronous throws and Hooks stay isolated in a child Fiber.",
-        },
+        FORBID_RAW_SLOT_RENDER_SYNTAX,
       ],
     },
   },
@@ -267,10 +269,10 @@ export default tseslint.config(
       "src/components/PluginsSettingsPanel.tsx",
       "src/components/ModelsPage.tsx",
       "src/components/IntelligentUiCard.tsx",
-      "src/components/Sidebar.tsx",
+      "src/builtin-plugins/core-sidebar/CoreSidebarPlugin.tsx",
       "src/components/Message.tsx",
       "src/components/Composer.tsx",
-      "src/components/{ui,plugins,models,shell,intelligent-ui,sidebar,message,composer}/**/*.{ts,tsx}",
+      "src/components/{ui,plugins,models,intelligent-ui,message,composer}/**/*.{ts,tsx}",
     ],
     rules: {
       "max-lines": ["error", { max: 400, skipBlankLines: true, skipComments: true }],

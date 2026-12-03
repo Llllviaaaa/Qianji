@@ -6,7 +6,8 @@ import {
   resolveAppearanceTheme,
   type AppearanceThemeDefinition,
 } from "../src/lib/appearanceCatalog";
-import { DEFAULTS, normalizeSettingsDisplayMode } from "../src/components/SettingsModal";
+import { normalizeSettingsDisplayMode } from "../src/components/settings/settingsPrimitives";
+import { DEFAULT_SETTINGS } from "../src/types";
 import { test } from "vitest";
 
 test("minimalist appearance catalog and theme resolution", () => {
@@ -61,7 +62,7 @@ test("minimalist appearance catalog and theme resolution", () => {
 });
 
 test("settings display mode defaults to page and normalizes modal/page", () => {
-  assert.equal(DEFAULTS.settingsDisplayMode, "page");
+  assert.equal(DEFAULT_SETTINGS.settingsDisplayMode, "page");
   assert.equal(normalizeSettingsDisplayMode(undefined), "page");
   assert.equal(normalizeSettingsDisplayMode(null), "page");
   assert.equal(normalizeSettingsDisplayMode("page"), "page");

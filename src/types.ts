@@ -1,5 +1,8 @@
+import { DEFAULT_APP_SETTINGS } from "@qianji/protocol";
 import type { UiLlmError } from "./lib/llmError";
 export type { UiLlmError };
+export { DEFAULT_APP_SETTINGS };
+export const DEFAULT_SETTINGS = DEFAULT_APP_SETTINGS;
 
 export interface ImageContent {
   type: "image";

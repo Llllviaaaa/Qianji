@@ -104,7 +104,7 @@ describe("Phase 5: Architectural guardrails, watermarks, ESLint gates & template
       "src/components/PluginsSettingsPanel.tsx",
       "src/components/ModelsPage.tsx",
       "src/components/IntelligentUiCard.tsx",
-      "src/components/Sidebar.tsx",
+      "src/builtin-plugins/core-sidebar/CoreSidebarPlugin.tsx",
       "src/components/Message.tsx",
       "src/components/Composer.tsx",
     ];
@@ -136,6 +136,17 @@ describe("Phase 5: Architectural guardrails, watermarks, ESLint gates & template
         (m) => m.ruleId === "no-restricted-syntax" && m.message.includes("<SlotEntryHost>"),
       ),
       `expected no-restricted-syntax error for raw item.render(), got: ${JSON.stringify(badResult.messages)}`,
+    );
+
+    const [badPluginResult] = await eslint.lintText(badCode, {
+      filePath: join(REPO_ROOT, "src/builtin-plugins/core-shell/UnsafeSlotCaller.tsx"),
+    });
+    assert.ok(badPluginResult, "expected lint result for virtual builtin plugin component");
+    assert.ok(
+      badPluginResult.messages.some(
+        (m) => m.ruleId === "no-restricted-syntax" && m.message.includes("<SlotEntryHost>"),
+      ),
+      `expected no-restricted-syntax error for raw item.render() in builtin-plugins, got: ${JSON.stringify(badPluginResult.messages)}`,
     );
 
     const [allowedBoundaryResult] = await eslint.lintFiles([
@@ -258,26 +269,34 @@ describe("Phase 5: Architectural guardrails, watermarks, ESLint gates & template
     }
   }, 90_000);
 
-  it("ensures session Markdown export is deduplicated in WindowMenubar and StageTopbar", () => {
-    const menubarSource = readFileSync(join(REPO_ROOT, "src/components/shell/WindowMenubar.tsx"), "utf8");
-    const topbarSource = readFileSync(join(REPO_ROOT, "src/components/shell/StageTopbar.tsx"), "utf8");
+  it("ensures session Markdown export is deduplicated in CoreShellMenubar, CoreShellTopbar, and useMicrokernelBootstrap", () => {
+    const menubarSource = readFileSync(join(REPO_ROOT, "src/builtin-plugins/core-shell/CoreShellMenubar.tsx"), "utf8");
+    const topbarSource = readFileSync(join(REPO_ROOT, "src/builtin-plugins/core-shell/CoreShellTopbar.tsx"), "utf8");
+    const bootstrapSource = readFileSync(join(REPO_ROOT, "src/kernel/runtime/useMicrokernelBootstrap.ts"), "utf8");
     const appSource = readFileSync(join(REPO_ROOT, "src/App.tsx"), "utf8");
 
-    const menubarCalls = menubarSource.match(/exportConversationMarkdown\(/g) ?? [];
-    const topbarCalls = topbarSource.match(/exportConversationMarkdown\(/g) ?? [];
+    const menubarDispatches = menubarSource.match(/qianji:export-markdown-request/g) ?? [];
+    const topbarDispatches = topbarSource.match(/qianji:export-markdown-request/g) ?? [];
+    const bootstrapHandlers = bootstrapSource.match(/addEventListener\(\s*["']qianji:export-markdown-request["']/g) ?? [];
     assert.equal(
-      menubarCalls.length,
+      menubarDispatches.length,
       1,
-      `WindowMenubar.tsx must invoke exportConversationMarkdown() in exactly one menu item (found ${menubarCalls.length})`,
+      `CoreShellMenubar.tsx must dispatch qianji:export-markdown-request in exactly one menu item (found ${menubarDispatches.length})`,
     );
     assert.equal(
-      topbarCalls.length,
+      topbarDispatches.length,
       1,
-      `StageTopbar.tsx must invoke exportConversationMarkdown() in exactly one menu item (found ${topbarCalls.length})`,
+      `CoreShellTopbar.tsx must dispatch qianji:export-markdown-request in exactly one menu item (found ${topbarDispatches.length})`,
+    );
+    assert.equal(
+      bootstrapHandlers.length,
+      1,
+      `useMicrokernelBootstrap.ts must register exactly one qianji:export-markdown-request listener (found ${bootstrapHandlers.length})`,
     );
     assert.ok(
       !menubarSource.includes("exportSessionMarkdown")
         && !topbarSource.includes("exportSessionMarkdown")
+        && !bootstrapSource.includes("exportSessionMarkdown")
         && !appSource.includes("exportSessionMarkdown"),
       "duplicate exportSessionMarkdown handler must stay removed",
     );

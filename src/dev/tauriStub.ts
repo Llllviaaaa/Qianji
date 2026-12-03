@@ -8,11 +8,11 @@
  * Commands it does not know answer `null` and are logged, so a scenario that
  * needs one more shows it in the console.
  */
-import { DEFAULTS } from "../components/SettingsModal";
-import type {
-  AppSettings,
-  GitSnapshot,
-  ProjectConfig,
+import {
+  DEFAULT_SETTINGS,
+  type AppSettings,
+  type GitSnapshot,
+  type ProjectConfig,
 } from "../types";
 
 type Args = Record<string, unknown> | undefined;
@@ -32,7 +32,7 @@ const token = params.get("token") ?? "";
 const workspace = params.get("workspace") ?? "";
 if (workspace !== "") window.localStorage.setItem("qianji:last-workspace", workspace);
 
-let settings: AppSettings = { ...DEFAULTS };
+let settings: AppSettings = { ...DEFAULT_SETTINGS };
 const projects: ProjectConfig[] = workspace === "" ? [] : [{ path: workspace, name: workspace.split(/[\\/]/).pop() ?? workspace, pinned: false, hidden: false }];
 const git: GitSnapshot = { isRepository: false, files: [], diff: "" };
 

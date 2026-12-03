@@ -1,7 +1,7 @@
 /**
  * The desktop's state (P6e): four slices, each with the actions that change
- * it. src/store/index.ts composes them into one store; components read the
- * fields they need with the slice hooks in src/store/selectors.ts.
+ * it. src/store/index.ts composes them into one store; components subscribe to
+ * the fields they need through useAppStore selectors or frontend services.
  */
 import type { TranscriptEvent } from "../lib/transcript";
 import type { RuntimeStatus } from "../lib/agent";

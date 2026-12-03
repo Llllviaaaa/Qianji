@@ -5,19 +5,20 @@
  * built-in core plugins (`src/builtin-plugins/*`) and dynamic external plugins.
  */
 import { createElement, type ReactElement } from "react";
-import { Badge as HostBadge } from "../../components/ui/Badge";
-import { Button as HostButton } from "../../components/ui/Button";
-import { Dialog as HostDialog, DialogSection as HostDialogSection } from "../../components/ui/Dialog";
-import { Input as HostInput } from "../../components/ui/Input";
-import { Select as HostSelect } from "../../components/ui/Select";
-import { Switch as HostSwitch } from "../../components/ui/Switch";
 import {
+  Badge as HostBadge,
+  Button as HostButton,
+  Dialog as HostDialog,
+  DialogSection as HostDialogSection,
+  Input as HostInput,
+  Select as HostSelect,
+  Switch as HostSwitch,
   Tabs as HostTabs,
   TabsContent as HostTabsContent,
   TabsList as HostTabsList,
   TabsTrigger as HostTabsTrigger,
-} from "../../components/ui/Tabs";
-import { Tooltip as HostTooltip } from "../../components/ui/Tooltip";
+  Tooltip as HostTooltip,
+} from "../../components/ui";
 import { Card } from "./Card";
 import { IconButton } from "./IconButton";
 import { Markdown } from "./Markdown";

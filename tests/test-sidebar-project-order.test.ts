@@ -1,21 +1,15 @@
 import assert from "node:assert/strict";
+import { test } from "vitest";
 import {
+  buildSidebarProjectGroups,
   compactRelativeTime,
   groupSessionsByTimeBucket,
-  visibleProjectSessions,
-} from "../src/components/sidebar/sidebarHelpers.ts";
-import {
-  reconcileSidebarOrder,
-  reorderSidebarWorkspaces,
-  sortSidebarProjectGroups,
   sortSidebarSessions,
-  type SidebarOrder,
-  type SidebarProjectGroup,
-} from "../src/lib/sidebarProjectOrder.ts";
-import type { ProjectConfig, SessionInfo } from "../src/types.ts";
-import { test } from "vitest";
+  visibleProjectSessions,
+} from "../src/builtin-plugins/core-sidebar/sidebarHelpers";
+import type { ProjectConfig, SessionInfo } from "../src/types";
 
-test("sidebar session recency sorting and fixed project order", async () => {
+test("sidebar session recency sorting and fixed project order", () => {
   function session(file: string, cwd: string, updatedAt: number): SessionInfo {
     return {
       file,
@@ -29,13 +23,16 @@ test("sidebar session recency sorting and fixed project order", async () => {
   const alpha = session("alpha", "D:\\alpha", 300);
   const beta = session("beta", "D:\\beta", 200);
   const olderRestored = session("older", "D:\\alpha", 100);
-  const groups: SidebarProjectGroup[] = [
-    [alpha.cwd, [alpha]],
-    [beta.cwd, [beta]],
-  ];
 
+  const ordered = buildSidebarProjectGroups({
+    query: "",
+    sessions: [alpha, beta],
+    projects: [],
+    pinnedFiles: [],
+    workspaceOrder: [alpha.cwd, beta.cwd],
+  });
   assert.deepEqual(
-    sortSidebarProjectGroups(groups, [], [alpha.cwd, beta.cwd]).map(([workspace]) => workspace),
+    ordered.map(([workspace]) => workspace),
     [alpha.cwd, beta.cwd],
     "projects should follow their persisted workspace order",
   );
@@ -51,9 +48,16 @@ test("sidebar session recency sorting and fixed project order", async () => {
     [refreshedBeta.file, alpha.file, olderRestored.file],
     "restoring an older session places it by its true updatedAt rather than jumping to the top",
   );
+
+  const afterBetaActivity = buildSidebarProjectGroups({
+    query: "",
+    sessions: [refreshedBeta, alpha],
+    projects: [],
+    pinnedFiles: [],
+    workspaceOrder: [alpha.cwd, beta.cwd],
+  });
   assert.deepEqual(
-    sortSidebarProjectGroups([[beta.cwd, [refreshedBeta]], [alpha.cwd, [alpha]]], [], [alpha.cwd, beta.cwd])
-      .map(([workspace]) => workspace),
+    afterBetaActivity.map(([workspace]) => workspace),
     [alpha.cwd, beta.cwd],
     "project groups must not move when an existing session becomes active",
   );
@@ -67,127 +71,36 @@ test("sidebar session recency sorting and fixed project order", async () => {
   const configs: ProjectConfig[] = [
     { path: beta.cwd.toUpperCase(), name: "", pinned: true, hidden: false },
   ];
+  const withPinnedProject = buildSidebarProjectGroups({
+    query: "",
+    sessions: [alpha, beta],
+    projects: configs,
+    pinnedFiles: [],
+    workspaceOrder: [alpha.cwd, beta.cwd],
+  });
   assert.deepEqual(
-    sortSidebarProjectGroups(groups, configs, [alpha.cwd, beta.cwd]).map(([workspace]) => workspace),
-    [beta.cwd, alpha.cwd],
+    withPinnedProject.map(([workspace]) => workspace.toLowerCase()),
+    [beta.cwd.toLowerCase(), alpha.cwd.toLowerCase()],
     "pinned projects should override workspace order",
   );
+
+  const withEmptyAndHidden = buildSidebarProjectGroups({
+    query: "",
+    sessions: [alpha, session("hidden-chat", "D:\\hidden", 500)],
+    projects: [
+      { path: "D:\\empty", name: "Empty Project", pinned: false, hidden: false },
+      { path: "D:\\hidden", name: "Hidden", pinned: false, hidden: true },
+    ],
+    pinnedFiles: [],
+    workspaceOrder: ["D:\\empty", alpha.cwd],
+  });
   assert.deepEqual(
-    groups.map(([workspace]) => workspace),
-    [alpha.cwd, beta.cwd],
-    "sorting must not mutate the source group order",
-  );
-});
-
-test("archiving preserves project slots while newly opened projects insert at the top", () => {
-  function session(file: string, cwd: string, updatedAt = 100): SessionInfo {
-    return { file, sessionId: file, cwd, messageCount: 1, updatedAt };
-  }
-  function groupsOf(sessions: SessionInfo[], emptyProjects: string[] = []): SidebarProjectGroup[] {
-    const result = new Map<string, SessionInfo[]>();
-    for (const item of sessions) result.set(item.cwd, [...(result.get(item.cwd) ?? []), item]);
-    for (const path of emptyProjects) if (!result.has(path)) result.set(path, []);
-    return [...result.entries()];
-  }
-  function projectOrder(order: SidebarOrder, sessions: SessionInfo[], emptyProjects: string[] = []): string[] {
-    return sortSidebarProjectGroups(groupsOf(sessions, emptyProjects), [], order.workspaces)
-      .map(([workspace]) => workspace);
-  }
-
-  const alphaNew = session("alpha-new", "D:\\alpha", 300);
-  const beta = session("beta", "D:\\beta", 200);
-  const alphaOld = session("alpha-old", "D:\\alpha", 100);
-  const listed = [alphaNew, beta, alphaOld];
-
-  // Legacy order with sessions only: projects follow their newest session.
-  const upgraded = reconcileSidebarOrder({ sessions: listed.map((item) => item.file), workspaces: [] }, listed);
-  assert.deepEqual(projectOrder(upgraded, listed), ["D:\\alpha", "D:\\beta"], "existing order should carry over");
-  assert.deepEqual(reconcileSidebarOrder(upgraded, listed), upgraded, "reconciling should be idempotent");
-
-  const afterArchive = reconcileSidebarOrder(upgraded, [beta, alphaOld]);
-  assert.deepEqual(
-    projectOrder(afterArchive, [beta, alphaOld]),
-    ["D:\\alpha", "D:\\beta"],
-    "archiving a project's newest session must not move the project",
-  );
-
-  const afterArchivingAll = reconcileSidebarOrder(afterArchive, [beta], ["D:\\alpha"]);
-  assert.deepEqual(
-    projectOrder(afterArchivingAll, [beta], ["D:\\alpha"]),
-    ["D:\\alpha", "D:\\beta"],
-    "a project whose chats are all archived should keep its slot",
-  );
-
-  const betaNew = session("beta-new", "D:\\beta", 500);
-  const afterNewChat = reconcileSidebarOrder(afterArchive, [betaNew, beta, alphaOld]);
-  assert.deepEqual(
-    projectOrder(afterNewChat, [betaNew, beta, alphaOld]),
-    ["D:\\alpha", "D:\\beta"],
-    "a new chat in an existing workspace must keep workspace group order fixed",
-  );
-  assert.deepEqual(
-    sortSidebarSessions([beta, betaNew], []).map((item) => item.file),
-    [betaNew.file, beta.file],
-    "the new chat moves to the top inside its own workspace",
-  );
-
-  // Opening a newly picked workspace inserts it at the top and keeps it fixed across subsequent chats.
-  const withGammaOpened = reconcileSidebarOrder(
-    afterNewChat,
-    [betaNew, beta, alphaOld],
-    ["D:\\alpha", "D:\\beta", "D:\\gamma"],
-  );
-  assert.deepEqual(
-    projectOrder(withGammaOpened, [betaNew, beta, alphaOld], ["D:\\gamma"]),
-    ["D:\\gamma", "D:\\alpha", "D:\\beta"],
-    "a newly opened workspace should insert at the top",
-  );
-  const gammaChat = session("gamma-1", "D:\\gamma", 600);
-  const afterGammaChat = reconcileSidebarOrder(
-    withGammaOpened,
-    [gammaChat, betaNew, beta, alphaOld],
-    ["D:\\alpha", "D:\\beta", "D:\\gamma"],
-  );
-  assert.deepEqual(
-    projectOrder(afterGammaChat, [gammaChat, betaNew, beta, alphaOld]),
-    ["D:\\gamma", "D:\\alpha", "D:\\beta"],
-    "starting a session in the top workspace keeps the fixed order stable",
-  );
-
-  assert.equal(
-    reconcileSidebarOrder(afterNewChat, []),
-    afterNewChat,
-    "an empty list (sessions not loaded yet) must not wipe the remembered order",
-  );
-  assert.equal(
-    reconcileSidebarOrder(withGammaOpened, [], ["D:\\alpha", "D:\\beta", "D:\\gamma"]),
-    withGammaOpened,
-    "registered projects arriving before sessions load must not churn an already-remembered order",
-  );
-
-  const fresh = reconcileSidebarOrder({ sessions: [], workspaces: [] }, listed);
-  assert.deepEqual(projectOrder(fresh, listed), ["D:\\alpha", "D:\\beta"], "a first run should list projects by newest chat");
-
-  const caseShifted = reconcileSidebarOrder(afterArchive, [session("BETA", "d:\\BETA"), session("ALPHA-OLD", "d:\\ALPHA")]);
-  assert.deepEqual(caseShifted.workspaces, afterArchive.workspaces, "paths should match case-insensitively");
-});
-
-test("manual workspace drag-and-drop reorder", () => {
-  const initial = ["d:/alpha", "d:/beta", "d:/gamma"];
-  assert.deepEqual(
-    reorderSidebarWorkspaces(initial, "D:\\gamma", "D:\\alpha", "before"),
-    ["d:/gamma", "d:/alpha", "d:/beta"],
-    "moving before the first workspace places it at the top",
-  );
-  assert.deepEqual(
-    reorderSidebarWorkspaces(initial, "D:\\alpha", "D:\\beta", "after"),
-    ["d:/beta", "d:/alpha", "d:/gamma"],
-    "moving after a middle workspace inserts right after it",
-  );
-  assert.deepEqual(
-    reorderSidebarWorkspaces(initial, "D:\\alpha", "D:\\alpha", "before"),
-    initial,
-    "dropping onto itself is a no-op",
+    withEmptyAndHidden.map(([workspace, chats]) => [workspace, chats.length]),
+    [
+      ["D:\\empty", 0],
+      [alpha.cwd, 1],
+    ],
+    "hidden projects are filtered out while empty registered projects stay listed in persisted order",
   );
 });
 

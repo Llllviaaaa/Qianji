@@ -25,17 +25,17 @@ import {
   useBotController,
   useBotUiState,
 } from "./botStore";
-import { BotComputerStudioPane } from "./computer-studio/BotComputerStudioPane";
-import { BotDesktopViewerModal } from "./computer-studio/BotDesktopViewerModal";
 import {
+  BotComputerStudioPane,
+  BotDesktopViewerModal,
   clampStudioWidth,
   closeComputerStudio,
   MAX_STUDIO_WIDTH,
   MIN_STUDIO_WIDTH,
   patchComputerStudioUi,
+  useComputerStudioRuntimeSync,
   useComputerStudioUi,
-} from "./computer-studio/computerStudioStore";
-import { useComputerStudioRuntimeSync } from "./computer-studio/useComputerStudio";
+} from "./computer-studio";
 
 export function BotStage(
   props: SlotComponentProps<{ readonly active?: boolean; readonly cwd?: string }, "root">,

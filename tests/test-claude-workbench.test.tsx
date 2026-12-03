@@ -2,12 +2,23 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
+import { Context } from "@deepseek-ai/cordis";
+import { codeReviewPlugin } from "../src/builtin-plugins/code-review";
+import { CoreTopbarControls, coreWorkbenchPlugin } from "../src/builtin-plugins/core-workbench";
+import { webPreviewPlugin } from "../src/builtin-plugins/web-preview";
 import { BrowserPreviewTab, sanitizePreviewUrl } from "../src/components/workbench/BrowserPreviewTab";
 import { CodeWorkspacePane } from "../src/components/workbench/CodeWorkspacePane";
 import { partitionAiCommentsForFile } from "../src/components/workbench/DiffInlineComments";
 import { ReviewDiffTab } from "../src/components/workbench/ReviewDiffTab";
-import { RightWorkbench, WorkbenchTopbarControls } from "../src/components/workbench/RightWorkbench";
-import { TaskSummaryTab } from "../src/components/workbench/TaskSummaryTab";
+import { registerHostComponentFactories } from "../src/kernel/primitives/hostComponentFactories";
+import { registerFrontendServices } from "../src/kernel/services";
+import {
+  ClientSlotsService,
+  CORE_SLOT_SPECS,
+  SlotHost,
+  SlotKernelProvider,
+  SlotRegistry,
+} from "../src/kernel/slots";
 import type { CodeReviewComment } from "../src/lib/codeReview";
 import { useAppStore } from "../src/store";
 import {
@@ -50,17 +61,52 @@ function renderWithQuery(node: ReactNode): string {
   }
 }
 
-const noopResize = {
-  onPointerDown: () => undefined,
-  onKeyDown: () => undefined,
-  min: 260,
-  max: 1260,
-};
+interface WorkbenchHarness {
+  readonly root: Context;
+  readonly registry: SlotRegistry;
+  readonly dispose: () => Promise<void>;
+}
 
-afterEach(() => {
+const activeHarnesses: WorkbenchHarness[] = [];
+
+async function createWorkbenchHarness(): Promise<WorkbenchHarness> {
+  const root = new Context();
+  const registry = new SlotRegistry();
+  registry.defineSlot("shell.workbench.right", CORE_SLOT_SPECS["shell.workbench.right"]);
+  registry.defineSlot("shell.workbench.bottom", CORE_SLOT_SPECS["shell.workbench.bottom"]);
+  registry.defineSlot("workbench.topbarControls", CORE_SLOT_SPECS["workbench.topbarControls"]);
+  registry.defineSlot("workbench.inspector.sections", CORE_SLOT_SPECS["workbench.inspector.sections"]);
+  const slotsFiber = await root.plugin(ClientSlotsService, registry);
+  await registerFrontendServices(root, { shortcutTarget: null });
+  const disposeFactories = registerHostComponentFactories(registry);
+  const workbenchFiber = await root.plugin(coreWorkbenchPlugin);
+  const reviewFiber = await root.plugin(codeReviewPlugin);
+  const previewFiber = await root.plugin(webPreviewPlugin);
+
+  const harness: WorkbenchHarness = {
+    root,
+    registry,
+    dispose: async () => {
+      disposeFactories();
+      await Promise.resolve(previewFiber.dispose()).catch(() => undefined);
+      await Promise.resolve(reviewFiber.dispose()).catch(() => undefined);
+      await Promise.resolve(workbenchFiber.dispose()).catch(() => undefined);
+      await Promise.resolve(slotsFiber.dispose()).catch(() => undefined);
+      registry.dispose();
+    },
+  };
+  activeHarnesses.push(harness);
+  return harness;
+}
+
+afterEach(async () => {
+  while (activeHarnesses.length > 0) {
+    await activeHarnesses.pop()?.dispose();
+  }
   useWorkbenchStore.getState().resetForTest();
   useWorkbenchLayoutStore.getState().resetLayoutForTest();
   useAppStore.setState({
+    cwd: "",
     messages: [],
     stats: null,
     model: null,
@@ -159,8 +205,17 @@ describe("Claude Desktop 2D Multi-Pane Right Workbench & Hairline Inspector", ()
     expect(useWorkbenchLayoutStore.getState().colRatio).toBe(0.78);
   });
 
-  it("renders sole, docked, and floating Inspector modes alongside the 2D pane grid and top-right controls", () => {
-    const controlsClosedHtml = renderWithQuery(createElement(WorkbenchTopbarControls));
+  it("renders sole, docked, and floating Inspector modes alongside the 2D pane grid and top-right controls", async () => {
+    useAppStore.setState({ cwd: "D:\\Work\\RepoA" });
+    const { root, registry } = await createWorkbenchHarness();
+
+    const controlsClosedHtml = renderWithQuery(
+      createElement(
+        SlotKernelProvider,
+        { registry, ctx: root },
+        createElement(CoreTopbarControls, { cwd: "D:\\Work\\RepoA", sessionFile: null }),
+      ),
+    );
     expect(controlsClosedHtml).toContain('data-wb-tab="review"');
     expect(controlsClosedHtml).toContain('data-wb-tab="preview"');
     expect(controlsClosedHtml).toContain('data-wb-tab="files"');
@@ -168,59 +223,40 @@ describe("Claude Desktop 2D Multi-Pane Right Workbench & Hairline Inspector", ()
     expect(controlsClosedHtml).toContain('data-wb-tab="summary"');
     expect(controlsClosedHtml).toContain("切换右侧工作台 (Ctrl+Alt+B)");
 
-    // Mode 1: Sole Inspector (matches Claude Desktop screenshot 6).
+    const renderRightWorkbench = () =>
+      renderWithQuery(
+        createElement(
+          SlotKernelProvider,
+          { registry, ctx: root },
+          createElement(SlotHost, {
+            slotKey: "shell.workbench.right",
+            kind: "single",
+            scope: "session-maybe",
+            props: { cwd: "D:\\Work\\RepoA", sessionFile: null },
+          }),
+        ),
+      );
+
+    // Mode 1: Sole Inspector.
     useWorkbenchLayoutStore.getState().toggleInspector();
-    const soleHtml = renderWithQuery(
-      createElement(RightWorkbench, {
-        cwd: "D:\\Work\\RepoA",
-        sessionFile: null,
-        width: 740,
-        git: null,
-        onRefreshGit: async () => undefined,
-        onRestoreFiles: async () => undefined,
-        onRequestReview: () => undefined,
-        resize: noopResize,
-      }),
-    );
+    const soleHtml = renderRightWorkbench();
     expect(soleHtml).toContain('aria-label="右侧工作台"');
     expect(soleHtml).toContain("is-mode-sole");
     expect(soleHtml).toContain("pid-wb-inspector-sole");
     expect(soleHtml).not.toContain("pid-wb-inspector-popover");
 
-    // Mode 2: Docked Inspector + Files (matches Claude Desktop screenshot 5).
+    // Mode 2: Docked Inspector + Files.
     useWorkbenchLayoutStore.getState().openPane("files");
-    const dockedHtml = renderWithQuery(
-      createElement(RightWorkbench, {
-        cwd: "D:\\Work\\RepoA",
-        sessionFile: null,
-        width: 740,
-        git: null,
-        onRefreshGit: async () => undefined,
-        onRestoreFiles: async () => undefined,
-        onRequestReview: () => undefined,
-        resize: noopResize,
-      }),
-    );
+    const dockedHtml = renderRightWorkbench();
     expect(dockedHtml).toContain("is-mode-docked");
     expect(dockedHtml).toContain("pid-wb-inspector-docked");
     expect(dockedHtml).toContain('data-pane-id="files"');
 
-    // Mode 3: Floating Popover Inspector over 2x2 Multi-Pane Grid (matches Claude Desktop screenshot 1).
+    // Mode 3: Floating Popover Inspector over 2x2 Multi-Pane Grid.
     useWorkbenchLayoutStore.getState().openPane("review");
     useWorkbenchLayoutStore.getState().openPane("preview");
     useWorkbenchLayoutStore.getState().openPane("terminal");
-    const gridFloatingHtml = renderWithQuery(
-      createElement(RightWorkbench, {
-        cwd: "D:\\Work\\RepoA",
-        sessionFile: null,
-        width: 960,
-        git: null,
-        onRefreshGit: async () => undefined,
-        onRestoreFiles: async () => undefined,
-        onRequestReview: () => undefined,
-        resize: noopResize,
-      }),
-    );
+    const gridFloatingHtml = renderRightWorkbench();
     expect(gridFloatingHtml).toContain("is-mode-floating");
     expect(gridFloatingHtml).toContain("pid-wb-inspector-popover");
     expect(gridFloatingHtml).toContain('data-pane-count="4"');
@@ -242,8 +278,9 @@ describe("Claude Desktop 2D Multi-Pane Right Workbench & Hairline Inspector", ()
     expect(filesHtml).toContain("筛选文件，或输入 / 搜索…");
   });
 
-  it("renders headerless hairline Inspector sections in Environment -> Context -> Connectors -> Outputs order with collapsed diagnostics", () => {
+  it("renders headerless hairline Inspector sections in Environment -> Context -> Connectors -> Outputs order with collapsed diagnostics", async () => {
     useAppStore.setState({
+      cwd: "D:\\Work\\RepoA",
       stats: {
         userMessages: 1,
         assistantMessages: 1,
@@ -267,8 +304,18 @@ describe("Claude Desktop 2D Multi-Pane Right Workbench & Hairline Inspector", ()
       ],
     });
 
+    const { root, registry } = await createWorkbenchHarness();
     const html = renderWithQuery(
-      createElement(TaskSummaryTab, { cwd: "D:\\Work\\RepoA", sessionFile: null }),
+      createElement(
+        SlotKernelProvider,
+        { registry, ctx: root },
+        createElement(SlotHost, {
+          slotKey: "workbench.inspector.sections",
+          kind: "list",
+          scope: "session-maybe",
+          props: { cwd: "D:\\Work\\RepoA", sessionFile: null },
+        }),
+      ),
     );
     const envPos = html.indexOf("运行环境");
     const ctxPos = html.indexOf("上下文");
