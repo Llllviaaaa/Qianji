@@ -1,6 +1,6 @@
 /**
- * Authoritative registry of all 13 Vite-bundled built-in client plugins
- * (8 core `canDisable: false` plugins + 5 feature `canDisable: true` plugins,
+ * Authoritative registry of all 15 Vite-bundled built-in client plugins
+ * (8 core `canDisable: false` plugins + 7 feature `canDisable: true` plugins,
  * ADR 0023 §1 & §6).
  *
  * Lives under `src/kernel/runtime/` rather than `src/builtin-plugins/` so the
@@ -36,7 +36,7 @@ export const DEFAULT_CORE_UI_PLUGINS: readonly BuiltinCorePluginDescriptor[] = [
   { id: CORE_HUBS_PLUGIN_ID, plugin: coreHubsPlugin, canDisable: false },
 ];
 
-/** The 5 disableable built-in feature plugins (replacing legacy `builtinPluginGatesStore`). */
+/** The 7 disableable built-in feature plugins (replacing legacy `builtinPluginGatesStore`). */
 export const DEFAULT_BUILTIN_FEATURE_PLUGINS: readonly BuiltinCorePluginDescriptor[] = [
   { id: CODE_REVIEW_PLUGIN_ID, plugin: codeReviewPlugin, canDisable: true, defaultEnabled: true },
   { id: WEB_PREVIEW_PLUGIN_ID, plugin: webPreviewPlugin, canDisable: true, defaultEnabled: true },
@@ -53,7 +53,7 @@ export const DEFAULT_BUILTIN_FEATURE_PLUGINS: readonly BuiltinCorePluginDescript
   { id: SWARM_PLUGIN_ID, plugin: swarmBuiltinPlugin, canDisable: true, defaultEnabled: true },
 ];
 
-/** All 13 default Vite-bundled built-in client plugins mounted during microkernel boot. */
+/** All 15 default Vite-bundled built-in client plugins mounted during microkernel boot. */
 export const DEFAULT_BUILTIN_CLIENT_PLUGINS: readonly BuiltinCorePluginDescriptor[] = [
   ...DEFAULT_CORE_UI_PLUGINS,
   ...DEFAULT_BUILTIN_FEATURE_PLUGINS,

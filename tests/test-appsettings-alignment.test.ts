@@ -4,7 +4,11 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { APP_SETTINGS_FIELD_NAMES, DEFAULT_APP_SETTINGS } from "@qianji/protocol";
 import { harnessFromDesktop } from "../packages/host/src/desktop-settings";
-import { DEFAULTS } from "../src/components/SettingsModal";
+import { DEFAULTS as SETTINGS_UI_DEFAULTS } from "../src/components/settings/settingsPrimitives";
+import {
+  DEFAULT_APP_SETTINGS as RENDERER_DEFAULT_APP_SETTINGS,
+  DEFAULT_SETTINGS,
+} from "../src/types";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -30,15 +34,19 @@ function parseRustAppSettingsFields(rustSource: string): string[] {
 }
 
 describe("Phase 4.1: Tri-end AppSettings contract alignment", () => {
-  it("keeps Rust src-tauri/src/config.rs, @qianji/protocol DEFAULT_APP_SETTINGS, and SettingsModal DEFAULTS in 1-to-1 parity", () => {
+  it("keeps Rust src-tauri/src/config.rs, @qianji/protocol DEFAULT_APP_SETTINGS, src/types DEFAULT_SETTINGS, and settingsPrimitives DEFAULTS in 1-to-1 parity", () => {
     const rustConfig = readFileSync(join(repoRoot, "src-tauri", "src", "config.rs"), "utf8");
     const rustCamelFields = parseRustAppSettingsFields(rustConfig).sort();
     const protocolFields = [...APP_SETTINGS_FIELD_NAMES].sort();
-    const modalFields = Object.keys(DEFAULTS).sort();
+    const rendererFields = Object.keys(DEFAULT_SETTINGS).sort();
+    const uiDefaultsFields = Object.keys(SETTINGS_UI_DEFAULTS).sort();
 
     expect(rustCamelFields).toEqual(protocolFields);
-    expect(modalFields).toEqual(protocolFields);
-    expect(DEFAULTS).toEqual(DEFAULT_APP_SETTINGS);
+    expect(rendererFields).toEqual(protocolFields);
+    expect(uiDefaultsFields).toEqual(protocolFields);
+    expect(RENDERER_DEFAULT_APP_SETTINGS).toBe(DEFAULT_APP_SETTINGS);
+    expect(DEFAULT_SETTINGS).toBe(DEFAULT_APP_SETTINGS);
+    expect(SETTINGS_UI_DEFAULTS).toEqual(DEFAULT_APP_SETTINGS);
     expect(DEFAULT_APP_SETTINGS.intelligentUiEnabled).toBe(true);
   });
 

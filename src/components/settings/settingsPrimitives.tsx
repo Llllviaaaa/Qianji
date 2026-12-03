@@ -4,8 +4,7 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronDown } from "lucide-react";
-import { DEFAULT_APP_SETTINGS } from "@qianji/protocol";
-import type { AppSettings, SettingsDisplayMode } from "../../types";
+import { DEFAULT_SETTINGS, type AppSettings, type SettingsDisplayMode } from "../../types";
 
 export function normalizeSettingsDisplayMode(value?: string | null): SettingsDisplayMode {
   return value === "modal" ? "modal" : "page";
@@ -101,7 +100,7 @@ export function ShortcutRecorder({
   );
 }
 
-export const DEFAULTS: AppSettings = { ...DEFAULT_APP_SETTINGS };
+export const DEFAULTS: AppSettings = { ...DEFAULT_SETTINGS };
 
 export const NAV_SPRING = { type: "spring" as const, stiffness: 520, damping: 38, mass: 0.7 };
 

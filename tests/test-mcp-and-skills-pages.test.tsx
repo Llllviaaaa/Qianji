@@ -2,10 +2,11 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createElement, createRef, type ReactElement } from "react";
+import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { Context } from "@deepseek-ai/cordis";
 import type {
   CommandListResult,
   CommandRunResult,
@@ -21,10 +22,22 @@ import { createHost, type Host } from "../packages/host/src/host.ts";
 import { PluginManager } from "../packages/host/src/plugin-manager.ts";
 import { verifyPluginDirectory } from "../packages/host/src/plugin-verify.ts";
 import * as pluginsRpc from "../packages/host/src/plugins-rpc.ts";
+import {
+  BUILTIN_SETTINGS_PAGE_META,
+  coreSettingsPlugin,
+  normalizeSettingsPageKey,
+} from "../src/builtin-plugins/core-settings";
+import { coreSidebarPlugin } from "../src/builtin-plugins/core-sidebar";
 import { PluginsHubPage } from "../src/components/PluginsHubPage";
-import { SettingsModal } from "../src/components/SettingsModal";
-import { BUILTIN_SETTINGS_NAV } from "../src/components/settings/settingsNavigation";
-import { SidebarHeaderAndPopovers, type SidebarHeaderAndPopoversProps } from "../src/components/sidebar/SidebarHeaderAndPopovers";
+import { registerHostComponentFactories } from "../src/kernel/primitives/hostComponentFactories";
+import { registerFrontendServices } from "../src/kernel/services";
+import {
+  ClientSlotsService,
+  CORE_SLOT_SPECS,
+  SlotHost,
+  SlotKernelProvider,
+  SlotRegistry,
+} from "../src/kernel/slots";
 import { queryKeys } from "../src/lib/queries";
 import { createQueryClient } from "../src/lib/queryClient";
 import { bindShellNavigation, requestOpenSettings, resolveSettingsPageId } from "../src/lib/shellBridge";
@@ -36,8 +49,12 @@ const repoSkillsDir = join(repoRoot, "skills");
 let tempRoot = "";
 let host: Host | undefined;
 let manager: PluginManager | undefined;
+const activeUiDisposers: Array<() => Promise<void>> = [];
 
 afterEach(async () => {
+  while (activeUiDisposers.length > 0) {
+    await activeUiDisposers.pop()?.();
+  }
   await manager?.dispose();
   manager = undefined;
   await host?.stop();
@@ -58,37 +75,25 @@ async function callRpc<T>(target: Host, method: string, params?: unknown): Promi
   return (await handler(params, { signal: new AbortController().signal })) as T;
 }
 
-function makeSidebarHeaderProps(
-  overrides: Partial<SidebarHeaderAndPopoversProps> = {},
-): SidebarHeaderAndPopoversProps {
-  return {
-    query: "",
-    setQuery: () => undefined,
-    searchOpen: false,
-    setSearchOpen: () => undefined,
-    searchInputRef: createRef<HTMLInputElement>(),
-    notificationsOpen: false,
-    setNotificationsOpen: () => undefined,
-    unreadNotificationCount: 0,
-    notifications: [],
-    onMarkAllNotificationsRead: () => undefined,
-    onOpenNotification: () => undefined,
-    onDismissNotification: () => undefined,
-    newTaskActive: false,
-    activeHub: null,
-    onNewSession: () => undefined,
-    onOpenScheduled: () => undefined,
-    workspaceView: "active",
-    setWorkspaceView: () => undefined,
-    groupMode: "recent",
-    setGroupMode: () => undefined,
-    filterMenuOpen: false,
-    setFilterMenuOpen: () => undefined,
-    closePopovers: () => undefined,
-    clearProjectMenu: () => undefined,
-    onPickFolder: () => undefined,
-    ...overrides,
-  };
+async function createSettingsAndSidebarHarness() {
+  const root = new Context();
+  const registry = new SlotRegistry();
+  registry.defineSlot("shell.modals", CORE_SLOT_SPECS["shell.modals"]);
+  registry.defineSlot("shell.sidebar", CORE_SLOT_SPECS["shell.sidebar"]);
+  const slotsFiber = await root.plugin(ClientSlotsService, registry);
+  await registerFrontendServices(root, { shortcutTarget: null });
+  const disposeFactories = registerHostComponentFactories(registry);
+  const settingsFiber = await root.plugin(coreSettingsPlugin);
+  const sidebarFiber = await root.plugin(coreSidebarPlugin);
+
+  activeUiDisposers.push(async () => {
+    disposeFactories();
+    await Promise.resolve(sidebarFiber.dispose()).catch(() => undefined);
+    await Promise.resolve(settingsFiber.dispose()).catch(() => undefined);
+    await Promise.resolve(slotsFiber.dispose()).catch(() => undefined);
+    registry.dispose();
+  });
+  return { root, registry };
 }
 
 function renderWithExtensionFixtures(cwd: string, element: ReactElement): string {
@@ -150,15 +155,18 @@ function renderWithExtensionFixtures(cwd: string, element: ReactElement): string
 }
 
 describe("Unified Plugins Hub, MCP and Skills navigation", () => {
-  it("consolidates BUILTIN_SETTINGS_NAV while preserving mcp/skills shellBridge compatibility", () => {
-    expect(BUILTIN_SETTINGS_NAV.map((item) => item.id)).toEqual([
+  it("consolidates BUILTIN_SETTINGS_PAGE_META while preserving mcp/skills shellBridge compatibility", () => {
+    const primaryLeftRail = BUILTIN_SETTINGS_PAGE_META.filter((item) => item.id !== "slots");
+    expect(primaryLeftRail.map((item) => item.id)).toEqual([
       "general",
       "appearance",
       "providers",
       "plugins",
     ]);
-    const pluginsNav = BUILTIN_SETTINGS_NAV.find((item) => item.id === "plugins");
+    const pluginsNav = BUILTIN_SETTINGS_PAGE_META.find((item) => item.id === "plugins");
     expect(pluginsNav?.wide).toBe(true);
+    expect(normalizeSettingsPageKey("mcp")).toBe("plugins");
+    expect(normalizeSettingsPageKey("skills")).toBe("plugins");
     expect(resolveSettingsPageId("mcp")).toBe("mcp");
     expect(resolveSettingsPageId("skills")).toBe("skills");
 
@@ -174,16 +182,28 @@ describe("Unified Plugins Hub, MCP and Skills navigation", () => {
     }
   });
 
-  it("renders unified PluginsSettingsPanel without top module tabs and auto-expands mcp / prompt-context drawers", () => {
-    const mcpHtml = renderWithExtensionFixtures("/repo", createElement(SettingsModal, {
-      settings: null,
-      cwd: "/repo",
-      initialPage: "mcp",
-      onSave: () => undefined,
-      onClose: () => undefined,
-    }));
+  it("renders unified PluginsSettingsPanel via CoreSettingsShell without top module tabs and auto-expands mcp / prompt-context drawers", async () => {
+    const { root, registry } = await createSettingsAndSidebarHarness();
+    const renderSettingsFor = (page: string) => {
+      root.navigationService.openSettings(page);
+      return renderWithExtensionFixtures(
+        "/repo",
+        createElement(
+          SlotKernelProvider,
+          { registry, ctx: root },
+          createElement(SlotHost, {
+            slotKey: "shell.modals",
+            kind: "list",
+            scope: "root",
+            props: { cwd: "/repo", sessionFile: null },
+          }),
+        ),
+      );
+    };
+
+    const mcpHtml = renderSettingsFor("mcp");
     expect(mcpHtml).toContain("扩展插件");
-    expect(mcpHtml).not.toContain("aria-label=\"扩展能力模块\"");
+    expect(mcpHtml).not.toContain('aria-label="扩展能力模块"');
     expect(mcpHtml).not.toContain("打开 MCP 服务面板");
     expect(mcpHtml).toContain("工具调用安全确认");
     expect(mcpHtml).toContain("已配置服务器");
@@ -191,55 +211,49 @@ describe("Unified Plugins Hub, MCP and Skills navigation", () => {
     expect(mcpHtml).toContain("高级能力探测（Resources · Prompts）");
     expect(mcpHtml).not.toContain("搜索技能、/skill 命令或插件来源…");
 
-    const skillsHtml = renderWithExtensionFixtures("/repo", createElement(SettingsModal, {
-      settings: null,
-      cwd: "/repo",
-      initialPage: "skills",
-      onSave: () => undefined,
-      onClose: () => undefined,
-    }));
-    expect(skillsHtml).not.toContain("aria-label=\"扩展能力模块\"");
+    const skillsHtml = renderSettingsFor("skills");
+    expect(skillsHtml).not.toContain('aria-label="扩展能力模块"');
     expect(skillsHtml).toContain("插件附带 1 项");
     expect(skillsHtml).toContain("搜索技能、/skill 命令或插件来源…");
     expect(skillsHtml).toContain("插件 · demo-pack");
     expect(skillsHtml).not.toContain("工具调用安全确认");
 
-    const pluginsHtml = renderWithExtensionFixtures("/repo", createElement(SettingsModal, {
-      settings: null,
-      cwd: "/repo",
-      initialPage: "plugins",
-      onSave: () => undefined,
-      onClose: () => undefined,
-    }));
+    const pluginsHtml = renderSettingsFor("plugins");
     expect(pluginsHtml).toContain("扩展插件");
-    expect(pluginsHtml).not.toContain("aria-label=\"扩展能力模块\"");
+    expect(pluginsHtml).not.toContain('aria-label="扩展能力模块"');
     expect(pluginsHtml).toContain("官方插件");
     expect(pluginsHtml).toContain("项目级");
   });
 
-  it("renders a single 扩展插件 sidebar button wired to main-stage navigation", () => {
-    const withPluginsHtml = renderToStaticMarkup(withQueryClient(createElement(
-      SidebarHeaderAndPopovers,
-      makeSidebarHeaderProps({ onOpenPlugins: () => undefined, activeHub: "plugins" }),
-    )));
-    expect(withPluginsHtml).toContain("扩展插件");
-    expect(withPluginsHtml).toContain("nav-item active");
-    expect(withPluginsHtml).not.toContain("MCP 服务");
-    expect(withPluginsHtml).not.toContain(">技能<");
+  it("renders a single 扩展插件 sidebar button in CoreSidebarPrimaryNav wired to main-stage navigation", async () => {
+    const { root, registry } = await createSettingsAndSidebarHarness();
+    root.navigationService.setHubView("plugins");
 
-    const withoutPluginsHtml = renderToStaticMarkup(withQueryClient(createElement(
-      SidebarHeaderAndPopovers,
-      makeSidebarHeaderProps({ onOpenPlugins: undefined }),
-    )));
-    expect(withoutPluginsHtml).not.toContain("扩展插件");
-    expect(withoutPluginsHtml).not.toContain("MCP 服务");
+    const navHtml = renderToStaticMarkup(
+      withQueryClient(
+        createElement(
+          SlotKernelProvider,
+          { registry, ctx: root },
+          createElement(SlotHost, {
+            slotKey: "sidebar.nav",
+            kind: "list",
+            scope: "root",
+            props: { cwd: "/repo", sessionFile: null, activeView: "plugins" },
+          }),
+        ),
+      ),
+    );
+    expect(navHtml).toContain("扩展插件");
+    expect(navHtml).toContain("nav-item active");
+    expect(navHtml).not.toContain("MCP 服务");
+    expect(navHtml).not.toContain(">技能<");
   });
 
   it("renders standalone PluginsHubPage with plugin filter tabs and no 3-module sub-tab bar", () => {
     const hubHtml = renderToStaticMarkup(withQueryClient(createElement(PluginsHubPage, {
       cwd: "/repo",
     })));
-    expect(hubHtml).not.toContain("aria-label=\"扩展能力模块\"");
+    expect(hubHtml).not.toContain('aria-label="扩展能力模块"');
     expect(hubHtml).toContain("全部");
     expect(hubHtml).toContain("官方插件");
     expect(hubHtml).toContain("核心能力");

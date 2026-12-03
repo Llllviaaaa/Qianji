@@ -60,8 +60,8 @@ Before editing core workbench components, check whether the capability belongs i
 2. **Fault-Isolated Slot Rendering**:
    - **Never** call `entry.render(ctx)` directly in JSX (forbidden by `eslint.config.js`). Always mount plugin contributions through [`<PluginSlot>`](src/components/common/PluginSlot.tsx) / [`<SlotEntryHost>`](src/components/common/ErrorBoundary.tsx) (legacy `ctx.contributions`) or [`<SlotRoot>` / `<SlotHost>` / `renderSlot` / `renderSlotChain` / `renderFactory`](src/kernel/slots/renderer.tsx) (`@qianji/client-slots`) so synchronous throws and React Hooks stay isolated inside a dedicated child Fiber with automatic abdication and Reload/Disable recovery.
 3. **Component Size Budgets**:
-   - The 7 top-level shell/panel entry files (`src/App.tsx`, `PluginsSettingsPanel.tsx`, `ModelsPage.tsx`, `IntelligentUiCard.tsx`, `Sidebar.tsx`, `Message.tsx`, `Composer.tsx`) must remain **`<= 350` physical lines** each.
-   - Modular subdirectories (`src/components/{ui,plugins,models,shell,intelligent-ui,sidebar,message,composer}/**`) enforce ESLint **`max-lines: 400`** (excluding blank lines and comments).
+   - The 7 top-level shell/panel entry files (`src/App.tsx`, `PluginsSettingsPanel.tsx`, `ModelsPage.tsx`, `IntelligentUiCard.tsx`, `CoreSidebarPlugin.tsx`, `Message.tsx`, `Composer.tsx`) must remain **`<= 350` physical lines** each (`src/App.tsx` **`<= 150`**).
+   - Modular subdirectories (`src/components/{ui,plugins,models,intelligent-ui,message,composer}/**`) enforce ESLint **`max-lines: 400`** (excluding blank lines and comments).
    - Every other `.ts`/`.tsx` file under `src/` and `packages/*/src` stays within **500 physical lines**. Files that were already larger are frozen at their ceilings in [`tests/test-file-size-ratchet.test.ts`](tests/test-file-size-ratchet.test.ts). Split them instead of growing them, and lower the ceiling (or drop the entry) when they shrink.
 4. **React Hooks & TypeScript Hygiene (`eslint.config.js`)**:
    - Zero `!` non-null assertions (`@typescript-eslint/no-non-null-assertion: "error"`).
@@ -78,7 +78,7 @@ Whenever adding or renaming a desktop setting, update **all five** locations tog
 1. [`packages/protocol/src/app-settings.ts`](packages/protocol/src/app-settings.ts) — Add field to `AppSettings` interface, `DEFAULT_APP_SETTINGS`, and `APP_SETTINGS_KEYS`.
 2. [`src-tauri/src/config.rs`](src-tauri/src/config.rs) — Add corresponding `#[serde(default = "...")]` field to `pub struct AppSettings` and `impl Default for AppSettings` under `#[serde(rename_all = "camelCase")]` so Rust never silently drops the field on save.
 3. [`packages/host/src/desktop-settings.ts`](packages/host/src/desktop-settings.ts) — Wire runtime synchronization into `harness.json` / Host state if the Host consumes the setting.
-4. [`src/components/SettingsModal.tsx`](src/components/SettingsModal.tsx) (and [`src/types.ts`](src/types.ts) re-exports) — Expose or preserve the field in `DEFAULT_SETTINGS` and settings UI.
+4. [`src/types.ts`](src/types.ts) (`DEFAULT_SETTINGS` / `DEFAULT_APP_SETTINGS`) and [`src/components/settings/settingsPrimitives.tsx`](src/components/settings/settingsPrimitives.tsx) / `src/builtin-plugins/core-settings/` — Preserve the field in `DEFAULT_SETTINGS` and expose it in the live settings pages.
 5. [`tests/test-appsettings-alignment.test.ts`](tests/test-appsettings-alignment.test.ts) — Run Vitest to confirm 1:1 camelCase ↔ snake_case key parity across Protocol, Rust, and React.
 
 ---

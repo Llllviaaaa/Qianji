@@ -14,18 +14,21 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Context } from "@deepseek-ai/cordis";
 import * as qianjiClient from "@qianji/client";
 import { CLIENT_SLOT_CATALOG, type PluginInfo } from "@qianji/protocol";
+import { coreSettingsPlugin } from "../src/builtin-plugins/core-settings";
+import { coreSidebarPlugin } from "../src/builtin-plugins/core-sidebar";
+import { SidebarContextMenus } from "../src/builtin-plugins/core-sidebar/CoreSidebarMenus";
 import { PluginMenuItems, hasMenuItems, visibleMenuItems } from "../src/components/common/PluginMenuItems";
 import { Markdown } from "../src/components/Markdown";
 import { PluginsSettingsPanel } from "../src/components/PluginsSettingsPanel";
-import { Sidebar } from "../src/components/Sidebar";
-import { SidebarThreadMenu } from "../src/components/sidebar/SidebarThreadMenu";
-import { SidebarThreadRow } from "../src/components/sidebar/SidebarThreadRow";
-import { SettingsModal } from "../src/components/SettingsModal";
+import { registerHostComponentFactories } from "../src/kernel/primitives/hostComponentFactories";
+import { registerFrontendServices } from "../src/kernel/services";
 import {
-  PluginSettingsContent,
-  pluginSettingsNavItems,
-  sectionsForSettingsPage,
-} from "../src/components/settings/settingsNavigation";
+  ClientSlotsService,
+  CORE_SLOT_SPECS,
+  SlotHost,
+  SlotKernelProvider,
+  SlotRegistry,
+} from "../src/kernel/slots";
 import {
   ClientContributionService,
   clientContributions,
@@ -39,14 +42,14 @@ import {
   normalizeKeyChord,
   runPluginCallback,
 } from "../src/lib/pluginKeybindings";
+import { queryKeys } from "../src/lib/queries";
+import { createQueryClient } from "../src/lib/queryClient";
 import {
   bindShellNavigation,
   requestOpenHubPage,
   requestOpenSettings,
   resolveSettingsPageId,
 } from "../src/lib/shellBridge";
-import { queryKeys } from "../src/lib/queries";
-import { createQueryClient } from "../src/lib/queryClient";
 import { generatePluginTypes } from "../scripts/generate-plugin-types.mjs";
 import { withQueryClient } from "./support/withQueryClient";
 
@@ -64,7 +67,33 @@ function keydown(init: { key: string; code?: string; ctrlKey?: boolean; shiftKey
   return event;
 }
 
-afterEach(() => {
+const activeUiDisposers: Array<() => Promise<void>> = [];
+
+async function createCoreUiHarness() {
+  const root = new Context();
+  const registry = new SlotRegistry();
+  registry.defineSlot("shell.modals", CORE_SLOT_SPECS["shell.modals"]);
+  registry.defineSlot("shell.sidebar", CORE_SLOT_SPECS["shell.sidebar"]);
+  const slotsFiber = await root.plugin(ClientSlotsService, registry);
+  await registerFrontendServices(root, { shortcutTarget: null });
+  const disposeFactories = registerHostComponentFactories(registry);
+  const settingsFiber = await root.plugin(coreSettingsPlugin);
+  const sidebarFiber = await root.plugin(coreSidebarPlugin);
+
+  activeUiDisposers.push(async () => {
+    disposeFactories();
+    await Promise.resolve(sidebarFiber.dispose()).catch(() => undefined);
+    await Promise.resolve(settingsFiber.dispose()).catch(() => undefined);
+    await Promise.resolve(slotsFiber.dispose()).catch(() => undefined);
+    registry.dispose();
+  });
+  return { root, registry };
+}
+
+afterEach(async () => {
+  while (activeUiDisposers.length > 0) {
+    await activeUiDisposers.pop()?.();
+  }
   clientContributions.clear();
   for (const id of Object.keys(getClientRenderErrors())) clearClientRenderError(id, false);
 });
@@ -190,28 +219,39 @@ describe("menus", () => {
     expect(hasMenuItems(items, "thread.more")).toBe(true);
   });
 
-  it("adds a session right-click menu with built-in pin/archive and sidebar.thread plugin items", () => {
+  it("renders CoreSidebarMenus thread context menu with built-in actions and sidebar.thread plugin items", async () => {
+    const { root, registry } = await createCoreUiHarness();
     const session = { file: "/sessions/a.jsonl", sessionId: "a", cwd: "/work/app", name: "修复登录", messageCount: 4 };
-    const menuProps = {
-      menu: { session, top: 120 },
-      pinned: true,
-      onClose: () => undefined,
+    const emptyProjectItems: readonly qianjiClient.ResolvedMenuItem<"sidebar.project">[] = [];
+    const emptyThreadItems: readonly qianjiClient.ResolvedMenuItem<"sidebar.thread">[] = [];
+    const baseMenuProps = {
+      projectMenu: null,
+      projectPinned: false,
+      projectItems: emptyProjectItems,
+      onTogglePinProject: () => undefined,
+      onOpenProjectFolder: () => undefined,
+      onCreateWorktree: () => undefined,
+      onBeginRenameProject: () => undefined,
+      onArchiveProject: () => undefined,
+      onRemoveProject: () => undefined,
+      onCloseProjectMenu: () => undefined,
+      threadMenu: { session, top: 120 },
+      pinnedFiles: [session.file],
+      onBeginRenameSession: () => undefined,
       onTogglePinned: () => undefined,
-      onArchive: () => undefined,
+      onArchiveSession: () => undefined,
+      onDeleteSession: () => undefined,
+      onCloseThreadMenu: () => undefined,
     };
-    const builtinOnly = renderToStaticMarkup(createElement(SidebarThreadMenu, menuProps));
+
+    const builtinOnly = renderToStaticMarkup(createElement(SidebarContextMenus<"sidebar.project", "sidebar.thread">, {
+      ...baseMenuProps,
+      threadItems: emptyThreadItems,
+    }));
+    expect(builtinOnly).toContain("重命名对话");
     expect(builtinOnly).toContain("取消置顶对话");
     expect(builtinOnly).toContain("归档对话");
-    expect(builtinOnly).not.toContain("sidebar-popover-separator");
-
-    const withManageActions = renderToStaticMarkup(createElement(SidebarThreadMenu, {
-      ...menuProps,
-      onBeginRename: () => undefined,
-      onDelete: () => undefined,
-    }));
-    expect(withManageActions).toContain("重命名对话");
-    expect(withManageActions).toContain("删除对话");
-    expect(withManageActions).toContain("sidebar-popover-separator");
+    expect(builtinOnly).toContain("删除对话");
 
     const seen: unknown[] = [];
     clientContributions.registerMenuItem({
@@ -224,27 +264,53 @@ describe("menus", () => {
       },
       onSelect: () => undefined,
     });
-    clientContributions.registerMenuItem({ id: "project-only", location: "sidebar.project", label: "项目项", onSelect: () => undefined });
-    const withPlugin = renderToStaticMarkup(createElement(SidebarThreadMenu, menuProps));
-    expect(withPlugin).toContain('<div class="sidebar-popover-separator" role="separator"></div>');
+    clientContributions.registerMenuItem({
+      id: "project-only",
+      location: "sidebar.project",
+      label: "项目项",
+      onSelect: () => undefined,
+    });
+    const threadItems = root.menuService.getItems("sidebar.thread", {
+      cwd: "/work/app",
+      sessionFile: "/sessions/a.jsonl",
+      title: "修复登录",
+    });
+    const withPlugin = renderToStaticMarkup(createElement(SidebarContextMenus<"sidebar.project", "sidebar.thread">, {
+      ...baseMenuProps,
+      threadItems,
+    }));
+    expect(withPlugin).toContain('<div class="sidebar-popover-separator"></div>');
     expect(withPlugin).toContain("导出会话");
     expect(withPlugin).not.toContain("项目项");
     expect(seen).toEqual([{ cwd: "/work/app", sessionFile: "/sessions/a.jsonl", title: "修复登录" }]);
 
-    // The row hands right-clicks to the menu opener.
-    const onContextMenu = vi.fn();
-    const row = SidebarThreadRow({
-      session,
-      active: false,
-      running: false,
-      approval: false,
-      pinned: false,
-      onOpen: () => undefined,
-      onTogglePinned: () => undefined,
-      onArchive: () => undefined,
-      onContextMenu,
-    });
-    expect(row.props.onContextMenu).toBe(onContextMenu);
+    // Live CoreSidebarSessionRow renders through sidebar.sessionRow slot with title and menu controls.
+    const rowHtml = renderToStaticMarkup(
+      createElement(
+        SlotKernelProvider,
+        { registry, ctx: root },
+        createElement(SlotHost, {
+          slotKey: "sidebar.sessionRow",
+          kind: "chain",
+          scope: "root",
+          props: {
+            session,
+            active: false,
+            running: false,
+            approval: false,
+            pinned: false,
+            onSelect: () => undefined,
+            onTogglePinned: () => undefined,
+            onArchive: () => undefined,
+            onOpenMenu: () => undefined,
+            onContextMenu: () => undefined,
+          },
+        }),
+      ),
+    );
+    expect(rowHtml).toContain("thread-row-shell");
+    expect(rowHtml).toContain("修复登录");
+    expect(rowHtml).toContain('aria-label="更多会话操作"');
   });
 
   it("runs plugin callbacks without letting sync throws or rejections escape", async () => {
@@ -325,40 +391,8 @@ describe("keybindings", () => {
 });
 
 describe("settings pages and sections", () => {
-  it("maps plugin pages to plugin:<id> nav entries and routes sections to their page", () => {
-    clientContributions.registerSettingsPage({ id: "sync", label: "同步", subtitle: "云同步", wide: true, render: () => null });
-    const [nav] = pluginSettingsNavItems(clientContributions.getSnapshot().settingsPages);
-    expect(nav).toMatchObject({ id: "plugin:sync", label: "同步", heading: "同步", subtitle: "云同步", wide: true });
-
-    const sections = [
-      { id: "on-general", page: "general", render: () => null },
-      { id: "on-sync", page: "sync", render: () => null },
-      { id: "on-sync-prefixed", page: "plugin:sync", render: () => null },
-    ];
-    expect(sectionsForSettingsPage(sections, "general").map((s) => s.id)).toEqual(["on-general"]);
-    expect(sectionsForSettingsPage(sections, "plugin:sync").map((s) => s.id)).toEqual(["on-sync", "on-sync-prefixed"]);
-    expect(sectionsForSettingsPage(sections, "appearance")).toEqual([]);
-  });
-
-  it("renders plugin section cards inside isolated slot hosts", () => {
-    const html = renderToStaticMarkup(createElement(PluginSettingsContent, {
-      page: { id: "general", label: "通用", heading: "通用", subtitle: "", icon: null, wide: false },
-      sections: [{
-        id: "backup",
-        pluginId: "backup-plugin",
-        page: "general",
-        title: "自动备份",
-        render: ({ page }) => createElement("p", null, `备份设置@${page}`),
-      }],
-      context: { cwd: "/repo", sessionFile: null, page: "general", closeSettings: () => undefined },
-    }));
-    expect(html).toContain("<h2>自动备份</h2>");
-    expect(html).toContain("备份设置@general");
-    expect(html).toContain('data-qj-plugin="backup-plugin"');
-    expect(html).toContain('data-qj-slot="settings.sections"');
-  });
-
-  it("adds an 扩展 group to the Settings sidebar and opens a plugin page with its sections", () => {
+  it("adds an 扩展 group to CoreSettingsShell sidebar, opens a plugin page, and isolates plugin section cards", async () => {
+    const { root, registry } = await createCoreUiHarness();
     clientContributions.registerSettingsPage({
       id: "sync",
       pluginId: "sync-plugin",
@@ -371,26 +405,65 @@ describe("settings pages and sections", () => {
       pluginId: "sync-plugin",
       page: "sync",
       title: "高级",
-      render: () => createElement("span", null, "高级同步选项"),
+      render: ({ page }) => createElement("span", null, `高级同步选项@${page}`),
     });
-    const html = renderToStaticMarkup(withQueryClient(createElement(SettingsModal, {
-      settings: null,
-      cwd: "/repo",
-      initialPage: "plugin:sync",
-      onSave: () => undefined,
-      onClose: () => undefined,
-    })));
-    expect(html).toContain('class="settings-nav-group-label">扩展</span>');
-    expect(html).not.toContain('class="plugins-subtabs-bar"');
-    expect(html).toContain("云同步");
-    expect(html).toContain("跨设备同步会话");
-    expect(html).toContain('class="settings-header-sub">跨设备同步会话</p>');
-    expect(html).toContain("同步页@/repo");
-    expect(html).toContain("高级同步选项");
-    expect(html).toMatch(/<button[^>]*class="active"[^>]*data-qj-contributed-by="sync-plugin"/);
+    clientContributions.registerSettingsSection({
+      id: "backup",
+      pluginId: "backup-plugin",
+      page: "general",
+      title: "自动备份",
+      render: ({ page }) => createElement("p", null, `备份设置@${page}`),
+    });
+
+    root.navigationService.openSettings("plugin:sync");
+    const syncHtml = renderToStaticMarkup(
+      withQueryClient(
+        createElement(
+          SlotKernelProvider,
+          { registry, ctx: root },
+          createElement(SlotHost, {
+            slotKey: "shell.modals",
+            kind: "list",
+            scope: "root",
+            props: { cwd: "/repo", sessionFile: null },
+          }),
+        ),
+      ),
+    );
+    expect(syncHtml).toContain('class="settings-nav-group-label">扩展</span>');
+    expect(syncHtml).not.toContain('class="plugins-subtabs-bar"');
+    expect(syncHtml).toContain("云同步");
+    expect(syncHtml).toContain("跨设备同步会话");
+    expect(syncHtml).toContain('class="settings-header-sub">跨设备同步会话</p>');
+    expect(syncHtml).toContain("同步页@/repo");
+    expect(syncHtml).toContain("高级同步选项@plugin:sync");
+    expect(syncHtml).toContain('data-qj-plugin="sync-plugin"');
+    expect(syncHtml).toContain('data-qj-slot="settings.sections"');
+    expect(syncHtml).toMatch(/<button[^>]*class="active"[^>]*data-qj-contributed-by="sync-plugin"/);
+
+    root.navigationService.openSettings("general");
+    const generalHtml = renderToStaticMarkup(
+      withQueryClient(
+        createElement(
+          SlotKernelProvider,
+          { registry, ctx: root },
+          createElement(SlotHost, {
+            slotKey: "shell.modals",
+            kind: "list",
+            scope: "root",
+            props: { cwd: "/repo", sessionFile: null },
+          }),
+        ),
+      ),
+    );
+    expect(generalHtml).toContain("<h2>自动备份</h2>");
+    expect(generalHtml).toContain("备份设置@general");
+    expect(generalHtml).toContain('data-qj-plugin="backup-plugin"');
+    expect(generalHtml).toContain('data-qj-slot="settings.sections"');
   });
 
-  it("shows an extension filter box when 6+ settings pages exist and hides duplicate card 配置 buttons", () => {
+  it("shows an extension filter box when 6+ settings pages exist and hides duplicate card 配置 buttons", async () => {
+    const { root, registry } = await createCoreUiHarness();
     for (let i = 1; i <= 6; i += 1) {
       clientContributions.registerSettingsPage({
         id: `ext-page-${i}`,
@@ -399,13 +472,21 @@ describe("settings pages and sections", () => {
         render: () => createElement("div", null, `页 ${i}`),
       });
     }
-    const settingsHtml = renderToStaticMarkup(withQueryClient(createElement(SettingsModal, {
-      settings: null,
-      cwd: "/repo",
-      initialPage: "general",
-      onSave: () => undefined,
-      onClose: () => undefined,
-    })));
+    root.navigationService.openSettings("general");
+    const settingsHtml = renderToStaticMarkup(
+      withQueryClient(
+        createElement(
+          SlotKernelProvider,
+          { registry, ctx: root },
+          createElement(SlotHost, {
+            slotKey: "shell.modals",
+            kind: "list",
+            scope: "root",
+            props: { cwd: "/repo", sessionFile: null },
+          }),
+        ),
+      ),
+    );
     expect(settingsHtml).toContain('class="settings-nav-group-count">6</em>');
     expect(settingsHtml).toContain('class="settings-nav-filter-input"');
     expect(settingsHtml).toContain('aria-label="筛选扩展设置"');
@@ -486,61 +567,55 @@ describe("settings pages and sections", () => {
     expect(cardChunk("observability")).not.toContain("<span>配置</span>");
   });
 
-  it("falls back to the general page when the requested plugin page is not registered", () => {
-    const html = renderToStaticMarkup(withQueryClient(createElement(SettingsModal, {
-      settings: null,
-      cwd: "/repo",
-      initialPage: "plugin:missing",
-      onSave: () => undefined,
-      onClose: () => undefined,
-    })));
+  it("falls back to the general page when the requested plugin page is not registered", async () => {
+    const { root, registry } = await createCoreUiHarness();
+    root.navigationService.openSettings("plugin:missing");
+    const html = renderToStaticMarkup(
+      withQueryClient(
+        createElement(
+          SlotKernelProvider,
+          { registry, ctx: root },
+          createElement(SlotHost, {
+            slotKey: "shell.modals",
+            kind: "list",
+            scope: "root",
+            props: { cwd: "/repo", sessionFile: null },
+          }),
+        ),
+      ),
+    );
     expect(html).not.toContain("settings-nav-group-label");
     expect(html).toContain("对话与输入");
   });
 
-  it("renders plugin pages inside sidebar-main-nav with overflow folding and places leftSidebar above sidebar-footer", () => {
-    const pages = [
-      { id: "p1", pluginId: "ext-1", label: "扩展页一", render: () => null },
-      { id: "p2", pluginId: "ext-2", label: "扩展页二", render: () => null },
-      { id: "p3", pluginId: "ext-3", label: "扩展页三", render: () => null },
-      { id: "p4", pluginId: "ext-4", label: "扩展页四", render: () => null },
-    ];
-    const leftSections = [
-      {
-        id: "sidebar-status-card",
-        pluginId: "status-plugin",
-        render: ({ cwd }: { cwd: string }) => createElement("div", { className: "plugin-sidebar-card" }, `状态:${cwd}`),
-      },
-    ];
-    const html = renderToStaticMarkup(withQueryClient(createElement(Sidebar, {
-      sessions: [],
-      currentSessionFile: null,
-      runningSessionFiles: [],
-      approvalSessionFiles: [],
-      notifications: [],
-      cwd: "/repo",
-      newTaskActive: false,
-      activeHub: "plugin:p4",
-      onNewSession: () => undefined,
-      onOpenScheduled: () => undefined,
-      onOpenPlugins: () => undefined,
-      pluginPages: pages,
-      onOpenPluginPage: () => undefined,
-      leftSidebarSections: leftSections,
-      onOpenSession: () => undefined,
-      onOpenNotification: () => undefined,
-      onMarkAllNotificationsRead: () => undefined,
-      onDismissNotification: () => undefined,
-      onOpenProject: () => undefined,
-      onNewProjectSession: () => undefined,
-      onArchiveSession: () => undefined,
-      onSessionRestored: () => undefined,
-      onOpenProjectFolder: () => undefined,
-      onCreateWorktree: () => undefined,
-      onArchiveProject: () => undefined,
-      onOpenSettings: () => undefined,
-      onPickFolder: () => undefined,
-    })));
+  it("renders plugin pages inside CoreSidebarRoot sidebar-main-nav with overflow folding and places leftSidebar above sidebar-footer", async () => {
+    const { root, registry } = await createCoreUiHarness();
+    clientContributions.registerPage({ id: "p1", pluginId: "ext-1", label: "扩展页一", render: () => null });
+    clientContributions.registerPage({ id: "p2", pluginId: "ext-2", label: "扩展页二", render: () => null });
+    clientContributions.registerPage({ id: "p3", pluginId: "ext-3", label: "扩展页三", render: () => null });
+    clientContributions.registerPage({ id: "p4", pluginId: "ext-4", label: "扩展页四", render: () => null });
+    clientContributions.registerLeftSidebar({
+      id: "sidebar-status-card",
+      pluginId: "status-plugin",
+      render: ({ cwd }) => createElement("div", { className: "plugin-sidebar-card" }, `状态:${cwd}`),
+    });
+    root.workspaceService.selectWorkspace("/repo");
+    root.navigationService.openPluginPage("p4");
+
+    const html = renderToStaticMarkup(
+      withQueryClient(
+        createElement(
+          SlotKernelProvider,
+          { registry, ctx: root },
+          createElement(SlotHost, {
+            slotKey: "shell.sidebar",
+            kind: "single",
+            scope: "root",
+            props: { visible: true, width: 260 },
+          }),
+        ),
+      ),
+    );
 
     const navMatch = /<nav class="sidebar-main-nav">([\s\S]*?)<\/nav>/.exec(html);
     expect(navMatch).not.toBeNull();
