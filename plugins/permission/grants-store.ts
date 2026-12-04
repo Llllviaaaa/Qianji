@@ -1,6 +1,7 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { Context } from "@deepseek-ai/cordis";
+import { writeJsonAtomic } from "@qianji/kernel";
 import { currentBranch, latestCustom, type Session } from "@qianji/session";
 import {
   CORE_PERMISSIONS_NAMESPACE,
@@ -45,11 +46,7 @@ function readAlwaysRules(dataDir: string): PermissionGrantRule[] {
 }
 
 function writeAlwaysRules(dataDir: string, rules: readonly PermissionGrantRule[]): void {
-  const file = alwaysRulesFilePath(dataDir);
-  mkdirSync(dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}.tmp`;
-  writeFileSync(tmp, `${JSON.stringify({ version: 1, rules }, null, 2)}\n`, "utf8");
-  renameSync(tmp, file);
+  writeJsonAtomic(alwaysRulesFilePath(dataDir), { version: 1, rules });
 }
 
 export function deduplicateRuleList(rules: readonly PermissionGrantRule[]): PermissionGrantRule[] {

@@ -5,7 +5,7 @@
  *   working end-to-end with `createClientPluginRuntime` and `SafeModeController`
  * - `SafeModeBanner` (`src/kernel/runtime/SafeModeBanner.tsx`)
  */
-import { act, createElement, type ReactNode } from "react";
+import { act, createElement, StrictMode, useEffect, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -17,14 +17,18 @@ import type {
   PluginInfo,
 } from "@qianji/protocol";
 import {
+  AbdicationTracker,
   ClientSlotsService,
   CORE_SLOT_SPECS,
+  LegacyContributionHost,
+  SlotFactoryHost,
   SlotHost,
   SlotKernelProvider,
   SlotRegistry,
   SlotRoot,
   type CoreSlotKey,
 } from "@qianji/client-slots";
+import { SlotStoreRegistry } from "../src/kernel/store";
 import {
   clearPluginTiers,
   createBuiltinCorePluginCoordinator,
@@ -650,5 +654,324 @@ describe("ADR 0023 Wave 2A: CoreSlotMap, BuiltinCorePluginCoordinator & SafeMode
     unregister();
     await coordinator?.sync({ fetchList: false });
     expect(mounted).toBe(false);
+  });
+
+  it("ignores render-phase clientError on active external overrides and falls back only on load-phase clientError", async () => {
+    const root = new Context();
+    const changeListeners = new Set<(payload?: PluginChangedNotification) => void>();
+    let listCalls = 0;
+    let hostPlugins: PluginInfo[] = [
+      makePluginInfo({
+        id: "core-shell",
+        tier: "user",
+        enabled: true,
+        status: "active",
+        overridesBuiltin: true,
+        clientEtag: "etag-user-v1",
+      }),
+    ];
+
+    const coordinator = createBuiltinCorePluginCoordinator(root, {
+      safeMode: createSafeModeController({ windowLike: null, storage: createMemoryStorage() }),
+      hasExternalActivationError: () => false,
+      subscribeExternalErrors: () => () => undefined,
+      transport: {
+        list: async () => {
+          listCalls += 1;
+          return hostPlugins;
+        },
+        onChanged: (listener) => {
+          changeListeners.add(listener);
+          return () => changeListeners.delete(listener);
+        },
+      },
+      descriptors: [
+        {
+          id: "core-shell",
+          canDisable: false,
+          plugin: { name: "builtin-core-shell", apply() {} },
+        },
+      ],
+    });
+
+    await coordinator.sync({ fetchList: true });
+    expect(coordinator.isMounted("core-shell")).toBe(false);
+    expect(coordinator.getSnapshot().plugins.find((p) => p.id === "core-shell")?.status).toBe("overridden");
+    const callsAfterBoot = listCalls;
+
+    // 1. Render-phase clientError + `reason: "clientError"` change notification MUST NOT trigger refetch or mount duplicate builtin Fiber
+    hostPlugins = [
+      makePluginInfo({
+        id: "core-shell",
+        tier: "user",
+        enabled: true,
+        status: "active",
+        overridesBuiltin: true,
+        clientEtag: "etag-user-v1",
+        clientError: {
+          phase: "render",
+          message: "slot render error",
+        },
+      }),
+    ];
+    for (const listener of changeListeners) {
+      listener({ reason: "clientError", changedIds: ["core-shell"], plugins: hostPlugins });
+    }
+    await Promise.resolve();
+    expect(listCalls).toBe(callsAfterBoot);
+
+    // Even after an explicit full sync, render-phase clientError keeps override active (slot ErrorBoundary/abdication handles render errors)
+    await coordinator.sync({ fetchList: true });
+    expect(coordinator.isMounted("core-shell")).toBe(false);
+    expect(coordinator.getSnapshot().plugins.find((p) => p.id === "core-shell")?.status).toBe("overridden");
+
+    // 2. Load-phase clientError DOES fall back to mounting the builtin Fiber
+    hostPlugins = [
+      makePluginInfo({
+        id: "core-shell",
+        tier: "user",
+        enabled: true,
+        status: "active",
+        overridesBuiltin: true,
+        clientEtag: "etag-user-v1",
+        clientError: {
+          phase: "load",
+          message: "bundle failed to evaluate",
+        },
+      }),
+    ];
+    await coordinator.sync({ fetchList: true });
+    expect(coordinator.isMounted("core-shell")).toBe(true);
+    expect(coordinator.getSnapshot().plugins.find((p) => p.id === "core-shell")?.status).toBe("mounted");
+
+    await coordinator.dispose();
+  });
+
+  it("resyncs SlotFactoryHost to the live store seat after React.StrictMode double-effect unmount/remount", () => {
+    const stores = new SlotStoreRegistry();
+    const registry = new SlotRegistry({ stores });
+    const createdSeats: Array<{ id: number; disposed: boolean; label: string }> = [];
+    let observedStore: { id: number; disposed: boolean; label: string } | undefined;
+
+    registry.registerFactory("strict.demo", {
+      id: "strict-factory-entry",
+      pluginId: "strict-plugin",
+      tier: "builtin",
+      store: {
+        create: () => {
+          const seat = { id: createdSeats.length + 1, disposed: false, label: `seat-${createdSeats.length + 1}` };
+          createdSeats.push(seat);
+          return seat;
+        },
+        dispose: (seat: { id: number; disposed: boolean; label: string }) => {
+          seat.disposed = true;
+        },
+      },
+      component: ({ store }) => {
+        const s = store as { id: number; disposed: boolean; label: string } | undefined;
+        observedStore = s;
+        return createElement("div", { "data-testid": "strict-seat" }, `${s?.label ?? "none"}:${String(s?.disposed)}`);
+      },
+    });
+
+    let mounted: { container: MiniEl; unmount: () => void } | undefined;
+    try {
+      mounted = mountMiniDom(
+        createElement(
+          StrictMode,
+          null,
+          createElement(
+            SlotKernelProvider,
+            { registry },
+            createElement(SlotFactoryHost, {
+              factoryKey: "strict.demo",
+              occurrenceKey: "occ-1",
+              registry,
+            }),
+          ),
+        ),
+      );
+
+      // StrictMode ran mount -> cleanup (disposing seat 1) -> remount (creating seat 2);
+      // FactoryOccurrenceBody MUST re-render with the live seat 2 (`disposed === false`).
+      expect(createdSeats.length).toBeGreaterThanOrEqual(2);
+      expect(observedStore).toBeDefined();
+      expect(observedStore?.disposed).toBe(false);
+      expect(mounted.container.textContent).toContain(`${observedStore?.label}:false`);
+    } finally {
+      mounted?.unmount();
+      registry.dispose();
+    }
+  });
+
+  it("keeps WrapperErrorBoundary at consistent tree depth, handles list slot crashes without bogus abdications, and resets LegacyContributionHost on HMR", () => {
+    let etag = "v1";
+    const errorListeners = new Set<() => void>();
+    const recorded: Array<{ pluginId: string | undefined; slotId: string }> = [];
+    const cleared: Array<{ pluginId: string | undefined; slotId: string }> = [];
+
+    const abdication = new AbdicationTracker({
+      getCycle: () => ({ etag, configKey: "{}", reloadEpoch: 0 }),
+      recordError: (pluginId, slotId) => recorded.push({ pluginId, slotId }),
+      clearSlotError: (pluginId, slotId) => cleared.push({ pluginId, slotId }),
+      getLockout: () => ({ locked: false }),
+      subscribeErrors: (listener) => {
+        errorListeners.add(listener);
+        return () => errorListeners.delete(listener);
+      },
+    });
+    const registry = new SlotRegistry({ abdication });
+    const abdicateCount = { count: 0 };
+    abdication.onAbdicate(() => {
+      abdicateCount.count += 1;
+    });
+
+    const findButton = (node: MiniNode): MiniEl | null => {
+      if (node instanceof MiniEl && node.tagName === "BUTTON") return node;
+      for (const child of node.childNodes) {
+        const hit = findButton(child);
+        if (hit !== null) return hit;
+      }
+      return null;
+    };
+
+    // 1. Throwing wrapper abdicates while keeping `<WrapperErrorBoundary>` at the same depth (no extra inner unmount/remount on abdication re-render).
+    let innerMounts = 0;
+    let innerUnmounts = 0;
+    const InnerComp = () => {
+      useEffect(() => {
+        innerMounts += 1;
+        return () => {
+          innerUnmounts += 1;
+        };
+      }, []);
+      return createElement("span", { "data-testid": "inner-body" }, "inner-alive");
+    };
+
+    registry.register("shell.topbar", {
+      id: "inner-entry",
+      pluginId: "core-shell",
+      tier: "builtin",
+      component: InnerComp,
+    });
+    registry.wrap("shell.topbar", {
+      id: "broken-wrapper",
+      pluginId: "bad-wrapper-plugin",
+      tier: "user",
+      component: () => {
+        throw new Error("wrapper render boom");
+      },
+    });
+
+    // 2. `list` slot crash reports via reportLastResortCrash without emitting bogus onAbdicate records and clears on Retry.
+    let shouldThrowList = true;
+    registry.register("shell.statusbar", {
+      id: "user-list-item",
+      pluginId: "user-list-plugin",
+      tier: "user",
+      component: () => {
+        if (shouldThrowList) throw new Error("list item boom");
+        return createElement("span", null, "list-item-recovered");
+      },
+    });
+
+    // 3. LegacyContributionHost reports crash, clears on Retry, and resets on HMR cycle change.
+    let shouldThrowLegacy = true;
+    const consoleErrSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    let currentMount: { container: MiniEl; unmount: () => void } | undefined;
+    try {
+      currentMount = mountMiniDom(
+        createElement(
+          SlotKernelProvider,
+          { registry },
+          createElement(SlotHost, { slotKey: "shell.topbar", kind: "single", registry }),
+        ),
+      );
+      expect(currentMount.container.textContent).toContain("inner-alive");
+      expect(abdication.isAbdicated("wrap:shell.topbar", "broken-wrapper", "bad-wrapper-plugin")).toBe(true);
+      // InnerComp mounted cleanly inside WrapperErrorBoundary fallback and was NOT unmounted by the abdication re-render.
+      expect(innerMounts).toBe(1);
+      expect(innerUnmounts).toBe(0);
+      currentMount.unmount();
+      currentMount = undefined;
+
+      const abdicateCountBeforeList = abdicateCount.count;
+      const recordsBeforeList = abdication.getRecords().length;
+      currentMount = mountMiniDom(
+        createElement(
+          SlotKernelProvider,
+          { registry },
+          createElement(SlotHost, { slotKey: "shell.statusbar", kind: "list", registry }),
+        ),
+      );
+      expect(currentMount.container.textContent).toContain("list item boom");
+      expect(abdicateCount.count).toBe(abdicateCountBeforeList);
+      expect(abdication.getRecords().length).toBe(recordsBeforeList);
+      expect(
+        recorded.some((r) => r.pluginId === "user-list-plugin" && r.slotId === "shell.statusbar:user-list-item"),
+      ).toBe(true);
+
+      shouldThrowList = false;
+      const listRetryBtn = findButton(currentMount.container);
+      expect(listRetryBtn).not.toBeNull();
+      act(() => {
+        listRetryBtn?.dispatchEvent(new MiniEvent("click"));
+      });
+      expect(
+        cleared.some((c) => c.pluginId === "user-list-plugin" && c.slotId === "shell.statusbar:user-list-item"),
+      ).toBe(true);
+      expect(currentMount.container.textContent).toContain("list-item-recovered");
+      currentMount.unmount();
+      currentMount = undefined;
+
+      currentMount = mountMiniDom(
+        createElement(
+          SlotKernelProvider,
+          { registry },
+          createElement(LegacyContributionHost<{ label: string }>, {
+            pluginId: "legacy-hmr-plugin",
+            entryId: "action-1",
+            boundaryEntryId: "legacy:home.quickActions:action-1",
+            slotKey: "home.quickActions",
+            legacySlot: "home.quickActions",
+            renderFn: (ctx) => {
+              if (shouldThrowLegacy) throw new Error("legacy crash v1");
+              return createElement("span", null, `recovered:${ctx.label}`);
+            },
+            context: { label: "ok" },
+          }),
+        ),
+      );
+      expect(currentMount.container.textContent).toContain("legacy crash v1");
+      expect(
+        recorded.some(
+          (r) => r.pluginId === "legacy-hmr-plugin" && r.slotId === "home.quickActions:legacy:home.quickActions:action-1",
+        ),
+      ).toBe(true);
+
+      // Clicking Retry invokes onRetry -> clearSlotCrash (before HMR)
+      const retryBtn = findButton(currentMount.container);
+      expect(retryBtn).not.toBeNull();
+      act(() => {
+        retryBtn?.dispatchEvent(new MiniEvent("click"));
+      });
+      expect(
+        cleared.some(
+          (c) => c.pluginId === "legacy-hmr-plugin" && c.slotId === "home.quickActions:legacy:home.quickActions:action-1",
+        ),
+      ).toBe(true);
+
+      // Simulate HMR bundle ETag advance -> LegacyContributionHost remounts its error boundary and recovers automatically.
+      shouldThrowLegacy = false;
+      etag = "v2";
+      act(() => {
+        for (const listener of errorListeners) listener();
+      });
+      expect(currentMount.container.textContent).toContain("recovered:ok");
+    } finally {
+      currentMount?.unmount();
+      consoleErrSpy.mockRestore();
+      registry.dispose();
+    }
   });
 });

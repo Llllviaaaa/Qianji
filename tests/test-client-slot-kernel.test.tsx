@@ -17,6 +17,13 @@ import {
   type ModuleLoaderGlobal,
 } from "../src/lib/clientPluginRuntime";
 import {
+  clearClientSlotRenderError,
+  getClientPluginErrors,
+  getClientSlotLockout,
+  getPluginReloadEpoch,
+  recordClientRenderError,
+} from "../src/lib/clientPluginState";
+import {
   clearPluginTiers,
   createSafeModeController,
   createSafeModeGatedTransport,
@@ -41,6 +48,7 @@ import {
   ClientSlotsService,
   createBoundRenderers,
   createResourceCell,
+  LegacyContributionHost,
   resolveChainItems,
   SessionArea,
   SlotFactoryHost,
@@ -1400,6 +1408,180 @@ describe("ADR 0023 Phase 1: Typed Client Slot Kernel, Store, Runtime & Guardrail
       expect(explicitFallbackFactoryHtml).toContain("FACTORY_FALLBACK");
       expect(explicitFallbackFactoryHtml).not.toContain("Builtin Rich Button");
       expect(abdication.getRecord("factory:primitive.button", "core-primitives:button")).toBeDefined();
+    } finally {
+      registry.dispose();
+    }
+  });
+
+  it("handles route-scoped builtin chain crashes, throwing select predicates, list crashes, Retry lockout clearing, and LegacyContributionHost HMR reset", () => {
+    const recordedErrors: Array<{ pluginId: string | undefined; slotId: string; error: unknown }> = [];
+    const clearedSlots: Array<{ pluginId: string | undefined; slotId: string }> = [];
+    const lockedSlots = new Map<string, string>();
+    const errorListeners = new Set<() => void>();
+    let epoch = 0;
+
+    const emitErrors = () => {
+      for (const listener of [...errorListeners]) listener();
+    };
+    const abdication = new AbdicationTracker({
+      getCycle: () => ({ etag: `e-${epoch}`, configKey: "{}", reloadEpoch: epoch }),
+      recordError: (pluginId, slotId, error) => {
+        recordedErrors.push({ pluginId, slotId, error });
+        lockedSlots.set(`${pluginId ?? ""}\u0000${slotId}`, error instanceof Error ? error.message : String(error));
+        emitErrors();
+      },
+      clearSlotError: (pluginId, slotId) => {
+        clearedSlots.push({ pluginId, slotId });
+        lockedSlots.delete(`${pluginId ?? ""}\u0000${slotId}`);
+        emitErrors();
+      },
+      getLockout: (pluginId, slotId) => {
+        const msg = lockedSlots.get(`${pluginId ?? ""}\u0000${slotId}`);
+        return msg === undefined ? { locked: false } : { locked: true, message: msg };
+      },
+      subscribeErrors: (listener) => {
+        errorListeners.add(listener);
+        return () => {
+          errorListeners.delete(listener);
+        };
+      },
+    });
+    const registry = new SlotRegistry({ abdication, stores: new SlotStoreRegistry() });
+
+    try {
+      // 1. Route-scoped builtin chain (`shell.stage`): non-matching siblings must NOT make a sole matching builtin abdicate
+      registry.register("shell.stage", {
+        id: "core-home:stage",
+        pluginId: "core-home",
+        tier: "builtin",
+        priority: 0,
+        select: (p) => (p.route?.kind === "home" ? true : false),
+        component: () => createElement("section", null, "Home Stage"),
+      });
+      registry.register("shell.stage", {
+        id: "core-hubs:stage",
+        pluginId: "core-hubs",
+        tier: "builtin",
+        priority: 0,
+        select: (p) => (p.route?.kind === "hub" ? true : false),
+        component: () => createElement("section", null, "Hub Stage"),
+      });
+      registry.register("shell.stage", {
+        id: "core-conversation:stage",
+        pluginId: "core-conversation",
+        tier: "builtin",
+        priority: 0,
+        select: (p) => (p.route?.kind === "session" ? true : false),
+        component: () => createElement("section", null, "Conversation Stage"),
+      });
+
+      abdication.reportLastResortCrash("shell.stage", "core-home:stage", "core-home", new Error("home crash"));
+      const homeHtml = renderToStaticMarkup(
+        createElement(SlotHost, {
+          slotKey: "shell.stage",
+          kind: "chain",
+          props: { route: { kind: "home" } },
+          registry,
+          fallback: createElement("div", null, "STAGE_EMPTY"),
+        }),
+      );
+      expect(homeHtml).toContain("Home Stage");
+      expect(homeHtml).not.toContain("STAGE_EMPTY");
+      expect(abdication.getRecords()).toHaveLength(0);
+
+      // 2. Throwing `select()` on a sole builtin chain entry reports last-resort crash without permanently black-holing it
+      registry.register("conversation.thinking", {
+        id: "core-conversation:thinking",
+        pluginId: "core-conversation",
+        tier: "builtin",
+        priority: -100,
+        select: (p) => {
+          if (p.thinking === undefined) throw new TypeError("transient missing thinking");
+          return String(p.thinking).trim() !== "" ? true : null;
+        },
+        component: () => createElement("aside", null, "Thinking Block"),
+      });
+
+      const badItems = resolveChainItems(
+        "conversation.thinking",
+        registry.getRankedCandidates("conversation.thinking"),
+        { thinking: undefined },
+        registry,
+      );
+      expect(badItems).toHaveLength(0);
+      expect(abdication.getRecord("conversation.thinking", "core-conversation:thinking")).toBeUndefined();
+      expect(
+        recordedErrors.some((entry) => entry.slotId === "conversation.thinking:core-conversation:thinking"),
+      ).toBe(true);
+
+      // Next render with valid props immediately recovers without needing a plugin reload!
+      const recoveredItems = resolveChainItems(
+        "conversation.thinking",
+        registry.getRankedCandidates("conversation.thinking"),
+        { thinking: "reasoning..." },
+        registry,
+      );
+      expect(recoveredItems).toHaveLength(1);
+      expect(recoveredItems[0]?.entry.id).toBe("core-conversation:thinking");
+
+      // 3. `SlotKernelErrorBoundary` onRetry clears single-slot lockout & clientError without bumping reloadEpoch
+      const retryPluginId = "retry-test-plugin";
+      const epochBefore = getPluginReloadEpoch(retryPluginId);
+      recordClientRenderError(retryPluginId, "sidebar.threads:entry-a", new Error("slot A boom"));
+      recordClientRenderError(retryPluginId, "sidebar.footer:entry-b", new Error("slot B boom"));
+      expect(getClientSlotLockout(retryPluginId, "sidebar.threads:entry-a").locked).toBe(true);
+      expect(getClientSlotLockout(retryPluginId, "sidebar.footer:entry-b").locked).toBe(true);
+      expect(getClientPluginErrors()[retryPluginId]).toBe("slot B boom");
+
+      clearClientSlotRenderError(retryPluginId, "sidebar.threads:entry-a");
+      expect(getClientSlotLockout(retryPluginId, "sidebar.threads:entry-a").locked).toBe(false);
+      expect(getClientSlotLockout(retryPluginId, "sidebar.footer:entry-b").locked).toBe(true);
+      expect(getPluginReloadEpoch(retryPluginId)).toBe(epochBefore);
+
+      clearClientSlotRenderError(retryPluginId, "sidebar.footer:entry-b");
+      expect(getClientSlotLockout(retryPluginId, "sidebar.footer:entry-b").locked).toBe(false);
+      expect(getClientPluginErrors()[retryPluginId]).toBeUndefined();
+      expect(getPluginReloadEpoch(retryPluginId)).toBe(epochBefore);
+
+      // AbdicationTracker.clearSlotCrash + SlotKernelErrorBoundary.onRetry
+      const boundary = new SlotKernelErrorBoundary({
+        pluginId: "core-home",
+        entryId: "core-home:stage",
+        slotKey: "shell.stage",
+        onRetry: () => abdication.clearSlotCrash("shell.stage", "core-home:stage", "core-home"),
+        children: createElement("span", null, "ok"),
+      });
+      boundary.state = SlotKernelErrorBoundary.getDerivedStateFromError(new Error("boom"));
+      boundary.setState = (next) => {
+        boundary.state = { ...boundary.state, ...(typeof next === "function" ? next(boundary.state, boundary.props) : next) };
+      };
+      const renderedAlert = boundary.render() as { props?: { children?: Array<{ props?: { onClick?: () => void } }> } };
+      renderedAlert.props?.children?.[1]?.props?.onClick?.();
+      expect(clearedSlots.some((c) => c.pluginId === "core-home" && c.slotId === "shell.stage:core-home:stage")).toBe(true);
+      expect(boundary.state.error).toBeNull();
+
+      // 4. LegacyContributionHost renders inside SlotKernelProvider and advances cycleKey on reload epoch change
+      const renderedLegacy = renderToStaticMarkup(
+        createElement(
+          SlotKernelProvider,
+          { registry },
+          createElement(LegacyContributionHost<{ text: string }>, {
+            pluginId: "legacy-ext",
+            entryId: "btn-1",
+            boundaryEntryId: "legacy:home.quickActions:btn-1",
+            slotKey: "home.quickActions",
+            legacySlot: "home.quickActions",
+            renderFn: (ctx) => createElement("b", null, ctx.text),
+            context: { text: "legacy-v1" },
+          }),
+        ),
+      );
+      expect(renderedLegacy).toContain("legacy-v1");
+
+      // Advance plugin cycle (simulating HMR reload) and verify cycleKey advances
+      const cycleBefore = abdication.getCycleKey("legacy-ext");
+      epoch += 1;
+      expect(abdication.getCycleKey("legacy-ext")).not.toBe(cycleBefore);
     } finally {
       registry.dispose();
     }

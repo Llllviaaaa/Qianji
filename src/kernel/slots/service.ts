@@ -53,7 +53,21 @@ export class ClientSlotsService extends Service {
       disposed = true;
       dispose();
     };
-    return this.ctx.effect(() => once);
+    const fiber = (this.ctx as { fiber?: { uid?: unknown; state?: unknown } }).fiber;
+    if (fiber !== undefined && (fiber.uid === null || fiber.state === 4 || fiber.state === 5)) {
+      once();
+      return () => undefined;
+    }
+    try {
+      const detach = this.ctx.effect(() => once);
+      return () => {
+        once();
+        void detach();
+      };
+    } catch {
+      once();
+      return () => undefined;
+    }
   }
 
   defineSlot(slotKey: string, spec: ChildSlotDecl): () => void {

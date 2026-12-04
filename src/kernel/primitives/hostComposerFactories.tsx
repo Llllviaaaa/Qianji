@@ -126,7 +126,7 @@ function HostComposerInputFactory({
   useEffect(() => {
     if (disabled || isolated || composerService === undefined) return undefined;
     return composerService.onFocusInput((targetKey) => {
-      if (targetKey !== sessionKey) return;
+      if (targetKey !== sessionKey || disabled || textareaRef.current === null) return false;
       if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
         window.requestAnimationFrame(() => {
           const el = textareaRef.current;
@@ -136,8 +136,9 @@ function HostComposerInputFactory({
           el.setSelectionRange(end, end);
         });
       } else {
-        textareaRef.current?.focus();
+        textareaRef.current.focus();
       }
+      return true;
     });
   }, [composerService, disabled, isolated, sessionKey]);
 

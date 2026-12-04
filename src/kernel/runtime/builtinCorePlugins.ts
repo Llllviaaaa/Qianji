@@ -1,17 +1,7 @@
 /**
  * Built-in Core Client Plugin Coordinator (`src/kernel/runtime/builtinCorePlugins.ts`, ADR 0023 §1 & §5).
- *
- * Manages Vite-bundled `tier: "builtin"` client plugins on the frontend Cordis
- * root `Context`:
- * - `canDisable: false` core plugins (`core-shell`, `core-sidebar`, `core-home`,
- *   `core-conversation`, `core-composer`, `core-workbench`, `core-settings`,
- *   `core-hubs`) stay mounted unless a non-errored `user`/`workspace` plugin with
- *   the exact same `id` is active and Safe Mode is OFF; disabling, uninstalling,
- *   activation failure, or enabling Safe Mode immediately restores the builtin Fiber.
- * - `canDisable: true` feature plugins (`code-review`, `web-preview`, `side-chat`,
- *   `diagram-viewer`, `intelligent-ui`) mount when active (or offline default
- *   enabled), unmount when disabled/errored on Host or replaced by an active
- *   `user`/`workspace` override, and restore in Safe Mode when enabled.
+ * Manages Vite-bundled `tier: "builtin"` client Fibers against Host state,
+ * external same-ID overrides, activation errors, and Safe Mode.
  */
 import type { Plugin } from "@deepseek-ai/cordis";
 import type { PluginChangedNotification, PluginInfo, PluginTier } from "@qianji/protocol";
@@ -117,7 +107,7 @@ function decideBuiltinState(
     hostEntry.status === "active" &&
     hostEntry.enabled !== false &&
     (hostEntry.error === undefined || hostEntry.error === "") &&
-    hostEntry.clientError === undefined &&
+    (hostEntry.clientError === undefined || hostEntry.clientError.phase !== "load") &&
     !hasActivationError;
 
   if (!canDisable) {
@@ -260,7 +250,8 @@ export class BuiltinCorePluginCoordinator {
 
     if (this.transport?.onChanged !== undefined) {
       this.unsubscribers.push(
-        this.transport.onChanged(() => {
+        this.transport.onChanged((payload) => {
+          if (payload?.reason === "clientError") return;
           void this.sync({ fetchList: true });
         }),
       );

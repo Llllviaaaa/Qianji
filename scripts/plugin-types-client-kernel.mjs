@@ -770,7 +770,7 @@ export interface WorkbenchServiceBridge extends FrontendSubscribableService {
 }
 
 export interface ComposerServiceBridge extends FrontendSubscribableService {
-  onFocusInput(listener: (sessionKey: string) => void): () => void;
+  onFocusInput(listener: (sessionKey: string) => boolean | void): () => void;
   focusInput(sessionKey?: string): boolean;
 }
 

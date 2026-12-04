@@ -9,6 +9,7 @@ import { useContext, useMemo, useSyncExternalStore, type ReactNode } from "react
 import type { Context } from "@deepseek-ai/cordis";
 import {
   createResourceCell,
+  LegacyContributionHost,
   resolveTranslator,
   SessionArea,
   SessionProvider,
@@ -19,6 +20,7 @@ import {
   useResource,
   useSlotScope,
   WrapperErrorBoundary,
+  type LegacyContributionHostProps,
   type ResourceCell,
   type ResourceServiceLike,
   type SessionAreaProps,
@@ -49,6 +51,7 @@ import {
 
 export {
   createResourceCell,
+  LegacyContributionHost,
   resolveChainItems,
   SessionArea,
   SessionProvider,
@@ -58,6 +61,7 @@ export {
   useResource,
   useSlotScope,
   WrapperErrorBoundary,
+  type LegacyContributionHostProps,
   type ResolvedChainItem,
   type ResourceCell,
   type ResourceServiceLike,
@@ -227,14 +231,12 @@ function SlotWrapOnion({
 }): ReactNode {
   const wrappers = registry.getWrappers(slotKey);
   if (wrappers.length === 0) return children;
-  const activeWrappers = wrappers.filter(
-    (w) => !registry.abdication.isAbdicated(`wrap:${slotKey}`, w.id, w.pluginId),
-  );
   let node: ReactNode = children;
-  for (let i = activeWrappers.length - 1; i >= 0; i -= 1) {
-    const wrapper = activeWrappers[i];
+  for (let i = wrappers.length - 1; i >= 0; i -= 1) {
+    const wrapper = wrappers[i];
     if (wrapper === undefined) continue;
     const innerNode = node;
+    const isAbdicated = registry.abdication.isAbdicated(`wrap:${slotKey}`, wrapper.id, wrapper.pluginId);
     const WrapperComp = wrapper.component;
     const cycleKey = registry.abdication.getCycleKey(wrapper.pluginId);
     node = (
@@ -253,15 +255,19 @@ function SlotWrapOnion({
           });
         }}
       >
-        <div
-          data-qj-plugin={wrapper.pluginId}
-          data-qj-wrapper={wrapper.id}
-          style={{ display: "contents" }}
-        >
-          <WrapperComp slotKey={slotKey} props={ownerProps}>
-            {innerNode}
-          </WrapperComp>
-        </div>
+        {isAbdicated ? (
+          innerNode
+        ) : (
+          <div
+            data-qj-plugin={wrapper.pluginId}
+            data-qj-wrapper={wrapper.id}
+            style={{ display: "contents" }}
+          >
+            <WrapperComp slotKey={slotKey} props={ownerProps}>
+              {innerNode}
+            </WrapperComp>
+          </div>
+        )}
       </WrapperErrorBoundary>
     );
   }
@@ -333,7 +339,7 @@ export function SlotHost({
         compact={compact}
         hasFallbackCandidate={nextCandidate !== undefined}
         onCrash={(error) => {
-          if (entry.tier === "builtin" && nextCandidate === undefined) {
+          if (resolvedKind === "list" || (entry.tier === "builtin" && nextCandidate === undefined)) {
             registry.abdication.reportLastResortCrash(slotKey, entry.id, entry.pluginId, error);
             return;
           }
@@ -346,6 +352,9 @@ export function SlotHost({
               ? {}
               : { fallbackEntryId: nextCandidate.id, fallbackPluginId: nextCandidate.pluginId }),
           });
+        }}
+        onRetry={() => {
+          registry.abdication.clearSlotCrash(slotKey, entry.id, entry.pluginId);
         }}
       >
         <EntryInvokeBody
@@ -416,72 +425,5 @@ export function SlotRoot({
         rootCtx={ctx}
       />
     </SlotKernelProvider>
-  );
-}
-
-export interface LegacyContributionHostProps<TCtx> {
-  readonly pluginId?: string;
-  readonly entryId: string;
-  readonly slotKey: string;
-  /** Optional `data-qj-slot` attribute override (defaults to `slotKey`). */
-  readonly domSlot?: string;
-  /** Optional `data-qj-legacy-slot` attribute value. */
-  readonly legacySlot?: string;
-  /** Optional error-boundary `entryId` override (defaults to `entryId`). */
-  readonly boundaryEntryId?: string;
-  readonly renderFn: (ctx: TCtx) => ReactNode;
-  readonly context: TCtx;
-  readonly compact?: boolean;
-  readonly className?: string;
-  /** Wrapper element tag (defaults to `"div"`). */
-  readonly as?: "div" | "span";
-}
-
-function LegacyContributionBody<TCtx>({
-  renderFn,
-  context,
-}: {
-  readonly renderFn: (ctx: TCtx) => ReactNode;
-  readonly context: TCtx;
-}): ReactNode {
-  return renderFn(context);
-}
-
-/**
- * Fault-isolated child Fiber wrapper for legacy `ctx.contributions` render callbacks.
- * Keeps synchronous throws and React Hooks isolated inside `<SlotKernelErrorBoundary>`.
- */
-export function LegacyContributionHost<TCtx>({
-  pluginId,
-  entryId,
-  slotKey,
-  domSlot,
-  legacySlot,
-  boundaryEntryId,
-  renderFn,
-  context,
-  compact = false,
-  className,
-  as: Tag = "div",
-}: LegacyContributionHostProps<TCtx>): ReactNode {
-  const resolvedPluginId = pluginId ?? "builtin";
-  return (
-    <Tag
-      data-qj-plugin={resolvedPluginId}
-      data-qj-slot={domSlot ?? slotKey}
-      data-qj-legacy-slot={legacySlot}
-      data-qj-entry={entryId}
-      className={className}
-      style={className === undefined ? { display: "contents" } : undefined}
-    >
-      <SlotKernelErrorBoundary
-        pluginId={resolvedPluginId}
-        entryId={boundaryEntryId ?? entryId}
-        slotKey={slotKey}
-        compact={compact}
-      >
-        <LegacyContributionBody renderFn={renderFn} context={context} />
-      </SlotKernelErrorBoundary>
-    </Tag>
   );
 }

@@ -13,6 +13,7 @@ export interface AbdicationHostBinding {
   readonly getReloadEpoch: (pluginId: string) => number;
   readonly getSlotLockout: (pluginId: string | undefined, slotId: string) => { locked: boolean; message?: string };
   readonly recordRenderError: (pluginId: string | undefined, slotId: string, error: unknown) => void;
+  readonly clearSlotError?: (pluginId: string | undefined, slotId: string) => void;
   readonly subscribeErrors: (listener: () => void) => () => void;
 }
 
@@ -58,6 +59,7 @@ export type AbdicationCycleProvider = (pluginId: string) => AbdicationCycle;
 export interface AbdicationTrackerOptions {
   readonly getCycle?: AbdicationCycleProvider;
   readonly recordError?: (pluginId: string | undefined, slotId: string, error: unknown) => void;
+  readonly clearSlotError?: (pluginId: string | undefined, slotId: string) => void;
   readonly getLockout?: (pluginId: string | undefined, slotId: string) => { locked: boolean; message?: string };
   readonly subscribeErrors?: (listener: () => void) => () => void;
 }
@@ -80,6 +82,10 @@ export function resolveDefaultPluginCycle(pluginId: string): AbdicationCycle {
 
 function defaultRecordRenderError(pluginId: string | undefined, slotId: string, error: unknown): void {
   defaultHost.recordRenderError(pluginId, slotId, error);
+}
+
+function defaultClearSlotError(pluginId: string | undefined, slotId: string): void {
+  defaultHost.clearSlotError?.(pluginId, slotId);
 }
 
 function defaultGetSlotLockout(pluginId: string | undefined, slotId: string): { locked: boolean; message?: string } {
@@ -126,6 +132,7 @@ export interface AbdicateParams {
 export class AbdicationTracker {
   private readonly getCycle: AbdicationCycleProvider;
   private readonly recordError: (pluginId: string | undefined, slotId: string, error: unknown) => void;
+  private readonly clearSlotErrorFn: (pluginId: string | undefined, slotId: string) => void;
   private readonly getLockout: (pluginId: string | undefined, slotId: string) => { locked: boolean; message?: string };
   private readonly subscribeErrorsFn: (listener: () => void) => () => void;
   private readonly records = new Map<string, AbdicationRecord>();
@@ -138,6 +145,7 @@ export class AbdicationTracker {
   constructor(options: AbdicationTrackerOptions = {}) {
     this.getCycle = options.getCycle ?? resolveDefaultPluginCycle;
     this.recordError = options.recordError ?? defaultRecordRenderError;
+    this.clearSlotErrorFn = options.clearSlotError ?? defaultClearSlotError;
     this.getLockout = options.getLockout ?? defaultGetSlotLockout;
     this.subscribeErrorsFn = options.subscribeErrors ?? defaultSubscribeErrors;
     this.ensureErrorSubscription();
@@ -207,6 +215,19 @@ export class AbdicationTracker {
     this.ensureErrorSubscription();
     const errObj = error instanceof Error ? error : new Error(String(error));
     this.recordError(pluginId, `${slotKey}:${entryId}`, errObj);
+  }
+
+  /** Clear recorded abdication and render-error lockout for a single slot entry on manual retry. */
+  clearSlotCrash(slotKey: string, entryId: string, pluginId: string): void {
+    const key = abdicationMapKey(slotKey, entryId);
+    const removed = this.records.delete(key);
+    if (removed) {
+      this.recordsSnapshot = [...this.records.values()];
+    }
+    this.clearSlotErrorFn(pluginId, `${slotKey}:${entryId}`);
+    if (removed) {
+      this.emitState();
+    }
   }
 
   /** Stable string key for a plugin's active `(etag, configKey, reloadEpoch)` cycle. */

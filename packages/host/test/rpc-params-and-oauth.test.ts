@@ -6,6 +6,7 @@ import {
   base64Url,
   createPkceChallenge,
   escapeHtml,
+  fetchWithOAuthRetry,
   renderOAuthCallbackHtml,
   startOAuthLoopbackServer,
 } from "../src/bot/connectors/oauth-shared.ts";
@@ -117,5 +118,53 @@ describe("bot oauth-shared", () => {
     } finally {
       abortedSession.close();
     }
+  });
+
+  it("merges defaultHeaders, init.headers, and auth headers case-insensitively without concatenating duplicates", async () => {
+    const seenHeaders: Array<Record<string, string>> = [];
+    let attempt = 0;
+    const oauthStore = {
+      headers: async () => ({ Authorization: "Bearer tok-1" }),
+      onUnauthorized: async () => ({ authorization: "Bearer tok-2" }),
+    } as unknown as Parameters<typeof fetchWithOAuthRetry>[0]["oauthStore"];
+
+    const res = await fetchWithOAuthRetry({
+      oauthStore,
+      serverId: "github",
+      url: "https://api.example.test/v1/items",
+      missingAuthError: "missing auth",
+      defaultHeaders: {
+        Accept: "application/vnd.github+json",
+        "Content-Type": "application/json",
+      },
+      init: {
+        method: "POST",
+        headers: {
+          accept: "application/json",
+          "content-type": "text/plain",
+          authorization: "Bearer old",
+        },
+      },
+      fetchImpl: (async (_input: string | URL | Request, init?: RequestInit) => {
+        attempt += 1;
+        seenHeaders.push((init?.headers ?? {}) as Record<string, string>);
+        return new Response(attempt === 1 ? "unauthorized" : "ok", {
+          status: attempt === 1 ? 401 : 200,
+        });
+      }) as typeof fetch,
+    });
+
+    expect(res.status).toBe(200);
+    expect(seenHeaders).toHaveLength(2);
+    expect(seenHeaders[0]).toEqual({
+      accept: "application/json",
+      "content-type": "text/plain",
+      authorization: "Bearer tok-1",
+    });
+    expect(seenHeaders[1]).toEqual({
+      accept: "application/json",
+      "content-type": "text/plain",
+      authorization: "Bearer tok-2",
+    });
   });
 });

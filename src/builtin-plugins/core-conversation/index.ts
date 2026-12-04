@@ -166,7 +166,7 @@ export const coreConversationPlugin: Plugin.Object = {
       pluginId: CORE_CONVERSATION_PLUGIN_ID,
       tier: "builtin",
       priority: -100,
-      select: (props) => (props.thinking.trim() !== "" ? true : null),
+      select: (props) => (typeof props.thinking === "string" && props.thinking.trim() !== "" ? true : null),
       component: CoreThinkingBlock,
     });
 

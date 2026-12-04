@@ -126,7 +126,7 @@ export class NavigationActionBus {
     let handled = false;
     for (const handler of [...handlers]) {
       try {
-        if (handler(...args) !== false) handled = true;
+        if (handler(...args) === true) handled = true;
       } catch (error) {
         console.error(`[qianji-service:navigationService] ${label} handler threw:`, error);
       }

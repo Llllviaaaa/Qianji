@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { ShieldAlert, ShieldCheck, Sparkles } from "lucide-react";
 import {
   useClientContributions,
@@ -10,8 +10,8 @@ import {
   type HomeQuickActionSlotContext,
 } from "@qianji/client";
 import {
+  LegacyContributionHost,
   SlotHost,
-  SlotKernelErrorBoundary,
   type CoreShellStageProps,
   type HomeHeroSlotProps,
   type SlotComponentProps,
@@ -23,16 +23,6 @@ function extractWorkspaceName(path: string): string {
   const trimmed = path.trim().replace(/[\\/]+$/, "");
   if (trimmed === "" || trimmed.toLowerCase().endsWith("quick-chat")) return "";
   return trimmed.split(/[\\/]/).filter(Boolean).pop() ?? "";
-}
-
-function LegacyQuickActionBody({
-  renderFn,
-  context,
-}: {
-  readonly renderFn: (ctx: HomeQuickActionSlotContext) => ReactNode;
-  readonly context: HomeQuickActionSlotContext;
-}): ReactNode {
-  return renderFn(context);
 }
 
 export function CoreHomeHero(props: SlotComponentProps<HomeHeroSlotProps, "root">) {
@@ -322,25 +312,18 @@ export function CoreHomeStage(props: SlotComponentProps<CoreShellStageProps, "se
                   {renderSlot("home.quickActions", quickCtx)}
                   {contributions.homeQuickActions.map((item) => {
                     if (typeof item.render === "function") {
-                      const resolvedPluginId = item.pluginId ?? "builtin";
                       return (
-                        <div
+                        <LegacyContributionHost
                           key={item.id}
-                          data-qj-plugin={resolvedPluginId}
-                          data-qj-slot="home.quickActions"
-                          data-qj-legacy-slot="home.quickActions"
-                          data-qj-entry={item.id}
-                          style={{ display: "contents" }}
-                        >
-                          <SlotKernelErrorBoundary
-                            pluginId={resolvedPluginId}
-                            entryId={`legacy:home.quickActions:${item.id}`}
-                            slotKey="home.quickActions"
-                            compact
-                          >
-                            <LegacyQuickActionBody renderFn={item.render} context={quickCtx} />
-                          </SlotKernelErrorBoundary>
-                        </div>
+                          pluginId={item.pluginId}
+                          entryId={item.id}
+                          boundaryEntryId={`legacy:home.quickActions:${item.id}`}
+                          slotKey="home.quickActions"
+                          legacySlot="home.quickActions"
+                          renderFn={item.render}
+                          context={quickCtx}
+                          compact
+                        />
                       );
                     }
                     return (

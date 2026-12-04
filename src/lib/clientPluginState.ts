@@ -242,6 +242,33 @@ export function recordClientRenderError(pluginId: string | undefined, slotId: st
   }).catch(() => undefined);
 }
 
+/** Clear a single failed slot's render lockout for `pluginId` without bumping `reloadEpoch`. */
+export function clearClientSlotRenderError(pluginId: string | undefined, slotId: string): void {
+  if (pluginId === undefined || pluginId === "") return;
+  const prev = renderErrorsSnapshot[pluginId];
+  if (prev === undefined || !(slotId in prev.failedSlots)) return;
+
+  const remainingSlots = { ...prev.failedSlots };
+  delete remainingSlots[slotId];
+  const remainingMessages = Object.values(remainingSlots);
+
+  const nextRender = { ...renderErrorsSnapshot };
+  if (remainingMessages.length === 0) {
+    delete nextRender[pluginId];
+  } else {
+    nextRender[pluginId] = {
+      ...prev,
+      message: remainingMessages[0] ?? prev.message,
+      failedSlots: remainingSlots,
+    };
+  }
+  renderErrorsSnapshot = nextRender;
+  notifyClientStateListeners();
+  if (renderErrorsSnapshot[pluginId] === undefined && activationErrorsSnapshot[pluginId] === undefined) {
+    void activeErrorClearer?.({ id: pluginId }).catch(() => undefined);
+  }
+}
+
 /** Clear render and activation lockout state for `pluginId` (e.g. when user clicks manual Reload). */
 export function clearClientRenderError(pluginId: string, bumpEpoch = true): void {
   const hadRender = pluginId in renderErrorsSnapshot;
@@ -363,5 +390,6 @@ bindDefaultAbdicationHost({
   getReloadEpoch: getPluginReloadEpoch,
   getSlotLockout: getClientSlotLockout,
   recordRenderError: recordClientRenderError,
+  clearSlotError: clearClientSlotRenderError,
   subscribeErrors: subscribeClientPluginErrors,
 });
