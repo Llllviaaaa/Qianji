@@ -1,4 +1,4 @@
-import { createElement } from "react";
+import { createElement, type MouseEvent as ReactMouseEvent } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Context } from "@deepseek-ai/cordis";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -15,8 +15,11 @@ import {
   coreShellPlugin,
 } from "../src/builtin-plugins/core-shell";
 import {
+  computeMenuTop,
   CORE_SIDEBAR_PLUGIN_ID,
   coreSidebarPlugin,
+  openSidebarProjectMenu,
+  openSidebarSessionMenu,
 } from "../src/builtin-plugins/core-sidebar";
 import {
   registerFrontendServices,
@@ -719,5 +722,159 @@ describe("ADR 0023 Wave 2B built-in core-shell / core-sidebar / core-home / core
     expect(stack.registry.getEntries("shell.stage")).toHaveLength(0);
     expect(stack.registry.getEntries("hub.pages")).toHaveLength(0);
     expect(stack.root.shortcutService.getSnapshot().shortcuts).toHaveLength(0);
+  });
+
+  it("computes sidebar menu position eagerly before deferred React state updaters and handles null currentTarget safely", () => {
+    const createMockMenuEvent = (opts: {
+      clientY: number;
+      sidebarTop?: number;
+      currentTargetNull?: boolean;
+      targetNull?: boolean;
+    }) => {
+      const sidebarEl =
+        opts.sidebarTop === undefined
+          ? null
+          : { getBoundingClientRect: () => ({ top: opts.sidebarTop }) };
+      const anchorEl = {
+        closest: (selector: string) => (selector === "[data-slot='sidebar']" ? sidebarEl : null),
+      };
+      const preventDefault = vi.fn();
+      const stopPropagation = vi.fn();
+      const raw = {
+        clientY: opts.clientY,
+        currentTarget: opts.currentTargetNull === true ? null : anchorEl,
+        target: opts.targetNull === true ? null : anchorEl,
+        preventDefault,
+        stopPropagation,
+      };
+      return {
+        raw,
+        event: raw as unknown as ReactMouseEvent<HTMLElement>,
+        preventDefault,
+        stopPropagation,
+      };
+    };
+
+    let projectMenu: { workspace: string; top: number } | null = null;
+    let threadMenu: { session: SessionInfo; top: number } | null = null;
+    let filterMenuOpen = true;
+    const queuedProjectUpdaters: Array<
+      (prev: { workspace: string; top: number } | null) => { workspace: string; top: number } | null
+    > = [];
+    const queuedThreadUpdaters: Array<
+      (prev: { session: SessionInfo; top: number } | null) => { session: SessionInfo; top: number } | null
+    > = [];
+
+    const flushUpdaters = () => {
+      while (queuedProjectUpdaters.length > 0) {
+        const updater = queuedProjectUpdaters.shift();
+        if (updater !== undefined) projectMenu = updater(projectMenu);
+      }
+      while (queuedThreadUpdaters.length > 0) {
+        const updater = queuedThreadUpdaters.shift();
+        if (updater !== undefined) threadMenu = updater(threadMenu);
+      }
+    };
+
+    const projectHandlers = {
+      setThreadMenu: (next: null) => {
+        threadMenu = next;
+      },
+      setFilterMenuOpen: (next: boolean) => {
+        filterMenuOpen = next;
+      },
+      setProjectMenu: (
+        updater: (prev: { workspace: string; top: number } | null) => { workspace: string; top: number } | null,
+      ) => {
+        queuedProjectUpdaters.push(updater);
+      },
+    };
+    const sessionHandlers = {
+      setProjectMenu: (next: null) => {
+        projectMenu = next;
+      },
+      setFilterMenuOpen: (next: boolean) => {
+        filterMenuOpen = next;
+      },
+      setThreadMenu: (
+        updater: (prev: { session: SessionInfo; top: number } | null) => { session: SessionInfo; top: number } | null,
+      ) => {
+        queuedThreadUpdaters.push(updater);
+      },
+    };
+
+    // 1. Project `...` click: mutate currentTarget -> null BEFORE flushing updater (reproducing React event nulling)
+    const firstProjClick = createMockMenuEvent({ clientY: 220, sidebarTop: 40 });
+    openSidebarProjectMenu(firstProjClick.event, "/work/qianji", projectHandlers);
+    firstProjClick.raw.currentTarget = null;
+    expect(() => flushUpdaters()).not.toThrow();
+    expect(filterMenuOpen).toBe(false);
+    expect(projectMenu).toEqual({ workspace: "/work/qianji", top: 173 });
+
+    // Second click on same project toggles closed
+    const secondProjClick = createMockMenuEvent({ clientY: 220, sidebarTop: 40 });
+    openSidebarProjectMenu(secondProjClick.event, "/work/qianji", projectHandlers);
+    secondProjClick.raw.currentTarget = null;
+    flushUpdaters();
+    expect(projectMenu).toBeNull();
+
+    // 2. Session `...` click (toggle: true): opens cleanly even after currentTarget is nulled, then toggles closed
+    const sampleSession: SessionInfo = {
+      file: "harness:s-menu",
+      sessionId: "s-menu",
+      cwd: "/work/qianji",
+      name: "Menu Test Session",
+      firstMessage: "Menu Test Session",
+      messageCount: 1,
+      updatedAt: Date.now(),
+    };
+    const firstSessionClick = createMockMenuEvent({ clientY: 180, sidebarTop: 30 });
+    openSidebarSessionMenu(firstSessionClick.event, sampleSession, sessionHandlers, { toggle: true });
+    firstSessionClick.raw.currentTarget = null;
+    expect(firstSessionClick.preventDefault).toHaveBeenCalledTimes(1);
+    expect(firstSessionClick.stopPropagation).toHaveBeenCalledTimes(1);
+    expect(() => flushUpdaters()).not.toThrow();
+    expect(threadMenu).toEqual({ session: sampleSession, top: 143 });
+
+    const secondSessionClick = createMockMenuEvent({ clientY: 180, sidebarTop: 30 });
+    openSidebarSessionMenu(secondSessionClick.event, sampleSession, sessionHandlers, { toggle: true });
+    secondSessionClick.raw.currentTarget = null;
+    flushUpdaters();
+    expect(threadMenu).toBeNull();
+
+    // 3. Session right-click (toggle: false) updates position on an already-open session
+    const ctxClick1 = createMockMenuEvent({ clientY: 160, sidebarTop: 20 });
+    openSidebarSessionMenu(ctxClick1.event, sampleSession, sessionHandlers, { toggle: false });
+    ctxClick1.raw.currentTarget = null;
+    flushUpdaters();
+    expect(threadMenu).toEqual({ session: sampleSession, top: 133 });
+
+    const ctxClick2 = createMockMenuEvent({ clientY: 310, sidebarTop: 20 });
+    openSidebarSessionMenu(ctxClick2.event, sampleSession, sessionHandlers, { toggle: false });
+    ctxClick2.raw.currentTarget = null;
+    flushUpdaters();
+    expect(threadMenu).toEqual({ session: sampleSession, top: 283 });
+
+    // 4. computeMenuTop handles null currentTarget via target.closest(...) and null target safely
+    const fallbackTargetEv = createMockMenuEvent({
+      clientY: 200,
+      sidebarTop: 50,
+      currentTargetNull: true,
+    });
+    expect(computeMenuTop(fallbackTargetEv.event)).toBe(143);
+
+    const bothNullEv = createMockMenuEvent({
+      clientY: 120,
+      currentTargetNull: true,
+      targetNull: true,
+    });
+    expect(computeMenuTop(bothNullEv.event)).toBe(113);
+
+    const clampedEv = createMockMenuEvent({
+      clientY: 20,
+      currentTargetNull: true,
+      targetNull: true,
+    });
+    expect(computeMenuTop(clampedEv.event)).toBe(54);
   });
 });

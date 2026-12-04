@@ -1230,4 +1230,178 @@ describe("ADR 0023 Phase 1: Typed Client Slot Kernel, Store, Runtime & Guardrail
     );
     expect(html).toBe("<span>pending</span>");
   });
+
+  it("preserves sole last-resort builtin slot and factory entries after reportLastResortCrash lockout while still abdicating user lockouts and explicit abdications", () => {
+    const recordedErrors: Array<{ pluginId: string | undefined; slotId: string; error: unknown }> = [];
+    const lockedSlots = new Map<string, string>();
+    const errorListeners = new Set<() => void>();
+
+    const abdication = new AbdicationTracker({
+      getCycle: () => ({ etag: "v1", configKey: "{}", reloadEpoch: 0 }),
+      recordError: (pluginId, slotId, error) => {
+        recordedErrors.push({ pluginId, slotId, error });
+        lockedSlots.set(`${pluginId ?? ""}\u0000${slotId}`, error instanceof Error ? error.message : String(error));
+        for (const listener of [...errorListeners]) listener();
+      },
+      getLockout: (pluginId, slotId) => {
+        const msg = lockedSlots.get(`${pluginId ?? ""}\u0000${slotId}`);
+        return msg === undefined ? { locked: false } : { locked: true, message: msg };
+      },
+      subscribeErrors: (listener) => {
+        errorListeners.add(listener);
+        return () => {
+          errorListeners.delete(listener);
+        };
+      },
+    });
+    const registry = new SlotRegistry({ abdication, stores: new SlotStoreRegistry() });
+
+    try {
+      // 1. Sole builtin entry on `sidebar.threads`
+      registry.register("sidebar.threads", {
+        id: "core-sidebar:threads",
+        pluginId: "core-sidebar",
+        tier: "builtin",
+        priority: 0,
+        component: () => createElement("div", { "data-testid": "builtin-threads" }, "Builtin Threads"),
+      });
+
+      const lastResortErr = new TypeError("Cannot read properties of null (reading 'closest')");
+      abdication.reportLastResortCrash("sidebar.threads", "core-sidebar:threads", "core-sidebar", lastResortErr);
+
+      expect(recordedErrors).toHaveLength(1);
+      expect(recordedErrors[0]).toMatchObject({
+        pluginId: "core-sidebar",
+        slotId: "sidebar.threads:core-sidebar:threads",
+        error: lastResortErr,
+      });
+      expect(abdication.getRecords()).toHaveLength(0);
+
+      // SlotHost MUST still render the sole builtin entry (keeping ErrorBoundary + Retry UI alive) instead of vanishing into fallback
+      const builtinHtml = renderToStaticMarkup(
+        createElement(SlotHost, {
+          slotKey: "sidebar.threads",
+          registry,
+          fallback: createElement("div", null, "EMPTY_FALLBACK"),
+        }),
+      );
+      expect(builtinHtml).toContain("Builtin Threads");
+      expect(builtinHtml).not.toContain("EMPTY_FALLBACK");
+      expect(abdication.getRecords()).toHaveLength(0);
+
+      // 2. User-tier lockout STILL promotes into abdication and falls back to the builtin entry
+      registry.register("sidebar.threads", {
+        id: "user-sidebar:threads",
+        pluginId: "user-sidebar",
+        tier: "user",
+        priority: 10,
+        component: () => createElement("div", null, "User Override Threads"),
+      });
+      lockedSlots.set("user-sidebar\u0000sidebar.threads:user-sidebar:threads", "user crash");
+      const userLockoutHtml = renderToStaticMarkup(
+        createElement(SlotHost, {
+          slotKey: "sidebar.threads",
+          registry,
+          fallback: createElement("div", null, "EMPTY_FALLBACK"),
+        }),
+      );
+      expect(userLockoutHtml).toContain("Builtin Threads");
+      expect(userLockoutHtml).not.toContain("User Override Threads");
+      expect(abdication.getRecord("sidebar.threads", "user-sidebar:threads")).toBeDefined();
+
+      // 3. Explicit abdication on a sole builtin entry STILL abdicates cleanly
+      abdication.abdicate({
+        slotKey: "sidebar.threads",
+        entryId: "core-sidebar:threads",
+        pluginId: "core-sidebar",
+        error: new Error("explicit builtin abdication"),
+      });
+      const explicitAbdicateHtml = renderToStaticMarkup(
+        createElement(SlotHost, {
+          slotKey: "sidebar.threads",
+          registry,
+          fallback: createElement("div", null, "EMPTY_FALLBACK"),
+        }),
+      );
+      expect(explicitAbdicateHtml).toContain("EMPTY_FALLBACK");
+      expect(explicitAbdicateHtml).not.toContain("Builtin Threads");
+
+      // 4. Mirror check for SlotFactoryHost with a sole tier: "builtin" factory entry (NO explicit fallback)
+      registry.registerFactory("primitive.card", {
+        id: "core-primitives:card",
+        pluginId: "core-primitives",
+        tier: "builtin",
+        priority: 0,
+        component: () => createElement("section", null, "Builtin Card Factory"),
+      });
+      const factoryErr = new Error("transient factory crash");
+      abdication.reportLastResortCrash("factory:primitive.card", "core-primitives:card", "core-primitives", factoryErr);
+      expect(abdication.getRecord("factory:primitive.card", "core-primitives:card")).toBeUndefined();
+
+      const builtinFactoryHtml = renderToStaticMarkup(
+        createElement(SlotFactoryHost, {
+          factoryKey: "primitive.card",
+          registry,
+        }),
+      );
+      expect(builtinFactoryHtml).toContain("Builtin Card Factory");
+      expect(abdication.getRecord("factory:primitive.card", "core-primitives:card")).toBeUndefined();
+
+      // User-tier factory lockout still promotes into abdication and falls back to builtin factory
+      registry.registerFactory("primitive.card", {
+        id: "user-card:card",
+        pluginId: "user-card",
+        tier: "user",
+        priority: 10,
+        component: () => createElement("section", null, "User Card Factory"),
+      });
+      lockedSlots.set("user-card\u0000factory:primitive.card:user-card:card", "user factory crash");
+      const userFactoryLockoutHtml = renderToStaticMarkup(
+        createElement(SlotFactoryHost, {
+          factoryKey: "primitive.card",
+          registry,
+        }),
+      );
+      expect(userFactoryLockoutHtml).toContain("Builtin Card Factory");
+      expect(userFactoryLockoutHtml).not.toContain("User Card Factory");
+      expect(abdication.getRecord("factory:primitive.card", "user-card:card")).toBeDefined();
+
+      // Explicit abdication on sole builtin factory without fallback still clears the factory
+      abdication.abdicate({
+        slotKey: "factory:primitive.card",
+        entryId: "core-primitives:card",
+        pluginId: "core-primitives",
+        error: new Error("explicit factory abdication"),
+      });
+      const explicitFactoryAbdicateHtml = renderToStaticMarkup(
+        createElement(SlotFactoryHost, {
+          factoryKey: "primitive.card",
+          registry,
+        }),
+      );
+      expect(explicitFactoryAbdicateHtml).toBe("");
+
+      // 5. Sole tier: "builtin" SlotFactoryHost WITH explicit fallback degrades cleanly to fallback when locked out
+      registry.registerFactory("primitive.button", {
+        id: "core-primitives:button",
+        pluginId: "core-primitives",
+        tier: "builtin",
+        priority: 0,
+        component: () => createElement("button", null, "Builtin Rich Button"),
+      });
+      lockedSlots.set("core-primitives\u0000factory:primitive.button:core-primitives:button", "host factory crash");
+      const explicitFallbackFactoryHtml = renderToStaticMarkup(
+        createElement(SlotFactoryHost, {
+          factoryKey: "primitive.button",
+          registry,
+          fallback: createElement("div", null, "FACTORY_FALLBACK"),
+        }),
+      );
+      expect(explicitFallbackFactoryHtml).toContain("FACTORY_FALLBACK");
+      expect(explicitFallbackFactoryHtml).not.toContain("Builtin Rich Button");
+      expect(abdication.getRecord("factory:primitive.button", "core-primitives:button")).toBeDefined();
+    } finally {
+      registry.dispose();
+    }
+  });
 });
