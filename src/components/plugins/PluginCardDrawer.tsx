@@ -160,8 +160,11 @@ export function PluginCardDrawer({
             schema={plugin.configSchema}
             disabled={busy}
             value={(() => {
+              if (configDraft.trim() === "") {
+                return plugin.config ?? {};
+              }
               try {
-                const parsed: unknown = configDraft.trim() === "" ? {} : JSON.parse(configDraft);
+                const parsed: unknown = JSON.parse(configDraft);
                 if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
                   return parsed as Record<string, unknown>;
                 }

@@ -94,12 +94,17 @@ export function useSideChatSession({
 
   const runtimeRef = useRef<string | null>(null);
   const activeTurnStartedAtRef = useRef<number | null>(null);
+  const onErrorRef = useRef(onError);
   const parentSyncInputsRef = useRef({
     parentModel,
     parentThinkingLevel,
     permissionMode,
     agentMode,
   });
+
+  useEffect(() => {
+    onErrorRef.current = onError;
+  }, [onError]);
 
   useEffect(() => {
     parentSyncInputsRef.current = {
@@ -117,6 +122,20 @@ export function useSideChatSession({
   );
   const commands = fetchedCommands ?? parentCommands;
 
+  const resetTranscriptState = useCallback(() => {
+    setMessages([]);
+    setAttachments([]);
+    setStats(null);
+    setIsStreaming(false);
+    setRetryStatus(null);
+    setExtensionRequest(null);
+    setIsCompacting(false);
+    setTitle("侧边对话");
+    setError(null);
+    setPhase("starting");
+    setForkedParentCount(parentMessageCount);
+  }, [parentMessageCount]);
+
   // Keep an untouched side chat synced to the latest settled main conversation turn.
   useSyncOnChange([parentMessageCount, parentIsStreaming], () => {
     if (parentIsStreaming || parentMessageCount <= forkedParentCount) return;
@@ -129,19 +148,17 @@ export function useSideChatSession({
   });
 
   useSyncOnChange([cwd, parentSessionFile], () => {
-    setPhase("starting");
-    setError(null);
-    setForkedParentCount(parentMessageCount);
+    resetTranscriptState();
   });
 
   const hasNewerParentContext = !parentIsStreaming && parentMessageCount > forkedParentCount && messages.length > 0;
 
   const reportError = useCallback((reason: unknown) => {
     const message = describeError(reason);
-    if (onError) onError(message);
+    if (onErrorRef.current) onErrorRef.current(message);
     else useAppStore.getState().showToast(message, "error");
     return message;
-  }, [onError]);
+  }, []);
 
   useEffect(() => {
     onStateChange?.(chatId, { title, phase, isStreaming });
@@ -252,7 +269,7 @@ export function useSideChatSession({
           setPhase("error");
           const message = describeError(reason);
           setError(message);
-          onError?.(message);
+          onErrorRef.current?.(message);
         }
       }
     })();
@@ -268,23 +285,14 @@ export function useSideChatSession({
       runtimeRef.current = null;
       if (runtimeId) void stopAndDeleteSideRuntime(runtimeId);
     };
-  }, [cwd, onError, parentSessionFile, restartToken]);
+  }, [cwd, parentSessionFile, restartToken]);
 
   const restart = useCallback(() => {
-    setMessages([]);
-    setAttachments([]);
-    setStats(null);
-    setRetryStatus(null);
-    setExtensionRequest(null);
-    setIsCompacting(false);
+    resetTranscriptState();
     setPermissionOverride(null);
     setAgentModeOverride(null);
-    setTitle("侧边对话");
-    setError(null);
-    setPhase("starting");
-    setForkedParentCount(parentMessageCount);
     setRestartToken((value) => value + 1);
-  }, [parentMessageCount]);
+  }, [resetTranscriptState]);
 
   const submit = async (text: string, behavior?: "steer" | "followUp") => {
     const runtimeId = runtimeRef.current;

@@ -450,4 +450,59 @@ describe("Claude Desktop 2D Multi-Pane Right Workbench & Hairline Inspector", ()
     expect(sanitizePreviewUrl("tauri://localhost")).toBeNull();
     expect(sanitizePreviewUrl("http://tauri.localhost/app")).toBeNull();
   });
+
+  it("syncs activeTab on toggleMaximizePane and surfaces editor on tab switch or same-file line jump behind a maximized pane", () => {
+    const layout = useWorkbenchLayoutStore.getState();
+    const wb = useWorkbenchStore.getState();
+
+    // 1. Open editor & preview, activate editor, then maximize preview -> activeTab syncs to preview
+    layout.openPane("editor");
+    layout.openPane("preview");
+    wb.openTab("editor");
+    expect(useWorkbenchStore.getState().activeTab).toBe("editor");
+
+    layout.toggleMaximizePane("preview");
+    expect(useWorkbenchLayoutStore.getState().maximizedPaneId).toBe("preview");
+    expect(useWorkbenchStore.getState().rightMaximized).toBe(true);
+    expect(useWorkbenchStore.getState().activeTab).toBe("preview");
+
+    // Switching back to the previously active tab ("editor" -> pane "files") is no longer swallowed as a no-op
+    wb.openTab("editor");
+    expect(useWorkbenchStore.getState().activeTab).toBe("editor");
+    expect(useWorkbenchLayoutStore.getState().maximizedPaneId).toBe("files");
+
+    // Unmaximizing via toggleMaximizePane clears both maximizedPaneId and rightMaximized
+    layout.toggleMaximizePane("files");
+    expect(useWorkbenchLayoutStore.getState().maximizedPaneId).toBeNull();
+    expect(useWorkbenchStore.getState().rightMaximized).toBe(false);
+
+    // 2. Same-file line jump behind a maximized pane (even when activeTab is already "editor") surfaces editor
+    useWorkbenchStore.setState({
+      rightOpen: true,
+      rightMaximized: false,
+      activeTab: "editor",
+      activeFilePath: "src/App.tsx",
+      activeFileCwd: "/repo",
+      openFiles: [
+        {
+          cwd: "/repo",
+          path: "src/App.tsx",
+          content: "line1\nline2",
+          savedContent: "line1\nline2",
+          size: 11,
+          truncated: false,
+          isBinary: false,
+          loading: false,
+          line: 1,
+          lineNonce: 1,
+        },
+      ],
+    });
+    useWorkbenchLayoutStore.setState({ maximizedPaneId: "preview" });
+
+    useWorkbenchStore.setState((state) => ({
+      openFiles: state.openFiles.map((item) => ({ ...item, line: 42, lineNonce: 2 })),
+    }));
+    expect(useWorkbenchLayoutStore.getState().maximizedPaneId).toBeNull();
+  });
 });

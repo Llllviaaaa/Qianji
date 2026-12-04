@@ -165,6 +165,7 @@ export function CoreSidebarSessionRow(props: SlotComponentProps<SidebarSessionRo
           {onOpenMenu !== undefined && (
             <button
               type="button"
+              data-sidebar-menu-trigger="thread"
               title="更多操作"
               aria-label="更多会话操作"
               onClick={(event) => {

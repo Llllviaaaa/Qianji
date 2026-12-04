@@ -132,7 +132,7 @@ export function CoreComposerToolbar({
   useEffect(() => {
     if ((!actionsOpen && !permissionOpen) || typeof document === "undefined") return undefined;
     const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Element | null;
+      const target = event.target instanceof Element ? event.target : null;
       if (target === null) return;
       if (
         actionsOpen &&

@@ -91,7 +91,7 @@ export function BotFeedView(props: {
       return undefined;
     }
     const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Element | null;
+      const target = event.target instanceof Element ? event.target : null;
       if (openMenuId !== null && target !== null && !target.closest(".qj-muse-feed-menu-anchor")) {
         setOpenMenuId(null);
       }

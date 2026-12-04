@@ -108,7 +108,7 @@ export function CoreSidebarHeader(props: SlotComponentProps<SidebarHeaderSlotPro
   useEffect(() => {
     if ((!searchOpen && !notificationsOpen) || typeof document === "undefined") return undefined;
     const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Element | null;
+      const target = event.target instanceof Element ? event.target : null;
       if (target === null) return;
       if (searchOpen && target.closest('[data-slot="sidebar"]') === null) {
         setSearchOpen(false);

@@ -158,7 +158,7 @@ export function CoreWorkbenchTilingGrid({
   ) => {
     if (event.button !== 0 || activePanes.length < 2 || fullMaximized || workbenchService === undefined) return;
     const originEl = event.target instanceof Element ? event.target : null;
-    if (originEl?.closest("button, input, a, select, textarea, [role='button']") !== null) return;
+    if (originEl !== null && originEl.closest("button, input, a, select, textarea, [role='button']") !== null) return;
 
     dragCleanupRef.current?.();
     const startX = event.clientX;
@@ -367,7 +367,7 @@ export function CoreWorkbenchTilingGrid({
                   paneId === "preview"
                     ? (event) => {
                         const target = event.target instanceof Element ? event.target : null;
-                        if (target?.closest(".pid-wb-preview-bar") !== null) {
+                        if (target !== null && target.closest(".pid-wb-preview-bar") !== null) {
                           beginPaneHeaderDrag(paneId, title, event);
                         }
                       }

@@ -46,10 +46,10 @@ export function BotSideChatDrawer(props: {
       return undefined;
     }
     const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Element | null;
+      const target = event.target instanceof Element ? event.target : null;
       if (target === null) return;
       if (!target.closest(".qj-drawer-options-anchor")) setOptionsOpen(false);
-      if (!target.closest(".qj-drawer-thread-row")) setActiveMenuThreadId(null);
+      if (!target.closest(".qj-drawer-thread-popover, .qj-drawer-more-btn")) setActiveMenuThreadId(null);
     };
     document.addEventListener("pointerdown", onPointerDown);
     return () => document.removeEventListener("pointerdown", onPointerDown);
@@ -97,7 +97,10 @@ export function BotSideChatDrawer(props: {
       menuOpen={activeMenuThreadId === th.id}
       isRenaming={renamingId === th.id}
       renameDraft={renameDraft}
-      onSelect={() => patchBotUi({ activeSessionId: th.sessionId, activeView: "chat", modal: null })}
+      onSelect={() => {
+        setActiveMenuThreadId(null);
+        patchBotUi({ activeSessionId: th.sessionId, activeView: "chat", modal: null });
+      }}
       onToggleMenu={() => setActiveMenuThreadId((cur) => (cur === th.id ? null : th.id))}
       onCloseMenu={() => setActiveMenuThreadId(null)}
       onStartRename={() => {

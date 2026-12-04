@@ -68,7 +68,7 @@ export function BotGoalsView(props: {
     const anyOverlay = pageMenuOpen || openGoalMenuId !== null || completedModalOpen || selectedCat !== null;
     if (!anyOverlay || typeof document === "undefined" || typeof window === "undefined") return undefined;
     const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Element | null;
+      const target = event.target instanceof Element ? event.target : null;
       if (pageMenuOpen && target !== null && !target.closest(".qj-muse-goals-head-menu-anchor")) setPageMenuOpen(false);
       if (openGoalMenuId !== null && target !== null && !target.closest(".qj-muse-goal-menu-anchor")) setOpenGoalMenuId(null);
     };

@@ -60,7 +60,7 @@ export function BotLeftRail(
       return undefined;
     }
     const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Element | null;
+      const target = event.target instanceof Element ? event.target : null;
       if (target !== null && !target.closest(".qj-bot-rail-more-anchor")) {
         patchBotUi({ moreMenuOpen: false });
       }

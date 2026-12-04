@@ -65,7 +65,7 @@ export function BotIdeaDetailModal(props: {
       return undefined;
     }
     const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Element | null;
+      const target = event.target instanceof Element ? event.target : null;
       if (moreOpen && target !== null && !target.closest(".qj-muse-idea-modal-more-anchor")) {
         setMoreOpen(false);
       }

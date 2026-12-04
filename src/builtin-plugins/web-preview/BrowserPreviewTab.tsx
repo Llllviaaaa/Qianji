@@ -128,7 +128,7 @@ function BrowserPreviewTabFallback({
     if (!menuOpen) return;
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target instanceof Element ? event.target : null;
-      if (target?.closest(".pid-wb-menu-anchor") !== null) return;
+      if (target !== null && target.closest(".pid-wb-menu-anchor") !== null) return;
       setMenuOpen(false);
     };
     const onKeyDown = (event: KeyboardEvent) => {

@@ -86,8 +86,8 @@ export function RingAndPopoverStatus({
   useEffect(() => {
     if (!isOpen) return undefined;
     const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Element | null;
-      if (target && target.closest("[data-session-usage-root]")) return;
+      const target = event.target instanceof Element ? event.target : null;
+      if (target !== null && target.closest("[data-session-usage-root]") !== null) return;
       store.closeAll();
     };
     const onKeyDown = (event: KeyboardEvent) => {

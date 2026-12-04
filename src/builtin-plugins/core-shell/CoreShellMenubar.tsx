@@ -110,7 +110,7 @@ export function CoreShellMenubar(props: SlotComponentProps<CoreShellMenubarProps
       return undefined;
     }
     const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Element | null;
+      const target = event.target instanceof Element ? event.target : null;
       if (target !== null && !target.closest(".app-menu-bar, .app-menu-dropdown")) {
         setAppMenu(null);
       }

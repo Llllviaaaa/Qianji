@@ -44,8 +44,11 @@ function useClampedPopover(
   useEffect(() => {
     if (top === null || typeof document === "undefined") return undefined;
     const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Node | null;
+      const target = event.target instanceof Node ? event.target : null;
       if (target !== null && ref.current !== null && ref.current.contains(target)) return;
+      if (event.target instanceof Element && event.target.closest("[data-sidebar-menu-trigger]") !== null) {
+        return;
+      }
       onClose();
     };
     const onKeyDown = (event: KeyboardEvent) => {
@@ -91,7 +94,7 @@ export function SidebarProjectsHeader({
   useEffect(() => {
     if (!filterMenuOpen || typeof document === "undefined") return undefined;
     const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Node | null;
+      const target = event.target instanceof Node ? event.target : null;
       if (target !== null && headerRef.current !== null && headerRef.current.contains(target)) return;
       onCloseFilterMenu();
     };

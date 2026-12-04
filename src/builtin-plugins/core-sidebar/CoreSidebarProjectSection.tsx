@@ -171,6 +171,7 @@ export function CoreSidebarProjectSection({
               </button>
               <button
                 type="button"
+                data-sidebar-menu-trigger="project"
                 title="项目操作"
                 aria-label={`${projectName} 项目操作`}
                 onClick={(event) => {
