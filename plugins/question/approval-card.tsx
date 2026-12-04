@@ -1,6 +1,14 @@
-import { useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { SlotComponentProps, SlotPropsOf } from "@qianji/client-slots";
 import { ArrowLeft, ArrowRight, Check, CircleHelp, X } from "lucide-react";
+import {
+  OTHER_OPTION_VALUE,
+  buildInitialQuestionAnswers,
+  buildQuestionOptionRows,
+  isQuestionOptionActive,
+  isTypingInExternalEditable,
+  toggleMultiOptionAnswer,
+} from "./approval-helpers.ts";
 import {
   formatAnswerDisplay,
   isAllQuestionsAnswered,
@@ -11,8 +19,6 @@ import {
   type QuestionEnvelope,
   type QuestionItem,
 } from "./shared.ts";
-
-const OTHER_OPTION_VALUE = "__qianji_other__";
 
 type ApprovalProps = SlotComponentProps<
   SlotPropsOf<"conversation.approvalDialog">,
@@ -27,25 +33,38 @@ export function QuestionApprovalCard({ request, onAnswer, selected }: ApprovalPr
 
   const [trackedRequestId, setTrackedRequestId] = useState(requestId);
   const [index, setIndex] = useState(0);
-  const [answers, setAnswers] = useState<Record<string, QuestionAnswerItem>>({});
+  const [answers, setAnswers] = useState<Record<string, QuestionAnswerItem>>(() => buildInitialQuestionAnswers(envelope));
   const [otherOpen, setOtherOpen] = useState(false);
   const [otherDraft, setOtherDraft] = useState("");
   const [reviewing, setReviewing] = useState(false);
+  const [submittedId, setSubmittedId] = useState<string | null>(null);
+  const cardRef = useRef<HTMLElement>(null);
+  const firstOptionRef = useRef<HTMLButtonElement>(null);
+  const inputFieldRef = useRef<HTMLInputElement>(null);
+  const textareaFieldRef = useRef<HTMLTextAreaElement>(null);
 
   if (trackedRequestId !== requestId) {
     setTrackedRequestId(requestId);
     setIndex(0);
-    setAnswers({});
+    setAnswers(buildInitialQuestionAnswers(envelope));
     setOtherOpen(false);
     setOtherDraft("");
     setReviewing(false);
+    setSubmittedId(null);
   }
+
+  const hasQuestions = Boolean(envelope && envelope.questions.length > 0);
+  useEffect(() => {
+    if (!hasQuestions || isTypingInExternalEditable(cardRef.current)) return;
+    (inputFieldRef.current ?? textareaFieldRef.current ?? firstOptionRef.current ?? cardRef.current)?.focus({ preventScroll: true });
+  }, [requestId, index, reviewing, otherOpen, hasQuestions]);
 
   if (!envelope || envelope.questions.length === 0) return null;
 
   const question = envelope.questions[index] ?? envelope.questions[0];
   if (!question) return null;
 
+  const isSubmitting = submittedId === requestId && requestId !== "";
   const many = envelope.questions.length > 1;
   const current = answers[question.id];
   const currentDone = isQuestionAnswered(question, current);
@@ -55,16 +74,20 @@ export function QuestionApprovalCard({ request, onAnswer, selected }: ApprovalPr
     setAnswers((prev) => ({ ...prev, [next.id]: next }));
   };
 
-  const handleCancel = () => {
-    onAnswer(requestId, { cancelled: true });
+  const submitAnswerPayload = (payload: { value?: string; cancelled?: true }) => {
+    if (isSubmitting) return;
+    if (requestId !== "") setSubmittedId(requestId);
+    onAnswer(requestId, payload);
   };
+
+  const handleCancel = () => submitAnswerPayload({ cancelled: true });
 
   const handleSubmitAll = () => {
     if (!allDone) return;
     const ordered = envelope.questions
       .map((q) => answers[q.id])
       .filter((item): item is QuestionAnswerItem => item !== undefined);
-    onAnswer(requestId, { value: serializeQuestionResponse(ordered, false) });
+    submitAnswerPayload({ value: serializeQuestionResponse(ordered, false) });
   };
 
   const handleAdvance = () => {
@@ -83,26 +106,7 @@ export function QuestionApprovalCard({ request, onAnswer, selected }: ApprovalPr
   };
 
   const toggleMultiOption = (target: QuestionItem, optValue: string, optLabel: string) => {
-    const existing = answers[target.id];
-    const prevValues = Array.isArray(existing?.value) ? [...existing.value] : [];
-    const prevLabels = Array.isArray(existing?.labels) ? [...existing.labels] : [...prevValues];
-    const pos = prevValues.indexOf(optValue);
-    if (pos >= 0) {
-      prevValues.splice(pos, 1);
-      prevLabels.splice(pos, 1);
-    } else {
-      prevValues.push(optValue);
-      prevLabels.push(optLabel);
-    }
-    updateAnswer({
-      id: target.id,
-      question: target.question,
-      type: target.type,
-      value: prevValues,
-      values: prevValues,
-      labels: prevLabels,
-      label: prevLabels.join("、"),
-    });
+    updateAnswer(toggleMultiOptionAnswer(target, answers[target.id], optValue, optLabel));
   };
 
   const selectSingleOption = (target: QuestionItem, optValue: string, optLabel: string) => {
@@ -155,26 +159,40 @@ export function QuestionApprovalCard({ request, onAnswer, selected }: ApprovalPr
     setOtherOpen(false);
   };
 
-  const optionRows =
-    question.type === "confirm"
-      ? [
-          { label: "是", value: "yes", description: undefined, recommended: false },
-          { label: "否", value: "no", description: undefined, recommended: false },
-        ]
-      : [
-          ...(question.options ?? []),
-          ...(question.allowOther !== false
-            ? [{ label: "其他 / 自行补充…", value: OTHER_OPTION_VALUE, description: "输入自定义答案", recommended: false }]
-            : []),
-        ];
+  const optionRows = buildQuestionOptionRows(question);
 
   const handleCardKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.nativeEvent?.isComposing) return;
     if (event.key === "Escape") {
       event.preventDefault();
+      event.stopPropagation();
       handleCancel();
       return;
     }
-    if (reviewing || otherOpen || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const target = event.target;
+    const inTextField =
+      target instanceof HTMLInputElement ||
+      target instanceof HTMLTextAreaElement ||
+      (target instanceof HTMLElement && target.isContentEditable);
+
+    if (event.key === "Enter" && !otherOpen && !inTextField) {
+      if (target instanceof HTMLElement && target.closest(".qj-question-footer, .qj-question-tabs, .qj-question-other-bar")) {
+        return;
+      }
+      if (reviewing && allDone) {
+        event.preventDefault();
+        handleSubmitAll();
+        return;
+      }
+      if (!reviewing && currentDone) {
+        event.preventDefault();
+        handleAdvance();
+        return;
+      }
+    }
+
+    if (reviewing || otherOpen || inTextField) return;
     if (question.type === "select" || question.type === "confirm") {
       const idx = Number(event.key) - 1;
       if (Number.isInteger(idx) && idx >= 0 && idx < Math.min(optionRows.length, 9)) {
@@ -192,6 +210,8 @@ export function QuestionApprovalCard({ request, onAnswer, selected }: ApprovalPr
 
   return (
     <section
+      ref={cardRef}
+      tabIndex={-1}
       className="qj-question-card"
       data-qj-plugin="question"
       data-question-dialog=""
@@ -206,9 +226,9 @@ export function QuestionApprovalCard({ request, onAnswer, selected }: ApprovalPr
         </span>
         <span className="qj-question-shortcut">
           {reviewing
-            ? "确认无误后提交"
+            ? "Enter 提交 · Esc 取消"
             : question.type === "select" || question.type === "confirm"
-              ? "1-9 快捷选择 · Esc 取消"
+              ? "1-9 选择 · Enter 确认 · Esc 取消"
               : "Esc 取消"}
         </span>
       </header>
@@ -253,6 +273,7 @@ export function QuestionApprovalCard({ request, onAnswer, selected }: ApprovalPr
         </div>
       )}
 
+      <div className="qj-question-body">
       {reviewing ? (
         <>
           <div className="qj-question-title-row">
@@ -290,25 +311,12 @@ export function QuestionApprovalCard({ request, onAnswer, selected }: ApprovalPr
               aria-label={question.question}
             >
               {optionRows.map((opt, optIdx) => {
-                const isActive = (() => {
-                  if (opt.value === OTHER_OPTION_VALUE) {
-                    return otherOpen || Boolean(!question.multiple && current?.wasCustom);
-                  }
-                  if (question.type === "confirm") {
-                    return (
-                      (opt.value === "yes" && current?.value === true) ||
-                      (opt.value === "no" && current?.value === false)
-                    );
-                  }
-                  if (question.multiple) {
-                    return Array.isArray(current?.value) && current.value.includes(opt.value);
-                  }
-                  return !current?.wasCustom && current?.value === opt.value;
-                })();
+                const isActive = isQuestionOptionActive(question, opt.value, current, otherOpen);
 
                 return (
                   <button
                     key={`${opt.value}-${optIdx}`}
+                    ref={optIdx === 0 ? firstOptionRef : undefined}
                     type="button"
                     role={question.multiple ? "checkbox" : "radio"}
                     aria-checked={isActive}
@@ -323,7 +331,7 @@ export function QuestionApprovalCard({ request, onAnswer, selected }: ApprovalPr
                           value: question.type === "confirm" ? opt.value === "yes" : opt.value,
                           label: opt.label,
                         };
-                        onAnswer(requestId, { value: serializeQuestionResponse([directAns], false) });
+                        submitAnswerPayload({ value: serializeQuestionResponse([directAns], false) });
                       }
                     }}
                   >
@@ -346,6 +354,7 @@ export function QuestionApprovalCard({ request, onAnswer, selected }: ApprovalPr
 
           {(question.type === "input" || otherOpen) && (
             <input
+              ref={inputFieldRef}
               type="text"
               className="qj-question-field"
               value={
@@ -380,6 +389,7 @@ export function QuestionApprovalCard({ request, onAnswer, selected }: ApprovalPr
 
           {question.type === "editor" && (
             <textarea
+              ref={textareaFieldRef}
               className="qj-question-field"
               rows={5}
               value={typeof current?.value === "string" ? current.value : (question.prefill ?? "")}
@@ -393,6 +403,12 @@ export function QuestionApprovalCard({ request, onAnswer, selected }: ApprovalPr
                   label: e.target.value,
                 })
               }
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.nativeEvent?.isComposing) {
+                  e.preventDefault();
+                  handleAdvance();
+                }
+              }}
             />
           )}
 
@@ -414,9 +430,10 @@ export function QuestionApprovalCard({ request, onAnswer, selected }: ApprovalPr
           )}
         </>
       )}
+      </div>
 
       <footer className="qj-question-footer">
-        <button type="button" className="qj-q-btn" onClick={handleCancel}>
+        <button type="button" className="qj-q-btn" disabled={isSubmitting} onClick={handleCancel}>
           <X size={13.5} />
           <span>跳过提问</span>
         </button>
@@ -426,6 +443,7 @@ export function QuestionApprovalCard({ request, onAnswer, selected }: ApprovalPr
             <button
               type="button"
               className="qj-q-btn"
+              disabled={isSubmitting}
               onClick={() => {
                 if (reviewing) {
                   setReviewing(false);
@@ -444,7 +462,7 @@ export function QuestionApprovalCard({ request, onAnswer, selected }: ApprovalPr
             <button
               type="button"
               className="qj-q-btn is-primary"
-              disabled={!currentDone}
+              disabled={isSubmitting || !currentDone}
               onClick={handleAdvance}
             >
               <span>{index < envelope.questions.length - 1 ? "下一题" : "审阅答案"}</span>
@@ -454,7 +472,7 @@ export function QuestionApprovalCard({ request, onAnswer, selected }: ApprovalPr
             <button
               type="button"
               className="qj-q-btn is-primary"
-              disabled={!allDone}
+              disabled={isSubmitting || !allDone}
               onClick={handleSubmitAll}
             >
               <Check size={13.5} />

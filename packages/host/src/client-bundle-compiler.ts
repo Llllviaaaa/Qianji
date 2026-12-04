@@ -8,7 +8,7 @@ import { createRequire } from "node:module";
 import { dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import { CLIENT_SHARED_EXTERNALS } from "@qianji/protocol";
 import { buildCssModuleSnippet, isGlobalCssPath } from "./client-bundle-css.ts";
-import { canonicalPath, pathComparisonKey } from "./plugin-manifest.ts";
+import { canonicalPath, pathComparisonKey, resolveBundlerMetafileInput } from "./plugin-manifest.ts";
 
 interface BundlerOnResolveArgs {
   path: string;
@@ -241,9 +241,7 @@ export async function bundleClientEntryToCjs(
     if (metaInputs === undefined) return;
     for (const inputKey of Object.keys(metaInputs)) {
       if (!isRealFilesystemInputPath(inputKey)) continue;
-      const resolvedInput = isAbsolute(inputKey)
-        ? canonicalPath(inputKey)
-        : canonicalPath(resolve(metafileBaseDir, inputKey));
+      const resolvedInput = resolveBundlerMetafileInput(inputKey, pluginRootCanonical, metafileBaseDir);
       if (!isPathInsidePluginRoot(pluginRootCanonical, pluginRootKey, resolvedInput)) {
         throw new Error(`Client bundle input "${inputKey}" escapes plugin directory "${pluginDir}"`);
       }

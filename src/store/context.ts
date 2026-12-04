@@ -17,6 +17,7 @@ import { agentBrowserFromMessages, computerFromMessages } from "../lib/toolPanel
 import { streamAssistant } from "../lib/transcript";
 import { createNotices } from "../notifications";
 import type { AppSettings, ManagedQueuedMessage, ModelInfo, UiToolCall } from "../types";
+import { ExtensionRequestQueues } from "./extensionQueue";
 import type { AppState, RuntimeState } from "./types";
 
 export type SetState = StoreApi<AppState>["setState"];
@@ -43,6 +44,7 @@ export class StoreContext {
   readonly managedFollowUpsByRuntime = new Map<string, ManagedQueuedMessage[]>();
   readonly managedDrainInFlight = new Set<string>();
   readonly suppressManagedDrainFor = new Set<string>();
+  readonly extensionQueues = new ExtensionRequestQueues();
   viewedSessionFile: string | null = null;
   readonly notices: ReturnType<typeof createNotices>;
 
@@ -299,6 +301,9 @@ export class StoreContext {
       agentBrowser: agentBrowserFromMessages(restoredMessages),
       computer: computerFromMessages(restoredMessages),
     });
+
+    await harnessRuntimes.syncPendingUi(runtimeId).catch(() => undefined);
+    if (get().runtimeId !== runtimeId || expectedVersion !== this.connectionVersion) return;
 
     await modelCatalogRequest;
     await this.refreshStats(expectedVersion);

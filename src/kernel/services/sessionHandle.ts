@@ -5,43 +5,25 @@
 import { agent } from "../../lib/agent";
 import { BOT_HARNESS_SESSION_PREFIX, botHarnessRuntimes, isBotHarnessSessionFile } from "../../lib/botHarnessRuntime";
 import { describeError } from "../../lib/errors";
-import { HARNESS_SESSION_PREFIX, harnessRuntimes, isHarnessSessionFile } from "../../lib/harnessRuntime";
+import { isSilentUiRequest } from "../../lib/eventNotifications";
+import { HARNESS_SESSION_PREFIX, harnessRuntimes, isHarnessSessionFile, type HarnessRuntimes } from "../../lib/harnessRuntime";
 import {
-  appendNotice,
-  completeAssistant,
-  endToolCall,
-  interruptTurn,
-  progressToolCall,
-  replaceOrAppend,
-  resetStreamingAssistant,
-  settleStoppedTurn,
-  startAssistant,
-  startToolCall,
-  streamAssistant,
-  type TranscriptEvent,
+  appendNotice, completeAssistant, endToolCall, interruptTurn, progressToolCall,
+  replaceOrAppend, resetStreamingAssistant, settleStoppedTurn, startAssistant,
+  startToolCall, streamAssistant, type TranscriptEvent,
 } from "../../lib/transcript";
 import { useAppStore } from "../../store";
+import { IsolatedExtensionQueue } from "../../store/extensionQueue";
 import type { ModelInfo, SlashCommand } from "../../types";
 import {
-  buildActiveHandleSnapshot,
-  createActivePoolEntry,
-  createBoundSessionHandle,
-  dispatchIsolatedSessionPrompt,
-  type RetainSessionOptions,
-  type SessionHandle,
-  type SessionHandleSnapshot,
-  type SessionPoolEntry,
+  buildActiveHandleSnapshot, createActivePoolEntry, createBoundSessionHandle, dispatchIsolatedSessionPrompt,
+  type RetainSessionOptions, type SessionHandle, type SessionHandleSnapshot, type SessionPoolEntry,
 } from "./sessionHandleBase";
 import { ServiceEmitter, shallowEqualObject } from "./shared";
 
 export {
-  buildActiveHandleSnapshot,
-  createActivePoolEntry,
-  createBoundSessionHandle,
-  type RetainSessionOptions,
-  type SessionHandle,
-  type SessionHandleSnapshot,
-  type SessionPoolEntry,
+  buildActiveHandleSnapshot, createActivePoolEntry, createBoundSessionHandle,
+  type RetainSessionOptions, type SessionHandle, type SessionHandleSnapshot, type SessionPoolEntry,
 };
 
 function toSessionFile(sessionId: string, isBot: boolean): string {
@@ -68,10 +50,12 @@ export function createIsolatedPoolEntry(
   key: string,
   sessionId: string,
   options: RetainSessionOptions = {},
+  runtimesOverride?: HarnessRuntimes,
 ): SessionPoolEntry {
   const emitter = new ServiceEmitter(`session-handle:${key}`);
   const isBot = options.harness === "bot" || isBotHarnessSessionFile(sessionId);
-  const runtimes = isBot ? botHarnessRuntimes : harnessRuntimes;
+  const runtimes = runtimesOverride ?? (isBot ? botHarnessRuntimes : harnessRuntimes);
+  const extensionQueue = new IsolatedExtensionQueue();
   const appState = isBot ? null : useAppStore.getState();
   const initialModel = options.model ?? appState?.model ?? null;
   const initialCwd = options.cwd ?? appState?.cwd ?? "";
@@ -103,6 +87,7 @@ export function createIsolatedPoolEntry(
     commands: appState?.commands ?? [],
     permissionMode: options.permissionMode ?? (isBot ? "full-access" : sideFork ? "read-only" : appState?.settings?.permissionMode ?? "ask"),
     agentMode: options.agentMode ?? (isBot ? "agent" : sideFork ? "ask" : appState?.settings?.agentMode ?? "agent"),
+    extensionRequest: null,
   };
 
   const patch = (next: Partial<SessionHandleSnapshot>): void => {
@@ -122,21 +107,19 @@ export function createIsolatedPoolEntry(
         return;
       case "turn-end": {
         activeTurnStartedAt = null;
+        extensionQueue.clear();
         patch({
-          isStreaming: false,
-          isCompacting: false,
-          retryStatus: null,
+          isStreaming: false, isCompacting: false, retryStatus: null, extensionRequest: null,
           messages: settleStoppedTurn([...snapshot.messages], Date.now(), event.outcome),
         });
         const rid = snapshot.runtimeId;
-        if (rid) {
-          void runtimes.stats(rid).then((stats) => patch({ stats })).catch(() => undefined);
-        }
+        if (rid) void runtimes.stats(rid).then((stats) => patch({ stats })).catch(() => undefined);
         return;
       }
       case "turn-interrupted":
         activeTurnStartedAt = null;
-        patch({ isStreaming: false, retryStatus: null, messages: interruptTurn([...snapshot.messages]) });
+        extensionQueue.clear();
+        patch({ isStreaming: false, retryStatus: null, extensionRequest: null, messages: interruptTurn([...snapshot.messages]) });
         return;
       case "user": {
         const current = [...snapshot.messages];
@@ -200,6 +183,13 @@ export function createIsolatedPoolEntry(
         return;
       case "compaction-end":
         patch({ isCompacting: false });
+        return;
+      case "ui-request":
+        if (event.request.method === "notify" || isSilentUiRequest(event.request.method)) return;
+        patch({ extensionRequest: extensionQueue.enqueue(event.request) });
+        return;
+      case "ui-cancel":
+        patch({ extensionRequest: extensionQueue.cancel(event.requestId) });
         return;
       default:
         return;
@@ -275,6 +265,7 @@ export function createIsolatedPoolEntry(
         await runtimes
           .setPermission(started.runtimeId, { permission: snapshot.permissionMode, agentMode: snapshot.agentMode })
           .catch(() => undefined);
+        void runtimes.syncPendingUi(started.runtimeId).catch(() => undefined);
         return started.runtimeId;
       } catch (error) {
         patch({ phase: "error", error: describeError(error) });
@@ -369,12 +360,8 @@ export function createIsolatedPoolEntry(
       const runtimeId = snapshot.runtimeId;
       if (runtimeId) await runtimes.abort(runtimeId);
       activeTurnStartedAt = null;
-      patch({
-        isStreaming: false,
-        isCompacting: false,
-        retryStatus: null,
-        messages: settleStoppedTurn([...snapshot.messages]),
-      });
+      extensionQueue.clear();
+      patch({ isStreaming: false, isCompacting: false, retryStatus: null, extensionRequest: null, messages: settleStoppedTurn([...snapshot.messages]) });
     },
 
     async editAndResend(entryId, text, attachments = []) {
@@ -468,6 +455,13 @@ export function createIsolatedPoolEntry(
       const file = snapshot.sessionFile;
       if (!file) throw new Error("当前会话还没有可导出的文件");
       return agent.exportSessionMarkdown(file, destination);
+    },
+
+    async answerExtension(response, requestId) {
+      const { target, head } = extensionQueue.take(requestId);
+      if (target === null) return;
+      patch({ extensionRequest: head });
+      await runtimes.respond(target, response);
     },
 
     dispose() {

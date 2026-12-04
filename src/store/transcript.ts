@@ -28,18 +28,37 @@ export function createTranscriptSlice(set: SetState, get: GetState, ctx: StoreCo
       if (event.type === "turn-start") ctx.updateRuntime(runtimeId, { isStreaming: true });
       if (event.type === "turn-end") {
         ctx.clearPendingAssistantUpdate(runtimeId);
+        ctx.extensionQueues.clearRuntime(runtimeId, true);
         ctx.updateRuntime(runtimeId, { isStreaming: false, extensionRequest: null });
         queueMicrotask(() => void ctx.drainManagedFollowUp(runtimeId));
       }
+      let newlyEnqueuedUiRequest = false;
       if (event.type === "ui-request" && !isSilentUiRequest(event.request.method)) {
-        ctx.updateRuntime(runtimeId, { extensionRequest: event.request });
+        const sessionFile =
+          get().runtimes[runtimeId]?.sessionFile
+          ?? (runtimeId === get().runtimeId ? get().sessionFile : null);
+        const queued = ctx.extensionQueues.enqueue(runtimeId, sessionFile, event.request);
+        newlyEnqueuedUiRequest = queued.added;
+        ctx.updateRuntime(runtimeId, { extensionRequest: queued.head });
+        if (runtimeId === get().runtimeId) {
+          set({ extensionRequest: queued.head, pendingExtensionCount: queued.count });
+        }
       }
       if (event.type === "ui-cancel") {
-        if (get().runtimes[runtimeId]?.extensionRequest?.id === event.requestId) {
-          ctx.updateRuntime(runtimeId, { extensionRequest: null });
+        const impacts = ctx.extensionQueues.cancel(event.requestId);
+        for (const impact of impacts) {
+          ctx.updateRuntime(impact.runtimeId, { extensionRequest: impact.head });
         }
-        if (runtimeId === get().runtimeId && get().extensionRequest?.id === event.requestId) {
-          set({ extensionRequest: null });
+        const activeRuntimeId = get().runtimeId;
+        if (
+          activeRuntimeId !== null
+          && (impacts.some((impact) => impact.runtimeId === activeRuntimeId)
+            || get().extensionRequest?.id === event.requestId)
+        ) {
+          set({
+            extensionRequest: ctx.extensionQueues.headOf(activeRuntimeId),
+            pendingExtensionCount: ctx.extensionQueues.countOf(activeRuntimeId),
+          });
         }
         return;
       }
@@ -52,7 +71,9 @@ export function createTranscriptSlice(set: SetState, get: GetState, ctx: StoreCo
           ctx.raise(completionNotification(runtimeId, context, true));
           void get().refreshSessions();
         }
-        if (event.type === "ui-request") ctx.raise(uiRequestNotification(runtimeId, event.request, context, true));
+        if (event.type === "ui-request" && (isSilentUiRequest(event.request.method) || newlyEnqueuedUiRequest)) {
+          ctx.raise(uiRequestNotification(runtimeId, event.request, context, true));
+        }
         return;
       }
 
@@ -71,6 +92,7 @@ export function createTranscriptSlice(set: SetState, get: GetState, ctx: StoreCo
             steeringQueue: [],
             followUpQueue: [],
             extensionRequest: null,
+            pendingExtensionCount: 0,
             messages: settleStoppedTurn(state.messages, Date.now(), event.outcome),
           }));
           if ((ctx.managedFollowUpsByRuntime.get(runtimeId) ?? []).length === 0) {
@@ -163,11 +185,12 @@ export function createTranscriptSlice(set: SetState, get: GetState, ctx: StoreCo
             ctx.toast(request.message, request.notifyType ?? "info");
             return;
           }
-          set({ extensionRequest: request });
-          ctx.raise(uiRequestNotification(runtimeId, request, {
-            cwd: get().cwd,
-            sessionFile: get().sessionFile,
-          }, false));
+          if (newlyEnqueuedUiRequest) {
+            ctx.raise(uiRequestNotification(runtimeId, request, {
+              cwd: get().cwd,
+              sessionFile: get().sessionFile,
+            }, false));
+          }
           return;
         }
       }

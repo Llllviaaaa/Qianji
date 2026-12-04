@@ -24,6 +24,7 @@ function useConversationAutoFollow(
   sessionKey: string,
   messages: readonly unknown[],
   isStreaming: boolean,
+  pendingRequestId: string | null = null,
 ): (event: UIEvent<HTMLDivElement>) => void {
   const autoFollowRef = useRef(true);
   const lastAutoScrollAtRef = useRef(0);
@@ -41,7 +42,7 @@ function useConversationAutoFollow(
     }
     if (!autoFollowRef.current) return;
     const now = typeof performance !== "undefined" ? performance.now() : Date.now();
-    if (isStreaming && now - lastAutoScrollAtRef.current < 80) return;
+    if (isStreaming && pendingRequestId === null && now - lastAutoScrollAtRef.current < 80) return;
     lastAutoScrollAtRef.current = now;
     if (typeof window === "undefined" || typeof window.requestAnimationFrame !== "function") return;
     const frame = window.requestAnimationFrame(() => {
@@ -55,7 +56,7 @@ function useConversationAutoFollow(
         window.cancelAnimationFrame(frame);
       }
     };
-  }, [isStreaming, messages, scrollRef, sessionKey]);
+  }, [isStreaming, messages, pendingRequestId, scrollRef, sessionKey]);
 
   return handleScroll;
 }
@@ -85,6 +86,7 @@ export function CoreConversationStage({
   const density = themeState?.transcriptDensity ?? "normal";
   const extensionWidgets = navigationState?.extensionWidgets ?? {};
   const extensionRequest = navigationState?.extensionRequest ?? null;
+  const pendingExtensionCount = navigationState?.pendingExtensionCount ?? (extensionRequest !== null ? 1 : 0);
   const messages = sessionState?.messages ?? [];
   const isStreaming = sessionState?.isStreaming ?? false;
 
@@ -93,16 +95,17 @@ export function CoreConversationStage({
     `${activeSessionId}:${resolvedSessionFile ?? "new"}`,
     messages,
     isStreaming,
+    extensionRequest?.id ?? null,
   );
 
   const handleAnswerExtension = useCallback(
-    (_requestId: string, response: unknown) => {
+    (requestId: string, response: unknown) => {
       if (navigationService === undefined) return;
       const payload =
         typeof response === "object" && response !== null
           ? (response as { value?: string; confirmed?: boolean; cancelled?: true })
           : { value: String(response ?? "") };
-      void navigationService.answerExtension(payload);
+      void navigationService.answerExtension(payload, requestId);
     },
     [navigationService],
   );
@@ -143,16 +146,28 @@ export function CoreConversationStage({
                   ))}
                 </div>
               ))}
-
-            {extensionRequest !== null &&
-              renderSlotChain("conversation.approvalDialog", {
-                cwd: resolvedCwd,
-                sessionFile: resolvedSessionFile,
-                request: extensionRequest,
-                onAnswer: handleAnswerExtension,
-              })}
           </div>
         </div>
+
+        {extensionRequest !== null && (
+          <div
+            className="conversation-approval-dock"
+            data-approval-dock=""
+            data-pending-count={pendingExtensionCount > 1 ? pendingExtensionCount : undefined}
+          >
+            {pendingExtensionCount > 1 && (
+              <div className="conversation-approval-queue-badge" role="status">
+                待处理审批 / 提问：第 1 / {pendingExtensionCount} 项
+              </div>
+            )}
+            {renderSlotChain("conversation.approvalDialog", {
+              cwd: resolvedCwd,
+              sessionFile: resolvedSessionFile,
+              request: extensionRequest,
+              onAnswer: handleAnswerExtension,
+            })}
+          </div>
+        )}
 
         {renderSlot("conversation.composerDock", {
           cwd: resolvedCwd,
@@ -189,6 +204,8 @@ export function SessionConversationSurface({
 }: SessionConversationSurfaceProps): ReactNode {
   const inheritedScope = useSlotScope();
   const sessionState = useSessionState();
+  const navigationState = useNavigationState();
+  const navigationService = useFrontendService("navigationService");
   const themeState = useThemeState();
   const scrollRef = useRef<HTMLDivElement>(null);
   const density = themeState?.transcriptDensity ?? "normal";
@@ -200,7 +217,7 @@ export function SessionConversationSurface({
     () => (isolated ? { isolated: true, ...(cwd === undefined ? {} : { cwd }) } : undefined),
     [isolated, cwd],
   );
-  const { snapshot: isolatedSnap } = useSessionHandle(
+  const { handle: isolatedHandle, snapshot: isolatedSnap } = useSessionHandle(
     isolated ? resolvedSessionId : null,
     isolatedHandleOptions,
   );
@@ -210,11 +227,29 @@ export function SessionConversationSurface({
   const surfaceStreaming = isolated
     ? (isolatedSnap?.isStreaming ?? false)
     : (sessionState?.isStreaming ?? false);
+  const surfaceExtensionRequest = isolated
+    ? (isolatedSnap?.extensionRequest ?? null)
+    : (navigationState?.extensionRequest ?? null);
+  const handleSurfaceAnswerExtension = useCallback(
+    (requestId: string, response: unknown) => {
+      const payload =
+        typeof response === "object" && response !== null
+          ? (response as { value?: string; confirmed?: boolean; cancelled?: true })
+          : { value: String(response ?? "") };
+      if (isolated) {
+        void isolatedHandle?.answerExtension(payload, requestId);
+      } else {
+        void navigationService?.answerExtension(payload, requestId);
+      }
+    },
+    [isolated, isolatedHandle, navigationService],
+  );
   const handleScroll = useConversationAutoFollow(
     scrollRef,
     `${resolvedSessionId ?? "surface"}:${sessionFile ?? "new"}`,
     surfaceMessages,
     surfaceStreaming,
+    surfaceExtensionRequest?.id ?? null,
   );
 
   return (
@@ -253,6 +288,21 @@ export function SessionConversationSurface({
             />
           </div>
         </div>
+        {surfaceExtensionRequest !== null && (
+          <div className="conversation-approval-dock is-compact" data-approval-dock="">
+            <SlotHost
+              slotKey="conversation.approvalDialog"
+              kind="chain"
+              scope="session"
+              props={{
+                cwd,
+                sessionFile,
+                request: surfaceExtensionRequest,
+                onAnswer: handleSurfaceAnswerExtension,
+              }}
+            />
+          </div>
+        )}
         {showComposerDock && (
           <SlotHost
             slotKey="conversation.composerDock"

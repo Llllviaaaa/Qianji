@@ -170,6 +170,8 @@ export type MouseEvent<T = Element> = {
   stopPropagation(): void;
 };
 export type KeyboardEvent<T = Element> = {
+  target: EventTarget | null;
+  currentTarget: T;
   key: string;
   code: string;
   ctrlKey: boolean;

@@ -138,11 +138,12 @@ export interface TranscriptSlice {
 /** Dialogs the agent asks, toasts and notifications. */
 export interface UiSlice {
   extensionRequest: ExtensionUIRequest | null;
+  pendingExtensionCount: number;
   extensionStatuses: Record<string, string>;
   composerPrefill: string | null;
   toasts: Toast[];
   notifications: AppNotification[];
-  answerExtension: (response: { value?: string; confirmed?: boolean; cancelled?: true }) => Promise<void>;
+  answerExtension: (response: { value?: string; confirmed?: boolean; cancelled?: true }, requestId?: string) => Promise<void>;
   showToast: (message: string, kind?: Toast["kind"]) => void;
   addNotification: (notification: Omit<AppNotification, "createdAt" | "read"> & { createdAt?: number; read?: boolean }) => void;
   setViewedSession: (sessionFile: string | null) => void;

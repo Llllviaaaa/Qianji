@@ -1,5 +1,6 @@
-/** PiDeck `ask_question` batch envelope. RPC can only open one input dialog, so the
- *  extension stuffs the questionnaire JSON into `ctx.ui.input(title, placeholder)`. */
+/** PiDeck `ask_question` and Qianji `question`/`permission` structured envelopes.
+ *  RPC opens one `ui/request` input dialog, so host plugins place structured JSON
+ *  into `ctx.ui.ask(sessionId, { kind: "input", title, placeholder })`. */
 import { isRecord } from "@qianji/protocol";
 
 export const BATCH_ASK_ENVELOPE_KEY = "__piDeckBatchAsk";
@@ -15,12 +16,15 @@ export interface BatchAskOption {
   label: string;
   value: string;
   description?: string;
+  recommended?: boolean;
 }
 
 export interface BatchAskQuestion {
   id: string;
   type: BatchAskType;
   question: string;
+  header?: string;
+  multiple?: boolean;
   options?: BatchAskOption[];
   allowOther?: boolean;
   placeholder?: string;
@@ -28,15 +32,19 @@ export interface BatchAskQuestion {
 }
 
 export interface BatchAskEnvelope {
+  title?: string;
   questions: BatchAskQuestion[];
   review: boolean;
 }
 
 export interface BatchAskAnswer {
   id: string;
+  question?: string;
   type: string;
-  value: string | boolean | null;
+  value: string | string[] | boolean | null;
+  values?: string[];
   label?: string;
+  labels?: string[];
   wasCustom?: boolean;
 }
 
@@ -48,18 +56,21 @@ function asType(value: unknown): BatchAskType {
 
 function normalizeOptions(options: unknown): BatchAskOption[] {
   if (!Array.isArray(options)) return [];
-  return options.map((option) => {
-    if (typeof option === "string") return { label: option, value: option };
-    if (!isRecord(option)) return { label: "", value: "" };
-    const label = String(option.label ?? "");
-    return {
-      label,
-      value: String(option.value ?? label),
-      ...(typeof option.description === "string" && option.description
-        ? { description: option.description }
-        : {}),
-    };
-  }).filter((option) => option.label || option.value);
+  return options
+    .map((option): BatchAskOption => {
+      if (typeof option === "string") return { label: option, value: option };
+      if (!isRecord(option)) return { label: "", value: "" };
+      const label = String(option.label ?? "");
+      return {
+        label,
+        value: String(option.value ?? label),
+        ...(typeof option.description === "string" && option.description
+          ? { description: option.description }
+          : {}),
+        ...(option.recommended === true ? { recommended: true } : {}),
+      };
+    })
+    .filter((option) => option.label || option.value);
 }
 
 function normalizeQuestion(raw: unknown, index: number): BatchAskQuestion | null {
@@ -67,10 +78,13 @@ function normalizeQuestion(raw: unknown, index: number): BatchAskQuestion | null
   const type = asType(raw.type);
   const question = String(raw.question ?? "").trim();
   if (!question) return null;
+  const header = typeof raw.header === "string" && raw.header.trim() !== "" ? raw.header.trim() : undefined;
   return {
     id: String(raw.id ?? `q${index + 1}`),
     type,
     question,
+    ...(header !== undefined ? { header } : {}),
+    ...(type === "select" && raw.multiple === true ? { multiple: true } : {}),
     options: type === "select" ? normalizeOptions(raw.options) : undefined,
     allowOther: type === "select" ? raw.allowOther !== false : undefined,
     placeholder: typeof raw.placeholder === "string" ? raw.placeholder : undefined,
@@ -102,7 +116,12 @@ export function parseBatchAskEnvelope(title: string, placeholder?: string): Batc
     .map((question, index) => normalizeQuestion(question, index))
     .filter((question): question is BatchAskQuestion => Boolean(question));
   if (questions.length === 0) return null;
-  return { questions, review: parsed.review === true };
+  const envelopeTitle = typeof parsed.title === "string" && parsed.title.trim() !== "" ? parsed.title.trim() : undefined;
+  return {
+    ...(envelopeTitle !== undefined ? { title: envelopeTitle } : {}),
+    questions,
+    review: parsed.review === true,
+  };
 }
 
 export function isPermissionEnvelopeRequest(method: string, title?: string, placeholder?: string): boolean {
@@ -130,6 +149,7 @@ export function serializeBatchAskResponse(answers: BatchAskAnswer[], cancelled =
 }
 
 export function batchAskHeadline(envelope: BatchAskEnvelope): string {
+  if (envelope.title) return envelope.title;
   if (envelope.questions.length === 1) return envelope.questions[0].question;
   return `需要回答 ${envelope.questions.length} 个问题`;
 }
@@ -144,9 +164,20 @@ export function headlineForUiRequest(method: string, title?: string, placeholder
   return title || undefined;
 }
 
+export function isBatchAskQuestionAnswered(
+  question: BatchAskQuestion,
+  answer: BatchAskAnswer | undefined,
+): boolean {
+  if (answer == null || answer.value === null || answer.value === undefined) return false;
+  if (question.multiple) {
+    return Array.isArray(answer.value) && answer.value.length > 0;
+  }
+  if (question.type === "confirm") {
+    return typeof answer.value === "boolean";
+  }
+  return String(answer.value).trim() !== "";
+}
+
 export function isBatchAskComplete(envelope: BatchAskEnvelope, answers: Record<string, BatchAskAnswer>): boolean {
-  return envelope.questions.every((question) => {
-    const answer = answers[question.id];
-    return answer != null && answer.value !== null && answer.value !== undefined && String(answer.value) !== "";
-  });
+  return envelope.questions.every((question) => isBatchAskQuestionAnswered(question, answers[question.id]));
 }

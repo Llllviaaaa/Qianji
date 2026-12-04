@@ -72,6 +72,7 @@ export interface NavigationSnapshot {
   readonly toasts: readonly Toast[];
   readonly notifications: readonly AppNotification[];
   readonly extensionRequest: ExtensionUIRequest | null;
+  readonly pendingExtensionCount: number;
   readonly extensionWidgets: Readonly<Record<string, string[]>>;
 }
 

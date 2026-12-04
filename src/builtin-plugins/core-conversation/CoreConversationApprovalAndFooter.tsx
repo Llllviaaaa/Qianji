@@ -29,6 +29,34 @@ const VISIBLE_CHANGE_FILES = 4;
 
 /* ── conversation.approvalDialog: ExtensionDialog ── */
 
+interface CoreFallbackPermissionEnvelope {
+  readonly title: string;
+  readonly message: string;
+  readonly allowSessionOption: boolean;
+  readonly allowAlwaysOption: boolean;
+}
+
+function parseCoreFallbackPermission(
+  request: ConversationApprovalDialogSlotProps["request"],
+): CoreFallbackPermissionEnvelope | null {
+  if (request.method !== "input") return null;
+  if (request.placeholder !== "__qianjiPermission__" && !request.title.includes("__qianjiPermission")) {
+    return null;
+  }
+  try {
+    const parsed = JSON.parse(request.title) as Record<string, unknown>;
+    if (typeof parsed !== "object" || parsed === null || parsed.__qianjiPermission !== 1) return null;
+    return {
+      title: typeof parsed.title === "string" && parsed.title.trim() !== "" ? parsed.title.trim() : "需要权限确认",
+      message: typeof parsed.message === "string" ? parsed.message : "",
+      allowSessionOption: parsed.allowSessionOption === true,
+      allowAlwaysOption: parsed.allowAlwaysOption === true,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export function CoreApprovalDialog({
   request,
   onAnswer,
@@ -102,6 +130,7 @@ export function CoreApprovalDialog({
     submit();
   };
 
+  const fallbackPermission = parseCoreFallbackPermission(request);
   const isConfirm = request.method === "confirm";
   const submitDisabled = request.method === "select" && selected === null;
   const shortcut =
@@ -113,7 +142,60 @@ export function CoreApprovalDialog({
           ? "Enter 提交"
           : null;
 
-  const fallbackDialog = (
+  const fallbackDialog = fallbackPermission !== null ? (
+    <section
+      className="question-card question-confirm"
+      role="dialog"
+      aria-label={fallbackPermission.title}
+    >
+      <header className="question-card-header">
+        <span className="question-kind">
+          <ShieldCheck size={14} />
+          需要确认
+        </span>
+      </header>
+      <h2>{fallbackPermission.title}</h2>
+      {fallbackPermission.message.trim() !== "" && (
+        <div className="question-message">{fallbackPermission.message}</div>
+      )}
+      <footer className="question-footer">
+        <button
+          type="button"
+          className="secondary-button"
+          onClick={() => onAnswer(request.id, { value: JSON.stringify({ decision: "deny" }) })}
+        >
+          <X size={14} />
+          拒绝
+        </button>
+        {fallbackPermission.allowAlwaysOption && (
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={() => onAnswer(request.id, { value: JSON.stringify({ decision: "allow_always" }) })}
+          >
+            始终允许
+          </button>
+        )}
+        {fallbackPermission.allowSessionOption && (
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={() => onAnswer(request.id, { value: JSON.stringify({ decision: "allow_session" }) })}
+          >
+            本会话允许
+          </button>
+        )}
+        <button
+          type="button"
+          className="primary-button"
+          onClick={() => onAnswer(request.id, { value: JSON.stringify({ decision: "allow_once" }) })}
+        >
+          <Check size={14} />
+          允许一次
+        </button>
+      </footer>
+    </section>
+  ) : (
     <section
       className={`question-card question-${request.method}`}
       role="dialog"

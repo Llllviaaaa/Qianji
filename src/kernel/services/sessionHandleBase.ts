@@ -20,6 +20,7 @@ import { useAppStore } from "../../store";
 import type {
   AppSettings,
   AttachmentPayload,
+  ExtensionUIRequest,
   ModelInfo,
   SessionStats,
   SlashCommand,
@@ -48,6 +49,7 @@ export interface SessionHandleSnapshot {
   readonly commands: readonly SlashCommand[];
   readonly permissionMode: AppSettings["permissionMode"];
   readonly agentMode: AppSettings["agentMode"];
+  readonly extensionRequest: ExtensionUIRequest | null;
 }
 
 export interface RetainSessionOptions {
@@ -93,6 +95,7 @@ export interface SessionHandle {
   setAgentMode(mode: AppSettings["agentMode"]): Promise<void>;
   compact(): Promise<void>;
   exportMarkdown(destination: string): Promise<string>;
+  answerExtension(response: { value?: string; confirmed?: boolean; cancelled?: true }, requestId?: string): Promise<void>;
   release(): void;
 }
 
@@ -120,6 +123,7 @@ export interface SessionPoolEntry {
   setAgentMode(mode: AppSettings["agentMode"]): Promise<void>;
   compact(): Promise<void>;
   exportMarkdown(destination: string): Promise<string>;
+  answerExtension(response: { value?: string; confirmed?: boolean; cancelled?: true }, requestId?: string): Promise<void>;
   dispose(): void;
 }
 
@@ -367,6 +371,7 @@ export function buildActiveHandleSnapshot(): SessionHandleSnapshot {
     commands: s.commands,
     permissionMode: s.settings?.permissionMode ?? "ask",
     agentMode: s.settings?.agentMode ?? "agent",
+    extensionRequest: s.extensionRequest,
   };
 }
 
@@ -411,6 +416,7 @@ export function createActivePoolEntry(key: string, sessionId: string): SessionPo
     setAgentMode: (mode) => applyMainAgentMode(mode),
     compact: () => useAppStore.getState().compact(),
     exportMarkdown: (destination) => useAppStore.getState().exportSession(destination),
+    answerExtension: (response, requestId) => useAppStore.getState().answerExtension(response, requestId),
     dispose: () => {
       offStore();
       emitter.clear();
@@ -467,6 +473,7 @@ export function createBoundSessionHandle(
     setAgentMode: (mode) => entry.setAgentMode(mode),
     compact: () => entry.compact(),
     exportMarkdown: (destination) => entry.exportMarkdown(destination),
+    answerExtension: (response, requestId) => entry.answerExtension(response, requestId),
     release: () => {
       detachEffect();
     },

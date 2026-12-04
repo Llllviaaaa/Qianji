@@ -60,6 +60,7 @@ export function createRuntimeSlice(set: SetState, get: GetState, ctx: StoreConte
           isStreaming: false,
           isCompacting: false,
           extensionRequest: null,
+          pendingExtensionCount: 0,
           agentBrowser: null,
           computer: null,
           git: null,
@@ -95,6 +96,8 @@ export function createRuntimeSlice(set: SetState, get: GetState, ctx: StoreConte
           }
           const runtimeId = started.runtimeId;
           const existing = get().runtimes[runtimeId];
+          const adopted = ctx.extensionQueues.adoptSession(runtimeId, sessionFile ?? existing?.sessionFile ?? null);
+          const pendingReq = adopted.head ?? existing?.extensionRequest ?? null;
           set((state) => ({
             runtimeId,
             connection: "running",
@@ -107,11 +110,12 @@ export function createRuntimeSlice(set: SetState, get: GetState, ctx: StoreConte
                 sessionFile: sessionFile ?? existing?.sessionFile ?? null,
                 isStreaming: existing?.isStreaming ?? false,
                 status: "running",
-                extensionRequest: existing?.extensionRequest ?? null,
+                extensionRequest: pendingReq,
                 updatedAt: Date.now(),
               },
             },
-            extensionRequest: existing?.extensionRequest ?? null,
+            extensionRequest: pendingReq,
+            pendingExtensionCount: adopted.count || (pendingReq ? 1 : 0),
             managedFollowUpQueue: ctx.managedFollowUpsByRuntime.get(runtimeId) ?? [],
           }));
           runtimeSyncStarted = true;
@@ -284,6 +288,7 @@ export function createRuntimeSlice(set: SetState, get: GetState, ctx: StoreConte
         isCompacting: false,
         retryStatus: null,
         extensionRequest: null,
+        pendingExtensionCount: 0,
         agentBrowser: null,
         computer: null,
         extensionStatuses: {},

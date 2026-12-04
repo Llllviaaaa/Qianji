@@ -1,7 +1,8 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { createElement } from "react";
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
 import { Context, Service } from "@deepseek-ai/cordis";
@@ -20,7 +21,12 @@ import {
 import { ClientStylesService } from "../src/lib/clientContributions.ts";
 import { uiRequestNotification } from "../src/lib/eventNotifications.ts";
 import { ClientSlotsService, SessionArea, SlotHost, SlotRegistry } from "../src/kernel/slots";
-import questionClient, { QuestionApprovalCard, QuestionToolCallCard } from "../plugins/question/client.tsx";
+import { ExtensionDialog } from "../src/components/ExtensionDialog.tsx";
+import questionClient, {
+  QuestionApprovalCard,
+  QuestionToolCallCard,
+  buildInitialQuestionAnswers,
+} from "../plugins/question/client.tsx";
 import {
   QUESTION_PLACEHOLDER,
   normalizeQuestionnaireInput,
@@ -627,5 +633,601 @@ describe("Built-in question & permission full-stack plugins", () => {
     expect(QuestionToolCallCard).toBeDefined();
     expect(PermissionApprovalCard).toBeDefined();
     expect(PermissionToolCallCard).toBeDefined();
+  });
+
+  it("handles interactive focus, Enter-on-Deny safety, double-submit guard, question prefill, and ExtensionDialog fallbacks", async () => {
+    class TestEvent {
+      readonly type: string;
+      readonly bubbles: boolean;
+      readonly cancelable: boolean;
+      readonly key: string;
+      readonly altKey = false;
+      readonly ctrlKey = false;
+      readonly metaKey = false;
+      readonly shiftKey = false;
+      readonly isComposing = false;
+      target: TestNode | null = null;
+      currentTarget: TestNode | null = null;
+      defaultPrevented = false;
+      propagationStopped = false;
+      eventPhase = 0;
+
+      constructor(type: string, init: { bubbles?: boolean; cancelable?: boolean; key?: string } = {}) {
+        this.type = type;
+        this.bubbles = init.bubbles ?? true;
+        this.cancelable = init.cancelable ?? true;
+        this.key = init.key ?? "";
+      }
+      preventDefault(): void {
+        if (this.cancelable) this.defaultPrevented = true;
+      }
+      stopPropagation(): void {
+        this.propagationStopped = true;
+      }
+      stopImmediatePropagation(): void {
+        this.propagationStopped = true;
+      }
+    }
+
+    class TestNode {
+      readonly nodeType: number;
+      readonly nodeName: string;
+      ownerDocument: TestDocument | null;
+      parentNode: TestNode | null = null;
+      readonly childNodes: TestNode[] = [];
+      private readonly listeners = new Map<string, Array<{ fn: (e: TestEvent) => void; capture: boolean }>>();
+      protected textValue = "";
+
+      constructor(nodeType: number, nodeName: string, doc: TestDocument | null) {
+        this.nodeType = nodeType;
+        this.nodeName = nodeName;
+        this.ownerDocument = doc;
+      }
+      get parentElement(): TestElement | null {
+        return this.parentNode instanceof TestElement ? this.parentNode : null;
+      }
+      get firstChild(): TestNode | null {
+        return this.childNodes[0] ?? null;
+      }
+      get lastChild(): TestNode | null {
+        return this.childNodes[this.childNodes.length - 1] ?? null;
+      }
+      get nextSibling(): TestNode | null {
+        const idx = this.parentNode?.childNodes.indexOf(this) ?? -1;
+        return idx >= 0 ? (this.parentNode?.childNodes[idx + 1] ?? null) : null;
+      }
+      get nodeValue(): string | null {
+        return this.nodeType === 3 || this.nodeType === 8 ? this.textValue : null;
+      }
+      set nodeValue(val: string | null) {
+        this.textValue = val ?? "";
+      }
+      get data(): string {
+        return this.textValue;
+      }
+      set data(val: string) {
+        this.textValue = val;
+      }
+      get textContent(): string {
+        if (this.nodeType === 3) return this.textValue;
+        if (this.nodeType === 8) return "";
+        return this.childNodes.map((c) => c.textContent).join("");
+      }
+      set textContent(val: string) {
+        if (this.nodeType === 3 || this.nodeType === 8) {
+          this.textValue = val;
+          return;
+        }
+        for (const c of [...this.childNodes]) this.removeChild(c);
+        if (val !== "" && this.ownerDocument !== null) {
+          this.appendChild(this.ownerDocument.createTextNode(val));
+        }
+      }
+      contains(other: TestNode | null): boolean {
+        let cur: TestNode | null = other;
+        while (cur !== null) {
+          if (cur === this) return true;
+          cur = cur.parentNode;
+        }
+        return false;
+      }
+      appendChild<T extends TestNode>(child: T): T {
+        if (child.parentNode !== null) child.parentNode.removeChild(child);
+        child.parentNode = this;
+        this.childNodes.push(child);
+        return child;
+      }
+      insertBefore<T extends TestNode>(child: T, refNode: TestNode | null): T {
+        if (refNode === null) return this.appendChild(child);
+        if (child.parentNode !== null) child.parentNode.removeChild(child);
+        const idx = this.childNodes.indexOf(refNode);
+        if (idx < 0) return this.appendChild(child);
+        child.parentNode = this;
+        this.childNodes.splice(idx, 0, child);
+        return child;
+      }
+      removeChild<T extends TestNode>(child: T): T {
+        const idx = this.childNodes.indexOf(child);
+        if (idx >= 0) {
+          this.childNodes.splice(idx, 1);
+          child.parentNode = null;
+        }
+        return child;
+      }
+      addEventListener(type: string, fn: ((e: TestEvent) => void) | null, opts?: boolean | { capture?: boolean }): void {
+        if (!fn) return;
+        const capture = typeof opts === "boolean" ? opts : (opts?.capture ?? false);
+        const list = this.listeners.get(type) ?? [];
+        if (!list.some((item) => item.fn === fn && item.capture === capture)) {
+          list.push({ fn, capture });
+          this.listeners.set(type, list);
+        }
+      }
+      removeEventListener(type: string, fn: ((e: TestEvent) => void) | null, opts?: boolean | { capture?: boolean }): void {
+        if (!fn) return;
+        const capture = typeof opts === "boolean" ? opts : (opts?.capture ?? false);
+        const list = this.listeners.get(type);
+        if (list) this.listeners.set(type, list.filter((item) => item.fn !== fn || item.capture !== capture));
+      }
+      invoke(event: TestEvent, capture: boolean): void {
+        for (const item of [...(this.listeners.get(event.type) ?? [])]) {
+          if (item.capture === capture) {
+            event.currentTarget = this;
+            item.fn(event);
+          }
+        }
+      }
+      dispatchEvent(event: TestEvent): boolean {
+        event.target = this;
+        const path: TestNode[] = [this];
+        for (let cur = this.parentNode; cur !== null; cur = cur.parentNode) path.push(cur);
+        if (this.ownerDocument !== null && path[path.length - 1] !== this.ownerDocument) path.push(this.ownerDocument);
+        event.eventPhase = 1;
+        for (let i = path.length - 1; i > 0; i -= 1) {
+          if (event.propagationStopped) return !event.defaultPrevented;
+          path[i]?.invoke(event, true);
+        }
+        if (!event.propagationStopped) {
+          event.eventPhase = 2;
+          this.invoke(event, true);
+          if (!event.propagationStopped) this.invoke(event, false);
+        }
+        if (event.bubbles) {
+          event.eventPhase = 3;
+          for (let i = 1; i < path.length; i += 1) {
+            if (event.propagationStopped) break;
+            path[i]?.invoke(event, false);
+          }
+        }
+        return !event.defaultPrevented;
+      }
+    }
+
+    class TestElement extends TestNode {
+      readonly tagName: string;
+      readonly attributes = new Map<string, string>();
+      readonly style: Record<string, unknown> = { setProperty: () => undefined, removeProperty: () => undefined };
+      readonly dataset: Record<string, string> = {};
+      disabled = false;
+      tabIndex = 0;
+      isContentEditable = false;
+      onclick: unknown = null;
+      onkeydown: unknown = null;
+      oninput: unknown = null;
+      onchange: unknown = null;
+
+      constructor(tag: string, doc: TestDocument) {
+        super(1, tag.toUpperCase(), doc);
+        this.tagName = tag.toUpperCase();
+      }
+      get className(): string {
+        return this.attributes.get("class") ?? "";
+      }
+      set className(val: string) {
+        this.attributes.set("class", val);
+      }
+      setAttribute(k: string, v: string): void {
+        this.attributes.set(k.toLowerCase(), String(v));
+      }
+      getAttribute(k: string): string | null {
+        return this.attributes.get(k.toLowerCase()) ?? null;
+      }
+      removeAttribute(k: string): void {
+        this.attributes.delete(k.toLowerCase());
+      }
+      hasAttribute(k: string): boolean {
+        return this.attributes.has(k.toLowerCase());
+      }
+      focus(): void {
+        if (this.ownerDocument !== null) this.ownerDocument.activeElement = this;
+      }
+      closest(selector: string): TestElement | null {
+        const classes = selector
+          .split(",")
+          .map((part) => part.trim())
+          .filter((part) => part.startsWith("."))
+          .map((part) => part.slice(1));
+        const matches = (el: TestElement) => {
+          const own = el.className.split(/\s+/);
+          return classes.some((cls) => own.includes(cls));
+        };
+        if (matches(this)) return this;
+        let cur = this.parentElement;
+        while (cur !== null) {
+          if (matches(cur)) return cur;
+          cur = cur.parentElement;
+        }
+        return null;
+      }
+      attachEvent(): void {}
+      detachEvent(): void {}
+      findAll(predicate: (el: TestElement) => boolean): TestElement[] {
+        const out: TestElement[] = [];
+        const walk = (n: TestNode) => {
+          if (n instanceof TestElement && predicate(n)) out.push(n);
+          for (const c of n.childNodes) walk(c);
+        };
+        walk(this);
+        return out;
+      }
+      findOne(predicate: (el: TestElement) => boolean): TestElement | undefined {
+        return this.findAll(predicate)[0];
+      }
+    }
+
+    class TestButtonElement extends TestElement {
+      type = "button";
+      constructor(doc: TestDocument) {
+        super("button", doc);
+      }
+    }
+
+    class TestInputElement extends TestElement {
+      private _value = "";
+      type = "text";
+      constructor(doc: TestDocument) {
+        super("input", doc);
+      }
+      get value(): string {
+        return this._value;
+      }
+      set value(next: string) {
+        this._value = String(next);
+      }
+    }
+
+    class TestTextareaElement extends TestElement {
+      private _value = "";
+      constructor(doc: TestDocument) {
+        super("textarea", doc);
+      }
+      get value(): string {
+        return this._value;
+      }
+      set value(next: string) {
+        this._value = String(next);
+      }
+    }
+
+    class TestDocument extends TestNode {
+      readonly body: TestElement;
+      readonly documentElement: TestElement;
+      readonly defaultView: Record<string, unknown>;
+      activeElement: TestElement | null = null;
+      constructor(view: Record<string, unknown>) {
+        super(9, "#document", null);
+        this.ownerDocument = this;
+        this.defaultView = view;
+        this.documentElement = new TestElement("html", this);
+        this.body = new TestElement("body", this);
+        this.documentElement.appendChild(this.body);
+        this.appendChild(this.documentElement);
+      }
+      createElement(tag: string): TestElement {
+        const lower = tag.toLowerCase();
+        if (lower === "button") return new TestButtonElement(this);
+        if (lower === "input") return new TestInputElement(this);
+        if (lower === "textarea") return new TestTextareaElement(this);
+        return new TestElement(tag, this);
+      }
+      createElementNS(_ns: string, tag: string): TestElement {
+        return new TestElement(tag, this);
+      }
+      createTextNode(text: string): TestNode {
+        const n = new TestNode(3, "#text", this);
+        n.nodeValue = text;
+        return n;
+      }
+      createComment(text: string): TestNode {
+        const n = new TestNode(8, "#comment", this);
+        n.nodeValue = text;
+        return n;
+      }
+    }
+
+    class TestIframeElement extends TestElement {}
+
+    const view: Record<string, unknown> = {
+      navigator: { userAgent: "node" },
+      HTMLElement: TestElement,
+      HTMLButtonElement: TestButtonElement,
+      HTMLInputElement: TestInputElement,
+      HTMLTextAreaElement: TestTextareaElement,
+      HTMLIFrameElement: TestIframeElement,
+      Element: TestElement,
+      Node: TestNode,
+      Event: TestEvent,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      setTimeout: globalThis.setTimeout.bind(globalThis),
+      clearTimeout: globalThis.clearTimeout.bind(globalThis),
+    };
+    const doc = new TestDocument(view);
+    view.document = doc;
+    const container = doc.createElement("div");
+    doc.body.appendChild(container);
+
+    const saved = new Map<string, unknown>();
+    const globalsToSet: Record<string, unknown> = {
+      IS_REACT_ACT_ENVIRONMENT: true,
+      window: view,
+      document: doc,
+      HTMLElement: TestElement,
+      HTMLButtonElement: TestButtonElement,
+      HTMLInputElement: TestInputElement,
+      HTMLTextAreaElement: TestTextareaElement,
+      HTMLIFrameElement: TestIframeElement,
+      Element: TestElement,
+      Node: TestNode,
+      Event: TestEvent,
+    };
+    for (const [k, v] of Object.entries(globalsToSet)) {
+      saved.set(k, (globalThis as Record<string, unknown>)[k]);
+      (globalThis as Record<string, unknown>)[k] = v;
+    }
+
+    let root: Root | null = null;
+    disposers.push(async () => {
+      if (root !== null) {
+        const toUnmount = root;
+        root = null;
+        await act(async () => {
+          toUnmount.unmount();
+        });
+      }
+      for (const [k, v] of saved.entries()) {
+        if (v === undefined) delete (globalThis as Record<string, unknown>)[k];
+        else (globalThis as Record<string, unknown>)[k] = v;
+      }
+    });
+
+    root = createRoot(container as unknown as HTMLElement);
+    const renderNode = async (node: ReturnType<typeof createElement>) => {
+      await act(async () => {
+        root?.render(node);
+      });
+    };
+    const fire = async (el: TestElement | undefined, ev: TestEvent) => {
+      await act(async () => {
+        el?.dispatchEvent(ev);
+      });
+    };
+
+    // 1. PermissionApprovalCard: Enter on "拒绝" button MUST NOT trigger allow_once; double-click fires once
+    const permAnswers: Array<{ id: string; value: unknown }> = [];
+    const permRequest = {
+      type: "extension_ui_request" as const,
+      id: "perm-int-1",
+      method: "input" as const,
+      title: serializePermissionEnvelope({
+        source: "tool_guard",
+        title: "允许执行命令？",
+        message: "rm -rf ./tmp",
+        toolName: "bash",
+        riskLevel: "high",
+        riskLabel: "高风险 · 终端命令",
+        showRiskBadge: true,
+        allowSessionOption: true,
+        allowAlwaysOption: true,
+        allowDenyFeedback: true,
+      }),
+      placeholder: PERMISSION_PLACEHOLDER,
+    };
+
+    await renderNode(
+      createElement(PermissionApprovalCard, {
+        cwd: "/demo",
+        sessionFile: "harness:s1",
+        request: permRequest,
+        onAnswer: (id: string, value: unknown) => permAnswers.push({ id, value }),
+        ctx: {} as never,
+        scope: { scope: "session" as const, sessionId: "s1", scopeKey: "session:s1" },
+        sessionId: "s1",
+        store: undefined,
+        selected: parsePermissionEnvelopeFromRequest(permRequest) as never,
+        renderSlot: () => null,
+        renderSlotChain: () => null,
+        renderFactory: () => null,
+      }),
+    );
+
+    // Pinned body + footer layout exists and primary button receives mount focus
+    expect(container.findOne((el) => el.className.includes("qj-perm-body"))).toBeDefined();
+    expect(container.findOne((el) => el.className.includes("qj-perm-footer"))).toBeDefined();
+    expect(doc.activeElement?.textContent).toContain("允许一次");
+
+    // Pressing Enter while focused on "拒绝" button must NOT fire card-level allow_once
+    const denyBtn = container.findOne((el) => el.tagName === "BUTTON" && el.textContent.includes("拒绝"));
+    expect(denyBtn).toBeDefined();
+    denyBtn?.focus();
+    await fire(denyBtn, new TestEvent("keydown", { key: "Enter" }));
+    expect(permAnswers).toHaveLength(0);
+
+    // Pressing Enter directly on <section> approves once, and second press is ignored (double-submit guard)
+    const permCard = container.findOne((el) => el.className.includes("qj-perm-card"));
+    await fire(permCard, new TestEvent("keydown", { key: "Enter" }));
+    await fire(permCard, new TestEvent("keydown", { key: "Enter" }));
+    expect(permAnswers).toHaveLength(1);
+    expect(JSON.parse((permAnswers[0]?.value as { value: string }).value)).toMatchObject({ decision: "allow_once" });
+
+    // 2. QuestionApprovalCard: prefill enables submit immediately & 1+Enter works on select
+    const prefillEnv = parseQuestionEnvelopeFromRequest({
+      method: "input",
+      title: serializeQuestionEnvelope({
+        questions: [
+          { id: "branch", type: "input", question: "目标分支名？", prefill: "feat/permission-fix" },
+        ],
+        review: false,
+      }),
+      placeholder: QUESTION_PLACEHOLDER,
+    });
+    expect(buildInitialQuestionAnswers(prefillEnv).branch?.value).toBe("feat/permission-fix");
+
+    const qAnswers: Array<{ id: string; value: unknown }> = [];
+    const qPrefillReq = {
+      type: "extension_ui_request" as const,
+      id: "q-prefill-1",
+      method: "input" as const,
+      title: serializeQuestionEnvelope({
+        questions: [
+          { id: "branch", type: "input", question: "目标分支名？", prefill: "feat/permission-fix" },
+        ],
+        review: false,
+      }),
+      placeholder: QUESTION_PLACEHOLDER,
+    };
+    await renderNode(
+      createElement(QuestionApprovalCard, {
+        cwd: "/demo",
+        sessionFile: "harness:s1",
+        request: qPrefillReq,
+        onAnswer: (id: string, value: unknown) => qAnswers.push({ id, value }),
+        ctx: {} as never,
+        scope: { scope: "session" as const, sessionId: "s1", scopeKey: "session:s1" },
+        sessionId: "s1",
+        store: undefined,
+        selected: prefillEnv as never,
+        renderSlot: () => null,
+        renderSlotChain: () => null,
+        renderFactory: () => null,
+      }),
+    );
+    const submitPrefillBtn = container.findOne((el) => el.tagName === "BUTTON" && el.textContent.includes("提交回答"));
+    expect(submitPrefillBtn?.disabled).toBe(false);
+    await fire(submitPrefillBtn, new TestEvent("click"));
+    await fire(submitPrefillBtn, new TestEvent("click"));
+    expect(qAnswers).toHaveLength(1);
+    expect(JSON.parse((qAnswers[0]?.value as { value: string }).value).answers[0]?.value).toBe("feat/permission-fix");
+
+    // Select question: press "1" then "Enter" submits directly
+    const qSelectAnswers: Array<{ id: string; value: unknown }> = [];
+    const qSelectReq = {
+      type: "extension_ui_request" as const,
+      id: "q-select-1",
+      method: "input" as const,
+      title: serializeQuestionEnvelope({
+        questions: [
+          {
+            id: "db",
+            type: "select",
+            question: "数据库引擎？",
+            options: [{ label: "SQLite", value: "sqlite", recommended: true }, { label: "Postgres", value: "pg" }],
+          },
+        ],
+        review: false,
+      }),
+      placeholder: QUESTION_PLACEHOLDER,
+    };
+    await renderNode(
+      createElement(QuestionApprovalCard, {
+        cwd: "/demo",
+        sessionFile: "harness:s1",
+        request: qSelectReq,
+        onAnswer: (id: string, value: unknown) => qSelectAnswers.push({ id, value }),
+        ctx: {} as never,
+        scope: { scope: "session" as const, sessionId: "s1", scopeKey: "session:s1" },
+        sessionId: "s1",
+        store: undefined,
+        selected: parseQuestionEnvelopeFromRequest(qSelectReq) as never,
+        renderSlot: () => null,
+        renderSlotChain: () => null,
+        renderFactory: () => null,
+      }),
+    );
+    const qCard = container.findOne((el) => el.className.includes("qj-question-card"));
+    expect(container.findOne((el) => el.className.includes("qj-question-body"))).toBeDefined();
+    await fire(qCard, new TestEvent("keydown", { key: "1" }));
+    await fire(qCard, new TestEvent("keydown", { key: "Enter" }));
+    expect(qSelectAnswers).toHaveLength(1);
+    expect(JSON.parse((qSelectAnswers[0]?.value as { value: string }).value).answers[0]?.value).toBe("sqlite");
+
+    // 3. ExtensionDialog fallback: renders __qianjiPermission with buttons (no raw JSON / input)
+    const fallbackPermAnswers: unknown[] = [];
+    await renderNode(
+      createElement(ExtensionDialog, {
+        request: permRequest,
+        onAnswer: (res) => fallbackPermAnswers.push(res),
+      }),
+    );
+    expect(container.textContent).toContain("允许执行命令？");
+    expect(container.textContent).not.toContain("__qianjiPermission");
+    const fallbackSessionBtn = container.findOne((el) => el.tagName === "BUTTON" && el.textContent.includes("本会话允许"));
+    expect(fallbackSessionBtn).toBeDefined();
+    await fire(fallbackSessionBtn, new TestEvent("click"));
+    expect(fallbackPermAnswers).toHaveLength(1);
+    expect(JSON.parse((fallbackPermAnswers[0] as { value: string }).value)).toMatchObject({
+      decision: "allow_session",
+    });
+
+    // 4. ExtensionDialog fallback for __qianjiQuestion preserves multi-select state across parent re-renders
+    const fallbackQAnswers: unknown[] = [];
+    const multiQReq = {
+      type: "extension_ui_request" as const,
+      id: "fallback-q-1",
+      method: "input" as const,
+      title: serializeQuestionEnvelope({
+        title: "平台确认",
+        questions: [
+          {
+            id: "os",
+            header: "系统",
+            type: "select",
+            multiple: true,
+            question: "支持哪些平台？",
+            options: [
+              { label: "Windows", value: "win", recommended: true },
+              { label: "macOS", value: "mac" },
+            ],
+          },
+        ],
+        review: false,
+      }),
+      placeholder: QUESTION_PLACEHOLDER,
+    };
+    await renderNode(
+      createElement(ExtensionDialog, {
+        request: { ...multiQReq },
+        onAnswer: (res) => fallbackQAnswers.push(res),
+      }),
+    );
+    const winOpt = container.findOne((el) => el.tagName === "BUTTON" && el.textContent.includes("Windows"));
+    const macOpt = container.findOne((el) => el.tagName === "BUTTON" && el.textContent.includes("macOS"));
+    await fire(winOpt, new TestEvent("click"));
+    // Re-render parent with a fresh cloned request object (same id) — state MUST NOT wipe!
+    await renderNode(
+      createElement(ExtensionDialog, {
+        request: { ...multiQReq },
+        onAnswer: (res) => fallbackQAnswers.push(res),
+      }),
+    );
+    await fire(macOpt, new TestEvent("click"));
+    const fallbackSubmitBtn = container.findOne((el) => el.tagName === "BUTTON" && el.textContent.includes("提交回答"));
+    expect(fallbackSubmitBtn?.disabled).toBe(false);
+    await fire(fallbackSubmitBtn, new TestEvent("click"));
+    expect(fallbackQAnswers).toHaveLength(1);
+    const parsedMulti = JSON.parse((fallbackQAnswers[0] as { value: string }).value) as {
+      answers: Array<{ id: string; value: string[] }>;
+    };
+    expect(parsedMulti.answers[0]).toMatchObject({ id: "os", value: ["win", "mac"] });
   });
 });

@@ -16,7 +16,8 @@ import type {
 } from "@qianji/protocol";
 import type { ExtensionUIRequest, ForkPoint, ModelInfo, SessionStats, SlashCommand, UiMessage } from "../types";
 import type { SessionTreeNode } from "./sessionTree";
-import { connectHarness, harnessEndpoint, isRpcMethodNotFound } from "./harnessClient";
+import { connectHarness, harnessEndpoint, isRpcMethodNotFound, type HarnessConnection } from "./harnessClient";
+import { fetchPendingUiEvents, routePendingUiEvents } from "./harnessPendingUi";
 import { effortForLevel, forkPointsOf, sessionTreeOf } from "./hostSessions";
 import { replaySessionToUi, seedTranslatorFromStatus } from "./harnessReplay";
 import { TranscriptTranslator, type TranscriptEvent } from "./transcript";
@@ -99,6 +100,7 @@ export class HarnessRuntimes {
           setRuntimeStreaming: (runtime, streaming) => this.setRuntimeStreaming(runtime, streaming),
           emit: (runtimeId, events) => this.emit(runtimeId, events),
         }),
+      onReconnected: (connection) => void this.syncPendingUi(undefined, connection).catch(() => undefined),
       onHostStatusChange: () => this.refreshStreamingSnapshot(),
     });
   }
@@ -201,6 +203,10 @@ export class HarnessRuntimes {
     if (this.localQuestions.tryResolve(request.id, response.confirmed === true)) return;
     const value = response.cancelled ? null : response.confirmed ?? response.value ?? null;
     await this.call("ui.respond", { requestId: request.id, value });
+  }
+  async syncPendingUi(targetRuntimeId?: string, connection?: HarnessConnection): Promise<void> {
+    const entries = await fetchPendingUiEvents((m, p) => (connection ? connection.call(m, p) : this.call(m, p)));
+    routePendingUiEvents(entries, { targetRuntimeId, runtimesOf: (sid) => this.runtimesOf(sid), getFallbackRuntime: () => (this.lastActive !== undefined ? this.runtimes.get(this.lastActive) : undefined), emit: (rid, evs) => this.emit(rid, evs) });
   }
 
   call<T>(method: string, params?: Record<string, unknown>, options?: { timeoutMs?: number }): Promise<T> {

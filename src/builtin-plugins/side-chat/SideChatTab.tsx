@@ -211,6 +211,27 @@ export function SideChatTab({
               fallback={<SideChatFallbackTranscript snapshot={retained.snapshot} />}
             />
           </div>
+          {retained.snapshot?.extensionRequest != null && (
+            <div className="conversation-approval-dock is-compact" data-approval-dock="">
+              <SlotHost
+                slotKey="conversation.approvalDialog"
+                kind="chain"
+                scope="session"
+                props={{
+                  cwd,
+                  sessionFile,
+                  request: retained.snapshot.extensionRequest,
+                  onAnswer: (requestId: string, response: unknown) => {
+                    const payload =
+                      typeof response === "object" && response !== null
+                        ? (response as { value?: string; confirmed?: boolean; cancelled?: true })
+                        : { value: String(response ?? "") };
+                    void retained.handle?.answerExtension(payload, requestId);
+                  },
+                }}
+              />
+            </div>
+          )}
           <div className="side-chat-surface-composer">
             <SlotHost
               slotKey="conversation.composerDock"

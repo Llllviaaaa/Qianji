@@ -148,6 +148,7 @@ export class NavigationService extends Service {
       toasts: app.toasts,
       notifications: app.notifications,
       extensionRequest: app.extensionRequest,
+      pendingExtensionCount: app.pendingExtensionCount,
       extensionWidgets: app.extensionWidgets,
     };
   }
@@ -473,11 +474,14 @@ export class NavigationService extends Service {
     useAppStore.getState().dismissNotification(id);
   }
 
-  async answerExtension(response: {
-    value?: string;
-    confirmed?: boolean;
-    cancelled?: true;
-  }): Promise<void> {
-    await useAppStore.getState().answerExtension(response);
+  async answerExtension(
+    response: {
+      value?: string;
+      confirmed?: boolean;
+      cancelled?: true;
+    },
+    requestId?: string,
+  ): Promise<void> {
+    await useAppStore.getState().answerExtension(response, requestId);
   }
 }

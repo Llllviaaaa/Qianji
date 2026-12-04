@@ -4,13 +4,37 @@ export const PERMISSION_SCOPED_CSS = `
   flex-direction: column;
   gap: 11px;
   padding: 14px 16px;
-  margin: 10px 0;
+  margin: 0;
+  max-height: min(60vh, 500px);
+  overflow: hidden;
+  position: relative;
+  pointer-events: auto;
   border-radius: var(--qj-radius-lg, 12px);
   border: 1px solid color-mix(in srgb, var(--qj-status-warning) 36%, var(--qj-border-default));
   background: var(--qj-bg-surface);
   color: var(--qj-text-primary);
   font-family: var(--qj-font-sans);
   box-shadow: var(--qj-shadow-md, 0 6px 20px rgba(0, 0, 0, 0.08));
+}
+
+.qj-perm-card:focus {
+  outline: none;
+}
+
+.qj-perm-card:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--qj-brand-primary) 55%, transparent);
+  outline-offset: 2px;
+}
+
+.qj-perm-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 2px;
 }
 
 .qj-perm-card.is-high {
@@ -27,6 +51,7 @@ export const PERMISSION_SCOPED_CSS = `
   justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
+  flex-shrink: 0;
 }
 
 .qj-perm-head-left {
@@ -198,7 +223,9 @@ export const PERMISSION_SCOPED_CSS = `
   justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
-  padding-top: 2px;
+  flex-shrink: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--qj-border-subtle, var(--qj-border-default));
 }
 
 .qj-perm-footer-left,
@@ -229,6 +256,11 @@ export const PERMISSION_SCOPED_CSS = `
 
 .qj-perm-btn:hover:not(:disabled) {
   background: var(--qj-bg-hover);
+}
+
+.qj-perm-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .qj-perm-btn.is-ghost {

@@ -4,7 +4,7 @@
  * (ADR 0016).
  */
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
-import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, parse, relative, resolve } from "node:path";
 import { isRecord, type PluginConnectorManifest, type PluginTargetMode, type PluginTier } from "@qianji/protocol";
 import { parseManifestConnectors, parseManifestTargets } from "./plugin-scopes.ts";
 
@@ -118,6 +118,47 @@ export function resolveInsideDir(rootDir: string, subpath: string): string | und
   const realKey = pathComparisonKey(realCandidate);
   if (realKey !== rootKey && !realKey.startsWith(`${rootKey}/`)) return undefined;
   return realCandidate;
+}
+
+/**
+ * Resolve a bundler `metafile.inputs` key back to an absolute canonical path.
+ *
+ * Preserves CWD/baseDir resolution for same-drive sibling plugins (#221) while
+ * also supporting Windows Bun `--compile` (`B:/~BUN/root`) drive-relative keys
+ * (`../../<path-from-drive>`) without weakening inside-root checks.
+ */
+export function resolveBundlerMetafileInput(
+  inputKey: string,
+  pluginRootCanonical: string,
+  metafileBaseDir?: string,
+): string {
+  if (isAbsolute(inputKey)) return canonicalPath(inputKey);
+  const pluginRootKey = pathComparisonKey(pluginRootCanonical);
+  const insideRoot = (candidate: string): boolean => {
+    const rel = relative(pluginRootCanonical, candidate);
+    if (rel.startsWith("..") || isAbsolute(rel)) return false;
+    const key = pathComparisonKey(candidate);
+    return key === pluginRootKey || key.startsWith(`${pluginRootKey}/`);
+  };
+
+  const baseDir = metafileBaseDir ?? process.cwd();
+  const fromBase = canonicalPath(resolve(baseDir, inputKey));
+  if (existsSync(fromBase) && insideRoot(fromBase)) return fromBase;
+
+  if (!inputKey.startsWith("..")) {
+    const fromPlugin = canonicalPath(resolve(pluginRootCanonical, inputKey));
+    if (existsSync(fromPlugin) && insideRoot(fromPlugin)) return fromPlugin;
+  }
+
+  if (/^(?:\.\.[\\/])+/.test(inputKey)) {
+    const driveRoot = parse(pluginRootCanonical).root;
+    if (driveRoot !== "") {
+      const fromDriveRoot = canonicalPath(resolve(driveRoot, inputKey));
+      if (existsSync(fromDriveRoot) && insideRoot(fromDriveRoot)) return fromDriveRoot;
+    }
+  }
+
+  return fromBase;
 }
 
 function extractExportTarget(entry: unknown): string | undefined {

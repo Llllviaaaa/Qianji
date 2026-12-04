@@ -698,6 +698,7 @@ export interface SessionHandleSnapshot {
   readonly isCompacting: boolean;
   readonly retryStatus: string | null;
   readonly stats: SessionStats | null;
+  readonly extensionRequest?: Record<string, unknown> | null;
 }
 
 export interface RetainSessionOptions {
@@ -720,6 +721,7 @@ export interface SessionHandle {
   abort(): Promise<void>;
   steer(text: string, attachments?: AttachmentPayload[]): Promise<boolean>;
   followUp(text: string, attachments?: AttachmentPayload[]): Promise<boolean>;
+  answerExtension?(response: { value?: string; confirmed?: boolean; cancelled?: true }, requestId?: string): Promise<void>;
   release(): void;
 }
 
@@ -756,6 +758,7 @@ export interface NavigationServiceBridge extends FrontendSubscribableService {
   emitSidebarCommand(command: SidebarUiCommand): boolean;
   markSidebarSearchPending(): void;
   consumeSidebarSearchPending(): boolean;
+  answerExtension(response: { value?: string; confirmed?: boolean; cancelled?: true }, requestId?: string): Promise<void>;
 }
 
 export interface WorkspaceServiceBridge extends FrontendSubscribableService {

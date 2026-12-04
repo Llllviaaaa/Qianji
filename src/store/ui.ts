@@ -8,17 +8,33 @@ import type { UiSlice } from "./types";
 export function createUiSlice(set: SetState, get: GetState, ctx: StoreContext): UiSlice {
   return {
     extensionRequest: null,
+    pendingExtensionCount: 0,
     extensionStatuses: {},
     composerPrefill: null,
     toasts: [],
     notifications: readStoredNotifications(),
-    answerExtension: async (response) => {
-      const request = get().extensionRequest;
+    answerExtension: async (response, requestId) => {
       const runtimeId = get().runtimeId;
-      if (!request || !runtimeId) return;
-      set({ extensionRequest: null });
-      ctx.updateRuntime(runtimeId, { extensionRequest: null });
-      await respondToExtension(runtimeId, request, response);
+      if (!runtimeId) return;
+      const targetId = requestId ?? get().extensionRequest?.id;
+      const taken = ctx.extensionQueues.take(runtimeId, targetId);
+      let target = taken.target;
+      let nextHead = taken.head;
+      let nextCount = taken.count;
+      // Fallback for tests or direct store state writes that set `extensionRequest`
+      // without going through `handleEvent("ui-request")`.
+      if (target === null) {
+        const direct = get().extensionRequest;
+        if (direct === null || (requestId !== undefined && requestId !== "" && direct.id !== requestId)) {
+          return;
+        }
+        target = direct;
+        nextHead = null;
+        nextCount = 0;
+      }
+      set({ extensionRequest: nextHead, pendingExtensionCount: nextCount });
+      ctx.updateRuntime(runtimeId, { extensionRequest: nextHead });
+      await respondToExtension(runtimeId, target, response);
     },
 
     showToast: ctx.toast,

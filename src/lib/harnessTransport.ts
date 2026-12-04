@@ -20,6 +20,7 @@ const KEEPS_CRASHING = "keeps crashing";
 export interface HarnessTransportHooks {
   onNotify: (method: string, params: unknown) => void;
   onResume: (connection: HarnessConnection) => Promise<void>;
+  onReconnected?: (connection: HarnessConnection) => void;
   onHostStatusChange?: (status: HostStatus) => void;
 }
 
@@ -92,9 +93,11 @@ export class HarnessRpcTransport {
         connection.onNotification((method, params) => this.dispatchNotification(method, params));
         connection.onClose(() => this.lost(connecting));
         // Calls wait for the runtimes to catch up, so a prompt never lands before its session's backlog.
-        if (this.connectedBefore) await this.hooks.onResume(connection);
+        const reconnected = this.connectedBefore;
+        if (reconnected) await this.hooks.onResume(connection);
         this.connectedBefore = true;
         this.setHostStatus("connected");
+        if (reconnected) this.hooks.onReconnected?.(connection);
         return connection;
       });
       this.connection = connecting;
