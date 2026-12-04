@@ -14,7 +14,7 @@
  */
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import {
@@ -23,9 +23,12 @@ import {
   type UiPendingResult,
 } from "@qianji/protocol";
 import { builtinPluginDefinitions, corePlugins } from "../src/agent-plugins.ts";
+import { bundleClientEntryToCjs } from "../src/client-bundle-compiler.ts";
 import { readEffectiveHarnessConfig } from "../src/harness-config.ts";
 import { createHost, type Host } from "../src/host.ts";
+import { canonicalPath } from "../src/plugin-manifest.ts";
 import { PluginManager } from "../src/plugin-manager.ts";
+import { verifyPluginDirectory } from "../src/plugin-verify.ts";
 import * as pluginsRpc from "../src/plugins-rpc.ts";
 import { generatePluginTypes } from "../../../scripts/generate-plugin-types.mjs";
 
@@ -623,5 +626,118 @@ export default { name: "missing-client-inject", inject, apply };
     expect(mounted?.status).toBe("active");
     expect(mounted?.error).toBeUndefined();
     expect(host.ctx.tools.get("pkg_inject_ping")).toBeDefined();
+  });
+
+  it("resolves same-drive sibling plugin metafile inputs cleanly under both Node esbuild and Bun.build CWD-relative keys", async () => {
+    tempRoot = mkdtempSync(join(tmpdir(), "qianji-same-drive-bundle-"));
+    const appDir = join(tempRoot, "app", "Qianji");
+    const pluginDir = join(tempRoot, "temp", "pid_work", "ext-plugin");
+    mkdirSync(appDir, { recursive: true });
+    mkdirSync(pluginDir, { recursive: true });
+
+    const entryPath = join(pluginDir, "client.tsx");
+    const subPath = join(pluginDir, "sub.tsx");
+    const cssPath = join(pluginDir, "style.css");
+
+    writeFileSync(subPath, `export const SubBadge = () => <span>same-drive-ok</span>;\n`, "utf8");
+    writeFileSync(cssPath, `.same-drive-badge { color: var(--qj-text); }\n`, "utf8");
+    writeFileSync(
+      entryPath,
+      [
+        `import "./style.css";`,
+        `import { SubBadge } from "./sub";`,
+        `export const inject = ["slots"];`,
+        `export function apply(ctx: { slots: { register: (k: string, e: unknown) => void } }) {`,
+        `  ctx.slots.register("shell.statusbar", { id: "same-drive", component: SubBadge });`,
+        `}`,
+        ``,
+      ].join("\n"),
+      "utf8",
+    );
+    writeFileSync(
+      join(pluginDir, "package.json"),
+      JSON.stringify(
+        {
+          name: "ext-plugin",
+          version: "1.0.0",
+          description: "Same-drive sibling client plugin",
+          qianji: { id: "ext-plugin", name: "Ext Plugin", client: "./client.tsx" },
+        },
+        null,
+        2,
+      ),
+      "utf8",
+    );
+
+    const prevCwd = process.cwd();
+    const g = globalThis as { Bun?: unknown };
+    const savedBun = g.Bun;
+    try {
+      process.chdir(appDir);
+
+      // 1. Node/esbuild path (absWorkingDir = pluginRootCanonical)
+      const esbuildRes = await bundleClientEntryToCjs("ext-plugin", pluginDir, entryPath);
+      expect(esbuildRes.cjs).toContain("same-drive-ok");
+      expect(esbuildRes.inputs.has(canonicalPath(entryPath))).toBe(true);
+      expect(esbuildRes.inputs.has(canonicalPath(subPath))).toBe(true);
+      expect(esbuildRes.inputs.has(canonicalPath(cssPath))).toBe(true);
+
+      const verifyReport = await verifyPluginDirectory(pluginDir);
+      expect(verifyReport.ok).toBe(true);
+      expect(verifyReport.errors).toEqual([]);
+
+      // 2. Bun.build path (emits process.cwd()-relative metafile.inputs keys like "../../temp/pid_work/ext-plugin/client.tsx")
+      const cwdRel = (absFile: string) => relative(process.cwd(), absFile).replace(/\\/g, "/");
+      const relEntry = cwdRel(entryPath);
+      const relSub = cwdRel(subPath);
+      const relCss = cwdRel(cssPath);
+      expect(relEntry.startsWith("../../temp/pid_work/ext-plugin/")).toBe(true);
+
+      g.Bun = {
+        build: async () => ({
+          success: true,
+          outputs: [{ text: async () => `module.exports = { ok: "bun-same-drive" };` }],
+          logs: [],
+          metafile: {
+            inputs: {
+              [relEntry]: { bytes: 10 },
+              [relSub]: { bytes: 10 },
+              [relCss]: { bytes: 10 },
+            },
+          },
+        }),
+      };
+
+      const bunRes = await bundleClientEntryToCjs("ext-plugin", pluginDir, entryPath);
+      expect(bunRes.cjs).toContain("bun-same-drive");
+      expect(bunRes.inputs.has(canonicalPath(entryPath))).toBe(true);
+      expect(bunRes.inputs.has(canonicalPath(subPath))).toBe(true);
+      expect(bunRes.inputs.has(canonicalPath(cssPath))).toBe(true);
+
+      // 3. Bun.build metafile input that genuinely escapes pluginDir MUST still be rejected
+      const outsideFile = join(tempRoot, "app", "secret.ts");
+      writeFileSync(outsideFile, `export const secret = 1;\n`, "utf8");
+      const relOutside = cwdRel(outsideFile);
+      g.Bun = {
+        build: async () => ({
+          success: true,
+          outputs: [{ text: async () => `module.exports = {};` }],
+          logs: [],
+          metafile: {
+            inputs: {
+              [relEntry]: { bytes: 10 },
+              [relOutside]: { bytes: 10 },
+            },
+          },
+        }),
+      };
+      await expect(bundleClientEntryToCjs("ext-plugin", pluginDir, entryPath)).rejects.toThrow(
+        /escapes plugin directory/,
+      );
+    } finally {
+      if (savedBun === undefined) delete g.Bun;
+      else g.Bun = savedBun;
+      process.chdir(prevCwd);
+    }
   });
 });

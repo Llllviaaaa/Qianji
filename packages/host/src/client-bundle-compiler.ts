@@ -234,13 +234,16 @@ export async function bundleClientEntryToCjs(
     },
   };
 
-  const verifyRecordedInputs = (metaInputs: Record<string, unknown> | undefined) => {
+  const verifyRecordedInputs = (
+    metaInputs: Record<string, unknown> | undefined,
+    metafileBaseDir: string,
+  ) => {
     if (metaInputs === undefined) return;
     for (const inputKey of Object.keys(metaInputs)) {
       if (!isRealFilesystemInputPath(inputKey)) continue;
       const resolvedInput = isAbsolute(inputKey)
         ? canonicalPath(inputKey)
-        : canonicalPath(resolve(pluginRootCanonical, inputKey));
+        : canonicalPath(resolve(metafileBaseDir, inputKey));
       if (!isPathInsidePluginRoot(pluginRootCanonical, pluginRootKey, resolvedInput)) {
         throw new Error(`Client bundle input "${inputKey}" escapes plugin directory "${pluginDir}"`);
       }
@@ -250,6 +253,7 @@ export async function bundleClientEntryToCjs(
 
   const bun = (globalThis as { Bun?: BunGlobalWithBuild }).Bun;
   if (bun !== undefined) {
+    const bunBaseDir = process.cwd();
     const result = await bun.build({
       entrypoints: [entryCanonical],
       format: "cjs",
@@ -265,7 +269,7 @@ export async function bundleClientEntryToCjs(
       throw new Error(`Failed to bundle client plugin ${entryFile}${details !== "" ? `: ${details}` : ""}`);
     }
     if (result.metafile?.inputs) {
-      verifyRecordedInputs(result.metafile.inputs);
+      verifyRecordedInputs(result.metafile.inputs, bunBaseDir);
     } else {
       await scanPluginSourceFiles(pluginRootCanonical, inputs);
     }
@@ -297,6 +301,6 @@ export async function bundleClientEntryToCjs(
   if (first === undefined) {
     throw new Error(`esbuild produced no output for ${entryFile}`);
   }
-  verifyRecordedInputs(built.metafile?.inputs);
+  verifyRecordedInputs(built.metafile?.inputs, pluginRootCanonical);
   return { cjs: first.text, inputs };
 }
