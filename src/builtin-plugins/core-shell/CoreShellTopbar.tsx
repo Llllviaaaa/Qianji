@@ -53,7 +53,7 @@ export function CoreShellTopbar(props: SlotComponentProps<CoreShellTopbarProps, 
       return undefined;
     }
     const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Element | null;
+      const target = event.target instanceof Element ? event.target : null;
       if (target !== null && !target.closest(".title-actions")) {
         setMoreOpen(false);
       }

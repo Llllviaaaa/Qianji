@@ -76,7 +76,7 @@ export function BotIdeasView(props: {
     if (openMenuId === null) return undefined;
     if (typeof document === "undefined" || typeof window === "undefined") return undefined;
     const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Element | null;
+      const target = event.target instanceof Element ? event.target : null;
       if (target !== null && !target.closest(".qj-muse-idea-menu-anchor")) {
         setOpenMenuId(null);
       }

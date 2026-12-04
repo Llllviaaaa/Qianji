@@ -19,6 +19,7 @@ import {
 } from "../src/kernel/services";
 import { trackContextEffect } from "../src/kernel/services/shared";
 import { ClientSlotsService, LegacyContributionHost, SlotRegistry } from "../src/kernel/slots";
+import { useAppStore } from "../src/store";
 
 describe("Wave 4 frontend unification & typed Cordis service bridges", () => {
   afterEach(() => {
@@ -248,5 +249,68 @@ describe("Wave 4 frontend unification & typed Cordis service bridges", () => {
     await disposePromise;
     slotRegistry.dispose();
     await root.fiber.dispose();
+  });
+
+  it("preserves follow-up draft and attachments across new-session startup without leaking Home draft into historical sessions", async () => {
+    const prevApp = useAppStore.getState();
+    useAppStore.setState({
+      runtimeId: "rt-new-task",
+      sessionId: null,
+      sessionFile: null,
+    });
+
+    const root = new Context();
+    await root.plugin(ComposerService);
+
+    try {
+      // 1. New-session startup: active runtimeId stays identical while sessionFile binds from null -> non-null.
+      root.composerService.setDraft("follow-up question");
+      root.composerService.addAttachments([
+        { path: "/tmp/shot.png", fileName: "shot.png", mimeType: "image/png", size: 2, kind: "image", data: "AA==" },
+      ]);
+      expect(root.composerService.getSnapshot().sessionKey).toBe("__draft__");
+      expect(root.composerService.getSnapshot().draft).toBe("follow-up question");
+      expect(root.composerService.getSnapshot().attachments).toHaveLength(1);
+
+      useAppStore.setState({
+        runtimeId: "rt-new-task",
+        sessionId: "sess-bound-1",
+        sessionFile: "/tmp/sess-bound-1.jsonl",
+      });
+
+      const boundSnap = root.composerService.getSnapshot();
+      expect(boundSnap.sessionKey).toBe("sess-bound-1");
+      expect(boundSnap.draft).toBe("follow-up question");
+      expect(boundSnap.attachments).toHaveLength(1);
+      expect(boundSnap.attachments[0]?.fileName).toBe("shot.png");
+      expect(root.composerService.getSnapshot("__draft__").draft).toBe("");
+      expect(root.composerService.getSnapshot("__draft__").attachments).toHaveLength(0);
+
+      // 2. Switching from Home (`runtimeId: null`) to an existing historical session MUST NOT transfer `__draft__`.
+      useAppStore.setState({
+        runtimeId: null,
+        sessionId: null,
+        sessionFile: null,
+      });
+      root.composerService.setDraft("home-only draft");
+      expect(root.composerService.getSnapshot().sessionKey).toBe("__draft__");
+
+      useAppStore.setState({
+        runtimeId: "rt-hist-2",
+        sessionId: "sess-hist-2",
+        sessionFile: "/tmp/sess-hist-2.jsonl",
+      });
+
+      expect(root.composerService.getSnapshot().sessionKey).toBe("sess-hist-2");
+      expect(root.composerService.getSnapshot().draft).toBe("");
+      expect(root.composerService.getSnapshot("__draft__").draft).toBe("home-only draft");
+    } finally {
+      await root.fiber.dispose();
+      useAppStore.setState({
+        runtimeId: prevApp.runtimeId,
+        sessionId: prevApp.sessionId,
+        sessionFile: prevApp.sessionFile,
+      });
+    }
   });
 });

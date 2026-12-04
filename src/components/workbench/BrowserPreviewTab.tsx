@@ -125,14 +125,12 @@ export function BrowserPreviewTab({
   useSyncOnChange([previewUrl], () => {
     setDraftUrl(previewUrl);
     const trimmed = previewUrl.trim();
-    if (!trimmed) return;
-    setUrlHistory((prev) => {
-      if (prev[historyIdx] === trimmed) return prev;
-      const sliced = prev.slice(0, Math.max(0, historyIdx + 1));
+    if (trimmed !== "" && urlHistory[historyIdx] !== trimmed) {
+      const sliced = urlHistory.slice(0, Math.max(0, historyIdx + 1));
       const next = [...sliced, trimmed];
+      setUrlHistory(next);
       setHistoryIdx(next.length - 1);
-      return next;
-    });
+    }
   });
 
   useEffect(() => {

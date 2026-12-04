@@ -282,7 +282,11 @@ export const useWorkbenchLayoutStore = create<WorkbenchLayoutState>((set, get) =
     set({ maximizedPaneId: nextMax });
     suppressWorkbenchSync = true;
     try {
-      useWorkbenchStore.setState({ rightOpen: true, rightMaximized: nextMax !== null });
+      useWorkbenchStore.setState({
+        rightOpen: true,
+        rightMaximized: nextMax !== null,
+        ...(nextMax === null ? {} : { activeTab: id }),
+      });
     } finally {
       suppressWorkbenchSync = false;
     }
@@ -427,7 +431,24 @@ useWorkbenchStore.subscribe((state, prev) => {
   }
   const reopened = !prev.rightOpen;
   const changedTab = state.activeTab !== prev.activeTab;
-  const clickedFile = state.activeTab === "editor" && (state.activeFilePath !== prev.activeFilePath || state.openFiles.length !== prev.openFiles.length);
+  const findActiveFile = (snapshot: typeof state) => (
+    snapshot.activeFilePath === null
+      ? undefined
+      : snapshot.openFiles.find(
+          (item) => item.path === snapshot.activeFilePath && (snapshot.activeFileCwd === null || item.cwd === snapshot.activeFileCwd),
+        ) ?? snapshot.openFiles.find((item) => item.path === snapshot.activeFilePath)
+  );
+  const activeFileEntry = state.activeTab === "editor" ? findActiveFile(state) : undefined;
+  const prevActiveFileEntry = prev.activeTab === "editor" ? findActiveFile(prev) : undefined;
+  const jumpedFileLine =
+    activeFileEntry !== undefined &&
+    (activeFileEntry.lineNonce !== prevActiveFileEntry?.lineNonce ||
+      activeFileEntry.line !== prevActiveFileEntry?.line);
+  const clickedFile =
+    state.activeTab === "editor" &&
+    (state.activeFilePath !== prev.activeFilePath ||
+      state.openFiles.length !== prev.openFiles.length ||
+      jumpedFileLine);
   const changedSummary = state.activeTab === "summary" && state.summaryFocus !== prev.summaryFocus;
   const changedPreview = state.activeTab === "preview" && state.previewUrl !== prev.previewUrl;
   if (!reopened && !changedTab && !clickedFile && !changedSummary && !changedPreview) return;

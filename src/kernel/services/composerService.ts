@@ -108,11 +108,41 @@ export class ComposerService extends Service {
       emitter: new ServiceEmitter("composerService"),
     };
 
+    const initialApp = useAppStore.getState();
+    let prevRuntimeId = initialApp.runtimeId;
+    let prevSessionFile = initialApp.sessionFile;
     let prevActive = this.computeSnapshot(activeSessionKey());
     this.internal.snapshotCache.set(prevActive.sessionKey, prevActive);
 
     const notifyIfChanged = () => {
+      const app = useAppStore.getState();
       const key = activeSessionKey();
+      if (
+        prevActive.sessionKey === DRAFT_COMPOSER_KEY &&
+        key !== DRAFT_COMPOSER_KEY &&
+        app.runtimeId !== null &&
+        app.runtimeId === prevRuntimeId &&
+        prevSessionFile === null &&
+        app.sessionFile !== null
+      ) {
+        const draftBucket = this.internal.buckets.get(DRAFT_COMPOSER_KEY);
+        if (
+          draftBucket !== undefined &&
+          (draftBucket.draft !== "" || draftBucket.attachments.length > 0) &&
+          !this.internal.buckets.has(key)
+        ) {
+          this.internal.buckets.set(key, {
+            draft: draftBucket.draft,
+            prefill: draftBucket.prefill,
+            attachments: [...draftBucket.attachments],
+          });
+          this.internal.buckets.delete(DRAFT_COMPOSER_KEY);
+          this.internal.snapshotCache.delete(DRAFT_COMPOSER_KEY);
+        }
+      }
+      prevRuntimeId = app.runtimeId;
+      prevSessionFile = app.sessionFile;
+
       const next = this.computeSnapshot(key);
       const cached = this.internal.snapshotCache.get(key);
       if (!cached || !shallowEqualObject(cached, next)) {

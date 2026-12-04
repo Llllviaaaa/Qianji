@@ -127,8 +127,8 @@ export function useComposerLifecycleEffects({
   useEffect(() => {
     if (!workspaceOpen && !environmentOpen && !actionsOpen && !permissionOpen && !modelMenuOpen && !streamingMenuOpen) return;
     const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Element | null;
-      if (!target) return;
+      const target = event.target instanceof Element ? event.target : null;
+      if (target === null) return;
       if (workspaceOpen && !target.closest(".workspace-context-wrap")) {
         setWorkspaceOpen(false);
         setWorkspaceQuery("");

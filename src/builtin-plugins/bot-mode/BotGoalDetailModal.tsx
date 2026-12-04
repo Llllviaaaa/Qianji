@@ -33,7 +33,7 @@ export function BotGoalDetailModal(props: {
   useEffect(() => {
     if (goal === null || typeof window === "undefined" || typeof document === "undefined") return undefined;
     const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Element | null;
+      const target = event.target instanceof Element ? event.target : null;
       if (menuOpen && target !== null && !target.closest(".qj-muse-goal-detail-menu-anchor")) setMenuOpen(false);
     };
     const onKeyDown = (event: KeyboardEvent) => {
@@ -320,7 +320,7 @@ export function BotCompletedGoalsModal(props: {
   useEffect(() => {
     if (!open || openRowMenuId === null || typeof document === "undefined") return undefined;
     const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Element | null;
+      const target = event.target instanceof Element ? event.target : null;
       if (target !== null && !target.closest(".qj-muse-completed-menu-anchor")) setOpenRowMenuId(null);
     };
     document.addEventListener("pointerdown", onPointerDown);

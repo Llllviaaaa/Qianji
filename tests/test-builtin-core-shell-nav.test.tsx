@@ -1,4 +1,5 @@
-import { createElement, type MouseEvent as ReactMouseEvent } from "react";
+import { act, createElement, type MouseEvent as ReactMouseEvent } from "react";
+import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Context } from "@deepseek-ai/cordis";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -21,6 +22,9 @@ import {
   openSidebarProjectMenu,
   openSidebarSessionMenu,
 } from "../src/builtin-plugins/core-sidebar";
+import { SidebarContextMenus } from "../src/builtin-plugins/core-sidebar/CoreSidebarMenus";
+import { CoreSidebarProjectSection } from "../src/builtin-plugins/core-sidebar/CoreSidebarProjectSection";
+import { CoreSidebarSessionRow } from "../src/builtin-plugins/core-sidebar/CoreSidebarSessionRow";
 import {
   registerFrontendServices,
   type HostStatus,
@@ -876,5 +880,260 @@ describe("ADR 0023 Wave 2B built-in core-shell / core-sidebar / core-home / core
       targetNull: true,
     });
     expect(computeMenuTop(clampedEv.event)).toBe(54);
+  });
+
+  it("skips useClampedPopover pointerdown close when clicking a [data-sidebar-menu-trigger] and closes on outside clicks", () => {
+    // 1. Verify project and session `...` trigger buttons carry data-sidebar-menu-trigger attributes
+    const session: SessionInfo = {
+      file: "harness:s-trig",
+      sessionId: "s-trig",
+      cwd: "/work/demo",
+      name: "Trigger Row",
+      firstMessage: "Trigger Row",
+      messageCount: 1,
+      updatedAt: Date.now(),
+    };
+    const projectHtml = renderToStaticMarkup(
+      createElement(CoreSidebarProjectSection, {
+        workspace: "/work/demo",
+        projectName: "demo",
+        projectPinned: false,
+        isCurrentWorkspace: true,
+        isMenuOpen: false,
+        collapsed: false,
+        expanded: false,
+        trimmedQuery: "",
+        isEditing: false,
+        aliasDraft: "",
+        runningSessionFiles: [],
+        approvalSessionFiles: [],
+        isImportantSession: () => false,
+        chats: [session],
+        onToggleCollapse: () => undefined,
+        onSelectProject: () => undefined,
+        onChangeAliasDraft: () => undefined,
+        onCommitRename: () => undefined,
+        onCancelRename: () => undefined,
+        onNewProjectSession: () => undefined,
+        onOpenProjectMenu: () => undefined,
+        onToggleExpand: () => undefined,
+        renderSessionRow: (item) =>
+          createElement(CoreSidebarSessionRow, {
+            key: item.file,
+            session: item,
+            active: false,
+            pinned: false,
+            running: false,
+            approval: false,
+            onSelect: () => undefined,
+            onOpenMenu: () => undefined,
+            scope: { scope: "root", scopeKey: "root" },
+            renderSlot: () => null,
+            renderSlotChain: () => null,
+            renderFactory: () => null,
+            store: undefined,
+          }),
+      }),
+    );
+    expect(projectHtml).toContain('data-sidebar-menu-trigger="project"');
+    expect(projectHtml).toContain('data-sidebar-menu-trigger="thread"');
+
+    // 2. Mount SidebarContextMenus with a lightweight DOM harness to verify pointerdown capture filtering
+    class MiniNode {
+      readonly nodeType: number;
+      readonly nodeName: string;
+      ownerDocument: MiniDoc | null;
+      parentNode: MiniNode | null = null;
+      readonly childNodes: MiniNode[] = [];
+      textValue = "";
+      constructor(nodeType: number, nodeName: string, ownerDocument: MiniDoc | null) {
+        this.nodeType = nodeType;
+        this.nodeName = nodeName;
+        this.ownerDocument = ownerDocument;
+      }
+      get firstChild(): MiniNode | null { return this.childNodes[0] ?? null; }
+      get nextSibling(): MiniNode | null {
+        const idx = this.parentNode?.childNodes.indexOf(this) ?? -1;
+        return idx >= 0 ? (this.parentNode?.childNodes[idx + 1] ?? null) : null;
+      }
+      get parentElement(): MiniEl | null { return this.parentNode instanceof MiniEl ? this.parentNode : null; }
+      get nodeValue(): string | null { return this.nodeType === 3 || this.nodeType === 8 ? this.textValue : null; }
+      set nodeValue(v: string | null) { this.textValue = v ?? ""; }
+      get data(): string { return this.textValue; }
+      set data(v: string) { this.textValue = v; }
+      contains(target: MiniNode | null): boolean {
+        let cur: MiniNode | null = target;
+        while (cur !== null) {
+          if (cur === this) return true;
+          cur = cur.parentNode;
+        }
+        return false;
+      }
+      appendChild<T extends MiniNode>(child: T): T {
+        if (child.parentNode !== null) child.parentNode.removeChild(child);
+        child.parentNode = this;
+        this.childNodes.push(child);
+        return child;
+      }
+      insertBefore<T extends MiniNode>(child: T, ref: MiniNode | null): T {
+        if (ref === null) return this.appendChild(child);
+        if (child.parentNode !== null) child.parentNode.removeChild(child);
+        const idx = this.childNodes.indexOf(ref);
+        if (idx < 0) return this.appendChild(child);
+        child.parentNode = this;
+        this.childNodes.splice(idx, 0, child);
+        return child;
+      }
+      removeChild<T extends MiniNode>(child: T): T {
+        const idx = this.childNodes.indexOf(child);
+        if (idx >= 0) { this.childNodes.splice(idx, 1); child.parentNode = null; }
+        return child;
+      }
+    }
+    class MiniEl extends MiniNode {
+      readonly tagName: string;
+      readonly attributes = new Map<string, string>();
+      readonly style: Record<string, string> = {};
+      clientHeight = 600;
+      offsetHeight = 140;
+      constructor(tag: string, ownerDocument: MiniDoc) {
+        super(1, tag.toUpperCase(), ownerDocument);
+        this.tagName = tag.toUpperCase();
+      }
+      setAttribute(k: string, v: string): void { this.attributes.set(k.toLowerCase(), String(v)); }
+      setAttributeNS(_ns: string | null, k: string, v: string): void { this.attributes.set(k.toLowerCase(), String(v)); }
+      getAttribute(k: string): string | null { return this.attributes.get(k.toLowerCase()) ?? null; }
+      removeAttribute(k: string): void { this.attributes.delete(k.toLowerCase()); }
+      addEventListener(): void {}
+      removeEventListener(): void {}
+      closest(selector: string): MiniEl | null {
+        const attrMatch = /^\[([^=\]]+)\]$/.exec(selector.trim());
+        if (attrMatch === null) return null;
+        const attr = (attrMatch[1] ?? "").toLowerCase();
+        if (this.attributes.has(attr)) return this;
+        for (let cur = this.parentNode; cur !== null; cur = cur.parentNode) {
+          if (cur instanceof MiniEl && cur.attributes.has(attr)) return cur;
+        }
+        return null;
+      }
+    }
+    class MiniIframe extends MiniEl {}
+    class MiniDoc extends MiniNode {
+      readonly documentElement: MiniEl;
+      readonly body: MiniEl;
+      readonly docListeners = new Map<string, Array<(e: unknown) => void>>();
+      readonly defaultView = {
+        addEventListener(): void {},
+        removeEventListener(): void {},
+        navigator: { userAgent: "node" },
+        HTMLIFrameElement: MiniIframe,
+        HTMLElement: MiniEl,
+        Element: MiniEl,
+        Node: MiniNode,
+      };
+      constructor() {
+        super(9, "#document", null);
+        this.documentElement = new MiniEl("html", this);
+        this.body = new MiniEl("body", this);
+        this.documentElement.appendChild(this.body);
+      }
+      createElement(tag: string): MiniEl { return new MiniEl(tag, this); }
+      createElementNS(_ns: string, tag: string): MiniEl { return new MiniEl(tag, this); }
+      createTextNode(text: string): MiniNode { const n = new MiniNode(3, "#text", this); n.textValue = text; return n; }
+      createComment(text: string): MiniNode { const n = new MiniNode(8, "#comment", this); n.textValue = text; return n; }
+      addEventListener(type: string, fn: (e: unknown) => void): void {
+        const list = this.docListeners.get(type) ?? [];
+        list.push(fn);
+        this.docListeners.set(type, list);
+      }
+      removeEventListener(type: string, fn: (e: unknown) => void): void {
+        const list = this.docListeners.get(type);
+        if (list !== undefined) this.docListeners.set(type, list.filter((item) => item !== fn));
+      }
+      emitPointerDown(target: unknown): void {
+        for (const fn of [...(this.docListeners.get("pointerdown") ?? [])]) {
+          fn({ target });
+        }
+      }
+    }
+
+    const g = globalThis as Record<string, unknown>;
+    const savedKeys = ["window", "document", "Node", "Element", "HTMLElement", "HTMLIFrameElement", "IS_REACT_ACT_ENVIRONMENT"] as const;
+    const saved: Record<string, unknown> = {};
+    for (const key of savedKeys) saved[key] = g[key];
+
+    const doc = new MiniDoc();
+    const container = doc.createElement("div");
+    doc.body.appendChild(container);
+    Object.assign(g, {
+      window: doc.defaultView,
+      document: doc,
+      Node: MiniNode,
+      Element: MiniEl,
+      HTMLElement: MiniEl,
+      HTMLIFrameElement: MiniIframe,
+      IS_REACT_ACT_ENVIRONMENT: true,
+    });
+
+    const onCloseProjectMenu = vi.fn();
+    let root: Root | null = null;
+    try {
+      act(() => {
+        root = createRoot(container as unknown as HTMLElement);
+        root.render(
+          createElement(SidebarContextMenus, {
+            projectMenu: { workspace: "/work/demo", top: 120 },
+            projectPinned: false,
+            projectItems: [],
+            onTogglePinProject: () => undefined,
+            onOpenProjectFolder: () => undefined,
+            onCreateWorktree: () => undefined,
+            onBeginRenameProject: () => undefined,
+            onArchiveProject: () => undefined,
+            onRemoveProject: () => undefined,
+            onCloseProjectMenu,
+            threadMenu: null,
+            threadItems: [],
+            pinnedFiles: [],
+            onBeginRenameSession: () => undefined,
+            onTogglePinned: () => undefined,
+            onArchiveSession: () => undefined,
+            onDeleteSession: () => undefined,
+            onCloseThreadMenu: () => undefined,
+          }),
+        );
+      });
+
+      // Clicking a child icon inside `[data-sidebar-menu-trigger="project"]` MUST NOT close on pointerdown
+      const triggerBtn = doc.createElement("button");
+      triggerBtn.setAttribute("data-sidebar-menu-trigger", "project");
+      const iconInside = doc.createElement("span");
+      triggerBtn.appendChild(iconInside);
+      doc.body.appendChild(triggerBtn);
+      doc.emitPointerDown(iconInside);
+      expect(onCloseProjectMenu).not.toHaveBeenCalled();
+
+      // Clicking inside the open `.sidebar-popover` MUST NOT close
+      const popoverEl = container.childNodes[0];
+      expect(popoverEl).toBeDefined();
+      doc.emitPointerDown(popoverEl);
+      expect(onCloseProjectMenu).not.toHaveBeenCalled();
+
+      // Clicking a non-Element target (document) closes safely without throwing
+      expect(() => doc.emitPointerDown(doc)).not.toThrow();
+      expect(onCloseProjectMenu).toHaveBeenCalledTimes(1);
+
+      // Clicking an unrelated outside element closes the popover
+      const outsideEl = doc.createElement("div");
+      doc.body.appendChild(outsideEl);
+      doc.emitPointerDown(outsideEl);
+      expect(onCloseProjectMenu).toHaveBeenCalledTimes(2);
+    } finally {
+      act(() => { root?.unmount(); });
+      for (const key of savedKeys) {
+        if (saved[key] === undefined) delete g[key];
+        else g[key] = saved[key];
+      }
+    }
   });
 });

@@ -112,7 +112,7 @@ export function CoreWorkbenchRight({
     if (!isFloatingInspector || workbenchService === undefined) return;
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target instanceof Element ? event.target : null;
-      if (target?.closest(".pid-wb-inspector-popover, .pid-wb-topbar-controls") !== null) return;
+      if (target !== null && target.closest(".pid-wb-inspector-popover, .pid-wb-topbar-controls") !== null) return;
       workbenchService.setInspectorOpen(false);
     };
     const onKeyDown = (event: KeyboardEvent) => {

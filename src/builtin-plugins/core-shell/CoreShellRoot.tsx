@@ -213,7 +213,7 @@ export function CoreShellRoot(props: SlotComponentProps<CoreRootSlotProps, "root
       return undefined;
     }
     const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Element | null;
+      const target = event.target instanceof Element ? event.target : null;
       if (target !== null && target.closest(".primary-sidebar-panel, [data-sidebar-toggle], .sidebar-hover-zone")) {
         return;
       }

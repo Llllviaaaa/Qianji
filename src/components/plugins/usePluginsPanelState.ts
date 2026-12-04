@@ -40,11 +40,13 @@ export function usePluginsPanelState(cwd: string, form?: AppSettings, initialExp
   const [notice, setNotice] = useState<Notice>(null);
   const [installChannel, setInstallChannel] = useState<PluginInstallChannel | null>(null);
   const [editingConfigId, setEditingConfigId] = useState<string | null>(initialExpandPluginId ?? null);
+  const [hydratedConfigId, setHydratedConfigId] = useState<string | null>(null);
   const [prevExpandId, setPrevExpandId] = useState(initialExpandPluginId);
   if (prevExpandId !== initialExpandPluginId) {
     setPrevExpandId(initialExpandPluginId);
     if (initialExpandPluginId !== undefined) {
       setEditingConfigId(initialExpandPluginId);
+      setHydratedConfigId(null);
       setFilter("all");
       setSearch("");
     }
@@ -68,6 +70,15 @@ export function usePluginsPanelState(cwd: string, form?: AppSettings, initialExp
   const skills = skillsQuery.data ?? NO_SKILLS;
 
   const plugins = pluginsQuery.data ?? NO_PLUGINS;
+  if (editingConfigId === null) {
+    if (hydratedConfigId !== null) setHydratedConfigId(null);
+  } else if (hydratedConfigId !== editingConfigId) {
+    const targetPlugin = plugins.find((item) => item.id === editingConfigId);
+    if (targetPlugin !== undefined) {
+      setHydratedConfigId(editingConfigId);
+      setConfigDraft(JSON.stringify(targetPlugin.config ?? {}, null, 2));
+    }
+  }
   const mcpPluginEnabled = useMemo(() => {
     const item = plugins.find((p) => p.id === "mcp" && p.tier === "builtin");
     return item ? item.enabled : (form?.mcpEnabled ?? true);
@@ -182,9 +193,11 @@ export function usePluginsPanelState(cwd: string, form?: AppSettings, initialExp
   const openConfigEditor = (plugin: PluginInfo) => {
     if (editingConfigId === plugin.id) {
       setEditingConfigId(null);
+      setHydratedConfigId(null);
       return;
     }
     setEditingConfigId(plugin.id);
+    setHydratedConfigId(plugin.id);
     setConfigDraft(JSON.stringify(plugin.config ?? {}, null, 2));
   };
 
@@ -211,6 +224,7 @@ export function usePluginsPanelState(cwd: string, form?: AppSettings, initialExp
       label: `已保存插件 "${cleanDisplayName(plugin)}" 的配置并热应用。`,
     });
     setEditingConfigId(null);
+    setHydratedConfigId(null);
   };
 
   const scheduleMcpRefresh = () => {

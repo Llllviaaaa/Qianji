@@ -29,6 +29,8 @@ import {
 } from "../src/builtin-plugins/core-settings";
 import { coreSidebarPlugin } from "../src/builtin-plugins/core-sidebar";
 import { PluginsHubPage } from "../src/components/PluginsHubPage";
+import { PluginsSettingsPanel } from "../src/components/PluginsSettingsPanel";
+import { PluginCardDrawer } from "../src/components/plugins/PluginCardDrawer";
 import { registerHostComponentFactories } from "../src/kernel/primitives/hostComponentFactories";
 import { registerFrontendServices } from "../src/kernel/services";
 import {
@@ -449,5 +451,69 @@ describe("Host /mcp and /skills slash commands & companion plugin skills", () =>
     expect(skillsAfterDisable.skills.some((item) => item.name === "deploy-check")).toBe(false);
     const cmdsAfterDisable = await callRpc<CommandListResult>(host, "command.list", { cwd: workspace });
     expect(cmdsAfterDisable.commands.some((item) => item.name === "skill:deploy-check")).toBe(false);
+  });
+
+  it("hydrates configDraft for initialExpandPluginId in usePluginsPanelState and preserves plugin.config when PluginCardDrawer draft is empty", () => {
+    const schemaPlugin: PluginInfo = {
+      id: "demo-schema-plugin",
+      name: "Demo Schema Plugin",
+      version: "1.0.0",
+      description: "Plugin with JSON schema config",
+      tier: "user",
+      status: "active",
+      enabled: true,
+      overridesBuiltin: false,
+      removable: true,
+      hasHost: true,
+      hasClient: false,
+      watch: false,
+      config: { endpoint: "https://persisted.example/api", maxRetries: 5 },
+      configSchema: {
+        type: "object",
+        properties: {
+          endpoint: { type: "string", title: "Endpoint URL" },
+          maxRetries: { type: "number", title: "Max Retries" },
+        },
+      },
+    };
+
+    // 1. PluginsSettingsPanel with initialExpandPluginId hydrates configDraft from cached plugins on render
+    const qc = createQueryClient();
+    qc.setQueryData(queryKeys.plugins("/repo"), [schemaPlugin]);
+    qc.setQueryData(queryKeys.skills("/repo"), []);
+    qc.setQueryData(queryKeys.mcpStatus(), []);
+    const expandedHtml = renderToStaticMarkup(
+      createElement(
+        QueryClientProvider,
+        { client: qc },
+        createElement(PluginsSettingsPanel, {
+          cwd: "/repo",
+          initialExpandPluginId: "demo-schema-plugin",
+        }),
+      ),
+    );
+    expect(expandedHtml).toContain("https://persisted.example/api");
+    expect(expandedHtml).toContain("maxRetries");
+
+    // 2. PluginCardDrawer with empty unhydrated configDraft falls back to plugin.config instead of {}
+    const drawerHtml = renderToStaticMarkup(
+      createElement(PluginCardDrawer, {
+        plugin: schemaPlugin,
+        cwd: "/repo",
+        isTauri: false,
+        busy: false,
+        mcpStatuses: [],
+        mcpReconnecting: false,
+        onReconnectMcp: () => undefined,
+        onMcpServersUpdated: () => undefined,
+        onNotify: () => undefined,
+        configDraft: "",
+        onChangeConfigDraft: () => undefined,
+        onCloseDrawer: () => undefined,
+        onSaveConfig: () => undefined,
+        onRunTask: () => undefined,
+      }),
+    );
+    expect(drawerHtml).toContain("https://persisted.example/api");
   });
 });
