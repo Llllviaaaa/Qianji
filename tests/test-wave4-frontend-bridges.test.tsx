@@ -17,7 +17,8 @@ import {
   WorkbenchService,
   WorkspaceService,
 } from "../src/kernel/services";
-import { LegacyContributionHost } from "../src/kernel/slots";
+import { trackContextEffect } from "../src/kernel/services/shared";
+import { ClientSlotsService, LegacyContributionHost, SlotRegistry } from "../src/kernel/slots";
 
 describe("Wave 4 frontend unification & typed Cordis service bridges", () => {
   afterEach(() => {
@@ -172,6 +173,80 @@ describe("Wave 4 frontend unification & typed Cordis service bridges", () => {
       }
     }
 
+    await root.fiber.dispose();
+  });
+
+  it("requires explicit true in emitCancelable, tolerates unloading Fibers in trackContextEffect/slots, and treats false from ComposerService.onFocusInput as unhandled", async () => {
+    const root = new Context();
+    const slotRegistry = new SlotRegistry();
+    await Promise.all([
+      root.plugin(NavigationService),
+      root.plugin(ComposerService),
+      root.plugin(ClientSlotsService, slotRegistry),
+    ]);
+
+    // 1. Passive `void` listener MUST NOT mark cancelable navigation commands as handled
+    const passiveCalls: string[] = [];
+    const offPassiveSidebar = root.navigationService.onSidebarCommand((cmd) => {
+      passiveCalls.push(cmd.type);
+    });
+    const offPassiveBot = root.navigationService.onBotOpenSettings(() => {
+      passiveCalls.push("bot-passive");
+    });
+    expect(root.navigationService.emitSidebarCommand({ type: "toggle-request" })).toBe(false);
+    expect(root.navigationService.requestBotOpenSettings()).toBe(false);
+    expect(passiveCalls).toEqual(["toggle-request", "bot-passive"]);
+
+    const offTrueSidebar = root.navigationService.onSidebarCommand((cmd) => cmd.type === "toggle-request");
+    const offTrueBot = root.navigationService.onBotOpenSettings(() => true);
+    expect(root.navigationService.emitSidebarCommand({ type: "toggle-request" })).toBe(true);
+    expect(root.navigationService.requestBotOpenSettings()).toBe(true);
+    offPassiveSidebar();
+    offPassiveBot();
+    offTrueSidebar();
+    offTrueBot();
+
+    // 2. ComposerService.focusInput returns false when all mounted listeners return false, and true when one matches (or returns void)
+    const offNonMatching = root.composerService.onFocusInput((key) => (key === "session-A" ? true : false));
+    expect(root.composerService.focusInput("session-B")).toBe(false);
+    expect(root.composerService.focusInput("session-A")).toBe(true);
+    const offVoidListener = root.composerService.onFocusInput(() => undefined);
+    expect(root.composerService.focusInput("session-B")).toBe(true);
+    offVoidListener();
+    offNonMatching();
+
+    // 3. Subscriptions during an unloading Fiber's async microtask window cleanly dispose instead of throwing INACTIVE_EFFECT
+    let capturedChildCtx: Context | undefined;
+    const childFiber = await root.plugin({
+      name: "unloading-child",
+      inject: ["slots", "navigationService"],
+      apply(ctx: Context) {
+        capturedChildCtx = ctx;
+      },
+    });
+    expect(capturedChildCtx).toBeDefined();
+
+    const disposePromise = childFiber.dispose();
+    let effectDisposed = 0;
+    expect(() => {
+      if (capturedChildCtx !== undefined) {
+        const offEffect = trackContextEffect(capturedChildCtx, () => {
+          effectDisposed += 1;
+        });
+        offEffect();
+        const offSlot = capturedChildCtx.slots.register("shell.statusbar", {
+          id: "late-registration",
+          pluginId: "unloading-child",
+          component: () => null,
+        });
+        offSlot();
+      }
+    }).not.toThrow();
+    expect(effectDisposed).toBe(1);
+    expect(slotRegistry.getEntries("shell.statusbar")).toHaveLength(0);
+
+    await disposePromise;
+    slotRegistry.dispose();
     await root.fiber.dispose();
   });
 });

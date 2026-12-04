@@ -2,7 +2,7 @@
  * Per-occurrence isolated factory renderer (`<SlotFactoryHost>`) with
  * independent ErrorBoundary, Abdication fallback, and managed Store retention.
  */
-import { useContext, useEffect, useId, useMemo, useSyncExternalStore, type ReactNode } from "react";
+import { useContext, useEffect, useId, useMemo, useReducer, useSyncExternalStore, type ReactNode } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import {
   resolveTranslator,
@@ -48,6 +48,7 @@ function FactoryOccurrenceBody({
   readonly ownerProps: Record<string, unknown>;
   readonly scopeTarget: SlotScopeTargetMap[SlotScope];
 }): ReactNode {
+  const [, forceResync] = useReducer((n: number) => n + 1, 0);
   const store = entry.storeDecl !== undefined
     ? registry.stores.ensureFactorySeat(
         factoryKey,
@@ -67,6 +68,9 @@ function FactoryOccurrenceBody({
       ownerProps,
       { entryId: entry.id, decl: entry.storeDecl },
     );
+    if (retained.store !== store) {
+      forceResync();
+    }
     return () => {
       retained.release();
     };
@@ -201,6 +205,9 @@ export function SlotFactoryHost({
               ? {}
               : { fallbackEntryId: nextFallback.id, fallbackPluginId: nextFallback.pluginId }),
           });
+        }}
+        onRetry={() => {
+          registry.abdication.clearSlotCrash(slotKey, winner.id, winner.pluginId);
         }}
       >
         <FactoryOccurrenceBody

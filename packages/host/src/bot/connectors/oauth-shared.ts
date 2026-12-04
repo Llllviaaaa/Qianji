@@ -219,13 +219,25 @@ export async function fetchWithOAuthRetry(options: {
     throw new Error(missingAuthError);
   }
   const mergedHeaders = (extra: Record<string, string>): Record<string, string> => {
-    const base: Record<string, string> = { ...(defaultHeaders ?? {}) };
-    if (init?.headers) {
+    const merged = new Headers();
+    if (defaultHeaders !== undefined) {
+      for (const [k, v] of Object.entries(defaultHeaders)) {
+        merged.set(k, v);
+      }
+    }
+    if (init?.headers !== undefined) {
       new Headers(init.headers).forEach((v, k) => {
-        base[k] = v;
+        merged.set(k, v);
       });
     }
-    return { ...base, ...extra };
+    for (const [k, v] of Object.entries(extra)) {
+      merged.set(k, v);
+    }
+    const out: Record<string, string> = {};
+    merged.forEach((v, k) => {
+      out[k] = v;
+    });
+    return out;
   };
 
   const firstRes = await fetchImpl(url, {

@@ -79,6 +79,7 @@ interface BunGlobalWithBuild {
 interface EsbuildModule {
   build(options: {
     entryPoints: string[];
+    absWorkingDir?: string;
     bundle: boolean;
     write: false;
     format: "cjs";
@@ -237,7 +238,9 @@ export async function bundleClientEntryToCjs(
     if (metaInputs === undefined) return;
     for (const inputKey of Object.keys(metaInputs)) {
       if (!isRealFilesystemInputPath(inputKey)) continue;
-      const resolvedInput = canonicalPath(inputKey);
+      const resolvedInput = isAbsolute(inputKey)
+        ? canonicalPath(inputKey)
+        : canonicalPath(resolve(pluginRootCanonical, inputKey));
       if (!isPathInsidePluginRoot(pluginRootCanonical, pluginRootKey, resolvedInput)) {
         throw new Error(`Client bundle input "${inputKey}" escapes plugin directory "${pluginDir}"`);
       }
@@ -274,6 +277,7 @@ export async function bundleClientEntryToCjs(
   try {
     built = await esbuild.build({
       entryPoints: [entryCanonical],
+      absWorkingDir: pluginRootCanonical,
       bundle: true,
       write: false,
       format: "cjs",

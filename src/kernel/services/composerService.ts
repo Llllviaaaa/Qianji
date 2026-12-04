@@ -89,7 +89,7 @@ interface ComposerInternalState {
   readonly registry: ClientContributionRegistry;
   readonly buckets: Map<string, ComposerSessionBucket>;
   readonly snapshotCache: Map<string, ComposerSnapshot>;
-  readonly focusListeners: Set<(sessionKey: string) => void>;
+  readonly focusListeners: Set<(sessionKey: string) => boolean | void>;
   readonly emitter: ServiceEmitter;
 }
 
@@ -205,7 +205,7 @@ export class ComposerService extends Service {
   }
 
   /** Subscribe to focus requests for mounted composer inputs (auto-disposed with the caller's Fiber). */
-  onFocusInput(listener: (sessionKey: string) => void): () => void {
+  onFocusInput(listener: (sessionKey: string) => boolean | void): () => void {
     this.internal.focusListeners.add(listener);
     return trackContextEffect(this.ctx, () => {
       this.internal.focusListeners.delete(listener);
@@ -216,14 +216,15 @@ export class ComposerService extends Service {
   focusInput(sessionKey?: string): boolean {
     const { key } = this.resolveKey(sessionKey);
     if (this.internal.focusListeners.size === 0) return false;
+    let handled = false;
     for (const listener of [...this.internal.focusListeners]) {
       try {
-        listener(key);
+        if (listener(key) !== false) handled = true;
       } catch (error) {
         console.error("[qianji-service:composerService] focus listener threw:", error);
       }
     }
-    return true;
+    return handled;
   }
 
   getDraft(sessionKey?: string): string {

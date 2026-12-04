@@ -8,6 +8,8 @@ import type { Context } from "@deepseek-ai/cordis";
  * automatically when the calling plugin unloads, while also returning an
  * idempotent manual unsubscribe function compatible with `useSyncExternalStore`.
  */
+const NOOP_DISPOSE = (): void => undefined;
+
 export function trackContextEffect(ctx: Context, dispose: () => void): () => void {
   let disposed = false;
   const once = () => {
@@ -15,11 +17,21 @@ export function trackContextEffect(ctx: Context, dispose: () => void): () => voi
     disposed = true;
     dispose();
   };
-  const detach = ctx.effect(() => once);
-  return () => {
+  const fiber = (ctx as { fiber?: { uid?: unknown; state?: unknown } }).fiber;
+  if (fiber !== undefined && (fiber.uid === null || fiber.state === 4 || fiber.state === 5)) {
     once();
-    void detach();
-  };
+    return NOOP_DISPOSE;
+  }
+  try {
+    const detach = ctx.effect(() => once);
+    return () => {
+      once();
+      void detach();
+    };
+  } catch {
+    once();
+    return NOOP_DISPOSE;
+  }
 }
 
 /** Lightweight fan-out listener hub with per-listener error isolation. */

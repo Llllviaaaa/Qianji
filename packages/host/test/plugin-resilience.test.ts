@@ -18,6 +18,7 @@ import { createHost, type Host } from "../src/host.ts";
 import { evictBunModuleSubtree } from "../src/plugin-bridge.ts";
 import { PluginManager } from "../src/plugin-manager.ts";
 import { readPluginsStore, updatePluginsStore } from "../src/plugin-store.ts";
+import { verifyPluginDirectory } from "../src/plugin-verify.ts";
 import * as pluginsRpc from "../src/plugins-rpc.ts";
 import { RpcGateway } from "../src/rpc.ts";
 import { WebServer } from "../src/web-server.ts";
@@ -689,5 +690,71 @@ describe("Harness Host plugin resilience & microkernel isolation (Phase 1)", () 
     aliasStackErr.stack = `Error: alias frame failure\n    at Timeout._onTimeout (${join(aliasDir, "index.ts")}:9:3)`;
     const attributed = manager.attributeExternalPluginError(aliasStackErr);
     expect(attributed).toEqual({ pluginId: "alias-plugin", alreadyCircuitBroken: false });
+  });
+
+  it("compiles client bundles independently of process.cwd() and tracks nested inputs across CWD changes", async () => {
+    tempRoot = mkdtempSync(join(tmpdir(), "qianji-cwd-verify-"));
+    const pluginDir = join(tempRoot, "cwd-independent-plugin");
+    const unrelatedCwd = join(tempRoot, "unrelated-cwd");
+    mkdirSync(join(pluginDir, "src"), { recursive: true });
+    mkdirSync(unrelatedCwd, { recursive: true });
+
+    writeFileSync(
+      join(pluginDir, "src", "helper.ts"),
+      `export const GREETING = "hello-from-cwd-independent-bundle";\n`,
+    );
+    writeFileSync(
+      join(pluginDir, "client.tsx"),
+      [
+        `import { GREETING } from "./src/helper";`,
+        `export const inject = ["slots"];`,
+        `export function apply(ctx: { slots: { register: (slot: string, entry: unknown) => void } }) {`,
+        `  ctx.slots.register("shell.statusbar", { id: "demo", component: () => GREETING });`,
+        `}`,
+        ``,
+      ].join("\n"),
+    );
+    writeFileSync(
+      join(pluginDir, "package.json"),
+      JSON.stringify(
+        {
+          name: "cwd-independent-plugin",
+          version: "1.0.0",
+          description: "Client plugin compiled from an unrelated process.cwd()",
+          qianji: {
+            id: "cwd-independent-plugin",
+            name: "CWD Independent Plugin",
+            client: "./client.tsx",
+          },
+        },
+        null,
+        2,
+      ),
+    );
+
+    // 1. ClientBundleRegistry.compile MUST resolve relative esbuild metafile inputs against pluginRootCanonical even when process.cwd() is elsewhere.
+    const previousCwd = process.cwd();
+    try {
+      process.chdir(unrelatedCwd);
+      const registry = new ClientBundleRegistry();
+      const compiled = await registry.compile("cwd-independent-plugin", pluginDir, join(pluginDir, "client.tsx"));
+      expect(compiled.code).toContain("hello-from-cwd-independent-bundle");
+
+      // Mutating a nested dependency while process.cwd() is still unrelated must invalidate the cached ETag via tracked inputs.
+      writeFileSync(
+        join(pluginDir, "src", "helper.ts"),
+        `export const GREETING = "hello-from-cwd-independent-bundle-v2";\n`,
+      );
+      const compiledV2 = await registry.compile("cwd-independent-plugin", pluginDir, join(pluginDir, "client.tsx"));
+      expect(compiledV2.etag).not.toBe(compiled.etag);
+      expect(compiledV2.code).toContain("hello-from-cwd-independent-bundle-v2");
+
+      // 2. verifyPluginDirectory also succeeds from an unrelated process.cwd().
+      const reportOk = await verifyPluginDirectory(pluginDir);
+      expect(reportOk.ok).toBe(true);
+      expect(reportOk.errors).toEqual([]);
+    } finally {
+      process.chdir(previousCwd);
+    }
   });
 });
