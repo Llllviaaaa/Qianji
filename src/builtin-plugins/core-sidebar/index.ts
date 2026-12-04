@@ -2,17 +2,26 @@ import type { Context, Plugin } from "@deepseek-ai/cordis";
 import { CORE_SLOT_SPECS } from "@qianji/client-slots";
 import { CoreSidebarHeader, CoreSidebarPrimaryNav, SidebarPluginNavItems } from "./CoreSidebarHeaderNav";
 import { CoreSidebarFooter, CoreSidebarRoot } from "./CoreSidebarPlugin";
-import { CoreSidebarSessionRow, CoreSidebarThreads } from "./CoreSidebarThreads";
+import {
+  computeMenuTop,
+  CoreSidebarSessionRow,
+  CoreSidebarThreads,
+  openSidebarProjectMenu,
+  openSidebarSessionMenu,
+} from "./CoreSidebarThreads";
 
 export const CORE_SIDEBAR_PLUGIN_ID = "core-sidebar";
 
 export {
+  computeMenuTop,
   CoreSidebarFooter,
   CoreSidebarHeader,
   CoreSidebarPrimaryNav,
   CoreSidebarRoot,
   CoreSidebarSessionRow,
   CoreSidebarThreads,
+  openSidebarProjectMenu,
+  openSidebarSessionMenu,
   SidebarPluginNavItems,
 };
 

@@ -25,6 +25,16 @@ export function filterAvailableCandidates(
     const nextFallback = rankedCandidates.slice(i + 1).find(
       (next) => !registry.abdication.isAbdicated(slotKey, next.id, next.pluginId),
     );
+    if (cand.tier === "builtin" && nextFallback === undefined) {
+      if (
+        registry.abdication.getRecord(slotKey, cand.id) !== undefined &&
+        registry.abdication.isAbdicated(slotKey, cand.id, cand.pluginId)
+      ) {
+        continue;
+      }
+      available.push(cand);
+      continue;
+    }
     if (
       registry.abdication.promoteLockoutIfNeeded(
         slotKey,

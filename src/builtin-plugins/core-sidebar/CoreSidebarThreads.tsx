@@ -24,10 +24,66 @@ import { useCoreSidebarThreads } from "./useCoreSidebarThreads";
 
 export { CoreSidebarSessionRow };
 
-function computeMenuTop(event: ReactMouseEvent<HTMLElement>): number {
-  const sidebar = event.currentTarget.closest<HTMLElement>("[data-slot='sidebar']");
+export function computeMenuTop(event: ReactMouseEvent<HTMLElement>): number {
+  const targetCandidate = event.target as { closest?: Element["closest"] } | null;
+  const anchor =
+    event.currentTarget ??
+    (typeof Element !== "undefined" && event.target instanceof Element
+      ? event.target
+      : targetCandidate !== null && typeof targetCandidate?.closest === "function"
+        ? (targetCandidate as Element)
+        : null);
+  const sidebar = anchor?.closest<HTMLElement>("[data-slot='sidebar']") ?? null;
   const sidebarTop = sidebar?.getBoundingClientRect().top ?? 0;
   return Math.max(54, event.clientY - sidebarTop - 7);
+}
+
+export function openSidebarProjectMenu(
+  event: ReactMouseEvent<HTMLElement>,
+  workspace: string,
+  handlers: {
+    readonly setThreadMenu: (next: null) => void;
+    readonly setFilterMenuOpen: (next: boolean) => void;
+    readonly setProjectMenu: (
+      updater: (
+        prev: { workspace: string; top: number } | null,
+      ) => { workspace: string; top: number } | null,
+    ) => void;
+  },
+): void {
+  const top = computeMenuTop(event);
+  handlers.setThreadMenu(null);
+  handlers.setFilterMenuOpen(false);
+  handlers.setProjectMenu((prev) =>
+    prev !== null && sameLocalPath(prev.workspace, workspace) ? null : { workspace, top },
+  );
+}
+
+export function openSidebarSessionMenu(
+  event: ReactMouseEvent<HTMLElement>,
+  session: SidebarSessionItem,
+  handlers: {
+    readonly setProjectMenu: (next: null) => void;
+    readonly setFilterMenuOpen: (next: boolean) => void;
+    readonly setThreadMenu: (
+      updater: (
+        prev: { session: SidebarSessionItem; top: number } | null,
+      ) => { session: SidebarSessionItem; top: number } | null,
+    ) => void;
+  },
+  options?: { readonly toggle?: boolean },
+): void {
+  event.preventDefault();
+  event.stopPropagation();
+  const top = computeMenuTop(event);
+  const shouldToggle = options?.toggle === true;
+  handlers.setProjectMenu(null);
+  handlers.setFilterMenuOpen(false);
+  handlers.setThreadMenu((prev) =>
+    shouldToggle && prev !== null && sameLocalPath(prev.session.file, session.file)
+      ? null
+      : { session, top },
+  );
 }
 
 export function CoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSlotProps, "root">) {
@@ -48,14 +104,6 @@ export function CoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSlotP
       state.editingSessionFile !== null && sameLocalPath(session.file, state.editingSessionFile);
     const isMenuOpen =
       state.threadMenu !== null && sameLocalPath(state.threadMenu.session.file, session.file);
-
-    const openMenu = (event: ReactMouseEvent<HTMLElement>) => {
-      event.preventDefault();
-      event.stopPropagation();
-      state.setProjectMenu(null);
-      state.setFilterMenuOpen(false);
-      state.setThreadMenu({ session, top: computeMenuTop(event) });
-    };
 
     return (
       <div key={session.file} style={{ display: "contents" }}>
@@ -82,8 +130,10 @@ export function CoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSlotP
             onRename: (nextTitle: string) => void state.sessionService?.renameSession(nextTitle, session.file),
             onArchive: () => state.handleArchiveSession(session),
             onDelete: () => state.handleDeleteSession(session),
-            onOpenMenu: openMenu,
-            onContextMenu: openMenu,
+            onOpenMenu: (event: ReactMouseEvent<HTMLElement>) =>
+              openSidebarSessionMenu(event, session, state, { toggle: true }),
+            onContextMenu: (event: ReactMouseEvent<HTMLElement>) =>
+              openSidebarSessionMenu(event, session, state, { toggle: false }),
           }}
         />
       </div>
@@ -279,15 +329,7 @@ export function CoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSlotP
                   state.workspaceService?.selectWorkspace(workspace);
                   state.navigationService?.navigate({ kind: "home", workspace });
                 }}
-                onOpenProjectMenu={(event) => {
-                  state.setThreadMenu(null);
-                  state.setFilterMenuOpen(false);
-                  state.setProjectMenu((prev) =>
-                    prev !== null && sameLocalPath(prev.workspace, workspace)
-                      ? null
-                      : { workspace, top: computeMenuTop(event) },
-                  );
-                }}
+                onOpenProjectMenu={(event) => openSidebarProjectMenu(event, workspace, state)}
                 onToggleExpand={() =>
                   state.setExpandedProjects((prev) => ({ ...prev, [workspace]: !prev[workspace] }))
                 }
