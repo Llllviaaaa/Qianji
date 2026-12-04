@@ -3,16 +3,24 @@ import { CORE_SLOT_SPECS } from "@qianji/client-slots";
 import { CoreSidebarHeader, CoreSidebarPrimaryNav, SidebarPluginNavItems } from "./CoreSidebarHeaderNav";
 import { CoreSidebarFooter, CoreSidebarRoot } from "./CoreSidebarPlugin";
 import {
+  computeMenuPlacement,
   computeMenuTop,
   CoreSidebarSessionRow,
   CoreSidebarThreads,
   openSidebarProjectMenu,
   openSidebarSessionMenu,
 } from "./CoreSidebarThreads";
+import {
+  clampPopoverTop,
+  resolvePopoverContainer,
+  type SidebarMenuPlacement,
+} from "./sidebarPopover";
 
 export const CORE_SIDEBAR_PLUGIN_ID = "core-sidebar";
 
 export {
+  clampPopoverTop,
+  computeMenuPlacement,
   computeMenuTop,
   CoreSidebarFooter,
   CoreSidebarHeader,
@@ -22,7 +30,9 @@ export {
   CoreSidebarThreads,
   openSidebarProjectMenu,
   openSidebarSessionMenu,
+  resolvePopoverContainer,
   SidebarPluginNavItems,
+  type SidebarMenuPlacement,
 };
 
 export const coreSidebarPlugin: Plugin.Object = {

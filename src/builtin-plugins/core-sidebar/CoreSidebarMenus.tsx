@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import {
   Archive,
   ArchiveRestore,
@@ -23,50 +23,7 @@ import {
   type SidebarGroupMode,
   type SidebarSessionItem,
 } from "./sidebarHelpers";
-
-const MIN_MENU_TOP = 54;
-const MENU_BOTTOM_MARGIN = 8;
-
-function useClampedPopover(
-  ref: React.RefObject<HTMLDivElement | null>,
-  top: number | null,
-  onClose: () => void,
-): void {
-  useLayoutEffect(() => {
-    if (top === null) return;
-    const element = ref.current;
-    const container = element?.parentElement;
-    if (element === null || container === null || container === undefined) return;
-    const maxTop = container.clientHeight - element.offsetHeight - MENU_BOTTOM_MARGIN;
-    element.style.top = `${Math.max(MIN_MENU_TOP, Math.min(top, maxTop))}px`;
-  }, [ref, top]);
-
-  useEffect(() => {
-    if (top === null || typeof document === "undefined") return undefined;
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target instanceof Node ? event.target : null;
-      if (target !== null && ref.current !== null && ref.current.contains(target)) return;
-      if (event.target instanceof Element && event.target.closest("[data-sidebar-menu-trigger]") !== null) {
-        return;
-      }
-      onClose();
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      event.stopPropagation();
-      onClose();
-    };
-    document.addEventListener("pointerdown", onPointerDown, true);
-    window.addEventListener("keydown", onKeyDown, true);
-    window.addEventListener("blur", onClose);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown, true);
-      window.removeEventListener("keydown", onKeyDown, true);
-      window.removeEventListener("blur", onClose);
-    };
-  }, [onClose, ref, top]);
-}
+import { useClampedPopover, type SidebarMenuPlacement } from "./sidebarPopover";
 
 export function SidebarProjectsHeader({
   workspaceView,
@@ -273,7 +230,7 @@ export function SidebarContextMenus<
   onDeleteSession,
   onCloseThreadMenu,
 }: {
-  readonly projectMenu: { workspace: string; top: number } | null;
+  readonly projectMenu: ({ readonly workspace: string } & SidebarMenuPlacement) | null;
   readonly projectPinned: boolean;
   readonly projectItems: readonly ResolvedMenuItem<P>[];
   readonly onTogglePinProject: (workspace: string) => void;
@@ -283,7 +240,7 @@ export function SidebarContextMenus<
   readonly onArchiveProject: (workspace: string) => void;
   readonly onRemoveProject: (workspace: string) => void;
   readonly onCloseProjectMenu: () => void;
-  readonly threadMenu: { session: SidebarSessionItem; top: number } | null;
+  readonly threadMenu: ({ readonly session: SidebarSessionItem } & SidebarMenuPlacement) | null;
   readonly threadItems: readonly ResolvedMenuItem<T>[];
   readonly pinnedFiles: readonly string[];
   readonly onBeginRenameSession: (session: SidebarSessionItem) => void;
@@ -295,8 +252,8 @@ export function SidebarContextMenus<
   const projectMenuRef = useRef<HTMLDivElement>(null);
   const threadMenuRef = useRef<HTMLDivElement>(null);
 
-  useClampedPopover(projectMenuRef, projectMenu?.top ?? null, onCloseProjectMenu);
-  useClampedPopover(threadMenuRef, threadMenu?.top ?? null, onCloseThreadMenu);
+  useClampedPopover(projectMenuRef, projectMenu, onCloseProjectMenu);
+  useClampedPopover(threadMenuRef, threadMenu, onCloseThreadMenu);
 
   return (
     <>
@@ -403,7 +360,10 @@ export function SidebarContextMenus<
         <div
           ref={threadMenuRef}
           className="sidebar-popover project-context-menu thread-context-menu"
-          style={{ top: threadMenu.top }}
+          style={{
+            top: threadMenu.top,
+            ...(threadMenu.left === undefined ? {} : { left: threadMenu.left, right: "auto" }),
+          }}
           data-sidebar-popover=""
           role="menu"
           onContextMenu={(event) => event.preventDefault()}

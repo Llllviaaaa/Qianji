@@ -16,11 +16,15 @@ import {
   coreShellPlugin,
 } from "../src/builtin-plugins/core-shell";
 import {
+  clampPopoverTop,
+  computeMenuPlacement,
   computeMenuTop,
   CORE_SIDEBAR_PLUGIN_ID,
   coreSidebarPlugin,
   openSidebarProjectMenu,
   openSidebarSessionMenu,
+  resolvePopoverContainer,
+  type SidebarMenuPlacement,
 } from "../src/builtin-plugins/core-sidebar";
 import { SidebarContextMenus } from "../src/builtin-plugins/core-sidebar/CoreSidebarMenus";
 import { CoreSidebarProjectSection } from "../src/builtin-plugins/core-sidebar/CoreSidebarProjectSection";
@@ -759,14 +763,18 @@ describe("ADR 0023 Wave 2B built-in core-shell / core-sidebar / core-home / core
       };
     };
 
-    let projectMenu: { workspace: string; top: number } | null = null;
-    let threadMenu: { session: SessionInfo; top: number } | null = null;
+    let projectMenu: ({ workspace: string } & SidebarMenuPlacement) | null = null;
+    let threadMenu: ({ session: SessionInfo } & SidebarMenuPlacement) | null = null;
     let filterMenuOpen = true;
     const queuedProjectUpdaters: Array<
-      (prev: { workspace: string; top: number } | null) => { workspace: string; top: number } | null
+      (
+        prev: ({ workspace: string } & SidebarMenuPlacement) | null,
+      ) => ({ workspace: string } & SidebarMenuPlacement) | null
     > = [];
     const queuedThreadUpdaters: Array<
-      (prev: { session: SessionInfo; top: number } | null) => { session: SessionInfo; top: number } | null
+      (
+        prev: ({ session: SessionInfo } & SidebarMenuPlacement) | null,
+      ) => ({ session: SessionInfo } & SidebarMenuPlacement) | null
     > = [];
 
     const flushUpdaters = () => {
@@ -788,7 +796,9 @@ describe("ADR 0023 Wave 2B built-in core-shell / core-sidebar / core-home / core
         filterMenuOpen = next;
       },
       setProjectMenu: (
-        updater: (prev: { workspace: string; top: number } | null) => { workspace: string; top: number } | null,
+        updater: (
+          prev: ({ workspace: string } & SidebarMenuPlacement) | null,
+        ) => ({ workspace: string } & SidebarMenuPlacement) | null,
       ) => {
         queuedProjectUpdaters.push(updater);
       },
@@ -801,7 +811,9 @@ describe("ADR 0023 Wave 2B built-in core-shell / core-sidebar / core-home / core
         filterMenuOpen = next;
       },
       setThreadMenu: (
-        updater: (prev: { session: SessionInfo; top: number } | null) => { session: SessionInfo; top: number } | null,
+        updater: (
+          prev: ({ session: SessionInfo } & SidebarMenuPlacement) | null,
+        ) => ({ session: SessionInfo } & SidebarMenuPlacement) | null,
       ) => {
         queuedThreadUpdaters.push(updater);
       },
@@ -851,13 +863,13 @@ describe("ADR 0023 Wave 2B built-in core-shell / core-sidebar / core-home / core
     openSidebarSessionMenu(ctxClick1.event, sampleSession, sessionHandlers, { toggle: false });
     ctxClick1.raw.currentTarget = null;
     flushUpdaters();
-    expect(threadMenu).toEqual({ session: sampleSession, top: 133 });
+    expect(threadMenu).toEqual({ session: sampleSession, top: 142 });
 
     const ctxClick2 = createMockMenuEvent({ clientY: 310, sidebarTop: 20 });
     openSidebarSessionMenu(ctxClick2.event, sampleSession, sessionHandlers, { toggle: false });
     ctxClick2.raw.currentTarget = null;
     flushUpdaters();
-    expect(threadMenu).toEqual({ session: sampleSession, top: 283 });
+    expect(threadMenu).toEqual({ session: sampleSession, top: 292 });
 
     // 4. computeMenuTop handles null currentTarget via target.closest(...) and null target safely
     const fallbackTargetEv = createMockMenuEvent({
@@ -1135,5 +1147,128 @@ describe("ADR 0023 Wave 2B built-in core-shell / core-sidebar / core-home / core
         else g[key] = saved[key];
       }
     }
+  });
+
+  it("resolves sidebar popover container past display:contents slot wrappers, clamps/flips top accurately, and anchors button vs right-click menus", () => {
+    // 1. resolvePopoverContainer skips 0px display:contents slot wrappers and resolves <aside data-slot="sidebar">
+    const sidebarAside = {
+      clientHeight: 900,
+      parentElement: null,
+      offsetParent: null,
+      closest: () => null,
+    } as unknown as HTMLElement;
+    const slotWrapper = {
+      clientHeight: 0,
+      parentElement: sidebarAside,
+      offsetParent: null,
+      closest: (sel: string) => (sel === "[data-slot='sidebar']" ? sidebarAside : null),
+    } as unknown as HTMLElement;
+    const popoverEl = {
+      clientHeight: 230,
+      parentElement: slotWrapper,
+      offsetParent: null,
+      closest: (sel: string) => (sel === "[data-slot='sidebar']" ? sidebarAside : null),
+    } as unknown as HTMLElement;
+
+    expect(resolvePopoverContainer(popoverEl)).toBe(sidebarAside);
+    expect(resolvePopoverContainer(popoverEl)?.clientHeight).toBe(900);
+
+    // Fallback without [data-slot='sidebar']: skips 0px wrapper to first parent with clientHeight > 0
+    const popoverNoClosest = {
+      clientHeight: 230,
+      parentElement: {
+        clientHeight: 0,
+        parentElement: sidebarAside,
+      },
+      offsetParent: null,
+      closest: () => null,
+    } as unknown as HTMLElement;
+    expect(resolvePopoverContainer(popoverNoClosest)).toBe(sidebarAside);
+
+    // 2. clampPopoverTop: mid-sidebar stays at 445 (NOT 54), near-bottom flips above anchorTop (830 - 230 - 4 = 596)
+    expect(
+      clampPopoverTop({ top: 445, anchorTop: 415, menuHeight: 230, containerHeight: 900 }),
+    ).toBe(445);
+    expect(
+      clampPopoverTop({ top: 860, anchorTop: 830, menuHeight: 230, containerHeight: 900 }),
+    ).toBe(596);
+    expect(
+      clampPopoverTop({ top: 445, anchorTop: 415, menuHeight: 230, containerHeight: 0 }),
+    ).toBe(445);
+
+    // 3. Button clicks anchor 4px below anchor.getBoundingClientRect().bottom with anchorTop, while right-click computes cursor (top, left)
+    const mockSidebarRect = { top: 40, left: 0, width: 260, height: 900 };
+    const mockSidebarEl = { getBoundingClientRect: () => mockSidebarRect };
+    const mockButtonEl = {
+      closest: (sel: string) => (sel === "[data-slot='sidebar']" ? mockSidebarEl : null),
+      getBoundingClientRect: () => ({ top: 455, bottom: 481, height: 26 }),
+    };
+    const btnEvent = {
+      clientX: 240,
+      clientY: 468,
+      currentTarget: mockButtonEl,
+      target: mockButtonEl,
+      preventDefault: vi.fn(),
+      stopPropagation: vi.fn(),
+    } as unknown as ReactMouseEvent<HTMLElement>;
+
+    expect(computeMenuPlacement(btnEvent, "button")).toEqual({ top: 445, anchorTop: 415 });
+
+    let capturedProject: ({ workspace: string } & SidebarMenuPlacement) | null = null;
+    openSidebarProjectMenu(btnEvent, "/work/pid_work", {
+      setThreadMenu: () => undefined,
+      setFilterMenuOpen: () => undefined,
+      setProjectMenu: (updater) => {
+        capturedProject = updater(capturedProject);
+      },
+    });
+    expect(capturedProject).toEqual({ workspace: "/work/pid_work", top: 445, anchorTop: 415 });
+
+    const sampleSession: SessionInfo = {
+      file: "harness:s-pos",
+      sessionId: "s-pos",
+      cwd: "/work/pid_work",
+      name: "Pos Session",
+      firstMessage: "Pos Session",
+      messageCount: 1,
+      updatedAt: Date.now(),
+    };
+    let capturedThread: ({ session: SessionInfo } & SidebarMenuPlacement) | null = null;
+    openSidebarSessionMenu(
+      btnEvent,
+      sampleSession,
+      {
+        setProjectMenu: () => undefined,
+        setFilterMenuOpen: () => undefined,
+        setThreadMenu: (updater) => {
+          capturedThread = updater(capturedThread);
+        },
+      },
+      { toggle: true },
+    );
+    expect(capturedThread).toEqual({ session: sampleSession, top: 445, anchorTop: 415 });
+
+    const rightClickEvent = {
+      clientX: 120,
+      clientY: 310,
+      currentTarget: mockButtonEl,
+      target: mockButtonEl,
+      preventDefault: vi.fn(),
+      stopPropagation: vi.fn(),
+    } as unknown as ReactMouseEvent<HTMLElement>;
+    openSidebarSessionMenu(
+      rightClickEvent,
+      sampleSession,
+      {
+        setProjectMenu: () => undefined,
+        setFilterMenuOpen: () => undefined,
+        setThreadMenu: (updater) => {
+          capturedThread = updater(capturedThread);
+        },
+      },
+      { toggle: false },
+    );
+    // top = 310 - 40 + 2 = 272; left = min(120 - 0, 260 - 204) = 56
+    expect(capturedThread).toEqual({ session: sampleSession, top: 272, left: 56 });
   });
 });

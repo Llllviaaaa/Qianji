@@ -484,7 +484,13 @@
   color: var(--qj-text-primary);
 }
 
-/* ── Context Menu Danger Action & Archived List ────────────────────── */
+/* ── Context Menu Alignment, Danger Action & Archived List ─────────── */
+
+.codex-shot .project-context-menu {
+  right: 8px;
+  left: auto;
+  width: 196px;
+}
 
 .codex-shot .project-context-menu > button.danger:hover,
 .codex-shot .thread-context-menu > button.danger:hover {
