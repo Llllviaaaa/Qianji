@@ -24,6 +24,7 @@ import {
   type SidebarProjectItem,
   type SidebarSessionItem,
 } from "./sidebarHelpers";
+import type { SidebarMenuPlacement } from "./sidebarPopover";
 
 export function useCoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSlotProps, "root">) {
   const { ctx } = props;
@@ -46,8 +47,8 @@ export function useCoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSl
   const [recentExpanded, setRecentExpanded] = useState(false);
   const [archivedSessions, setArchivedSessions] = useState<SidebarSessionItem[]>([]);
   const [archivedLoading, setArchivedLoading] = useState(false);
-  const [projectMenu, setProjectMenu] = useState<{ workspace: string; top: number } | null>(null);
-  const [threadMenu, setThreadMenu] = useState<{ session: SidebarSessionItem; top: number } | null>(null);
+  const [projectMenu, setProjectMenu] = useState<({ workspace: string } & SidebarMenuPlacement) | null>(null);
+  const [threadMenu, setThreadMenu] = useState<({ session: SidebarSessionItem } & SidebarMenuPlacement) | null>(null);
   const [editingProject, setEditingProject] = useState<string | null>(null);
   const [aliasDraft, setAliasDraft] = useState("");
   const [editingSessionFile, setEditingSessionFile] = useState<string | null>(null);
