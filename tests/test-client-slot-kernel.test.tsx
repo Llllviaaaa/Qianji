@@ -1326,7 +1326,7 @@ describe("ADR 0023 Phase 1: Typed Client Slot Kernel, Store, Runtime & Guardrail
       expect(explicitAbdicateHtml).toContain("EMPTY_FALLBACK");
       expect(explicitAbdicateHtml).not.toContain("Builtin Threads");
 
-      // 4. Mirror check for SlotFactoryHost with a sole tier: "builtin" factory entry
+      // 4. Mirror check for SlotFactoryHost with a sole tier: "builtin" factory entry (NO explicit fallback)
       registry.registerFactory("primitive.card", {
         id: "core-primitives:card",
         pluginId: "core-primitives",
@@ -1342,11 +1342,9 @@ describe("ADR 0023 Phase 1: Typed Client Slot Kernel, Store, Runtime & Guardrail
         createElement(SlotFactoryHost, {
           factoryKey: "primitive.card",
           registry,
-          fallback: createElement("div", null, "FACTORY_FALLBACK"),
         }),
       );
       expect(builtinFactoryHtml).toContain("Builtin Card Factory");
-      expect(builtinFactoryHtml).not.toContain("FACTORY_FALLBACK");
       expect(abdication.getRecord("factory:primitive.card", "core-primitives:card")).toBeUndefined();
 
       // User-tier factory lockout still promotes into abdication and falls back to builtin factory
@@ -1362,14 +1360,13 @@ describe("ADR 0023 Phase 1: Typed Client Slot Kernel, Store, Runtime & Guardrail
         createElement(SlotFactoryHost, {
           factoryKey: "primitive.card",
           registry,
-          fallback: createElement("div", null, "FACTORY_FALLBACK"),
         }),
       );
       expect(userFactoryLockoutHtml).toContain("Builtin Card Factory");
       expect(userFactoryLockoutHtml).not.toContain("User Card Factory");
       expect(abdication.getRecord("factory:primitive.card", "user-card:card")).toBeDefined();
 
-      // Explicit abdication on sole builtin factory still falls back
+      // Explicit abdication on sole builtin factory without fallback still clears the factory
       abdication.abdicate({
         slotKey: "factory:primitive.card",
         entryId: "core-primitives:card",
@@ -1380,11 +1377,29 @@ describe("ADR 0023 Phase 1: Typed Client Slot Kernel, Store, Runtime & Guardrail
         createElement(SlotFactoryHost, {
           factoryKey: "primitive.card",
           registry,
+        }),
+      );
+      expect(explicitFactoryAbdicateHtml).toBe("");
+
+      // 5. Sole tier: "builtin" SlotFactoryHost WITH explicit fallback degrades cleanly to fallback when locked out
+      registry.registerFactory("primitive.button", {
+        id: "core-primitives:button",
+        pluginId: "core-primitives",
+        tier: "builtin",
+        priority: 0,
+        component: () => createElement("button", null, "Builtin Rich Button"),
+      });
+      lockedSlots.set("core-primitives\u0000factory:primitive.button:core-primitives:button", "host factory crash");
+      const explicitFallbackFactoryHtml = renderToStaticMarkup(
+        createElement(SlotFactoryHost, {
+          factoryKey: "primitive.button",
+          registry,
           fallback: createElement("div", null, "FACTORY_FALLBACK"),
         }),
       );
-      expect(explicitFactoryAbdicateHtml).toContain("FACTORY_FALLBACK");
-      expect(explicitFactoryAbdicateHtml).not.toContain("Builtin Card Factory");
+      expect(explicitFallbackFactoryHtml).toContain("FACTORY_FALLBACK");
+      expect(explicitFallbackFactoryHtml).not.toContain("Builtin Rich Button");
+      expect(abdication.getRecord("factory:primitive.button", "core-primitives:button")).toBeDefined();
     } finally {
       registry.dispose();
     }

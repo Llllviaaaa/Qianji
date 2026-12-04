@@ -132,6 +132,7 @@ export function SlotFactoryHost({
 
   useSyncExternalStore(registry.subscribe, registry.getVersion, registry.getVersion);
 
+  const hasExplicitFallback = fallback !== null && fallback !== undefined && fallback !== false;
   const ranked = registry.getFactoryCandidates(factoryKey);
   const slotKey = `factory:${factoryKey}`;
   const available: SlotFactoryEntryRecord[] = [];
@@ -141,7 +142,7 @@ export function SlotFactoryHost({
     const nextFallbackCand = ranked.slice(i + 1).find(
       (next) => !registry.abdication.isAbdicated(slotKey, next.id, next.pluginId),
     );
-    if (cand.tier === "builtin" && nextFallbackCand === undefined) {
+    if (cand.tier === "builtin" && nextFallbackCand === undefined && !hasExplicitFallback) {
       if (
         registry.abdication.getRecord(slotKey, cand.id) !== undefined &&
         registry.abdication.isAbdicated(slotKey, cand.id, cand.pluginId)
@@ -185,9 +186,9 @@ export function SlotFactoryHost({
         entryId={winner.id}
         slotKey={slotKey}
         compact={compact}
-        hasFallbackCandidate={nextFallback !== undefined}
+        hasFallbackCandidate={nextFallback !== undefined || hasExplicitFallback}
         onCrash={(error) => {
-          if (winner.tier === "builtin" && nextFallback === undefined) {
+          if (winner.tier === "builtin" && nextFallback === undefined && !hasExplicitFallback) {
             registry.abdication.reportLastResortCrash(slotKey, winner.id, winner.pluginId, error);
             return;
           }
