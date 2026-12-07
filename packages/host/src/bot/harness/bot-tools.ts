@@ -14,6 +14,7 @@ import {
   BOT_COMPUTER_NATIVE_TOOL_NAMES,
   BOT_COMPUTER_NATIVE_TOOL_SCHEMAS,
   executeBotComputerNativeTool,
+  REMOTE_BOX_NATIVE_TOOL_NAMES,
   type BotComputerNativeHost,
 } from "./bot-computer-native-tools.ts";
 
@@ -220,9 +221,15 @@ export const LOCAL_COMPUTER_NATIVE_TOOL_NAMES = new Set([
   "bot_watch_process",
 ]);
 
-export function getBotNativeToolSchemas(allowLocalComputer: boolean): readonly ToolSchema[] {
-  if (allowLocalComputer) return BOT_NATIVE_TOOL_SCHEMAS;
-  return BOT_NATIVE_TOOL_SCHEMAS.filter((t) => !LOCAL_COMPUTER_NATIVE_TOOL_NAMES.has(t.name));
+export function getBotNativeToolSchemas(
+  allowLocalComputer: boolean,
+  remoteBoxEnabled = true,
+): readonly ToolSchema[] {
+  return BOT_NATIVE_TOOL_SCHEMAS.filter((t) => {
+    if (!allowLocalComputer && LOCAL_COMPUTER_NATIVE_TOOL_NAMES.has(t.name)) return false;
+    if (!remoteBoxEnabled && REMOTE_BOX_NATIVE_TOOL_NAMES.has(t.name)) return false;
+    return true;
+  });
 }
 const VALID_IDEA_CAP_KINDS = new Set<BotIdeaCapabilityKind>(["space", "schedule", "doc", "goal", "workbench", "reminder"]);
 

@@ -26,6 +26,7 @@ import type {
   BotSpaceSummary,
   BotTaskHandoffPayload,
   BotVirtualServerStatus,
+  LocalSandboxMode,
   LocalToolPermission,
   PendingBotApproval,
   ResolvedBotApproval,
@@ -79,6 +80,7 @@ export interface PersistedBotState {
   virtualServer: BotVirtualServerStatus;
   executionNode?: PersistedExecutionNodeRecord;
   localToolPermission?: LocalToolPermission;
+  localSandboxMode?: LocalSandboxMode;
   boxHandoff?: BotBoxHandoffState;
   embeddedTasks: BotTaskHandoffPayload[];
 }
@@ -421,9 +423,9 @@ export function buildDefaultBotState(options: {
         autoSleepIdle: true,
         sharedFolders: [],
         lastSnapshotAt: now,
-        engine: "host-fallback",
+        engine: "host-sandboxed",
         engineState: "running",
-        isolationSummary: "本地 Docker 桌面 / 受控本机工作区",
+        isolationSummary: "本地电脑 · 沙箱模式",
       },
       remote: {
         alias: "远程执行节点",
@@ -436,11 +438,12 @@ export function buildDefaultBotState(options: {
         privateKeyPath: "",
         hasStoredSecret: false,
       },
-      liveViewTaskTitle: "千机的虚拟电脑桌面待命中",
+      liveViewTaskTitle: "千机隔离浏览器待命中",
       takeoverRequired: false,
     },
     executionNode: buildDefaultExecutionNodeRecord(),
     localToolPermission: "ask",
+    localSandboxMode: "sandboxed",
     boxHandoff: { status: "idle" },
     embeddedTasks: [],
   };

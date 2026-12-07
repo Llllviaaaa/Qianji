@@ -1,40 +1,21 @@
 /**
  * Wire contracts for Qianji Bot Computer (`@qianji/protocol`).
  *
- * Models the two-part virtual & local computer architecture:
- * 1. Bot's dedicated Linux desktop (`box` container in local Docker or a remote
- *    `ExecutionNode` behind an authenticated single-port gateway).
+ * Models the two-part remote desktop & local computer architecture:
+ * 1. Optional remote Linux desktop (`box`: a remote `ExecutionNode` behind an
+ *    authenticated single-port gateway).
  * 2. User's own machine (`localComputer` / Local-Exec + native GUI helper),
- *    governed by `LocalToolPermission` (`"ask" | "always" | "never"`).
+ *    governed by `LocalSandboxMode` (`"sandboxed" | "unsandboxed"`) and
+ *    `LocalToolPermission` (`"ask" | "always" | "never"`).
  */
 
 export type LocalToolPermission = "ask" | "always" | "never";
 
-export type BotBoxSource = "local-docker" | "execution-node";
+export type LocalSandboxMode = "sandboxed" | "unsandboxed";
+
+export type BotBoxSource = "none" | "execution-node";
 
 export type BotBoxLifecycle = "running" | "stopped" | "starting" | "unavailable" | "error";
-
-export type BotLocalBoxSetupStage =
-  | "idle"
-  | "detecting"
-  | "starting-engine"
-  | "installing-engine"
-  | "building-image"
-  | "starting-container"
-  | "ready"
-  | "reboot-required"
-  | "error";
-
-export interface BotLocalBoxSetupState {
-  stage: BotLocalBoxSetupStage;
-  running: boolean;
-  stepIndex: number;
-  totalSteps: number;
-  stepLabel: string;
-  detail?: string;
-  error?: string;
-  updatedAt: number;
-}
 
 export interface BotBoxServicesState {
   exec: boolean;
@@ -75,7 +56,6 @@ export interface BotExecutionNodeTestResult {
 export interface BotBoxStatus {
   source: BotBoxSource;
   state: BotBoxLifecycle;
-  dockerAvailable: boolean;
   containerName: string;
   image: string;
   desktopReady: boolean;
@@ -94,6 +74,7 @@ export interface BotLocalComputerInfo {
   connected: boolean;
   workspaceRoot: string;
   permission: LocalToolPermission;
+  sandboxMode: LocalSandboxMode;
   capabilities: readonly BotLocalCapability[];
 }
 
@@ -113,7 +94,6 @@ export interface BotComputerSnapshot {
   executionNode: BotExecutionNodePublicConfig;
   localComputer: BotLocalComputerInfo;
   handoff: BotBoxHandoffState;
-  setup?: BotLocalBoxSetupState;
   latestScreenshotBase64?: string;
 }
 
@@ -139,10 +119,6 @@ export interface BotComputerRpcMethodMap {
     params: { action: BotBoxActionKind };
     result: { ok: boolean; message: string; snapshot: BotComputerSnapshot };
   };
-  "bot.computer.setupLocal": {
-    params: Record<string, never>;
-    result: { ok: boolean; message: string; setup: BotLocalBoxSetupState; snapshot: BotComputerSnapshot };
-  };
   "bot.computer.executionNode.save": {
     params: BotExecutionNodeConfigInput;
     result: { executionNode: BotExecutionNodePublicConfig; snapshot: BotComputerSnapshot };
@@ -155,6 +131,10 @@ export interface BotComputerRpcMethodMap {
     params: { permission: LocalToolPermission };
     result: { permission: LocalToolPermission; snapshot: BotComputerSnapshot };
   };
+  "bot.computer.localSandbox.set": {
+    params: { sandboxMode: LocalSandboxMode };
+    result: { sandboxMode: LocalSandboxMode; snapshot: BotComputerSnapshot };
+  };
   "bot.computer.handoff": {
     params: BotBoxHandoffActionParams;
     result: { handoff: BotBoxHandoffState; snapshot: BotComputerSnapshot };
@@ -164,5 +144,4 @@ export interface BotComputerRpcMethodMap {
 /** Server-push notification payload broadcast on `bot/computer`. */
 export type BotComputerEventNotification =
   | { kind: "snapshot"; snapshot: BotComputerSnapshot }
-  | { kind: "handoff"; handoff: BotBoxHandoffState }
-  | { kind: "setupProgress"; setup: BotLocalBoxSetupState };
+  | { kind: "handoff"; handoff: BotBoxHandoffState };

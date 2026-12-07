@@ -1,5 +1,6 @@
 /**
- * Local Bot Workspace Guard, `reset-snapshot`, `localEndpointOverride` Box Routing & Live View Diagnostics
+ * Local Bot Workspace Guard (`sandboxed` vs `unsandboxed`), `reset-snapshot`,
+ * native local `find`/`grep` & Live View Diagnostics
  * (`tests/test-bot-wsl-and-liveview.test.ts`).
  */
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -94,12 +95,13 @@ describe("Bot Asymmetric Local Workspace Guard & Live View Diagnostics", () => {
       const snap0 = await rpc.invoke<{
         mainSessionId: string;
         virtualServer: { mode: string; lifecycle: string; local: { engine?: string } };
-        computerStudio?: { box: { source: string }; localComputer: { permission: string } };
+        computerStudio?: { box: { source: string }; localComputer: { permission: string; sandboxMode: string } };
       }>("bot.getSnapshot", {});
       expect(snap0.mainSessionId).toBeTruthy();
       expect(snap0.virtualServer.mode).toBe("local");
-      expect(snap0.computerStudio?.box.source).toBe("local-docker");
+      expect(snap0.computerStudio?.box.source).toBe("none");
       expect(snap0.computerStudio?.localComputer.permission).toBe("ask");
+      expect(snap0.computerStudio?.localComputer.sandboxMode).toBe("sandboxed");
 
       const env = {
         sessionId: snap0.mainSessionId,
@@ -147,6 +149,30 @@ describe("Bot Asymmetric Local Workspace Guard & Live View Diagnostics", () => {
         env,
       );
       expect(readRes.content.map((c) => (c.type === "text" ? c.text : "")).join("\n")).toContain("qianji");
+
+      const findRes = await host.ctx.tools.execute(
+        { id: "c5b", name: "find", args: { path: ".", pattern: "*.md" } },
+        env,
+      );
+      expect(findRes.isError).not.toBe(true);
+      expect(findRes.content.map((c) => (c.type === "text" ? c.text : "")).join("\n")).toContain("workspace-note.md");
+
+      const grepRes = await host.ctx.tools.execute(
+        { id: "c5c", name: "grep", args: { path: ".", pattern: "qianji" } },
+        env,
+      );
+      expect(grepRes.isError).not.toBe(true);
+      expect(grepRes.content.map((c) => (c.type === "text" ? c.text : "")).join("\n")).toContain("workspace-note.md:2:qianji");
+
+      // Switching to unsandboxed + always unlocks external writes
+      await rpc.invoke("bot.computer.localSandbox.set", { sandboxMode: "unsandboxed" });
+      await rpc.invoke("bot.computer.localPermission.set", { permission: "always" });
+      const extWriteUnlocked = await host.ctx.tools.execute(
+        { id: "c5d", name: "write", args: { path: join(externalDir, "unlocked.txt"), content: "allowed-unsandboxed" } },
+        env,
+      );
+      expect(extWriteUnlocked.isError).not.toBe(true);
+      expect(readFileSync(join(externalDir, "unlocked.txt"), "utf8")).toBe("allowed-unsandboxed");
 
       // 3. reset-snapshot cleans temp/cache directories while preserving /workspace files
       mkdirSync(join(dataDir, "bot-workspace", "tmp"), { recursive: true });

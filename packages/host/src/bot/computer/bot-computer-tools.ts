@@ -11,11 +11,9 @@ import type {
   BotBoxHandoffState,
   BotComputerSnapshot,
   BotDesktopNotificationPayload,
-  BotLocalBoxSetupState,
 } from "@qianji/protocol";
 import { textOutput, type ToolCall, type ToolEnv, type ToolOutput } from "@qianji/tools";
 import type { PersistedBotState } from "../defaults.ts";
-import { DEFAULT_BOX_CONTAINER_NAME, DEFAULT_BOX_IMAGE } from "./docker-box-manager.ts";
 import type { LocalExecController } from "./local-exec.ts";
 import type { PersistedExecutionNodeRecord } from "./manager.ts";
 import type { RemoteBox } from "./remote-box.ts";
@@ -26,17 +24,15 @@ export function buildColdComputerSnapshot(params: {
   handoff: PersistedBotState["boxHandoff"];
   pendingReload: boolean;
   activeName: string | null;
-  setup?: BotLocalBoxSetupState;
   latestScreenshotBase64?: string;
 }): BotComputerSnapshot {
-  const { rec, localExec, handoff, pendingReload, activeName, setup, latestScreenshotBase64 } = params;
+  const { rec, localExec, handoff, pendingReload, activeName, latestScreenshotBase64 } = params;
   return {
     box: {
-      source: rec.enabled ? "execution-node" : "local-docker",
+      source: rec.enabled ? "execution-node" : "none",
       state: "stopped",
-      dockerAvailable: false,
-      containerName: rec.enabled ? rec.name : DEFAULT_BOX_CONTAINER_NAME,
-      image: rec.enabled ? "remote-execution-node" : DEFAULT_BOX_IMAGE,
+      containerName: rec.enabled ? rec.name : "",
+      image: rec.enabled ? "remote-execution-node" : "",
       desktopReady: false,
       services: { exec: false, windows: false, desktop: false },
       vncUrl: null,
@@ -54,23 +50,30 @@ export function buildColdComputerSnapshot(params: {
     },
     localComputer: localExec.getInfo(),
     handoff: handoff ?? { status: "idle" },
-    ...(setup ? { setup } : {}),
     ...(latestScreenshotBase64 ? { latestScreenshotBase64 } : {}),
   };
 }
 
 export function syncVirtualServerFromSnapshot(st: PersistedBotState, snap: BotComputerSnapshot): void {
-  st.virtualServer.mode = snap.executionNode.enabled ? "remote" : "local";
-  st.virtualServer.lifecycle = snap.box.state === "running" ? "running" : "sleeping";
-  st.virtualServer.uptimeLabel = snap.box.state === "running" ? "运行中" : "待命";
-  st.virtualServer.takeoverRequired = snap.handoff.status !== "idle";
-  st.virtualServer.local.engine = snap.box.state === "running" ? "docker-box" : "host-fallback";
-  st.virtualServer.local.engineState = snap.box.state === "running" ? "running" : "stopped";
-  st.virtualServer.local.isolationSummary = snap.executionNode.enabled
+  if (snap.executionNode.enabled) {
+    st.virtualServer.mode = "remote";
+  }
+  const isRemote = st.virtualServer.mode === "remote" || snap.executionNode.enabled;
+  const unsandboxed = snap.localComputer.sandboxMode === "unsandboxed";
+  st.virtualServer.lifecycle = isRemote
+    ? (snap.box.state === "running" ? "running" : "offline")
+    : "running";
+  st.virtualServer.uptimeLabel = isRemote
+    ? (snap.box.state === "running" ? "运行中" : "未连接")
+    : "运行中";
+  st.virtualServer.takeoverRequired = isRemote && snap.handoff.status !== "idle";
+  st.virtualServer.local.engine = unsandboxed ? "host-unsandboxed" : "host-sandboxed";
+  st.virtualServer.local.engineState = "running";
+  st.virtualServer.local.isolationSummary = isRemote
     ? `远程执行节点 · ${snap.executionNode.name}`
-    : snap.box.state === "running"
-      ? `本地 Docker 桌面 (${snap.box.containerName})`
-      : "本地工作区 · Docker 桌面未启动";
+    : unsandboxed
+      ? "本地电脑 · 无沙箱模式"
+      : "本地电脑 · 沙箱模式";
   st.virtualServer.remote.initialized = snap.executionNode.enabled && snap.box.state === "running";
   st.virtualServer.remote.hasStoredSecret = snap.executionNode.hasToken;
   st.virtualServer.remote.alias = snap.executionNode.name;
@@ -134,11 +137,16 @@ export async function executeLocalMachineAction(
   if (kind === "exec") {
     const command = String(args.command ?? "").trim();
     if (!command) return textOutput("command is required", true);
+    const violation = localExec.inspectCommand(command);
+    if (violation !== undefined) return textOutput(violation, true);
     const gate = await localExec.evaluateAccessGate({
       sessionId: env.sessionId,
       title: `在本机执行命令：${command.slice(0, 48)}`,
       commandSignature: `local_exec://${command.slice(0, 80)}`,
-      summary: "分身请求在你的本机电脑执行命令行操作。",
+      summary:
+        localExec.getSandboxMode() === "unsandboxed"
+          ? "分身请求在本机电脑（无沙箱模式）执行命令行操作。"
+          : "分身请求在本机电脑（沙箱模式）执行命令行操作。",
       rawCommand: command,
     });
     if (!gate.allowed) return textOutput(gate.reason, true);
@@ -262,25 +270,44 @@ export async function executeBotWorkspaceTool(params: {
     return textOutput("This host-only tool is unavailable inside Bot's virtual computer; use `bash` inside `/workspace` instead.", true);
   }
 
-  // Strict Virtual-Desktop-Only mode when `允许操作本机电脑` is turned OFF (`never`).
+  // Strict Remote-Desktop-Only mode when `允许操作本机电脑` is turned OFF (`never`).
   if (localExec.getPermission() === "never") {
     return textOutput(
-      "已关闭「允许操作本机电脑」，当前仅允许在虚拟桌面内操作；但虚拟桌面尚未就绪，请启动本地 Docker 或在「设置 → 电脑」中配置远程执行节点。",
+      "已关闭「允许操作本机电脑」，当前仅允许在远程桌面内操作；但远程桌面尚未连接，请在「设置 → 电脑」中开启本机访问或配置远程桌面节点。",
       true,
     );
   }
 
-  // Fallback when `box` is not running and local access is enabled: enforce asymmetric local path guard.
+  // Local computer execution governed by `localExec.getSandboxMode()` (`sandboxed` | `unsandboxed`).
   if (call.name === "read") {
     const res = await localExec.readFile(String(call.args.path ?? ""), { signal: env.signal });
     return textOutput(res.content);
   }
   if (call.name === "write") {
-    await localExec.writeFile(String(call.args.path ?? ""), String(call.args.content ?? ""));
-    return textOutput(`Wrote ${String(call.args.path ?? "")}`);
+    const target = String(call.args.path ?? "");
+    if (localExec.getSandboxMode() === "unsandboxed" && !(await localExec.isInsideWorkspace(target))) {
+      const gate = await localExec.evaluateAccessGate({
+        sessionId: env.sessionId,
+        title: `写入工作区外本机文件：${target}`,
+        commandSignature: `local_write://${target}`,
+        summary: "无沙箱模式下，分身请求写入工作区目录外的本机文件。",
+      });
+      if (!gate.allowed) return textOutput(gate.reason, true);
+    }
+    await localExec.writeFile(target, String(call.args.content ?? ""));
+    return textOutput(`Wrote ${target}`);
   }
   if (call.name === "edit") {
     const target = String(call.args.path ?? "");
+    if (localExec.getSandboxMode() === "unsandboxed" && !(await localExec.isInsideWorkspace(target))) {
+      const gate = await localExec.evaluateAccessGate({
+        sessionId: env.sessionId,
+        title: `修改工作区外本机文件：${target}`,
+        commandSignature: `local_write://${target}`,
+        summary: "无沙箱模式下，分身请求修改工作区目录外的本机文件。",
+      });
+      if (!gate.allowed) return textOutput(gate.reason, true);
+    }
     const existing = await localExec.readFile(target, { signal: env.signal });
     const applied = applyTextEdits(existing.content, call.args, target);
     if (!applied.ok) return textOutput(applied.message, true);
@@ -291,25 +318,46 @@ export async function executeBotWorkspaceTool(params: {
     const entries = await localExec.listDir(String(call.args.path ?? "."));
     return textOutput(entries.map((e) => `${e.kind === "dir" ? "[dir]" : "[file]"} ${e.name}`).join("\n") || "(empty)");
   }
+  if (call.name === "find") {
+    const root = typeof call.args.path === "string" && call.args.path.trim() !== "" ? call.args.path.trim() : ".";
+    const pattern = typeof call.args.pattern === "string" && call.args.pattern.trim() !== "" ? call.args.pattern.trim() : "*";
+    const matches = await localExec.findFiles(root, pattern);
+    return textOutput(matches.join("\n") || "(no matches)");
+  }
+  if (call.name === "grep") {
+    const pattern = String(call.args.pattern ?? call.args.query ?? "");
+    if (pattern === "") return textOutput("pattern is required", true);
+    const root = typeof call.args.path === "string" && call.args.path.trim() !== "" ? call.args.path.trim() : ".";
+    const matches = await localExec.grepFiles(root, pattern);
+    return textOutput(matches.join("\n") || "(no matches)");
+  }
   if (call.name === "bash" || call.name === "powershell") {
     const command = String(call.args.command ?? "").trim();
+    const violation = localExec.inspectCommand(command);
+    if (violation !== undefined) return textOutput(violation, true);
     const gate = await localExec.evaluateAccessGate({
       sessionId: env.sessionId,
       title: `执行本机命令：${command.slice(0, 48)}`,
       commandSignature: `local_exec://${command.slice(0, 80)}`,
-      summary: "虚拟电脑未启动，分身请求直接在你的本机执行命令。",
+      summary:
+        localExec.getSandboxMode() === "unsandboxed"
+          ? "分身请求在本机电脑（无沙箱模式）执行命令行操作。"
+          : "分身请求在本机电脑（沙箱模式）执行命令行操作。",
       rawCommand: command,
     });
     if (!gate.allowed) return textOutput(gate.reason, true);
-    const out = await localExec.exec(command, { signal: env.signal });
+    const out = await localExec.exec(command, {
+      cwd: typeof call.args.cwd === "string" ? call.args.cwd : undefined,
+      signal: env.signal,
+    });
     return textOutput([out.stdout, out.stderr].filter(Boolean).join("\n") || `(exit ${out.exitCode})`, out.exitCode !== 0);
   }
   const gate = await localExec.evaluateAccessGate({
     sessionId: env.sessionId,
     title: `本机工具操作：${call.name}`,
     commandSignature: `local_tool://${call.name}`,
-    summary: `虚拟电脑未启动，分身请求在本机调用 ${call.name}。`,
+    summary: `分身请求在本机调用 ${call.name}。`,
   });
   if (!gate.allowed) return textOutput(gate.reason, true);
-  return textOutput("Virtual computer is offline; use `ls`, `read`, or `bash` in the Bot workspace.", true);
+  return textOutput(`Tool "${call.name}" is unavailable in local Bot mode; use ls, find, grep, read, write, edit, or bash.`, true);
 }

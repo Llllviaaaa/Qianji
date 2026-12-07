@@ -179,7 +179,6 @@ describe("Bot Chat History Hydration, Model Routing Single Source of Truth & Top
       dataDir,
       displayName: "千机",
       serverMode: "local",
-      distroName: "qianji-bot-unit-noop",
       defaultModel: () => currentDesktopDefault,
     });
     const host = createBotHarnessHost(store, () => undefined);

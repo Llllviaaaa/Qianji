@@ -21,7 +21,7 @@ import {
   openBotConnector, openBotFilePreview, openBotModal, patchBotUi, toBotSessionFile, useBotController, useBotSnapshot, useBotUiState,
 } from "./botStore";
 import {
-  patchComputerStudioUi, useComputerStudioSnapshot, useComputerStudioUi,
+  isRemoteDesktopMode, patchComputerStudioUi, useComputerStudioSnapshot, useComputerStudioUi,
 } from "./computer-studio/computerStudioStore";
 import { resolveEffectiveBotModel, resolvePendingAutoSend, useBotChatScroll } from "./useBotChatScroll";
 
@@ -308,6 +308,7 @@ export function BotChatColumn(props: {
     visibleMessages.length === 0 &&
     !isStreaming;
   const isEmptyChat = !isHydratingHistory && visibleMessages.length === 0 && !isStreaming;
+  const showRemoteComputerToggle = isRemoteDesktopMode(snapshot, studioSnap);
 
   return (
     <div className={`qj-bot-chat-shell${compactSplit ? " is-compact-split" : ""}`}>
@@ -321,7 +322,7 @@ export function BotChatColumn(props: {
           compactSplit={compactSplit}
           rightPanelOpen={ui.rightPanelOpen}
           computerOpen={studioUi.expandedDesktop}
-          computerTakeoverAlert={studioSnap.handoff.status !== "idle"}
+          computerTakeoverAlert={showRemoteComputerToggle && studioSnap.handoff.status !== "idle"}
           voiceCallActive={ui.voiceCallActive}
           pendingApprovalsCount={pendingApprovalsCount}
           modelLabel={resolvedBotModel.label}
@@ -341,7 +342,11 @@ export function BotChatColumn(props: {
             patchBotUi({ voiceCallActive: next });
             navigationService?.showToast(next ? "实时语音模式已开启" : "已结束语音模式", "info");
           }}
-          onToggleComputer={() => patchComputerStudioUi({ expandedDesktop: !studioUi.expandedDesktop })}
+          onToggleComputer={
+            showRemoteComputerToggle
+              ? () => patchComputerStudioUi({ expandedDesktop: !studioUi.expandedDesktop })
+              : undefined
+          }
           onOpenRightPanel={() => patchBotUi({ rightPanelOpen: true })}
         />
 

@@ -332,10 +332,12 @@ describe("Bot Mode Frontend Microkernel & 1:1 Muse Integration", () => {
     openBotModal("settings", "server");
     const localServerHtml = harness.renderHtml();
     expect(localServerHtml).toContain('data-testid="bot-settings-modal"');
-    expect(localServerHtml).toContain("远程桌面");
+    expect(localServerHtml).toContain("运行环境");
     expect(localServerHtml).toContain("Bot 的运行环境");
     expect(localServerHtml).toContain('data-testid="vserver-manage-btn"');
     expect(localServerHtml).toContain("这台电脑");
+    expect(localServerHtml).toContain("沙箱模式");
+    expect(localServerHtml).toContain("无沙箱模式");
     expect(localServerHtml).not.toContain("一键重置环境");
     expect(localServerHtml).not.toContain("本地工作区与缓存存储位置（释放 C 盘空间）");
     expect(localServerHtml).not.toContain("WSL2");

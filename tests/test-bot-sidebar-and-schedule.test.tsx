@@ -186,7 +186,7 @@ describe("Bot Sidebar, Natural-Language Scheduled Tasks & Step Execution Trace",
 
     const store = new botHostPlugin.BotStateStore(
       host.ctx.sessions,
-      { dataDir, distroName: "qianji-bot-threads-noop", displayName: "千机" },
+      { dataDir, displayName: "千机" },
       host.ctx.credentials,
     );
     await store.snapshot();

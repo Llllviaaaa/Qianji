@@ -134,7 +134,7 @@ describe("BotCompanionHarness History Sync, Per-Turn Trace Isolation & Conversat
 
     const store = new BotStateStore(
       ctx.sessions,
-      { dataDir, distroName: "qianji-bot-unit-noop", displayName: "千机", defaultModel: () => modelRef },
+      { dataDir, displayName: "千机", defaultModel: () => modelRef },
       ctx.credentials,
     );
 

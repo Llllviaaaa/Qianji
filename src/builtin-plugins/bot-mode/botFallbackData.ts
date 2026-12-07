@@ -337,11 +337,11 @@ export const FALLBACK_BOT_SNAPSHOT: BotSnapshotResult = {
       diskLimitGb: 32,
       autoSleepIdle: true,
       sharedFolders: [],
-      engine: "host-fallback",
+      engine: "host-sandboxed",
       engineState: "running",
       storageDir: "",
       customStorageDir: "",
-      isolationSummary: "本地 Docker 桌面 / 受控本机工作区",
+      isolationSummary: "本地电脑 · 沙箱模式",
     },
     remote: {
       alias: "远程执行节点",
@@ -354,7 +354,7 @@ export const FALLBACK_BOT_SNAPSHOT: BotSnapshotResult = {
       privateKeyPath: "",
       hasStoredSecret: false,
     },
-    liveViewTaskTitle: "千机的虚拟电脑桌面待命中",
+    liveViewTaskTitle: "千机隔离浏览器待命中",
   },
   embeddedTasks: [],
 };

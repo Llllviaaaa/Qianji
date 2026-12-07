@@ -54,7 +54,6 @@ import { applyBotConfigOverlay, readBotMemoryFile, readBotSoulFile, readFileMtim
 export type { BotStoreConfig };
 
 const REMOTE_SECRET_ID = "bot/remote-ssh-password";
-const AUTO_SLEEP_IDLE_MS = 15 * 60_000;
 
 export class BotStateStore {
   readonly botDir: string;
@@ -71,8 +70,6 @@ export class BotStateStore {
   private readonly pendingCommands = new Map<string, string>();
   private approvalListener: ((reason: string, extra?: Record<string, unknown>) => void) | undefined;
   private localContinuationListener: ((cont: LocalApprovalContinuation) => void) | undefined;
-  private lastVmActivityAt = Date.now();
-  private activeVmExecCount = 0;
 
   constructor(
     private readonly sessions: Sessions,
@@ -101,9 +98,6 @@ export class BotStateStore {
         enqueueApproval: (entry, rawCommand, ttlMs) => this.enqueueApproval(entry, rawCommand, ttlMs),
         retireApprovals: (ids, reason) => this.retireApprovals(ids, reason),
       },
-      dockerDriver: config.dockerDriver,
-      provisionExecRunner: config.provisionExecRunner,
-      localEndpointOverride: config.localEndpointOverride,
       fetchFn: config.fetchFn,
     });
     this.liveView = new BotLiveViewController({
@@ -278,23 +272,7 @@ export class BotStateStore {
   async executeToolInVm(call: ToolCall, env: ToolEnv): Promise<ToolOutput | undefined> {
     if (!this.isBotSession(env.sessionId)) return undefined;
     const st = await this.ensureLoaded();
-    this.lastVmActivityAt = Date.now();
-    this.activeVmExecCount += 1;
-    try {
-      return await this.computer.executeBotTool(call, env, st);
-    } finally {
-      this.activeVmExecCount = Math.max(0, this.activeVmExecCount - 1);
-      this.lastVmActivityAt = Date.now();
-    }
-  }
-
-  async checkIdleAutoSleep(): Promise<boolean> {
-    if (this.state === undefined || this.activeVmExecCount > 0) return false;
-    const vs = this.state.virtualServer;
-    if (vs.mode !== "local" || !vs.local.autoSleepIdle || vs.local.engineState !== "running") return false;
-    if (Date.now() - this.lastVmActivityAt < AUTO_SLEEP_IDLE_MS) return false;
-    await this.performServerAction("sleep");
-    return true;
+    return this.computer.executeBotTool(call, env, st);
   }
 
   async recordTurnProgress(session: Session, options?: TurnRecordOptions): Promise<BotActivityEntry | undefined> {

@@ -1,11 +1,11 @@
 /**
- * Frontend UI integration tests for RokBot-aligned 「千机的电脑 (Qianji's Computer)」
+ * Frontend UI integration tests for Bot Computer (Remote Desktop + Local Sandboxed/Unsandboxed)
  * (`tests/test-bot-computer-studio-ui.test.tsx`):
- * 1. Strict 3-column layout (`#bot-right-wrap` `380px–680px` default `420px`) replacing `BotCompanionPanel` when open.
- * 2. Single clean VNC desktop view (`BotComputerStudioPane`) with zero 4-tab switcher, rendering `<BotVncCanvas>`
- *    with `viewOnly="true"` during Bot observation and `viewOnly="false"` during active Handoff takeover.
- * 3. Two-part Computer Settings (`VirtualServerConsole`): Bot Environment (`本地 Docker 桌面` / `远程执行节点`)
- *    + This Computer (`ask | always | never` permission control).
+ * 1. Local Computer mode hides `<BotLiveScreenCard>` and `bot-header-computer-btn`.
+ * 2. Remote Desktop mode renders `<BotLiveScreenCard>`, `bot-header-computer-btn`, and
+ *    3-column `<BotComputerStudioPane>` transitioning standby -> live VNC -> takeover.
+ * 3. Two-part Computer Settings (`VirtualServerConsole`): Execution Environment (`本地电脑` / `远程桌面`)
+ *    + This Computer (`沙箱模式` / `无沙箱模式`, `询问（推荐）` / `始终允许`, remote isolation switch).
  */
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -88,7 +88,7 @@ async function createStudioHarness(
   };
 }
 
-describe("RokBot-aligned Virtual Computer UI & Two-Part Settings", () => {
+describe("Bot Remote Desktop & Local Sandbox Modes UI", () => {
   const cleanups: Array<() => Promise<void>> = [];
 
   afterEach(async () => {
@@ -102,7 +102,7 @@ describe("RokBot-aligned Virtual Computer UI & Two-Part Settings", () => {
     }
   });
 
-  it("renders single-surface VNC desktop pane in 3-column slot, transitions standby -> live VNC -> takeover", async () => {
+  it("hides live screen card in local mode and renders remote desktop VNC + handoff when remote node is active", async () => {
     const harness = await createStudioHarness();
     cleanups.push(harness.dispose);
 
@@ -110,29 +110,41 @@ describe("RokBot-aligned Virtual Computer UI & Two-Part Settings", () => {
     expect(clampStudioWidth(900)).toBe(680);
     expect(DEFAULT_STUDIO_WIDTH).toBe(420);
 
-    // Initially companion panel is mounted with RokBot 1:1 right-sidebar live screen card
-    const initialHtml = harness.renderHtml();
-    expect(initialHtml).toContain('data-testid="bot-companion-panel"');
-    expect(initialHtml).toContain('data-testid="bot-live-screen-card"');
-    expect(initialHtml).toContain('data-testid="bot-panel-settings-btn"');
-    expect(initialHtml).toContain("的屏幕");
-    expect(initialHtml).not.toContain('data-testid="bot-computer-studio-pane"');
+    // Default local computer mode hides the VNC screen preview card and topbar remote-computer button
+    const localInitialHtml = harness.renderHtml();
+    expect(localInitialHtml).toContain('data-testid="bot-companion-panel"');
+    expect(localInitialHtml).toContain('data-testid="bot-panel-settings-btn"');
+    expect(localInitialHtml).toContain("本地电脑（沙箱） · 已连接");
+    expect(localInitialHtml).not.toContain('data-testid="bot-live-screen-card"');
+    expect(localInitialHtml).not.toContain('data-testid="bot-header-computer-btn"');
+    expect(localInitialHtml).not.toContain('data-testid="bot-computer-studio-pane"');
+
+    // Enabling remote desktop reveals right-sidebar live screen card and header monitor button
+    botDataStore.set((prev) => ({
+      ...prev,
+      virtualServer: { ...prev.virtualServer, mode: "remote" },
+    }));
+    const remoteStandbyCardHtml = harness.renderHtml();
+    expect(remoteStandbyCardHtml).toContain('data-testid="bot-live-screen-card"');
+    expect(remoteStandbyCardHtml).toContain('data-testid="bot-header-computer-btn"');
+    expect(remoteStandbyCardHtml).toContain("远程节点未连接");
+    expect(remoteStandbyCardHtml).not.toContain('data-testid="live-card-setup-desktop-btn"');
 
     // Open studio pane: replaces companion panel inside #bot-right-wrap with single-surface standby view
     openComputerStudio();
     const standbyHtml = harness.renderHtml();
     expect(standbyHtml).toContain('data-testid="bot-computer-studio-pane"');
     expect(standbyHtml).toContain('data-testid="computer-desktop-standby"');
-    expect(standbyHtml).not.toContain('data-testid="computer-view-tabs"');
+    expect(standbyHtml).toContain("配置远程桌面节点");
+    expect(standbyHtml).not.toContain('data-testid="computer-setup-local-btn"');
     expect(standbyHtml).not.toContain('data-testid="bot-companion-panel"');
 
-    // Live running box renders BotVncCanvas in viewOnly="true" mode
+    // Live running remote box renders BotVncCanvas in viewOnly="true" mode
     const runningSnap: BotComputerSnapshot = {
       ...FALLBACK_COMPUTER_STUDIO_SNAPSHOT,
       box: {
         source: "execution-node",
         state: "running",
-        dockerAvailable: false,
         containerName: "Office Box",
         image: "remote-execution-node",
         desktopReady: true,
@@ -184,7 +196,7 @@ describe("RokBot-aligned Virtual Computer UI & Two-Part Settings", () => {
     expect(harness.renderHtml()).toContain('data-testid="bot-companion-panel"');
   });
 
-  it("renders clean two-part Computer Settings (Bot Environment + This Computer permission)", async () => {
+  it("renders Computer Settings with local sandboxed/unsandboxed switch, remote desktop node form, and remote isolation toggle", async () => {
     const harness = await createStudioHarness((method, params) => {
       if (method === "bot.computer.localPermission.set") {
         return {
@@ -198,82 +210,15 @@ describe("RokBot-aligned Virtual Computer UI & Two-Part Settings", () => {
           },
         };
       }
-      return undefined;
-    });
-    cleanups.push(harness.dispose);
-
-    openBotModal("settings", "server");
-    const localHtml = harness.renderHtml();
-    expect(localHtml).toContain("远程桌面");
-    expect(localHtml).toContain("Bot 的运行环境");
-    expect(localHtml).toContain('data-testid="vserver-manage-btn"');
-    expect(localHtml).toContain("管理");
-    expect(localHtml).not.toContain("一键重置环境");
-    expect(localHtml).not.toContain("本地工作区与缓存存储位置（释放 C 盘空间）");
-    expect(localHtml).toContain('data-testid="local-computer-settings"');
-    expect(localHtml).toContain("允许操作本机电脑");
-    expect(localHtml).toContain('data-testid="local-computer-master-switch"');
-    expect(localHtml).toContain('data-testid="local-permission-group"');
-    expect(localHtml).toContain("询问（推荐）");
-    expect(localHtml).toContain("始终允许");
-
-    // Switching to remote shows Execution Node form (zero SSH or manual Docker ops fields!)
-    botDataStore.set((prev) => ({
-      ...prev,
-      virtualServer: { ...prev.virtualServer, mode: "remote" },
-    }));
-    const remoteHtml = harness.renderHtml();
-    expect(remoteHtml).toContain("内置桌面");
-    expect(remoteHtml).toContain("远程执行节点");
-    expect(remoteHtml).toContain('data-testid="exec-node-form"');
-    expect(remoteHtml).toContain("执行节点地址");
-    expect(remoteHtml).toContain("专用网络允许 HTTP");
-    expect(remoteHtml).toContain("节点访问密钥 (Bearer Key)");
-    expect(remoteHtml).toContain("测试连接");
-    expect(remoteHtml).toContain("保存并启用节点");
-    expect(remoteHtml).not.toContain("OpenSSH");
-
-    const studio = harness.getStudio();
-    await studio.setLocalPermission("never");
-    expect(harness.rpcCalls).toContainEqual({
-      method: "bot.computer.localPermission.set",
-      params: { permission: "never" },
-    });
-    const isolatedHtml = harness.renderHtml();
-    expect(isolatedHtml).toContain('data-testid="local-computer-isolated-note"');
-    expect(isolatedHtml).toContain("已限制为仅操作虚拟桌面");
-    expect(isolatedHtml).not.toContain('data-testid="local-permission-group"');
-
-    // In remote mode without an enabled execution node, right-sidebar live screen card shows passive
-    // remote status pill instead of local one-click Docker setup button (never blocking card clicks).
-    botDataStore.set((prev) => ({
-      ...prev,
-      virtualServer: { ...prev.virtualServer, mode: "remote" },
-    }));
-    patchBotUi({ modal: null });
-    const remoteCardHtml = harness.renderHtml();
-    expect(remoteCardHtml).toContain('data-testid="bot-live-screen-card"');
-    expect(remoteCardHtml).toContain("远程节点未连接");
-    expect(remoteCardHtml).not.toContain('data-testid="live-card-setup-desktop-btn"');
-  });
-
-  it("exposes one-click virtual desktop setup buttons, live setupProgress, dismissible avatar approval bubble, and clean approvals tab", async () => {
-    const harness = await createStudioHarness((method) => {
-      if (method === "bot.computer.setupLocal") {
+      if (method === "bot.computer.localSandbox.set") {
         return {
-          ok: true,
-          message: "本地虚拟桌面已配置完成并成功启动",
-          setup: {
-            stage: "ready",
-            running: false,
-            stepIndex: 4,
-            totalSteps: 4,
-            stepLabel: "本地虚拟桌面已就绪",
-            updatedAt: Date.now(),
-          },
+          sandboxMode: params?.sandboxMode,
           snapshot: {
             ...FALLBACK_COMPUTER_STUDIO_SNAPSHOT,
-            box: { ...FALLBACK_COMPUTER_STUDIO_SNAPSHOT.box, dockerAvailable: true, state: "running", desktopReady: true, vncUrl: "ws://127.0.0.1:49999/vnc/desktop/websockify?ticket=ok" },
+            localComputer: {
+              ...FALLBACK_COMPUTER_STUDIO_SNAPSHOT.localComputer,
+              sandboxMode: params?.sandboxMode as "sandboxed" | "unsandboxed",
+            },
           },
         };
       }
@@ -281,44 +226,66 @@ describe("RokBot-aligned Virtual Computer UI & Two-Part Settings", () => {
     });
     cleanups.push(harness.dispose);
 
-    // 1. Live screen card & studio pane & settings all expose one-click setup button when Docker is absent
-    const cardHtml = harness.renderHtml();
-    expect(cardHtml).toContain('data-testid="live-card-setup-desktop-btn"');
-    expect(cardHtml).toContain("一键配置虚拟桌面");
-
-    openComputerStudio();
-    expect(harness.renderHtml()).toContain('data-testid="computer-setup-local-btn"');
-
-    // Live setupProgress event updates standby progress UI
-    applyComputerEventNotification({
-      kind: "setupProgress",
-      setup: {
-        stage: "installing-engine",
-        running: true,
-        stepIndex: 2,
-        totalSteps: 4,
-        stepLabel: "正在 WSL2 内自动安装轻量 Docker 引擎…",
-        updatedAt: Date.now(),
-      },
-    });
-    const progressHtml = harness.renderHtml();
-    expect(progressHtml).toContain('data-testid="computer-setup-progress"');
-    expect(progressHtml).toContain("正在 WSL2 内自动安装轻量 Docker 引擎");
-    expect(progressHtml).toContain("(2/4)");
-
-    // Triggering setupLocalBox calls bot.computer.setupLocal RPC
-    const studio = harness.getStudio();
-    await studio.setupLocalBox();
-    expect(harness.rpcCalls).toContainEqual({ method: "bot.computer.setupLocal", params: {} });
-    closeComputerStudio();
-
-    // Settings tab shows one-click setup when dockerAvailable is false
-    applyComputerStudioSnapshot(FALLBACK_COMPUTER_STUDIO_SNAPSHOT);
     openBotModal("settings", "server");
-    expect(harness.renderHtml()).toContain('data-testid="vserver-setup-local-btn"');
-    patchBotUi({ modal: null });
+    const localHtml = harness.renderHtml();
+    expect(localHtml).toContain("运行环境");
+    expect(localHtml).toContain("Bot 的运行环境");
+    expect(localHtml).toContain("本地电脑 · 沙箱模式");
+    expect(localHtml).toContain('data-testid="vserver-manage-btn"');
+    expect(localHtml).not.toContain('data-testid="vserver-setup-local-btn"');
+    expect(localHtml).not.toContain("一键配置虚拟桌面");
+    expect(localHtml).toContain('data-testid="local-computer-settings"');
+    expect(localHtml).toContain('data-testid="local-sandbox-mode-group"');
+    expect(localHtml).toContain("沙箱模式");
+    expect(localHtml).toContain("无沙箱模式");
+    expect(localHtml).toContain('data-testid="local-permission-group"');
+    expect(localHtml).toContain("询问（推荐）");
+    expect(localHtml).toContain("始终允许");
 
-    // 2. Avatar bubble suppression & clean Approvals tab (filters out "已失效" auto-retired spam)
+    // Switching local sandbox mode calls bot.computer.localSandbox.set RPC and updates UI + status pill
+    const studio = harness.getStudio();
+    await studio.setLocalSandboxMode("unsandboxed");
+    expect(harness.rpcCalls).toContainEqual({
+      method: "bot.computer.localSandbox.set",
+      params: { sandboxMode: "unsandboxed" },
+    });
+    const unsandboxedHtml = harness.renderHtml();
+    expect(unsandboxedHtml).toContain("本地电脑 · 无沙箱模式");
+    expect(unsandboxedHtml).toContain("无沙箱模式已开启");
+
+    // Switching to remote shows Execution Node form + local computer master switch
+    botDataStore.set((prev) => ({
+      ...prev,
+      virtualServer: { ...prev.virtualServer, mode: "remote" },
+    }));
+    const remoteHtml = harness.renderHtml();
+    expect(remoteHtml).toContain("本地电脑");
+    expect(remoteHtml).toContain("远程桌面");
+    expect(remoteHtml).not.toContain("内置桌面");
+    expect(remoteHtml).toContain('data-testid="exec-node-form"');
+    expect(remoteHtml).toContain("执行节点地址");
+    expect(remoteHtml).toContain("专用网络允许 HTTP");
+    expect(remoteHtml).toContain("节点访问密钥 (Bearer Key)");
+    expect(remoteHtml).toContain("测试连接");
+    expect(remoteHtml).toContain("保存并启用节点");
+    expect(remoteHtml).toContain('data-testid="local-computer-master-switch"');
+
+    // Turning off local computer access in remote mode isolates Bot to remote desktop only
+    await studio.setLocalPermission("never");
+    expect(harness.rpcCalls).toContainEqual({
+      method: "bot.computer.localPermission.set",
+      params: { permission: "never" },
+    });
+    const isolatedHtml = harness.renderHtml();
+    expect(isolatedHtml).toContain('data-testid="local-computer-isolated-note"');
+    expect(isolatedHtml).toContain("已限制为仅操作远程桌面");
+    expect(isolatedHtml).not.toContain('data-testid="local-permission-group"');
+  });
+
+  it("renders dismissible avatar approval bubble and filters retired spam in clean approvals tab", async () => {
+    const harness = await createStudioHarness();
+    cleanups.push(harness.dispose);
+
     botDataStore.set({
       ...FALLBACK_BOT_SNAPSHOT,
       pendingApprovals: [

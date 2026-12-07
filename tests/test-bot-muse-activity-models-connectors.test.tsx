@@ -266,7 +266,7 @@ describe("Bot Mode Muse Task Summary, Native Model Settings & Plugin Connectors"
 
     const store = new BotStateStore(
       ctx.sessions,
-      { dataDir, distroName: "qianji-bot-unit-noop", displayName: "千机", defaultModel: () => defaultModel },
+      { dataDir, displayName: "千机", defaultModel: () => defaultModel },
       ctx.credentials,
     );
     const hostBridge = createBotHarnessHost(store, () => undefined);

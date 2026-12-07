@@ -276,6 +276,7 @@ export class BotCompanionHarness implements Agents {
       });
 
       const allowLocalComputer = (st.localToolPermission ?? "ask") !== "never";
+      const remoteBoxEnabled = st.executionNode?.enabled === true;
       const rawHostSchemas = this.ctx.tools.schemas(session.id);
       const hostToolSchemas = allowLocalComputer
         ? rawHostSchemas.filter((t) => t.name !== "bg_process" && t.name !== "diagnostics" && t.name !== "sidebar_open")
@@ -286,7 +287,7 @@ export class BotCompanionHarness implements Agents {
               t.name !== "sidebar_open" &&
               !t.name.startsWith("computer_"),
           );
-      const tools: ToolSchema[] = [...getBotNativeToolSchemas(allowLocalComputer), ...hostToolSchemas];
+      const tools: ToolSchema[] = [...getBotNativeToolSchemas(allowLocalComputer, remoteBoxEnabled), ...hostToolSchemas];
 
       const request: LlmRequest = {
         provider: model.provider,
@@ -390,7 +391,7 @@ export class BotCompanionHarness implements Agents {
         const currentState = await this.host.ensureLoaded();
         const allowLocal = (currentState.localToolPermission ?? "ask") !== "never";
         if (!allowLocal && (LOCAL_COMPUTER_NATIVE_TOOL_NAMES.has(call.name) || call.name.startsWith("computer_"))) {
-          out = textOutput("已关闭「允许操作本机电脑」，当前仅允许在虚拟桌面内操作。", true);
+          out = textOutput("已关闭「允许操作本机电脑」，当前仅允许在远程桌面内操作。", true);
         } else if (BOT_NATIVE_TOOL_NAMES.has(call.name)) {
           out = await executeBotNativeTool(call.name, toolCall.args, env, this.host, {
             llm: this.ctx.get("llm"),

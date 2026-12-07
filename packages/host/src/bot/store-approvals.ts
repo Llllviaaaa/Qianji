@@ -12,6 +12,7 @@ import { executeApprovedShellCommand } from "./workspace-scanner.ts";
 const LOCAL_GATE_PREFIXES = [
   "local_exec://",
   "local_read://",
+  "local_write://",
   "local_tool://",
   "local_gui://",
   "copy_to_box://",

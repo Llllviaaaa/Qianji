@@ -32,7 +32,6 @@ const VALID_SERVER_ACTIONS = new Set<BotServerActionKind>([
   "start",
   "sleep",
   "restart",
-  "provision-local",
   "reset-snapshot",
   "test-remote",
   "init-remote",

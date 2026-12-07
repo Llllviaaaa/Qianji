@@ -43,7 +43,7 @@ describe("Host Bot service (bot-mode backend)", () => {
         [Sessions],
         [SystemPrompt],
         [Tools],
-        [botPlugin, { dataDir, distroName: "qianji-bot-unit-noop", displayName: "千机测试" }],
+        [botPlugin, { dataDir, displayName: "千机测试" }],
       ],
     });
     await host.start();
@@ -65,7 +65,7 @@ describe("Host Bot service (bot-mode backend)", () => {
 
       const store = new botPlugin.BotStateStore(
         host.ctx.sessions,
-        { dataDir, distroName: "qianji-bot-unit-noop", displayName: "千机测试" },
+        { dataDir, displayName: "千机测试" },
         host.ctx.credentials,
       );
       const snap = await store.snapshot();

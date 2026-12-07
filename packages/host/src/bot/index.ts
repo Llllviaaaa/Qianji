@@ -178,18 +178,10 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
   });
   pulseEngine.start();
 
-  const idleTimer = setInterval(() => {
-    void store.checkIdleAutoSleep().then((slept) => {
-      if (slept) notifyUpdated("auto-sleep");
-    });
-  }, 60_000);
-  idleTimer.unref?.();
-
   ctx.effect(() => async () => {
     offConnectors?.();
     disposeGitHubTools();
     disposeGoogleTools();
-    clearInterval(idleTimer);
     pulseEngine.stop();
     ctx.tools.setSessionFilter(undefined);
     await store.computer.dispose();
@@ -271,25 +263,29 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
       }
 
       if (BOT_WORKSPACE_INTERCEPTED_TOOLS.has(call.name)) {
-        if (
-          store.computer.getActiveBox() === null &&
-          process.env.VITEST !== "true" &&
-          process.env.NODE_ENV !== "test" &&
-          (call.name === "write" || call.name === "edit")
-        ) {
-          await store.computer.getSnapshot();
+        if (store.computer.getActiveBox() === null) {
+          const st = await store.ensureLoaded();
+          if (st.executionNode?.enabled === true) {
+            await store.computer.getSnapshot();
+          }
         }
         if (store.computer.getActiveBox() === null && store.computer.localExec.getPermission() === "never") {
           return {
             deny: true,
             reason:
-              "已关闭「允许操作本机电脑」，当前仅允许在虚拟桌面内操作；但虚拟桌面尚未就绪，请启动本地 Docker 或在「设置 → 电脑」中配置远程执行节点。",
+              "已关闭「允许操作本机电脑」，当前仅允许在远程桌面内操作；但远程桌面尚未连接，请在「设置 → 电脑」中开启本机访问或配置远程桌面节点。",
           };
         }
       }
 
       if (call.name === "bash" || call.name === "powershell") {
         const cmd = typeof call.args.command === "string" ? call.args.command.trim() : "";
+        if (cmd !== "" && store.computer.getActiveBox() === null) {
+          const violation = store.computer.localExec.inspectCommand(cmd);
+          if (violation !== undefined) {
+            return { deny: true, reason: violation };
+          }
+        }
         if (cmd !== "" && EXTERNAL_SIDE_EFFECT_RE.test(cmd)) {
           const approval = await store.enqueueApproval(
             {

@@ -182,13 +182,25 @@ test("Agent ⇄ Bot 1:1 Muse layout matches Agent palette, opens Side-Chat drawe
   await app.getByRole("button", { name: "关闭设置" }).click();
   await expect(charStage).toHaveAttribute("data-preset", "warm-felt");
 
-  // Open Computer settings via right-sidebar ⚙️ button (must NOT be occluded by companion avatar)
-  await expect(app.getByTestId("bot-live-screen-card")).toBeVisible();
+  // In local execution mode, right-sidebar remote VNC screen card is hidden; open Computer settings via ⚙️
+  await expect(app.getByTestId("bot-live-screen-card")).toHaveCount(0);
+  await expect(app.getByTestId("bot-header-computer-btn")).toHaveCount(0);
   await app.getByTestId("bot-panel-settings-btn").click();
   await expect(settingsModal).toBeVisible();
   await expect(app.getByTestId("vserver-manage-btn")).toBeVisible();
 
-  // Verify `允许操作本机电脑` master toggle switches cleanly between local approval policy & virtual-desktop-only mode
+  // Verify local sandboxed / unsandboxed toggle works cleanly in local mode
+  await expect(app.getByTestId("local-sandbox-mode-group")).toBeVisible();
+  await app.getByTestId("local-sandbox-unsandboxed").click();
+  await expect(app.getByTestId("local-sandbox-summary-note")).toContainText("无沙箱模式已开启");
+  await app.getByTestId("local-sandbox-sandboxed").click();
+  await expect(app.getByTestId("local-sandbox-summary-note")).toContainText("沙箱模式已开启");
+
+  await app.getByTestId("vserver-manage-btn").click();
+  await app.locator('[data-vserver-mode="remote"]').click();
+  await expect(app.getByText("执行节点地址")).toBeVisible();
+
+  // Verify `允许操作本机电脑` master toggle switches cleanly between local approval policy & remote-desktop-only mode
   await expect(app.getByTestId("local-computer-master-switch")).toBeVisible();
   const localMasterSwitch = app.getByRole("switch", { name: "允许操作本机电脑" });
   await expect(localMasterSwitch).toBeVisible();
@@ -199,11 +211,9 @@ test("Agent ⇄ Bot 1:1 Muse layout matches Agent palette, opens Side-Chat drawe
   await localMasterSwitch.click();
   await expect(app.getByTestId("local-permission-group")).toBeVisible();
 
-  await app.getByTestId("vserver-manage-btn").click();
-  await app.locator('[data-vserver-mode="remote"]').click();
-  await expect(app.getByText("执行节点地址")).toBeVisible();
   await app.getByRole("button", { name: "关闭设置" }).click();
   await expect(app.getByTestId("bot-vserver-pill")).toContainText("远程执行节点");
+  await expect(app.getByTestId("bot-live-screen-card")).toBeVisible();
 
   // Verify RokBot-aligned portal desktop viewer: 1-click open, never obscured by 34px titlebar, and 3 guaranteed exits
   await app.getByTestId("bot-header-computer-btn").click();

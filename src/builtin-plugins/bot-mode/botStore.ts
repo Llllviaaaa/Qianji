@@ -229,7 +229,7 @@ export function useBotController(ctx?: Context) {
       const target = botDataStore.get().pendingApprovals.find((a) => a.id === id);
       const isLocalTarget =
         target !== undefined &&
-        /^(?:local_exec|local_read|local_tool|local_gui|copy_to_box|copy_from_box):\/\//.test(
+        /^(?:local_exec|local_read|local_write|local_tool|local_gui|copy_to_box|copy_from_box):\/\//.test(
           target.commandSignature,
         );
       botDataStore.set((prev) => ({
@@ -240,7 +240,7 @@ export function useBotController(ctx?: Context) {
             isLocalTarget &&
             target.sessionId &&
             a.sessionId === target.sessionId &&
-            /^(?:local_exec|local_read|local_tool|local_gui|copy_to_box|copy_from_box):\/\//.test(
+            /^(?:local_exec|local_read|local_write|local_tool|local_gui|copy_to_box|copy_from_box):\/\//.test(
               a.commandSignature,
             )
           ) {

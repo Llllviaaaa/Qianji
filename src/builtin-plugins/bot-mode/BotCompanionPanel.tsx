@@ -18,6 +18,7 @@ import { BotCharacterStage, useCompanionTaskRuntime } from "./BotCharacterStage"
 import { BotCompanionApprovalsTab } from "./BotCompanionApprovalsTab";
 import { BotCompanionIdentityTab, BotCompanionInboxTab } from "./BotCompanionIdentityAndInbox";
 import { BotLiveScreenCard } from "./computer-studio/BotLiveScreenCard";
+import { isRemoteDesktopMode, useComputerStudioSnapshot } from "./computer-studio/computerStudioStore";
 import { formatBotScheduleCadence, formatRelativeNextRun, useBotScheduleManager } from "./botScheduleStore";
 import {
   formatVirtualServerStatus, openBotActivityDetail, openBotModal, openBotScheduledModal,
@@ -77,6 +78,7 @@ function renderActivityStatusIcon(
 export function BotCompanionPanel({ ctx }: { readonly ctx?: Context }): ReactElement {
   const ui = useBotUiState();
   const snapshot = useBotSnapshot();
+  const studioSnap = useComputerStudioSnapshot();
   const ctrl = useBotController(ctx);
   const sched = useBotScheduleManager(ctx);
   const { taskPresence } = useCompanionTaskRuntime(ctx);
@@ -85,6 +87,7 @@ export function BotCompanionPanel({ ctx }: { readonly ctx?: Context }): ReactEle
   const tabIdx = Math.max(0, RIGHT_TABS.findIndex((t) => t.id === ui.rightTab));
   const pendingCount = snapshot.pendingApprovals.length;
   const serverStatus = formatVirtualServerStatus(snapshot.virtualServer);
+  const showRemoteScreenCard = isRemoteDesktopMode(snapshot, studioSnap);
   const isPanelVisible = ui.rightPanelOpen && ui.activeView === "chat";
 
   const customTasks = ui.scheduledTasks.filter((t) => t.id !== "heartbeat" && !t.isHeartbeat);
@@ -205,7 +208,9 @@ export function BotCompanionPanel({ ctx }: { readonly ctx?: Context }): ReactEle
       <div className="qj-sheet-scroll">
         {ui.rightTab === "activity" && (
           <div className="qj-animate-page-in qj-sheet-pane">
-            <BotLiveScreenCard ctx={ctx} displayName={snapshot.profile.displayName} />
+            {showRemoteScreenCard && (
+              <BotLiveScreenCard ctx={ctx} displayName={snapshot.profile.displayName} />
+            )}
 
             <div className="qj-sheet-scheduled-section">
               <div className="qj-sheet-section-head">

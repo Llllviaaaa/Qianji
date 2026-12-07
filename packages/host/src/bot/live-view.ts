@@ -95,10 +95,11 @@ export class BotLiveViewController {
     }
 
     const mounts = [`/workspace -> ${this.botWorkspaceDir} (rw)`];
+    const unsandboxed = snap?.localComputer.sandboxMode === "unsandboxed";
     return {
-      engine: snap?.box.state === "running" ? "本地 Docker 桌面容器" : "本地受控工作区",
+      engine: unsandboxed ? "本地电脑（无沙箱）" : "本地电脑（沙箱模式）",
       state: vs.lifecycle,
-      kernelOrHost: snap?.box.containerName ?? "qianji-bot-box",
+      kernelOrHost: snap?.localComputer.label ?? "This Computer",
       mounts,
       cgroupSummary: `workspace=${vs.local.diskUsedGb} GB`,
     };

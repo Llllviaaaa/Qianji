@@ -384,9 +384,11 @@ export function formatVirtualServerStatus(
       dotColor: online ? "var(--qj-status-success)" : "var(--qj-text-muted)",
     };
   }
-  const sleeping = vs.lifecycle === "sleeping" || vs.local.engineState === "stopped";
+  const unsandboxed =
+    vs.computerStudio?.localComputer.sandboxMode === "unsandboxed" ||
+    vs.local.engine === "host-unsandboxed";
   return {
-    label: sleeping ? "本地电脑 · 待命" : "本地电脑 · 已连接",
-    dotColor: sleeping ? "var(--qj-status-warning)" : "var(--qj-status-success)",
+    label: unsandboxed ? "本地电脑（无沙箱） · 已连接" : "本地电脑（沙箱） · 已连接",
+    dotColor: "var(--qj-status-success)",
   };
 }

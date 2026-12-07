@@ -1,27 +1,50 @@
 /**
- * 1:1 RokBot Computer Settings (`电脑` tab in Bot Settings)
+ * Bot Computer Settings (`电脑` tab in Bot Settings)
  * (`src/builtin-plugins/bot-mode/BotVirtualServerConsole.tsx`).
  *
- * Strictly mirrors RokBot's `computer-settings-extension.js` two-section layout:
- * 1. `远程桌面`: single row (`Bot 的运行环境` + `管理` button), expanding inline to switch
- *    between built-in automatic desktop and a custom Remote Execution Node (`rokbot-execution/v1`).
- * 2. `这台电脑`: single `LocalToolPermission` (`ask | always | never`) control with asymmetric guard.
+ * Two-section layout:
+ * 1. `运行环境`: switch between direct `本地电脑` execution and a custom `远程桌面`
+ *    (`rokbot-execution/v1` Remote Execution Node).
+ * 2. `这台电脑`: `LocalSandboxMode` (`sandboxed | unsandboxed`) and
+ *    `LocalToolPermission` (`ask | always`, plus remote-only isolation `never`).
  */
 import { useState, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
-import { Check, Laptop, Loader2, Monitor, Play, Server, Shield, Sparkles, Wifi } from "lucide-react";
+import { Check, Laptop, Loader2, Server, Shield, Wifi } from "lucide-react";
 import { Switch } from "@qianji/client-primitives";
-import type { BotExecutionNodeTestResult, LocalToolPermission } from "@qianji/protocol";
+import type {
+  BotExecutionNodeTestResult,
+  LocalSandboxMode,
+  LocalToolPermission,
+} from "@qianji/protocol";
 import { useBotController, useBotSnapshot, useBotUiState } from "./botStore";
+import { closeComputerStudio } from "./computer-studio/computerStudioStore";
 import { useComputerStudio } from "./computer-studio/useComputerStudio";
+
+const LOCAL_SANDBOX_OPTIONS: ReadonlyArray<{
+  readonly value: LocalSandboxMode;
+  readonly label: string;
+  readonly desc: string;
+}> = [
+  {
+    value: "sandboxed",
+    label: "沙箱模式",
+    desc: "写入限制在分身工作区内，拦截敏感凭据路径，并启用进程级轻量沙箱",
+  },
+  {
+    value: "unsandboxed",
+    label: "无沙箱模式",
+    desc: "解除目录围栏与进程沙箱，允许读写本机任意路径并继承完整环境变量",
+  },
+];
 
 const LOCAL_PERMISSION_OPTIONS: ReadonlyArray<{
   readonly value: Exclude<LocalToolPermission, "never">;
   readonly label: string;
   readonly desc: string;
 }> = [
-  { value: "ask", label: "询问（推荐）", desc: "每次操作这台电脑前先弹出批准确认" },
-  { value: "always", label: "始终允许", desc: "无需逐次审批，直接读取非敏感文件与执行命令" },
+  { value: "ask", label: "询问（推荐）", desc: "执行本机命令或工作区外写入前先弹出批准确认" },
+  { value: "always", label: "始终允许", desc: "无需逐次审批，直接在本机执行命令与文件读写" },
 ];
 
 export function VirtualServerConsole({ ctx }: { readonly ctx?: Context }): ReactElement {
@@ -30,10 +53,11 @@ export function VirtualServerConsole({ ctx }: { readonly ctx?: Context }): React
   const ctrl = useBotController(ctx);
   const studio = useComputerStudio(ctx);
   const vs = snapshot.virtualServer;
-  const { box, executionNode, localComputer, setup } = studio.snapshot;
-  const isSetupRunning = setup?.running === true || studio.ui.busyAction === "box:setupLocal";
+  const { box, executionNode, localComputer } = studio.snapshot;
 
   const activeMode: "local" | "remote" = vs.mode === "remote" ? "remote" : "local";
+  const sandboxMode: LocalSandboxMode =
+    localComputer.sandboxMode === "unsandboxed" ? "unsandboxed" : "sandboxed";
   const [manageOpen, setManageOpen] = useState(false);
   const [nodeDraft, setNodeDraft] = useState<{
     name?: string;
@@ -56,8 +80,14 @@ export function VirtualServerConsole({ ctx }: { readonly ctx?: Context }): React
     if (vs.mode !== mode) {
       void ctrl.configureServer({ mode });
     }
-    if (mode === "local" && executionNode.enabled) {
-      void studio.saveExecutionNode({ enabled: false });
+    if (mode === "local") {
+      closeComputerStudio();
+      if (executionNode.enabled) {
+        void studio.saveExecutionNode({ enabled: false });
+      }
+      if (localComputer.permission === "never") {
+        void studio.setLocalPermission("ask");
+      }
     }
   };
 
@@ -87,23 +117,22 @@ export function VirtualServerConsole({ ctx }: { readonly ctx?: Context }): React
     }
   };
 
-  const busy = ui.serverBusy || studio.ui.busyAction !== null || isSetupRunning;
+  const busy = ui.serverBusy || studio.ui.busyAction !== null;
   const envSummary =
     executionNode.enabled && executionNode.name
-      ? `远程执行节点 · ${executionNode.name}`
-      : isSetupRunning
-        ? `${setup?.stepLabel || "正在配置本地虚拟桌面…"}${setup && setup.stepIndex > 0 ? ` (${setup.stepIndex}/${setup.totalSteps})` : ""}`
-        : box.state === "running"
-          ? "内置桌面 · 运行中"
-          : box.dockerAvailable
-            ? "内置桌面 · 自动就绪"
-            : "尚未配置本地容器环境（点击一键配置自动安装并启动，或接入远程节点）";
+      ? box.state === "running"
+        ? `远程桌面 · ${executionNode.name}（已连接）`
+        : `远程桌面 · ${executionNode.name}（未连接）`
+      : sandboxMode === "unsandboxed"
+        ? "本地电脑 · 无沙箱模式"
+        : "本地电脑 · 沙箱模式";
+  const showLocalPolicyControls = activeMode === "local" || localComputer.permission !== "never";
 
   return (
     <div className="qj-bset-stack" data-testid="bot-vserver-console">
       <section className="qj-bset-group" data-testid="remote-desktop-settings">
         <div className="qj-bset-group-head">
-          <span className="qj-bset-group-title">远程桌面</span>
+          <span className="qj-bset-group-title">运行环境</span>
           {showManage && activeMode === "local" && (
             <button
               type="button"
@@ -124,41 +153,6 @@ export function VirtualServerConsole({ ctx }: { readonly ctx?: Context }): React
                 <div className="qj-bset-row-desc">{envSummary}</div>
               </div>
               <div className="qj-bset-inline-controls">
-                {!executionNode.enabled && box.state !== "running" && (
-                  isSetupRunning ? (
-                    <button
-                      type="button"
-                      data-testid="vserver-setup-local-btn"
-                      disabled
-                      className="qj-bset-btn primary sm"
-                    >
-                      <Loader2 size={13} className="animate-spin" />
-                      <span>配置中…</span>
-                    </button>
-                  ) : !box.dockerAvailable ? (
-                    <button
-                      type="button"
-                      data-testid="vserver-setup-local-btn"
-                      disabled={busy}
-                      className="qj-bset-btn primary sm"
-                      onClick={() => void studio.setupLocalBox()}
-                    >
-                      <Sparkles size={13} />
-                      <span>一键配置虚拟桌面</span>
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      data-testid="vserver-start-local-btn"
-                      disabled={busy}
-                      className="qj-bset-btn primary sm"
-                      onClick={() => void studio.runBoxAction("start")}
-                    >
-                      <Play size={13} />
-                      <span>启动桌面</span>
-                    </button>
-                  )
-                )}
                 <button
                   type="button"
                   data-testid="vserver-manage-btn"
@@ -169,13 +163,6 @@ export function VirtualServerConsole({ ctx }: { readonly ctx?: Context }): React
                 </button>
               </div>
             </div>
-            {(setup?.stage === "reboot-required" || setup?.error || (isSetupRunning && setup?.detail)) && (
-              <div className="qj-bset-subbar" data-testid="vserver-setup-status-bar">
-                <span className="qj-bset-muted-label">
-                  {setup?.detail ?? setup?.error}
-                </span>
-              </div>
-            )}
           </div>
         ) : (
           <>
@@ -190,13 +177,13 @@ export function VirtualServerConsole({ ctx }: { readonly ctx?: Context }): React
                 className={`qj-vdesk-env-option${activeMode === "local" ? " active" : ""}`}
               >
                 <div className="qj-vdesk-env-head">
-                  <span className="qj-vdesk-env-icon"><Monitor size={15} strokeWidth={1.85} /></span>
-                  <span className="qj-vdesk-env-name">内置桌面</span>
+                  <span className="qj-vdesk-env-icon"><Laptop size={15} strokeWidth={1.85} /></span>
+                  <span className="qj-vdesk-env-name">本地电脑</span>
                   <span className={`qj-vdesk-env-check${activeMode === "local" ? " active" : ""}`}>
                     {activeMode === "local" ? <><Check size={11.5} strokeWidth={2.4} /><span>生效中</span></> : <span>切换</span>}
                   </span>
                 </div>
-                <p className="qj-vdesk-env-desc">自动在本地隔离 Linux 桌面中运行，后台常驻按需唤醒，无需手动维护容器</p>
+                <p className="qj-vdesk-env-desc">直接在这台电脑上执行文件读写与终端命令，可在下方切换沙箱隔离与无沙箱模式</p>
               </button>
 
               <button
@@ -210,54 +197,14 @@ export function VirtualServerConsole({ ctx }: { readonly ctx?: Context }): React
               >
                 <div className="qj-vdesk-env-head">
                   <span className="qj-vdesk-env-icon"><Server size={15} strokeWidth={1.85} /></span>
-                  <span className="qj-vdesk-env-name">远程执行节点</span>
+                  <span className="qj-vdesk-env-name">远程桌面</span>
                   <span className={`qj-vdesk-env-check${activeMode === "remote" ? " active" : ""}`}>
                     {activeMode === "remote" ? <><Check size={11.5} strokeWidth={2.4} /><span>生效中</span></> : <span>切换</span>}
                   </span>
                 </div>
-                <p className="qj-vdesk-env-desc">连接自托管远程 Linux 执行节点（HTTPS + Bearer 密钥，单端口反代 VNC 与命令执行）</p>
+                <p className="qj-vdesk-env-desc">连接自托管远程 Linux 桌面节点（HTTPS + Bearer 密钥，支持 VNC 实时屏幕与人工接管）</p>
               </button>
             </div>
-
-            {activeMode === "local" && box.state !== "running" && (
-              <div className="qj-bset-card" data-testid="vserver-local-setup-card">
-                <div className="qj-bset-row">
-                  <div className="qj-bset-row-copy">
-                    <div className="qj-bset-row-title">自动配置本地虚拟桌面</div>
-                    <div className="qj-bset-row-desc">
-                      {isSetupRunning
-                        ? envSummary
-                        : !box.dockerAvailable
-                          ? "自动检测并启动 Docker Desktop 或在 WSL2 内安装轻量容器引擎，随后构建并启动专属 Linux 桌面"
-                          : "容器环境已就绪，点击即可启动千机本地虚拟桌面"}
-                    </div>
-                  </div>
-                  {!box.dockerAvailable || isSetupRunning ? (
-                    <button
-                      type="button"
-                      data-testid="vserver-setup-local-btn"
-                      disabled={busy}
-                      className="qj-bset-btn primary sm"
-                      onClick={() => void studio.setupLocalBox()}
-                    >
-                      {isSetupRunning ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />}
-                      <span>{isSetupRunning ? "配置中…" : "一键配置虚拟桌面"}</span>
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      data-testid="vserver-start-local-btn"
-                      disabled={busy}
-                      className="qj-bset-btn primary sm"
-                      onClick={() => void studio.runBoxAction("start")}
-                    >
-                      <Play size={13} />
-                      <span>启动桌面</span>
-                    </button>
-                  )}
-                </div>
-              </div>
-            )}
 
             {activeMode === "remote" && (
               <div className="qj-bset-card" data-testid="exec-node-form">
@@ -386,35 +333,80 @@ export function VirtualServerConsole({ ctx }: { readonly ctx?: Context }): React
           <span className="qj-bset-group-title">这台电脑</span>
         </div>
         <div className="qj-bset-card">
-          <div className="qj-bset-row">
-            <div className="qj-bset-row-copy">
-              <div className="qj-bset-row-title">
-                <Laptop size={14.5} className="qj-bset-inline-icon" />
-                <span>允许操作本机电脑</span>
-                <span className="qj-bset-muted-label">({localComputer.label})</span>
+          {activeMode === "remote" && (
+            <div className="qj-bset-row">
+              <div className="qj-bset-row-copy">
+                <div className="qj-bset-row-title">
+                  <Laptop size={14.5} className="qj-bset-inline-icon" />
+                  <span>允许操作本机电脑</span>
+                  <span className="qj-bset-muted-label">({localComputer.label})</span>
+                </div>
+                <div className="qj-bset-row-desc">
+                  {localComputer.permission !== "never"
+                    ? "开启中：远程桌面为主运行环境，同时允许千机按下方模式与审批策略访问这台电脑"
+                    : "已关闭：千机仅可操作远程桌面，禁止读取本机文件、执行本机命令或控制本机屏幕"}
+                </div>
               </div>
-              <div className="qj-bset-row-desc">
-                {localComputer.permission !== "never"
-                  ? "开启中：允许千机在这台电脑上按下方审批策略读取非敏感文件与执行命令"
-                  : "已关闭：千机仅可操作虚拟桌面，禁止读取本机文件、执行本机命令或控制本机屏幕"}
-              </div>
+              <span data-testid="local-computer-master-switch">
+                <Switch
+                  checked={localComputer.permission !== "never"}
+                  disabled={busy}
+                  onCheckedChange={(checked) => void studio.setLocalPermission(checked ? "ask" : "never")}
+                  aria-label="允许操作本机电脑"
+                />
+              </span>
             </div>
-            <span data-testid="local-computer-master-switch">
-              <Switch
-                checked={localComputer.permission !== "never"}
-                disabled={busy}
-                onCheckedChange={(checked) => void studio.setLocalPermission(checked ? "ask" : "never")}
-                aria-label="允许操作本机电脑"
-              />
-            </span>
-          </div>
+          )}
 
-          {localComputer.permission !== "never" ? (
+          {showLocalPolicyControls ? (
             <>
               <div className="qj-bset-row">
                 <div className="qj-bset-row-copy">
+                  <div className="qj-bset-row-title">
+                    {activeMode === "local" && <Laptop size={14.5} className="qj-bset-inline-icon" />}
+                    <span>本地执行模式</span>
+                    {activeMode === "local" && (
+                      <span className="qj-bset-muted-label">({localComputer.label})</span>
+                    )}
+                  </div>
+                  <div className="qj-bset-row-desc">
+                    {sandboxMode === "sandboxed"
+                      ? "限制文件写入在分身工作区内，拦截敏感凭据路径，并启用进程级轻量沙箱"
+                      : "解除工作区目录围栏与进程沙箱限制，可读写本机任意路径并继承完整环境变量"}
+                  </div>
+                </div>
+                <div
+                  className="qj-cs-perm-seg"
+                  role="radiogroup"
+                  aria-label="本地沙箱模式"
+                  data-testid="local-sandbox-mode-group"
+                >
+                  {LOCAL_SANDBOX_OPTIONS.map((opt) => {
+                    const selected = sandboxMode === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        data-sandbox-mode={opt.value}
+                        data-testid={`local-sandbox-${opt.value}`}
+                        title={opt.desc}
+                        disabled={busy}
+                        className={`qj-cs-perm-btn${selected ? " active" : ""}`}
+                        onClick={() => void studio.setLocalSandboxMode(opt.value)}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="qj-bset-row">
+                <div className="qj-bset-row-copy">
                   <div className="qj-bset-row-title">本机操作审批方式</div>
-                  <div className="qj-bset-row-desc">控制千机访问这台电脑前是否先请求确认</div>
+                  <div className="qj-bset-row-desc">控制千机在本机执行命令或工作区外写入前是否先请求确认</div>
                 </div>
                 <div
                   className="qj-cs-perm-seg"
@@ -433,6 +425,7 @@ export function VirtualServerConsole({ ctx }: { readonly ctx?: Context }): React
                         data-local-permission={opt.value}
                         data-testid={`local-perm-${opt.value}`}
                         title={opt.desc}
+                        disabled={busy}
                         className={`qj-cs-perm-btn${selected ? " active" : ""}`}
                         onClick={() => void studio.setLocalPermission(opt.value)}
                       >
@@ -442,10 +435,13 @@ export function VirtualServerConsole({ ctx }: { readonly ctx?: Context }): React
                   })}
                 </div>
               </div>
-              <div className="qj-bset-subbar">
+
+              <div className="qj-bset-subbar" data-testid="local-sandbox-summary-note">
                 <Shield size={13} />
                 <span className="qj-bset-muted-label">
-                  非对称安全边界：自动拦截读取 ~/.ssh、~/.aws、浏览器 Cookies/密码库与系统钥匙串；本机写入严格限制在分身工作区目录内。
+                  {sandboxMode === "sandboxed"
+                    ? "沙箱模式已开启：写入严格限制在分身工作区内，自动拦截 ~/.ssh、~/.aws、浏览器 Cookie/密码库与系统钥匙串，命令执行启用环境变量脱敏、Windows Job Object 与高危系统命令拦截。"
+                    : "无沙箱模式已开启：允许读写本机任意路径并继承完整系统环境变量（仅保留防误杀千机自身进程保护），请结合上方审批策略谨慎授权。"}
                 </span>
               </div>
             </>
@@ -453,7 +449,7 @@ export function VirtualServerConsole({ ctx }: { readonly ctx?: Context }): React
             <div className="qj-bset-subbar" data-testid="local-computer-isolated-note">
               <Shield size={13} />
               <span className="qj-bset-muted-label">
-                已限制为仅操作虚拟桌面：所有命令、文件读写与桌面交互均完全限制在虚拟桌面内执行。
+                已限制为仅操作远程桌面：所有命令、文件读写与桌面交互均完全限制在远程桌面内执行。
               </span>
             </div>
           )}

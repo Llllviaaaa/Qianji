@@ -13,7 +13,7 @@ import type {
   BotExecutionNodeConfigInput,
   BotExecutionNodePublicConfig,
   BotExecutionNodeTestResult,
-  BotLocalBoxSetupState,
+  LocalSandboxMode,
   LocalToolPermission,
 } from "@qianji/protocol";
 import { useBotUiState } from "../botStore";
@@ -29,24 +29,34 @@ import {
 } from "./computerStudioStore";
 
 function mirrorComputerSnapshotToBotStore(snapshot: BotComputerSnapshot): void {
-  botDataStore.set((prev) => ({
-    ...prev,
-    computerStudio: snapshot,
-    virtualServer: {
-      ...prev.virtualServer,
-      mode: snapshot.executionNode.enabled ? "remote" : "local",
-      lifecycle: snapshot.box.state === "running" ? "running" : snapshot.executionNode.enabled ? "offline" : "sleeping",
-      takeoverRequired: snapshot.handoff.status !== "idle",
-      remote: {
-        ...prev.virtualServer.remote,
-        alias: snapshot.executionNode.name,
-        host: snapshot.executionNode.url,
-        initialized: snapshot.executionNode.enabled && snapshot.box.state === "running",
-        hasStoredSecret: snapshot.executionNode.hasToken,
-      },
+  const unsandboxed = snapshot.localComputer.sandboxMode === "unsandboxed";
+  botDataStore.set((prev) => {
+    const isRemote = snapshot.executionNode.enabled || prev.virtualServer.mode === "remote";
+    return {
+      ...prev,
       computerStudio: snapshot,
-    },
-  }));
+      virtualServer: {
+        ...prev.virtualServer,
+        mode: snapshot.executionNode.enabled ? "remote" : prev.virtualServer.mode,
+        lifecycle: isRemote ? (snapshot.box.state === "running" ? "running" : "offline") : "running",
+        takeoverRequired: isRemote && snapshot.handoff.status !== "idle",
+        local: {
+          ...prev.virtualServer.local,
+          engine: unsandboxed ? "host-unsandboxed" : "host-sandboxed",
+          engineState: "running",
+          isolationSummary: unsandboxed ? "本地电脑 · 无沙箱模式" : "本地电脑 · 沙箱模式",
+        },
+        remote: {
+          ...prev.virtualServer.remote,
+          alias: snapshot.executionNode.name,
+          host: snapshot.executionNode.url,
+          initialized: snapshot.executionNode.enabled && snapshot.box.state === "running",
+          hasStoredSecret: snapshot.executionNode.hasToken,
+        },
+        computerStudio: snapshot,
+      },
+    };
+  });
 }
 
 export function useComputerStudioRuntimeSync(ctx?: Context): void {
@@ -127,62 +137,6 @@ export function useComputerStudio(ctx?: Context) {
     [navigationService, rpcService],
   );
 
-  const setupLocalBox = useCallback(async (): Promise<{
-    ok: boolean;
-    message: string;
-    setup: BotLocalBoxSetupState;
-    snapshot: BotComputerSnapshot;
-  } | null> => {
-    const optimisticSetup: BotLocalBoxSetupState = {
-      stage: "detecting",
-      running: true,
-      stepIndex: 1,
-      totalSteps: 4,
-      stepLabel: "正在检测本机虚拟化与容器环境…",
-      updatedAt: Date.now(),
-    };
-    computerStudioSnapshotStore.set((prev) => ({ ...prev, setup: optimisticSetup }));
-    patchComputerStudioUi({ busyAction: "box:setupLocal", feedbackMessage: null });
-    try {
-      const res = await rpcService?.call<{
-        ok: boolean;
-        message: string;
-        setup: BotLocalBoxSetupState;
-        snapshot: BotComputerSnapshot;
-      }>("bot.computer.setupLocal", {}, { timeoutMs: 900_000 });
-      if (res?.snapshot) {
-        applyComputerStudioSnapshot(res.snapshot);
-        mirrorComputerSnapshotToBotStore(res.snapshot);
-      } else if (res?.setup) {
-        computerStudioSnapshotStore.set((prev) => ({ ...prev, setup: res.setup }));
-      }
-      if (res?.message) {
-        patchComputerStudioUi({ feedbackMessage: res.message });
-        navigationService?.showToast(res.message, res.ok ? "info" : "warning");
-      }
-      return res ?? null;
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "一键配置本地虚拟桌面失败";
-      computerStudioSnapshotStore.set((prev) => ({
-        ...prev,
-        setup: {
-          stage: "error",
-          running: false,
-          stepIndex: prev.setup?.stepIndex ?? 1,
-          totalSteps: 4,
-          stepLabel: "配置未完成",
-          error: msg,
-          updatedAt: Date.now(),
-        },
-      }));
-      patchComputerStudioUi({ feedbackMessage: msg });
-      navigationService?.showToast(msg, "error");
-      return null;
-    } finally {
-      patchComputerStudioUi({ busyAction: null });
-    }
-  }, [navigationService, rpcService]);
-
   const saveExecutionNode = useCallback(
     async (
       input: BotExecutionNodeConfigInput,
@@ -195,6 +149,12 @@ export function useComputerStudio(ctx?: Context) {
         }>("bot.computer.executionNode.save", { ...input });
         if (res?.snapshot) {
           applyComputerStudioSnapshot(res.snapshot);
+          if (!res.executionNode.enabled) {
+            botDataStore.set((prev) => ({
+              ...prev,
+              virtualServer: { ...prev.virtualServer, mode: "local" },
+            }));
+          }
           mirrorComputerSnapshotToBotStore(res.snapshot);
         }
         if (res?.executionNode) {
@@ -202,7 +162,7 @@ export function useComputerStudio(ctx?: Context) {
             ? "已保存远程执行节点配置，将在当前对话结束后自动切换生效"
             : res.executionNode.enabled
               ? `已保存并启用远程执行节点：${res.executionNode.name}`
-              : "已切回本地 Docker 桌面容器";
+              : "已切回本地电脑执行模式";
           patchComputerStudioUi({ feedbackMessage: msg });
           navigationService?.showToast(msg, "info");
         }
@@ -274,6 +234,34 @@ export function useComputerStudio(ctx?: Context) {
     [navigationService, rpcService],
   );
 
+  const setLocalSandboxMode = useCallback(
+    async (sandboxMode: LocalSandboxMode): Promise<void> => {
+      const nextSnap: BotComputerSnapshot = {
+        ...computerStudioSnapshotStore.get(),
+        localComputer: { ...computerStudioSnapshotStore.get().localComputer, sandboxMode },
+      };
+      computerStudioSnapshotStore.set(nextSnap);
+      mirrorComputerSnapshotToBotStore(nextSnap);
+      if (rpcService === undefined) return;
+      patchComputerStudioUi({ busyAction: "localSandbox" });
+      try {
+        const res = await rpcService.call<{ sandboxMode: LocalSandboxMode; snapshot: BotComputerSnapshot }>(
+          "bot.computer.localSandbox.set",
+          { sandboxMode },
+        );
+        if (res?.snapshot) {
+          applyComputerStudioSnapshot(res.snapshot);
+          mirrorComputerSnapshotToBotStore(res.snapshot);
+        }
+      } catch (err) {
+        navigationService?.showToast(err instanceof Error ? err.message : "更新本地沙箱模式失败", "error");
+      } finally {
+        patchComputerStudioUi({ busyAction: null });
+      }
+    },
+    [navigationService, rpcService],
+  );
+
   const triggerHandoff = useCallback(
     async (params: BotBoxHandoffActionParams): Promise<void> => {
       const optimisticStatus: BotBoxHandoffState["status"] =
@@ -318,10 +306,10 @@ export function useComputerStudio(ctx?: Context) {
     ui,
     refreshSnapshot,
     runBoxAction,
-    setupLocalBox,
     saveExecutionNode,
     testExecutionNode,
     setLocalPermission,
+    setLocalSandboxMode,
     triggerHandoff,
   };
 }

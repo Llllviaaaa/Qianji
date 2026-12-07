@@ -2,9 +2,10 @@
  * Reactive state store & notification reducer for 「千机的电脑 (Qianji's Computer)」
  * (`src/builtin-plugins/bot-mode/computer-studio/computerStudioStore.ts`).
  *
- * Models RokBot's two-part computer state:
- * 1. `box`: Bot's dedicated Linux desktop (local Docker container or remote Execution Node) + ticketed VNC URL.
- * 2. `localComputer`: User's own machine governed by `LocalToolPermission` (`ask | always | never`).
+ * Models the two-part remote desktop & local computer state:
+ * 1. `box`: Optional Remote Desktop (`ExecutionNode`) + ticketed VNC URL.
+ * 2. `localComputer`: User's own machine governed by `LocalSandboxMode` (`sandboxed | unsandboxed`)
+ *    and `LocalToolPermission` (`ask | always | never`).
  */
 import { createReactiveStore, useStoreValue } from "@qianji/client-store";
 import type {
@@ -24,13 +25,23 @@ export function clampStudioWidth(width: number): number {
   return Math.max(MIN_STUDIO_WIDTH, Math.min(MAX_STUDIO_WIDTH, Math.round(width)));
 }
 
+export function isRemoteDesktopMode(
+  botSnap: Pick<BotSnapshotResult, "virtualServer">,
+  studioSnap: Pick<BotComputerSnapshot, "box" | "executionNode">,
+): boolean {
+  return (
+    botSnap.virtualServer.mode === "remote" ||
+    studioSnap.executionNode.enabled ||
+    studioSnap.box.source === "execution-node"
+  );
+}
+
 export const FALLBACK_COMPUTER_STUDIO_SNAPSHOT: BotComputerSnapshot = {
   box: {
-    source: "local-docker",
+    source: "none",
     state: "stopped",
-    dockerAvailable: false,
-    containerName: "qianji-bot-box",
-    image: "qianji/bot-box:latest",
+    containerName: "",
+    image: "",
     desktopReady: false,
     services: { exec: false, windows: false, desktop: false },
     vncUrl: null,
@@ -52,6 +63,7 @@ export const FALLBACK_COMPUTER_STUDIO_SNAPSHOT: BotComputerSnapshot = {
     connected: true,
     workspaceRoot: "/workspace",
     permission: "ask",
+    sandboxMode: "sandboxed",
     capabilities: ["exec", "files"],
   },
   handoff: { status: "idle" },
@@ -136,13 +148,6 @@ export function applyComputerEventNotification(event: BotComputerEventNotificati
     computerStudioSnapshotStore.set((prev) => ({
       ...prev,
       handoff: event.handoff,
-    }));
-    return;
-  }
-  if (event.kind === "setupProgress") {
-    computerStudioSnapshotStore.set((prev) => ({
-      ...prev,
-      setup: event.setup,
     }));
   }
 }

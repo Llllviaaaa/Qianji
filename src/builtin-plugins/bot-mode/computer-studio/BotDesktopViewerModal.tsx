@@ -1,7 +1,7 @@
 // eslint-disable-next-line @typescript-eslint/triple-slash-reference
 /// <reference path="./novnc.d.ts" />
 /**
- * Portal-Mounted Interactive Desktop Viewer (`BotDesktopViewerModal`).
+ * Portal-Mounted Interactive Remote Desktop Viewer (`BotDesktopViewerModal`).
  *
  * Portals directly to `document.body` below the 34px window titlebar (`top: 34px`,
  * `z-index: 420`) so no ancestor CSS `transform`, `overflow: hidden`, or Tauri drag
@@ -12,7 +12,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactElement } from "react";
 import { createPortal } from "react-dom";
 import type { Context } from "@deepseek-ai/cordis";
-import { Check, Loader2, Maximize2, Minimize2, Play, Send, Settings, Sparkles, X } from "lucide-react";
+import { Check, Loader2, Maximize2, Minimize2, Send, Settings, X } from "lucide-react";
 import type RFB from "@novnc/novnc";
 import { openBotModal, useBotSnapshot } from "../botStore";
 import { BotVncCanvas } from "./BotVncCanvas";
@@ -31,11 +31,8 @@ export function BotDesktopViewerModal({ ctx }: { readonly ctx?: Context }): Reac
   const [vncConn, setVncConn] = useState<"connecting" | "connected" | "disconnected">("connecting");
   const rfbRef = useRef<RFB | null>(null);
 
-  const isRemote = snap.box.source === "execution-node" || botSnap.virtualServer.mode === "remote";
   const showLiveVnc = snap.box.desktopReady && snap.box.vncUrl !== null;
   const isHandoffPending = snap.handoff.status === "requested" || snap.handoff.status === "active";
-  const setup = snap.setup;
-  const isSetupRunning = setup?.running === true || ui.busyAction === "box:setupLocal";
   const posterSrc = snap.latestScreenshotBase64
     ? `data:image/png;base64,${snap.latestScreenshotBase64}`
     : null;
@@ -84,7 +81,7 @@ export function BotDesktopViewerModal({ ctx }: { readonly ctx?: Context }): Reac
             <span className="qj-cs-live-dot" aria-hidden="true" />
             <span className="qj-rokbot-viewer-title">{displayName} 的电脑</span>
             <span className="qj-cs-vnc-status-pill">
-              {snap.handoff.status === "active" ? "正在控制" : showLiveVnc ? "实时交互" : "准备中"}
+              {snap.handoff.status === "active" ? "正在控制" : showLiveVnc ? "实时交互" : "未连接"}
             </span>
             <span className="qj-rokbot-viewer-hint">鼠标键盘直连 · 按 Esc 退出</span>
           </div>
@@ -189,65 +186,23 @@ export function BotDesktopViewerModal({ ctx }: { readonly ctx?: Context }): Reac
             />
           ) : (
             <div className="qj-rokbot-viewer-standby" data-testid="computer-viewer-standby">
-              {!isRemote && isSetupRunning ? (
+              {!snap.executionNode.enabled || snap.box.state === "error" || snap.box.state === "stopped" || snap.box.state === "unavailable" ? (
                 <>
-                  <Loader2 size={20} className="animate-spin" />
-                  <div>
-                    {setup?.stepLabel || "正在一键配置本地虚拟桌面…"}
-                    {setup && setup.stepIndex > 0 ? ` (${setup.stepIndex}/${setup.totalSteps})` : ""}
-                  </div>
-                  {setup?.detail && <div className="qj-cs-standby-hint">{setup.detail}</div>}
-                </>
-              ) : !isRemote && !snap.box.dockerAvailable ? (
-                <>
-                  <div>
-                    {setup?.stage === "reboot-required"
-                      ? (setup.detail ?? "请重启电脑完成虚拟化组件启用")
-                      : setup?.error
-                        ? setup.error
-                        : "未检测到运行中的本地虚拟桌面环境"}
-                  </div>
+                  <div>{snap.box.error || (snap.executionNode.enabled ? "远程执行节点未连接" : "尚未启用远程桌面节点")}</div>
                   <div className="qj-cs-standby-actions">
-                    <button
-                      type="button"
-                      data-testid="viewer-setup-local-btn"
-                      className="qj-cs-vnc-bar-btn primary"
-                      onClick={() => void studio.setupLocalBox()}
-                    >
-                      <Sparkles size={13.5} />
-                      <span>一键配置本地虚拟桌面</span>
-                    </button>
-                    <button type="button" className="qj-cs-vnc-bar-btn" onClick={handleOpenSettings}>
+                    <button type="button" className="qj-cs-vnc-bar-btn primary" onClick={handleOpenSettings}>
                       <Settings size={13.5} />
-                      <span>电脑设置</span>
+                      <span>{snap.executionNode.enabled ? "检查远程执行节点" : "前往配置远程桌面"}</span>
+                    </button>
+                    <button type="button" className="qj-cs-vnc-bar-btn" onClick={() => void studio.refreshSnapshot()}>
+                      <span>刷新状态</span>
                     </button>
                   </div>
-                </>
-              ) : !isRemote && snap.box.state === "stopped" ? (
-                <>
-                  <div>本地虚拟桌面当前处于待命状态</div>
-                  <button
-                    type="button"
-                    data-testid="viewer-start-local-btn"
-                    className="qj-cs-vnc-bar-btn primary"
-                    onClick={() => void studio.runBoxAction("start")}
-                  >
-                    <Play size={13.5} />
-                    <span>启动本地虚拟桌面</span>
-                  </button>
-                </>
-              ) : isRemote && (snap.box.state === "error" || !snap.executionNode.enabled) ? (
-                <>
-                  <div>{snap.box.error || "远程执行节点未连接"}</div>
-                  <button type="button" className="qj-cs-vnc-bar-btn primary" onClick={handleOpenSettings}>
-                    <Settings size={13.5} />
-                    <span>检查远程执行节点</span>
-                  </button>
                 </>
               ) : (
                 <>
                   <Loader2 size={20} className="animate-spin" />
-                  <div>正在准备 {displayName} 的桌面环境…</div>
+                  <div>正在连接 {displayName} 的远程桌面…</div>
                   <button type="button" className="qj-cs-vnc-bar-btn" onClick={() => void studio.refreshSnapshot()}>
                     <span>刷新状态</span>
                   </button>

@@ -109,7 +109,7 @@ describe("Bot V2 Discovery Backend, Edition Engine, Idea Blueprints & Companion 
     }
 
     const rpc = ctx.get("rpc") as unknown as MockRpc;
-    const store = new BotStateStore(ctx.sessions, { dataDir, distroName: "qianji-bot-unit-noop", displayName: "千机", defaultModel: () => modelRef, processProbe: async () => [] }, ctx.credentials);
+    const store = new BotStateStore(ctx.sessions, { dataDir, displayName: "千机", defaultModel: () => modelRef, processProbe: async () => [] }, ctx.credentials);
     const hostBridge = createBotHarnessHost(store, (reason, extra) => rpc.broadcast("bot/updated", { reason, ...extra }), () => ctx.schedule);
     const harness = new BotCompanionHarness(ctx, hostBridge);
 
@@ -194,7 +194,7 @@ describe("Bot V2 Discovery Backend, Edition Engine, Idea Blueprints & Companion 
     ];
     writeFileSync(statePath, JSON.stringify(rawPersisted, null, 2), "utf8");
 
-    const reloadedStore = new BotStateStore(ctx.sessions, { dataDir, distroName: "qianji-bot-unit-noop" }, ctx.credentials);
+    const reloadedStore = new BotStateStore(ctx.sessions, { dataDir }, ctx.credentials);
     const reloadedSnap = await reloadedStore.snapshot();
     const reloadedItems = reloadedSnap.ideaSections.flatMap((s) => s.items);
     expect(reloadedItems.map((i) => i.id)).not.toContain("idea-cost-plan");

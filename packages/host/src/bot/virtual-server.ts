@@ -91,13 +91,14 @@ export async function refreshLiveLocalMetrics(
   st.virtualServer.local.cpuCores = Math.min(Math.max(1, st.virtualServer.local.cpuCores || 2), hostCores);
 
   const snap = deps.computer.buildEmbeddedSnapshot(st);
+  const unsandboxed = snap.localComputer.sandboxMode === "unsandboxed";
   st.virtualServer.remote.hasStoredSecret = snap.executionNode.hasToken;
-  st.virtualServer.local.engine = snap.box.state === "running" ? "docker-box" : "host-fallback";
+  st.virtualServer.local.engine = unsandboxed ? "host-unsandboxed" : "host-sandboxed";
   st.virtualServer.local.isolationSummary = snap.executionNode.enabled
     ? `远程执行节点 · ${snap.executionNode.name}`
-    : snap.box.state === "running"
-      ? `本地 Docker 桌面 (${snap.box.containerName})`
-      : "本地 Docker 桌面 / 受控本机工作区";
+    : unsandboxed
+      ? "本地电脑 · 无沙箱模式"
+      : "本地电脑 · 沙箱模式";
 
   if (st.virtualServer.mode === "remote" || snap.executionNode.enabled) {
     st.virtualServer.lifecycle = snap.box.state === "running" ? "running" : "offline";
@@ -105,13 +106,6 @@ export async function refreshLiveLocalMetrics(
     return;
   }
 
-  if (st.virtualServer.lifecycle === "sleeping") {
-    st.virtualServer.local.engineState = "stopped";
-    st.virtualServer.uptimeLabel = "休眠待命";
-    st.virtualServer.local.cpuUsagePercent = 0;
-    st.virtualServer.local.memoryUsedGb = 0.05;
-    return;
-  }
   st.virtualServer.lifecycle = "running";
   st.virtualServer.local.engineState = "running";
   const rssGb = Number((process.memoryUsage().rss / 1024 ** 3).toFixed(2));
@@ -171,28 +165,21 @@ export async function runVirtualServerAction(
   onActivity: (input: { title: string; description: string }) => void,
 ): Promise<BotServerActionResult> {
   if (action === "sleep") {
-    st.virtualServer.lifecycle = "sleeping";
-    st.virtualServer.local.engineState = "stopped";
-    await deps.computer.performBoxAction("stop").catch(() => undefined);
     await refreshLiveLocalMetrics(st, deps, true);
-    return { ok: true, message: "本地虚拟电脑已停止并进入休眠待命", virtualServer: st.virtualServer };
-  }
-
-  if (action === "provision-local") {
-    st.virtualServer.lifecycle = "running";
-    st.virtualServer.local.engineState = "provisioning";
-    const res = await deps.computer.setupLocalBox();
-    await refreshLiveLocalMetrics(st, deps, true);
-    return { ok: res.ok, message: res.message, virtualServer: st.virtualServer };
+    return { ok: true, message: "当前为本地电脑直接执行模式，无需休眠容器", virtualServer: st.virtualServer };
   }
 
   if (action === "start" || action === "restart") {
+    if (st.executionNode?.enabled) {
+      const boxAct = action === "restart" ? "restart" : "start";
+      const res = await deps.computer.performBoxAction(boxAct);
+      await refreshLiveLocalMetrics(st, deps, true);
+      return { ok: res.ok, message: res.message, virtualServer: st.virtualServer };
+    }
     st.virtualServer.lifecycle = "running";
     st.virtualServer.local.engineState = "running";
-    const boxAct = action === "restart" ? "restart" : "start";
-    const res = await deps.computer.performBoxAction(boxAct);
     await refreshLiveLocalMetrics(st, deps, true);
-    return { ok: res.ok, message: res.message, virtualServer: st.virtualServer };
+    return { ok: true, message: "本地电脑执行环境已就绪", virtualServer: st.virtualServer };
   }
 
   if (action === "reset-snapshot") {

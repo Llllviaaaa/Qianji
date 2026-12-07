@@ -1,23 +1,38 @@
 /**
  * Local Machine Execution (`This Computer`) controller implementing the unified
- * `SandBox` contract with RokBot's `LocalToolPermission` (`ask | always | never`),
- * turn-scoped `directionEpoch` approval retirement, asymmetric path guard, and
- * UTF-8 Windows PowerShell console execution (`packages/host/src/bot/computer/local-exec.ts`).
+ * `SandBox` contract with `LocalSandboxMode` (`sandboxed | unsandboxed`),
+ * `LocalToolPermission` (`ask | always | never`), turn-scoped `directionEpoch`
+ * approval retirement, process-level sandbox isolation, and UTF-8 PowerShell
+ * console execution (`packages/host/src/bot/computer/local-exec.ts`).
  */
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { mkdir, open, readdir, stat, writeFile } from "node:fs/promises";
 import { hostname } from "node:os";
-import { dirname, join } from "node:path";
+import path, { dirname, join } from "node:path";
 import type {
   BotLocalCapability,
   BotLocalComputerInfo,
+  LocalSandboxMode,
   LocalToolPermission,
   PendingBotApproval,
 } from "@qianji/protocol";
+import {
+  attachWindowsJobObject,
+  bindAsyncJobObjectDisposer,
+  buildSandboxedEnv,
+  inspectSandboxedCommand,
+  inspectSelfKillCommand,
+} from "@qianji/tool-bash";
 import { openLocalVerifiedReadStream, writeStreamAtomicVerified } from "./file-transfer.ts";
-import { resolveLocalReadPath, resolveLocalWritePath } from "./local-path-guard.ts";
+import {
+  normalizeLocalPath,
+  realpathNearest,
+  resolveLocalReadPath,
+  resolveLocalWritePath,
+} from "./local-path-guard.ts";
+import { findLocalFiles, grepLocalFiles } from "./local-search.ts";
 import type { BoxDirEntry, BoxExecResult, BoxReadFileResult, SandBox } from "./remote-box.ts";
 
 export const LOCAL_APPROVAL_TTL_MS = 30 * 60_000;
@@ -56,6 +71,7 @@ export function deriveLocalMachineId(dataDir: string, platform: NodeJS.Platform 
 export class LocalExecController implements SandBox {
   private readonly machineId: string;
   private permission: LocalToolPermission;
+  private sandboxMode: LocalSandboxMode;
   private readonly epochs = new Map<string, number>();
   private readonly pendingByApproval = new Map<string, TrackedLocalApproval>();
   private readonly sessionGrants = new Map<string, number>();
@@ -66,16 +82,20 @@ export class LocalExecController implements SandBox {
       getWorkspaceDir: () => string;
       getPermission: () => LocalToolPermission;
       setPermission: (next: LocalToolPermission) => Promise<void> | void;
+      getSandboxMode?: () => LocalSandboxMode;
+      setSandboxMode?: (next: LocalSandboxMode) => Promise<void> | void;
       hasNativeGuiHelper: () => boolean;
       approvalBridge?: LocalExecApprovalBridge;
     },
   ) {
     this.machineId = deriveLocalMachineId(deps.dataDir);
     this.permission = deps.getPermission();
+    this.sandboxMode = deps.getSandboxMode?.() ?? "sandboxed";
   }
 
   getInfo(): BotLocalComputerInfo {
     this.permission = this.deps.getPermission();
+    this.sandboxMode = this.deps.getSandboxMode?.() ?? this.sandboxMode;
     const capabilities: BotLocalCapability[] = ["exec", "files"];
     if (this.deps.hasNativeGuiHelper()) capabilities.push("gui");
     return {
@@ -85,6 +105,7 @@ export class LocalExecController implements SandBox {
       connected: true,
       workspaceRoot: this.deps.getWorkspaceDir(),
       permission: this.permission,
+      sandboxMode: this.sandboxMode,
       capabilities,
     };
   }
@@ -92,6 +113,57 @@ export class LocalExecController implements SandBox {
   getPermission(): LocalToolPermission {
     this.permission = this.deps.getPermission();
     return this.permission;
+  }
+
+  getSandboxMode(): LocalSandboxMode {
+    this.sandboxMode = this.deps.getSandboxMode?.() ?? this.sandboxMode;
+    return this.sandboxMode;
+  }
+
+  async setSandboxMode(next: LocalSandboxMode): Promise<LocalSandboxMode> {
+    this.sandboxMode = next;
+    await this.deps.setSandboxMode?.(next);
+    return next;
+  }
+
+  inspectCommand(command: string): string | undefined {
+    const trimmed = command.trim();
+    if (trimmed === "") return undefined;
+    if (this.getSandboxMode() === "sandboxed") {
+      return inspectSandboxedCommand(trimmed);
+    }
+    return inspectSelfKillCommand(trimmed);
+  }
+
+  async isInsideWorkspace(requestedPath: string): Promise<boolean> {
+    const root = path.resolve(this.deps.getWorkspaceDir());
+    const target = normalizeLocalPath(root, requestedPath);
+    const api = process.platform === "win32" ? path.win32 : path.posix;
+    const fold = process.platform === "linux" ? (v: string) => v : (v: string) => v.toLowerCase();
+    const check = (base: string, cand: string): boolean => {
+      const rel = api.relative(fold(api.resolve(base)), fold(api.resolve(cand)));
+      return rel === "" || (!rel.startsWith(`..${api.sep}`) && rel !== ".." && !api.isAbsolute(rel));
+    };
+    if (!check(root, target)) return false;
+    const realRoot = await realpathNearest(root).catch(() => root);
+    const realTarget = await realpathNearest(target).catch(() => target);
+    return check(realRoot, realTarget);
+  }
+
+  async resolveReadTarget(requestedPath: string): Promise<string> {
+    const root = this.deps.getWorkspaceDir();
+    if (this.getSandboxMode() === "sandboxed") {
+      return resolveLocalReadPath({ root, dataDir: this.deps.dataDir, path: requestedPath });
+    }
+    return normalizeLocalPath(root, requestedPath);
+  }
+
+  async resolveWriteTarget(requestedPath: string): Promise<string> {
+    const root = this.deps.getWorkspaceDir();
+    if (this.getSandboxMode() === "sandboxed") {
+      return resolveLocalWritePath({ root, path: requestedPath });
+    }
+    return normalizeLocalPath(root, requestedPath);
   }
 
   async setPermission(next: LocalToolPermission): Promise<LocalToolPermission> {
@@ -231,12 +303,17 @@ export class LocalExecController implements SandBox {
     command: string,
     opts: { cwd?: string; timeoutMs?: number; signal?: AbortSignal } = {},
   ): Promise<BoxExecResult> {
+    const violation = this.inspectCommand(command);
+    if (violation !== undefined) {
+      return { stdout: "", stderr: violation, exitCode: 126 };
+    }
+    const sandboxed = this.getSandboxMode() === "sandboxed";
     const root = this.deps.getWorkspaceDir();
     mkdirSync(root, { recursive: true });
-    const cwd = opts.cwd
-      ? await resolveLocalReadPath({ root, dataDir: this.deps.dataDir, path: opts.cwd })
-      : root;
+    const cwd = opts.cwd ? await this.resolveReadTarget(opts.cwd) : root;
     const timeoutMs = Math.min(300_000, Math.max(1_000, opts.timeoutMs ?? 60_000));
+    const baseEnv: NodeJS.ProcessEnv = { ...process.env, PYTHONUTF8: "1" };
+    const childEnv = sandboxed ? buildSandboxedEnv(baseEnv, cwd) : baseEnv;
 
     return new Promise<BoxExecResult>((resolveExec) => {
       const isWin = process.platform === "win32";
@@ -247,18 +324,24 @@ export class LocalExecController implements SandBox {
       const child = spawn(executable, args, {
         cwd,
         windowsHide: true,
-        env: { ...process.env, PYTHONUTF8: "1" },
+        env: childEnv,
         stdio: ["ignore", "pipe", "pipe"],
       });
 
       let stdout = "";
       let stderr = "";
       let settled = false;
+      const jobBinding =
+        sandboxed && typeof child.pid === "number"
+          ? bindAsyncJobObjectDisposer(attachWindowsJobObject(child.pid), { isDisposed: () => settled })
+          : undefined;
+
       const finish = (res: BoxExecResult) => {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
         opts.signal?.removeEventListener("abort", onAbort);
+        jobBinding?.dispose({ stopped: true });
         resolveExec(res);
       };
       const onAbort = () => {
@@ -282,11 +365,7 @@ export class LocalExecController implements SandBox {
     requestedPath: string,
     opts: { offset?: number; limit?: number; signal?: AbortSignal } = {},
   ): Promise<BoxReadFileResult> {
-    const target = await resolveLocalReadPath({
-      root: this.deps.getWorkspaceDir(),
-      dataDir: this.deps.dataDir,
-      path: requestedPath,
-    });
+    const target = await this.resolveReadTarget(requestedPath);
     const st = await stat(target);
     if (!st.isFile()) throw new Error(`Not a regular file: ${requestedPath}`);
     const offset = Math.max(0, opts.offset ?? 0);
@@ -306,20 +385,13 @@ export class LocalExecController implements SandBox {
   }
 
   async writeFile(requestedPath: string, content: string): Promise<void> {
-    const target = await resolveLocalWritePath({
-      root: this.deps.getWorkspaceDir(),
-      path: requestedPath,
-    });
+    const target = await this.resolveWriteTarget(requestedPath);
     await mkdir(dirname(target), { recursive: true });
     await writeFile(target, content, "utf8");
   }
 
   async listDir(requestedPath: string): Promise<BoxDirEntry[]> {
-    const target = await resolveLocalReadPath({
-      root: this.deps.getWorkspaceDir(),
-      dataDir: this.deps.dataDir,
-      path: requestedPath || ".",
-    });
+    const target = await this.resolveReadTarget(requestedPath || ".");
     const entries = await readdir(target, { withFileTypes: true });
     const out: BoxDirEntry[] = [];
     for (const entry of entries.slice(0, 500)) {
@@ -336,15 +408,33 @@ export class LocalExecController implements SandBox {
     return out;
   }
 
+  async findFiles(requestedPath: string, pattern: string): Promise<string[]> {
+    const rootDir = await this.resolveReadTarget(requestedPath || ".");
+    return findLocalFiles({
+      rootDir,
+      workspaceRoot: this.deps.getWorkspaceDir(),
+      dataDir: this.deps.dataDir,
+      pattern,
+      sandboxed: this.getSandboxMode() === "sandboxed",
+    });
+  }
+
+  async grepFiles(requestedPath: string, pattern: string): Promise<string[]> {
+    const targetPath = await this.resolveReadTarget(requestedPath || ".");
+    return grepLocalFiles({
+      targetPath,
+      workspaceRoot: this.deps.getWorkspaceDir(),
+      dataDir: this.deps.dataDir,
+      pattern,
+      sandboxed: this.getSandboxMode() === "sandboxed",
+    });
+  }
+
   async *openDownloadStream(
     requestedPath: string,
     opts: { maxBytes?: number; signal?: AbortSignal } = {},
   ): AsyncIterable<Uint8Array> {
-    const target = await resolveLocalReadPath({
-      root: this.deps.getWorkspaceDir(),
-      dataDir: this.deps.dataDir,
-      path: requestedPath,
-    });
+    const target = await this.resolveReadTarget(requestedPath);
     yield* openLocalVerifiedReadStream(target, {
       maxBytes: opts.maxBytes,
       signal: opts.signal,
@@ -356,10 +446,7 @@ export class LocalExecController implements SandBox {
     chunks: AsyncIterable<Uint8Array>,
     opts: { expectedBytes?: number; signal?: AbortSignal } = {},
   ): Promise<{ bytes: number; sha256: string }> {
-    const target = await resolveLocalWritePath({
-      root: this.deps.getWorkspaceDir(),
-      path: requestedPath,
-    });
+    const target = await this.resolveWriteTarget(requestedPath);
     return writeStreamAtomicVerified(target, chunks, {
       expectedBytes: opts.expectedBytes,
       signal: opts.signal,

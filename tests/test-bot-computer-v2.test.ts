@@ -28,9 +28,6 @@ import { Ui } from "@qianji/ui";
 import * as botPlugin from "../packages/host/src/bot/index";
 import { getBotNativeToolSchemas } from "../packages/host/src/bot/harness/bot-tools";
 import { runComputerUseSubagent } from "../packages/host/src/bot/computer/computer-use-subagent";
-import { resolveBoxBuildContextDir } from "../packages/host/src/bot/computer/box-context-assets";
-import { DockerBoxManager, type DockerBoxDriver } from "../packages/host/src/bot/computer/docker-box-manager";
-import { LocalBoxProvisioner } from "../packages/host/src/bot/computer/local-box-provisioner";
 import { isExplicitUserApprovalReply } from "../packages/host/src/bot/store-approvals";
 import {
   createExecutionGateway,
@@ -677,63 +674,29 @@ describe("RokBot-aligned Virtual Computer & Local-Exec Architecture", () => {
     expect(readFileSync(join(store.botWorkspaceDir, "pulled.txt"), "utf8")).toBe("hello-from-box-world");
   });
 
-  it("auto-wakes a stopped local Docker box container via DockerBoxManager.ensureRunning()", async () => {
-    const dataDir = mkdtempSync(join(tmpdir(), "qj-autowake-"));
-    cleanups.push(() => rmSync(dataDir, { recursive: true, force: true }));
-    const backend = await startMockBoxBackend();
-    cleanups.push(() => backend.close());
-
-    let running = false;
-    let gwPort = 0;
-    const startedCommands: string[][] = [];
-    const mockDriver: DockerBoxDriver = {
-      async runDocker(args) {
-        startedCommands.push([...args]);
-        if (args[0] === "version") return { exitCode: 0, stdout: "29.1.3\n", stderr: "" };
-        if (args[0] === "inspect" && args.includes("{{.State.Running}}|{{.Config.Image}}")) {
-          return { exitCode: 0, stdout: `${running ? "true" : "false"}|qianji-box:local\n`, stderr: "" };
-        }
-        if (args[0] === "inspect" && args.includes("{{.Id}}")) {
-          return { exitCode: 0, stdout: "cid-123\n", stderr: "" };
-        }
-        if (args[0] === "start") {
-          running = true;
-          return { exitCode: 0, stdout: "qianji-bot-box\n", stderr: "" };
-        }
-        if (args[0] === "port") {
-          return { exitCode: 0, stdout: `127.0.0.1:${gwPort}\n`, stderr: "" };
-        }
-        return { exitCode: 1, stdout: "", stderr: "unexpected" };
-      },
-    };
-
-    const manager = new DockerBoxManager({ dataDir, driver: mockDriver });
-    const gw = createExecutionGateway({ token: manager.token, ports: backend.ports });
-    const addr = await gw.start(0, "127.0.0.1");
-    gwPort = addr.port;
-    cleanups.push(() => gw.close());
-
-    const probeBefore = await manager.probeStatus();
-    expect(probeBefore.state).toBe("stopped");
-
-    const woken = await manager.ensureRunning();
-    expect(woken.state).toBe("running");
-    expect(woken.services.desktop).toBe(true);
-    expect(woken.endpointUrl).toBe(`http://127.0.0.1:${gwPort}`);
-    expect(startedCommands.some((c) => c[0] === "start" && c[1] === "qianji-bot-box")).toBe(true);
-  });
-
-  it("enforces strict virtual-desktop-only isolation when local computer master switch is off (permission === never)", async () => {
-    // 1. Native tool schema filtering hides local host tools while keeping virtual desktop tools
-    const isolatedSchemas = getBotNativeToolSchemas(false).map((t) => t.name);
+  it("enforces strict remote-desktop-only isolation when local computer master switch is off (permission === never)", async () => {
+    // 1. Native tool schema filtering hides local host tools while keeping remote desktop tools,
+    //    and hides remote desktop tools when no remote Execution Node is enabled.
+    const isolatedSchemas = getBotNativeToolSchemas(false, true).map((t) => t.name);
     expect(isolatedSchemas).not.toContain("local_machine_exec");
     expect(isolatedSchemas).not.toContain("local_machine_read");
     expect(isolatedSchemas).not.toContain("copy_to_box");
     expect(isolatedSchemas).not.toContain("copy_from_box");
     expect(isolatedSchemas).not.toContain("bot_watch_process");
+    expect(isolatedSchemas).not.toContain("bot_setup_virtual_desktop");
     expect(isolatedSchemas).toContain("box_screenshot");
     expect(isolatedSchemas).toContain("computer_use");
     expect(isolatedSchemas).toContain("bot_request_takeover");
+
+    const localOnlySchemas = getBotNativeToolSchemas(true, false).map((t) => t.name);
+    expect(localOnlySchemas).toContain("local_machine_exec");
+    expect(localOnlySchemas).toContain("local_machine_read");
+    expect(localOnlySchemas).not.toContain("box_screenshot");
+    expect(localOnlySchemas).not.toContain("computer_use");
+    expect(localOnlySchemas).not.toContain("bot_request_takeover");
+    expect(localOnlySchemas).not.toContain("copy_to_box");
+    expect(localOnlySchemas).not.toContain("copy_from_box");
+    expect(localOnlySchemas).not.toContain("bot_setup_virtual_desktop");
 
     const dataDir = mkdtempSync(join(tmpdir(), "qj-strict-box-only-"));
     cleanups.push(() => rmSync(dataDir, { recursive: true, force: true }));
@@ -780,7 +743,7 @@ describe("RokBot-aligned Virtual Computer & Local-Exec Architecture", () => {
     const botSnap = await rpc.invoke<{ mainSessionId: string; botCwd: string }>("bot.getSnapshot", {});
     const env = { sessionId: botSnap.mainSessionId, cwd: botSnap.botCwd, signal: new AbortController().signal };
 
-    // Turn OFF `允许操作本机电脑` (`never`) while no box is connected -> ALL workspace tools hard-block with zero host fallback
+    // Turn OFF `允许操作本机电脑` (`never`) while no remote box is connected -> ALL workspace tools hard-block with zero host fallback
     await rpc.invoke("bot.computer.localPermission.set", { permission: "never" });
     expect(host.ctx.tools.schemas(botSnap.mainSessionId).map((t) => t.name)).not.toContain("computer_click");
 
@@ -794,12 +757,12 @@ describe("RokBot-aligned Virtual Computer & Local-Exec Architecture", () => {
     ]) {
       const res = await host.ctx.tools.execute(toolCall, env);
       expect(res.isError).toBe(true);
-      expect(res.content.map((c) => (c.type === "text" ? c.text : "")).join("")).toContain("仅允许在虚拟桌面内操作");
+      expect(res.content.map((c) => (c.type === "text" ? c.text : "")).join("")).toContain("仅允许在远程桌面内操作");
     }
     expect(existsSync(join(botSnap.botCwd, "should-not-exist.txt"))).toBe(false);
     expect(readFileSync(join(botSnap.botCwd, "host-only.txt"), "utf8")).toBe("secret-local-file");
 
-    // Connect box while `permission === "never"` -> `edit` runs strictly inside box, never touching host
+    // Connect remote box while `permission === "never"` -> `edit` runs strictly inside remote box, never touching host
     await rpc.invoke("bot.computer.executionNode.save", {
       enabled: true,
       name: "Isolated Box",
@@ -815,106 +778,135 @@ describe("RokBot-aligned Virtual Computer & Local-Exec Architecture", () => {
     expect(backend.files.get("/workspace/from-box.txt")?.toString("utf8")).toBe("hello-from-box-sandbox");
   });
 
-  it("materializes bundled box context and runs one-click LocalBoxProvisioner (WSL2 install + reboot detection)", async () => {
-    const dataDir = mkdtempSync(join(tmpdir(), "qj-provision-"));
+  it("enforces local sandboxed vs unsandboxed execution modes (paths, env scrubbing, command guards, find/grep)", async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), "qj-local-sandbox-"));
+    const externalDir = mkdtempSync(join(tmpdir(), "qj-local-sandbox-ext-"));
     cleanups.push(() => rmSync(dataDir, { recursive: true, force: true }));
+    cleanups.push(() => rmSync(externalDir, { recursive: true, force: true }));
+    writeFileSync(join(dataDir, "settings.json"), '{"secret":"hidden"}', "utf8");
+    writeFileSync(join(externalDir, "outside.txt"), "initial-outside-text", "utf8");
 
-    // 1. Bundled build context materialization without repo lookup
-    const ctxDir = resolveBoxBuildContextDir(dataDir, {
-      skipRepoLookup: true,
-      bundledOverride: {
-        dockerfile: "FROM node:22-bookworm-slim\n",
-        boxDaemonMjs: "console.log('daemon');\n",
-        desktopSessionPy: "print('desktop')\n",
-      },
-    });
-    expect(ctxDir).toBe(join(dataDir, "bot", "box-build-context"));
-    expect(readFileSync(join(dataDir, "bot", "box-build-context", "Dockerfile"), "utf8")).toContain("node:22");
-    expect(existsSync(join(dataDir, "bot", "box-build-context", ".manifest-hash"))).toBe(true);
-
-    // 2. WSL2 auto-install flow -> ready
-    const backend = await startMockBoxBackend();
-    cleanups.push(() => backend.close());
-    let dockerUp = false;
-    let imageBuilt = false;
-    let running = false;
-    let gwPort = 0;
-
-    const mockDriver: DockerBoxDriver = {
-      async runDocker(args) {
-        if (args[0] === "version") {
-          return dockerUp ? { exitCode: 0, stdout: "28.1.0\n", stderr: "" } : { exitCode: 1, stdout: "", stderr: "down" };
-        }
-        if (args[0] === "image" && args[1] === "inspect") {
-          return imageBuilt ? { exitCode: 0, stdout: "sha256:img\n", stderr: "" } : { exitCode: 1, stdout: "", stderr: "missing" };
-        }
-        if (args[0] === "build") {
-          imageBuilt = true;
-          return { exitCode: 0, stdout: "built\n", stderr: "" };
-        }
-        if (args[0] === "inspect" && args.includes("{{.State.Running}}|{{.Config.Image}}")) {
-          return running ? { exitCode: 0, stdout: "true|qianji-box:local\n", stderr: "" } : { exitCode: 1, stdout: "", stderr: "none" };
-        }
-        if (args[0] === "inspect" && args.includes("{{.Id}}")) {
-          return running ? { exitCode: 0, stdout: "cid-new\n", stderr: "" } : { exitCode: 1, stdout: "", stderr: "none" };
-        }
-        if (args[0] === "run") {
-          running = true;
-          return { exitCode: 0, stdout: "cid-new\n", stderr: "" };
-        }
-        if (args[0] === "port") {
-          return { exitCode: 0, stdout: `127.0.0.1:${gwPort}\n`, stderr: "" };
-        }
-        return { exitCode: 0, stdout: "", stderr: "" };
-      },
-    };
-    const dockerBox = new DockerBoxManager({ dataDir, driver: mockDriver });
-    const gw = createExecutionGateway({ token: dockerBox.token, ports: backend.ports });
-    const addr = await gw.start(0, "127.0.0.1");
-    gwPort = addr.port;
-    cleanups.push(() => gw.close());
-
-    const seenStages: string[] = [];
-    const provisioner = new LocalBoxProvisioner({
-      dockerBox,
-      platform: "win32",
-      pollIntervalMs: 10,
-      engineWaitMs: 200,
-      existsFn: (p) => p.toLowerCase().endsWith("wsl.exe"),
-      execRunner: async (cmd, args) => {
-        if (args[0] === "-l" && args[1] === "-q") return { exitCode: 0, stdout: "Ubuntu\n", stderr: "" };
-        if (args.includes("command -v docker")) return { exitCode: 1, stdout: "", stderr: "" };
-        if (args.some((a) => a.includes("docker.io"))) {
-          dockerUp = true;
-          return { exitCode: 0, stdout: "installed\n", stderr: "" };
-        }
-        return { exitCode: 1, stdout: "", stderr: `unexpected ${cmd}` };
-      },
-      onProgress: (st) => seenStages.push(st.stage),
+    const prevApiKey = process.env.OPENAI_API_KEY;
+    process.env.OPENAI_API_KEY = "placeholder-openai-key-scrub-verify";
+    cleanups.push(() => {
+      if (prevApiKey === undefined) delete process.env.OPENAI_API_KEY;
+      else process.env.OPENAI_API_KEY = prevApiKey;
     });
 
-    const outcome = await provisioner.setup();
-    expect(outcome.ok).toBe(true);
-    expect(outcome.setup.stage).toBe("ready");
-    expect(seenStages).toEqual(["detecting", "installing-engine", "building-image", "starting-container", "ready"]);
-
-    // 3. Reboot-required flow when fresh Windows has no WSL distro yet
-    dockerUp = false;
-    const rebootProv = new LocalBoxProvisioner({
-      dockerBox,
-      platform: "win32",
-      pollIntervalMs: 10,
-      engineWaitMs: 100,
-      existsFn: (p) => p.toLowerCase().endsWith("wsl.exe"),
-      execRunner: async (_cmd, args) => {
-        if (args[0] === "-l" && args[1] === "-q") return { exitCode: 0, stdout: "", stderr: "" };
-        if (args.some((a) => a.includes("--install"))) return { exitCode: 0, stdout: "reboot required", stderr: "" };
-        return { exitCode: 1, stdout: "", stderr: "0x80370114" };
-      },
+    const host: Host = createHost({
+      version: "0.4.0-test",
+      dataDir,
+      plugins: [
+        [SpyRpc],
+        [Credentials, { file: join(dataDir, "credentials.json") }],
+        [Sessions],
+        [SystemPrompt],
+        [Ui],
+        [Tools],
+        [toolFs],
+        [botPlugin, { dataDir, displayName: "千机沙箱测试" }],
+      ],
     });
-    const rebootOutcome = await rebootProv.setup();
-    expect(rebootOutcome.ok).toBe(false);
-    expect(rebootOutcome.setup.stage).toBe("reboot-required");
+    await host.start();
+    cleanups.push(() => host.stop());
+
+    host.ctx.tools.register({
+      name: "bash",
+      description: "host bash",
+      parameters: { type: "object", properties: { command: { type: "string" } } },
+      execute: async () => ({ content: [{ type: "text", text: "HOST_BASH" }] }),
+    });
+
+    const rpc = host.ctx.rpc as unknown as SpyRpc;
+    const botSnap = await rpc.invoke<{ mainSessionId: string; botCwd: string }>("bot.getSnapshot", {});
+    const env = { sessionId: botSnap.mainSessionId, cwd: botSnap.botCwd, signal: new AbortController().signal };
+
+    // 1. Default mode is "sandboxed" with box.source === "none"
+    const initialSnap = await rpc.invoke<BotComputerSnapshot>("bot.computer.getSnapshot", {});
+    expect(initialSnap.box.source).toBe("none");
+    expect(initialSnap.localComputer.sandboxMode).toBe("sandboxed");
+
+    // Sandboxed mode blocks dangerous registry command BEFORE queuing any approval card
+    const blockedCmd = await host.ctx.tools.execute(
+      { id: "sb-reg", name: "bash", args: { command: "reg add HKCU\\Software\\Test /v A /d B" } },
+      env,
+    );
+    expect(blockedCmd.isError).toBe(true);
+    expect(blockedCmd.content.map((c) => (c.type === "text" ? c.text : "")).join("")).toMatch(/Registry/i);
+
+    // Sandboxed mode scrubs OPENAI_API_KEY and sets QIANJI_SANDBOX=1
+    await rpc.invoke("bot.computer.localPermission.set", { permission: "always" });
+    const envCmd = process.platform === "win32"
+      ? 'Write-Output ("SB=" + $env:QIANJI_SANDBOX + ";KEY=" + $env:OPENAI_API_KEY)'
+      : 'echo "SB=$QIANJI_SANDBOX;KEY=$OPENAI_API_KEY"';
+    const sbEnvOut = await host.ctx.tools.execute({ id: "sb-env", name: "bash", args: { command: envCmd } }, env);
+    expect(sbEnvOut.isError).not.toBe(true);
+    const sbEnvText = sbEnvOut.content.map((c) => (c.type === "text" ? c.text : "")).join("");
+    expect(sbEnvText).toContain("SB=1;KEY=");
+    expect(sbEnvText).not.toContain("placeholder-openai-key-scrub-verify");
+
+    // Sandboxed mode blocks writes outside workspace & blocks sensitive dataDir reads, while supporting local find/grep
+    writeFileSync(join(botSnap.botCwd, "note-alpha.md"), "hello qianji local search\n", "utf8");
+    const findRes = await host.ctx.tools.execute({ id: "sb-find", name: "find", args: { path: ".", pattern: "*.md" } }, env);
+    expect(findRes.isError).not.toBe(true);
+    expect(findRes.content.map((c) => (c.type === "text" ? c.text : "")).join("")).toContain("note-alpha.md");
+
+    const grepRes = await host.ctx.tools.execute({ id: "sb-grep", name: "grep", args: { path: ".", pattern: "qianji local" } }, env);
+    expect(grepRes.isError).not.toBe(true);
+    expect(grepRes.content.map((c) => (c.type === "text" ? c.text : "")).join("")).toContain("note-alpha.md:1:");
+
+    const sbExtWrite = await host.ctx.tools.execute(
+      { id: "sb-w", name: "write", args: { path: join(externalDir, "blocked.txt"), content: "no" } },
+      env,
+    );
+    expect(sbExtWrite.isError).toBe(true);
+    expect(existsSync(join(externalDir, "blocked.txt"))).toBe(false);
+
+    // 2. Switch to "unsandboxed" mode via RPC
+    const switched = await rpc.invoke<{ sandboxMode: string; snapshot: BotComputerSnapshot }>(
+      "bot.computer.localSandbox.set",
+      { sandboxMode: "unsandboxed" },
+    );
+    expect(switched.sandboxMode).toBe("unsandboxed");
+    expect(switched.snapshot.localComputer.sandboxMode).toBe("unsandboxed");
+
+    // Unsandboxed + ask gates external writes until approved, while always allows direct external write & full host env
+    await rpc.invoke("bot.computer.localPermission.set", { permission: "ask" });
+    const gatedExtWrite = await host.ctx.tools.execute(
+      { id: "usb-w-ask", name: "write", args: { path: join(externalDir, "allowed.txt"), content: "unsandboxed-ok" } },
+      env,
+    );
+    expect(gatedExtWrite.isError).toBe(true);
+    expect(existsSync(join(externalDir, "allowed.txt"))).toBe(false);
+
+    await rpc.invoke("bot.computer.localPermission.set", { permission: "always" });
+    const okExtWrite = await host.ctx.tools.execute(
+      { id: "usb-w-ok", name: "write", args: { path: join(externalDir, "allowed.txt"), content: "unsandboxed-ok" } },
+      env,
+    );
+    expect(okExtWrite.isError).not.toBe(true);
+    expect(readFileSync(join(externalDir, "allowed.txt"), "utf8")).toBe("unsandboxed-ok");
+
+    // Unsandboxed mode allows reading sensitive path and preserves host env vars, while still blocking self-kill
+    const okSecretRead = await host.ctx.tools.execute(
+      { id: "usb-r", name: "read", args: { path: join(dataDir, "settings.json") } },
+      env,
+    );
+    expect(okSecretRead.isError).not.toBe(true);
+    expect(okSecretRead.content.map((c) => (c.type === "text" ? c.text : "")).join("")).toContain("hidden");
+
+    const usbEnvOut = await host.ctx.tools.execute({ id: "usb-env", name: "bash", args: { command: envCmd } }, env);
+    expect(usbEnvOut.isError).not.toBe(true);
+    const usbEnvText = usbEnvOut.content.map((c) => (c.type === "text" ? c.text : "")).join("");
+    expect(usbEnvText).toContain("KEY=placeholder-openai-key-scrub-verify");
+    expect(usbEnvText).not.toContain("SB=1");
+
+    const selfKill = await host.ctx.tools.execute(
+      { id: "usb-kill", name: "bash", args: { command: `taskkill /F /IM qianji.exe` } },
+      env,
+    );
+    expect(selfKill.isError).toBe(true);
+    expect(selfKill.content.map((c) => (c.type === "text" ? c.text : "")).join("")).toMatch(/已拦截针对千机自身进程/);
   });
 
   it("coalesces duplicate local approvals, unlocks ask-mode session on approval, and promotes explicit chat approval replies", async () => {

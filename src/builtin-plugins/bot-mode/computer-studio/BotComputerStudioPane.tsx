@@ -1,13 +1,12 @@
 /**
- * Minimal 1:1 RokBot Single-Surface Live Desktop Viewer (`BotComputerStudioPane`).
+ * Single-Surface Live Remote Desktop Viewer (`BotComputerStudioPane`).
  *
- * Shows ONLY the clean live VNC screen (`BotVncCanvas`), optional Handoff alert,
- * and Takeover / Hand-Back toggle — zero Docker container ops buttons, zero OSD bar,
- * and zero spec ledger clutter.
+ * Shows the clean live VNC screen (`BotVncCanvas`), optional Handoff alert,
+ * and Takeover / Hand-Back toggle for connected Remote Execution Nodes.
  */
 import type { ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
-import { AlertTriangle, Check, Hand, Loader2, Maximize2, Play, Settings, Sparkles, X } from "lucide-react";
+import { AlertTriangle, Check, Hand, Loader2, Maximize2, Settings, X } from "lucide-react";
 import { openBotModal, useBotSnapshot } from "../botStore";
 import { BotVncCanvas } from "./BotVncCanvas";
 import { closeComputerStudio, patchComputerStudioUi } from "./computerStudioStore";
@@ -25,13 +24,10 @@ export function BotComputerStudioPane({
   const botSnap = useBotSnapshot();
   const studio = useComputerStudio(ctx);
   const { snapshot: snap, ui } = studio;
-  const isRemote = snap.box.source === "execution-node";
   const isRunning = snap.box.state === "running";
   const isHandoffActive = snap.handoff.status === "active";
   const isHandoffRequested = snap.handoff.status === "requested";
   const showLiveVnc = snap.box.desktopReady && snap.box.vncUrl !== null;
-  const setup = snap.setup;
-  const isSetupRunning = setup?.running === true || ui.busyAction === "box:setupLocal";
 
   const handleClose = () => {
     if (onClose) {
@@ -137,33 +133,11 @@ export function BotComputerStudioPane({
                   <span className="dot files" />
                   <span className="dot term" />
                 </div>
-                {!isRemote && isSetupRunning ? (
-                  <div className="qj-cs-standby-stack" data-testid="computer-setup-progress">
-                    <span className="qj-rokbot-screen-ghost-pill">
-                      <Loader2 size={12} className="animate-spin" />
-                      <span>
-                        {setup?.stepLabel || "正在配置本地虚拟桌面…"}
-                        {setup && setup.stepIndex > 0 ? ` (${setup.stepIndex}/${setup.totalSteps})` : ""}
-                      </span>
-                    </span>
-                    {setup?.detail && <span className="qj-cs-standby-hint">{setup.detail}</span>}
-                  </div>
-                ) : !isRemote && !snap.box.dockerAvailable ? (
+                {!snap.executionNode.enabled || snap.box.state === "error" || snap.box.state === "stopped" || snap.box.state === "unavailable" ? (
                   <div className="qj-cs-standby-stack">
-                    {(setup?.stage === "reboot-required" || setup?.error) && (
-                      <span className="qj-cs-standby-hint" data-testid="computer-setup-status-msg">
-                        {setup.detail ?? setup.error}
-                      </span>
+                    {snap.box.error && (
+                      <span className="qj-cs-standby-hint">{snap.box.error}</span>
                     )}
-                    <button
-                      type="button"
-                      data-testid="computer-setup-local-btn"
-                      className="qj-rokbot-screen-setup-btn"
-                      onClick={() => void studio.setupLocalBox()}
-                    >
-                      <Sparkles size={12.5} />
-                      <span>一键配置本地虚拟桌面</span>
-                    </button>
                     <button
                       type="button"
                       data-testid="computer-goto-settings-btn"
@@ -171,31 +145,9 @@ export function BotComputerStudioPane({
                       onClick={openComputerSettings}
                     >
                       <Settings size={12} />
-                      <span>电脑与远程节点设置</span>
+                      <span>{snap.executionNode.enabled ? "检查远程执行节点" : "配置远程桌面节点"}</span>
                     </button>
                   </div>
-                ) : !isRemote && snap.box.state === "stopped" ? (
-                  <div className="qj-cs-standby-stack">
-                    <button
-                      type="button"
-                      data-testid="computer-start-local-btn"
-                      className="qj-rokbot-screen-setup-btn"
-                      onClick={() => void studio.runBoxAction("start")}
-                    >
-                      <Play size={12} />
-                      <span>启动本地虚拟桌面</span>
-                    </button>
-                  </div>
-                ) : isRemote && snap.box.state === "error" ? (
-                  <button
-                    type="button"
-                    data-testid="computer-goto-settings-btn"
-                    className="qj-rokbot-screen-ghost-pill"
-                    onClick={openComputerSettings}
-                  >
-                    <Settings size={12} />
-                    <span>检查远程执行节点</span>
-                  </button>
                 ) : (
                   <button
                     type="button"
@@ -203,7 +155,7 @@ export function BotComputerStudioPane({
                     onClick={() => void studio.refreshSnapshot()}
                   >
                     <Loader2 size={12} className="animate-spin" />
-                    <span>桌面准备中…</span>
+                    <span>正在连接远程桌面…</span>
                   </button>
                 )}
               </div>

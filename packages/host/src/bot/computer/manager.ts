@@ -1,11 +1,12 @@
 /**
- * Unified RokBot-aligned Virtual Computer Manager (`packages/host/src/bot/computer/manager.ts`).
+ * Unified Remote Desktop & Local Computer Manager (`packages/host/src/bot/computer/manager.ts`).
  *
  * Coordinates:
- * 1. Bot's dedicated Linux desktop (`box`: local Docker container OR remote `ExecutionNode`),
+ * 1. Optional Remote Desktop (`box`: remote `ExecutionNode` via `rokbot-execution/v1`),
  *    with idle-quiesce reload semantics when switching nodes during active turns.
- * 2. Ticketed VNC WebSocket proxy (`VncWsGateway`) hiding raw container/node credentials.
- * 3. `LocalExecController` (`This Computer`) with asymmetric path guard & turn-epoch approvals.
+ * 2. Ticketed VNC WebSocket proxy (`VncWsGateway`) hiding raw node credentials.
+ * 3. `LocalExecController` (`This Computer`) with `sandboxed | unsandboxed` modes,
+ *    `ask | always | never` approvals, and turn-epoch approval retirement.
  * 4. `BoxHandoff` state machine, chunked SHA-256 `CopyToBox`/`CopyFromBox`, and `computerUse` subagent.
  */
 import { randomUUID } from "node:crypto";
@@ -14,7 +15,7 @@ import type {
   BotBoxActionKind, BotBoxHandoffActionParams, BotBoxHandoffState, BotBoxStatus,
   BotComputerEventNotification, BotComputerSnapshot, BotDesktopNotificationPayload,
   BotExecutionNodeConfigInput, BotExecutionNodePublicConfig, BotExecutionNodeTestResult,
-  BotLocalBoxSetupState, LocalToolPermission,
+  LocalSandboxMode, LocalToolPermission,
 } from "@qianji/protocol";
 import type { ModelRef } from "@qianji/session";
 import type { ToolCall, ToolEnv, ToolOutput } from "@qianji/tools";
@@ -26,10 +27,8 @@ import {
   executeLocalMachineAction, syncVirtualServerFromSnapshot, transitionBoxHandoff,
 } from "./bot-computer-tools.ts";
 import { runComputerUseSubagent } from "./computer-use-subagent.ts";
-import { DockerBoxManager, type DockerBoxDriver } from "./docker-box-manager.ts";
 import { testExecutionNodeHealth, validateExecutionNode } from "./execution-gateway.ts";
 import { streamTransferBetweenBoxes } from "./file-transfer.ts";
-import { LocalBoxProvisioner, type ProvisionExecRunner } from "./local-box-provisioner.ts";
 import { LocalExecController, type LocalExecApprovalBridge } from "./local-exec.ts";
 import { RemoteBox } from "./remote-box.ts";
 import { VncWsGateway } from "./vnc-tickets.ts";
@@ -57,20 +56,13 @@ export interface VirtualComputerManagerDeps {
   vault: BotSecretVault;
   approvalBridge?: LocalExecApprovalBridge;
   isHarnessBusy?: () => boolean;
-  dockerDriver?: DockerBoxDriver;
-  provisionExecRunner?: ProvisionExecRunner;
-  localEndpointOverride?: () => { url: string; token: string } | null;
   fetchFn?: typeof fetch;
-  autoWakeBox?: boolean;
 }
 
 export class VirtualComputerManager {
-  readonly dockerBox: DockerBoxManager;
-  readonly provisioner: LocalBoxProvisioner;
   readonly vnc: VncWsGateway;
   readonly localExec: LocalExecController;
 
-  private readonly autoWakeBox: boolean;
   private broadcaster: ((channel: string, payload: unknown) => void) | undefined;
   private harnessBusyProbe: (() => boolean) | undefined;
   private activeRemoteBox: RemoteBox | null = null;
@@ -79,22 +71,11 @@ export class VirtualComputerManager {
   private pendingReload = false;
   private latestScreenshotBase64: string | undefined;
   private cachedPermission: LocalToolPermission = "ask";
+  private cachedSandboxMode: LocalSandboxMode = "sandboxed";
   private lastSnapshot: BotComputerSnapshot | null = null;
 
   constructor(private readonly deps: VirtualComputerManagerDeps) {
-    this.autoWakeBox = deps.autoWakeBox ?? (process.env.VITEST !== "true" && process.env.NODE_ENV !== "test");
     this.harnessBusyProbe = deps.isHarnessBusy;
-    this.dockerBox = new DockerBoxManager({
-      dataDir: deps.dataDir,
-      driver: deps.dockerDriver,
-      fetchFn: deps.fetchFn,
-      localEndpointOverride: deps.localEndpointOverride,
-    });
-    this.provisioner = new LocalBoxProvisioner({
-      dockerBox: this.dockerBox,
-      execRunner: deps.provisionExecRunner,
-      onProgress: (setup) => { this.emitComputerEvent({ kind: "setupProgress", setup }); },
-    });
     this.vnc = new VncWsGateway();
     this.vnc.setUpstreamResolver(async () => {
       await this.getSnapshot();
@@ -108,6 +89,13 @@ export class VirtualComputerManager {
         this.cachedPermission = next;
         const st = await this.deps.ensureLoaded();
         st.localToolPermission = next;
+        this.deps.persist();
+      },
+      getSandboxMode: () => this.cachedSandboxMode,
+      setSandboxMode: async (next) => {
+        this.cachedSandboxMode = next;
+        const st = await this.deps.ensureLoaded();
+        st.localSandboxMode = next;
         this.deps.persist();
       },
       hasNativeGuiHelper: () => Boolean(this.deps.getComputerHelperPath()?.trim()),
@@ -125,8 +113,12 @@ export class VirtualComputerManager {
   private ensureNodeRecord(st: PersistedBotState): PersistedExecutionNodeRecord {
     if (!st.executionNode) st.executionNode = buildDefaultExecutionNodeRecord();
     if (!st.localToolPermission) st.localToolPermission = "ask";
+    if (st.localSandboxMode !== "sandboxed" && st.localSandboxMode !== "unsandboxed") {
+      st.localSandboxMode = "sandboxed";
+    }
     if (!st.boxHandoff) st.boxHandoff = { status: "idle" };
     this.cachedPermission = st.localToolPermission;
+    this.cachedSandboxMode = st.localSandboxMode;
     return st.executionNode;
   }
 
@@ -168,7 +160,6 @@ export class VirtualComputerManager {
         return {
           source: "execution-node",
           state: "running",
-          dockerAvailable: false,
           containerName: rec.name,
           image: "remote-execution-node",
           desktopReady: services.desktop && vncUrl !== null,
@@ -181,7 +172,6 @@ export class VirtualComputerManager {
       return {
         source: "execution-node",
         state: "error",
-        dockerAvailable: false,
         containerName: rec.name,
         image: "remote-execution-node",
         desktopReady: false,
@@ -191,42 +181,19 @@ export class VirtualComputerManager {
       };
     }
 
-    let probe = await this.dockerBox.probeStatus();
-    if (this.autoWakeBox && probe.dockerAvailable && probe.state !== "running") {
-      probe = await this.dockerBox.ensureRunning();
-    }
-    if (probe.state === "running" && probe.endpointUrl) {
-      const localBox = new RemoteBox({ baseUrl: probe.endpointUrl, token: probe.token, fetchFn: this.deps.fetchFn });
-      this.activeRemoteBox = localBox;
-      this.appliedRevision = rec.revision;
-      this.activeName = probe.containerName;
-      this.pendingReload = false;
-      this.vnc.setUpstreamTarget({ kind: "ws", wsUrl: localBox.vncUpstreamWsUrl, bearerToken: probe.token });
-      const vncUrl = probe.services.desktop ? await this.vnc.ensureUrl() : null;
-      return {
-        source: "local-docker",
-        state: "running",
-        dockerAvailable: probe.dockerAvailable,
-        containerName: probe.containerName,
-        image: probe.image,
-        desktopReady: probe.services.desktop && vncUrl !== null,
-        services: probe.services,
-        vncUrl,
-      };
-    }
-
     this.activeRemoteBox = null;
+    this.appliedRevision = rec.revision;
+    this.activeName = null;
+    this.pendingReload = false;
     this.vnc.setUpstreamTarget(null);
     return {
-      source: "local-docker",
-      state: probe.state,
-      dockerAvailable: probe.dockerAvailable,
-      containerName: probe.containerName,
-      image: probe.image,
+      source: "none",
+      state: "stopped",
+      containerName: "",
+      image: "",
       desktopReady: false,
-      services: probe.services,
+      services: { exec: false, windows: false, desktop: false },
       vncUrl: null,
-      ...(probe.error ? { error: probe.error } : {}),
     };
   }
 
@@ -248,7 +215,6 @@ export class VirtualComputerManager {
         },
         localComputer,
         handoff,
-        setup: this.provisioner.state,
         ...(this.latestScreenshotBase64 ? { latestScreenshotBase64: this.latestScreenshotBase64 } : {}),
       };
     }
@@ -258,7 +224,6 @@ export class VirtualComputerManager {
       handoff,
       pendingReload: this.pendingReload,
       activeName: this.activeName,
-      setup: this.provisioner.state,
       latestScreenshotBase64: this.latestScreenshotBase64,
     });
   }
@@ -272,7 +237,6 @@ export class VirtualComputerManager {
       executionNode,
       localComputer: this.localExec.getInfo(),
       handoff: st.boxHandoff ?? { status: "idle" },
-      setup: this.provisioner.state,
       ...(this.latestScreenshotBase64 ? { latestScreenshotBase64: this.latestScreenshotBase64 } : {}),
     };
     syncVirtualServerFromSnapshot(st, snapshot);
@@ -280,44 +244,16 @@ export class VirtualComputerManager {
     return snapshot;
   }
 
-  async setupLocalBox(): Promise<{ ok: boolean; message: string; setup: BotLocalBoxSetupState; snapshot: BotComputerSnapshot }> {
+  async performBoxAction(_action: BotBoxActionKind): Promise<{ ok: boolean; message: string; snapshot: BotComputerSnapshot }> {
     const st = await this.deps.ensureLoaded();
     const rec = this.ensureNodeRecord(st);
+    const snap = await this.getSnapshot();
+    this.emitComputerEvent({ kind: "snapshot", snapshot: snap });
     if (rec.enabled) {
-      rec.enabled = false;
-      rec.revision = randomUUID();
-      st.virtualServer.mode = "local";
-      this.vnc.revokeAll();
-      this.deps.persist();
-    }
-    const res = await this.provisioner.setup();
-    const snapshot = await this.getSnapshot();
-    this.deps.persist();
-    this.emitComputerEvent({ kind: "snapshot", snapshot });
-    return { ok: res.ok, message: res.message, setup: res.setup, snapshot };
-  }
-
-  async performBoxAction(action: BotBoxActionKind): Promise<{ ok: boolean; message: string; snapshot: BotComputerSnapshot }> {
-    const st = await this.deps.ensureLoaded();
-    const rec = this.ensureNodeRecord(st);
-    if (rec.enabled) {
-      const snap = await this.getSnapshot();
       const ok = snap.box.state === "running";
-      this.emitComputerEvent({ kind: "snapshot", snapshot: snap });
       return { ok, message: ok ? `远程执行节点「${rec.name}」已连接` : (snap.box.error ?? "远程执行节点不可用"), snapshot: snap };
     }
-    const res =
-      action === "start"
-        ? await this.dockerBox.start()
-        : action === "stop"
-          ? await this.dockerBox.stop()
-          : action === "restart"
-            ? await this.dockerBox.restart()
-            : await this.dockerBox.recreate();
-    const snapshot = await this.getSnapshot();
-    this.deps.persist();
-    this.emitComputerEvent({ kind: "snapshot", snapshot });
-    return { ok: res.ok, message: res.message, snapshot };
+    return { ok: false, message: "当前为本地电脑执行模式，未启用远程桌面节点", snapshot: snap };
   }
 
   async saveExecutionNode(input: BotExecutionNodeConfigInput): Promise<{ executionNode: BotExecutionNodePublicConfig; snapshot: BotComputerSnapshot }> {
@@ -337,6 +273,7 @@ export class VirtualComputerManager {
       privateNetwork: validated.privateNetwork,
       revision: nextRevision,
     };
+    st.virtualServer.mode = validated.enabled ? "remote" : "local";
     this.deps.persist();
 
     // Idle-quiesce semantics: if a Bot turn is mid-flight, mark pendingReload and apply on settle.
@@ -380,6 +317,13 @@ export class VirtualComputerManager {
     return { permission, snapshot };
   }
 
+  async setLocalSandboxMode(sandboxMode: LocalSandboxMode): Promise<{ sandboxMode: LocalSandboxMode; snapshot: BotComputerSnapshot }> {
+    await this.localExec.setSandboxMode(sandboxMode);
+    const snapshot = await this.getSnapshot();
+    this.emitComputerEvent({ kind: "snapshot", snapshot });
+    return { sandboxMode, snapshot };
+  }
+
   async handoff(params: BotBoxHandoffActionParams): Promise<{ handoff: BotBoxHandoffState; snapshot: BotComputerSnapshot }> {
     const st = await this.deps.ensureLoaded();
     this.ensureNodeRecord(st);
@@ -398,7 +342,7 @@ export class VirtualComputerManager {
       await this.getSnapshot();
     }
     if (!this.activeRemoteBox) {
-      throw new Error("Bot virtual computer (`box`) is not running. Start local Docker desktop or configure an Execution Node in Settings → 电脑.");
+      throw new Error("未连接远程桌面节点（Execution Node）。请在「设置 → 电脑」中配置并启用远程桌面节点后再使用远程桌面工具。");
     }
     return this.activeRemoteBox;
   }
@@ -463,10 +407,10 @@ export class VirtualComputerManager {
     return executeLocalMachineAction(kind, args, env, this.localExec);
   }
 
-  /** Intercepts workspace bash/file tools in Bot sessions: routes to `box` when running, else local workspace guard. */
+  /** Intercepts workspace bash/file tools in Bot sessions: routes to remote `box` when enabled, else local computer. */
   async executeBotTool(call: ToolCall, env: ToolEnv, st: PersistedBotState): Promise<ToolOutput | undefined> {
-    this.ensureNodeRecord(st);
-    if (!this.activeRemoteBox && this.autoWakeBox && BOT_WORKSPACE_INTERCEPTED_TOOLS.has(call.name)) {
+    const rec = this.ensureNodeRecord(st);
+    if (!this.activeRemoteBox && rec.enabled && BOT_WORKSPACE_INTERCEPTED_TOOLS.has(call.name)) {
       await this.getSnapshot();
     }
     return executeBotWorkspaceTool({ call, env, activeBox: this.activeRemoteBox, localExec: this.localExec });

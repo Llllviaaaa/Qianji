@@ -17,7 +17,7 @@
 - **Decision Needed**: Confirm whether to keep the mirror indefinitely as a stable compatibility layer or schedule migration of all bundled plugins (`plugins/*`) to `ctx.slots` followed by a formal deprecation timeline.
 
 ### PD-03: Legacy Environment Variable & Workspace Path Fallbacks (`PID_*`, `<workspace>/.pid/`)
-- **Location**: `PID_HARNESS_TOKEN`, `PID_COMPUTER_HELPER` (3 files), `PID_SECRET_` (`packages/tool-bash/src/sandbox.ts`), `ROKBOT_BOX_IMAGE` (`docker-box-manager.ts`), `PIDESKTOP_*` constants, `<workspace>/.pid/` directory reading.
+- **Location**: `PID_HARNESS_TOKEN`, `PID_COMPUTER_HELPER` (3 files), `PID_SECRET_` (`packages/tool-bash/src/sandbox.ts`), `PIDESKTOP_*` constants, `<workspace>/.pid/` directory reading.
 - **Why Deferred**: Documented as active fallbacks in [`docs/adr/README.md`](../adr/README.md); silent removal could break existing user scripts, workspaces, and CI setups.
 - **Decision Needed**: Approve sunset release version and one-time startup deprecation logging before removal.
 

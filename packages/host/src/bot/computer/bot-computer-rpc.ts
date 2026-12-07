@@ -7,6 +7,7 @@
  * - `bot.computer.executionNode.save`
  * - `bot.computer.executionNode.test`
  * - `bot.computer.localPermission.set`
+ * - `bot.computer.localSandbox.set`
  * - `bot.computer.handoff`
  */
 import type { Context } from "@deepseek-ai/cordis";
@@ -14,6 +15,7 @@ import {
   ErrorCode,
   type BotBoxActionKind,
   type BotExecutionNodeConfigInput,
+  type LocalSandboxMode,
   type LocalToolPermission,
 } from "@qianji/protocol";
 import { RpcError } from "@qianji/rpc";
@@ -23,6 +25,7 @@ import { LocalPathGuardError } from "./local-path-guard.ts";
 
 const VALID_BOX_ACTIONS = new Set<BotBoxActionKind>(["start", "stop", "restart", "recreate"]);
 const VALID_PERMISSIONS = new Set<LocalToolPermission>(["ask", "always", "never"]);
+const VALID_SANDBOX_MODES = new Set<LocalSandboxMode>(["sandboxed", "unsandboxed"]);
 
 function parseExecutionNodeInput(p: RpcParams): BotExecutionNodeConfigInput {
   return {
@@ -72,12 +75,6 @@ export function registerBotComputerRpc(
     return res;
   });
 
-  rpcCtx.rpc.method("bot.computer.setupLocal", async () => {
-    const res = await store.computer.setupLocalBox().catch(handleComputerError);
-    notifyUpdated("computer-setup-local");
-    return res;
-  });
-
   rpcCtx.rpc.method("bot.computer.executionNode.save", async (raw) => {
     const p = asObject(raw);
     const res = await store.computer
@@ -102,6 +99,17 @@ export function registerBotComputerRpc(
     }
     const res = await store.computer.setLocalPermission(permission).catch(handleComputerError);
     notifyUpdated("computer-local-permission");
+    return res;
+  });
+
+  rpcCtx.rpc.method("bot.computer.localSandbox.set", async (raw) => {
+    const p = asObject(raw);
+    const sandboxMode = p.sandboxMode as LocalSandboxMode;
+    if (typeof sandboxMode !== "string" || !VALID_SANDBOX_MODES.has(sandboxMode)) {
+      throw new RpcError(ErrorCode.InvalidParams, `Invalid local sandbox mode: ${String(p.sandboxMode)}`);
+    }
+    const res = await store.computer.setLocalSandboxMode(sandboxMode).catch(handleComputerError);
+    notifyUpdated("computer-local-sandbox");
     return res;
   });
 

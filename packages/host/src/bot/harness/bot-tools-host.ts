@@ -444,10 +444,5 @@ export function createBotHarnessHost(
     boxScreenshot: (signal) => store.computer.boxScreenshot(signal),
     runComputerUse: (params) => store.computer.runComputerUse(params),
     executeLocalMachineTool: (kind, args, env) => store.computer.executeLocalMachineTool(kind, args, env),
-    setupVirtualDesktop: async () => {
-      const res = await store.computer.setupLocalBox();
-      notifyUpdated("computer-setup-local");
-      return { ok: res.ok, message: res.message, stage: res.setup.stage };
-    },
   };
 }

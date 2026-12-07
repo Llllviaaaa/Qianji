@@ -32,7 +32,7 @@ import {
   type BotFileMeta,
 } from "./bot-files-helpers.ts";
 import { openLocalVerifiedReadStream, writeStreamAtomicVerified } from "./computer/file-transfer.ts";
-import { LocalPathGuardError, resolveLocalReadPath } from "./computer/local-path-guard.ts";
+import { LocalPathGuardError } from "./computer/local-path-guard.ts";
 import type { RemoteBox } from "./computer/remote-box.ts";
 import type { BotStateStore } from "./store.ts";
 
@@ -241,11 +241,7 @@ export function registerBotFilesRpc(rpcCtx: Context, store: BotStateStore): void
     maxBytes: number,
   ): Promise<BotFileReadResult> => {
     const candidate = toLocalCandidate(rawPath, store.botWorkspaceDir);
-    const resolvedPath = await resolveLocalReadPath({
-      root: store.botWorkspaceDir,
-      dataDir: store.dataDir,
-      path: candidate,
-    });
+    const resolvedPath = await store.computer.localExec.resolveReadTarget(candidate);
     const st = await stat(resolvedPath);
     if (!st.isFile()) throw new RpcError(ErrorCode.InvalidParams, `Target is not a regular file: ${rawPath}`);
     const previewUrl = mintPreviewUrl({
@@ -378,7 +374,7 @@ export function registerBotFilesRpc(rpcCtx: Context, store: BotStateStore): void
       const meta = classifyBotFile(rawPath);
       const safeFileName = sanitizeUploadFileName(meta.fileName);
       const resolveValidatedDest = (targetDest: string) =>
-        resolveLocalReadPath({ root: store.botWorkspaceDir, dataDir: store.dataDir, path: targetDest });
+        store.computer.localExec.resolveReadTarget(targetDest);
 
       const activeBox = isWindowsOrUncPath(rawPath) ? null : await resolveActiveBox(store, rawPath);
       if (activeBox) {
@@ -397,11 +393,9 @@ export function registerBotFilesRpc(rpcCtx: Context, store: BotStateStore): void
         }
       }
 
-      const sourceLocal = await resolveLocalReadPath({
-        root: store.botWorkspaceDir,
-        dataDir: store.dataDir,
-        path: toLocalCandidate(rawPath, store.botWorkspaceDir),
-      });
+      const sourceLocal = await store.computer.localExec.resolveReadTarget(
+        toLocalCandidate(rawPath, store.botWorkspaceDir),
+      );
       const st = await stat(sourceLocal);
       if (!st.isFile()) throw new RpcError(ErrorCode.InvalidParams, `Target is not a regular file: ${rawPath}`);
       if (!rawDest) return { localPath: sourceLocal, fileName: basename(sourceLocal), bytes: st.size };
