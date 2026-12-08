@@ -1,11 +1,12 @@
 {
   "name": "qianji-plugin-demo-widget",
   "version": "0.1.0",
-  "description": "Minimal Client-only <PluginSlot> status bar widget template",
+  "description": "Minimal Client-only Right Workbench Inspector section widget template",
   "qianji": {
     "id": "demo-widget",
-    "name": "Demo Status Widget",
+    "name": "Demo Inspector Widget",
     "client": "./client.tsx",
+    "targets": ["agent"],
     "configSchema": {
       "type": "object",
       "properties": {

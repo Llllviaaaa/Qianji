@@ -1,42 +1,46 @@
-# CSS `@layer` + `@scope` Isolation & `--qj-*` Design Tokens
+# CSS `@layer` + `@scope` Isolation, Global Skins & `--qj-*` Design Tokens
 
 ## 1. How Qianji Isolates Plugin Styles
 
 Qianji enforces a deterministic CSS cascade order in `src/styles/index.css`:
 
 ```css
-@layer theme, base, plugin-ui, legacy, skin, components, utilities;
+@layer theme, base, plugin-ui, legacy, skin, components, plugin-skin, utilities;
 ```
 
+### Default Scoped Channel (`@layer plugin-ui`)
 When a client plugin calls `ctx.styles.inject(css, key?)` — or imports a relative `./styles.css` file — Qianji automatically wraps the stylesheet in:
 
 ```css
 @layer plugin-ui {
   @scope ([data-qj-plugin="<plugin-id>"]) {
-    /* your plugin CSS */
+    /* your plugin CSS (`:root` rewritten to `:scope`) */
   }
 }
 ```
 
-And removes the `<style>` element automatically when the plugin reloads or disables.
+### Opt-In Global Skin Channel (`@layer plugin-skin`)
+For full-app skin plugins (`template: "global-skin"`), `import "./skin.global.css"` (any `*.global.css` file) or `ctx.styles.injectGlobal(css, key?)` wraps rules in unscoped `@layer plugin-skin { ... }`, sitting **above** host `legacy`, `skin`, and `components` and **below** Tailwind `utilities`. All injected sheets clean up and roll back automatically on HMR or plugin unload.
 
 ### Rules for Stable Plugin Styling
-1. **Never inject raw `<style>` tags into `document.head`**. Always use `ctx.styles.inject(css)` or `import "./styles.css"`.
-2. **Never write `:root` or `body` overrides** inside plugin CSS (use `registerTheme` for theme extensions instead).
+1. **Never inject raw `<style>` tags into `document.head`**. Always use `ctx.styles.inject(css)` / `import "./styles.css"` (scoped) or `ctx.styles.injectGlobal(css)` / `import "./skin.global.css"` (global skin).
+2. **Never write `:root` or `body` overrides** inside ordinary widget CSS (use `registerTheme` for color themes, or `*.global.css` only when building an explicit global skin plugin).
 3. **Never hardcode hex colors** like `#ffffff` or `#111111` for surfaces/text — always reference `--qj-*` semantic tokens so light mode, dark mode, and custom user skins work without code changes.
-4. **Use concise class names** (e.g. `.card`, `.toolbar`, `.badge`) safely: `@scope ([data-qj-plugin="<plugin-id>"])` prevents collisions with host classes and other plugins.
+4. **Use concise class names** (e.g. `.card`, `.toolbar`, `.badge`) safely in scoped CSS: `@scope ([data-qj-plugin="<plugin-id>"])` prevents collisions with host classes and other plugins.
 
 ---
 
 ## 2. Semantic `--qj-*` Theme Tokens
 
-Call `qianji_inspect(topic: "theme_tokens")` anytime to inspect the live token list. Core tokens available everywhere:
+Call `qianji_inspect(topic: "theme_tokens")` anytime to inspect the live token list. Core tokens available everywhere (`src/styles/tokens.css`):
 
 ### Surfaces & Backgrounds
 - `--qj-bg-app`: Main application canvas background
+- `--qj-bg-canvas`: Primary stage canvas alias (`var(--qj-bg-app)`)
+- `--qj-bg-sidebar`: Left navigation sidebar surface
 - `--qj-bg-surface`: Panel, card, and drawer surface
-- `--qj-bg-elevated`: Floating popover, modal, and dropdown surface
 - `--qj-bg-subtle`: Muted code block / secondary container fill
+- `--qj-bg-elevated`: Floating popover, modal, and dropdown surface
 - `--qj-bg-hover`: Interactive hover background
 - `--qj-bg-active`: Selected / pressed item background
 
@@ -44,10 +48,12 @@ Call `qianji_inspect(topic: "theme_tokens")` anytime to inspect the live token l
 - `--qj-text-primary`: Primary body & heading text
 - `--qj-text-secondary`: Supporting descriptions & metadata
 - `--qj-text-muted`: Placeholders, timestamps, subtle hints
+- `--qj-text-inverse`: Inverse text on high-contrast fills
 - `--qj-font-sans`: UI sans-serif font family
 - `--qj-font-mono`: Monospace code font family
 
 ### Borders & Radii
+- `--qj-border-subtle`: Low-contrast inner hairline border
 - `--qj-border-default`: Standard 1px hairline divider / card border
 - `--qj-border-strong`: Emphasized or focused container border
 - `--qj-radius-sm`: `6px` (compact buttons, badges, inputs)
@@ -56,10 +62,13 @@ Call `qianji_inspect(topic: "theme_tokens")` anytime to inspect the live token l
 
 ### Brand & Semantic Status
 - `--qj-brand-primary`: User's active accent color
-- `--qj-brand-soft`: Translucent accent tint (`12%` mix) for active pills/chips
+- `--qj-brand-hover`: Interactive hover tint for brand fills
+- `--qj-brand-soft`: Translucent accent tint (`12%`–`14%` mix) for active pills/chips
+- `--qj-brand-contrast`: High-contrast foreground on brand fills
 - `--qj-status-success`: Positive / connected / passed state
 - `--qj-status-warning`: Caution / pending approval state
 - `--qj-status-danger`: Error / destructive action state
+- `--qj-status-info`: Informational highlight state
 
 ---
 

@@ -48,27 +48,27 @@ export interface CorePrimitiveFactoryEntry {
 }
 
 const LEGACY_TO_CORE_SLOT_MAP: Readonly<Record<string, readonly string[]>> = {
-  pages: ["stage.pluginPage", "shell.sidebar.nav"],
-  leftSidebar: ["shell.sidebar.footer"],
+  pages: ["hub.pages", "sidebar.nav"],
+  leftSidebar: ["sidebar.sections"],
   rightWorkbenchTabs: ["workbench.panes"],
-  bottomPanelTabs: ["workbench.bottomTabs"],
-  topbarActions: ["shell.topbar.actions"],
+  bottomPanelTabs: ["workbench.bottom.tabs"],
+  topbarActions: ["shell.topbar"],
   composerToolbar: ["composer.toolbar"],
   composerStatus: ["composer.status"],
   composerBanners: ["composer.banners"],
   overlays: ["shell.overlays"],
   "message.actions": ["conversation.message.actions"],
-  "message.toolRenderer": ["conversation.message.toolRenderer"],
+  "message.toolRenderer": ["conversation.toolCall"],
   "file.viewer": ["workbench.fileViewer"],
-  "status.bar": ["shell.statusBar"],
-  "home.quickActions": ["stage.home.quickActions"],
-  slashInterceptors: ["conversation.composer"],
-  rewindHandlers: ["stage.conversation"],
+  "status.bar": ["shell.statusbar"],
+  "home.quickActions": ["home.quickActions"],
+  slashInterceptors: ["composer.main"],
+  rewindHandlers: ["conversation.transcript"],
   "settings.pages": ["settings.pages"],
   "settings.sections": ["settings.sections"],
   menus: ["shell.menubar"],
   keybindings: ["root"],
-  "markdown.codeBlock": ["conversation.message.codeBlock"],
+  "markdown.codeBlock": ["conversation.markdown.codeBlock"],
   themes: ["root"],
 };
 
@@ -246,10 +246,33 @@ export function buildSlotTreeInspection(): Record<string, unknown> {
   return {
     count: CORE_SLOT_CATALOG.length,
     tree,
+    placementPolicy: {
+      principle: "Pick ONE primary entry point per plugin; keep global chrome clean.",
+      preferredByPurpose: {
+        sessionToolPanel: "workbench.panes / registerRightWorkbenchTab (auto-discovered in workbench switcher & inspector; do NOT add topbarActions)",
+        lightweightSessionStatus: "workbench.inspector.sections or conversation.turnFooter",
+        streamingOutputOrLogs: "workbench.bottom.tabs / registerBottomPanelTab",
+        crossSessionFullScreenHub: "hub.pages / registerPage (only when full-screen & cross-session)",
+        contextualRendering: "conversation.toolCall | workbench.fileViewer | conversation.markdown.codeBlock (zero persistent chrome)",
+        commandEntry: "menus (menubar.tools / thread.more / file.context) + keybindings + /slash",
+      },
+      avoidUnlessRequested: [
+        "topbarActions",
+        "workbench.topbarControls",
+        "leftSidebar",
+        "sidebar.sections",
+        "status.bar",
+        "shell.statusbar",
+        "composerToolbar",
+        "composer.toolbar",
+        "overlays",
+        "shell.overlays",
+      ],
+    },
     overlaySlots: [
       {
         slotKey: "composer.main",
-        catalogSlot: "conversation.composer",
+        catalogSlot: "composer.main",
         note: "Chain slot supporting `overlay: true` so the underlying default composer remains mounted with `display: none` and retains typed drafts.",
       },
       {

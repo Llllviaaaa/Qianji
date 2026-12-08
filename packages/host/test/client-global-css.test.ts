@@ -256,8 +256,9 @@ describe("ClientBundleRegistry .global.css channel & ADR 0023 shared externals",
     // Verify CORE_SLOT_CATALOG tree integrity and FRONTEND_SERVICE_CATALOG completeness
     const slotIds = new Set(CORE_SLOT_CATALOG.map((slot) => slot.id));
     expect(slotIds.has("root")).toBe(true);
-    expect(slotIds.has("conversation.composer")).toBe(true);
+    expect(slotIds.has("composer.main")).toBe(true);
     expect(slotIds.has("workbench.panes")).toBe(true);
+    expect(slotIds.size).toBe(46);
     for (const slot of CORE_SLOT_CATALOG) {
       if (slot.parent !== null) {
         expect(slotIds.has(slot.parent), `parent "${slot.parent}" of slot "${slot.id}" must exist`).toBe(true);

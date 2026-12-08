@@ -99,17 +99,14 @@ export function apply(ctx: Context): void {
     render: () => <DemoPanelView />,
   });
 
-  ctx.contributions.registerTopbarAction({
-    id: "demo-panel-open",
-    render: () => (
-      <button
-        type="button"
-        className="panel-btn"
-        onClick={() => openWorkbenchTab(PANEL_TAB_ID)}
-      >
-        <Blocks size={12} />
-        <span>Demo Panel</span>
-      </button>
-    ),
+  // Right Workbench auto-discovers extension tabs in its switcher & Inspector.
+  // Pair with a quiet Tools menu item instead of cluttering the main topbar.
+  ctx.contributions.registerMenuItem({
+    id: "demo-panel-open-menu",
+    location: "menubar.tools",
+    label: "Open Demo Panel",
+    onSelect: () => {
+      openWorkbenchTab(PANEL_TAB_ID);
+    },
   });
 }

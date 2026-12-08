@@ -7,6 +7,7 @@
     "name": "Demo Fullstack Panel",
     "host": "./index.ts",
     "client": "./client.tsx",
+    "targets": ["agent"],
     "inject": ["tools", "rpc"],
     "configSchema": {
       "type": "object",

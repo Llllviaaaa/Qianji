@@ -1,5 +1,7 @@
 # Frontend Microkernel (`ctx.slots`), Services, Primitives & `@qianji/client` SDK
 
+> **Before choosing a slot**, read [ui-placement-guide.md](ui-placement-guide.md) to pick **one** appropriate surface and avoid cluttering global chrome (`topbarActions`, `status.bar`, `leftSidebar`, `composerToolbar`, `overlays`).
+
 Qianji's React 19 renderer runs on a typed frontend microkernel (**ADR 0023**): every core UI region is implemented by Vite-bundled built-in plugins (`src/builtin-plugins/*`) bound to the same public contracts available to dynamic user/workspace plugins:
 
 - **`@qianji/client-slots`** — Typed slot tree (`SlotMap`, `ChildrenDecl`, `SlotScope`, `SlotKind`, `wrap`, `SlotFactoryMap`, `<SessionArea>`, `useResource`).
@@ -75,6 +77,8 @@ In addition to the 46 canonical core slots, `bot-mode` exposes the keyed slot **
 - **Optional i18n & Resource Protocol Hooks**: Augment `LocaleNamespaceMap` (pass `locale: "<ns>"` in `register()` to receive a typed `t(key, params?)` prop backed by `localeService`) and `ResourceProtocolMap` (subscribe reactively with `useResource<P>(address)` backed by `resourcesService`).
 
 ### 1.5 Typed Slot Override, Child Slot, Managed Store & Wrapper Example
+
+> **Note**: The snippet below demonstrates each individual chrome API in isolation — pick **only** the single surface your plugin actually needs (see [ui-placement-guide.md](ui-placement-guide.md)); do not register all of them in one plugin.
 
 ```tsx
 import type { Context } from "@deepseek-ai/cordis";
@@ -197,11 +201,14 @@ Qianji's CSS cascade order in `src/styles/index.css` is:
 
 ---
 
-## 5. Core Scaffold Templates (`core-override` & `global-skin`)
+## 5. Core Scaffold Templates (`plugin_manager` `scaffold`)
 
-`plugin_manager(action: "scaffold")` supports 5 templates that pass `verify` and `tsc --noEmit` against offline `plugin-types/` out of the box:
+`plugin_manager(action: "scaffold")` supports **6 templates** that pass `verify` and `tsc --noEmit` against offline `plugin-types/` out of the box:
 
-- `tool-only`, `ui-slot-widget`, `fullstack-panel` — Standard Host tools, `<PluginSlot>` widgets, and fullstack workbench panels.
+- `tool-only` — Pure Host tool plugin (`index.ts`, zero UI chrome).
+- `ui-slot-widget` — Quiet Client-only widget mounted in `workbench.inspector.sections` (zero global chrome clutter).
+- `fullstack-panel` — Host RPC/tool + Right Workbench panel (`registerRightWorkbenchTab`) paired with a `menubar.tools` command (auto-discovered in Right Workbench switcher & Inspector; no topbar clutter).
+- `connector` (`packages/host/src/plugin-templates-connector.ts`) — Bot Mode Connector plugin with `qianji.{targets,connectors}` and `ctx.connectors.register(...)`.
 - **`core-override`** (`packages/host/src/plugin-templates-core.ts`) — Generates `package.json`, `tsconfig.json`, and `client.tsx` implementing a typed `composer.main` `overlay: true` override with `SlotMap` declaration merging, a nested child `list` slot, `useComposerState` draft preservation, and `@qianji/client-primitives`.
 - **`global-skin`** (`packages/host/src/plugin-templates-core.ts`) — Generates `package.json`, `tsconfig.json`, `env.d.ts`, `skin.global.css`, and `client.tsx` combining static `*.global.css` import, `configSchema`-driven `ctx.styles.injectGlobal()`, and `ctx.contributions.registerTheme()`.
 
@@ -257,6 +264,8 @@ All 22 `ctx.contributions` methods (inject `["contributions"]`) remain **100% ba
 
 ### 8.1 Quick `ctx.contributions` Client Entry Example
 
+> **Note**: The snippet below demonstrates each individual chrome API in isolation — pick **only** the single surface your plugin actually needs (see [ui-placement-guide.md](ui-placement-guide.md)); do not register all of them in one plugin.
+
 ```tsx
 import type { Context } from "@deepseek-ai/cordis";
 import { Database } from "lucide-react";
@@ -289,13 +298,15 @@ export function apply(ctx: Context): void {
     render: () => <SqliteWorkbenchPanel />,
   });
 
-  ctx.contributions.registerTopbarAction({
+  // Right Workbench auto-discovers extension tabs in its switcher & Inspector.
+  // Pair with a quiet Tools menu entry instead of adding a persistent topbar button.
+  ctx.contributions.registerMenuItem({
     id: "sqlite-explorer-open",
-    render: () => (
-      <button type="button" onClick={() => openWorkbenchTab("sqlite-explorer-tab")}>
-        SQLite
-      </button>
-    ),
+    location: "menubar.tools",
+    label: "SQLite Explorer",
+    onSelect: () => {
+      openWorkbenchTab("sqlite-explorer-tab");
+    },
   });
 }
 ```
@@ -383,6 +394,8 @@ export function apply(ctx: Context): void {
   `when` hides an item and `disabled` greys it out. If `when`, `disabled` or `onSelect` throws, the error is reported as the plugin's `clientError`; it never breaks the host menu. `shortcut` is only a hint; pair it with `registerKeybinding`.
 - **Keybindings (`keybindings`)**: `key` takes chords such as `"Ctrl+Shift+K"`, `"Alt+F2"` or `"F6"` (`Cmd`/`Meta` count as `Ctrl`). Safe Mode (`Ctrl+Shift+Alt+R`), built-in shortcuts, and keys already handled by the composer, code editor or terminal always win. Bindings also stay quiet in text fields unless `allowInEditable: true`.
 - **Markdown fences (`markdown.codeBlock`)**: `languages` claims fence languages (case-insensitive) in chat Markdown. A plugin renderer runs before the built-in Mermaid/PlantUML diagrams, so it can replace them. `qianji-rich` and `intelligent-ui` fences stay with the host.
+
+> **Note**: The snippet below demonstrates each individual chrome API in isolation — pick **only** the single surface your plugin actually needs (see [ui-placement-guide.md](ui-placement-guide.md)); do not register all of them in one plugin.
 
 ```tsx
 import type { Context } from "@deepseek-ai/cordis";

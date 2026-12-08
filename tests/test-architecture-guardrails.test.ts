@@ -304,7 +304,22 @@ describe("Phase 5: Architectural guardrails, watermarks, ESLint gates & template
 
   it("verifies skill reference docs have zero hallucinated register* methods and type-checks reference snippets against plugin-types", async () => {
     const { ClientContributionService } = await import("../src/lib/clientContributions");
-    const { CLIENT_SLOT_CATALOG } = await import("@qianji/protocol");
+    const { CLIENT_SLOT_CATALOG, CORE_SLOT_CATALOG } = await import("@qianji/protocol");
+    const { CORE_SLOT_SPECS } = await import("../src/kernel/slots/coreSlotMap");
+
+    // Lock 1:1 parity between protocol CORE_SLOT_CATALOG (used by qianji_inspect) and frontend CORE_SLOT_SPECS
+    const specKeys = Object.keys(CORE_SLOT_SPECS).sort();
+    const catalogIds = CORE_SLOT_CATALOG.map((slot) => slot.id).sort();
+    assert.deepEqual(
+      catalogIds,
+      specKeys,
+      "CORE_SLOT_CATALOG in @qianji/protocol must stay 1:1 aligned with CORE_SLOT_SPECS in src/kernel/slots/coreSlotMap.ts",
+    );
+    for (const slot of CORE_SLOT_CATALOG) {
+      const spec = CORE_SLOT_SPECS[slot.id as keyof typeof CORE_SLOT_SPECS];
+      assert.equal(slot.kind, spec.kind, `CORE_SLOT_CATALOG "${slot.id}" kind drift (${slot.kind} !== ${spec.kind})`);
+      assert.equal(slot.scope, spec.scope, `CORE_SLOT_CATALOG "${slot.id}" scope drift (${slot.scope} !== ${spec.scope})`);
+    }
     const protoMethods = new Set(
       Object.getOwnPropertyNames(ClientContributionService.prototype).filter((m) => m.startsWith("register")),
     );
@@ -318,6 +333,7 @@ describe("Phase 5: Architectural guardrails, watermarks, ESLint gates & template
 
     const refFiles = [
       "skills/qianji-plugin-development/SKILL.md",
+      "skills/qianji-plugin-development/references/ui-placement-guide.md",
       "skills/qianji-plugin-development/references/manifest-and-host.md",
       "skills/qianji-plugin-development/references/client-slots-and-sdk.md",
       "skills/qianji-plugin-development/references/appearance-and-pets.md",

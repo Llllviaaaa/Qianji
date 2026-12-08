@@ -116,6 +116,7 @@ export function scaffoldPluginFiles(options: {
           name: title,
           ...(hasHost ? { host: "./index.ts" } : {}),
           ...(hasClient ? { client: "./client.tsx" } : {}),
+          ...(hasClient ? { targets: ["agent"] } : {}),
           configSchema: coreSpec !== undefined ? coreSpec.configSchema : defaultConfigSchema,
         },
       };
@@ -213,54 +214,91 @@ export function apply(ctx: Context, config: PluginConfig = {}): void {
       `import type { Context } from "@deepseek-ai/cordis";
 import { Sparkles } from "lucide-react";
 import { showToast, useActiveSession, usePluginConfig } from "@qianji/client";
+import type { SlotComponentProps, SlotPropsOf } from "@qianji/client-slots";
 
 interface WidgetConfig {
   greeting: string;
 }
 
 const WIDGET_CSS = \`
-.widget-pill {
+.widget-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--qj-radius-md, 10px);
+  border: 1px solid var(--qj-border-default, var(--border));
+  background: var(--qj-bg-surface, var(--panel));
+  color: var(--qj-text-primary, var(--text));
+}
+.widget-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.widget-meta {
+  font-size: 11.5px;
+  color: var(--qj-text-secondary, var(--text-2));
+  word-break: break-all;
+}
+.widget-btn {
+  align-self: flex-start;
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 2px 8px;
+  padding: 4px 9px;
   border-radius: var(--qj-radius-sm, 6px);
-  border: 1px solid var(--qj-border-subtle, var(--border));
-  background: var(--qj-bg-elevated, var(--panel));
-  color: var(--qj-text-secondary, var(--text-2));
+  border: 1px solid var(--qj-border-default, var(--border));
+  background: var(--qj-bg-elevated, var(--panel-strong));
+  color: var(--qj-text-primary, var(--text));
   font-size: 11.5px;
   cursor: pointer;
 }
-.widget-pill:hover {
+.widget-btn:hover {
   background: var(--qj-bg-hover, var(--hover));
-  color: var(--qj-text-primary, var(--text));
 }
 \`;
 
-function StatusPill() {
+type InspectorWidgetProps = SlotComponentProps<
+  SlotPropsOf<"workbench.inspector.sections">,
+  "session-maybe"
+>;
+
+function InspectorWidgetSection({ cwd }: InspectorWidgetProps) {
   const session = useActiveSession();
   const config = usePluginConfig<WidgetConfig>(${JSON.stringify(pluginId)}, { greeting: ${JSON.stringify(title)} });
+  const activeCwd = cwd || session.cwd || "未选择工作区";
   return (
-    <button
-      type="button"
-      className="widget-pill"
-      onClick={() => showToast(\`\${config.greeting} · \${session.cwd || "未选择工作区"}\`, "info")}
-    >
-      <Sparkles size={12} />
-      <span>{config.greeting}</span>
-    </button>
+    <section className="widget-section">
+      <div className="widget-head">
+        <span>{config.greeting}</span>
+        <Sparkles size={12} />
+      </div>
+      <span className="widget-meta">{activeCwd}</span>
+      <button
+        type="button"
+        className="widget-btn"
+        onClick={() => showToast(\`\${config.greeting} · \${activeCwd}\`, "info")}
+      >
+        <span>查看状态</span>
+      </button>
+    </section>
   );
 }
 
 export const name = ${JSON.stringify(`${pluginId}-client`)};
-export const inject = ["contributions", "styles"];
+export const inject = ["slots", "styles"];
 
 export function apply(ctx: Context): void {
   ctx.styles.inject(WIDGET_CSS, "widget");
-  ctx.contributions.registerStatusBarItem({
-    id: "${toolPrefix}-status",
-    align: "right",
-    render: () => <StatusPill />,
+  // Mount quietly inside the Right Workbench Inspector instead of unhiding the global status bar.
+  ctx.slots.register("workbench.inspector.sections", {
+    id: "${toolPrefix}-inspector-section",
+    order: 60,
+    component: InspectorWidgetSection,
   });
 }
 `,
@@ -416,18 +454,15 @@ export function apply(ctx: Context): void {
     render: () => <FullstackPanel />,
   });
 
-  ctx.contributions.registerTopbarAction({
-    id: "${toolPrefix}-open-btn",
-    render: () => (
-      <button
-        type="button"
-        className="panel-btn"
-        onClick={() => openWorkbenchTab(PANEL_TAB_ID)}
-      >
-        <Blocks size={12} />
-        <span>${title}</span>
-      </button>
-    ),
+  // Extension tabs are auto-discovered by the Right Workbench switcher & Inspector.
+  // Pair with a quiet Tools menu command instead of adding persistent topbar buttons.
+  ctx.contributions.registerMenuItem({
+    id: "${toolPrefix}-open-menu",
+    location: "menubar.tools",
+    label: ${JSON.stringify(`打开 ${title}`)},
+    onSelect: () => {
+      openWorkbenchTab(PANEL_TAB_ID);
+    },
   });
 }
 `,

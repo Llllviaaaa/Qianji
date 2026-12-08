@@ -186,15 +186,17 @@ describe("ADR 0023 Phase 6: qianji_inspect core topics & core-override/global-sk
 
     const flattened = flattenTree(slotTreeRes.slotTree.tree);
     expect(flattened).toHaveLength(CORE_SLOT_CATALOG.length);
-    const composerNode = flattened.find((node) => node.id === "conversation.composer");
+    const composerNode = flattened.find((node) => node.id === "composer.main");
     expect(composerNode).toBeDefined();
     expect(composerNode?.kind).toBe("chain");
-    expect(composerNode?.scope).toBe("session");
+    expect(composerNode?.scope).toBe("session-maybe");
     expect(composerNode?.ownerPlugin).toBe("core-composer");
-    expect(composerNode?.parentSlot).toBe("stage.conversation");
+    expect(composerNode?.parentSlot).toBe("conversation.composerDock");
     expect(composerNode?.supportsOverlay).toBe(true);
     expect(composerNode?.children.map((c) => c.id)).toEqual([
       "composer.banners",
+      "composer.attachments",
+      "composer.input",
       "composer.toolbar",
       "composer.status",
     ]);
@@ -277,7 +279,7 @@ describe("ADR 0023 Phase 6: qianji_inspect core topics & core-override/global-sk
     });
     expect(Object.keys(ownersRes.slotOwners.defaultCoreOwners)).toHaveLength(CORE_SLOT_CATALOG.length);
     expect(ownersRes.slotOwners.defaultCoreOwners.root).toBe("core-shell");
-    expect(ownersRes.slotOwners.defaultCoreOwners["conversation.composer"]).toBe("core-composer");
+    expect(ownersRes.slotOwners.defaultCoreOwners["composer.main"]).toBe("core-composer");
 
     // 4. primitives
     const primitivesRes = await inspect<{
