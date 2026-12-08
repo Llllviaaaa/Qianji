@@ -302,6 +302,7 @@ export function InspectorOutputsSection({
               >
                 {renderOutputGlyph(output.path)}
                 <span className="pid-wb-output-name">{output.fileName}</span>
+                {output.dirHint !== "" && <span className="pid-wb-output-dir">{output.dirHint}</span>}
               </button>
             </li>
           ))}

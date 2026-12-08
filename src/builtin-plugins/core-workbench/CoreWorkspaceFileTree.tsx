@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactElement } from "re
 import {
   ChevronDown,
   ChevronRight,
+  ChevronsDownUp,
   FileCode2,
   FileText,
   Folder,
@@ -173,6 +174,17 @@ export function CoreWorkspaceFileTree({
               </button>
             )}
           </div>
+          {Object.values(expandedDirs).some(Boolean) && (
+            <button
+              type="button"
+              className="pid-wb-icon-btn"
+              title="折叠全部目录"
+              aria-label="折叠全部目录"
+              onClick={() => setExpandedDirs({})}
+            >
+              <ChevronsDownUp size={12.5} />
+            </button>
+          )}
           <button type="button" className="pid-wb-icon-btn" title="刷新目录" onClick={() => void loadRootDir(cwd)}>
             <RefreshCw size={12} />
           </button>

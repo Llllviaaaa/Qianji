@@ -3,12 +3,14 @@ import { useQuery } from "@tanstack/react-query";
 import {
   ChevronDown,
   ChevronRight,
+  ChevronsDownUp,
   FileCode2,
   FileText,
   Folder,
   FolderOpen,
   Globe,
   MessageSquarePlus,
+  RefreshCw,
   Search,
   X,
 } from "lucide-react";
@@ -221,6 +223,7 @@ export function WorkspaceFilesTab({ cwd, onAddToChat }: WorkspaceFilesTabProps) 
   }
 
   const isSearching = trimmedQuery !== debouncedTrimmedQuery || searchQuery.isLoading;
+  const hasExpandedDirs = Object.values(expanded).some(Boolean);
 
   return (
     <div className="pid-wb-pane">
@@ -240,6 +243,26 @@ export function WorkspaceFilesTab({ cwd, onAddToChat }: WorkspaceFilesTabProps) 
             </button>
           )}
         </div>
+        {hasExpandedDirs && (
+          <button
+            type="button"
+            className="pid-wb-icon-btn"
+            title="折叠全部目录"
+            aria-label="折叠全部目录"
+            onClick={() => setExpanded({})}
+          >
+            <ChevronsDownUp size={12.5} />
+          </button>
+        )}
+        <button
+          type="button"
+          className="pid-wb-icon-btn"
+          title="刷新文件树"
+          aria-label="刷新文件树"
+          onClick={() => void rootQuery.refetch()}
+        >
+          <RefreshCw size={12} />
+        </button>
       </div>
 
       <div className="pid-wb-scroll">

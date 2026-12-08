@@ -90,12 +90,20 @@ export function DiffFileCard({
     }
   }
 
+  const normalizedPath = path.replace(/\\/g, "/");
+  const lastSlash = normalizedPath.lastIndexOf("/");
+  const baseName = lastSlash >= 0 ? normalizedPath.slice(lastSlash + 1) : normalizedPath;
+  const dirPath = lastSlash >= 0 ? normalizedPath.slice(0, lastSlash) : "";
+
   return (
     <div className="pid-wb-diff-card">
       <div className="pid-wb-diff-header">
         <button type="button" className="pid-wb-diff-title" onClick={onToggleCollapse}>
           {collapsed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
-          <span className="pid-wb-diff-path" title={path}>{path}</span>
+          <span className="pid-wb-diff-path" title={path}>
+            <span className="pid-wb-diff-basename">{baseName}</span>
+            {dirPath !== "" && <span className="pid-wb-diff-dirpath">{dirPath}</span>}
+          </span>
           {(stats.added > 0 || stats.deleted > 0) && (
             <span className="pid-wb-diff-counts">
               {stats.added > 0 && <em className="add">+{stats.added}</em>}

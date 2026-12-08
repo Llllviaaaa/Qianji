@@ -245,6 +245,10 @@ export class WorkbenchService extends Service {
     useWorkbenchLayoutStore.getState().activateExtensionPane(paneId);
   }
 
+  replacePane(fromId: string, toId: string): void {
+    useWorkbenchLayoutStore.getState().replacePane(fromId, toId);
+  }
+
   swapOrDockPanes(sourceId: string, targetId: string, zone: PaneDropZone = "swap"): void {
     useWorkbenchLayoutStore.getState().swapOrDockPanes(sourceId, targetId, zone);
   }

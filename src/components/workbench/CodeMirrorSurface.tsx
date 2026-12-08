@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
-import { bracketMatching, defaultHighlightStyle, syntaxHighlighting } from "@codemirror/language";
+import { HighlightStyle, bracketMatching, defaultHighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { highlightSelectionMatches, searchKeymap } from "@codemirror/search";
 import { Compartment, EditorState, type Extension } from "@codemirror/state";
 import {
@@ -173,6 +173,30 @@ async function loadLanguageExtension(filePath: string): Promise<Extension> {
   return ext;
 }
 
+const CM_TOKEN_COLOR_MAP: Readonly<Record<string, string>> = {
+  "#708": "var(--qj-cm-keyword)",
+  "#a11": "var(--qj-cm-string)",
+  "#e40": "var(--qj-cm-string)",
+  "#164": "var(--qj-cm-number)",
+  "#219": "var(--qj-cm-def)",
+  "#00f": "var(--qj-cm-def)",
+  "#30a": "var(--qj-cm-def)",
+  "#00c": "var(--qj-cm-def)",
+  "#085": "var(--qj-cm-type)",
+  "#167": "var(--qj-cm-type)",
+  "#256": "var(--qj-cm-type)",
+  "#404740": "var(--qj-cm-comment)",
+  "#940": "var(--qj-cm-comment)",
+  "#f00": "var(--qj-status-danger)",
+};
+
+const qianjiHighlightStyle = HighlightStyle.define(
+  defaultHighlightStyle.specs.map((spec) => {
+    const color = typeof spec.color === "string" ? CM_TOKEN_COLOR_MAP[spec.color] : undefined;
+    return color !== undefined ? { ...spec, color } : spec;
+  }),
+);
+
 const editorTheme = EditorView.theme({
   "&": {
     height: "100%",
@@ -246,7 +270,7 @@ export default function CodeMirrorSurface({ cwd, file, onSave }: CodeMirrorSurfa
         history(),
         bracketMatching(),
         highlightSelectionMatches(),
-        syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
+        syntaxHighlighting(qianjiHighlightStyle, { fallback: true }),
         editorTheme,
         langCompartment.of(initialLang),
         readOnlyCompartment.of(EditorState.readOnly.of(file.truncated)),

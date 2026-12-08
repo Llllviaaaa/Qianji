@@ -1,0 +1,366 @@
+/*
+ * Qianji — Agent Mode Right Workbench Recessed Utility Surface (`workbench-surface.css`)
+ *
+ * Scoped exclusively to `.pid-right-workbench` and `.pid-right-resizer` inside `@layer components`,
+ * giving the right workbench clear spatial separation from the middle chat canvas without touching
+ * Bot Mode or legacy `src/styles.css`.
+ */
+
+/* ── 1. CodeMirror Syntax Highlighting Tokens (Dark + Light) ───────────── */
+
+:root {
+  --qj-cm-keyword: #c792ea;
+  --qj-cm-string: #98c379;
+  --qj-cm-number: #e5c07b;
+  --qj-cm-def: #61afef;
+  --qj-cm-type: #56b6c2;
+  --qj-cm-comment: #7f848e;
+}
+
+:root[data-theme="light"] {
+  --qj-cm-keyword: #7c3aed;
+  --qj-cm-string: #15803d;
+  --qj-cm-number: #b45309;
+  --qj-cm-def: #1d4ed8;
+  --qj-cm-type: #0f766e;
+  --qj-cm-comment: #6b7280;
+}
+
+/* ── 2. Scoped Right Workbench Surface Tokens ──────────────────────────── */
+
+.pid-right-workbench {
+  --qj-wb-bg: color-mix(in srgb, var(--qj-bg-sidebar) 76%, var(--qj-bg-app));
+  --qj-wb-header-bg: color-mix(in srgb, var(--qj-bg-sidebar) 92%, var(--qj-bg-app));
+  --qj-wb-rail-bg: color-mix(in srgb, var(--qj-bg-sidebar) 86%, var(--qj-bg-app));
+  --qj-wb-card-bg: color-mix(in srgb, var(--qj-bg-surface) 88%, var(--qj-bg-elevated));
+  --qj-wb-subbar-bg: color-mix(in srgb, var(--qj-bg-sidebar) 64%, var(--qj-bg-surface));
+  --qj-wb-divider: var(--qj-border-strong);
+  --qj-wb-edge-shadow: -8px 0 22px -14px rgba(0, 0, 0, 0.55);
+  --qj-wb-side-bubble-bg: color-mix(in srgb, var(--qj-bg-elevated) 86%, var(--qj-brand-soft));
+  --qj-wb-side-bubble-border: color-mix(in srgb, var(--qj-brand-primary) 24%, var(--qj-border-strong));
+}
+
+:root[data-theme="light"] .pid-right-workbench {
+  --qj-wb-bg: color-mix(in srgb, var(--qj-bg-sidebar) 72%, var(--qj-bg-app));
+  --qj-wb-header-bg: color-mix(in srgb, var(--qj-bg-sidebar) 90%, var(--qj-bg-app));
+  --qj-wb-rail-bg: color-mix(in srgb, var(--qj-bg-sidebar) 84%, var(--qj-bg-app));
+  --qj-wb-card-bg: var(--qj-bg-surface);
+  --qj-wb-subbar-bg: color-mix(in srgb, var(--qj-bg-sidebar) 56%, var(--qj-bg-surface));
+  --qj-wb-divider: color-mix(in srgb, var(--qj-border-strong) 82%, var(--qj-border-default));
+  --qj-wb-edge-shadow: -6px 0 18px -12px rgba(15, 23, 42, 0.08);
+  --qj-wb-side-bubble-bg: color-mix(in srgb, var(--qj-bg-surface) 78%, var(--qj-bg-elevated));
+  --qj-wb-side-bubble-border: var(--qj-border-strong);
+}
+
+/* ── 3. Zero-Gap Resizer & Recessed Workbench Shell ────────────────────── */
+
+.pid-right-resizer { width: 6px; margin-left: -3px; margin-right: -3px; z-index: 18; }
+.pid-right-resizer::after { left: 2px; width: 2px; border-radius: 999px; }
+.pid-right-resizer:hover::after,
+.pid-right-resizer:focus-visible::after,
+body.workspace-is-resizing .pid-right-resizer::after { background: var(--qj-brand-primary); }
+
+.pid-right-workbench {
+  background: var(--qj-wb-bg);
+  border-left: 1px solid var(--qj-wb-divider);
+  box-shadow: var(--qj-wb-edge-shadow);
+}
+
+.pid-right-workbench .pid-wb-panes-grid,
+.pid-right-workbench .pid-wb-grid-pane,
+.pid-right-workbench .pid-wb-inspector-sole { background: var(--qj-wb-bg); }
+
+.pid-right-workbench .pid-wb-inspector-docked,
+.pid-right-workbench .pid-wb-file-tree-rail {
+  background: var(--qj-wb-rail-bg);
+  border-color: var(--qj-border-default);
+}
+
+.pid-right-workbench .pid-wb-tile-sash { background: var(--qj-border-default); }
+.pid-right-workbench .pid-wb-tile-sash:hover,
+.pid-right-workbench .pid-wb-tile-sash:focus-visible { background: var(--qj-brand-primary); }
+
+/* ── 4. Grounded 36px Headers & Pane Quick-Switcher Popover ────────────── */
+
+.pid-right-workbench .pid-wb-pane-header,
+.pid-right-workbench .pid-wb-inspector-header {
+  height: 36px;
+  min-height: 36px;
+  padding: 0 8px 0 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--qj-wb-header-bg);
+  border-bottom: 1px solid var(--qj-border-default);
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.pid-wb-pane-glyph { color: var(--qj-text-secondary); flex-shrink: 0; }
+.pid-wb-pane-title-anchor { position: relative; display: inline-flex; align-items: center; min-width: 0; }
+
+.pid-wb-pane-switcher-btn {
+  height: 26px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--qj-text-primary);
+  cursor: pointer;
+  min-width: 0;
+  transition: background-color 110ms ease, color 110ms ease;
+}
+
+.pid-wb-pane-switcher-btn:hover,
+.pid-wb-pane-switcher-btn[aria-expanded="true"] { background: var(--qj-bg-hover); }
+
+.pid-wb-pane-switcher-caret {
+  color: var(--qj-text-muted);
+  flex-shrink: 0;
+  transition: transform 140ms ease, color 110ms ease;
+}
+
+.pid-wb-pane-switcher-btn[aria-expanded="true"] .pid-wb-pane-switcher-caret {
+  transform: rotate(180deg);
+  color: var(--qj-text-primary);
+}
+
+.pid-wb-switcher-popover {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 50;
+  min-width: 214px;
+  padding: 5px;
+  border-radius: 10px;
+  border: 1px solid var(--qj-border-default);
+  background: var(--popover, var(--qj-bg-surface));
+  box-shadow: var(--muse-elevation-popover);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pid-wb-switcher-row { display: flex; align-items: center; gap: 3px; }
+
+.pid-wb-switcher-item {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--qj-text-primary);
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 110ms ease;
+}
+
+.pid-wb-switcher-item:hover { background: var(--qj-bg-hover); }
+.pid-wb-switcher-item.active { background: var(--qj-bg-active); font-weight: 560; }
+.pid-wb-switcher-item-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pid-wb-switcher-hint { margin-left: auto; font-size: 10.5px; color: var(--qj-text-muted); flex-shrink: 0; }
+
+.pid-wb-switcher-split-btn {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--qj-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color 110ms ease, color 110ms ease;
+}
+
+.pid-wb-switcher-split-btn:hover { background: var(--qj-bg-hover); color: var(--qj-text-primary); }
+
+/* ── 5. Card-Structured Inspector & Output Directory Hint ──────────────── */
+
+.pid-right-workbench .pid-wb-inspector-scroll {
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pid-right-workbench .pid-wb-inspector-section {
+  padding: 11px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--qj-border-default);
+  background: var(--qj-wb-card-bg);
+}
+
+.pid-right-workbench .pid-wb-inspector-section.is-footer {
+  background: transparent;
+  border-color: transparent;
+  padding: 4px 6px;
+}
+
+.pid-wb-output-dir {
+  margin-left: auto;
+  padding-left: 6px;
+  font-family: var(--qj-font-mono);
+  font-size: 10.5px;
+  color: var(--qj-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 45%;
+}
+
+/* ── 6. Elevated Inner Surfaces: File Tree, Editor, Diff, Terminal, Swarm */
+
+.pid-right-workbench .pid-wb-subbar {
+  background: var(--qj-wb-subbar-bg);
+  border-bottom: 1px solid var(--qj-border-default);
+}
+
+.pid-right-workbench .pid-wb-tree-filterbar { background: transparent; gap: 3px; }
+.pid-right-workbench .pid-wb-tree-row { margin: 1px 5px; border-radius: 6px; }
+.pid-right-workbench .pid-wb-tree-row:hover { background: var(--qj-bg-hover); }
+.pid-right-workbench .pid-wb-tree-row.active { background: color-mix(in srgb, var(--qj-brand-primary) 14%, var(--qj-bg-active)); }
+.pid-right-workbench .pid-wb-tree-list[role="group"] { position: relative; }
+
+.pid-right-workbench .pid-wb-editor-tabs,
+.pid-right-workbench .pid-wb-terminal-tabs {
+  background: var(--qj-wb-subbar-bg);
+  border-bottom-color: var(--qj-border-default);
+}
+
+.pid-right-workbench .pid-wb-editor-tab.active {
+  background: var(--qj-wb-card-bg);
+  border-color: var(--qj-border-default);
+  color: var(--qj-text-primary);
+}
+
+.pid-right-workbench .pid-wb-editor-body,
+.pid-right-workbench .pid-wb-terminal-stage { background: var(--qj-wb-card-bg); }
+
+.pid-right-workbench .pid-wb-diff-card {
+  background: var(--qj-wb-card-bg);
+  border-color: var(--qj-border-default);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+.pid-right-workbench .pid-wb-diff-header {
+  background: color-mix(in srgb, var(--qj-wb-subbar-bg) 72%, var(--qj-wb-card-bg));
+  border-bottom-color: var(--qj-border-subtle);
+}
+
+.pid-wb-diff-path { display: inline-flex; align-items: baseline; gap: 6px; min-width: 0; }
+.pid-wb-diff-basename { font-weight: 560; color: var(--qj-text-primary); flex-shrink: 0; }
+.pid-wb-diff-dirpath { font-size: 11px; color: var(--qj-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pid-right-workbench .pid-wb-diff-counts em.add { color: var(--qj-status-success); }
+.pid-right-workbench .pid-wb-diff-counts em.del { color: var(--qj-status-danger); }
+
+.pid-right-workbench .qj-swarm-wb-pane { background: var(--qj-wb-bg); }
+.pid-right-workbench .qj-swarm-nav-bar { background: var(--qj-wb-header-bg); height: 36px; min-height: 36px; }
+.pid-right-workbench .qj-swarm-thread-card,
+.pid-right-workbench .qj-swarm-hex-detail-card,
+.pid-right-workbench .qj-swarm-inspector-summary { background: var(--qj-wb-card-bg); }
+
+/* ── 7. Distinct Side Chat Visual Language (Scoped to Right Workbench) ─── */
+
+.codex-shot .pid-right-workbench .side-chat-pane {
+  background: var(--qj-wb-bg);
+  --dshc-fs: 13px;
+  --dshc-fd: -1px;
+  --dshc-fs-2: 12px;
+  --dshc-fd-2: -1px;
+}
+
+.codex-shot .pid-right-workbench .pid-wb-subbar.side-chat-header {
+  min-height: 34px;
+  padding: 4px 10px;
+  background: color-mix(in srgb, var(--qj-brand-primary) 5%, var(--qj-wb-subbar-bg));
+  border-bottom: 1px solid var(--qj-border-default);
+}
+
+.codex-shot .pid-right-workbench .side-chat-fork-icon { color: var(--qj-brand-primary); }
+.codex-shot .pid-right-workbench .side-chat-messages { padding: 12px 14px 16px; }
+
+.codex-shot .pid-right-workbench .side-chat-pane .dshc-bubble {
+  padding: 8px 12px;
+  border-radius: 14px 14px 4px 14px;
+  background: var(--qj-wb-side-bubble-bg);
+  border: 1px solid var(--qj-wb-side-bubble-border);
+  color: var(--qj-text-primary);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.codex-shot .pid-right-workbench .side-chat-composer-dock {
+  padding: 6px 10px 10px;
+  background: transparent;
+  border-top: 1px solid var(--qj-border-subtle);
+}
+
+.codex-shot .pid-right-workbench .side-chat-composer-dock .composer-card {
+  padding: 9px 4px 7px;
+  border-radius: 14px;
+  border: 1px solid var(--qj-border-default);
+  background: var(--qj-wb-card-bg);
+  backdrop-filter: none;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.codex-shot .pid-right-workbench .side-chat-composer-dock .composer-card:focus-within {
+  background: var(--qj-wb-card-bg);
+  border-color: color-mix(in srgb, var(--qj-brand-primary) 52%, var(--qj-border-strong));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--qj-brand-primary) 14%, transparent);
+}
+
+.codex-shot .pid-right-workbench .side-chat-composer-dock .dsh-claude-input-box { padding: 0 12px 2px; }
+.codex-shot .pid-right-workbench .side-chat-composer-dock .composer-input { font-size: 13px; line-height: 20px; min-height: 22px; }
+.codex-shot .pid-right-workbench .side-chat-composer-dock .composer-toolbar { min-height: 28px; padding: 0 6px; }
+
+.codex-shot .pid-right-workbench .side-chat-state > strong { color: var(--qj-text-primary); }
+.codex-shot .pid-right-workbench .side-chat-state > span { color: var(--qj-text-secondary); }
+.codex-shot .pid-right-workbench .side-chat-state > small { color: var(--qj-text-muted); }
+
+.side-chat-starters {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  width: 100%;
+  max-width: 248px;
+}
+
+.side-chat-starter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--qj-border-default);
+  background: var(--qj-wb-card-bg);
+  color: var(--qj-text-secondary);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.side-chat-starter-chip:hover {
+  background: var(--qj-bg-hover);
+  color: var(--qj-text-primary);
+  border-color: var(--qj-border-strong);
+}
+
+.side-chat-starter-chip svg { color: var(--qj-brand-primary); flex-shrink: 0; }

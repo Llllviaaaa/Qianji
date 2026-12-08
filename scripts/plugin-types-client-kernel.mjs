@@ -770,6 +770,7 @@ export interface WorkbenchServiceBridge extends FrontendSubscribableService {
   setWorkspacePanelWidth(width: number): void;
   setBottomPanelHeight(height: number): void;
   toggleTerminalShortcutPanel(): void;
+  replacePane(fromId: string, toId: string): void;
 }
 
 export interface ComposerServiceBridge extends FrontendSubscribableService {

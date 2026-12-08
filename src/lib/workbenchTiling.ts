@@ -190,6 +190,31 @@ export function moveOrSwapPaneInTree(
   return dockLeafInTree(withoutSource, sourceId, targetId, zone);
 }
 
+function replaceLeafNodeInTree(node: WorkbenchTileNode, fromId: string, toId: string): WorkbenchTileNode {
+  if (node.type === "leaf") {
+    return node.paneId === fromId ? { type: "leaf", paneId: toId } : node;
+  }
+  const first = replaceLeafNodeInTree(node.first, fromId, toId);
+  const second = replaceLeafNodeInTree(node.second, fromId, toId);
+  return first === node.first && second === node.second ? node : { ...node, first, second };
+}
+
+export function replacePaneInTree(
+  root: WorkbenchTileNode | null,
+  fromId: string,
+  toId: string,
+): WorkbenchTileNode {
+  if (!root) return { type: "leaf", paneId: toId };
+  if (fromId === toId) return root;
+  if (hasPaneInTree(root, toId) && hasPaneInTree(root, fromId)) {
+    return swapLeavesInTree(root, fromId, toId);
+  }
+  if (!hasPaneInTree(root, fromId)) {
+    return insertPaneIntoTree(root, toId);
+  }
+  return replaceLeafNodeInTree(root, fromId, toId);
+}
+
 export function updateSplitRatioInTree(
   root: WorkbenchTileNode | null,
   splitId: string,

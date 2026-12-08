@@ -41,6 +41,7 @@
 @import "./bot-computer-studio.css" layer(components);
 @import "./bot-files.css" layer(components);
 @import "./swarm.css" layer(components);
+@import "./workbench-surface.css" layer(components);
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 

@@ -64,7 +64,7 @@ function registerTerminalHandlers(id: string, handlers: TerminalEventHandlers): 
   };
 }
 
-function readTerminalTheme() {
+function readTerminalTheme(el?: HTMLElement | null) {
   if (typeof document === "undefined") {
     return {
       background: "#18181b",
@@ -73,8 +73,9 @@ function readTerminalTheme() {
       selectionBackground: "rgba(75, 147, 255, 0.26)",
     };
   }
-  const styles = getComputedStyle(document.documentElement);
-  const bg = styles.getPropertyValue("--qj-bg-surface").trim()
+  const styles = getComputedStyle(el ?? document.documentElement);
+  const bg = styles.getPropertyValue("--qj-wb-card-bg").trim()
+    || styles.getPropertyValue("--qj-bg-surface").trim()
     || styles.getPropertyValue("--app").trim()
     || "#ffffff";
   const fg = styles.getPropertyValue("--qj-text-primary").trim()
@@ -129,7 +130,7 @@ function TerminalViewport({ session, selected, visible, onExited }: TerminalView
       fontFamily: "'JetBrains Mono Variable', Consolas, 'Cascadia Mono', monospace",
       lineHeight: 1.35,
       scrollback: 5000,
-      theme: readTerminalTheme(),
+      theme: readTerminalTheme(container),
     });
     const fitAddon = new FitAddon();
     const linksAddon = new WebLinksAddon((_event, uri) => {
@@ -198,19 +199,35 @@ function TerminalViewport({ session, selected, visible, onExited }: TerminalView
     });
     resizeObserver.observe(container);
 
+    let themeRafId: number | null = null;
+    const scheduleThemeSync = () => {
+      if (disposed || themeRafId !== null) return;
+      themeRafId = window.requestAnimationFrame(() => {
+        themeRafId = null;
+        if (!disposed) term.options.theme = readTerminalTheme(container);
+      });
+    };
     const themeObserver = typeof MutationObserver !== "undefined"
-      ? new MutationObserver(() => {
-          if (disposed) return;
-          term.options.theme = readTerminalTheme();
-        })
+      ? new MutationObserver(scheduleThemeSync)
       : null;
     themeObserver?.observe(document.documentElement, {
       attributes: true,
       attributeFilter: ["data-theme", "data-appearance", "style"],
     });
+    if (document.head) {
+      themeObserver?.observe(document.head, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+      });
+    }
 
     return () => {
       disposed = true;
+      if (themeRafId !== null) {
+        window.cancelAnimationFrame(themeRafId);
+        themeRafId = null;
+      }
       resizeObserver.disconnect();
       themeObserver?.disconnect();
       dataDisposable.dispose();

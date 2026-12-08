@@ -3,6 +3,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   Code2,
   Columns2,
+  Copy,
   ExternalLink,
   Eye,
   FileCode2,
@@ -112,7 +113,7 @@ export function CodeEditorTab({ cwd }: CodeEditorTabProps) {
     const saved = await useWorkbenchStore.getState().saveFile(effectiveFileCwd, activeFile.path);
     if (saved) {
       setPreviewNonce((n) => n + 1);
-      useAppStore.getState().showToast(`已保存 ${activeFile.path.split("/").pop() ?? activeFile.path}`, "info");
+      useAppStore.getState().showToast(`已保存 ${activeFile.path.split(/[\\/]/).pop() ?? activeFile.path}`, "info");
       void useAppStore.getState().refreshGit();
     }
   }, [activeFile, effectiveFileCwd]);
@@ -241,7 +242,7 @@ export function CodeEditorTab({ cwd }: CodeEditorTabProps) {
         {workspaceFiles.map((file) => {
           const dirty = file.content !== file.savedContent;
           const active = file.path === activeFile.path;
-          const fileName = file.path.split("/").pop() || file.path;
+          const fileName = file.path.split(/[\\/]/).pop() || file.path;
           return (
             <div
               key={`${file.cwd ?? ""}::${file.path}`}
@@ -273,6 +274,18 @@ export function CodeEditorTab({ cwd }: CodeEditorTabProps) {
 
       <div className="pid-wb-subbar">
         <span className="pid-wb-filepath" title={activeFile.path}>{activeFile.path}</span>
+        <button
+          type="button"
+          className="pid-wb-icon-btn"
+          title="复制相对路径"
+          aria-label="复制相对路径"
+          onClick={() => {
+            void navigator.clipboard?.writeText(activeFile.path);
+            useAppStore.getState().showToast("已复制文件路径", "info");
+          }}
+        >
+          <Copy size={12} />
+        </button>
         <div className="pid-wb-subbar-actions">
           {canRenderPreview && !activeFile.isBinary && (
             <div className="pid-wb-view-seg" role="tablist" aria-label="文件视图模式">

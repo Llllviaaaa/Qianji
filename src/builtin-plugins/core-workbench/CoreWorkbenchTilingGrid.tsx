@@ -16,9 +16,6 @@ import {
   Columns2,
   Maximize2,
   Minimize2,
-  PanelRight,
-  Plus,
-  RefreshCw,
   Rows2,
   X,
 } from "lucide-react";
@@ -41,10 +38,12 @@ import {
   filterRegisteredPanes,
   hitTestPaneTarget,
   isPaneRegistered,
+  listAvailableWorkbenchPanes,
   resolvePaneTitle,
   useSlotRegistryVersion,
   type WorkbenchTileSash,
 } from "./tilingHelpers";
+import { WorkbenchPaneHeader } from "./WorkbenchPaneHeader";
 
 interface ActivePaneDrag {
   readonly sourceId: string;
@@ -85,6 +84,7 @@ export function CoreWorkbenchTilingGrid({
   const sessionFile = propSessionFile !== undefined ? propSessionFile : (session?.sessionFile ?? null);
   const rawOpenPanes = propOpenPanes ?? workbench?.openPanes ?? [];
   const activePanes = filterRegisteredPanes(rawOpenPanes, registry, contributions.rightWorkbenchTabs);
+  const availablePanes = listAvailableWorkbenchPanes(registry, contributions.rightWorkbenchTabs, activePanes);
   const maximizedPaneId = propMaximizedPaneId !== undefined ? propMaximizedPaneId : (workbench?.maximizedPaneId ?? null);
   const rightMaximized = workbench?.rightMaximized ?? false;
   const inspectorOpen = workbench?.inspectorOpen ?? false;
@@ -261,12 +261,14 @@ export function CoreWorkbenchTilingGrid({
               role="separator"
               aria-orientation={isHorizontal ? "vertical" : "horizontal"}
               aria-label={isHorizontal ? "调整左右面板宽度比例" : "调整上下面板高度比例"}
+              title="拖拽调整分屏比例（双击恢复均分）"
               style={
                 isHorizontal
                   ? { left: `${sash.offset * 100}%`, top: `${sash.start * 100}%`, height: `${sash.span * 100}%` }
                   : { top: `${sash.offset * 100}%`, left: `${sash.start * 100}%`, width: `${sash.span * 100}%` }
               }
               onPointerDown={(event) => beginSashDrag(sash, event)}
+              onDoubleClick={() => workbenchService?.setSplitNodeRatio(sash.id, 0.5)}
             />
           );
         })}
@@ -310,56 +312,22 @@ export function CoreWorkbenchTilingGrid({
                 </div>
               )}
               {paneId !== "preview" && (
-                <header
-                  className="pid-wb-pane-header"
+                <WorkbenchPaneHeader
+                  paneId={paneId}
+                  title={title}
+                  activePanes={activePanes}
+                  availablePanes={availablePanes}
+                  reviewCount={reviewCount}
+                  isGitRepository={git?.isRepository === true}
+                  fileDrawerOpen={fileDrawerOpen}
+                  twoPaneDirection={twoPaneDirection}
+                  paneMaximized={paneMaximized}
+                  maxTitle={maxTitle}
+                  closeTitle={closeTitle}
+                  workbenchService={workbenchService}
+                  onRefreshGit={() => void workspaceService?.refreshGit(cwd)}
                   onPointerDown={(event) => beginPaneHeaderDrag(paneId, title, event)}
-                >
-                  <div className="pid-wb-pane-title-group">
-                    <span className="pid-wb-pane-title">{title}</span>
-                    {paneId === "review" && reviewCount > 0 && <span className="pid-wb-pane-count">{reviewCount}</span>}
-                    {paneId === "terminal" && (
-                      <button type="button" className="pid-wb-icon-btn" title="新建终端标签页" aria-label="新建终端标签页" onClick={() => workbenchService?.bumpTerminalCreateNonce()}>
-                        <Plus size={14} />
-                      </button>
-                    )}
-                  </div>
-                  <div className="pid-wb-pane-actions">
-                    {paneId === "review" && git?.isRepository === true && (
-                      <button type="button" className="pid-wb-icon-btn" title="刷新 Git 变更" aria-label="刷新 Git 变更" onClick={() => void workspaceService?.refreshGit(cwd)}>
-                        <RefreshCw size={12.5} />
-                      </button>
-                    )}
-                    {(paneId === "files" || paneId === "editor" || paneId === "code") && (
-                      <button
-                        type="button"
-                        className={`pid-wb-icon-btn${fileDrawerOpen ? " active" : ""}`}
-                        title={fileDrawerOpen ? "收起文件树" : "展开文件树"}
-                        aria-label={fileDrawerOpen ? "收起文件树" : "展开文件树"}
-                        aria-pressed={fileDrawerOpen}
-                        onClick={() => workbenchService?.toggleFileDrawer()}
-                      >
-                        <PanelRight size={13.5} />
-                      </button>
-                    )}
-                    {activePanes.length === 2 && !paneMaximized && (
-                      <button
-                        type="button"
-                        className="pid-wb-icon-btn"
-                        title={twoPaneDirection === "horizontal" ? "切换为上下分屏" : "切换为左右分屏"}
-                        aria-label={twoPaneDirection === "horizontal" ? "切换为上下分屏" : "切换为左右分屏"}
-                        onClick={() => workbenchService?.setTwoPaneDirection(twoPaneDirection === "horizontal" ? "vertical" : "horizontal")}
-                      >
-                        {twoPaneDirection === "horizontal" ? <Rows2 size={13} /> : <Columns2 size={13} />}
-                      </button>
-                    )}
-                    <button type="button" className="pid-wb-icon-btn" title={maxTitle} aria-label={maxTitle} aria-pressed={paneMaximized} onClick={() => workbenchService?.toggleMaximizePane(paneId)}>
-                      {paneMaximized ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
-                    </button>
-                    <button type="button" className="pid-wb-icon-btn" title={closeTitle} aria-label={closeTitle} onClick={() => workbenchService?.closePane(paneId)}>
-                      <X size={13} />
-                    </button>
-                  </div>
-                </header>
+                />
               )}
               <div
                 className="pid-wb-pane-content"

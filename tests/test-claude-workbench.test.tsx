@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -504,5 +506,107 @@ describe("Claude Desktop 2D Multi-Pane Right Workbench & Hairline Inspector", ()
       openFiles: state.openFiles.map((item) => ({ ...item, line: 42, lineNonce: 2 })),
     }));
     expect(useWorkbenchLayoutStore.getState().maximizedPaneId).toBeNull();
+  });
+
+  it("replaces panes in-place preserving split ratios and swaps when target pane is already open", () => {
+    const layout = useWorkbenchLayoutStore.getState();
+    layout.togglePane("review");
+    layout.togglePane("preview");
+
+    const initialTree = useWorkbenchLayoutStore.getState().layoutTree;
+    expect(initialTree?.type).toBe("split");
+    if (initialTree?.type === "split") {
+      layout.setSplitNodeRatio(initialTree.id, 0.35);
+    }
+
+    // In-place replace keeps review at 0.35 top and puts files in bottom leaf.
+    layout.replacePane("preview", "files");
+    const replaced = computeTileLayout(useWorkbenchLayoutStore.getState().layoutTree);
+    expect(useWorkbenchLayoutStore.getState().openPanes).toEqual(["review", "files"]);
+    expect(replaced.panes.review?.height).toBeCloseTo(0.35, 3);
+    expect(replaced.panes.files?.top).toBeCloseTo(0.35, 3);
+    expect(replaced.panes.files?.height).toBeCloseTo(0.65, 3);
+
+    // Replacing with an already-open sibling swaps the two leaves cleanly.
+    layout.replacePane("review", "files");
+    const swapped = computeTileLayout(useWorkbenchLayoutStore.getState().layoutTree);
+    expect(swapped.panes.files?.top).toBe(0);
+    expect(swapped.panes.files?.height).toBeCloseTo(0.35, 3);
+    expect(swapped.panes.review?.top).toBeCloseTo(0.35, 3);
+  });
+
+  it("renders grounded inspector header, output dir hints, split diff paths, and workbench surface stylesheet contracts", async () => {
+    const cwd = "D:\\Work\\RepoA";
+    const diff = [
+      "diff --git a/src/App.tsx b/src/App.tsx",
+      "--- a/src/App.tsx",
+      "+++ b/src/App.tsx",
+      "@@ -1,2 +1,3 @@",
+      " const a = 1;",
+      "+const b = 2;",
+      " export default a;",
+    ].join("\n");
+    const git: GitSnapshot = {
+      isRepository: true,
+      branch: "feat/workbench",
+      files: [{ path: "src/App.tsx", status: "M", unstaged: true }],
+      diff,
+    };
+    useAppStore.setState({
+      cwd,
+      git,
+      messages: [
+        {
+          id: "a1",
+          role: "assistant",
+          content: "done",
+          timestamp: 1,
+          toolCalls: [
+            { id: "t1", name: "write_file", args: { path: "src/pelican-ride.html" }, running: false },
+          ],
+        },
+      ],
+    });
+
+    const { root, registry } = await createWorkbenchHarness();
+    useWorkbenchLayoutStore.getState().toggleInspector();
+    const soleHtml = renderWithQuery(
+      createElement(
+        SlotKernelProvider,
+        { registry, ctx: root },
+        createElement(SlotHost, {
+          slotKey: "shell.workbench.right",
+          kind: "single",
+          scope: "session-maybe",
+          props: { cwd, sessionFile: null },
+        }),
+      ),
+    );
+    expect(soleHtml).toContain("pid-wb-inspector-header");
+    expect(soleHtml).toContain("环境与上下文");
+    expect(soleHtml).toContain('class="pid-wb-output-dir">src</span>');
+
+    const reviewHtml = renderWithQuery(
+      createElement(ReviewDiffTab, {
+        cwd,
+        git,
+        onRefreshGit: async () => undefined,
+        onRestoreFiles: async () => undefined,
+        onRequestReview: () => undefined,
+      }),
+    );
+    expect(reviewHtml).toContain('title="src/App.tsx"');
+    expect(reviewHtml).toContain('class="pid-wb-diff-basename">App.tsx</span>');
+    expect(reviewHtml).toContain('class="pid-wb-diff-dirpath">src</span>');
+
+    const repoRoot = resolve(__dirname, "..");
+    const indexCss = readFileSync(resolve(repoRoot, "src/styles/index.css"), "utf8");
+    const surfaceCss = readFileSync(resolve(repoRoot, "src/styles/workbench-surface.css"), "utf8");
+    expect(indexCss).toContain('@import "./workbench-surface.css" layer(components);');
+    expect(surfaceCss).toContain("--qj-wb-bg:");
+    expect(surfaceCss).toContain("--qj-wb-card-bg:");
+    expect(surfaceCss).toContain("--qj-cm-keyword:");
+    expect(surfaceCss).toContain(".pid-wb-switcher-popover");
+    expect(surfaceCss).toContain(".side-chat-pane .dshc-bubble");
   });
 });

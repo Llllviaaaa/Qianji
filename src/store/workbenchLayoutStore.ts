@@ -8,6 +8,7 @@ import {
   insertPaneIntoTree,
   moveOrSwapPaneInTree,
   removePaneFromTree,
+  replacePaneInTree,
   updateSplitRatioInTree,
   type DraftDiffComment,
   type PaneDropZone,
@@ -46,6 +47,7 @@ export interface WorkbenchLayoutState {
   toggleInspector: () => void;
   setInspectorOpen: (open: boolean) => void;
   toggleMaximizePane: (paneId: string) => void;
+  replacePane: (fromId: string, toId: string) => void;
   swapOrDockPanes: (sourceId: string, targetId: string, zone?: PaneDropZone) => void;
   setTwoPaneDirection: (direction: WorkbenchSplitDirection) => void;
   setSplitNodeRatio: (splitId: string, ratio: number) => void;
@@ -290,6 +292,20 @@ export const useWorkbenchLayoutStore = create<WorkbenchLayoutState>((set, get) =
     } finally {
       suppressWorkbenchSync = false;
     }
+  },
+
+  replacePane: (rawFromId, rawToId) => {
+    const from = normalizePaneId(rawFromId);
+    const to = normalizePaneId(rawToId);
+    if (!to || from === to) return;
+    const current = get();
+    const patch = buildTreePatch(replacePaneInTree(current.layoutTree, from, to), current.twoPaneDirection);
+    set({
+      ...patch,
+      maximizedPaneId: current.maximizedPaneId === from ? to : current.maximizedPaneId,
+      ...(to === "files" && rawToId === "files" ? { fileDrawerOpen: true } : {}),
+    });
+    syncLegacyWorkbenchStore(patch.openPanes, current.inspectorOpen, to);
   },
 
   swapOrDockPanes: (rawSource, rawTarget, zone = "swap") => {

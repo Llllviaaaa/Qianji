@@ -9,6 +9,7 @@ export interface DerivedOutputItem {
   readonly id: string;
   readonly path: string;
   readonly fileName: string;
+  readonly dirHint: string;
 }
 
 export interface DerivedPlanItem {
@@ -50,11 +51,16 @@ export function deriveOutputs(messages: readonly UiMessage[], limit = 20): Deriv
       if (!isWrite || call.isError === true) continue;
       const path = extractToolFilePath(call);
       if (path === undefined) continue;
-      const key = path.replace(/\\/g, "/").toLowerCase();
+      const normalized = path.replace(/\\/g, "/");
+      const key = normalized.toLowerCase();
+      const slashIdx = normalized.lastIndexOf("/");
+      const fileName = slashIdx >= 0 ? normalized.slice(slashIdx + 1) : normalized;
+      const dirHint = slashIdx > 0 ? normalized.slice(0, slashIdx) : "";
       byPath.set(key, {
         id: call.id,
         path,
-        fileName: path.split(/[\\/]/).pop() ?? path,
+        fileName: fileName || path,
+        dirHint,
       });
     }
   }

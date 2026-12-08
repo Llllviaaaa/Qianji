@@ -314,3 +314,57 @@ export function resolvePaneTitle(
   if (known !== undefined) return known;
   return legacyTabs.find((tab) => tab.id === paneId)?.label ?? paneId;
 }
+
+export interface AvailableWorkbenchPaneItem {
+  readonly id: string;
+  readonly label: string;
+}
+
+const ORDERED_KNOWN_PANES: readonly string[] = [
+  "files",
+  "review",
+  "preview",
+  "terminal",
+  "side-chat",
+  "intelligent-ui-canvas",
+  "swarm",
+];
+
+function canonicalSwitcherPaneId(rawKey: string): string {
+  const trimmed = rawKey.trim();
+  if (trimmed === "editor" || trimmed === "code") return "files";
+  return trimmed;
+}
+
+/** Discover all registered non-abdicated right-workbench panes + legacy tabs for the header switcher. */
+export function listAvailableWorkbenchPanes(
+  registry: SlotRegistry | undefined,
+  legacyTabs: readonly ClientWorkbenchTabContribution[],
+  activePanes: readonly string[] = [],
+): AvailableWorkbenchPaneItem[] {
+  const discovered = new Set<string>();
+  if (registry !== undefined) {
+    for (const entry of registry.getEntries("workbench.panes")) {
+      if (registry.abdication.isAbdicated("workbench.panes", entry.id, entry.pluginId)) continue;
+      for (const rawKey of entry.keys ?? []) {
+        const key = canonicalSwitcherPaneId(rawKey);
+        if (key === "" || key === "*" || key.endsWith("*")) continue;
+        if (SESSION_SCOPED_HIDDEN_EXTENSION_PANES.has(key) && !activePanes.includes(key)) continue;
+        discovered.add(key);
+      }
+    }
+  }
+  for (const tab of legacyTabs) {
+    const key = canonicalSwitcherPaneId(tab.id);
+    if (key !== "") discovered.add(key);
+  }
+  const orderedIds: string[] = [];
+  for (const known of ORDERED_KNOWN_PANES) {
+    if (discovered.has(known)) {
+      orderedIds.push(known);
+      discovered.delete(known);
+    }
+  }
+  for (const rest of discovered) orderedIds.push(rest);
+  return orderedIds.map((id) => ({ id, label: resolvePaneTitle(id, legacyTabs) }));
+}

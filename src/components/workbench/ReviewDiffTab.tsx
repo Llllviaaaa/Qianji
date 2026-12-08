@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { GitBranch, Minus, Plus, RefreshCw, RotateCcw, Sparkles } from "lucide-react";
+import { ChevronsDownUp, ChevronsUpDown, GitBranch, Minus, Plus, RefreshCw, RotateCcw, Sparkles } from "lucide-react";
 import { agent } from "../../lib/agent";
 import { deriveLatestCodeReviewComments, type CodeReviewScope } from "../../lib/codeReview";
 import {
@@ -228,6 +228,7 @@ export function ReviewDiffTab({
   const canRunAiReview = effectiveFilter === "base-branch"
     ? (filteredFiles.length > 0 || preparedFiles.length > 0)
     : allFiles.length > 0;
+  const allDiffsCollapsed = preparedFiles.length > 0 && preparedFiles.every((item) => Boolean(collapsedPaths[item.path]));
 
   return (
     <div className="pid-wb-pane">
@@ -274,6 +275,25 @@ export function ReviewDiffTab({
           )}
         </div>
         <div className="pid-wb-subbar-actions">
+          {preparedFiles.length > 1 && (
+            <button
+              type="button"
+              className="pid-wb-icon-btn"
+              title={allDiffsCollapsed ? "展开全部文件差异" : "折叠全部文件差异"}
+              aria-label={allDiffsCollapsed ? "展开全部文件差异" : "折叠全部文件差异"}
+              onClick={() => {
+                if (allDiffsCollapsed) {
+                  setCollapsedPaths({});
+                } else {
+                  const next: Record<string, boolean> = {};
+                  for (const item of preparedFiles) next[item.path] = true;
+                  setCollapsedPaths(next);
+                }
+              }}
+            >
+              {allDiffsCollapsed ? <ChevronsUpDown size={13} /> : <ChevronsDownUp size={13} />}
+            </button>
+          )}
           <button
             type="button"
             className="pid-wb-btn small"

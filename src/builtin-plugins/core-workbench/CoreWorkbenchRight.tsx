@@ -13,6 +13,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactElement,
 } from "react";
+import { SlidersHorizontal, X } from "lucide-react";
 import {
   useClientContributions,
   useFrontendService,
@@ -37,6 +38,8 @@ export { CoreWorkbenchTilingGrid } from "./CoreWorkbenchTilingGrid";
 const MIN_RIGHT_WIDTH = 268;
 const MAX_RIGHT_WIDTH = 1080;
 const DEFAULT_RIGHT_WIDTH = 460;
+const DEFAULT_SOLE_WIDTH = 284;
+const MAX_SOLE_WIDTH = 480;
 
 function maxViewportRightWidth(layoutScale = 1): number {
   if (typeof window === "undefined" || window.innerWidth <= 0) return MAX_RIGHT_WIDTH;
@@ -68,6 +71,7 @@ export function CoreWorkbenchRight({
 
   const layoutScale = theme?.resolvedScale ?? 1;
   const [fallbackWidth, setFallbackWidth] = useState(DEFAULT_RIGHT_WIDTH);
+  const [soleWidth, setSoleWidth] = useState(DEFAULT_SOLE_WIDTH);
   const panelWidth = workbench?.workspacePanelWidth ?? fallbackWidth;
   const setPanelWidth = useCallback(
     (next: number | ((prev: number) => number)) => {
@@ -139,9 +143,14 @@ export function CoreWorkbenchRight({
           : "docked";
 
   const maxAllowedWidth = maxViewportRightWidth(layoutScale);
+  const maxSoleAllowed = Math.min(MAX_SOLE_WIDTH, maxAllowedWidth);
+  const clampSoleWidth = useCallback(
+    (width: number) => Math.min(maxSoleAllowed, Math.max(MIN_RIGHT_WIDTH, Math.round(width))),
+    [maxSoleAllowed],
+  );
   const effectiveWidth =
     inspectorMode === "sole"
-      ? MIN_RIGHT_WIDTH
+      ? clampSoleWidth(soleWidth)
       : tileLayout.hasHorizontalSplit
         ? Math.min(maxAllowedWidth, Math.max(panelWidth, 780))
         : inspectorMode === "docked"
@@ -161,9 +170,15 @@ export function CoreWorkbenchRight({
     const startX = event.clientX;
     const startWidth = effectiveWidth;
     const scale = layoutScale > 0 ? layoutScale : 1;
+    const resizingSole = inspectorMode === "sole";
     document.body.classList.add("workspace-is-resizing");
     const onMove = (moveEvent: PointerEvent) => {
-      setPanelWidth(clampRightWidth(startWidth + (startX - moveEvent.clientX) / scale, scale));
+      const next = startWidth + (startX - moveEvent.clientX) / scale;
+      if (resizingSole) {
+        setSoleWidth(clampSoleWidth(next));
+      } else {
+        setPanelWidth(clampRightWidth(next, scale));
+      }
     };
     const cleanup = () => {
       document.body.classList.remove("workspace-is-resizing");
@@ -181,12 +196,27 @@ export function CoreWorkbenchRight({
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", cleanup);
     window.addEventListener("pointercancel", cleanup);
-  }, [effectiveWidth, layoutScale, setPanelWidth]);
+  }, [clampSoleWidth, effectiveWidth, inspectorMode, layoutScale, setPanelWidth]);
 
   if (!rightOpen || (!inspectorOpen && activePanes.length === 0)) return null;
 
   const renderInspector = (): ReactElement => (
     <div className="pid-wb-pane pid-wb-inspector-pane">
+      <header className="pid-wb-inspector-header">
+        <span className="pid-wb-pane-title-group">
+          <SlidersHorizontal size={13} strokeWidth={1.75} className="pid-wb-pane-glyph" aria-hidden="true" />
+          <span className="pid-wb-pane-title">环境与上下文</span>
+        </span>
+        <button
+          type="button"
+          className="pid-wb-icon-btn small"
+          title="关闭环境与上下文栏"
+          aria-label="关闭环境与上下文栏"
+          onClick={() => workbenchService?.setInspectorOpen(false)}
+        >
+          <X size={13} />
+        </button>
+      </header>
       <div className="pid-wb-scroll pid-wb-inspector-scroll">
         {renderSlot("workbench.inspector.sections", { cwd, sessionFile })}
       </div>
@@ -201,19 +231,29 @@ export function CoreWorkbenchRight({
           role="separator"
           aria-orientation="vertical"
           aria-label="调整右侧工作台宽度"
+          title="拖拽调整宽度（双击恢复默认）"
           aria-valuemin={MIN_RIGHT_WIDTH}
-          aria-valuemax={MAX_RIGHT_WIDTH}
+          aria-valuemax={inspectorMode === "sole" ? maxSoleAllowed : MAX_RIGHT_WIDTH}
           aria-valuenow={effectiveWidth}
           tabIndex={0}
           onPointerDown={beginWidthResize}
+          onDoubleClick={() => {
+            if (inspectorMode === "sole") {
+              setSoleWidth(DEFAULT_SOLE_WIDTH);
+            } else {
+              setPanelWidth(DEFAULT_RIGHT_WIDTH);
+            }
+          }}
           onKeyDown={(event) => {
             const step = event.shiftKey ? 48 : 16;
             if (event.key === "ArrowLeft") {
               event.preventDefault();
-              setPanelWidth((prev) => clampRightWidth(prev + step));
+              if (inspectorMode === "sole") setSoleWidth((prev) => clampSoleWidth(prev + step));
+              else setPanelWidth((prev) => clampRightWidth(prev + step, layoutScale));
             } else if (event.key === "ArrowRight") {
               event.preventDefault();
-              setPanelWidth((prev) => clampRightWidth(prev - step));
+              if (inspectorMode === "sole") setSoleWidth((prev) => clampSoleWidth(prev - step));
+              else setPanelWidth((prev) => clampRightWidth(prev - step, layoutScale));
             }
           }}
         />

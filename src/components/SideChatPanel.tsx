@@ -9,9 +9,10 @@
  * parent-turn re-fork sync, expired runtime state, and `Composer.tsx` retirement).
  */
 import { useEffect, useRef } from "react";
-import { GitBranch, LoaderCircle, MessageSquare, Plus, RotateCcw, Trash2, X } from "lucide-react";
+import { ArrowLeftToLine, GitBranch, LoaderCircle, MessageSquare, Plus, RotateCcw, Sparkles, Trash2, X } from "lucide-react";
 import { mergeThinkingLevels } from "../lib/thinkingLevels";
 import { findMentionCandidates } from "../lib/workspaceSearch";
+import { useAppStore } from "../store";
 import { Composer } from "./Composer";
 import { ExtensionDialog } from "./ExtensionDialog";
 import { Message } from "./Message";
@@ -25,6 +26,12 @@ import {
 import { useSideChatSession } from "./side-chat/useSideChatSession";
 
 export type { SideChatMeta, SideChatPhase };
+
+const SIDE_CHAT_STARTERS = [
+  "总结主对话当前结论",
+  "检查刚才改动的边界风险",
+  "解释相关模块实现逻辑",
+] as const;
 
 export function SideChatPanel({
   chatId,
@@ -76,6 +83,12 @@ export function SideChatPanel({
     ? "正在压缩…"
     : session.retryStatus || (session.hasNewerParentContext ? "主对话已有新进展" : "独立分叉 · 不修改主对话");
 
+  const latestAssistantReply = !session.isStreaming
+    ? [...session.displayMessages]
+        .reverse()
+        .find((msg) => msg.role === "assistant" && msg.content.trim().length > 0) ?? null
+    : null;
+
   return (
     <section className="side-chat-pane" aria-label="侧边聊天" hidden={hidden}>
       <header className="pid-wb-subbar side-chat-header">
@@ -90,6 +103,20 @@ export function SideChatPanel({
           )}
         </span>
         <span className="pid-wb-subbar-actions">
+          {latestAssistantReply && (
+            <button
+              type="button"
+              className="pid-wb-btn small side-chat-apply-btn"
+              title="将侧边对话最新回复填入主对话输入框"
+              onClick={() => {
+                useAppStore.setState({ composerPrefill: latestAssistantReply.content.trim() });
+                useAppStore.getState().showToast("已将侧边结论填入主对话输入框", "info");
+              }}
+            >
+              <ArrowLeftToLine size={12} strokeWidth={1.8} />
+              <span>回填主对话</span>
+            </button>
+          )}
           <button
             type="button"
             className="pid-wb-btn small side-chat-reset-btn"
@@ -151,6 +178,19 @@ export function SideChatPanel({
             <strong>侧边对话</strong>
             <span>继承当前主对话上下文，用于临时追问、验证想法或查阅代码。</span>
             <small>这里的提问和回复完全独立，不会写入或打乱左侧主对话。</small>
+            <div className="side-chat-starters" role="group" aria-label="快捷追问">
+              {SIDE_CHAT_STARTERS.map((prompt) => (
+                <button
+                  key={prompt}
+                  type="button"
+                  className="side-chat-starter-chip"
+                  onClick={() => void session.submit(prompt)}
+                >
+                  <Sparkles size={11.5} strokeWidth={1.8} />
+                  <span>{prompt}</span>
+                </button>
+              ))}
+            </div>
           </div>
         )}
         {session.displayMessages.map((message, index) => (
