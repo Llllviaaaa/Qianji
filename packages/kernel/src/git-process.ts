@@ -53,6 +53,9 @@ export function spawnGit(
     child.stderr.on("data", (chunk: Buffer) => stderr.push(chunk));
     child.once("error", (error) => finish(null, error));
     child.once("close", (code) => finish(code));
+    // git may exit before reading all of its input; the exit code reports that failure,
+    // and without a listener the broken pipe would be an uncaught exception.
+    child.stdin.on("error", () => undefined);
     child.stdin.end(options.input);
   });
 }

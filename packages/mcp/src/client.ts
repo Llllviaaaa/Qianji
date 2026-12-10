@@ -70,6 +70,9 @@ class StdioMcpClient extends McpClientBase {
     });
     this.child.stdout.on("data", (chunk) => this.consume(this.decoder.write(chunk)));
     this.child.stdout.on("end", () => this.consume(this.decoder.end()));
+    // A server that stopped reading shows up as `close` or a request timeout; the broken pipe
+    // itself must not go uncaught.
+    this.child.stdin.on("error", () => undefined);
     this.child.stderr.on("data", (chunk) => {
       this.stderrTail = (this.stderrTail + chunk.toString()).slice(-4000);
     });

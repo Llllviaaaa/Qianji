@@ -22,6 +22,8 @@ function execCommand(
       stdio: [options?.stdin !== undefined ? "pipe" : "ignore", "pipe", "pipe"],
     });
     if (options?.stdin !== undefined && child.stdin) {
+      // The exit code reports a command that ended early; the broken pipe must not go uncaught.
+      child.stdin.on("error", () => undefined);
       child.stdin.end(options.stdin);
     }
     let stdout = "";
