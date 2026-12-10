@@ -5,6 +5,7 @@
  * JSON/Code/Text, and Office/Archive deliverables directly inside Bot Mode without
  * switching `shellMode` to the Agent workbench.
  */
+import { downloadBlob } from "./downloadBlob";
 import { useEffect, useMemo, useState, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import {
@@ -35,18 +36,6 @@ import { BotFilePreviewStage } from "./BotFilePreviewStage";
 import { closeActiveBotModal, type BotActiveFilePreviewTarget } from "./botUiAtoms";
 import { formatBotFileBytes, renderBotFileKindIcon } from "./botFileDisplay";
 import { errorMessage } from "@qianji/protocol";
-
-function triggerBrowserDownload(blob: Blob, fileName: string): void {
-  if (typeof document === "undefined" || typeof URL === "undefined") return;
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = fileName;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
 
 function base64ToBlob(base64: string, mimeType: string): Blob {
   const binary = atob(base64);
@@ -182,12 +171,12 @@ function BotFilePreviewInner({
         return;
       }
       if (base64Data) {
-        triggerBrowserDownload(base64ToBlob(base64Data, effectiveMime), fileName);
+        downloadBlob(base64ToBlob(base64Data, effectiveMime), fileName);
       } else if (typeof textContent === "string") {
-        triggerBrowserDownload(new Blob([textContent], { type: effectiveMime }), fileName);
+        downloadBlob(new Blob([textContent], { type: effectiveMime }), fileName);
       } else if (loaded?.previewUrl) {
         const resp = await fetch(loaded.previewUrl);
-        if (resp.ok) triggerBrowserDownload(await resp.blob(), fileName);
+        if (resp.ok) downloadBlob(await resp.blob(), fileName);
       } else {
         navigationService?.showToast("当前文件暂不支持直接下载", "warning");
       }

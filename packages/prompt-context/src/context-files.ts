@@ -114,6 +114,21 @@ function collectDirContextFiles(
   pushFirst(LOCAL_CONTEXT_FILES);
 }
 
+/** `cwd` and every directory above it, nearest first. */
+export function listAncestorDirs(cwd: string): string[] {
+  const dirs: string[] = [];
+  let dir = resolve(cwd);
+  const root = parse(dir).root;
+  for (;;) {
+    dirs.push(dir);
+    if (dir === root) break;
+    const parent = dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return dirs;
+}
+
 /**
  * The context files that apply in `cwd`: global (`dataDir`) first, then from
  * the filesystem root down to `cwd`. In each directory, `AGENTS.md` wins over
@@ -125,18 +140,7 @@ export function contextFiles(dataDir: string, cwd: string): string[] {
 
   collectDirContextFiles(dataDir, files, seen);
 
-  const dirs: string[] = [];
-  let dir = resolve(cwd);
-  const root = parse(dir).root;
-  for (;;) {
-    dirs.unshift(dir);
-    if (dir === root) break;
-    const parent = dirname(dir);
-    if (parent === dir) break;
-    dir = parent;
-  }
-
-  for (const each of dirs) {
+  for (const each of listAncestorDirs(cwd).reverse()) {
     collectDirContextFiles(each, files, seen);
   }
 

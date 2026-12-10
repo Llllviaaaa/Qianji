@@ -1,3 +1,4 @@
+import { formatUptime } from "./format.ts";
 import { useState } from "react";
 import { AlertTriangle, Check, ChevronDown, ChevronRight, Copy, FileText, Sparkles, Wrench } from "lucide-react";
 import { callHostRpc, sendChatPrompt, showToast } from "@qianji/client";
@@ -30,16 +31,6 @@ const PLANE_LABELS: Record<CrashRecord["plane"], string> = {
   host: "Host",
   webview: "WebView",
 };
-
-function formatUptime(ms: number): string {
-  if (!Number.isFinite(ms) || ms <= 0) return "0s";
-  const sec = Math.floor(ms / 1000);
-  if (sec < 60) return `${sec}s`;
-  const min = Math.floor(sec / 60);
-  if (min < 60) return `${min}m ${sec % 60}s`;
-  const hr = Math.floor(min / 60);
-  return `${hr}h ${min % 60}m`;
-}
 
 function formatMb(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return "0 MB";

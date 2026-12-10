@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { spawn } from "node:child_process";
+import { spawnGit } from "@qianji/kernel";
 
 export const QIANJI_CHECKPOINT_TYPE = "qianji-workspace-checkpoint";
 export const QIANJI_CHECKPOINT_RETENTION = 250;
@@ -25,59 +25,17 @@ export interface WorkspaceCheckpoint {
 
 export type WorkspaceCheckpointDiff = CheckpointDiffResult;
 
-interface GitResult {
-  stdout: Buffer;
-  stderr: Buffer;
-}
-
-function runGit(
+async function runGit(
   cwd: string,
   args: string[],
   options: { env?: Record<string, string>; input?: Buffer | string; signal?: AbortSignal } = {},
-): Promise<GitResult> {
-  if (options.signal?.aborted) {
-    return Promise.reject(new Error("Checkpoint aborted"));
-  }
-  return new Promise((resolve, reject) => {
-    const child = spawn("git", args, {
-      cwd,
-      windowsHide: true,
-      env: { ...process.env, ...options.env },
-      stdio: ["pipe", "pipe", "pipe"],
-    });
-    const stdout: Buffer[] = [];
-    const stderr: Buffer[] = [];
-    let settled = false;
-    const onAbort = () => {
-      if (settled) return;
-      settled = true;
-      try {
-        child.kill();
-      } catch {
-        // Already exited.
-      }
-      reject(new Error("Checkpoint aborted"));
-    };
-    options.signal?.addEventListener("abort", onAbort, { once: true });
-    child.stdout.on("data", (chunk: Buffer) => stdout.push(chunk));
-    child.stderr.on("data", (chunk: Buffer) => stderr.push(chunk));
-    child.once("error", (error) => {
-      options.signal?.removeEventListener("abort", onAbort);
-      if (settled) return;
-      settled = true;
-      reject(error);
-    });
-    child.once("close", (code) => {
-      options.signal?.removeEventListener("abort", onAbort);
-      if (settled) return;
-      settled = true;
-      const output = { stdout: Buffer.concat(stdout), stderr: Buffer.concat(stderr) };
-      if (code === 0) resolve(output);
-      else reject(new Error(output.stderr.toString("utf8").trim() || `git ${args[0]} failed with code ${code}`));
-    });
-    if (options.input !== undefined) child.stdin.end(options.input);
-    else child.stdin.end();
-  });
+): Promise<{ stdout: Buffer }> {
+  if (options.signal?.aborted) throw new Error("Checkpoint aborted");
+  const result = await spawnGit(cwd, args, { ...options, env: { ...process.env, ...options.env } });
+  if (options.signal?.aborted) throw new Error("Checkpoint aborted");
+  if (result.error) throw result.error;
+  if (!result.ok) throw new Error(result.stderr || `git ${args[0]} failed with code ${result.code}`);
+  return result;
 }
 
 async function repositoryRoot(cwd: string, signal?: AbortSignal): Promise<string | null> {

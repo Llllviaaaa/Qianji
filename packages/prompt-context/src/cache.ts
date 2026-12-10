@@ -4,12 +4,13 @@
  */
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, realpathSync, statSync, type Stats } from "node:fs";
-import { basename, dirname, join, parse, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import {
   contextFiles,
   expandContextImports,
   findProjectBoundary,
   isPathInside,
+  listAncestorDirs,
   LOCAL_CONTEXT_FILES,
   SHARED_CONTEXT_FILES,
 } from "./context-files.ts";
@@ -135,20 +136,6 @@ function getCachedEntry<T>(
   const { value, deps } = compute();
   touchBounded(cache, key, { value, snapshots: takeSnapshots(deps), ...(signature === undefined ? {} : { signature }) }, MAX_CACHE_ENTRIES);
   return value;
-}
-
-function listAncestorDirs(cwd: string): string[] {
-  const dirs: string[] = [];
-  let dir = resolve(cwd);
-  const root = parse(dir).root;
-  for (;;) {
-    dirs.push(dir);
-    if (dir === root) break;
-    const parent = dirname(dir);
-    if (parent === dir) break;
-    dir = parent;
-  }
-  return dirs;
 }
 
 /**

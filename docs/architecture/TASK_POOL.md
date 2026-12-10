@@ -140,6 +140,7 @@ Branch `refactor/entropy-round-2` off `68aa613`. One commit per batch; every bat
 - [x] **R2-34 — Structural twins**: CSS sanitizer, draft comment prompt, question answers, effort list, formatters, process renderer.
 - [x] **R2-35 — Twins inside one plugin**: GitHub credential actions, resize drag.
 - [x] **R2-36 — Explain parallel names**: guard in `tests/test-canonical-implementations.test.ts`; PD-13 corrected.
+- [x] **R2-37 — Last same-boundary twins**: git process wrapper, ancestor walk, uptime text, blob download, pointer drag.
 - [x] **R2-13 to R2-22**: shared domain types, permission and frequency lists, import cycles, token comparison, design tokens, message formats, menu dismissal, wire vocabularies and the Intelligent UI parser (plus the `render_ui` field-name fix). See the second audit table in [`ENTROPY_REDUCTION_PROGRESS.md`](ENTROPY_REDUCTION_PROGRESS.md).
 - [ ] **R2-7 — PD-04-bound renderer clones** (blocked on PD-13 / PD-04): these need either an SDK export through `@qianji/client` or the PD-04 decision. The current list is whatever `KNOWN_CLONES` and `PARALLEL_NAMES` in `tests/test-canonical-implementations.test.ts` hold.
 - [ ] **R2-9 — Dismissable-layer primitive (design system)** (host part started: `src/hooks/useDismissOnOutside.ts` now serves `GitActionButton`, `WorkspaceOpeners`, `DefaultPreferencesCard`, `SettingsSelect`; clone burn-down list 21 → 18):

@@ -6,6 +6,7 @@
  * `主要聊天` live anchor, automatic `置顶` group, and collapsible `旁聊` threads with
  * hover date, inline rename, and context menu (`置顶 / 重命名 / 归档 / 在工作台中打开 / 两步删除`).
  */
+import { followPointer } from "./followPointer";
 import { useEffect, useState, type PointerEvent as ReactPointerEvent, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { ChevronDown, ChevronRight, Pin, Plus } from "lucide-react";
@@ -77,16 +78,10 @@ export function BotSideChatDrawer(props: {
     event.preventDefault();
     const startX = event.clientX;
     const startWidth = ui.chatDrawerWidth;
-    const onMove = (moveEvent: PointerEvent) => {
+    followPointer((moveEvent) => {
       const next = Math.max(MIN_DRAWER_WIDTH, Math.min(MAX_DRAWER_WIDTH, Math.round(startWidth + (moveEvent.clientX - startX))));
       patchBotUi({ chatDrawerWidth: next });
-    };
-    const onUp = () => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-    };
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
+    });
   };
 
   const renderThreadRow = (th: ExtendedSideThread) => (

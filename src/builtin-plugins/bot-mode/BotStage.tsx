@@ -1,3 +1,4 @@
+import { followPointer } from "./followPointer";
 import {
   useEffect,
   useRef,
@@ -73,20 +74,13 @@ export function BotStage(
     const startX = event.clientX;
     const startWidth = ui.splitChatWidth;
     setDraggingSplit(true);
-
-    const onMove = (moveEvent: PointerEvent) => {
-      const next = clampSplitChatWidth(startWidth + (moveEvent.clientX - startX));
-      patchBotUi({ splitChatWidth: next });
-    };
-    const onEnd = () => {
-      setDraggingSplit(false);
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onEnd);
-      window.removeEventListener("pointercancel", onEnd);
-    };
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onEnd);
-    window.addEventListener("pointercancel", onEnd);
+    followPointer(
+      (moveEvent) => {
+        const next = clampSplitChatWidth(startWidth + (moveEvent.clientX - startX));
+        patchBotUi({ splitChatWidth: next });
+      },
+      () => setDraggingSplit(false),
+    );
   };
 
   const handleResizerKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -104,20 +98,13 @@ export function BotStage(
     const startX = event.clientX;
     const startWidth = studioUi.studioWidth;
     setDraggingStudio(true);
-
-    const onMove = (moveEvent: PointerEvent) => {
-      const next = clampStudioWidth(startWidth - (moveEvent.clientX - startX));
-      patchComputerStudioUi({ studioWidth: next });
-    };
-    const onEnd = () => {
-      setDraggingStudio(false);
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onEnd);
-      window.removeEventListener("pointercancel", onEnd);
-    };
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onEnd);
-    window.addEventListener("pointercancel", onEnd);
+    followPointer(
+      (moveEvent) => {
+        const next = clampStudioWidth(startWidth - (moveEvent.clientX - startX));
+        patchComputerStudioUi({ studioWidth: next });
+      },
+      () => setDraggingStudio(false),
+    );
   };
 
   const handleStudioResizerKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
