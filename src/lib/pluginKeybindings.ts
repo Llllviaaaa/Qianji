@@ -95,7 +95,8 @@ export function runPluginCallback(pluginId: string | undefined, slotKey: string,
   }
 }
 
-const EDITABLE_SELECTOR = 'input, textarea, select, [contenteditable="true"], [contenteditable=""], .cm-editor, .xterm';
+/** Elements where typing belongs to the element, so single-key shortcuts must not fire. */
+export const EDITABLE_SELECTOR = 'input, textarea, select, [contenteditable="true"], [contenteditable=""], .cm-editor, .xterm';
 
 export interface PluginKeybindingSource {
   getKeybindings: () => readonly ClientKeybindingContribution[];

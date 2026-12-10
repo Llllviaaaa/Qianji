@@ -53,6 +53,7 @@ import { useLiveAppSettingsForm } from "./hostSettingsForm";
 import { registerHostComposerFactories } from "./hostComposerFactories";
 import { registerHostShellFactories } from "./hostShellFactories";
 import { registerHostWorkbenchFactories } from "./hostWorkbenchFactories";
+import { HOST_FACTORIES_PLUGIN_ID } from "./hostFactoriesId";
 
 export type {
   HostAssistantMessageFactoryProps,
@@ -115,8 +116,6 @@ declare module "@qianji/client-slots" {
     "host.intelligentUi.canvas": SlotFactorySpec<Record<string, never>, "root">;
   }
 }
-
-const HOST_FACTORIES_PLUGIN_ID = "core-host-factories";
 
 function HostGeneralSettingsFactory(): ReactElement {
   const { form, update } = useLiveAppSettingsForm();

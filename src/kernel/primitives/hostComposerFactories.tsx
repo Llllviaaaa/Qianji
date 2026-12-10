@@ -29,8 +29,7 @@ import {
   useSessionState,
   useThemeState,
 } from "../../sdk/index";
-
-const HOST_FACTORIES_PLUGIN_ID = "core-host-factories";
+import { HOST_FACTORIES_PLUGIN_ID } from "./hostFactoriesId";
 
 export interface HostComposerInputFactoryProps {
   readonly cwd?: string;

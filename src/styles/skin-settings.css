@@ -1056,8 +1056,8 @@
 }
 
 .settings-shortcut-recorder.is-recording {
-  border-color: var(--qj-accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--qj-accent) 18%, transparent);
+  border-color: var(--qj-brand-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--qj-brand-primary) 18%, transparent);
 }
 
 .settings-shortcut-recorder > kbd {

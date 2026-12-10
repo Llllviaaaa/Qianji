@@ -33,8 +33,7 @@ import {
   isRpcMethodNotFound,
 } from "../../lib/harnessRuntime";
 import { useAppStore } from "../../store";
-
-const HOST_FACTORIES_PLUGIN_ID = "core-host-factories";
+import { HOST_FACTORIES_PLUGIN_ID } from "./hostFactoriesId";
 
 export interface HostTerminalFactoryProps {
   readonly cwd: string;
