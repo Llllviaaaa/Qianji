@@ -1,9 +1,14 @@
 /**
  * Pure unified-diff parser and inline review comment helpers for `code-review` (ADR 0023).
  */
-import { displayPath, parseUnifiedDiff } from "@qianji/protocol";
-import { fileEditKind, toolFilePath } from "@qianji/protocol";
-import { parseCodeCommentDirectives } from "@qianji/protocol";
+import {
+  normalizeReviewPath,
+  displayPath,
+  parseUnifiedDiff,
+  fileEditKind,
+  toolFilePath,
+  parseCodeCommentDirectives,
+} from "@qianji/protocol";
 import type { UiMessage } from "@qianji/client";
 
 export const OVERSIZED_DIFF_THRESHOLD = 800;
@@ -48,17 +53,6 @@ export interface LocalDraftComment {
   readonly side: "new" | "old";
   readonly lineText: string;
   readonly body: string;
-}
-
-export function normalizeReviewPath(path: string): string {
-  return path.trim().replace(/\\/g, "/").replace(/^\.\//, "").toLowerCase();
-}
-
-export function matchesReviewPath(left: string, right: string): boolean {
-  const a = normalizeReviewPath(left);
-  const b = normalizeReviewPath(right);
-  if (a === "" || b === "") return false;
-  return a === b || a.endsWith(`/${b}`) || b.endsWith(`/${a}`);
 }
 
 /** The changed files of a `git diff`, in the shape the review cards render. */

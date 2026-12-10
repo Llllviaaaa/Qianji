@@ -12,7 +12,7 @@ import type { WorkspaceTrustChangedNotification } from "@qianji/protocol";
 import { agent } from "../../lib/agent";
 import { describeError } from "../../lib/errors";
 import { harnessRuntimes } from "../../lib/harnessRuntime";
-import { sameLocalPath } from "../../lib/pathIdentity";
+import { sameLocalPath } from "@qianji/protocol";
 import { pluginClient } from "../../lib/pluginClient";
 import { queryKeys } from "../../lib/queries";
 import { queryClient } from "../../lib/queryClient";

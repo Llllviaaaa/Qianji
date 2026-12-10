@@ -9,7 +9,7 @@ import { Context, Service } from "@deepseek-ai/cordis";
 import { agent } from "../../lib/agent";
 import { isBotHarnessSessionFile, stripAnyHarnessSessionPrefix } from "../../lib/botHarnessRuntime";
 import type { RewindExecutionResult, RewindMode } from "../../lib/harnessRuntime";
-import { sameLocalPath } from "../../lib/pathIdentity";
+import { sameLocalPath } from "@qianji/protocol";
 import { clearPersistedTaskState } from "../../lib/storageKeys";
 import { useAppStore } from "../../store";
 import type {

@@ -7,9 +7,9 @@
  * or disabling a plugin removes its commands cleanly and emits
  * `commands/changed`.
  */
+import { parseSlashCommandText, type CommandInfo, errorMessage } from "@qianji/protocol";
 import { Context, Service } from "@deepseek-ai/cordis";
 import { bindCallerEffect } from "@qianji/kernel";
-import { type CommandInfo, errorMessage } from "@qianji/protocol";
 
 declare module "@deepseek-ai/cordis" {
   interface Context {
@@ -61,11 +61,8 @@ export function normalizeCommandName(raw: string): string {
 
 /** Parse a leading `/command [args]` line, or undefined when the input is not a slash command. */
 export function parseSlashCommand(text: string): { name: string; rawArgs: string } | undefined {
-  const trimmed = text.trim();
-  if (!trimmed.startsWith("/")) return undefined;
-  const match = /^\/([a-zA-Z0-9][a-zA-Z0-9:_-]*)(?:\s+([\s\S]*))?$/.exec(trimmed);
-  if (match?.[1] === undefined) return undefined;
-  return { name: match[1], rawArgs: (match[2] ?? "").trim() };
+  const parsed = parseSlashCommandText(text);
+  return parsed === null ? undefined : { name: parsed.command, rawArgs: parsed.args };
 }
 
 export class Commands extends Service {

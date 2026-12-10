@@ -1,7 +1,7 @@
 /** Dialogs the agent asks, toasts and notifications. */
 import { respondToExtension } from "../lib/agent";
 import { readStoredNotifications } from "../lib/notificationCenter";
-import { sameLocalPath } from "../lib/pathIdentity";
+import { sameLocalPath } from "@qianji/protocol";
 import type { GetState, SetState, StoreContext } from "./context";
 import type { UiSlice } from "./types";
 

@@ -9,6 +9,7 @@
  * Designed to survive `overlay: true` chain takeover under `display: none`
  * without unmounting or losing typed draft state.
  */
+import { parseSlashCommandText } from "@qianji/protocol";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ArrowUp,
@@ -35,7 +36,6 @@ import type {
 import {
   buildComposerPlaceholder,
   formatSendShortcutHint,
-  parseSubmittedSlashCommand,
   resolveComposerSessionKey,
   STREAMING_BEHAVIOR_OPTIONS,
 } from "./composerHelpers";
@@ -145,9 +145,9 @@ export function CoreComposerMain({
       return;
     }
 
-    const slash = parseSubmittedSlashCommand(currentDraft);
+    const slash = parseSlashCommandText(currentDraft);
     if (slash !== null && composerService !== undefined) {
-      const intercepted = await composerService.tryHandleSlashCommand(slash.name, slash.rawArgs, {
+      const intercepted = await composerService.tryHandleSlashCommand(slash.command, slash.args, {
         cwd: resolvedCwd,
         sessionFile: resolvedSessionFile,
         variant,

@@ -158,16 +158,6 @@ export function extractLeadingSlashQuery(text: string): string | null {
   return match !== null ? (match[1] ?? "") : null;
 }
 
-export function parseSubmittedSlashCommand(text: string): { readonly name: string; readonly rawArgs: string } | null {
-  const trimmed = text.trim();
-  const match = /^\/([a-zA-Z0-9][a-zA-Z0-9:_-]*)(?:\s+([\s\S]*))?$/.exec(trimmed);
-  if (match === null || match[1] === undefined) return null;
-  return {
-    name: match[1],
-    rawArgs: (match[2] ?? "").trim(),
-  };
-}
-
 export function formatWorkspaceName(workspace: string): string {
   const trimmed = workspace.trim();
   if (trimmed === "") return "默认工作区";

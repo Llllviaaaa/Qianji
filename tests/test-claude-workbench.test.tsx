@@ -1,3 +1,4 @@
+import { sanitizePreviewUrl } from "@qianji/protocol";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -8,7 +9,7 @@ import { Context } from "@deepseek-ai/cordis";
 import { codeReviewPlugin } from "../src/builtin-plugins/code-review";
 import { CoreTopbarControls, coreWorkbenchPlugin } from "../src/builtin-plugins/core-workbench";
 import { webPreviewPlugin } from "../src/builtin-plugins/web-preview";
-import { BrowserPreviewTab, sanitizePreviewUrl } from "../src/components/workbench/BrowserPreviewTab";
+import { BrowserPreviewTab } from "../src/components/workbench/BrowserPreviewTab";
 import { CodeWorkspacePane } from "../src/components/workbench/CodeWorkspacePane";
 import { partitionAiCommentsForFile } from "../src/components/workbench/DiffInlineComments";
 import { ReviewDiffTab } from "../src/components/workbench/ReviewDiffTab";

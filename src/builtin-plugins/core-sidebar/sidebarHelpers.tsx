@@ -1,4 +1,10 @@
-import { parseSlashCommandText, splitAttachedFiles, splitMessageHeaders } from "@qianji/protocol";
+import {
+  localPathKey,
+  sameLocalPath,
+  parseSlashCommandText,
+  splitAttachedFiles,
+  splitMessageHeaders,
+} from "@qianji/protocol";
 import type {
   NavigationSnapshot,
   SessionServiceSnapshot,
@@ -55,17 +61,6 @@ export interface TimeBucketGroup {
   readonly id: string;
   readonly label: string;
   readonly sessions: SidebarSessionItem[];
-}
-
-export function normalizeLocalPath(path: string | null | undefined): string {
-  if (!path) return "";
-  return path.trim().replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
-}
-
-export function sameLocalPath(left: string | null | undefined, right: string | null | undefined): boolean {
-  const a = normalizeLocalPath(left);
-  const b = normalizeLocalPath(right);
-  return a !== "" && a === b;
 }
 
 export function repoName(path: string): string {
@@ -180,10 +175,10 @@ export function sortSidebarSessions(
   sessions: readonly SidebarSessionItem[],
   pinnedFiles: readonly string[],
 ): SidebarSessionItem[] {
-  const pinnedSet = new Set(pinnedFiles.map((file) => normalizeLocalPath(file)));
+  const pinnedSet = new Set(pinnedFiles.map((file) => localPathKey(file)));
   return [...sessions].sort((left, right) => {
-    const leftPinned = pinnedSet.has(normalizeLocalPath(left.file)) ? 1 : 0;
-    const rightPinned = pinnedSet.has(normalizeLocalPath(right.file)) ? 1 : 0;
+    const leftPinned = pinnedSet.has(localPathKey(left.file)) ? 1 : 0;
+    const rightPinned = pinnedSet.has(localPathKey(right.file)) ? 1 : 0;
     if (leftPinned !== rightPinned) return rightPinned - leftPinned;
     return sessionTimestamp(right) - sessionTimestamp(left);
   });
@@ -194,7 +189,7 @@ export function groupSessionsByTimeBucket(
   pinnedFiles: readonly string[],
   now = Date.now(),
 ): TimeBucketGroup[] {
-  const pinnedSet = new Set(pinnedFiles.map((file) => normalizeLocalPath(file)));
+  const pinnedSet = new Set(pinnedFiles.map((file) => localPathKey(file)));
   const nowDate = new Date(now);
   const y = nowDate.getFullYear();
   const m = nowDate.getMonth();
@@ -214,7 +209,7 @@ export function groupSessionsByTimeBucket(
   ];
 
   for (const session of sortSidebarSessions(sessions, pinnedFiles)) {
-    if (pinnedSet.has(normalizeLocalPath(session.file))) {
+    if (pinnedSet.has(localPathKey(session.file))) {
       buckets[0]?.sessions.push(session);
       continue;
     }
@@ -276,7 +271,7 @@ export function buildSidebarProjectGroups(options: {
 
   const orderIndex = new Map<string, number>();
   (options.workspaceOrder ?? []).forEach((ws, idx) => {
-    const key = normalizeLocalPath(ws);
+    const key = localPathKey(ws);
     if (key !== "" && !orderIndex.has(key)) orderIndex.set(key, idx);
   });
 
@@ -284,8 +279,8 @@ export function buildSidebarProjectGroups(options: {
     const leftPinned = options.projects.find((p) => sameLocalPath(p.path, leftPath))?.pinned === true ? 1 : 0;
     const rightPinned = options.projects.find((p) => sameLocalPath(p.path, rightPath))?.pinned === true ? 1 : 0;
     if (leftPinned !== rightPinned) return rightPinned - leftPinned;
-    const leftIdx = orderIndex.get(normalizeLocalPath(leftPath));
-    const rightIdx = orderIndex.get(normalizeLocalPath(rightPath));
+    const leftIdx = orderIndex.get(localPathKey(leftPath));
+    const rightIdx = orderIndex.get(localPathKey(rightPath));
     if (leftIdx !== undefined && rightIdx !== undefined && leftIdx !== rightIdx) {
       return leftIdx - rightIdx;
     }

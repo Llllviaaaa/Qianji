@@ -51,7 +51,7 @@ import {
 } from "./harnessTransport";
 
 export { isRpcMethodNotFound };
-export { buildPromptPayload, parseLeadingSlashCommand, promptContent, uiRequestEvent, type PromptInput } from "./harnessPayloads";
+export { buildPromptPayload, promptContent, uiRequestEvent, type PromptInput } from "./harnessPayloads";
 export type { HostStatus, RewindExecutionResult, RewindInspection, RewindMode, RuntimeStateInfo };
 
 export const HARNESS_RUNTIME_PREFIX = "harness:";

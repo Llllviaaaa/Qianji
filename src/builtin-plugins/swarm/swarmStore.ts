@@ -35,7 +35,6 @@ import {
   resolveMemberItemStatus,
   resolveMemberTaskLabel,
   resolveSessionSwarmSummary,
-  sameWorkspacePath,
 } from "./swarmSelectors";
 
 export {
@@ -55,7 +54,6 @@ export {
   resolveMemberItemStatus,
   resolveMemberTaskLabel,
   resolveSessionSwarmSummary,
-  sameWorkspacePath,
 };
 
 export type SwarmMemberFilter = "all" | "working" | "waiting" | "attention";

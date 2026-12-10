@@ -1,3 +1,4 @@
+import { matchesReviewPath } from "@qianji/protocol";
 import { useState, type KeyboardEvent } from "react";
 import { Check, MessageSquarePlus, Pencil, Send, Sparkles, Trash2, X } from "lucide-react";
 import type { CodeReviewComment } from "../../lib/codeReview";
@@ -7,17 +8,6 @@ import {
   type DraftDiffComment,
 } from "../../store/workbenchLayoutStore";
 
-export function normalizeReviewPath(path: string): string {
-  return path.trim().replace(/\\/g, "/").replace(/^\.\//, "").toLowerCase();
-}
-
-export function matchesDiffCommentPath(commentFile: string, diffFilePath: string): boolean {
-  const left = normalizeReviewPath(commentFile);
-  const right = normalizeReviewPath(diffFilePath);
-  if (!left || !right) return false;
-  return left === right || left.endsWith(`/${right}`) || right.endsWith(`/${left}`);
-}
-
 export function partitionAiCommentsForFile(
   comments: readonly CodeReviewComment[],
   diffFilePath: string,
@@ -25,7 +15,7 @@ export function partitionAiCommentsForFile(
   const byLine = new Map<number, CodeReviewComment[]>();
   const fileLevel: CodeReviewComment[] = [];
   for (const comment of comments) {
-    if (!matchesDiffCommentPath(comment.file, diffFilePath)) continue;
+    if (!matchesReviewPath(comment.file, diffFilePath)) continue;
     if (comment.start !== null && comment.start > 0) {
       const bucket = byLine.get(comment.start);
       if (bucket) bucket.push(comment);

@@ -11,7 +11,7 @@ import { agent } from "../lib/agent";
 import { buildPromptPayload, HARNESS_SESSION_PREFIX, harnessRuntimes } from "../lib/harnessRuntime";
 import { insertManagedQueueItem } from "../lib/managedQueue";
 import { persistModelCatalog } from "../lib/modelCatalogCache";
-import { sameLocalPath } from "../lib/pathIdentity";
+import { sameLocalPath } from "@qianji/protocol";
 import { customThinkingLevelsForModel, mergeThinkingLevels, modelThinkingKey } from "../lib/thinkingLevels";
 import { agentBrowserFromMessages, computerFromMessages } from "../lib/toolPanels";
 import { streamAssistant } from "../lib/transcript";

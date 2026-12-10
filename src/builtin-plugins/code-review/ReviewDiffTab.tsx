@@ -4,6 +4,7 @@
  * Wired strictly via `@qianji/client` Frontend Cordis Services — zero internal
  * store imports or host component traversals.
  */
+import { matchesReviewPath, normalizeReviewPath } from "@qianji/protocol";
 import { useMemo, useState, type ReactElement } from "react";
 import { GitBranch, RefreshCw, RotateCcw, Send, Sparkles } from "lucide-react";
 import {
@@ -25,8 +26,6 @@ import {
   deriveAiReviewComments,
   deriveSessionEditedPaths,
   formatDraftCommentsPrompt,
-  matchesReviewPath,
-  normalizeReviewPath,
   OVERSIZED_DIFF_THRESHOLD,
   reviewDiffFiles,
   type LocalDraftComment,

@@ -1,3 +1,4 @@
+import { sameLocalPath, errorMessage } from "@qianji/protocol";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   useFrontendService,
@@ -14,7 +15,6 @@ import {
   readGroupMode,
   readStringList,
   repoName,
-  sameLocalPath,
   sessionTimestamp,
   SIDEBAR_PROJECT_ORDER_KEY,
   sortSidebarSessions,
@@ -25,7 +25,6 @@ import {
   type SidebarSessionItem,
 } from "./sidebarHelpers";
 import type { SidebarMenuPlacement } from "./sidebarPopover";
-import { errorMessage } from "@qianji/protocol";
 
 export function useCoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSlotProps, "root">) {
   const { ctx } = props;

@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { queryKeys } from "../lib/queries";
 import { describeError } from "../lib/errors";
-import { sameLocalPath } from "../lib/pathIdentity";
+import { sameLocalPath } from "@qianji/protocol";
 import type { UnlistenFn } from "@tauri-apps/api/event";
 import { scheduleClient } from "../lib/scheduleClient";
 import {

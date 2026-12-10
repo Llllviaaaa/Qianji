@@ -6,6 +6,7 @@
  * editor preview stage, with fallback to legacy `contributions.fileViewers` and
  * built-in text/markdown/image preview.
  */
+import { localPathKey } from "@qianji/protocol";
 import { useCallback, useMemo, useState, type ReactElement } from "react";
 import { Code2, Columns2, ExternalLink, Eye, Folder, Save, X } from "lucide-react";
 import {
@@ -30,13 +31,9 @@ import { useSlotRegistryVersion } from "./tilingHelpers";
 
 const EMPTY_OPEN_FILES: readonly OpenWorkbenchFile[] = [];
 
-function normalizePathKey(p: string): string {
-  return p.trim().replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
-}
-
 function sameWorkspaceCwd(fileCwd: string | undefined, cwd: string): boolean {
   if (fileCwd === undefined || fileCwd === "" || cwd === "") return true;
-  return normalizePathKey(fileCwd) === normalizePathKey(cwd);
+  return localPathKey(fileCwd) === localPathKey(cwd);
 }
 
 function extractExtension(filePath: string): string {

@@ -139,4 +139,5 @@ The first audit table did not cover these areas.
 | Domain models | Four views decided separately which tool calls edit files and where the path is; the code review panel missed files changed through `apply_patch` | `fileEditKind` and `toolFilePath` in `@qianji/protocol` (R2-25). |
 | Data contracts | The code review panel and the host review tab each parsed `git diff` output; the panel showed non-ASCII file names as octal escapes | One parser in `@qianji/protocol`; the panel only adapts its fields. An uncalled third parser is deleted (R2-26). |
 | API contracts | The GitHub OAuth status reply was declared in both the host and the bot plugin, and the Google connector ids were re-spelled | `GitHubOAuthConfigStatus` lives in `@qianji/protocol`; the host reuses `GoogleConnectorId` (R2-27). |
+| Utilities and security rules | The slash command pattern was written four times, local path comparison five times, and the preview iframe URL filter and review path matching twice each | One implementation of each in `@qianji/protocol`; `parseSlashCommand` stays exported from `@qianji/commands` for plugins and delegates (R2-28). |
 

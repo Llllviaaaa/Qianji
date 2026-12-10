@@ -1,3 +1,4 @@
+import { localPathKey } from "@qianji/protocol";
 import { useId } from "react";
 import type { SessionServiceSnapshot, TranscriptDensity, UiMessage } from "@qianji/client";
 
@@ -60,11 +61,6 @@ export function aggregateDiffStats(diff: string | undefined): { additions: numbe
   return { additions, deletions };
 }
 
-function normalizePath(path: string | null | undefined): string {
-  if (!path) return "";
-  return path.trim().replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
-}
-
 export function resolveActiveSessionTitle(options: {
   readonly sessions: readonly SessionItem[];
   readonly sessionFile: string | null;
@@ -74,10 +70,10 @@ export function resolveActiveSessionTitle(options: {
 }): string {
   const explicitName = options.sessionName?.trim();
   if (explicitName) return explicitName;
-  const targetFile = normalizePath(options.sessionFile);
+  const targetFile = localPathKey(options.sessionFile);
   const found = options.sessions.find(
     (item) =>
-      (targetFile !== "" && normalizePath(item.file) === targetFile) ||
+      (targetFile !== "" && localPathKey(item.file) === targetFile) ||
       (options.sessionId !== null && item.sessionId === options.sessionId),
   );
   const foundName = found?.name?.trim() || found?.firstMessage?.trim();

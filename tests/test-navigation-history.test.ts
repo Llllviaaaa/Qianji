@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { Context } from "@deepseek-ai/cordis";
 import { test } from "vitest";
 import { NavigationService } from "../src/kernel/services/navigationService";
-import { normalizeLocalPath, sameLocalPath } from "../src/lib/pathIdentity";
+import { localPathKey, sameLocalPath } from "@qianji/protocol";
 
 test("navigation history and Windows path identity normalization", async () => {
-  assert.equal(normalizeLocalPath(" C:\\Users\\Example\\session.jsonl "), "c:/users/example/session.jsonl");
+  assert.equal(localPathKey(" C:\\Users\\Example\\session.jsonl "), "c:/users/example/session.jsonl");
   assert.equal(sameLocalPath("C:\\Users\\Example\\session.jsonl", "c:/users/example/session.jsonl"), true);
   assert.equal(sameLocalPath("C:\\one.jsonl", "C:\\two.jsonl"), false);
 

@@ -1,3 +1,4 @@
+import { matchesReviewPath } from "@qianji/protocol";
 import { Fragment } from "react";
 import { ChevronDown, ChevronRight, FileCode2, Minus, Plus, RotateCcw } from "lucide-react";
 import type { CodeReviewComment } from "../../lib/codeReview";
@@ -10,7 +11,6 @@ import {
   AiReviewCommentCard,
   InlineCommentComposer,
   UserDraftCommentCard,
-  matchesDiffCommentPath,
   partitionAiCommentsForFile,
 } from "./DiffInlineComments";
 
@@ -72,7 +72,7 @@ export function DiffFileCard({
   onCancelCompose,
   onDeleteDraft,
 }: DiffFileCardProps) {
-  const fileDrafts = draftComments.filter((item) => matchesDiffCommentPath(item.file, path));
+  const fileDrafts = draftComments.filter((item) => matchesReviewPath(item.file, path));
   const { byLine: aiByLine, fileLevel: aiFileLevel } = partitionAiCommentsForFile(aiComments, path);
 
   const displayedNewLines = new Set<number>();
@@ -198,7 +198,7 @@ export function DiffFileCard({
                       : [];
                     const isComposingHere = canComment
                       && composingTarget !== null
-                      && matchesDiffCommentPath(composingTarget.file, path)
+                      && matchesReviewPath(composingTarget.file, path)
                       && composingTarget.line === rowLine
                       && composingTarget.side === rowSide;
 

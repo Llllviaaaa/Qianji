@@ -5,7 +5,7 @@
  * pending prompts when `connect()` creates a new `runtimeId` for the same
  * session file.
  */
-import { normalizeLocalPath } from "../lib/pathIdentity";
+import { localPathKey } from "@qianji/protocol";
 import type { ExtensionUIRequest } from "../types";
 
 export interface EnqueueExtensionResult {
@@ -28,7 +28,7 @@ export interface CancelExtensionImpact {
 
 function sessionKeyOf(sessionFile: string | null | undefined): string | null {
   if (typeof sessionFile !== "string" || sessionFile.trim() === "") return null;
-  return normalizeLocalPath(sessionFile);
+  return localPathKey(sessionFile);
 }
 
 function upsertInQueue(queue: ExtensionUIRequest[], request: ExtensionUIRequest): boolean {

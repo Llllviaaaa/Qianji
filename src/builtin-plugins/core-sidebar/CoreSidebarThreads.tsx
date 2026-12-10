@@ -1,3 +1,4 @@
+import { sameLocalPath, errorMessage } from "@qianji/protocol";
 import type { MouseEvent as ReactMouseEvent } from "react";
 import { useFrontendService, useMenusState } from "@qianji/client";
 import {
@@ -15,14 +16,12 @@ import { CoreSidebarSessionRow } from "./CoreSidebarSessionRow";
 import {
   formatSessionTitle,
   groupSessionsByTimeBucket,
-  sameLocalPath,
   VISIBLE_RECENT_THREADS,
   visibleProjectSessions,
   type SidebarSessionItem,
 } from "./sidebarHelpers";
 import type { SidebarMenuPlacement } from "./sidebarPopover";
 import { useCoreSidebarThreads } from "./useCoreSidebarThreads";
-import { errorMessage } from "@qianji/protocol";
 
 export { CoreSidebarSessionRow };
 

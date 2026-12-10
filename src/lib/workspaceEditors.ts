@@ -7,7 +7,7 @@
  * first editor found on this machine.
  */
 import type { WorkspaceEditorInfo } from "../types";
-import { normalizeLocalPath } from "./pathIdentity";
+import { localPathKey } from "@qianji/protocol";
 import { STORAGE_KEYS } from "./storageKeys";
 
 const STORAGE_KEY = STORAGE_KEYS.projectEditors;
@@ -37,13 +37,13 @@ function readChoices(storage: EditorStorage | null): Record<string, string> {
 
 export function projectEditorChoice(workspace: string, storage: EditorStorage | null = defaultStorage()): string | null {
   if (!workspace) return null;
-  return readChoices(storage)[normalizeLocalPath(workspace)] ?? null;
+  return readChoices(storage)[localPathKey(workspace)] ?? null;
 }
 
 export function rememberProjectEditor(workspace: string, editorId: string, storage: EditorStorage | null = defaultStorage()) {
   if (!workspace || !storage) return;
   const choices = readChoices(storage);
-  choices[normalizeLocalPath(workspace)] = editorId;
+  choices[localPathKey(workspace)] = editorId;
   try {
     storage.setItem(STORAGE_KEY, JSON.stringify(choices));
   } catch {
@@ -83,8 +83,8 @@ export function resolveWorkspacePath(workspace: string, path: string): string {
 
 /** The path relative to the workspace when it lives inside it; otherwise the path unchanged. */
 export function relativeWorkspacePath(workspace: string, path: string): string {
-  const absolute = normalizeLocalPath(resolveWorkspacePath(workspace, path));
-  const root = normalizeLocalPath(workspace);
+  const absolute = localPathKey(resolveWorkspacePath(workspace, path));
+  const root = localPathKey(workspace);
   if (root && absolute.startsWith(`${root}/`)) {
     const original = resolveWorkspacePath(workspace, path).replace(/\\/g, "/");
     return original.slice(original.length - (absolute.length - root.length - 1));

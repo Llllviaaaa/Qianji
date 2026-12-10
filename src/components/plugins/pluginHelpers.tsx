@@ -26,7 +26,7 @@ import {
   Terminal,
   Workflow,
 } from "lucide-react";
-import { sameLocalPath } from "../../lib/pathIdentity";
+import { sameLocalPath } from "@qianji/protocol";
 import type { AppSettings, DesktopHookConfig } from "../../types";
 
 export type PluginFilter = "all" | "bundled" | "builtin" | "user" | "workspace";

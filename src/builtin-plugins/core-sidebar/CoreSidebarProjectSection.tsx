@@ -1,3 +1,4 @@
+import { sameLocalPath } from "@qianji/protocol";
 import type { MouseEvent as ReactMouseEvent, ReactNode } from "react";
 import {
   Check,
@@ -9,7 +10,6 @@ import {
   X,
 } from "lucide-react";
 import {
-  sameLocalPath,
   VISIBLE_THREADS_PER_PROJECT,
   visibleProjectSessions,
   type SidebarSessionItem,

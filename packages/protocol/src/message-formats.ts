@@ -151,3 +151,16 @@ export function stripCodeReviewDirectives(content: string): string {
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
+
+/** Comparison key for a file named by a review comment or a diff. */
+export function normalizeReviewPath(path: string): string {
+  return path.trim().replace(/\\/g, "/").replace(/^\.\//, "").toLowerCase();
+}
+
+/** Whether two names refer to one file; either may be relative to a deeper directory. */
+export function matchesReviewPath(left: string, right: string): boolean {
+  const a = normalizeReviewPath(left);
+  const b = normalizeReviewPath(right);
+  if (a === "" || b === "") return false;
+  return a === b || a.endsWith(`/${b}`) || b.endsWith(`/${a}`);
+}

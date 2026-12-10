@@ -83,12 +83,6 @@ export function normalizeBareSessionId(raw: string | null | undefined): string {
   return trimmed;
 }
 
-export function sameWorkspacePath(a: string | undefined, b: string | undefined): boolean {
-  const cleanA = (a ?? "").trim().replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
-  const cleanB = (b ?? "").trim().replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
-  return cleanA !== "" && cleanA === cleanB;
-}
-
 export function findSwarmSummaryForSession(
   summaries: readonly SwarmSummaryInfo[],
   sessionId: string | null | undefined,

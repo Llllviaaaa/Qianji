@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { describeError } from "../lib/errors";
 import { subscribeToRuntimes } from "../lib/agent";
 import { harnessRuntimes } from "../lib/harnessRuntime";
-import { sameLocalPath } from "../lib/pathIdentity";
+import { sameLocalPath } from "@qianji/protocol";
 import { clearPersistedTaskState, STORAGE_KEYS } from "../lib/storageKeys";
 import { useAppStore } from "../store";
 import type { ConnectionState, SessionInfo } from "../types";

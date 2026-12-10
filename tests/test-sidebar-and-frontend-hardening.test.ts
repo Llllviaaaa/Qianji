@@ -1,3 +1,4 @@
+import { sanitizePreviewUrl } from "@qianji/protocol";
 import { readFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo, Socket } from "node:net";
@@ -6,7 +7,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { RpcGateway, WebServer, createHost, type Host } from "@qianji/host";
 import { openWorkbenchTab } from "../src/sdk";
 import { formatShortcutChord } from "../src/components/settings/settingsPrimitives";
-import { sanitizePreviewUrl } from "../src/components/workbench/BrowserPreviewTab";
 import { agent } from "../src/lib/agent";
 import { clientContributions } from "../src/lib/clientContributions";
 import { ensureClientPluginRuntime } from "../src/lib/clientPluginBootstrap";

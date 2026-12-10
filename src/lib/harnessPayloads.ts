@@ -50,11 +50,3 @@ export function uiRequestEvent(request: UiRequestNotification): ExtensionUIReque
   }
 }
 
-/** Parse a leading `/command [args]` line, or null when the input is not a slash command. */
-export function parseLeadingSlashCommand(text: string): { name: string; rawArgs: string } | null {
-  const trimmed = text.trim();
-  if (!trimmed.startsWith("/")) return null;
-  const match = /^\/([a-zA-Z0-9][a-zA-Z0-9:_-]*)(?:\s+([\s\S]*))?$/.exec(trimmed);
-  if (match?.[1] === undefined) return null;
-  return { name: match[1], rawArgs: (match[2] ?? "").trim() };
-}
