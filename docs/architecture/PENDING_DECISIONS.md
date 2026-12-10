@@ -85,6 +85,11 @@ Both are listed as `UNWIRED` in `tests/test-dead-exports.test.ts`.
 - **Per-project editor choice**: `preferredEditorFor` still reads a remembered choice first, but nothing writes one. The picker that called `rememberProjectEditor` was in the legacy shell removed by #210, and the built-in shell has no equivalent. **Decide**: add an "open in…" picker, or delete the per-project memory and keep only the Settings default.
 - **Execution node gateway**: `createExecutionGateway` (`packages/host/src/bot/computer/execution-gateway.ts`) is the server side of `rokbot-execution/v1`. The Host only uses the client side (`testExecutionNodeHealth`, `validateExecutionNode`); no command or script starts the gateway, only tests do. **Decide**: ship it as something a user can run on the remote machine, or delete it. It handles authentication and proxying, so it should not stay as unexercised code indefinitely.
 
+### PD-15: A Workbench Pane Cannot Be Dragged by Its Title
+- **Location**: `beginPaneHeaderDrag` (`core-workbench/CoreWorkbenchTilingGrid.tsx`) ignores a pointer press on a button; since `a1ff42c` the pane title in `WorkbenchPaneHeader.tsx` is the pane switcher button.
+- **Effect**: dragging works from the bare part of the header only. In a narrow side-by-side pane that is a small target. The e2e drag test grabbed the title and had been failing since; it now grabs the bare header.
+- **Decide**: keep it, or let a press on the title start a drag once the pointer moves more than the 6px threshold, with a plain click still opening the switcher.
+
 ---
 
 ## Resolved Decisions
