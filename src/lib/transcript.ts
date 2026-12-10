@@ -495,4 +495,3 @@ function parseArguments(json: string): Record<string, unknown> {
   }
 }
 
-export { replayToUi } from "./harnessReplay";

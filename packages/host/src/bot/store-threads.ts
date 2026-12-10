@@ -23,15 +23,8 @@ import {
   stripQuickOptionsAndWidgets,
   upsertActivityEntry,
 } from "./store-activity-helpers.ts";
-import {
-  deriveTurnActivitySummary,
-  describeToolCallTitle,
-  isUntitledSideChatTitle,
-  stripThinkAndConnectorNoise,
-  truncateCodepoints,
-  type TurnActivityOutcome,
-  type TurnRecordOptions,
-} from "./store-turn-namer.ts";
+import { deriveTurnActivitySummary, describeToolCallTitle, isUntitledSideChatTitle, stripThinkAndConnectorNoise, type TurnActivityOutcome, type TurnRecordOptions } from "./store-turn-namer.ts";
+import { truncateCodepoints } from "./store-text.ts";
 
 export {
   describeToolCallTitle,

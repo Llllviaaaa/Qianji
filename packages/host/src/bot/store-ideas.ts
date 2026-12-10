@@ -16,7 +16,8 @@ import type { ModelRef, Sessions } from "@qianji/session";
 import { STARTER_IDEA_SECTIONS, type PersistedBotState } from "./defaults.ts";
 import { appendActivityRecord, createSpaceRecord, reconcileFeedAndGoalsState } from "./store-discovery.ts";
 import { rememberPreferenceEntry } from "./store-proactive.ts";
-import { stripThinkAndConnectorNoise, truncateCodepoints } from "./store-turn-namer.ts";
+import { stripThinkAndConnectorNoise } from "./store-turn-namer.ts";
+import { truncateCodepoints } from "./store-text.ts";
 
 const MAX_AI_IDEAS = 8;
 const VALID_CAP_KINDS = new Set<BotIdeaCapabilityKind>(["space", "schedule", "doc", "goal", "workbench", "reminder"]);

@@ -8,7 +8,8 @@ import { createRequire } from "node:module";
 import { dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import { errorMessage, CLIENT_SHARED_EXTERNALS } from "@qianji/protocol";
 import { buildCssModuleSnippet, isGlobalCssPath } from "./client-bundle-css.ts";
-import { canonicalPath, pathComparisonKey, resolveBundlerMetafileInput } from "./plugin-manifest.ts";
+import { resolveBundlerMetafileInput } from "./plugin-manifest.ts";
+import { canonicalPath, pathComparisonKey } from "./plugin-paths.ts";
 
 interface BundlerOnResolveArgs {
   path: string;

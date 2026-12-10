@@ -10,7 +10,7 @@ import { textOutput, type ToolEnv, type ToolOutput } from "@qianji/tools";
 import "@qianji/permissions";
 import "@qianji/session";
 import "@qianji/ui";
-import { canonicalPath } from "./plugin-manifest.ts";
+import { canonicalPath } from "./plugin-paths.ts";
 import type { PluginManager } from "./plugin-manager.ts";
 import {
   isPluginTemplateKind,

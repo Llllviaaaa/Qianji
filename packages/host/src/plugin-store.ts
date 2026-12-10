@@ -15,8 +15,9 @@ import {
   type WorkspaceTrustEntry,
   type WorkspaceTrustListResult,
 } from "@qianji/protocol";
-import { canonicalPath, pathComparisonKey, scanPluginsDirectory } from "./plugin-manifest.ts";
-import { sanitizeStoredScopes } from "./plugin-scopes.ts";
+import { scanPluginsDirectory } from "./plugin-manifest.ts";
+import { canonicalPath, pathComparisonKey } from "./plugin-paths.ts";
+import { sanitizeStoredScopes } from "./plugin-scope-parse.ts";
 
 export interface StoredPluginPatch {
   enabled?: boolean;

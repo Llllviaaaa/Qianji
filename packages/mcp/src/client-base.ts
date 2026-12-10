@@ -5,21 +5,7 @@
  * Streamable HTTP) only supplies `connect`/`close` and JSON-RPC `request`/`notify`.
  */
 import { errorMessage } from "@qianji/protocol";
-import {
-  PROTOCOL_VERSION,
-  SUPPORTED_PROTOCOL_VERSIONS,
-  type McpCapabilities,
-  type McpClient,
-  type McpConnectResult,
-  type JsonRpcMessage,
-  type McpNotificationHandler,
-  type McpPrompt,
-  type McpPromptResult,
-  type McpResource,
-  type McpResourceContents,
-  type McpTool,
-  type McpToolResult,
-} from "./client.ts";
+import { PROTOCOL_VERSION, SUPPORTED_PROTOCOL_VERSIONS, type McpCapabilities, type McpClient, type McpConnectResult, type JsonRpcMessage, type McpNotificationHandler, type McpPrompt, type McpPromptResult, type McpResource, type McpResourceContents, type McpTool, type McpToolResult } from "./wire.ts";
 
 export interface McpRequestOptions {
   /** Defaults to 20 seconds. */

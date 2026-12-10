@@ -10,6 +10,7 @@ import {
   stripMarkdownFormatting,
   stripQuickOptionsAndWidgets,
 } from "./store-activity-helpers.ts";
+import { truncateCodepoints } from "./store-text.ts";
 
 export type TurnActivityOutcome = "running" | "done" | "aborted" | "error";
 
@@ -50,13 +51,6 @@ export function stripThinkAndConnectorNoise(raw: string, stripConnector = false)
   let cleaned = raw.replace(CLOSED_INLINE_THINK_RE, "").replace(UNCLOSED_INLINE_THINK_RE, "");
   if (stripConnector) cleaned = cleaned.replace(CONNECTOR_PREFIX_RE, "");
   return cleaned.trim();
-}
-
-export function truncateCodepoints(raw: string, maxChars: number): string {
-  const normalized = raw.replace(/\s+/g, " ").trim();
-  if (normalized === "") return "";
-  const chars = [...normalized];
-  return chars.length <= maxChars ? normalized : `${chars.slice(0, Math.max(1, maxChars - 1)).join("")}…`;
 }
 
 export function isTrivialGreetingText(raw: string): boolean {

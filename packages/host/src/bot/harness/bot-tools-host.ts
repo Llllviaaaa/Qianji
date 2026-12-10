@@ -7,7 +7,7 @@ import type { Schedule, ScheduledTask } from "@qianji/schedule";
 import { createSpaceRecord } from "../store-actions.ts";
 import { isExplicitUserApprovalReply } from "../store-approvals.ts";
 import { isConnectorWriteAllowed, mutateWatchedProcessList, rememberPreferenceEntry } from "../store-proactive.ts";
-import { truncateCodepoints } from "../store-turn-namer.ts";
+import { truncateCodepoints } from "../store-text.ts";
 import type { BotStateStore } from "../store.ts";
 import type { BotHarnessHost } from "./bot-harness.ts";
 import type { BotManageScheduleInput } from "./bot-tools.ts";

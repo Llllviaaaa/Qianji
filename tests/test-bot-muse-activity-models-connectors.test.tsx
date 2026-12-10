@@ -34,7 +34,7 @@ import {
   stripMarkdownFormatting,
 } from "../packages/host/src/bot/store-activity-helpers";
 import { HostConnectorsService } from "../packages/host/src/plugin-connectors";
-import { parseManifestConnectors } from "../packages/host/src/plugin-scopes";
+import { parseManifestConnectors } from "../packages/host/src/plugin-scope-parse";
 import { botModePlugin } from "../src/builtin-plugins/bot-mode";
 import {
   botDataStore,

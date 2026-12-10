@@ -11,7 +11,8 @@ import { escapeHtml } from "../connectors/oauth-shared.ts";
 import { DEFAULT_FEED_INSTRUCTIONS, type PersistedBotState } from "../defaults.ts";
 import { appendActivityRecord, createRichFeedRecord } from "../store-discovery.ts";
 import { upsertPersonalizedIdeas } from "../store-ideas.ts";
-import { stripThinkAndConnectorNoise, truncateCodepoints } from "../store-turn-namer.ts";
+import { stripThinkAndConnectorNoise } from "../store-turn-namer.ts";
+import { truncateCodepoints } from "../store-text.ts";
 
 const MAX_HTML_SCRAPE_BYTES = 32 * 1024;
 

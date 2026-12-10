@@ -4,13 +4,8 @@
  */
 import { errorMessage } from "@qianji/protocol";
 import { McpClientBase, type McpRequestOptions } from "./client-base.ts";
-import {
-  parseSse,
-  type JsonRpcMessage,
-  type McpConnectResult,
-  type McpHttpAuthProvider,
-  type McpServerConfig,
-} from "./client.ts";
+import type { McpServerConfig } from "@qianji/protocol";
+import { parseSse, type JsonRpcMessage, type McpConnectResult, type McpHttpAuthProvider } from "./wire.ts";
 
 export class HttpMcpClient extends McpClientBase {
   private nextId = 1;

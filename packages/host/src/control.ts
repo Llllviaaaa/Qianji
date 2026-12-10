@@ -17,7 +17,7 @@ import { isRecord, type PluginInstallOrigin } from "@qianji/protocol";
 import { harnessFromDesktop, type DesktopMessage } from "./desktop-settings.ts";
 import { HARNESS_TOGGLED_PLUGIN_IDS, pluginEnabledInHarness, readHarnessConfig } from "./harness-config.ts";
 import { managedPluginDirName, managedPluginsRoot } from "./plugin-installer.ts";
-import { canonicalPath, pathComparisonKey } from "./plugin-manifest.ts";
+import { canonicalPath, pathComparisonKey } from "./plugin-paths.ts";
 import { pluginsStorePath, readPluginsStore, updatePluginsStore } from "./plugin-store.ts";
 
 /** The fields a desktop scheduled task shares with the host's (`@qianji/schedule`). */

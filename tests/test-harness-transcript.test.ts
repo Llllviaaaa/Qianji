@@ -9,6 +9,7 @@ import { effortForLevel, forkPointsOf, sessionTreeOf } from "../src/lib/hostSess
 import {
   buildResumeEvents,
   replaySessionToUi,
+  replayToUi,
   seedTranslatorFromStatus,
 } from "../src/lib/harnessReplay";
 import {
@@ -16,7 +17,6 @@ import {
   currentBranch,
   historyToUi,
   planWidgetLines,
-  replayToUi,
   resetStreamingAssistant,
   settleStoppedTurn,
   streamAssistant,

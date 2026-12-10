@@ -6,6 +6,7 @@
  * selector of their own, never the whole store.
  */
 import { create } from "zustand";
+import { setCrashLogMirror } from "../lib/crashLogger";
 import { StoreContext } from "./context";
 import { createRuntimeSlice } from "./runtime";
 import { createSessionsSlice } from "./sessions";
@@ -24,3 +25,5 @@ export const useAppStore = create<AppState>((set, get) => {
     ...createUiSlice(set, get, ctx),
   };
 });
+
+setCrashLogMirror((line) => useAppStore.getState().appendLog(line));

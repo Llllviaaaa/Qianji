@@ -18,7 +18,8 @@ import {
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import type { PluginInstallOrigin, PluginInstallParams } from "@qianji/protocol";
 import { HOST_SHARED_MODULES } from "./plugin-bridge.ts";
-import { canonicalPath, readPluginManifest, type DiscoveredPluginManifest } from "./plugin-manifest.ts";
+import { readPluginManifest, type DiscoveredPluginManifest } from "./plugin-manifest.ts";
+import { canonicalPath } from "./plugin-paths.ts";
 import { readPluginsStore, updatePluginsStore } from "./plugin-store.ts";
 
 export interface InstalledPluginRecord {

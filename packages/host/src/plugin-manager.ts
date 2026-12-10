@@ -22,7 +22,8 @@ import { ClientBundleRegistry, registerPluginsHttpRoute } from "./client-bundles
 import { collectActivePluginSkillRoots, type ActivePluginSkillRoot, type ResolvedCandidate } from "./plugin-candidates.ts";
 import { HostConnectorsService } from "./plugin-connectors.ts";
 import { installPlugin, removeUserPluginFiles, updateInstalledPlugin } from "./plugin-installer.ts";
-import { canonicalPath, pathComparisonKey, scanPluginsDirectory } from "./plugin-manifest.ts";
+import { scanPluginsDirectory } from "./plugin-manifest.ts";
+import { canonicalPath, pathComparisonKey } from "./plugin-paths.ts";
 import { reconcilePluginFibers } from "./plugin-reconciler.ts";
 import { PluginRuntimeState, type ResetPluginDiagnosticOptions } from "./plugin-runtime-state.ts";
 import {

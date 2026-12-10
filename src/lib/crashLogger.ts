@@ -1,7 +1,13 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { redactSensitiveText } from "@qianji/protocol";
-import { useAppStore } from "../store";
+
+/** Shows a log line in the app's own log view; the store registers it, so this module needs no store. */
+let mirrorToUi: (line: string) => void = () => {};
+
+export function setCrashLogMirror(mirror: (line: string) => void): void {
+  mirrorToUi = mirror;
+}
 
 const DEDUPE_WINDOW_MS = 10_000;
 const RATE_WINDOW_MS = 60_000;
@@ -131,9 +137,9 @@ export async function reportFrontendError(
 
   const level = options.level ?? "error";
   try {
-    useAppStore.getState().appendLog(`[${source}] ${details.message}`);
+    mirrorToUi(`[${source}] ${details.message}`);
   } catch {
-    // Store may not be initialized yet during early boot.
+    // The UI log view may not be ready during early boot.
   }
 
   const sink = options.sink ?? defaultTauriSink;
@@ -225,9 +231,9 @@ export function installGlobalErrorHandlers(options: GlobalErrorHandlerOptions = 
         const summary = `[webview] ${info.label ?? "unknown"} ${info.kind ?? "process_failed"} (reason=${info.reason ?? "unknown"}, exit=${info.exitCode ?? 0}, recovery=${info.recoveryAction ?? "none"})`;
         console.warn(summary);
         try {
-          useAppStore.getState().appendLog(summary);
+          mirrorToUi(summary);
         } catch {
-          // Ignore if store is unavailable.
+          // Ignore if the UI log view is unavailable.
         }
       }).catch(() => undefined);
     } catch {
