@@ -28,7 +28,7 @@ import {
   matchesReviewPath,
   normalizeReviewPath,
   OVERSIZED_DIFF_THRESHOLD,
-  parseUnifiedDiff,
+  reviewDiffFiles,
   type LocalDraftComment,
 } from "./diffUtils";
 
@@ -107,7 +107,7 @@ function ReviewDiffTabFallback({
 
   const sessionPaths = useMemo(() => deriveSessionEditedPaths(messages), [messages]);
   const aiComments = useMemo(() => deriveAiReviewComments(messages), [messages]);
-  const parsedFiles = useMemo(() => parseUnifiedDiff(git?.diff ?? ""), [git?.diff]);
+  const parsedFiles = useMemo(() => reviewDiffFiles(git?.diff ?? ""), [git?.diff]);
 
   const handleRequestAiReview = () => {
     const prompt = "请审查当前未提交的代码更改，重点检查潜在缺陷、边界条件与回归风险，并使用 ::code-comment 标出具体位置。";

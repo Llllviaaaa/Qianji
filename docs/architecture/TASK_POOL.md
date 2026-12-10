@@ -129,7 +129,7 @@ Branch `refactor/entropy-round-2` off `68aa613`. One commit per batch; every bat
 - [x] **R2-23 — Task plan**: one reader replaces three parsers.
 - [x] **R2-24 — Permission envelope**: one reader and answer writer.
 - [x] **R2-25 — File-edit rules**: one definition of edit tools and path arguments.
-- [ ] **R2-26 — Unified diff parsers**: `code-review/diffUtils.ts`, `swarm/swarmLabels.ts`, `src/lib/diffView.ts` (two functions) and `src/lib/toolPresentation.ts` each read unified diffs. Their output shapes differ per view; compare their handling of headers, renames and hunk boundaries before deciding whether one reader in `@qianji/protocol` can serve them.
+- [x] **R2-26 — Git diff parser**: one file-level parser in `@qianji/protocol`. The swarm member view (`parseUnifiedDiffRows`) and tool cards (`parseDiffLines`) stay separate: they render raw lines, including fragments without a `diff --git` header and `apply_patch` markers.
 - [x] **R2-13 to R2-22**: shared domain types, permission and frequency lists, import cycles, token comparison, design tokens, message formats, menu dismissal, wire vocabularies and the Intelligent UI parser (plus the `render_ui` field-name fix). See the second audit table in [`ENTROPY_REDUCTION_PROGRESS.md`](ENTROPY_REDUCTION_PROGRESS.md).
 - [ ] **R2-7 — PD-04-bound renderer clones**: these need either an SDK export through `@qianji/client` or the PD-04 decision.
   - `src/builtin-plugins/*` vs `src/components/*`: `parseConfirmDiffMessage`, `diffLineClass`, `PlanProgressRing`, `DockLeftIcon`, `sortEntries`, the diagram helpers, `computeContextUsageMetrics`, `tierBadgeVariant`.

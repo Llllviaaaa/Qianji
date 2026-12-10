@@ -3,14 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronsDownUp, ChevronsUpDown, GitBranch, Minus, Plus, RefreshCw, RotateCcw, Sparkles } from "lucide-react";
 import { agent } from "../../lib/agent";
 import { deriveLatestCodeReviewComments, type CodeReviewScope } from "../../lib/codeReview";
-import {
-  OVERSIZED_DIFF_THRESHOLD,
-  diffStats,
-  displayPath,
-  parseUnifiedDiff,
-  unifiedSegments,
-  type ParsedDiffFile,
-} from "../../lib/diffView";
+import { displayPath, parseUnifiedDiff, type ParsedDiffFile } from "@qianji/protocol";
+import { OVERSIZED_DIFF_THRESHOLD, diffStats, unifiedSegments } from "../../lib/diffView";
 import { describeError } from "../../lib/errors";
 import { changesEditedBy, sessionEditedPaths } from "../../lib/sessionEdits";
 import { useAppStore } from "../../store";

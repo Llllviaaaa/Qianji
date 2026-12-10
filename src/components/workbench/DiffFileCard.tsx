@@ -1,7 +1,8 @@
 import { Fragment } from "react";
 import { ChevronDown, ChevronRight, FileCode2, Minus, Plus, RotateCcw } from "lucide-react";
 import type { CodeReviewComment } from "../../lib/codeReview";
-import type { DiffSegment, ParsedDiffFile } from "../../lib/diffView";
+import type { ParsedDiffFile } from "@qianji/protocol";
+import type { DiffSegment } from "../../lib/diffView";
 import type { DraftDiffComment } from "../../store/workbenchLayoutStore";
 import { useWorkbenchStore } from "../../store/workbenchStore";
 import type { GitFileChange } from "../../types";

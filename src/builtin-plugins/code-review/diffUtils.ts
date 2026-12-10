@@ -1,6 +1,7 @@
 /**
  * Pure unified-diff parser and inline review comment helpers for `code-review` (ADR 0023).
  */
+import { displayPath, parseUnifiedDiff } from "@qianji/protocol";
 import { fileEditKind, toolFilePath } from "@qianji/protocol";
 import { parseCodeCommentDirectives } from "@qianji/protocol";
 import type { UiMessage } from "@qianji/client";
@@ -49,13 +50,6 @@ export interface LocalDraftComment {
   readonly body: string;
 }
 
-function stripGitPrefix(raw: string): string {
-  const clean = raw.replace(/\t$/, "").trim().replace(/^"|"$/g, "");
-  if (clean === "/dev/null") return clean;
-  if (clean.startsWith("a/") || clean.startsWith("b/")) return clean.slice(2);
-  return clean;
-}
-
 export function normalizeReviewPath(path: string): string {
   return path.trim().replace(/\\/g, "/").replace(/^\.\//, "").toLowerCase();
 }
@@ -67,95 +61,33 @@ export function matchesReviewPath(left: string, right: string): boolean {
   return a === b || a.endsWith(`/${b}`) || b.endsWith(`/${a}`);
 }
 
-export function parseUnifiedDiff(diffText: string): ParsedDiffFile[] {
-  if (diffText.trim() === "") return [];
-  const files: Array<{
-    oldPath: string;
-    newPath: string;
-    binary: boolean;
-    hunks: Array<{ header: string; rows: ParsedDiffRow[] }>;
-  }> = [];
-
-  let current: (typeof files)[number] | null = null;
-  let currentHunk: { header: string; rows: ParsedDiffRow[] } | null = null;
-  let oldNum = 0;
-  let newNum = 0;
-
-  for (const raw of diffText.split("\n")) {
-    if (raw.startsWith("diff --git ")) {
-      currentHunk = null;
-      const body = raw.slice("diff --git ".length);
-      const splitIdx = body.indexOf(" b/");
-      const oldPath = splitIdx >= 0 ? stripGitPrefix(body.slice(0, splitIdx)) : "";
-      const newPath = splitIdx >= 0 ? stripGitPrefix(body.slice(splitIdx + 1)) : "";
-      current = { oldPath, newPath, binary: false, hunks: [] };
-      files.push(current);
-      continue;
-    }
-    if (current === null) continue;
-    if (raw.startsWith("Binary files ") || raw === "GIT binary patch") {
-      current.binary = true;
-      currentHunk = null;
-      continue;
-    }
-    if (currentHunk === null && raw.startsWith("--- ")) {
-      current.oldPath = stripGitPrefix(raw.slice(4));
-      continue;
-    }
-    if (currentHunk === null && raw.startsWith("+++ ")) {
-      current.newPath = stripGitPrefix(raw.slice(4));
-      continue;
-    }
-    const hunkMatch = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@(.*)$/.exec(raw);
-    if (hunkMatch !== null) {
-      oldNum = Number(hunkMatch[1] ?? 0);
-      newNum = Number(hunkMatch[2] ?? 0);
-      currentHunk = { header: hunkMatch[3] ?? "", rows: [] };
-      current.hunks.push(currentHunk);
-      continue;
-    }
-    if (currentHunk === null) continue;
-    const prefix = raw[0];
-    if (prefix === "\\") {
-      currentHunk.rows.push({ kind: "meta", text: raw.slice(1) });
-    } else if (prefix === "+") {
-      currentHunk.rows.push({ kind: "add", newLine: newNum, text: raw.slice(1) });
-      newNum += 1;
-    } else if (prefix === "-") {
-      currentHunk.rows.push({ kind: "del", oldLine: oldNum, text: raw.slice(1) });
-      oldNum += 1;
-    } else if (prefix === " ") {
-      currentHunk.rows.push({ kind: "context", oldLine: oldNum, newLine: newNum, text: raw.slice(1) });
-      oldNum += 1;
-      newNum += 1;
-    }
-  }
-
-  return files.map((file) => {
-    let added = 0;
-    let deleted = 0;
-    let totalRows = 0;
-    for (const hunk of file.hunks) {
-      for (const row of hunk.rows) {
-        totalRows += 1;
-        if (row.kind === "add") added += 1;
-        else if (row.kind === "del") deleted += 1;
-      }
-    }
-    const path = file.newPath !== "" && file.newPath !== "/dev/null" ? file.newPath : file.oldPath;
+/** The changed files of a `git diff`, in the shape the review cards render. */
+export function reviewDiffFiles(diffText: string): ParsedDiffFile[] {
+  return parseUnifiedDiff(diffText).files.map((file) => {
+    const oldPath = displayPath(file.oldPath);
+    const newPath = displayPath(file.newPath);
+    const hunks = file.hunks.map((hunk) => ({
+      header: hunk.header,
+      rows: hunk.lines.map((line): ParsedDiffRow => ({
+        kind: line.kind === "ctx" ? "context" : line.kind,
+        ...(line.oldNum === null ? {} : { oldLine: line.oldNum }),
+        ...(line.newNum === null ? {} : { newLine: line.newNum }),
+        text: line.text,
+      })),
+    }));
+    const rows = hunks.flatMap((hunk) => hunk.rows);
     return {
-      path,
-      oldPath: file.oldPath,
-      newPath: file.newPath,
+      path: newPath !== "" && newPath !== "/dev/null" ? newPath : oldPath,
+      oldPath,
+      newPath,
       binary: file.binary,
-      hunks: file.hunks,
-      added,
-      deleted,
-      totalRows,
+      hunks,
+      added: rows.filter((row) => row.kind === "add").length,
+      deleted: rows.filter((row) => row.kind === "del").length,
+      totalRows: rows.length,
     };
   });
 }
-
 
 export function deriveAiReviewComments(messages: readonly UiMessage[]): AiCodeReviewComment[] {
   return messages
