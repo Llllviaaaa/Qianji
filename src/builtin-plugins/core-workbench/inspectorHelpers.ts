@@ -1,7 +1,8 @@
 /**
  * Pure derivation helpers for `CoreInspectorSections` (`core-workbench`, ADR 0023).
  */
-import type { UiMessage, UiToolCall } from "@qianji/client";
+import { fileEditKind, toolFilePath } from "@qianji/protocol";
+import type { UiMessage } from "@qianji/client";
 
 export const EMPTY_MESSAGES: readonly UiMessage[] = [];
 
@@ -21,29 +22,12 @@ export function splitWorkspaceDisplay(cwd: string): { name: string; parent: stri
   return { name, parent: parts.length > 0 ? parts.join(sep) : "" };
 }
 
-function extractToolFilePath(call: UiToolCall): string | undefined {
-  for (const key of ["path", "file", "filename", "filePath", "target"]) {
-    const val = call.args[key];
-    if (typeof val === "string" && val.trim() !== "") return val.trim();
-  }
-  const patch = typeof call.args.patch === "string" ? call.args.patch : "";
-  const match = /^\*\*\* (?:Add|Update|Delete) File:\s*(.+)$/m.exec(patch);
-  return match?.[1]?.trim();
-}
-
 export function deriveOutputs(messages: readonly UiMessage[], limit = 20): DerivedOutputItem[] {
   const byPath = new Map<string, DerivedOutputItem>();
   for (const msg of messages) {
     for (const call of msg.toolCalls ?? []) {
-      const name = call.name.toLowerCase();
-      const isWrite =
-        name === "write" ||
-        name.includes("write_file") ||
-        name === "edit" ||
-        name === "apply_patch" ||
-        name.includes("edit_file");
-      if (!isWrite || call.isError === true) continue;
-      const path = extractToolFilePath(call);
+      if (fileEditKind(call.name) === null || call.isError === true) continue;
+      const path = toolFilePath(call.args);
       if (path === undefined) continue;
       const normalized = path.replace(/\\/g, "/");
       const key = normalized.toLowerCase();

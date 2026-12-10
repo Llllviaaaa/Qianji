@@ -284,14 +284,6 @@ export function summarizeToolArgs(args: Record<string, unknown>): string {
   }
 }
 
-export function extractToolFilePath(args: Record<string, unknown>): string | null {
-  for (const key of ["path", "file", "filePath", "target_file"]) {
-    const val = args[key];
-    if (typeof val === "string" && val.trim() !== "") return val.trim();
-  }
-  return null;
-}
-
 export function fileBaseName(path: string): string {
   return path.split(/[\\/]/).pop() || path;
 }

@@ -1,3 +1,4 @@
+import { fileEditKind, toolFilePath } from "@qianji/protocol";
 import type { SubagentRole, SubagentStatus } from "@qianji/protocol";
 import { isRecord } from "@qianji/protocol";
 import type { UiMessage, UiToolCall } from "../types";
@@ -67,16 +68,9 @@ function basename(path: string): string {
   return path.split(/[\\/]/).filter(Boolean).pop() || path;
 }
 
-function toolPath(call: UiToolCall): string | undefined {
-  const direct = firstStringArg(call.args, ["path", "file", "filename", "filePath", "target"]);
-  if (direct) return direct;
-  const patch = typeof call.args.patch === "string" ? call.args.patch : "";
-  return patch.match(/^\*\*\* (?:Add|Update|Delete) File:\s*(.+)$/m)?.[1]?.trim();
-}
-
 function sourceActivity(name: string): EnvSourceActivity {
-  if (name === "write" || name.includes("write_file")) return "written";
-  if (name === "edit" || name === "apply_patch" || name.includes("edit_file")) return "updated";
+  const edit = fileEditKind(name);
+  if (edit) return edit;
   if (name.includes("grep") || name.includes("glob") || name.includes("find") || name === "rg") return "searched";
   if (name.includes("read") || name === "cat") return "read";
   if (name.includes("open") || name === "browser" || name.startsWith("browser_")) return "opened";
@@ -85,7 +79,7 @@ function sourceActivity(name: string): EnvSourceActivity {
 
 function classifyTool(call: UiToolCall): EnvSourceItem | null {
   const name = (call.name || "").toLowerCase();
-  const path = toolPath(call);
+  const path = toolFilePath(call.args);
   const url = firstStringArg(call.args, ["url", "href"]);
   const query = firstStringArg(call.args, ["query", "pattern", "q", "search"]);
   const webKind = webAccessKindForTool(name);
@@ -183,20 +177,14 @@ export function deriveEnvSources(messages: UiMessage[], limit = 8): EnvSourceIte
   return [...items.values()].slice(-limit).reverse();
 }
 
-function outputActivity(name: string): TaskOutputItem["activity"] | null {
-  if (name === "write" || name.includes("write_file")) return "written";
-  if (name === "edit" || name === "apply_patch" || name.includes("edit_file")) return "updated";
-  return null;
-}
-
 /** Derive files actually written by this task. Failed writes are not outputs. */
 export function deriveTaskOutputs(messages: UiMessage[], limit = 40): TaskOutputItem[] {
   const outputs = new Map<string, TaskOutputItem>();
   for (const message of messages) {
     for (const call of message.toolCalls ?? []) {
       const name = call.name.toLowerCase();
-      const activity = outputActivity(name);
-      const path = toolPath(call);
+      const activity = fileEditKind(name);
+      const path = toolFilePath(call.args);
       if (!activity || !path || call.isError) continue;
       const key = path.replace(/\\/g, "/").toLowerCase();
       const current = outputs.get(key);

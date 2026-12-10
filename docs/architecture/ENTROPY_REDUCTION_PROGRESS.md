@@ -136,4 +136,5 @@ The first audit table did not cover these areas.
 | Domain models | The built-in `intelligent-ui` plugin kept its own, reduced widget parser (no state defaults inside tabs, no `running`) | One parser in `@qianji/protocol` (`intelligent-ui-spec.ts`, `intelligent-ui.ts`), with `normalizedToolName` moved beside it (R2-22). |
 | Domain models | Three parsers of the agent's task plan disagreed: the workbench inspector showed plans from failed calls, and both built-in views kept showing a cleared plan | One reader in `@qianji/protocol` (`task-plan.ts`) accepting every tool name and field spelling any of the three did, covered by `tests/test-task-plan.test.ts` (R2-23). |
 | Permissions / auth | The permission request envelope had three readers and its marker keys were hard-coded in three files | `@qianji/protocol` owns the keys, the reader and the answer format (R2-24). |
+| Domain models | Four views decided separately which tool calls edit files and where the path is; the code review panel missed files changed through `apply_patch` | `fileEditKind` and `toolFilePath` in `@qianji/protocol` (R2-25). |
 

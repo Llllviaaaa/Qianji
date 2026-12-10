@@ -1,6 +1,7 @@
 /**
  * Pure unified-diff parser and inline review comment helpers for `code-review` (ADR 0023).
  */
+import { fileEditKind, toolFilePath } from "@qianji/protocol";
 import { parseCodeCommentDirectives } from "@qianji/protocol";
 import type { UiMessage } from "@qianji/client";
 
@@ -168,18 +169,9 @@ export function deriveSessionEditedPaths(messages: readonly UiMessage[]): Readon
   const paths = new Set<string>();
   for (const msg of messages) {
     for (const call of msg.toolCalls ?? []) {
-      if (call.isError === true) continue;
-      const name = call.name.toLowerCase();
-      if (name !== "write" && !name.includes("write_file") && name !== "edit" && name !== "apply_patch" && !name.includes("edit_file")) {
-        continue;
-      }
-      for (const key of ["path", "file", "filename", "filePath", "target"]) {
-        const val = call.args[key];
-        if (typeof val === "string" && val.trim() !== "") {
-          paths.add(normalizeReviewPath(val));
-          break;
-        }
-      }
+      if (call.isError === true || fileEditKind(call.name) === null) continue;
+      const path = toolFilePath(call.args);
+      if (path !== undefined) paths.add(normalizeReviewPath(path));
     }
   }
   return paths;

@@ -32,3 +32,23 @@ export function normalizedToolName(name: string): string {
   const segments = snakeCase.split(/__|[.:/]/).filter(Boolean);
   return segments[segments.length - 1] ?? snakeCase;
 }
+
+const FILE_PATH_ARGS = ["path", "file", "filename", "filePath", "target", "target_file"] as const;
+
+/** The file a tool call names: a path argument, or the first file of an `apply_patch` body. */
+export function toolFilePath(args: Record<string, unknown>): string | undefined {
+  for (const key of FILE_PATH_ARGS) {
+    const value = args[key];
+    if (typeof value === "string" && value.trim() !== "") return value.trim();
+  }
+  const patch = typeof args.patch === "string" ? args.patch : "";
+  return /^\*\*\* (?:Add|Update|Delete) File:\s*(.+)$/m.exec(patch)?.[1]?.trim();
+}
+
+/** Whether a tool writes a file or updates one; `null` for every other tool. */
+export function fileEditKind(toolName: string): "written" | "updated" | null {
+  const name = toolName.toLowerCase();
+  if (name === "write" || name.includes("write_file")) return "written";
+  if (name === "edit" || name === "apply_patch" || name.includes("edit_file")) return "updated";
+  return null;
+}

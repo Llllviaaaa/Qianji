@@ -3,6 +3,7 @@
  * `conversation.toolCall`, `conversation.markdown.codeBlock`, and legacy
  * `conversation.message.actions` bridge (ADR 0023 `core-conversation`).
  */
+import { toolFilePath } from "@qianji/protocol";
 import { useState, type ReactNode } from "react";
 import {
   Check,
@@ -33,7 +34,6 @@ import {
   type SlotComponentProps,
 } from "@qianji/client-slots";
 import {
-  extractToolFilePath,
   fileBaseName,
   singleLineExcerpt,
   summarizeToolArgs,
@@ -193,7 +193,7 @@ export function CoreToolCallCard({
     );
   }
 
-  const filePath = extractToolFilePath(call.args);
+  const filePath = toolFilePath(call.args) ?? null;
   const summary = filePath !== null ? fileBaseName(filePath) : summarizeToolArgs(call.args);
   const hasDetail = (call.result !== undefined && call.result !== "") || Object.keys(call.args).length > 0;
 
