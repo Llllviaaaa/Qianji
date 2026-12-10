@@ -18,6 +18,7 @@ import type { Exporter } from "@deepseek-ai/cordis";
 import { writeJsonAtomic } from "@qianji/kernel";
 import type { SecretStore } from "@qianji/llm";
 import { isRecord, type McpServerConfig } from "@qianji/protocol";
+import { loggedPluginSync } from "./plugin-sync.ts";
 import { corePlugins } from "./agent-plugins.ts";
 import { botBuiltinPluginDefinitions, createScopedWebServerPlugin } from "./bot-builtin-defs.ts";
 import { resolveDesktopBundledPluginRoots } from "./control.ts";
@@ -179,13 +180,9 @@ export async function startBotCompanionHost(options: BotHostOptions): Promise<Bo
   managerRef.current = pluginManager;
   await host.ctx.plugin(pluginsRpc, { manager: pluginManager });
 
-  reload = async () => {
-    const changed = await pluginManager.sync({ reason: "reloaded" });
-    if (changed.length > 0) logger.info("loaded %s", changed.join(", "));
-    return changed;
-  };
-  const initialChanged = await pluginManager.sync();
-  if (initialChanged.length > 0) logger.info("loaded %s", initialChanged.join(", "));
+  const sync = loggedPluginSync(pluginManager, logger);
+  reload = () => sync({ reason: "reloaded" });
+  await sync();
 
   return {
     host,

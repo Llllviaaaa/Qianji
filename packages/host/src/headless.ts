@@ -23,6 +23,7 @@ import { Logger, type Exporter } from "@deepseek-ai/cordis";
 import type { AgentDelta, RunOutcome } from "@qianji/agent";
 import type { Effort } from "@qianji/llm";
 import type { PermissionMode } from "@qianji/permissions";
+import { requireFlagValue } from "./argv.ts";
 import { builtinPluginDefinitions, corePlugins } from "./agent-plugins.ts";
 import { readEffectiveHarnessConfig } from "./harness-config.ts";
 import { createHost } from "./host.ts";
@@ -64,12 +65,7 @@ export function parseHeadlessOptions(argv: readonly string[], cwd = process.cwd(
   const words: string[] = [];
   for (let index = 0; index < argv.length; index += 1) {
     const flag = argv[index] as string;
-    const value = (): string => {
-      const next = argv[index + 1];
-      if (next === undefined) throw new Error(`${flag} needs a value`);
-      index += 1;
-      return next;
-    };
+    const value = (): string => requireFlagValue(argv, index++, flag);
     if (flag === "--data-dir") options.dataDir = resolve(value());
     else if (flag === "--cwd") options.cwd = resolve(value());
     else if (flag === "--session") options.sessionId = value();

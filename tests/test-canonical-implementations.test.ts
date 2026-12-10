@@ -107,7 +107,6 @@ const ALLOWED_CLONES: Readonly<Record<string, string>> = {
 };
 
 const KNOWN_CLONES: readonly string[] = [
-  "<anonymous> @ packages/host/src/bot-host.ts == <anonymous> @ packages/host/src/main.ts",
   "<anonymous> @ src/builtin-plugins/core-composer/CoreComposerInput.tsx == <anonymous> @ src/kernel/primitives/hostComposerFactories.tsx",
   "<anonymous> @ src/builtin-plugins/intelligent-ui/IntelligentUiCanvasTab.tsx == <anonymous> @ src/components/workbench/IntelligentUiCanvasTab.tsx",
   "<anonymous> @ src/components/GitActionButton.tsx == <anonymous> @ src/components/WorkspaceOpeners.tsx",
@@ -128,7 +127,6 @@ const KNOWN_CLONES: readonly string[] = [
   "sanitizePlantUmlSvg @ src/builtin-plugins/diagram-viewer/diagramEngine.ts == sanitizePlantUmlSvg @ src/components/DiagramBlock.tsx",
   "sortEntries @ src/builtin-plugins/core-workbench/CoreWorkspaceFileTree.tsx == sortEntries @ src/components/workbench/WorkspaceFilesTab.tsx",
   "tierBadgeVariant @ src/builtin-plugins/core-hubs/PluginsHubPageView.tsx == tierBadgeVariant @ src/builtin-plugins/core-settings/SlotCardRow.tsx",
-  "value @ packages/host/src/headless.ts == value @ packages/host/src/main.ts",
   "walk @ src/builtin-plugins/core-workbench/tilingHelpers.ts == walk @ src/lib/workbenchTiling.ts",
 ];
 
