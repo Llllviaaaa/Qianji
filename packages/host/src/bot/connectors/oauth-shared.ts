@@ -2,7 +2,7 @@
  * Shared OAuth 2.0 / 2.1 primitives for Bot Connectors:
  * - RFC 7636 S256 PKCE + base64url encoding
  * - Storing the OAuth app credentials a user typed in Settings
- * - HTML escaping & loopback callback page rendering
+ * - Loopback callback page rendering
  * - Local `.env.local` / `.env` key loader
  * - Loopback HTTP callback server lifecycle (port probing, timeout, abort)
  * - Authenticated `fetch` with single-retry `401 Unauthorized` token refresh
@@ -13,6 +13,7 @@ import { createServer, type Server } from "node:http";
 import { join } from "node:path";
 import type { Credentials } from "@qianji/llm";
 import type { McpOAuthTokenStore } from "../../mcp-oauth-store.ts";
+import { escapeHtml } from "@qianji/protocol";
 
 /** Where one provider's user-entered OAuth app credentials live in the keychain. */
 export interface OAuthClientVaultKeys {
@@ -76,16 +77,6 @@ export function createPkceChallenge(): PkceBundle {
   const challenge = base64Url(createHash("sha256").update(verifier).digest());
   const state = base64Url(randomBytes(24));
   return { verifier, challenge, state };
-}
-
-/** Escape HTML special characters (`&`, `<`, `>`, `"`, `'`) for safe inline interpolation. */
-export function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
 }
 
 /** Read key-value pairs from `<cwd>/.env.local` (higher precedence) and `<cwd>/.env`. */

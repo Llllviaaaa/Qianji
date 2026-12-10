@@ -8,6 +8,7 @@
 import { open, readdir, stat } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { realpathNearest, sensitiveLocalPath } from "./local-path-guard.ts";
+import { escapeRegExp } from "@qianji/protocol";
 
 const SKIP_DIRS = new Set([".git", "node_modules"]);
 const MAX_GREP_FILE_BYTES = 1024 * 1024;
@@ -23,7 +24,7 @@ function buildSearchRegExp(pattern: string): RegExp {
   try {
     return new RegExp(pattern, "i");
   } catch {
-    return new RegExp(pattern.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+    return new RegExp(escapeRegExp(pattern), "i");
   }
 }
 

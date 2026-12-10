@@ -1,5 +1,5 @@
 /** Text interpolation, source export and the sandbox document of the plugin's fallback canvas. */
-import { WIDGET_SANDBOX_CSP } from "@qianji/protocol";
+import { escapeHtml, WIDGET_SANDBOX_CSP } from "@qianji/protocol";
 import type { IntelligentUiArtifact, IntelligentUiStateMap } from "@qianji/protocol";
 
 /** Zero-eval simple arithmetic/variable interpolation for declarative stats and prompt templates. */
@@ -27,7 +27,7 @@ export function serializeWidgetArtifact(artifact: IntelligentUiArtifact): string
 }
 
 export function buildSandboxedWidgetHtml(artifact: IntelligentUiArtifact, isDark: boolean): string {
-  const escapedTitle = artifact.title.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const escapedTitle = escapeHtml(artifact.title);
   const bg = isDark ? "#141619" : "#ffffff";
   const fg = isDark ? "#e6e8ec" : "#181a1e";
   return `<!doctype html>

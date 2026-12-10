@@ -3,7 +3,7 @@
  * intelligentUi.ts): the widget source and the `sandbox="allow-scripts"`,
  * `connect-src 'none'` document an html widget is rendered in.
  */
-import { WIDGET_SANDBOX_CSP } from "@qianji/protocol";
+import { escapeHtml, WIDGET_SANDBOX_CSP } from "@qianji/protocol";
 import type { IntelligentUiArtifact } from "./intelligentUi";
 
 export const INTELLIGENT_UI_POSTMESSAGE_SOURCE = "pi-intelligent-ui";
@@ -72,10 +72,7 @@ export function buildSandboxedWidgetHtml(options: {
       color-scheme: light;
     `;
 
-  const escapedTitle = title
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
+  const escapedTitle = escapeHtml(title);
 
   const bridgeScript = `
 (function () {

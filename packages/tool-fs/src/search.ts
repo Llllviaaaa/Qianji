@@ -16,6 +16,7 @@ import {
   resolvePath,
   walkFiles,
 } from "./shared.ts";
+import { escapeRegExp } from "@qianji/protocol";
 
 export const MAX_FIND_RESULTS = 1000;
 export const MAX_GREP_MATCHES = 100;
@@ -116,7 +117,7 @@ export interface GrepRunResult {
 function compileGrepRegex(params: GrepParams): RegExp | { error: string } {
   try {
     return new RegExp(
-      params.literal ? params.pattern.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") : params.pattern,
+      params.literal ? escapeRegExp(params.pattern) : params.pattern,
       params.ignoreCase ? "i" : "",
     );
   } catch (error) {

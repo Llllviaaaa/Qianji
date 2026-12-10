@@ -110,11 +110,12 @@ const LOOKALIKES = [
   " \u00A0\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200A\u202F\u205F\u3000",
 ] as const;
 const TRAILING_SPACE = /[ \t\u00A0\u2002-\u200A\u202F\u205F\u3000]+$/;
-const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\-]/g, "\\$&");
+// Also escapes `-`, because lookalike groups are placed inside a character class.
+const escapeInCharClass = (text: string) => text.replace(/[.*+?^${}()|[\]\\-]/g, "\\$&");
 
 function charPattern(char: string): string {
   const group = LOOKALIKES.find((members) => members.includes(char));
-  return group === undefined ? escapeRegExp(char) : `[${escapeRegExp(group)}]`;
+  return group === undefined ? escapeInCharClass(char) : `[${escapeInCharClass(group)}]`;
 }
 
 /**

@@ -2,14 +2,11 @@ import { useEffect, useMemo, useState } from "react";
 import { useSyncOnChange } from "../../hooks/useSyncOnChange";
 import { Markdown } from "../Markdown";
 import type { OpenWorkbenchFile, WorkbenchPreviewKind } from "../../store/workbenchStore";
-
-function escapeHtmlAttr(value: string): string {
-  return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-}
+import { escapeHtml } from "@qianji/protocol";
 
 function injectBaseTag(rawHtml: string, baseUrl: string | null): string {
   if (!baseUrl || /<base\b/i.test(rawHtml)) return rawHtml;
-  const baseTag = `<base href="${escapeHtmlAttr(baseUrl)}" />`;
+  const baseTag = `<base href="${escapeHtml(baseUrl)}" />`;
   if (/<head(\s[^>]*)?>/i.test(rawHtml)) {
     return rawHtml.replace(/<head(\s[^>]*)?>/i, (match) => `${match}\n${baseTag}`);
   }
@@ -20,7 +17,7 @@ function injectBaseTag(rawHtml: string, baseUrl: string | null): string {
 }
 
 function buildSvgStageHtml(svgContent: string, baseUrl: string | null): string {
-  const baseTag = baseUrl ? `<base href="${escapeHtmlAttr(baseUrl)}" />` : "";
+  const baseTag = baseUrl ? `<base href="${escapeHtml(baseUrl)}" />` : "";
   return `<!DOCTYPE html><html><head><meta charset="utf-8" />${baseTag}<style>
   html, body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 16px; box-sizing: border-box; background: transparent; }
   svg { max-width: 100%; height: auto; }

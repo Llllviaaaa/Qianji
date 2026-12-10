@@ -1,8 +1,8 @@
+import { escapeHtml } from "@qianji/protocol";
 import { describe, expect, it } from "vitest";
 import {
   base64Url,
   createPkceChallenge,
-  escapeHtml,
   fetchWithOAuthRetry,
   renderOAuthCallbackHtml,
   startOAuthLoopbackServer,
