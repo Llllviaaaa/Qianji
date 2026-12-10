@@ -215,7 +215,8 @@ describe("Official bundled feature plugins suite", () => {
       const formatted = diagnostics.map((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n"));
       expect(formatted, `${id} offline tsc errors`).toEqual([]);
     }
-  });
+    // Ten TypeScript programs in sequence: about 30s alone, over the default 60s when the whole suite runs.
+  }, 180_000);
 
   it("loads all bundled plugins in PluginManager, exposes Host tools/commands/RPCs/hooks, and hot-unmounts when disabled", async () => {
     const dataDir = mkdtempSync(join(tmpdir(), "qj-pm-bundled-"));
