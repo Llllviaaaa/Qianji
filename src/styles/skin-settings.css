@@ -59,13 +59,6 @@
   box-shadow: none;
 }
 
-.settings-center.settings-loading {
-  display: grid;
-  grid-template-columns: 1fr;
-  place-items: center;
-  color: var(--text-2);
-}
-
 @media (max-width: 760px) {
   .settings-backdrop:not(.is-page) {
     padding: 10px;
@@ -435,27 +428,6 @@
   color: var(--text-2);
   font-size: 13px;
   line-height: 1.48;
-}
-
-.settings-save-status {
-  flex-shrink: 0;
-  color: var(--text-3);
-  font-size: 12px;
-  font-weight: 500;
-  transition: opacity 150ms ease, color 150ms ease;
-}
-
-.settings-save-status.idle {
-  opacity: 0;
-  pointer-events: none;
-}
-
-.settings-save-status.saved {
-  color: var(--green);
-}
-
-.settings-save-status.error {
-  color: var(--red);
 }
 
 /* ── Muse Borderless Soft Grouped Cards (`rounded-16`) ─────────────── */

@@ -290,12 +290,6 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   gap: 8px;
 }
 
-.codex-shot .dsh-claude-topbar-center {
-  justify-self: center;
-  display: flex;
-  align-items: center;
-}
-
 .codex-shot .topbar-right {
   grid-column: 3;
   justify-self: end;
@@ -361,18 +355,11 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   letter-spacing: -0.01em;
 }
 
-.codex-shot .chat-title .title-doc-icon {
-  color: var(--qj-text-secondary);
-  flex-shrink: 0;
-}
-
 .codex-shot .chat-title span {
   font-size: 13px;
 }
 
-.codex-shot .topbar .icon-button,
-.codex-shot .panel-toggle,
-.codex-shot .topbar-branch-control {
+.codex-shot .topbar .icon-button {
   color: var(--qj-text-secondary);
   border-radius: 6px;
 }
@@ -389,22 +376,14 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
 }
 
 .codex-shot .chat-title:hover,
-.codex-shot .topbar .icon-button:hover,
-.codex-shot .panel-toggle:hover,
-.codex-shot .topbar-branch-control:hover {
+.codex-shot .topbar .icon-button:hover {
   background: var(--qj-bg-hover);
   color: var(--qj-text-primary);
 }
 
-.codex-shot .topbar .icon-button.active,
-.codex-shot .panel-toggle.active {
+.codex-shot .topbar .icon-button.active {
   background: var(--qj-bg-active);
   color: var(--qj-text-primary);
-}
-
-.codex-shot .topbar-live {
-  color: var(--text-3);
-  font-family: var(--code-font);
 }
 
 .codex-shot .title-input {

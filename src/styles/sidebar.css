@@ -135,14 +135,6 @@
   color: var(--qj-text-primary);
 }
 
-.codex-shot .project-header > .project-pinned-mark {
-  display: block;
-  flex: 0 0 auto;
-  color: var(--qj-text-muted);
-  opacity: 0.85;
-  transform: rotate(-18deg);
-}
-
 .codex-shot .project-header > .project-status {
   margin: 0 0 0 2px;
 }

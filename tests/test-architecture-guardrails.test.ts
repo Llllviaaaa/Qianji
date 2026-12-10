@@ -15,7 +15,7 @@ import { generatePluginTypes } from "../scripts/generate-plugin-types.mjs";
 import * as UiPrimitives from "../src/components/ui";
 
 const REPO_ROOT = resolve(__dirname, "..");
-const LEGACY_STYLES_WATERMARK = 5649;
+const LEGACY_STYLES_WATERMARK = 4387;
 
 function countPhysicalLines(relPath: string): number {
   const raw = readFileSync(join(REPO_ROOT, relPath), "utf8").replace(/\r\n/g, "\n").replace(/\n$/, "");

@@ -114,8 +114,7 @@
 .codex-shot .task-start-composer .permission-menu,
 .codex-shot .task-start-composer .composer-actions-menu,
 .codex-shot .task-start-composer .model-picker-menu,
-.codex-shot .task-start-composer .command-menu,
-.codex-shot .task-start-composer .pi-iui-composer-menu {
+.codex-shot .task-start-composer .command-menu {
   transform-origin: top left;
   animation: piMenuDownIn 160ms var(--pi-ease-out) both;
 }
@@ -128,7 +127,6 @@
 .codex-shot .follow-up-composer .composer-actions-menu,
 .codex-shot .follow-up-composer .model-picker-menu,
 .codex-shot .follow-up-composer .command-menu,
-.codex-shot .follow-up-composer .pi-iui-composer-menu,
 .codex-shot .workspace-context-menu,
 .codex-shot .model-picker-levels {
   transform-origin: bottom left;
@@ -144,7 +142,6 @@
 .codex-shot .model-picker-menu,
 .codex-shot .workspace-context-menu,
 .codex-shot .command-menu,
-.codex-shot .pi-iui-composer-menu,
 .models-combo-popover {
   backdrop-filter: blur(16px) saturate(140%);
   -webkit-backdrop-filter: blur(16px) saturate(140%);
@@ -164,7 +161,6 @@
 :root[data-theme="dark"] .codex-shot .model-picker-menu,
 :root[data-theme="dark"] .codex-shot .workspace-context-menu,
 :root[data-theme="dark"] .codex-shot .command-menu,
-:root[data-theme="dark"] .codex-shot .pi-iui-composer-menu,
 :root[data-theme="dark"] .models-combo-popover {
   background: color-mix(in srgb, var(--panel) 92%, #0a0c0f) !important;
   box-shadow:
@@ -176,23 +172,20 @@
 /* ── Modals & Dialogs ───────────────────────────────────────────────── */
 
 .models-editor-backdrop,
-.plugin-install-backdrop,
-.modal-backdrop {
+.plugin-install-backdrop {
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
   animation: piBackdropIn 170ms var(--pi-ease-quart) both;
 }
 
 .models-editor,
-.plugin-install-dialog,
-.modal-card {
+.plugin-install-dialog {
   animation: piModalIn 210ms var(--pi-ease-out) both;
 }
 
 /* ── Stage, Workbench & Toast Entrances ─────────────────────────────── */
 
 .codex-shot .new-task-screen.dsh-claude-home .minimal-home-core,
-.codex-shot .feature-hub,
 .codex-shot .scheduled-page {
   animation: piStageReveal 220ms var(--pi-ease-out) both;
 }
@@ -213,7 +206,6 @@
 
 .codex-shot .primary-button,
 .codex-shot .secondary-button,
-.codex-shot .composer-send,
 .codex-shot .nav-item,
 .codex-shot .dsh-claude-new-session,
 .settings-center .primary-button,
@@ -230,7 +222,6 @@
 
 .codex-shot .primary-button:active:not(:disabled),
 .codex-shot .secondary-button:active:not(:disabled),
-.codex-shot .composer-send:active:not(:disabled),
 .settings-center .primary-button:active:not(:disabled),
 .settings-center .secondary-button:active:not(:disabled),
 .settings-center .plugin-mini-button:active:not(:disabled),

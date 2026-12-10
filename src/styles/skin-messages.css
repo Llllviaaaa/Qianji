@@ -2362,52 +2362,6 @@
   letter-spacing: 0.02em;
 }
 
-.codex-shot .active-goal-card {
-  border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--border-strong));
-  border-radius: 10px;
-  background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--accent) 7%, var(--panel)) 0%,
-    var(--panel) 45%
-  );
-  box-shadow: var(--pi-bevel-top), 0 6px 18px -10px rgba(0, 0, 0, 0.2);
-}
-
-.codex-shot .active-goal-status {
-  width: 28px;
-  height: 28px;
-  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
-  border-radius: 7px;
-  background: color-mix(in srgb, var(--accent) 14%, var(--panel-soft));
-  color: var(--accent);
-}
-
-.codex-shot .active-goal-card.status-blocked .active-goal-status {
-  border-color: color-mix(in srgb, var(--red) 34%, transparent);
-  background: color-mix(in srgb, var(--red) 14%, var(--panel-soft));
-  color: var(--red);
-}
-
-.codex-shot .active-goal-copy strong {
-  color: var(--accent);
-  font-family: var(--code-font);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.codex-shot .active-goal-card.status-blocked .active-goal-copy strong {
-  color: var(--red);
-}
-
-.codex-shot .active-goal-meta {
-  color: var(--text-3);
-  font-family: var(--code-font);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-}
-
 .codex-shot .conversation-change-open {
   color: var(--text);
   background: transparent;

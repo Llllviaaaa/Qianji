@@ -538,26 +538,6 @@
 }
 
 /* Context tray & menu positioning */
-.codex-shot .composer-context-tray,
-.codex-shot .composer-context-tray.dsh-claude-hero-tray {
-  position: relative;
-  z-index: 30 !important;
-  width: 100%;
-  min-height: 28px;
-  margin: 6px 0 0;
-  padding: 0 8px;
-  border: 0 !important;
-  border-radius: 0 !important;
-  background: transparent !important;
-  box-shadow: none !important;
-  display: flex;
-  align-items: center;
-  overflow: visible !important;
-}
-
-.codex-shot .composer-context-tray:has(.workspace-context-menu) {
-  z-index: 60 !important;
-}
 
 .codex-shot .composer-card:has(.composer-actions-menu, .permission-menu, .model-picker-menu, .command-menu) {
   z-index: 60 !important;
@@ -633,8 +613,7 @@
 }
 
 .codex-shot .composer-icon-button,
-.codex-shot .model-combo,
-.codex-shot .compact-select {
+.codex-shot .model-combo {
   border-radius: 8px;
   color: var(--text-2);
   background: transparent;
@@ -869,13 +848,6 @@
 
 .codex-shot .model-picker-search input {
   color: var(--text);
-}
-
-.codex-shot .composer-queue {
-  border-color: var(--border);
-  border-radius: 10px;
-  background: var(--panel);
-  color: var(--text-2);
 }
 
 .codex-shot .model-picker-levels > button > .model-picker-level-remove {

@@ -990,16 +990,6 @@
   gap: 12px;
 }
 
-.plugin-mcp-topbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--muse-divider);
-}
-
 .plugin-mcp-server-list {
   display: flex;
   flex-direction: column;

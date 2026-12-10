@@ -623,13 +623,6 @@
   color: var(--qj-text-secondary);
 }
 
-.qj-bset-mono-sub {
-  font-family: var(--qj-font-mono);
-  font-size: 11.5px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 .qj-bset-code {
   padding: 1px 6px;
   border-radius: 6px;
@@ -918,168 +911,6 @@
 
 /* ── 7. Virtual Server Mode Cards, Quota Meters & Doc Cards ────────────── */
 
-.qj-bset-mode-card {
-  padding: 14px 15px;
-  border-radius: 16px;
-  border: 1px solid var(--qj-border-default);
-  background: color-mix(in srgb, var(--qj-bg-subtle) 65%, var(--qj-bg-surface));
-  color: var(--qj-text-primary);
-  text-align: left;
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  cursor: pointer;
-  transition: border-color 140ms ease, background-color 140ms ease, transform 120ms ease;
-}
-
-.qj-bset-mode-card:hover {
-  background: var(--qj-bg-hover);
-}
-
-.qj-bset-mode-card.active {
-  border-color: var(--qj-brand-primary);
-  background: var(--qj-bg-surface);
-  box-shadow: 0 0 0 1px var(--qj-brand-primary);
-}
-
-.qj-bset-mode-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.qj-bset-mode-icon {
-  width: 30px;
-  height: 30px;
-  border-radius: 9px;
-  background: var(--qj-bg-subtle);
-  color: var(--qj-text-secondary);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.qj-bset-mode-card.active .qj-bset-mode-icon {
-  background: var(--qj-brand-soft);
-  color: var(--qj-brand-primary);
-}
-
-.qj-bset-mode-pill {
-  padding: 2px 9px;
-  border-radius: 9999px;
-  background: var(--qj-bg-subtle);
-  color: var(--qj-text-secondary);
-  font-size: 11px;
-  font-weight: 540;
-}
-
-.qj-bset-mode-pill.active {
-  background: var(--qj-brand-primary);
-  color: var(--qj-brand-contrast);
-}
-
-.qj-bset-mode-title {
-  font-size: 13.5px;
-  font-weight: 600;
-}
-
-.qj-bset-mode-desc {
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--qj-text-secondary);
-}
-
-.qj-bset-quota-grid {
-  padding: 12px 16px;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  border-bottom: 1px solid var(--qj-border-subtle);
-}
-
-.qj-bset-quota-card {
-  padding: 10px 12px;
-  border-radius: 12px;
-  border: 1px solid var(--qj-border-subtle);
-  background: var(--qj-bg-surface);
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.qj-bset-quota-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  font-size: 11.5px;
-  color: var(--qj-text-muted);
-}
-
-.qj-bset-quota-select {
-  border: 1px solid var(--qj-border-subtle);
-  border-radius: 6px;
-  padding: 1px 5px;
-  background: var(--qj-bg-subtle);
-  color: var(--qj-text-secondary);
-  font-size: 11px;
-  cursor: pointer;
-}
-
-.qj-bset-quota-val {
-  font-size: 13px;
-  font-weight: 620;
-  font-variant-numeric: tabular-nums;
-  color: var(--qj-text-primary);
-}
-
-.qj-bset-meter {
-  width: 100%;
-  height: 4px;
-  border-radius: 9999px;
-  background: var(--qj-bg-subtle);
-  overflow: hidden;
-}
-
-.qj-bset-meter > span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--qj-brand-primary);
-}
-
-.qj-bset-ssh-user-grid {
-  display: grid;
-  grid-template-columns: 92px minmax(0, 1fr);
-  gap: 6px;
-}
-
-.qj-bset-ssh-auth-grid {
-  display: grid;
-  grid-template-columns: 168px minmax(0, 1fr);
-  gap: 10px;
-}
-
-.qj-bset-ssh-foot {
-  padding-top: 4px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.qj-bset-ssh-status {
-  font-size: 12px;
-  color: var(--qj-text-secondary);
-}
-
-.qj-bset-ssh-status.online {
-  color: var(--qj-status-success);
-  font-weight: 560;
-}
-
 .qj-bset-channel-meta {
   display: flex;
   align-items: center;
@@ -1174,24 +1005,6 @@
   align-items: flex-start;
   gap: 12px;
   min-width: 0;
-}
-
-.qj-gcred-triad {
-  display: inline-flex;
-  align-items: center;
-  flex-shrink: 0;
-  padding-top: 2px;
-}
-
-.qj-gcred-triad-tile {
-  display: inline-flex;
-  border-radius: 9px;
-  box-shadow: 0 0 0 2px var(--qj-bg-surface);
-  transition: transform 150ms ease;
-}
-
-.qj-gcred-triad-tile + .qj-gcred-triad-tile {
-  margin-left: -7px;
 }
 
 .qj-gcred-head-copy {
@@ -1481,9 +1294,7 @@
   .qj-bset-shell.is-page {
     grid-template-columns: 176px minmax(0, 1fr);
   }
-  .qj-bset-grid-2,
-  .qj-bset-quota-grid,
-  .qj-bset-ssh-auth-grid {
+  .qj-bset-grid-2 {
     grid-template-columns: 1fr;
   }
   .qj-conn-search-row {
@@ -1498,7 +1309,6 @@
   .qj-bset-head-cta,
   .qj-bset-mode-toggle,
   .qj-bset-close-btn,
-  .qj-gcred-triad-tile,
   .qj-gcred-guide-caret {
     animation: none;
     transition: none;

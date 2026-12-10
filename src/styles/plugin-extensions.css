@@ -55,7 +55,6 @@
   margin-top: 10px;
 }
 
-.mcp-overview-card,
 .mcp-inspector-card {
   display: flex;
   flex-direction: column;
@@ -64,15 +63,6 @@
   border-radius: var(--qj-radius-lg);
   border: 1px solid var(--qj-border-default);
   background: var(--qj-bg-surface);
-}
-
-.mcp-overview-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--qj-border-subtle);
 }
 
 .mcp-overview-footer {
@@ -90,13 +80,6 @@
   gap: 6px;
 }
 
-.mcp-servers-section {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.mcp-section-head,
 .mcp-inspector-head {
   display: flex;
   flex-wrap: wrap;
@@ -105,7 +88,6 @@
   gap: 10px;
 }
 
-.mcp-section-head h3,
 .mcp-inspector-head h3 {
   margin: 0;
   font-size: 13.5px;
@@ -113,7 +95,6 @@
   color: var(--qj-text-primary);
 }
 
-.mcp-section-head small,
 .mcp-inspector-head small {
   color: var(--qj-text-secondary);
   font-size: 12px;
@@ -298,21 +279,6 @@
   font-size: 12px;
 }
 
-.plugin-mcp-open-page-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 8px 12px;
-  margin-bottom: 10px;
-  border-radius: var(--qj-radius-md);
-  border: 1px solid var(--qj-border-default);
-  background: var(--qj-brand-soft);
-  color: var(--qj-text-primary);
-  font-size: 12px;
-}
-
 /* ── Unified Main-Stage Plugins Hub & Module Tabs ─────────────────── */
 
 .plugins-hub-page {
@@ -342,72 +308,6 @@
   margin: 0;
   font-size: 13px;
   color: var(--qj-text-secondary);
-}
-
-.extensions-module-tabs {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  border-bottom: 1px solid var(--qj-border-subtle);
-  overflow-x: auto;
-  white-space: nowrap;
-}
-
-.extensions-module-tab {
-  position: relative;
-  height: 38px;
-  padding: 0 2px;
-  border: 0;
-  background: transparent;
-  color: var(--qj-text-secondary);
-  font-family: inherit;
-  font-size: 13.5px;
-  font-weight: 520;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: color 130ms ease;
-}
-
-.extensions-module-tab:hover,
-.extensions-module-tab.active {
-  color: var(--qj-text-primary);
-}
-
-.extensions-module-tab.active {
-  font-weight: 620;
-}
-
-.extensions-module-tab-badge {
-  min-width: 18px;
-  height: 18px;
-  padding: 0 6px;
-  border-radius: 999px;
-  background: var(--qj-bg-subtle);
-  color: var(--qj-text-muted);
-  font-size: 11px;
-  font-weight: 550;
-  font-variant-numeric: tabular-nums;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.extensions-module-tab.active .extensions-module-tab-badge {
-  background: var(--qj-bg-hover);
-  color: var(--qj-text-primary);
-}
-
-.extensions-module-tab-line {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -1px;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--qj-text-primary);
 }
 
 /* ── Collapsible & Searchable "扩展" Group in Settings Left Rail ───── */
