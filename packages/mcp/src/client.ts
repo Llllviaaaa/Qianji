@@ -4,7 +4,6 @@
  */
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { StringDecoder } from "node:string_decoder";
-import { errorMessage } from "@qianji/protocol";
 import { McpClientBase, type McpRequestOptions } from "./client-base.ts";
 import { HttpMcpClient } from "./http-client.ts";
 
@@ -278,9 +277,7 @@ class StdioMcpClient extends McpClientBase {
         continue;
       }
       if (message.method && message.id === undefined) {
-        void Promise.resolve(this.notificationHandler?.(message)).catch((error) => {
-          console.error(`MCP notification handler failed: ${errorMessage(error)}`);
-        });
+        this.dispatchNotification(message);
       }
     }
   }

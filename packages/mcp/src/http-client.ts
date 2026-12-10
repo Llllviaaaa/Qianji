@@ -136,12 +136,6 @@ export class HttpMcpClient extends McpClientBase {
     }
   }
 
-  private dispatchNotification(message: JsonRpcMessage): void {
-    void Promise.resolve(this.notificationHandler?.(message)).catch((error) => {
-      console.error(`MCP notification handler failed: ${errorMessage(error)}`);
-    });
-  }
-
   private startEventStream(): void {
     if (!this.sessionId || this.eventStreamTask || this.closing) return;
     this.eventStreamTask = this.consumeEventStream().finally(() => {

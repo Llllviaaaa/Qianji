@@ -4,12 +4,14 @@
  * listing, and tool/resource/prompt calls. A transport (stdio child process,
  * Streamable HTTP) only supplies `connect`/`close` and JSON-RPC `request`/`notify`.
  */
+import { errorMessage } from "@qianji/protocol";
 import {
   PROTOCOL_VERSION,
   SUPPORTED_PROTOCOL_VERSIONS,
   type McpCapabilities,
   type McpClient,
   type McpConnectResult,
+  type JsonRpcMessage,
   type McpNotificationHandler,
   type McpPrompt,
   type McpPromptResult,
@@ -29,7 +31,7 @@ const MAX_LIST_PAGES = 50;
 const TOOL_CALL_TIMEOUT_MS = 120_000;
 
 export abstract class McpClientBase implements McpClient {
-  protected notificationHandler: McpNotificationHandler | undefined;
+  private notificationHandler: McpNotificationHandler | undefined;
   protected disconnectHandler: ((error: Error) => void) | undefined;
 
   abstract connect(): Promise<McpConnectResult>;
@@ -38,6 +40,13 @@ export abstract class McpClientBase implements McpClient {
   protected abstract request(method: string, params: Record<string, unknown>, options?: McpRequestOptions): Promise<unknown>;
   /** Send one JSON-RPC notification. */
   protected abstract notify(method: string, params?: Record<string, unknown>): void | Promise<void>;
+
+  /** Hand a server notification to the registered handler; its failures are logged, never thrown into the transport. */
+  protected dispatchNotification(message: JsonRpcMessage): void {
+    void Promise.resolve(this.notificationHandler?.(message)).catch((error) => {
+      console.error(`MCP notification handler failed: ${errorMessage(error)}`);
+    });
+  }
 
   /** Called with the negotiated protocol version before `notifications/initialized` is sent. */
   protected onNegotiated(_protocolVersion: string): void {}
