@@ -72,6 +72,8 @@ const CANONICAL_HOMES: Record<string, string | null> = {
   summarizeCalendarDay: "packages/host/src/bot/connectors/calendar-connector.ts",
   formatClockHm: "packages/host/src/bot/connectors/calendar-connector.ts",
   fmtHm: null,
+  timingSafeTokenEqual: "packages/host/src/token.ts",
+  sameToken: null,
   // In-plugin shared helpers.
   renderBotFileKindIcon: "src/builtin-plugins/bot-mode/botFileDisplay.tsx",
   formatBotFileBytes: "src/builtin-plugins/bot-mode/botFileDisplay.tsx",
