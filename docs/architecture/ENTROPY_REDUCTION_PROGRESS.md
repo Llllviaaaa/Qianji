@@ -92,6 +92,7 @@ Baseline `68aa613` (10 feature commits after Wave 7). Branch `refactor/entropy-r
 | Permission/agent mode unions | 3 (protocol, `@qianji/permissions`, `plugins/permission`) | **1** (`@qianji/protocol`) | `tsc` |
 | Renderer tool-call name/argument readers | 2 name normalizers + 3 arg readers + 2 record guards | **1 + 1** (`src/lib/toolArgs.ts`) + `isRecord` | `CANONICAL_HOMES` |
 | Code delta in `packages/`, `plugins/`, `src/` (incl. package tests), at R2-65 | — | **+6,129 / −10,420** (net −4,291) | — |
+| CSS delta, at R2-69 | — | **+56 / −3,755** (`src/styles.css` 5,649 → 4,387 lines) | `test-css-classes-used`, line watermark |
 
 ### Round 2 Verification Record
 
@@ -120,6 +121,11 @@ Baseline `68aa613` (10 feature commits after Wave 7). Branch `refactor/entropy-r
   - Widgets and permission approval are covered by the browser suite, and the question card now is too.
   - Drag and drop was not run on the desktop. The only change to it on this branch replaces an inline desktop check with a function of the same expression.
   - Not verified: real model providers and OAuth connectors (they need real credentials), the installer.
+
+- **After R2-71** (Windows):
+  - `typecheck`, `lint`, `build`, `test:public-hygiene`, `test:github-config`, `test:harness-host`, `test:stress` PASS.
+  - Vitest: 221/221 files, 1083 passed, 1 skipped. Playwright: 31 passed, 1 skipped.
+  - Before deleting styles, the browser suite ran with every class name on every page recorded (1,379 names): none was on the removal list. The desktop app was not re-run after this change.
 
 ## Round 2 Area Audit (convergence)
 
@@ -196,4 +202,7 @@ The first audit table did not cover these areas.
 | Host UI and built-in plugins | Helpers were copied because plugins may not import host code, and recorded as waiting on an SDK export | The host UI imports them from the plugin: diagram engine, Enter key rules, plan ring, approval helpers, file tree entries, canvas chrome, widget sandbox (R2-64, R2-65). Kernel code may not, guarded by `tests/test-builtin-plugin-imports.test.ts`. |
 | Untested dialogs | The question card had no test at all | Browser tests for answering and skipping it; unit tests for the shared dialog keys (R2-66). |
 | Command payloads | Tauri parameter names and result structs are declared in both Rust and TypeScript with nothing comparing them | `tests/test-tauri-command-contract.test.ts`; confirmed to fail on an injected mismatch. No existing drift (R2-67). |
+| Dependencies | Three runtime dependencies nothing imported, one of them duplicating a transitive copy | Removed; `tests/test-unused-dependencies.test.ts` (R2-68). |
+| Dead styles | Thousands of CSS lines for interfaces already deleted | Removed; `tests/test-css-classes-used.test.ts` fails on a class nothing can render (R2-69). |
+| Dead assets | 21 character sprites shipped in every build with no code able to load them | Deleted with a template leftover (R2-70). |
 

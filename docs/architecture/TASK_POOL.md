@@ -169,10 +169,14 @@ Branch `refactor/entropy-round-2` off `68aa613`. One commit per batch; every bat
 - [x] **R2-65 — Widget sandbox**: one sandbox document, widget export and approval dialog shortcut handler.
 - [x] **R2-66 — Dialog baselines**: browser tests for the question card, unit tests for the approval dialog keys.
 - [x] **R2-67 — Tauri command contract**: argument names and result fields checked against the Rust declarations.
+- [x] **R2-68 — Unused dependencies**: `diff`, `highlight.js`, `typebox` removed; every runtime dependency must be imported.
+- [x] **R2-69 — Dead styles**: rules for classes nothing renders deleted; a test keeps them from coming back.
+- [x] **R2-70 — Dead assets**: unreachable character sprites and a template leftover deleted.
+- [x] **R2-71 — Bundled directory lookups**: one filter for existing, unrepeated directories.
 - [x] **R2-13 to R2-22**: shared domain types, permission and frequency lists, import cycles, token comparison, design tokens, message formats, menu dismissal, wire vocabularies and the Intelligent UI parser (plus the `render_ui` field-name fix). See the second audit table in [`ENTROPY_REDUCTION_PROGRESS.md`](ENTROPY_REDUCTION_PROGRESS.md).
 - [ ] **R2-7 — Remaining renderer duplicates** (blocked on PD-13 / PD-04): pane tiling (kernel and built-in workbench) and two components shared by sibling built-in plugins. The current list is whatever `KNOWN_CLONES` and `PARALLEL_NAMES` in `tests/test-canonical-implementations.test.ts` hold.
-- [ ] **R2-9 — Dismissable-layer primitive (design system)** (host part started: `src/hooks/useDismissOnOutside.ts` now serves `GitActionButton`, `WorkspaceOpeners`, `DefaultPreferencesCard`, `SettingsSelect`; clone burn-down list 21 → 18):
+- [ ] **R2-9 — Dismissable-layer primitive (design system)** (blocked on PD-13; host part done: `src/hooks/useDismissOnOutside.ts` now serves `GitActionButton`, `WorkspaceOpeners`, `DefaultPreferencesCard`, `SettingsSelect`; clone burn-down list 21 → 18):
   - About 31 hand-rolled "close on outside pointer / Escape" effects use three event variants (bubble `pointerdown`, bubble `mousedown`, capture `pointerdown` + capture Escape with `stopPropagation`). 22 of them are in `src/builtin-plugins/*` and 7 in host components.
   - The `@qianji/client-primitives` `Popover` already exists. Add one public `useDismissableLayer` (or route these through `Popover`) to `@qianji/client-primitives`, then migrate host and built-in callers with UI tests.
   - What is left cannot be merged without changing behaviour: the effects differ in event phase, whether Escape is consumed, closing on blur or resize, returning focus, and how several menus take turns on Escape. Picking one behaviour is part of the primitive's design (PD-13). The one pair that was identical inside a plugin now shares `core-composer/useDismissComposerMenu.ts`.
-- [ ] **R2-8 — Bundled plugin approval helper**: `isTypingInExternalEditable` is duplicated between `plugins/permission` and `plugins/question`. Bundled plugins cannot import each other, so it belongs in the `@qianji/client` SDK.
+- [ ] **R2-8 — Bundled plugin approval helper** (blocked on PD-13): `isTypingInExternalEditable` is duplicated between `plugins/permission` and `plugins/question`. Bundled plugins cannot import each other, so it belongs in the `@qianji/client` SDK.
