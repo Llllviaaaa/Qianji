@@ -394,7 +394,6 @@ html, body, #root { width: 100%; height: 100%; margin: 0; overflow: hidden; }
 .composer-icon-button:hover { background: rgba(255,255,255,.06); color: var(--text); }
 .composer-actions-menu { position: absolute; z-index: 30; left: 0; bottom: calc(100% + 6px); min-width: 180px; padding: 4px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--hover); box-shadow: 0 12px 32px rgba(0,0,0,.4); }
 .composer-actions-menu button { width: 100%; height: 32px; border: 0; border-radius: 6px; background: transparent; color: var(--text-2); display: flex; align-items: center; gap: 8px; padding: 0 10px; cursor: pointer; font-size: 12px; }
-.composer-actions-menu button:hover { background: var(--hover); color: var(--text); }
 
 .send-button, .stop-button { width: 32px; height: 32px; border-radius: 999px; }
 .send-button { background: #3a3a40; color: var(--text); }
@@ -404,7 +403,7 @@ html, body, #root { width: 100%; height: 100%; margin: 0; overflow: hidden; }
 .stop-button:hover { background: #60363c; }
 
 .attachment-strip { display: flex; gap: 6px; flex-wrap: wrap; padding: 9px 11px 0; }
-.attachment-chip { max-width: 220px; height: 28px; display: flex; align-items: center; gap: 6px; padding: 0 5px 0 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--panel); color: var(--text-2); font-size: 10px; }
+.attachment-chip { max-width: 220px; height: 28px; display: flex; align-items: center; gap: 6px; padding: 0 5px 0 8px; border-radius: 6px; border: 1px solid var(--border); color: var(--text-2); font-size: 10px; }
 .attachment-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .attachment-chip button { width: 18px; height: 18px; border: 0; background: transparent; color: var(--text-3); display: inline-flex; align-items: center; justify-content: center; border-radius: 4px; cursor: pointer; }
 .attachment-chip button:hover { background: var(--hover); color: var(--text); }
@@ -425,7 +424,7 @@ html, body, #root { width: 100%; height: 100%; margin: 0; overflow: hidden; }
 
 /* Sprint 1 functional UI (kept minimal; not decorative "Codex clones") */
 
-.inspector-panel { width: var(--inspector-width); flex: 0 0 var(--inspector-width); min-width: 380px; min-height: 0; display: flex; flex-direction: column; border-left: 1px solid var(--border); background: var(--panel); }
+.inspector-panel { width: var(--inspector-width); flex: 0 0 var(--inspector-width); min-width: 380px; min-height: 0; display: flex; flex-direction: column; border-left: 1px solid var(--border); }
 .inspector-content { flex: 1; min-height: 0; overflow: auto; }
 
 .secondary-button.compact { min-height: 27px; padding: 0 8px; gap: 5px; font-size: 9.5px; }
@@ -521,7 +520,7 @@ textarea.question-field { min-height: 132px; resize: vertical; font-family: var(
 .setting-row + .setting-row { border-top: 1px solid var(--border); }
 .setting-row > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .setting-row > span strong { font-size: 11.5px; font-weight: 590; }
-.setting-row > span small { max-width: 520px; color: var(--text-3); font-size: 10px; line-height: 1.4; }
+.setting-row > span small { max-width: 520px; color: var(--text-3); font-size: 10px; }
 .setting-row > div { flex: 0 0 auto; display: flex; align-items: center; }
 .settings-default-workspace-control { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; max-width: min(460px, 52vw); }
 .settings-workspace-path { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--app); color: var(--text-2); font: 11px var(--code-font); }
@@ -938,16 +937,11 @@ textarea.question-field { min-height: 132px; resize: vertical; font-family: var(
 
 /* --- shell: sidebar | main --- */
 .codex-shot .workspace-shell {
-  flex: 1;
-  min-height: 0;
-  display: flex;
   background: #f7f7f8;
 }
 /* Stage beside the right sidebar. The topbar stays inside the stage so it
    does not span the sidebar; the sidebar column is a horizontal sibling. */
 .codex-shot .work-surface {
-  flex: 1;
-  min-width: 0;
   min-height: 0;
   display: flex;
   flex-direction: row;
@@ -975,8 +969,6 @@ textarea.question-field { min-height: 132px; resize: vertical; font-family: var(
 .codex-shot .topbar {
   height: 40px;
   flex: 0 0 40px;
-  border-bottom: 0;
-  background: transparent;
   padding: 0 0 0 10px;
   position: relative;
 }
@@ -987,7 +979,6 @@ textarea.question-field { min-height: 132px; resize: vertical; font-family: var(
 }
 .codex-shot .topbar-right {
   padding-right: 120px;
-  gap: 4px;
   flex: 0 0 auto;
 }
 .codex-shot .chat-title {
@@ -1094,8 +1085,6 @@ textarea.question-field { min-height: 132px; resize: vertical; font-family: var(
 
 /* --- sidebar --- */
 .codex-shot .sidebar.codex-sidebar {
-  width: var(--sidebar-width, 250px);
-  flex: 0 0 var(--sidebar-width, 250px);
   background: #f7f7f8;
   border-right: 1px solid #ececef;
   color: #3f3f46;
@@ -1132,18 +1121,14 @@ textarea.question-field { min-height: 132px; resize: vertical; font-family: var(
 
 .codex-shot .sidebar-main-nav {
   display: grid;
-  gap: 1px;
   padding: 2px 8px 6px;
 }
 .codex-shot .nav-item {
-  height: 34px;
   border: 0;
-  border-radius: 8px;
   background: transparent;
   color: #3f3f46;
   display: flex;
   align-items: center;
-  gap: 10px;
   padding: 0 10px;
   cursor: pointer;
   font-size: 13.5px;
@@ -1167,16 +1152,12 @@ textarea.question-field { min-height: 132px; resize: vertical; font-family: var(
   - Active THREAD = soft gray rounded pill (the main selection)
 */
 .codex-shot .project-header {
-  width: calc(100% - 8px);
   height: 30px;
-  margin: 0 4px;
   border: 0;
-  border-radius: 8px;
   background: transparent;
   color: #3f3f46;
   display: flex;
   align-items: center;
-  gap: 8px;
   padding: 0 10px;
   cursor: pointer;
   font-size: 13px;
@@ -1201,13 +1182,11 @@ textarea.question-field { min-height: 132px; resize: vertical; font-family: var(
   padding: 1px 6px 8px 14px;
   display: flex;
   flex-direction: column;
-  gap: 1px;
 }
 .codex-shot .thread-row {
   width: 100%;
   min-height: 30px;
   border: 0;
-  border-radius: 8px;
   background: transparent;
   color: #8b8b93;
   display: flex;
@@ -1227,7 +1206,6 @@ textarea.question-field { min-height: 132px; resize: vertical; font-family: var(
 .codex-shot .thread-row.active {
   color: #3f3f46;
   background: #e8e8ea;
-  font-weight: 500;
 }
 .codex-shot .thread-title {
   flex: 1;
@@ -1256,7 +1234,6 @@ textarea.question-field { min-height: 132px; resize: vertical; font-family: var(
 /* Product footer: one quiet PiDesktop settings entry. */
 .codex-shot .sidebar-footer.codex-footer {
   border-top: 1px solid var(--border);
-  background: var(--sidebar-bg);
   min-height: 48px;
   padding: 6px 8px;
   gap: 2px;
@@ -1311,7 +1288,6 @@ textarea.question-field { min-height: 132px; resize: vertical; font-family: var(
 .codex-shot .main-stage {
   flex: 1;
   min-height: 0;
-  background: transparent;
 }
 /* Codex core layout: fixed-max-width centered thread column; extra window width stays whitespace. */
 .codex-shot .conversation { max-width: 720px; color: #18181b; }
@@ -1319,11 +1295,9 @@ textarea.question-field { min-height: 132px; resize: vertical; font-family: var(
 .codex-shot .new-task-conversation { height: 100%; max-width: none; padding: 0; }
 .codex-shot .new-task-screen.codex-home {
   width: 100%;
-  min-height: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
   padding: 32px 40px 48px;
   gap: 0;
 }
@@ -1334,9 +1308,6 @@ textarea.question-field { min-height: 132px; resize: vertical; font-family: var(
   max-width: 640px;
   margin: 0 0 32px;
   text-align: center;
-  font-size: 28px;
-  line-height: 1.25;
-  font-weight: 500;
   letter-spacing: -0.03em;
   color: #18181b;
 }
@@ -1344,7 +1315,6 @@ textarea.question-field { min-height: 132px; resize: vertical; font-family: var(
 /* --- composer: one soft shell (Codex home) --- */
 .codex-shot .composer-area.codex-composer {
   width: 100%;
-  max-width: 720px;
   margin: 0 auto;
   padding: 0;
   container-name: composer;
@@ -1362,7 +1332,6 @@ textarea.question-field { min-height: 132px; resize: vertical; font-family: var(
 }
 /* Conversation follow-up: lighter shell, no chip row (matches Codex thread view) */
 .codex-shot .composer-card.follow-up {
-  background: #fff;
   border-color: rgba(24, 28, 36, .08);
   border-radius: 20px;
   padding-top: 6px;
@@ -1375,9 +1344,6 @@ textarea.question-field { min-height: 132px; resize: vertical; font-family: var(
 }
 .codex-shot .composer-dock {
   padding: 0 20px 16px;
-}
-.codex-shot .follow-up-composer {
-  max-width: 720px;
 }
 
 /* chips inside top of shell */
@@ -1420,7 +1386,6 @@ textarea.question-field { min-height: 132px; resize: vertical; font-family: var(
   box-shadow: none;
   color: #ea580c;
   font-weight: 500;
-  padding: 0 8px;
   height: 28px;
   border-radius: 8px;
   flex: 0 0 auto;
@@ -1497,8 +1462,6 @@ textarea.question-field { min-height: 132px; resize: vertical; font-family: var(
 .codex-shot .composer-toolbar-left { flex: 0 0 auto; }
 .codex-shot .composer-toolbar-right { flex: 1 1 auto; justify-content: flex-end; }
 .codex-shot .composer-icon-button {
-  width: 32px;
-  height: 32px;
   border: 0;
   border-radius: 8px;
   background: transparent;
@@ -1922,7 +1885,6 @@ textarea.question-field { min-height: 132px; resize: vertical; font-family: var(
 .codex-shot .work-surface {
   flex: 1;
   min-width: 0;
-  background: var(--app);
 }
 .codex-shot .work-body {
   background: #f7f7f8;
@@ -2360,7 +2322,6 @@ textarea.question-field { min-height: 132px; resize: vertical; font-family: var(
   margin-bottom: 28px;
   font-size: 26px;
   line-height: 1.25;
-  font-weight: 500;
   letter-spacing: 0;
   transform: none;
 }
