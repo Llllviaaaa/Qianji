@@ -32,6 +32,7 @@ import {
   type WorkbenchFileViewMode,
 } from "../../store/workbenchStore";
 import { DynamicDocumentPreview } from "./DynamicDocumentPreview";
+import { isTauriDesktop } from "../../lib/tauriRuntime";
 
 const LazyCodeMirrorSurface = lazy(() => import("./CodeMirrorSurface"));
 
@@ -45,7 +46,7 @@ export function CodeEditorTab({ cwd }: CodeEditorTabProps) {
   const sessionFile = useAppStore((state) => state.sessionFile);
   const contributions = useClientContributions();
   const fileActions = useFileActions();
-  const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+  const inTauri = isTauriDesktop();
   useSyncExternalStore(
     (listener) => clientSlotsRegistry.subscribe(listener),
     () => clientSlotsRegistry.getVersion(),

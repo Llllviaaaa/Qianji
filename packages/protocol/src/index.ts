@@ -23,6 +23,7 @@ export * from "./context-usage.ts";
 export * from "./plugin-css.ts";
 export * from "./contribution-matching.ts";
 export * from "./display-formats.ts";
+export * from "./path-match.ts";
 export * from "./session-branch.ts";
 export * from "./intelligent-ui-spec.ts";
 export * from "./intelligent-ui.ts";

@@ -29,6 +29,7 @@ import {
 import { agent } from "../lib/agent";
 import { formatScheduleTime, scheduleSummary } from "../lib/schedule";
 import type { ScheduledFrequency, ScheduledPermissionMode, ScheduledRunRecord, ScheduledTask } from "../types";
+import { isTauriDesktop } from "../lib/tauriRuntime";
 
 interface ScheduledTasksPageProps {
   workspaces: string[];
@@ -135,7 +136,7 @@ export function ScheduledTasksPage({
   const defaultDirQuery = useQuery({
     queryKey: ["default-workspace-dir", defaultWorkspace ?? ""],
     queryFn: () => agent.quickChatDir(),
-    enabled: !defaultWorkspace && "__TAURI_INTERNALS__" in window,
+    enabled: !defaultWorkspace && isTauriDesktop(),
     staleTime: Infinity,
   });
   const effectiveDefaultWorkspace = (defaultWorkspace?.trim() || defaultDirQuery.data || "").trim();
@@ -183,7 +184,7 @@ export function ScheduledTasksPage({
   };
 
   useEffect(() => {
-    if (!("__TAURI_INTERNALS__" in window)) return;
+    if (!isTauriDesktop()) return;
     let disposed = false;
     let refreshTimer: number | undefined;
     let unlisten: UnlistenFn[] = [];
@@ -386,7 +387,7 @@ export function ScheduledTasksPage({
                     </option>
                   ))}
                 </select>
-                {"__TAURI_INTERNALS__" in window && (
+                {isTauriDesktop() && (
                   <button type="button" className="secondary-button schedule-cwd-browse-btn" onClick={() => void pickTaskDirectory()} title="选择其他文件夹">
                     <FolderOpen size={14} />浏览…
                   </button>

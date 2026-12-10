@@ -26,7 +26,6 @@ import type {
   WorkspaceFileContent,
 } from "../../types";
 import {
-  isTauriEnvironment,
   ServiceEmitter,
   shallowEqualArray,
   shallowEqualObject,
@@ -41,6 +40,7 @@ import {
   type WorkspaceServiceSnapshot,
   type WorkspaceTrustStatus,
 } from "./workspaceHelpers";
+import { isTauriDesktop } from "../../lib/tauriRuntime";
 
 export type { WorkspaceServiceSnapshot, WorkspaceTrustStatus };
 
@@ -213,7 +213,7 @@ export class WorkspaceService extends Service {
   }
 
   async refreshEditors(): Promise<readonly WorkspaceEditorInfo[]> {
-    if (!isTauriEnvironment()) return this.internal.editors;
+    if (!isTauriDesktop()) return this.internal.editors;
     try {
       const list = await queryClient.fetchQuery({
         queryKey: queryKeys.workspaceEditors(),
@@ -256,7 +256,7 @@ export class WorkspaceService extends Service {
       this.internal.trustCanonicalWorkspace = trimmed;
     }
     this.publish();
-    if (isTauriEnvironment()) {
+    if (isTauriDesktop()) {
       void agent
         .registerProject(trimmed)
         .then(() => this.refreshProjects())
@@ -265,7 +265,7 @@ export class WorkspaceService extends Service {
   }
 
   async pickFolder(): Promise<string | null> {
-    if (!isTauriEnvironment()) return null;
+    if (!isTauriDesktop()) return null;
     const selected = await openDialog({ directory: true, multiple: false, title: "打开工作区" });
     if (typeof selected !== "string" || selected.trim() === "") return null;
     this.selectWorkspace(selected);
@@ -273,7 +273,7 @@ export class WorkspaceService extends Service {
   }
 
   async refreshProjects(): Promise<readonly ProjectConfig[]> {
-    if (!isTauriEnvironment()) return this.internal.projects;
+    if (!isTauriDesktop()) return this.internal.projects;
     try {
       const projects = await agent.listProjects();
       // Preserve hidden projects in the catalog so Sidebar can filter out sessions of removed projects.
@@ -354,7 +354,7 @@ export class WorkspaceService extends Service {
     if (trimmed === "") return;
     const isUrl = /^(?:https?:\/\/|mailto:)/i.test(trimmed);
     if (isUrl) {
-      if (isTauriEnvironment()) {
+      if (isTauriDesktop()) {
         await openUrl(trimmed);
       } else if (typeof window !== "undefined" && typeof window.open === "function") {
         window.open(trimmed, "_blank", "noopener,noreferrer");

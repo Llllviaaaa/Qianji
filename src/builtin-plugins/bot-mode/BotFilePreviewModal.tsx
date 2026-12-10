@@ -36,6 +36,7 @@ import { BotFilePreviewStage } from "./BotFilePreviewStage";
 import { closeActiveBotModal, type BotActiveFilePreviewTarget } from "./botUiAtoms";
 import { formatBotFileBytes, renderBotFileKindIcon } from "./botFileDisplay";
 import { errorMessage } from "@qianji/protocol";
+import { isDesktopShell } from "./botUiAtoms";
 
 function base64ToBlob(base64: string, mimeType: string): Blob {
   const binary = atob(base64);
@@ -142,7 +143,7 @@ function BotFilePreviewInner({
     () => (effectiveKind === "csv" && typeof textContent === "string" ? parseCsvPreviewRows(textContent) : []),
     [effectiveKind, textContent],
   );
-  const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+  const inTauri = isDesktopShell();
 
   const handleCopyText = () => {
     if (typeof textContent !== "string") return;

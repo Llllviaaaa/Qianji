@@ -54,7 +54,8 @@ export function parseControlLine(line: string): ControlCommand | undefined {
   throw new Error("unknown control command");
 }
 
-function readJson(file: string): Record<string, unknown> | undefined {
+/** The object in a JSON file, or `undefined` when it is missing, unreadable or not an object. */
+export function readJsonRecord(file: string): Record<string, unknown> | undefined {
   if (!existsSync(file)) return undefined;
   try {
     const value: unknown = JSON.parse(readFileSync(file, "utf8"));
@@ -347,13 +348,13 @@ export function applyDesktopMessage(dataDir: string, message: DesktopMessage): s
   }
 
   const providersFile = join(dataDir, "providers.json");
-  const providers = readJson(providersFile) ?? { providers: [] };
+  const providers = readJsonRecord(providersFile) ?? { providers: [] };
 
   const current = providers.defaultModel as { provider?: unknown; model?: unknown } | undefined;
   if (defaultModel !== undefined && (current?.provider !== defaultModel.provider || current?.model !== defaultModel.model)) {
     providers.defaultModel = defaultModel;
   }
-  if (!existsSync(providersFile) || JSON.stringify(readJson(providersFile)) !== JSON.stringify(providers)) writeJsonAtomic(providersFile, providers);
+  if (!existsSync(providersFile) || JSON.stringify(readJsonRecord(providersFile)) !== JSON.stringify(providers)) writeJsonAtomic(providersFile, providers);
 
   // The first time the desktop runs on the harness, its scheduled tasks move here once.
   const schedulesFile = join(dataDir, "schedules.json");

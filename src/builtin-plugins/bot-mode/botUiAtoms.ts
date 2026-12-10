@@ -101,6 +101,11 @@ export function clampSplitChatWidth(width: number): number {
   return Math.max(MIN_SPLIT_CHAT_WIDTH, Math.min(MAX_SPLIT_CHAT_WIDTH, Math.round(width)));
 }
 
+/** True inside the desktop shell, where Tauri commands and native file drops exist. */
+export function isDesktopShell(): boolean {
+  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+}
+
 /** `850ms` / `1.4s`, or "" when there is no duration to show. */
 export function formatStepDuration(durationMs?: number): string {
   if (typeof durationMs !== "number" || !Number.isFinite(durationMs) || durationMs <= 0) return "";

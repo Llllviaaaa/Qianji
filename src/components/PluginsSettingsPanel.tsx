@@ -13,6 +13,7 @@ import { PluginsEmptyHub } from "./plugins/PluginsEmptyHub";
 import { PluginsHeaderBar } from "./plugins/PluginsHeaderBar";
 import { usePluginsPanelState } from "./plugins/usePluginsPanelState";
 import { DEFAULTS } from "./settings/settingsPrimitives";
+import { isTauriDesktop } from "../lib/tauriRuntime";
 
 export interface PluginsSettingsPanelProps {
   cwd: string;
@@ -29,7 +30,7 @@ export function PluginsSettingsPanel({
   initialExpandPluginId,
   onDismissHub,
 }: PluginsSettingsPanelProps) {
-  const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+  const isTauri = isTauriDesktop();
   const panelRef = useRef<HTMLDivElement>(null);
   const storeSettings = useAppStore((s) => s.settings);
   const effectiveForm = useMemo<AppSettings>(

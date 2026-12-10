@@ -4,6 +4,7 @@ import { imageAttachmentFromBlob } from "../../lib/attachments";
 import type { AttachmentPayload, SlashCommand, WorkspaceDirEntry } from "../../types";
 import { filterAndRankSlashCommands } from "./ComposerSuggestionMenus";
 import { MAX_COMMAND_MATCHES, MAX_MENTION_RESULTS } from "./composerHelpers";
+import { isTauriDesktop } from "../../lib/tauriRuntime";
 
 export interface UseComposerSuggestionsAndDropOptions {
   text: string;
@@ -51,7 +52,7 @@ export function useComposerSuggestionsAndDrop({
   });
 
   useEffect(() => {
-    if (!canAttachFiles || !("__TAURI_INTERNALS__" in window)) return;
+    if (!canAttachFiles || !isTauriDesktop()) return;
     const overCard = (position: { x: number; y: number }) => {
       const rect = cardRef.current?.getBoundingClientRect();
       if (!rect) return false;
@@ -99,7 +100,7 @@ export function useComposerSuggestionsAndDrop({
     void attachImageFiles(images);
   };
 
-  const browserDrop = Boolean(onAttachPayloads) && !disabled && !("__TAURI_INTERNALS__" in window);
+  const browserDrop = Boolean(onAttachPayloads) && !disabled && !isTauriDesktop();
 
   const commandQuery = text.startsWith("/") && !text.includes(" ") && !text.includes("\n") ? text.slice(1) : null;
   const commandMatches = useMemo(

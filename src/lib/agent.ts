@@ -27,6 +27,7 @@ import { pluginClient } from "./pluginClient";
 import type { TranscriptEvent } from "./transcript";
 import { scheduleClient } from "./scheduleClient";
 import { sessionClient } from "./sessionClient";
+import { isTauriDesktop } from "./tauriRuntime";
 
 /** Token totals and local estimated cost over the Host's sessions. */
 async function usageSummary(): Promise<UsageSummary> {
@@ -143,7 +144,7 @@ export const agent = {
   cancelWorkspaceSearch: (requestId: string) =>
     invoke<void>("cancel_workspace_search", { requestId }),
   readWorkspaceFile: async (cwd: string, path: string): Promise<WorkspaceFileContent> => {
-    if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
+    if (isTauriDesktop()) {
       return invoke<WorkspaceFileContent>("read_workspace_file", { cwd, path });
     }
     const res = await harnessRuntimes.call<WorkbenchPreviewUrlResult>("workbench.previewUrl", { cwd, path });

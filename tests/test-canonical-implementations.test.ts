@@ -171,6 +171,13 @@ const CANONICAL_HOMES: Record<string, string | null> = {
   sameLocalPath: "packages/protocol/src/local-path.ts",
   sameWorkspacePath: null,
   normalizePathKey: null,
+  foldPathForMatch: "packages/protocol/src/path-match.ts",
+  normalizeSlash: null,
+  normalizeSlashPath: null,
+  readJsonRecord: "packages/host/src/control.ts",
+  isTauriEnvironment: null,
+  isTauriRuntime: null,
+  isDesktopShell: "src/builtin-plugins/bot-mode/botUiAtoms.ts",
   normalizeReviewPath: "packages/protocol/src/message-formats.ts",
   matchesReviewPath: "packages/protocol/src/message-formats.ts",
   matchesDiffCommentPath: null,
@@ -442,5 +449,21 @@ describe("canonical implementations", () => {
   it("keeps ALLOWED_CLONES current: entries whose duplication is gone must be removed", () => {
     const current = cloneGroups();
     expect(Object.keys(ALLOWED_CLONES).filter((key) => !current.has(key))).toEqual([]);
+  });
+
+  it("detects the desktop shell only through the named helpers", () => {
+    // The host UI shares one; each built-in plugin that needs it has its own, since plugins may not import host modules.
+    const allowed = [
+      "src/builtin-plugins/bot-mode/botUiAtoms.ts",
+      "src/builtin-plugins/core-shell/CoreShellMenubar.tsx",
+      "src/builtin-plugins/core-workbench/CoreTerminalPane.tsx",
+      "src/dev/tauriStub.ts",
+      "src/lib/tauriRuntime.ts",
+    ];
+    const using = sourceFiles(join(REPO_ROOT, "src"))
+      .filter((path) => readFileSync(path, "utf8").includes("__TAURI_INTERNALS__"))
+      .map((path) => relative(REPO_ROOT, path).split(sep).join("/"))
+      .sort();
+    expect(using).toEqual(allowed);
   });
 });

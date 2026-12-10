@@ -4,6 +4,7 @@
 import type { ToolPermissionRule } from "@qianji/protocol";
 import { lstatSync, readlinkSync, realpathSync } from "node:fs";
 import { dirname, resolve as resolveNodePath } from "node:path";
+import { foldPathForMatch } from "@qianji/protocol";
 
 const realpathNative = typeof realpathSync.native === "function" ? realpathSync.native : realpathSync;
 const MAX_SYMLINK_HOPS = 16;
@@ -20,10 +21,6 @@ export interface PermissionRules {
 
 export type { ToolPermissionRule };
 
-export function normalizePath(value: string): string {
-  return value.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
-}
-
 /** True for Windows drive paths, UNC, or POSIX absolute paths. */
 export function isAbsolutePath(path: string): boolean {
   const candidate = path.replace(/\\/g, "/");
@@ -39,7 +36,7 @@ export function resolveAgainstWorkspace(path: string, workspace: string): string
   if (!raw) return raw;
   const slashPath = raw.replace(/\\/g, "/");
   if (isAbsolutePath(slashPath)) {
-    return normalizePath(slashPath);
+    return foldPathForMatch(slashPath);
   }
 
   const root = workspace.replace(/\\/g, "/").replace(/\/+$/, "");
@@ -60,12 +57,12 @@ export function resolveAgainstWorkspace(path: string, workspace: string): string
   }
 
   if (stack.length && /^[a-zA-Z]:$/i.test(stack[0])) {
-    return normalizePath(`${stack[0]}/${stack.slice(1).join("/")}`);
+    return foldPathForMatch(`${stack[0]}/${stack.slice(1).join("/")}`);
   }
   if (root.startsWith("/")) {
-    return normalizePath(`/${stack.join("/")}`);
+    return foldPathForMatch(`/${stack.join("/")}`);
   }
-  return normalizePath(stack.join("/"));
+  return foldPathForMatch(stack.join("/"));
 }
 
 function parentOfSlashPath(slashPath: string): { parent: string; base: string } | undefined {
@@ -83,7 +80,7 @@ function resolveRealWithMissingTail(rawInput: string, hops = 0): string | undefi
   if (hops > MAX_SYMLINK_HOPS) return undefined;
   const slashInput = rawInput.replace(/\\/g, "/");
   try {
-    return normalizePath(realpathNative(slashInput));
+    return foldPathForMatch(realpathNative(slashInput));
   } catch {
     // Walk up to the nearest existing ancestor while preserving missing trailing segments.
   }
@@ -119,7 +116,7 @@ function resolveRealWithMissingTail(rawInput: string, hops = 0): string | undefi
 }
 
 export function insideWorkspace(path: string, workspace: string): boolean {
-  const lexicalRoot = normalizePath(workspace);
+  const lexicalRoot = foldPathForMatch(workspace);
   if (!lexicalRoot || !path.trim()) return false;
 
   const rawJoined = isAbsolutePath(path.trim())

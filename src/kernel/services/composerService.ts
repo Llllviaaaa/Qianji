@@ -31,6 +31,7 @@ import type {
   UiMessage,
 } from "../../types";
 import { ServiceEmitter, shallowEqualObject, trackContextEffect } from "./shared";
+import { isTauriDesktop } from "../../lib/tauriRuntime";
 
 declare module "@deepseek-ai/cordis" {
   interface Context {
@@ -342,7 +343,7 @@ export class ComposerService extends Service {
   }
 
   async pickAttachments(sessionKey?: string): Promise<AttachmentPayload[]> {
-    if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) {
+    if (!isTauriDesktop()) {
       return [];
     }
     try {

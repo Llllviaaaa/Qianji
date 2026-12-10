@@ -10,6 +10,7 @@
 import { existsSync, realpathSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import type { Context } from "@deepseek-ai/cordis";
+import { foldPathForMatch } from "@qianji/protocol";
 
 /** Deny reasons a confining feature shows to the model. */
 export interface WorkspaceWriteGuardMessages {
@@ -54,15 +55,11 @@ function realOrResolved(targetPath: string): string {
   }
 }
 
-function normalizeSlash(pathValue: string): string {
-  return pathValue.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
-}
-
 /** Whether `candidatePath` (absolute, or relative to `workspaceRoot`) stays inside `workspaceRoot`. */
 export function isInsideWorkspace(candidatePath: string, workspaceRoot: string): boolean {
-  const realRoot = normalizeSlash(realOrResolved(workspaceRoot));
+  const realRoot = foldPathForMatch(realOrResolved(workspaceRoot));
   if (realRoot === "") return false;
-  const resolvedCandidate = normalizeSlash(realOrResolved(resolve(workspaceRoot, candidatePath)));
+  const resolvedCandidate = foldPathForMatch(realOrResolved(resolve(workspaceRoot, candidatePath)));
   return resolvedCandidate === realRoot || resolvedCandidate.startsWith(`${realRoot}/`);
 }
 

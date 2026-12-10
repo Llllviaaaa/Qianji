@@ -90,10 +90,6 @@ export function publishSnapshot<T extends object>(state: { snapshot: T; readonly
   return true;
 }
 
-export function isTauriEnvironment(): boolean {
-  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
-}
-
 export function shallowEqualArray<T>(left: readonly T[], right: readonly T[]): boolean {
   if (left === right) return true;
   if (left.length !== right.length) return false;

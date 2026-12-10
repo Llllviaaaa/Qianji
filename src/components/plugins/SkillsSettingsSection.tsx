@@ -7,6 +7,7 @@ import { describeError } from "../../lib/errors";
 import { queryKeys } from "../../lib/queries";
 import { rewindController } from "../../lib/rewindController";
 import { skillClient } from "../../lib/skillClient";
+import { isTauriDesktop } from "../../lib/tauriRuntime";
 
 type ScopeFilter = "all" | SkillScope;
 
@@ -28,7 +29,7 @@ function scopeBadgeLabel(scope: SkillScope, readOnly?: boolean, pluginId?: strin
 
 export function SkillsSettingsSection({ cwd, search, onNotify, onCloseSettings }: SkillsSettingsSectionProps) {
   const queryClient = useQueryClient();
-  const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+  const inTauri = isTauriDesktop();
   const [scopeFilter, setScopeFilter] = useState<ScopeFilter>("all");
   const [creating, setCreating] = useState(false);
   const [createScope, setCreateScope] = useState<"user" | "project">("user");

@@ -1,4 +1,4 @@
-import { PERMISSION_ENVELOPE_KEY, PERMISSION_PLACEHOLDER } from "@qianji/protocol";
+import { foldPathForMatch, PERMISSION_ENVELOPE_KEY, PERMISSION_PLACEHOLDER } from "@qianji/protocol";
 import type { PermissionDecisionKind, PermissionRiskLevel } from "@qianji/protocol";
 import { type AgentModeName, isRecord, type PermissionModeName } from "@qianji/protocol";
 
@@ -101,10 +101,6 @@ export function isShellToolName(toolName: string): boolean {
 
 export function isWriteToolName(toolName: string): boolean {
   return WRITE_TOOLS.has(toolName.trim().toLowerCase());
-}
-
-export function normalizeSlashPath(raw: string): string {
-  return raw.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
 }
 
 export function extractPrimaryPath(args: Record<string, unknown>): string | undefined {
@@ -244,10 +240,10 @@ export function deriveSuggestedGrant(
 
   if (isWriteToolName(lowerTool)) {
     const targetPath = extractPrimaryPath(args);
-    const normRoot = normalizeSlashPath(cwd);
+    const normRoot = foldPathForMatch(cwd);
     let dirScope = "*";
     if (targetPath) {
-      const normTarget = normalizeSlashPath(targetPath);
+      const normTarget = foldPathForMatch(targetPath);
       const rel =
         normRoot !== "" && normTarget.startsWith(`${normRoot}/`)
           ? normTarget.slice(normRoot.length + 1)
@@ -300,23 +296,23 @@ function singleSegmentMatchesPrefix(segment: string, prefix: string): boolean {
 function pathMatchesScope(targetPath: string | undefined, pathPrefix: string, cwd: string): boolean {
   if (pathPrefix === "*") {
     if (!targetPath) return true;
-    const normTarget = normalizeSlashPath(targetPath);
+    const normTarget = foldPathForMatch(targetPath);
     if (!/^[a-z]:\//i.test(normTarget) && !normTarget.startsWith("/")) {
       return !normTarget.startsWith("..");
     }
-    const normRoot = normalizeSlashPath(cwd);
+    const normRoot = foldPathForMatch(cwd);
     return normRoot !== "" && (normTarget === normRoot || normTarget.startsWith(`${normRoot}/`));
   }
   if (!targetPath) return false;
-  const normRoot = normalizeSlashPath(cwd);
+  const normRoot = foldPathForMatch(cwd);
   const resolvedTarget =
-    /^[a-z]:\//i.test(normalizeSlashPath(targetPath)) || targetPath.startsWith("/")
-      ? normalizeSlashPath(targetPath)
-      : normalizeSlashPath(`${normRoot}/${targetPath}`);
+    /^[a-z]:\//i.test(foldPathForMatch(targetPath)) || targetPath.startsWith("/")
+      ? foldPathForMatch(targetPath)
+      : foldPathForMatch(`${normRoot}/${targetPath}`);
   const resolvedPrefix =
-    /^[a-z]:\//i.test(normalizeSlashPath(pathPrefix)) || pathPrefix.startsWith("/")
-      ? normalizeSlashPath(pathPrefix)
-      : normalizeSlashPath(`${normRoot}/${pathPrefix}`);
+    /^[a-z]:\//i.test(foldPathForMatch(pathPrefix)) || pathPrefix.startsWith("/")
+      ? foldPathForMatch(pathPrefix)
+      : foldPathForMatch(`${normRoot}/${pathPrefix}`);
   return resolvedTarget === resolvedPrefix || resolvedTarget.startsWith(`${resolvedPrefix}/`);
 }
 
