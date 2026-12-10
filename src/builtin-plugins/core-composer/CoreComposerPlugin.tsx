@@ -40,6 +40,7 @@ import {
   STREAMING_BEHAVIOR_OPTIONS,
 } from "./composerHelpers";
 import { CoreComposerBreadcrumb, CoreComposerModelPicker } from "./CoreComposerControls";
+import { useDismissComposerMenu } from "./useDismissComposerMenu";
 
 const EMPTY_ATTACHMENTS: readonly AttachmentPayload[] = [];
 
@@ -106,28 +107,7 @@ export function CoreComposerMain({
     setStreamingMenuOpen(false);
   }
 
-  useEffect(() => {
-    if (!streamingMenuOpen || typeof document === "undefined") return undefined;
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Node | null;
-      if (target !== null && streamingWrapRef.current !== null && streamingWrapRef.current.contains(target)) {
-        return;
-      }
-      setStreamingMenuOpen(false);
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setStreamingMenuOpen(false);
-        event.stopPropagation();
-      }
-    };
-    document.addEventListener("pointerdown", onPointerDown, true);
-    document.addEventListener("keydown", onKeyDown, true);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown, true);
-      document.removeEventListener("keydown", onKeyDown, true);
-    };
-  }, [streamingMenuOpen]);
+  useDismissComposerMenu(streamingMenuOpen, streamingWrapRef, setStreamingMenuOpen);
 
   // Apply external prefill requests cleanly via composerService (no setState in effect)
   useEffect(() => {

@@ -11,6 +11,7 @@ import {
   type SessionHandle,
 } from "@qianji/client";
 import { formatWorkspaceName } from "./composerHelpers";
+import { useDismissComposerMenu } from "./useDismissComposerMenu";
 
 export function CoreComposerBreadcrumb({
   workspace,
@@ -230,26 +231,7 @@ export function CoreComposerModelPicker({
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!open || typeof document === "undefined") return undefined;
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Node | null;
-      if (target !== null && wrapRef.current !== null && wrapRef.current.contains(target)) return;
-      setOpen(false);
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setOpen(false);
-        event.stopPropagation();
-      }
-    };
-    document.addEventListener("pointerdown", onPointerDown, true);
-    document.addEventListener("keydown", onKeyDown, true);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown, true);
-      document.removeEventListener("keydown", onKeyDown, true);
-    };
-  }, [open]);
+  useDismissComposerMenu(open, wrapRef, setOpen);
 
   const model = handleSnap?.model ?? sessionState?.model ?? null;
   const models = handleSnap?.availableModels ?? sessionState?.availableModels ?? [];
