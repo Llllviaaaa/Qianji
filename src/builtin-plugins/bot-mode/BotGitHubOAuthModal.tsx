@@ -17,6 +17,7 @@ import { ConnectorBrandIcon } from "./BotConnectorLogos";
 import {
   GitHubCredentialSetupGuide,
 } from "./BotGitHubOAuthConfigCard";
+import { clearGitHubCredentials, saveGitHubCredentials } from "./githubOAuthCredentials";
 import { botDataStore } from "./botStore";
 
 export function BotGitHubOAuthModal({
@@ -178,29 +179,13 @@ export function BotGitHubOAuthModal({
 
   const handleSaveOnly = async () => {
     if (!rpcService) return;
-    const cleanId = clientId.trim();
-    if (!cleanId) {
-      navigationService?.showToast("请填写 GitHub OAuth Client ID", "warning");
-      return;
-    }
     setBusyMode("save");
-    try {
-      const next = await rpcService.call<GitHubOAuthConfigStatus & { ok: boolean }>(
-        "bot.connector.githubOAuthConfigSave",
-        {
-          clientId: cleanId,
-          ...(clientSecret.trim() ? { clientSecret: clientSecret.trim() } : {}),
-        },
-      );
-      setStatus(next);
-      setClientSecret("");
-      navigationService?.showToast("GitHub OAuth 应用凭据已保存", "info");
-      onClose();
-    } catch (err) {
-      navigationService?.showToast(err instanceof Error ? err.message : "保存 GitHub 凭据失败", "warning");
-    } finally {
-      setBusyMode(null);
-    }
+    const next = await saveGitHubCredentials(rpcService, navigationService, clientId, clientSecret);
+    setBusyMode(null);
+    if (!next) return;
+    setStatus(next);
+    setClientSecret("");
+    onClose();
   };
 
   const handleSaveAndConnect = async (e: FormEvent) => {
@@ -256,20 +241,12 @@ export function BotGitHubOAuthModal({
   const handleClear = async () => {
     if (!rpcService) return;
     setBusyMode("clear");
-    try {
-      const next = await rpcService.call<GitHubOAuthConfigStatus & { ok: boolean }>(
-        "bot.connector.githubOAuthConfigClear",
-        {},
-      );
-      setStatus(next);
-      setClientId(next.clientId || "");
-      setClientSecret("");
-      navigationService?.showToast("已清除本地保存的 GitHub OAuth 凭据", "info");
-    } catch (err) {
-      navigationService?.showToast(err instanceof Error ? err.message : "清除凭据失败", "warning");
-    } finally {
-      setBusyMode(null);
-    }
+    const next = await clearGitHubCredentials(rpcService, navigationService);
+    setBusyMode(null);
+    if (!next) return;
+    setStatus(next);
+    setClientId(next.clientId || "");
+    setClientSecret("");
   };
 
   return (

@@ -8,7 +8,6 @@
 import {
   useCallback,
   useEffect,
-  useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
   type ReactElement,
@@ -32,6 +31,7 @@ import {
   filterRegisteredPanes,
   useSlotRegistryVersion,
 } from "./tilingHelpers";
+import { usePointerDrag } from "./usePointerDrag";
 
 export { CoreWorkbenchTilingGrid } from "./CoreWorkbenchTilingGrid";
 
@@ -85,14 +85,7 @@ export function CoreWorkbenchRight({
     },
     [panelWidth, workbenchService],
   );
-  const resizeCleanupRef = useRef<(() => void) | null>(null);
-
-  useEffect(
-    () => () => {
-      resizeCleanupRef.current?.();
-    },
-    [],
-  );
+  const startDrag = usePointerDrag();
 
   const rightOpen = propOpen ?? workbench?.rightOpen ?? false;
   const rightMaximized = propMaximized ?? workbench?.rightMaximized ?? false;
@@ -158,45 +151,19 @@ export function CoreWorkbenchRight({
           : clampRightWidth(panelWidth, layoutScale);
 
   const beginWidthResize = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    resizeCleanupRef.current?.();
-    const handleEl = event.currentTarget;
-    const pointerId = event.pointerId;
-    try {
-      handleEl.setPointerCapture?.(pointerId);
-    } catch {
-      // Ignore synthetic events without capture support.
-    }
     const startX = event.clientX;
     const startWidth = effectiveWidth;
     const scale = layoutScale > 0 ? layoutScale : 1;
     const resizingSole = inspectorMode === "sole";
-    document.body.classList.add("workspace-is-resizing");
-    const onMove = (moveEvent: PointerEvent) => {
+    startDrag(event, "workspace-is-resizing", (moveEvent) => {
       const next = startWidth + (startX - moveEvent.clientX) / scale;
       if (resizingSole) {
         setSoleWidth(clampSoleWidth(next));
       } else {
         setPanelWidth(clampRightWidth(next, scale));
       }
-    };
-    const cleanup = () => {
-      document.body.classList.remove("workspace-is-resizing");
-      try {
-        handleEl.releasePointerCapture?.(pointerId);
-      } catch {
-        // Ignore release errors.
-      }
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", cleanup);
-      window.removeEventListener("pointercancel", cleanup);
-      resizeCleanupRef.current = null;
-    };
-    resizeCleanupRef.current = cleanup;
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", cleanup);
-    window.addEventListener("pointercancel", cleanup);
-  }, [clampSoleWidth, effectiveWidth, inspectorMode, layoutScale, setPanelWidth]);
+    });
+  }, [clampSoleWidth, effectiveWidth, inspectorMode, layoutScale, setPanelWidth, startDrag]);
 
   if (!rightOpen || (!inspectorOpen && activePanes.length === 0)) return null;
 

@@ -10,6 +10,7 @@ import type { Context } from "@deepseek-ai/cordis";
 import { ChevronDown, ExternalLink, Eye, EyeOff, Lock, Pencil, Trash2 } from "lucide-react";
 import { useBotRpcService, useFrontendService } from "@qianji/client";
 import { ConnectorBrandIcon } from "./BotConnectorLogos";
+import { clearGitHubCredentials, saveGitHubCredentials } from "./githubOAuthCredentials";
 
 const SOURCE_LABELS: Readonly<Record<GitHubOAuthConfigStatus["source"], string>> = {
   keychain: "系统保险箱",
@@ -106,53 +107,29 @@ export function BotGitHubOAuthConfigCard({ ctx }: { readonly ctx?: Context }): R
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
     if (!rpcService) return;
-    const cleanId = clientId.trim();
-    if (!cleanId) {
-      navigationService?.showToast("请填写 GitHub OAuth Client ID", "warning");
-      return;
-    }
     setBusy(true);
-    try {
-      const next = await rpcService.call<GitHubOAuthConfigStatus & { ok: boolean }>(
-        "bot.connector.githubOAuthConfigSave",
-        {
-          clientId: cleanId,
-          ...(clientSecret.trim() ? { clientSecret: clientSecret.trim() } : {}),
-        },
-      );
-      setStatus(next);
-      setClientId(next.clientId || cleanId);
-      setClientSecret("");
-      setShowSecret(false);
-      setEditing(false);
-      setConfirmClear(false);
-      navigationService?.showToast("GitHub OAuth 应用凭据已保存", "info");
-    } catch (err) {
-      navigationService?.showToast(err instanceof Error ? err.message : "保存 GitHub 凭据失败", "warning");
-    } finally {
-      setBusy(false);
-    }
+    const next = await saveGitHubCredentials(rpcService, navigationService, clientId, clientSecret);
+    setBusy(false);
+    if (!next) return;
+    setStatus(next);
+    setClientId(next.clientId || clientId.trim());
+    setClientSecret("");
+    setShowSecret(false);
+    setEditing(false);
+    setConfirmClear(false);
   };
 
   const handleClear = async () => {
     if (!rpcService) return;
     setBusy(true);
-    try {
-      const next = await rpcService.call<GitHubOAuthConfigStatus & { ok: boolean }>(
-        "bot.connector.githubOAuthConfigClear",
-        {},
-      );
-      setStatus(next);
-      setClientId(next.clientId || "");
-      setClientSecret("");
-      setConfirmClear(false);
-      setEditing(false);
-      navigationService?.showToast("已清除本地保存的 GitHub OAuth 凭据", "info");
-    } catch (err) {
-      navigationService?.showToast(err instanceof Error ? err.message : "清除凭据失败", "warning");
-    } finally {
-      setBusy(false);
-    }
+    const next = await clearGitHubCredentials(rpcService, navigationService);
+    setBusy(false);
+    if (!next) return;
+    setStatus(next);
+    setClientId(next.clientId || "");
+    setClientSecret("");
+    setConfirmClear(false);
+    setEditing(false);
   };
 
   return (
