@@ -1,3 +1,4 @@
+import { buildInitialQuestionAnswers } from "@qianji/protocol";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -23,7 +24,6 @@ import { ExtensionDialog } from "../src/components/ExtensionDialog.tsx";
 import questionClient, {
   QuestionApprovalCard,
   QuestionToolCallCard,
-  buildInitialQuestionAnswers,
 } from "../plugins/question/client.tsx";
 import {
   QUESTION_PLACEHOLDER,

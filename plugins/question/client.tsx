@@ -3,7 +3,6 @@ import type { Context } from "@deepseek-ai/cordis";
 import type { SlotComponentProps, SlotPropsOf } from "@qianji/client-slots";
 import { ChevronDown, ChevronRight, CircleHelp, LoaderCircle } from "lucide-react";
 import { QuestionApprovalCard } from "./approval-card.tsx";
-import { buildInitialQuestionAnswers } from "./approval-helpers.ts";
 import {
   normalizeQuestionnaireInput,
   readQuestionEnvelope,
@@ -12,7 +11,7 @@ import {
 } from "./shared.ts";
 import { QUESTION_SCOPED_CSS } from "./styles.ts";
 
-export { QuestionApprovalCard, buildInitialQuestionAnswers };
+export { QuestionApprovalCard };
 
 export const name = "question";
 export const inject = ["slots", "styles"];

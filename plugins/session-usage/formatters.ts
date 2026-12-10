@@ -1,6 +1,8 @@
 import type { SessionStats } from "@qianji/client";
+import type { UsageCurrency } from "./currency.ts";
 
-export type UsageCurrency = "CNY" | "USD";
+export { formatCurrencyAmount } from "./currency.ts";
+export type { UsageCurrency };
 
 export interface SessionUsageClientConfig {
   currency?: UsageCurrency;
@@ -114,16 +116,6 @@ export function formatTtft(ms: number | null): string {
 export function formatTps(tps: number | null): string {
   if (tps === null || !Number.isFinite(tps) || tps <= 0) return "—";
   return tps >= 10 ? `${Math.round(tps)} tok/s` : `${tps.toFixed(1)} tok/s`;
-}
-
-export function formatCurrencyAmount(costUsd: number, currency: UsageCurrency, usdToCnyRate: number): string {
-  const symbol = currency === "CNY" ? "¥" : "$";
-  const amount = currency === "CNY" ? costUsd * usdToCnyRate : costUsd;
-  if (!Number.isFinite(amount) || amount <= 0) return `${symbol}0.00`;
-  if (amount >= 10) return `${symbol}${amount.toFixed(1)}`;
-  if (amount >= 0.1) return `${symbol}${amount.toFixed(2)}`;
-  if (amount >= 0.001) return `${symbol}${amount.toFixed(3)}`;
-  return `<${symbol}0.001`;
 }
 
 export function resolveDisplayData(

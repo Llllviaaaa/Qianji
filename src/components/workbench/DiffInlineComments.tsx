@@ -1,10 +1,9 @@
-import { matchesReviewPath } from "@qianji/protocol";
+import { formatDraftCommentsPrompt, matchesReviewPath } from "@qianji/protocol";
 import { useState, type KeyboardEvent } from "react";
 import { Check, MessageSquarePlus, Pencil, Send, Sparkles, Trash2, X } from "lucide-react";
 import type { CodeReviewComment } from "@qianji/protocol";
 import {
   dispatchWorkbenchPrompt,
-  formatDraftDiffCommentsPrompt,
   type DraftDiffComment,
 } from "../../store/workbenchLayoutStore";
 
@@ -190,7 +189,7 @@ export function DraftReviewSubmitBar({ comments, onClear }: DraftReviewSubmitBar
 
   if (comments.length === 0) return null;
 
-  const prompt = formatDraftDiffCommentsPrompt(comments);
+  const prompt = formatDraftCommentsPrompt(comments);
 
   const handleSend = async () => {
     if (sending) return;

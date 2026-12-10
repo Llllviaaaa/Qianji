@@ -4,7 +4,12 @@
  * Wired strictly via `@qianji/client` Frontend Cordis Services — zero internal
  * store imports or host component traversals.
  */
-import { matchesReviewPath, normalizeReviewPath } from "@qianji/protocol";
+import {
+  formatDraftCommentsPrompt,
+  type DraftReviewComment,
+  matchesReviewPath,
+  normalizeReviewPath,
+} from "@qianji/protocol";
 import { useMemo, useState, type ReactElement } from "react";
 import { GitBranch, RefreshCw, RotateCcw, Send, Sparkles } from "lucide-react";
 import {
@@ -25,10 +30,8 @@ import { DiffFileItemCard, type ComposeTarget } from "./DiffFileItemCard";
 import {
   deriveAiReviewComments,
   deriveSessionEditedPaths,
-  formatDraftCommentsPrompt,
   OVERSIZED_DIFF_THRESHOLD,
   reviewDiffFiles,
-  type LocalDraftComment,
 } from "./diffUtils";
 
 type DiffFilter = "uncommitted" | "session" | "staged" | "unstaged";
@@ -99,7 +102,7 @@ function ReviewDiffTabFallback({
   const [filter, setFilter] = useState<DiffFilter>("uncommitted");
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [expandedOversized, setExpandedOversized] = useState<Record<string, boolean>>({});
-  const [draftComments, setDraftComments] = useState<readonly LocalDraftComment[]>([]);
+  const [draftComments, setDraftComments] = useState<readonly DraftReviewComment[]>([]);
   const [composing, setComposing] = useState<ComposeTarget | null>(null);
   const [composeText, setComposeText] = useState("");
   const [sending, setSending] = useState(false);
@@ -116,7 +119,7 @@ function ReviewDiffTabFallback({
 
   const handleSaveComment = () => {
     if (composing === null || composeText.trim() === "") return;
-    const created: LocalDraftComment = {
+    const created: DraftReviewComment = {
       id: `cr-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       file: composing.file,
       line: composing.line,

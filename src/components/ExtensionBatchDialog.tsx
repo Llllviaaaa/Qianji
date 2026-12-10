@@ -8,9 +8,11 @@
 import { useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { ArrowRight, Check, CircleHelp, X } from "lucide-react";
 import {
+  buildInitialQuestionAnswers,
   isAllQuestionsAnswered,
   isQuestionAnswered,
   serializeQuestionResponse,
+  toggleMultiOptionAnswer,
   type QuestionAnswerItem,
   type QuestionEnvelope,
   type QuestionItem,
@@ -18,22 +20,6 @@ import {
 import { batchAskHeadline } from "../lib/batchAsk";
 
 const OTHER_VALUE = "__other__";
-
-function buildInitialAnswers(envelope: QuestionEnvelope): Record<string, QuestionAnswerItem> {
-  const seeded: Record<string, QuestionAnswerItem> = {};
-  for (const item of envelope.questions) {
-    if ((item.type === "input" || item.type === "editor") && typeof item.prefill === "string" && item.prefill.trim() !== "") {
-      seeded[item.id] = {
-        id: item.id,
-        question: item.question,
-        type: item.type,
-        value: item.prefill,
-        label: item.prefill,
-      };
-    }
-  }
-  return seeded;
-}
 
 function formatBatchAnswer(answer: QuestionAnswerItem | undefined): string {
   if (!answer) return "未回答";
@@ -55,7 +41,7 @@ export function ExtensionBatchDialog({
 }) {
   const [shownRequestId, setShownRequestId] = useState(requestId);
   const [index, setIndex] = useState(0);
-  const [answers, setAnswers] = useState<Record<string, QuestionAnswerItem>>(() => buildInitialAnswers(envelope));
+  const [answers, setAnswers] = useState<Record<string, QuestionAnswerItem>>(() => buildInitialQuestionAnswers(envelope));
   const [otherDraft, setOtherDraft] = useState("");
   const [otherOpen, setOtherOpen] = useState(false);
   const [reviewing, setReviewing] = useState(false);
@@ -64,7 +50,7 @@ export function ExtensionBatchDialog({
   if (shownRequestId !== requestId) {
     setShownRequestId(requestId);
     setIndex(0);
-    setAnswers(buildInitialAnswers(envelope));
+    setAnswers(buildInitialQuestionAnswers(envelope));
     setOtherDraft("");
     setOtherOpen(false);
     setReviewing(false);
@@ -114,26 +100,7 @@ export function ExtensionBatchDialog({
   };
 
   const toggleMulti = (target: QuestionItem, value: string, label: string) => {
-    const existing = answers[target.id];
-    const prevValues = Array.isArray(existing?.value) ? [...existing.value] : [];
-    const prevLabels = Array.isArray(existing?.labels) ? [...existing.labels] : [...prevValues];
-    const pos = prevValues.indexOf(value);
-    if (pos >= 0) {
-      prevValues.splice(pos, 1);
-      prevLabels.splice(pos, 1);
-    } else {
-      prevValues.push(value);
-      prevLabels.push(label);
-    }
-    setAnswer({
-      id: target.id,
-      question: target.question,
-      type: target.type,
-      value: prevValues,
-      values: prevValues,
-      labels: prevLabels,
-      label: prevLabels.join("、"),
-    });
+    setAnswer(toggleMultiOptionAnswer(target, answers[target.id], value, label));
   };
 
   const pickOption = (target: QuestionItem, value: string, label: string) => {

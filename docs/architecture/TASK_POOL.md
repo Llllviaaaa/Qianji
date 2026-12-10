@@ -137,6 +137,7 @@ Branch `refactor/entropy-round-2` off `68aa613`. One commit per batch; every bat
 - [x] **R2-31 — Remaining shared rules**: user directive classification, widget sandbox CSP, context usage metrics, review comment ids, diff totals, dev server port.
 - [x] **R2-32 — Host twins**: ZIP writer, bot feed payload parsers, disposer binding.
 - [x] **R2-33 — Path containment**: one helper in `@qianji/kernel`, guarded.
+- [x] **R2-34 — Structural twins**: CSS sanitizer, draft comment prompt, question answers, effort list, formatters, process renderer.
 - [x] **R2-13 to R2-22**: shared domain types, permission and frequency lists, import cycles, token comparison, design tokens, message formats, menu dismissal, wire vocabularies and the Intelligent UI parser (plus the `render_ui` field-name fix). See the second audit table in [`ENTROPY_REDUCTION_PROGRESS.md`](ENTROPY_REDUCTION_PROGRESS.md).
 - [ ] **R2-7 — PD-04-bound renderer clones**: these need either an SDK export through `@qianji/client` or the PD-04 decision.
   - `src/builtin-plugins/*` vs `src/components/*`: `parseConfirmDiffMessage`, `diffLineClass`, `PlanProgressRing`, `DockLeftIcon`, `sortEntries`, the diagram helpers, `computeContextUsageMetrics`, `tierBadgeVariant`.

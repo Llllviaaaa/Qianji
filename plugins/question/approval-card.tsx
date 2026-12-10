@@ -1,13 +1,12 @@
+import { buildInitialQuestionAnswers, toggleMultiOptionAnswer } from "@qianji/protocol";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { SlotComponentProps, SlotPropsOf } from "@qianji/client-slots";
 import { ArrowLeft, ArrowRight, Check, CircleHelp, X } from "lucide-react";
 import {
   OTHER_OPTION_VALUE,
-  buildInitialQuestionAnswers,
   buildQuestionOptionRows,
   isQuestionOptionActive,
   isTypingInExternalEditable,
-  toggleMultiOptionAnswer,
 } from "./approval-helpers.ts";
 import {
   formatAnswerDisplay,

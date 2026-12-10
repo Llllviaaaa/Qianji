@@ -1,3 +1,4 @@
+import type { WorkStep } from "../../types";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useSyncOnChange } from "../../hooks/useSyncOnChange";
 import type { ToolKind } from "../../lib/toolPresentation";
@@ -20,6 +21,8 @@ import {
   durationText,
   firstLine,
   latestCompletedParagraphFirstLine,
+  summarizeProcessGroup,
+  type ProcessSegment,
   WAIT_OVERTIME_MS,
 } from "./messageHelpers";
 
@@ -255,4 +258,48 @@ export function RunningRow({
       </span>
     </div>
   );
+}
+
+/** The narration and tool groups of one assistant turn, in order; the last one is live while the turn runs. */
+export function ProcessSegments({
+  segments,
+  grouped,
+  working,
+  hasContent,
+  hasRunningTool,
+  renderStep,
+}: {
+  segments: ProcessSegment[];
+  grouped: boolean;
+  working: boolean;
+  hasContent: boolean;
+  hasRunningTool: boolean;
+  renderStep: (step: WorkStep, index: number) => ReactNode;
+}) {
+  return segments.map((segment, position) => {
+    const last = working && position === segments.length - 1;
+    if (segment.kind === "text") {
+      return (
+        <div key={segment.key} className="dshc-process-text dshc-md dshc-md-prose" data-chat-group-part="response">
+          <Markdown content={segment.text} isStreaming={last && !hasContent} />
+        </div>
+      );
+    }
+    const active = last && (!hasContent || hasRunningTool);
+    return (
+      <ProcessGroup
+        key={segment.key}
+        grouped={grouped}
+        live={active}
+        autoOpen={active}
+        summary={summarizeProcessGroup(
+          segment.thinking,
+          segment.members.flatMap(({ step }) => (step.kind === "tool" ? [step.call] : [])),
+        )}
+        activity={segment.activity}
+      >
+        {segment.members.map(({ step, index }) => renderStep(step, index))}
+      </ProcessGroup>
+    );
+  });
 }

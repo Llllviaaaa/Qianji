@@ -2,6 +2,7 @@
  * Per-file unified diff card with inline AI findings and user draft comments
  * (`src/builtin-plugins/code-review/DiffFileItemCard.tsx`, ADR 0023).
  */
+import type { DraftReviewComment } from "@qianji/protocol";
 import type { CodeReviewComment } from "@qianji/protocol";
 import { Fragment, type ReactElement } from "react";
 import {
@@ -17,7 +18,6 @@ import {
   X,
 } from "lucide-react";
 import type {
-  LocalDraftComment,
   ParsedDiffFile,
 } from "./diffUtils";
 
@@ -33,7 +33,7 @@ export interface DiffFileItemCardProps {
   readonly collapsed: boolean;
   readonly isOversized: boolean;
   readonly aiComments: readonly CodeReviewComment[];
-  readonly draftComments: readonly LocalDraftComment[];
+  readonly draftComments: readonly DraftReviewComment[];
   readonly composing: ComposeTarget | null;
   readonly composeText: string;
   readonly onToggleCollapse: () => void;

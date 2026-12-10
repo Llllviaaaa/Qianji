@@ -246,3 +246,51 @@ export function isAllQuestionsAnswered(
 ): boolean {
   return envelope.questions.every((q) => isQuestionAnswered(q, answers[q.id]));
 }
+
+/** Answers a form starts with: the prefilled text questions. */
+export function buildInitialQuestionAnswers(
+  envelope: QuestionEnvelope | null,
+): Record<string, QuestionAnswerItem> {
+  if (!envelope) return {};
+  const seeded: Record<string, QuestionAnswerItem> = {};
+  for (const item of envelope.questions) {
+    if ((item.type === "input" || item.type === "editor") && typeof item.prefill === "string" && item.prefill.trim() !== "") {
+      seeded[item.id] = {
+        id: item.id,
+        question: item.question,
+        type: item.type,
+        value: item.prefill,
+        label: item.prefill,
+      };
+    }
+  }
+  return seeded;
+}
+
+/** `existing` with one option of a multiple-choice question switched on or off. */
+export function toggleMultiOptionAnswer(
+  target: QuestionItem,
+  existing: QuestionAnswerItem | undefined,
+  optValue: string,
+  optLabel: string,
+): QuestionAnswerItem {
+  const prevValues = Array.isArray(existing?.value) ? [...existing.value] : [];
+  const prevLabels = Array.isArray(existing?.labels) ? [...existing.labels] : [...prevValues];
+  const pos = prevValues.indexOf(optValue);
+  if (pos >= 0) {
+    prevValues.splice(pos, 1);
+    prevLabels.splice(pos, 1);
+  } else {
+    prevValues.push(optValue);
+    prevLabels.push(optLabel);
+  }
+  return {
+    id: target.id,
+    question: target.question,
+    type: target.type,
+    value: prevValues,
+    values: prevValues,
+    labels: prevLabels,
+    label: prevLabels.join("、"),
+  };
+}

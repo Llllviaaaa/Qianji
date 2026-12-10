@@ -178,3 +178,28 @@ export function reviewCommentsOfMessage(message: { id: string; content: string }
     messageId: message.id,
   }));
 }
+
+/** A line comment the user wrote on a diff, not yet sent to the agent. */
+export interface DraftReviewComment {
+  readonly id: string;
+  readonly file: string;
+  readonly line: number;
+  readonly side: "new" | "old";
+  readonly lineText: string;
+  readonly body: string;
+}
+
+/** The message that asks the agent to act on those comments. */
+export function formatDraftCommentsPrompt(comments: readonly DraftReviewComment[]): string {
+  if (comments.length === 0) return "";
+  const lines: string[] = [`请根据以下 ${comments.length} 条代码审查行内批注进行修改：`, ""];
+  comments.forEach((item, index) => {
+    const loc = item.side === "old" ? `${item.file} (旧行 ${item.line})` : `${item.file}:${item.line}`;
+    lines.push(`${index + 1}. **${loc}**`);
+    const snippet = item.lineText.trim();
+    if (snippet !== "") lines.push(`   > \`${snippet.slice(0, 140)}\``);
+    lines.push(`   - 修改意见：${item.body.trim()}`);
+  });
+  lines.push("", "请逐项应用上述修改，并简要说明改动内容。");
+  return lines.join("\n");
+}

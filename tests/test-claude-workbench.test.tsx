@@ -1,4 +1,4 @@
-import { sanitizePreviewUrl } from "@qianji/protocol";
+import { sanitizePreviewUrl, formatDraftCommentsPrompt, type CodeReviewComment } from "@qianji/protocol";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -22,14 +22,12 @@ import {
   SlotKernelProvider,
   SlotRegistry,
 } from "../src/kernel/slots";
-import type { CodeReviewComment } from "@qianji/protocol";
 import { useAppStore } from "../src/store";
 import {
   clampSplitRatio,
   computeGridColumns,
   computeTileLayout,
   detectPaneDropZone,
-  formatDraftDiffCommentsPrompt,
   selectDraftCommentsForCwd,
   useWorkbenchLayoutStore,
 } from "../src/store/workbenchLayoutStore";
@@ -362,7 +360,7 @@ describe("Claude Desktop 2D Multi-Pane Right Workbench & Hairline Inspector", ()
 
     const commentsA = selectDraftCommentsForCwd(useWorkbenchLayoutStore.getState(), repoA);
     expect(commentsA).toHaveLength(1);
-    expect(formatDraftDiffCommentsPrompt(commentsA)).toContain("src/App.tsx:42");
+    expect(formatDraftCommentsPrompt(commentsA)).toContain("src/App.tsx:42");
 
     const aiComments: CodeReviewComment[] = [
       {

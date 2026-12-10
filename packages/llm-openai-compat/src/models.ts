@@ -2,6 +2,7 @@
  * Model capability discovery and reasoning effort helpers for the
  * OpenAI-compatible Chat Completions adapter.
  */
+import { parseEffortList } from "@qianji/llm";
 import type { Effort, ModelInfo, SecretRef } from "@qianji/llm";
 
 export interface ProviderConfig {
@@ -29,24 +30,6 @@ export function clampFallbackEffort(effort: string): "low" | "medium" | "high" |
   if (normalized === "minimal") return "low";
   if (normalized === "xhigh" || normalized === "max") return "high";
   return "medium";
-}
-
-function parseEffortList(value: unknown): string[] | undefined {
-  if (!Array.isArray(value)) return undefined;
-  const seen = new Set<string>();
-  const list: string[] = [];
-  for (const item of value) {
-    if (typeof item !== "string") continue;
-    const normalized = item.trim().toLowerCase();
-    if (!/^[a-z0-9._:-]{1,64}$/.test(normalized) || seen.has(normalized)) continue;
-    seen.add(normalized);
-    list.push(normalized);
-  }
-  if (list.length === 0) return undefined;
-  if (!seen.has("off") && !seen.has("none")) {
-    return ["off", ...list];
-  }
-  return list;
 }
 
 const KNOWN_REASONING_EFFORT_MODEL_RE = /^(?:o1|o3|o4|gpt-5|grok-(?:3-mini|4))(?:$|[-._/])/i;

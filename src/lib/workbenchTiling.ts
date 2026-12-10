@@ -1,3 +1,5 @@
+import type { DraftReviewComment } from "@qianji/protocol";
+
 export type WorkbenchSplitDirection = "horizontal" | "vertical";
 export type PaneDropZone = "swap" | "left" | "right" | "top" | "bottom";
 
@@ -309,13 +311,7 @@ export function detectPaneDropZone(relX: number, relY: number): PaneDropZone {
   return "bottom";
 }
 
-export interface DraftDiffComment {
-  id: string;
-  file: string;
-  line: number;
-  side: "new" | "old";
-  lineText: string;
-  body: string;
+export interface DraftDiffComment extends DraftReviewComment {
   createdAt: number;
 }
 
@@ -350,16 +346,3 @@ export function computeGridColumns(
   return { col1: panes.slice(0, splitIndex), col2: panes.slice(splitIndex), hasCol2: true };
 }
 
-export function formatDraftDiffCommentsPrompt(comments: readonly DraftDiffComment[]): string {
-  if (comments.length === 0) return "";
-  const lines: string[] = [`请根据以下 ${comments.length} 条代码审查行内批注进行修改：`, ""];
-  comments.forEach((item, index) => {
-    const loc = item.side === "old" ? `${item.file} (旧行 ${item.line})` : `${item.file}:${item.line}`;
-    lines.push(`${index + 1}. **${loc}**`);
-    const snippet = item.lineText.trim();
-    if (snippet) lines.push(`   > \`${snippet.slice(0, 140)}\``);
-    lines.push(`   - 修改意见：${item.body.trim()}`);
-  });
-  lines.push("", "请逐项应用上述修改，并简要说明改动内容。");
-  return lines.join("\n");
-}
