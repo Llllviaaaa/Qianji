@@ -1,6 +1,7 @@
 /**
  * Pure derivation helpers for `CoreInspectorSections` (`core-workbench`, ADR 0023).
  */
+import type { PlanItemStatus } from "@qianji/protocol";
 import type { UiMessage, UiToolCall } from "@qianji/client";
 
 export const EMPTY_MESSAGES: readonly UiMessage[] = [];
@@ -15,7 +16,7 @@ export interface DerivedOutputItem {
 export interface DerivedPlanItem {
   readonly id: string;
   readonly text: string;
-  readonly status: "pending" | "in_progress" | "completed";
+  readonly status: PlanItemStatus;
 }
 
 export function splitWorkspaceDisplay(cwd: string): { name: string; parent: string } {

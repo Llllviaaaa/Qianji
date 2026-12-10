@@ -5,6 +5,7 @@
  * none attached, as in a headless run, questions resolve at once with no
  * answer and callers fall back to their safe default.
  */
+import type { NotifyLevel } from "@qianji/protocol";
 import { Context, Service } from "@deepseek-ai/cordis";
 
 declare module "@deepseek-ai/cordis" {
@@ -18,7 +19,7 @@ export type UiRequest =
   | { kind: "select"; title: string; options: string[] }
   | { kind: "input"; title: string; placeholder?: string };
 
-export type NotifyLevel = "info" | "warning" | "error";
+export type { NotifyLevel };
 
 export interface PendingUiRequest {
   requestId: string;

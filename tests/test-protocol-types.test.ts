@@ -1,0 +1,77 @@
+/**
+ * `@qianji/protocol` is the one definition of the data it describes. No other
+ * module declares an object type (3+ members) or a string union (3+ values)
+ * identical to a named type protocol exports; import or alias it instead.
+ */
+import { readdirSync, readFileSync } from "node:fs";
+import { join, relative, sep } from "node:path";
+import ts from "typescript";
+import { describe, expect, it } from "vitest";
+
+const root = join(__dirname, "..");
+const PROTOCOL = "packages/protocol/";
+const SKIP = new Set(["node_modules", "dist", "test", "plugin-types", "bundled-plugins"]);
+
+/** `Name @ file` of look-alikes that are a different concept, with the reason. */
+const DIFFERENT_CONCEPTS: Readonly<Record<string, string>> = {
+  "AppearanceScope @ src/lib/appearanceCatalog.ts": "Where a theme was loaded from; skill scopes only happen to use the same words.",
+};
+
+function sources(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) return SKIP.has(entry.name) ? [] : sources(path);
+    return /\.tsx?$/.test(entry.name) && !entry.name.endsWith(".d.ts") ? [path] : [];
+  });
+}
+
+interface Declaration {
+  readonly shape: string;
+  readonly name: string;
+  readonly file: string;
+}
+
+function declarations(path: string): Declaration[] {
+  const file = relative(root, path).split(sep).join("/");
+  const source = ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest, true);
+  const normalize = (node: ts.Node) =>
+    node
+      .getText(source)
+      .replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "")
+      .replace(/\breadonly\s+/g, "")
+      .replace(/[\s;,]+/g, "");
+  const found: Declaration[] = [];
+  const addMembers = (name: string, members: ts.NodeArray<ts.TypeElement>) => {
+    if (members.length >= 3) found.push({ shape: `{${members.map(normalize).sort().join("|")}}`, name, file });
+  };
+  const visit = (node: ts.Node) => {
+    if (ts.isInterfaceDeclaration(node) && !node.heritageClauses) addMembers(node.name.text, node.members);
+    if (ts.isTypeAliasDeclaration(node) && ts.isTypeLiteralNode(node.type)) addMembers(node.name.text, node.type.members);
+    if (ts.isUnionTypeNode(node) && node.types.length >= 3) {
+      const values = node.types.map((type) =>
+        ts.isLiteralTypeNode(type) && ts.isStringLiteral(type.literal) ? type.literal.text : null,
+      );
+      if (values.every((value) => value !== null)) {
+        const parent = node.parent as ts.Node & { name?: ts.Node };
+        found.push({ shape: [...values].sort().join("|"), name: parent.name?.getText(source) ?? "(inline)", file });
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return found;
+}
+
+describe("protocol types", () => {
+  it("are not redeclared outside @qianji/protocol", () => {
+    const all = ["src", "packages", "plugins"].flatMap((top) => sources(join(root, top))).flatMap(declarations);
+    const canonical = new Map(
+      all.filter((d) => d.file.startsWith(PROTOCOL) && /^[A-Z]/.test(d.name)).map((d) => [d.shape, d.name]),
+    );
+    const copies = all
+      .filter((d) => !d.file.startsWith(PROTOCOL) && canonical.has(d.shape))
+      .map((d) => `${d.name} @ ${d.file} (use ${canonical.get(d.shape)})`)
+      .filter((line) => !Object.keys(DIFFERENT_CONCEPTS).some((key) => line.startsWith(`${key} (`)));
+    expect([...new Set(copies)].sort()).toEqual([]);
+  });
+});

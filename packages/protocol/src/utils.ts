@@ -37,3 +37,18 @@ export function normalizeWidgetId(raw: unknown, fallback?: string): string {
 export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
+
+const EFFORT_ID_RE = /^[a-zA-Z0-9._:-]{1,64}$/;
+
+/** Whether `value` can name a reasoning effort, including custom tiers. */
+export function isEffortId(value: string): boolean {
+  return EFFORT_ID_RE.test(value);
+}
+
+const QUOTA_OR_BILLING_RE =
+  /\b(?:insufficient_quota|credit_balance_exhausted|billing_hard_limit_reached|quota_exceeded|account_deactivated|insufficient_balance|balance_insufficient)\b|quota\s+exceeded|exceeded\s+your\s+current\s+quota|credit\s+balance\s+is\s+too\s+low|余额不足|额度不足|配额不足|已欠费|账户欠费/i;
+
+/** Whether provider error text reports an exhausted quota or balance, which retrying cannot fix. */
+export function isQuotaOrBillingText(text: string): boolean {
+  return QUOTA_OR_BILLING_RE.test(text);
+}

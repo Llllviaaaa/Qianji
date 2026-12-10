@@ -2,6 +2,7 @@
  * Taken from the Pi engine's pidesktop-checkpoints.ts, which went with Pi in P6c (ADR 0009).
  * Both write refs under refs/pidesktop/checkpoints and prune them together.
  */
+import type { CheckpointDiffResult } from "@qianji/protocol";
 import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -22,11 +23,7 @@ export interface WorkspaceCheckpoint {
   createdAt: string;
 }
 
-export interface WorkspaceCheckpointDiff {
-  changed: boolean;
-  files: string[];
-  indexChanged: boolean;
-}
+export type WorkspaceCheckpointDiff = CheckpointDiffResult;
 
 interface GitResult {
   stdout: Buffer;

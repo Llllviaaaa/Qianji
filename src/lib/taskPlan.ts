@@ -1,7 +1,7 @@
-import { isRecord } from "@qianji/protocol";
+import { type PlanItemStatus, isRecord } from "@qianji/protocol";
 import type { UiMessage, UiToolCall } from "../types";
 
-export type TaskPlanStatus = "pending" | "in_progress" | "completed";
+export type TaskPlanStatus = PlanItemStatus;
 
 export interface TaskPlanStep {
   id: string;

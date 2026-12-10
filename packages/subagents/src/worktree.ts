@@ -2,6 +2,7 @@
  * Isolated Git Worktree lifecycle and patch extraction/application for
  * parallel `workspace-write` subagents, with dirty working-tree inheritance.
  */
+import type { SwarmWorktreeMergeSummary } from "@qianji/protocol";
 import { spawn } from "node:child_process";
 import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -22,13 +23,7 @@ export interface CollectedWorktreePatch {
   patchBuffer?: Buffer;
 }
 
-export interface WorktreePatchResult {
-  changedFiles: string[];
-  applied: boolean;
-  conflict?: boolean;
-  patchFile?: string;
-  reason?: string;
-}
+export type WorktreePatchResult = SwarmWorktreeMergeSummary;
 
 interface GitResult {
   ok: boolean;

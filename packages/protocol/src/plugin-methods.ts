@@ -1,6 +1,8 @@
 // Dynamic plugins and workspace trust (ADR 0016).
 
 /** Which tier a plugin comes from. `workspace` overrides `user`, which overrides `builtin`. */
+import type { BotActionPermissionLevel } from "./bot-connectors.ts";
+
 export type PluginTier = "builtin" | "user" | "workspace";
 
 /** Runtime mode target (`agent` workbench vs `bot` companion). */
@@ -33,7 +35,7 @@ export interface PluginConnectorManifest {
     id: string;
     label: string;
     kind: "read" | "write";
-    defaultPerm?: "allow" | "ask" | "deny";
+    defaultPerm?: BotActionPermissionLevel;
   }>;
 }
 

@@ -29,15 +29,8 @@ import {
 } from "lucide-react";
 import { useBotRpcService } from "@qianji/client";
 import { Markdown } from "@qianji/client-primitives";
-import type { BotActivityEntry, BotActivityTraceStep } from "@qianji/protocol";
+import type { BotActivityGetTraceResult, BotActivityEntry, BotActivityTraceStep } from "@qianji/protocol";
 import { openBotFilePreview, patchBotUi, useBotController, useBotSnapshot, useBotUiState } from "./botStore";
-
-interface ActivityTraceRpcResponse {
-  readonly entry: BotActivityEntry | null;
-  readonly steps: readonly BotActivityTraceStep[];
-  readonly summary: string;
-  readonly sessionId?: string;
-}
 
 function formatTraceDuration(durationMs?: number): string {
   if (typeof durationMs !== "number" || !Number.isFinite(durationMs) || durationMs <= 0) return "";
@@ -150,7 +143,7 @@ export function BotActivityDetailModal({ ctx }: { readonly ctx?: Context }): Rea
   const rpcService = useBotRpcService(ctx);
 
   const rawEntry = ui.activeActivityEntry;
-  const [traceRes, setTraceRes] = useState<ActivityTraceRpcResponse | null>(null);
+  const [traceRes, setTraceRes] = useState<BotActivityGetTraceResult | null>(null);
   const [selectedStepId, setSelectedStepId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -161,7 +154,7 @@ export function BotActivityDetailModal({ ctx }: { readonly ctx?: Context }): Rea
     if (!rpcService || entryId === "") return undefined;
     let cancelled = false;
     rpcService
-      .call<ActivityTraceRpcResponse>("bot.activity.getTrace", {
+      .call<BotActivityGetTraceResult>("bot.activity.getTrace", {
         activityId: entryId,
         ...(entrySessionId ? { sessionId: entrySessionId } : {}),
       })

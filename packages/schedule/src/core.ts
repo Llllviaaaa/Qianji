@@ -3,10 +3,11 @@
  * desktop's Rust scheduler (`src-tauri/src/scheduler.rs`,
  * `commands/schedule.rs`), which keeps serving the Pi engine until P5.
  */
+import type { UnattendedPermission, ScheduledRunStatus, Frequency } from "@qianji/protocol";
 
-export type Frequency = "interval" | "hourly" | "daily" | "weekdays" | "weekly" | "once";
+export type { Frequency };
 /** Unattended runs never get full access: nobody is there to watch. */
-export type UnattendedPermission = "read-only" | "ask" | "workspace-write";
+export type { UnattendedPermission };
 export type ScheduleScope = "agent" | "bot";
 
 export interface ScheduledTask {
@@ -37,7 +38,7 @@ export interface ScheduledTask {
   lastMessage: string;
 }
 
-export type RunStatus = "running" | "success" | "error" | "cancelled" | "timed-out" | "interrupted";
+export type RunStatus = ScheduledRunStatus;
 
 export interface ScheduledRun {
   id: string;

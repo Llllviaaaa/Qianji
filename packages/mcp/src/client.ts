@@ -2,6 +2,7 @@
  * MCP client core contracts, STDIO transport, and formatting utilities (`packages/mcp/src/client.ts`).
  * Streamable HTTP transport lives in `./http-client.ts`.
  */
+import type { McpServerConfig } from "@qianji/protocol";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { StringDecoder } from "node:string_decoder";
 import { McpClientBase, type McpRequestOptions } from "./client-base.ts";
@@ -10,20 +11,7 @@ import { HttpMcpClient } from "./http-client.ts";
 export const PROTOCOL_VERSION = "2025-11-25";
 export const SUPPORTED_PROTOCOL_VERSIONS = new Set(["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]);
 
-export interface McpServerConfig {
-  id: string;
-  name: string;
-  enabled: boolean;
-  transport: "stdio" | "http";
-  command: string;
-  args: string[];
-  cwd: string;
-  env: Record<string, string>;
-  inheritEnvironment: boolean;
-  url: string;
-  headers: Record<string, string>;
-  trustedReadOnly: boolean;
-}
+export type { McpServerConfig };
 
 export interface McpHttpAuthProvider {
   /** Resolve dynamic HTTP auth headers (e.g. Keychain Bearer token, proactively refreshed when near expiry). */

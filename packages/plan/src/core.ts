@@ -1,7 +1,8 @@
 /**
  * Taken from the Pi engine's pidesktop-plan-core.ts, which went with Pi in P6c (ADR 0009).
  */
-export type PlanItemStatus = "pending" | "in_progress" | "completed";
+import type { PlanItemStatus } from "@qianji/protocol";
+export type { PlanItemStatus };
 
 export interface PlanItem {
   id: string;

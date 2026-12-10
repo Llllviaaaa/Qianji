@@ -1,6 +1,7 @@
 /**
  * Path, shell-prefix, and custom-rule matching helpers for `@qianji/permissions`.
  */
+import type { ToolPermissionRule } from "@qianji/protocol";
 import { lstatSync, readlinkSync, realpathSync } from "node:fs";
 import { dirname, resolve as resolveNodePath } from "node:path";
 
@@ -17,14 +18,7 @@ export interface PermissionRules {
   toolRules: ToolPermissionRule[];
 }
 
-export interface ToolPermissionRule {
-  id: string;
-  enabled: boolean;
-  toolPattern: string;
-  action: "allow" | "confirm" | "block";
-  commandPrefix: string;
-  pathPrefix: string;
-}
+export type { ToolPermissionRule };
 
 export function normalizePath(value: string): string {
   return value.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();

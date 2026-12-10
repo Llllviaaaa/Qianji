@@ -6,6 +6,7 @@ import type { LlmAdapter, ToolSchema } from "@qianji/llm";
 import type { ModelRef } from "@qianji/session";
 import { textOutput, type ToolEnv, type ToolOutput } from "@qianji/tools";
 import type {
+  Frequency,
   BotFeedActionKind, BotFeedAttachment, BotFeedCreateParams, BotFeedEditionKind,
   BotFeedMetricRow, BotFeedMetricsCard, BotFeedOrigin, BotFeedSourceLink,
   BotGoalMomentumStatus, BotGoalSource, BotIdeaCapabilityItem, BotIdeaCapabilityKind, PendingBotApproval,
@@ -21,7 +22,7 @@ import {
 export interface BotManageScheduleInput {
   action: "list" | "create" | "update" | "toggle" | "delete" | "run_now";
   id?: string; name?: string; prompt?: string;
-  frequency?: "interval" | "hourly" | "daily" | "weekdays" | "weekly" | "once";
+  frequency?: Frequency;
   intervalMinutes?: number; hour?: number; minute?: number; weekday?: number;
   runAtIso?: string; delayMinutes?: number; enabled?: boolean;
   permissionMode?: "read-only" | "ask" | "workspace-write";

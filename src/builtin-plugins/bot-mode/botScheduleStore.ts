@@ -7,6 +7,7 @@ import type { Context } from "@deepseek-ai/cordis";
 import { useBotRpcService, useFrontendService } from "@qianji/client";
 import { createReactiveStore, useStoreValue } from "@qianji/client-store";
 import type {
+  Frequency,
   BotSnapshotResult,
   ScheduleListResult,
   ScheduleRunsResult,
@@ -15,7 +16,7 @@ import type {
 } from "@qianji/protocol";
 import { botDataStore, botUiStore, patchBotUi, useBotSnapshot, useBotUiState, type BotScheduledSummary } from "./botUiAtoms";
 
-export type BotScheduleFrequency = "interval" | "hourly" | "daily" | "weekdays" | "weekly" | "once";
+export type BotScheduleFrequency = Frequency;
 
 export interface NaturalScheduleParseResult {
   readonly matched: boolean;

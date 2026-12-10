@@ -4,6 +4,7 @@
 import type { SessionServiceSnapshot } from "@qianji/client";
 import { createReactiveStore, useStoreValue } from "@qianji/client-store";
 import type {
+  Frequency,
   BotActivityEntry,
   BotDocumentItem,
   BotPluginConnectorCatalogItem,
@@ -72,7 +73,7 @@ export interface BotScheduledSummary {
   readonly name: string;
   readonly prompt?: string;
   readonly cwd?: string;
-  readonly frequency?: "interval" | "hourly" | "daily" | "weekdays" | "weekly" | "once";
+  readonly frequency?: Frequency;
   readonly intervalMinutes?: number;
   readonly hour?: number;
   readonly minute?: number;

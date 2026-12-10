@@ -246,7 +246,7 @@ export type UiRequestNotification = { requestId?: string; sessionId?: string } &
   | { kind: "confirm"; title: string; message: string }
   | { kind: "select"; title: string; options: string[] }
   | { kind: "input"; title: string; placeholder?: string }
-  | { kind: "notify"; message: string; level: "info" | "warning" | "error" }
+  | { kind: "notify"; message: string; level: NotifyLevel }
 );
 
 /** Params of `ui.respond`: `true`/`false` for confirm, an option for select, text for input. */
@@ -270,6 +270,10 @@ export interface UiSandboxUrlResult {
 // Feature plugins (ADR 0009).
 
 export type PermissionModeName = "read-only" | "ask" | "workspace-write" | "full-access";
+/** Unattended runs never get full access: nobody is there to watch. */
+export type UnattendedPermission = Exclude<PermissionModeName, "full-access">;
+export type NotifyLevel = "info" | "warning" | "error";
+export type PlanItemStatus = "pending" | "in_progress" | "completed";
 export type AgentModeName = "agent" | "plan" | "ask";
 
 export interface PermissionGetResult {
@@ -286,7 +290,7 @@ export interface PermissionSetParams extends SessionRef {
 
 export interface PlanInfo {
   explanation: string;
-  items: Array<{ id: string; text: string; status: "pending" | "in_progress" | "completed" }>;
+  items: Array<{ id: string; text: string; status: PlanItemStatus }>;
 }
 
 export interface PlanGetResult {
@@ -416,6 +420,7 @@ export interface LlmCompleteResult {
 // Scheduled tasks (ADR 0011).
 
 export type Frequency = "interval" | "hourly" | "daily" | "weekdays" | "weekly" | "once";
+export type ScheduledRunStatus = "running" | "success" | "error" | "cancelled" | "timed-out" | "interrupted";
 
 export interface ScheduledTaskInfo {
   id: string;
@@ -430,7 +435,7 @@ export interface ScheduledTaskInfo {
   minute: number;
   /** 0 = Sunday … 6 = Saturday. */
   weekday: number;
-  permissionMode: "read-only" | "ask" | "workspace-write";
+  permissionMode: UnattendedPermission;
   timeoutMinutes?: number;
   model?: ModelChoice;
   enabled: boolean;
@@ -448,7 +453,7 @@ export interface ScheduledRunInfo {
   cwd?: string;
   scope?: "agent" | "bot";
   trigger: "scheduled" | "manual";
-  status: "running" | "success" | "error" | "cancelled" | "timed-out" | "interrupted";
+  status: ScheduledRunStatus;
   startedAt: number;
   finishedAt?: number;
   durationMs?: number;

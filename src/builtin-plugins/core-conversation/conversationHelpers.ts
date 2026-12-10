@@ -2,6 +2,7 @@
  * Pure transcript, turn grouping, live plan, code-fence splitting, and
  * approval dialog helpers for the built-in `core-conversation` plugin (ADR 0023).
  */
+import type { PlanItemStatus } from "@qianji/protocol";
 import type { UiMessage, UiToolCall } from "@qianji/client";
 
 type WorkStep = NonNullable<UiMessage["workSteps"]>[number];
@@ -17,7 +18,7 @@ export interface ConversationTurnGroup {
 export interface LivePlanStep {
   readonly id: string;
   readonly text: string;
-  readonly status: "pending" | "in_progress" | "completed";
+  readonly status: PlanItemStatus;
 }
 
 export interface LivePlanSummary {

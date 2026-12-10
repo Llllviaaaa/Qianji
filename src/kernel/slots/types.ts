@@ -2,6 +2,7 @@
  * Core types, declaration-merged registries, scope contracts, and error
  * classes for Qianji's typed slot kernel (`@qianji/client-slots`, ADR 0023 §2).
  */
+import type { CoreSlotScope, CoreSlotKind, PluginTier as ProtocolPluginTier } from "@qianji/protocol";
 import type { ComponentType, ReactNode } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import type { StoreDecl } from "../store";
@@ -14,9 +15,9 @@ import type {
 
 export type { LocaleNamespaceMap, ResourceProtocolMap, SlotFactoryMap, SlotMap };
 
-export type SlotKind = "single" | "list" | "keyed" | "chain";
-export type SlotScope = "root" | "session-maybe" | "session";
-export type PluginTier = "builtin" | "user" | "workspace";
+export type SlotKind = CoreSlotKind;
+export type SlotScope = CoreSlotScope;
+export type PluginTier = ProtocolPluginTier;
 
 export interface SlotSpec<
   TProps = Record<string, unknown>,

@@ -2,6 +2,7 @@
  * Proactive Heartbeat Patrol, Edition Fallback & Tiered Caring Delivery Engine
  * (`packages/host/src/bot/harness/bot-proactive-pulse.ts`).
  */
+import { SYNTHETIC_BOT_MODEL, ZERO_USAGE } from "../store-actions.ts";
 import { randomUUID } from "node:crypto";
 import type { Context } from "@deepseek-ai/cordis";
 import { BlockAssembler } from "@qianji/llm";
@@ -24,8 +25,6 @@ import { appendActivityRecord, createRichFeedRecord, createRichGoalRecord } from
 import { upsertPersonalizedIdeas, type PersonalizedIdeaDraft } from "../store-ideas.ts";
 import { generateFeedEditionForState } from "./bot-feed-edition.ts";
 
-const SYNTHETIC_BOT_MODEL = { provider: "qianji", model: "bot-companion" };
-const ZERO_USAGE = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 };
 
 function parseHmMinutes(hhmm: string, fallbackMins: number): number {
   const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm.trim());

@@ -1,4 +1,4 @@
-import { DEFAULT_APP_SETTINGS } from "@qianji/protocol";
+import { type ScheduledRunStatus, type NotifyLevel, type Frequency, DEFAULT_APP_SETTINGS } from "@qianji/protocol";
 import type { UiLlmError } from "./lib/llmError";
 export type { UiLlmError };
 export { DEFAULT_APP_SETTINGS };
@@ -122,7 +122,7 @@ export type ExtensionUIRequest =
   | { type: "extension_ui_request"; id: string; method: "confirm"; title: string; message: string; timeout?: number }
   | { type: "extension_ui_request"; id: string; method: "input"; title: string; placeholder?: string; timeout?: number }
   | { type: "extension_ui_request"; id: string; method: "editor"; title: string; prefill?: string }
-  | { type: "extension_ui_request"; id: string; method: "notify"; message: string; notifyType?: "info" | "warning" | "error" }
+  | { type: "extension_ui_request"; id: string; method: "notify"; message: string; notifyType?: NotifyLevel }
   | { type: "extension_ui_request"; id: string; method: "setStatus"; statusKey: string; statusText?: string }
   | { type: "extension_ui_request"; id: string; method: "setWidget"; widgetKey: string; widgetLines?: string[]; widgetPlacement?: "aboveEditor" | "belowEditor" }
   | { type: "extension_ui_request"; id: string; method: "setTitle"; title: string }
@@ -265,7 +265,7 @@ export interface ProjectConfig {
   hidden: boolean;
 }
 
-export type ScheduledFrequency = "interval" | "hourly" | "daily" | "weekdays" | "weekly" | "once";
+export type ScheduledFrequency = Frequency;
 export type ScheduledPermissionMode = "read-only" | "ask" | "workspace-write";
 
 export interface ScheduledTask {
@@ -285,7 +285,7 @@ export interface ScheduledTask {
   enabled: boolean;
   lastRunAt?: number | null;
   nextRunAt?: number | null;
-  lastStatus: "" | "running" | "success" | "error" | "interrupted" | "cancelled" | "timed-out";
+  lastStatus: "" | ScheduledRunStatus;
   lastMessage: string;
 }
 
@@ -297,7 +297,7 @@ export interface ScheduledRunRecord {
   prompt: string;
   permissionMode: ScheduledPermissionMode;
   trigger: "manual" | "scheduled";
-  status: "running" | "success" | "error" | "interrupted" | "cancelled" | "timed-out";
+  status: ScheduledRunStatus;
   startedAt: number;
   finishedAt?: number | null;
   durationMs?: number | null;
@@ -490,7 +490,7 @@ export interface UiMessage {
 export interface Toast {
   id: string;
   message: string;
-  kind: "info" | "warning" | "error";
+  kind: NotifyLevel;
 }
 
 export type ConnectionState = "disconnected" | "starting" | "running" | "exited";

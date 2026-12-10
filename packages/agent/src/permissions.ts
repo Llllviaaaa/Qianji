@@ -5,7 +5,7 @@
  * features read and set modes through this interface without depending on it.
  */
 import type { Context } from "@deepseek-ai/cordis";
-import type { AgentModeName, PermissionModeName } from "@qianji/protocol";
+import type { PermissionGetResult, AgentModeName, PermissionModeName } from "@qianji/protocol";
 import type { Session } from "@qianji/session";
 
 declare module "@deepseek-ai/cordis" {
@@ -14,12 +14,7 @@ declare module "@deepseek-ai/cordis" {
   }
 }
 
-export interface SessionModes {
-  permission: PermissionModeName;
-  agentMode: AgentModeName;
-  /** What tool calls are judged by: read-only unless the agent mode is `agent`. */
-  effective: PermissionModeName;
-}
+export type SessionModes = PermissionGetResult;
 
 export interface SessionModesChange {
   permission?: PermissionModeName;

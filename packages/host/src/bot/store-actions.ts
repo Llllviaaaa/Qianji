@@ -296,8 +296,8 @@ export function buildBotSnapshotResult(params: {
   };
 }
 
-const ZERO_USAGE = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 };
-const SYNTHETIC_BOT_MODEL = { provider: "qianji", model: "bot-companion" };
+export const ZERO_USAGE = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 };
+export const SYNTHETIC_BOT_MODEL = { provider: "qianji", model: "bot-companion" };
 
 export async function syncBotSessionsModel(
   sessions: Sessions,

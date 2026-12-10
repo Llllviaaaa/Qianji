@@ -6,13 +6,14 @@
  * (or `chain`/`keyed`) slot above tier and priority election, or reset back
  * to automatic election.
  */
+import type { PluginTier } from "@qianji/protocol";
 import { useSyncExternalStore } from "react";
 import { STORAGE_KEYS } from "../../lib/storageKeys";
 import { ServiceEmitter } from "../services/shared";
 
 export const SLOT_OVERRIDES_STORAGE_KEY = STORAGE_KEYS.slotOverrides;
 
-export type RuntimePluginTier = "builtin" | "user" | "workspace";
+export type RuntimePluginTier = PluginTier;
 
 export interface SlotOverridesStorageLike {
   getItem(key: string): string | null;

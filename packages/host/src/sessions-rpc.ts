@@ -11,6 +11,7 @@ import { AgentBusyError, NoModelError } from "@qianji/agent";
 import { BlockAssembler, type Effort, type LlmRequest, type UserContent } from "@qianji/llm";
 import "@qianji/pricing";
 import {
+  isEffortId,
   ErrorCode,
   type AgentStatusInfo,
   type AppendResult,
@@ -39,7 +40,6 @@ export interface Config {
   defaultModel?: ModelChoice | (() => ModelChoice | undefined);
 }
 
-const EFFORT_ID_RE = /^[a-zA-Z0-9._:-]{1,64}$/;
 const BRANCH_SUMMARY_EVENT_CHARS = 4_000;
 const BRANCH_SUMMARY_MAX_CHARS = 48_000;
 const BRANCH_SUMMARY_SYSTEM =
@@ -132,7 +132,7 @@ function effortOf(value: unknown): Effort {
     throw new RpcError(ErrorCode.InvalidParams, "effort must be a non-empty effort identifier");
   }
   const trimmed = value.trim();
-  if (!EFFORT_ID_RE.test(trimmed)) {
+  if (!isEffortId(trimmed)) {
     throw new RpcError(ErrorCode.InvalidParams, "effort must be a valid effort identifier (e.g. off, minimal, low, medium, high, xhigh, max)");
   }
   return trimmed;

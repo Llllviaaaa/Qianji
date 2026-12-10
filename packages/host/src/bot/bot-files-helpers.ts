@@ -2,6 +2,7 @@
  * File classification, path normalization, and bounded stream helpers for
  * `bot-files-rpc.ts` (`packages/host/src/bot/bot-files-helpers.ts`).
  */
+import { botFileKind } from "@qianji/protocol";
 import { open } from "node:fs/promises";
 import { extname, join, posix } from "node:path";
 import type { BotFileCardKind } from "@qianji/protocol";
@@ -77,18 +78,6 @@ const MIME_BY_EXT: Readonly<Record<string, string>> = {
   pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
 };
 
-const CODE_EXTS = new Set([
-  "ts", "tsx", "js", "jsx", "mjs", "cjs", "py", "rs", "go", "java", "kt", "c", "cpp", "h", "hpp",
-  "cs", "rb", "php", "swift", "css", "scss", "less", "sql", "sh", "bash", "zsh", "ps1", "bat",
-  "yaml", "yml", "toml", "xml", "ini", "cfg", "conf", "env", "vue", "svelte", "dockerfile",
-]);
-const TEXT_EXTS = new Set(["txt", "log", "rtf", "srt", "vtt"]);
-const IMAGE_EXTS = new Set(["png", "jpg", "jpeg", "gif", "webp", "bmp", "avif", "ico"]);
-const AUDIO_EXTS = new Set(["mp3", "wav", "m4a", "ogg", "flac", "aac"]);
-const VIDEO_EXTS = new Set(["mp4", "webm", "mov", "mkv"]);
-const ARCHIVE_EXTS = new Set(["zip", "tar", "gz", "tgz", "7z", "rar"]);
-const OFFICE_EXTS = new Set(["doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp"]);
-
 export const TEXT_PREVIEW_KINDS = new Set<BotFileCardKind>([
   "markdown", "html", "svg", "csv", "json", "code", "text",
 ]);
@@ -102,20 +91,7 @@ export function classifyBotFile(rawPath: string): BotFileMeta {
   const ext = extname(fileName).replace(/^\./, "").toLowerCase();
   const mimeType = MIME_BY_EXT[ext] ?? "application/octet-stream";
 
-  let kind: BotFileCardKind = "binary";
-  if (ext === "md" || ext === "markdown" || ext === "mdx") kind = "markdown";
-  else if (ext === "html" || ext === "htm") kind = "html";
-  else if (ext === "svg") kind = "svg";
-  else if (ext === "csv" || ext === "tsv") kind = "csv";
-  else if (ext === "json" || ext === "jsonc") kind = "json";
-  else if (ext === "pdf") kind = "pdf";
-  else if (IMAGE_EXTS.has(ext)) kind = "image";
-  else if (AUDIO_EXTS.has(ext)) kind = "audio";
-  else if (VIDEO_EXTS.has(ext)) kind = "video";
-  else if (ARCHIVE_EXTS.has(ext)) kind = "archive";
-  else if (OFFICE_EXTS.has(ext)) kind = "office";
-  else if (CODE_EXTS.has(ext)) kind = "code";
-  else if (TEXT_EXTS.has(ext)) kind = "text";
+  const kind = botFileKind(ext);
 
   return { fileName, ext, mimeType, kind };
 }

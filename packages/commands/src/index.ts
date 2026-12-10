@@ -9,7 +9,7 @@
  */
 import { Context, Service } from "@deepseek-ai/cordis";
 import { bindCallerEffect } from "@qianji/kernel";
-import { errorMessage } from "@qianji/protocol";
+import { type CommandInfo, errorMessage } from "@qianji/protocol";
 
 declare module "@deepseek-ai/cordis" {
   interface Context {
@@ -37,12 +37,7 @@ export interface CommandResult {
   isError?: boolean;
 }
 
-export interface CommandDescriptor {
-  name: string;
-  description: string;
-  argsHint?: string;
-  source: string;
-}
+export type CommandDescriptor = CommandInfo;
 
 export interface CommandDefinition {
   name: string;

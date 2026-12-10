@@ -16,6 +16,7 @@
  * working directory go through, shell commands need `full-access` or an
  * allow-listed prefix.
  */
+import { isEffortId } from "@qianji/protocol";
 import { cpSync, existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
@@ -43,7 +44,6 @@ export interface HeadlessOptions {
   prompt: string;
 }
 
-const EFFORT_ID_RE = /^[a-zA-Z0-9._:-]{1,64}$/;
 const PERMISSIONS = ["read-only", "ask", "workspace-write", "full-access"];
 
 function defaultHeadlessDataDir(): string {
@@ -77,7 +77,7 @@ export function parseHeadlessOptions(argv: readonly string[], cwd = process.cwd(
       options.model = { provider: spec.slice(0, slash), model: spec.slice(slash + 1) };
     } else if (flag === "--effort") {
       const effort = value().trim();
-      if (!EFFORT_ID_RE.test(effort)) throw new Error("--effort must be a valid effort identifier (e.g. off, minimal, low, medium, high, xhigh, max)");
+      if (!isEffortId(effort)) throw new Error("--effort must be a valid effort identifier (e.g. off, minimal, low, medium, high, xhigh, max)");
       options.effort = effort;
     } else if (flag === "--permission") {
       const permission = value();
