@@ -139,10 +139,9 @@ Branch `refactor/entropy-round-2` off `68aa613`. One commit per batch; every bat
 - [x] **R2-33 — Path containment**: one helper in `@qianji/kernel`, guarded.
 - [x] **R2-34 — Structural twins**: CSS sanitizer, draft comment prompt, question answers, effort list, formatters, process renderer.
 - [x] **R2-35 — Twins inside one plugin**: GitHub credential actions, resize drag.
+- [x] **R2-36 — Explain parallel names**: guard in `tests/test-canonical-implementations.test.ts`; PD-13 corrected.
 - [x] **R2-13 to R2-22**: shared domain types, permission and frequency lists, import cycles, token comparison, design tokens, message formats, menu dismissal, wire vocabularies and the Intelligent UI parser (plus the `render_ui` field-name fix). See the second audit table in [`ENTROPY_REDUCTION_PROGRESS.md`](ENTROPY_REDUCTION_PROGRESS.md).
-- [ ] **R2-7 — PD-04-bound renderer clones**: these need either an SDK export through `@qianji/client` or the PD-04 decision.
-  - `src/builtin-plugins/*` vs `src/components/*`: `parseConfirmDiffMessage`, `diffLineClass`, `PlanProgressRing`, `DockLeftIcon`, `sortEntries`, the diagram helpers, `computeContextUsageMetrics`, `tierBadgeVariant`.
-  - The workbench tiling math (`walk`, `detectPaneDropZone`).
+- [ ] **R2-7 — PD-04-bound renderer clones** (blocked on PD-13 / PD-04): these need either an SDK export through `@qianji/client` or the PD-04 decision. The current list is whatever `KNOWN_CLONES` and `PARALLEL_NAMES` in `tests/test-canonical-implementations.test.ts` hold.
 - [ ] **R2-9 — Dismissable-layer primitive (design system)** (host part started: `src/hooks/useDismissOnOutside.ts` now serves `GitActionButton`, `WorkspaceOpeners`, `DefaultPreferencesCard`, `SettingsSelect`; clone burn-down list 21 → 18):
   - About 31 hand-rolled "close on outside pointer / Escape" effects use three event variants (bubble `pointerdown`, bubble `mousedown`, capture `pointerdown` + capture Escape with `stopPropagation`). 22 of them are in `src/builtin-plugins/*` and 7 in host components.
   - The `@qianji/client-primitives` `Popover` already exists. Add one public `useDismissableLayer` (or route these through `Popover`) to `@qianji/client-primitives`, then migrate host and built-in callers with UI tests.

@@ -211,10 +211,43 @@ const KNOWN_CLONES: readonly string[] = [
   "walk @ src/builtin-plugins/core-workbench/tilingHelpers.ts == walk @ src/lib/workbenchTiling.ts",
 ];
 
+/**
+ * Function names that a plugin and the host each declare, with different bodies.
+ * Each is either one job done twice, waiting on the decision it names
+ * (docs/architecture/PENDING_DECISIONS.md), or two jobs that share a name.
+ * `apply`, the plugin entry point, is not listed.
+ */
+const PARALLEL_NAMES: Readonly<Record<string, string>> = {
+  buildSandboxedWidgetHtml: "PD-04: the built-in widget view has a minimal bridge, the host card a full one; the CSP is shared.",
+  computeTileLayout: "PD-13: pane tiling, in the built-in workbench and the host store.",
+  insertPaneIntoTree: "PD-13: pane tiling.",
+  pruneTreeToAllowed: "PD-13: pane tiling.",
+  hasPaneInTree: "PD-13: pane tiling.",
+  renderPlantUml: "PD-13: diagram rendering, in the diagram-viewer plugin and the host DiagramBlock.",
+  renderMermaid: "PD-13: diagram rendering.",
+  loadVizGlobal: "PD-13: diagram rendering.",
+  resolveChatEnterAction: "PD-13: composer keyboard rules.",
+  insertNewlineAtSelection: "PD-13: composer keyboard rules; the host also clamps out-of-range offsets.",
+  buildComposerPlaceholder: "PD-13: only the host composer mentions `@` file references.",
+  formatRunDuration: "PD-13: the host returns styled parts with hours, the built-in a string in minutes and seconds.",
+  formatMessageClock: "PD-13: the host adds the date for earlier days, the built-in shows the time only.",
+  describeSafeModeReason: "PD-13: same cases, worded differently in the banner and the settings panel.",
+  renderFileGlyph: "PD-13: file icon, in both workspace file views.",
+  diffLineClass: "PD-13: same classification; the permission plugin returns its own class names.",
+  formatDuration: "Different jobs: a scheduled run, a live usage timer, English text in a tool guard error.",
+  formatRunTime: "Different formats: the task page shows seconds, the bot editor shortens today to HH:MM.",
+  statusLabel: "Different status sets: scheduled runs, git file status, plan steps.",
+  formatBytes: "Different jobs: a note length in the bot library, file sizes in the workspace scan.",
+  isValidPluginId: "Different jobs: guessing a plugin name from a log line, validating a manifest id.",
+  sessionKeyOf: "Different keys: a session file path, a session id with a default.",
+};
+
 interface FunctionSite {
   readonly file: string;
   /** Class methods are members of their class, not free-standing helpers. */
   readonly isMethod: boolean;
+  /** A function declaration at module level. */
+  readonly isTopLevel: boolean;
   readonly name: string;
   readonly line: number;
   readonly bodyLines: number;
@@ -277,6 +310,7 @@ function collectSites(): FunctionSite[] {
           sites.push({
             file,
             isMethod: ts.isMethodDeclaration(node),
+            isTopLevel: ts.isFunctionDeclaration(node) && ts.isSourceFile(node.parent),
             name: functionName(node, source),
             line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1,
             bodyLines: end - start + 1,
@@ -310,7 +344,35 @@ function cloneGroups(): Map<string, FunctionSite[]> {
   return groups;
 }
 
+/** Lower-case, non-hook functions declared on both the plugin and the host side with differing bodies. */
+function parallelNames(): Map<string, FunctionSite[]> {
+  const byName = new Map<string, FunctionSite[]>();
+  for (const site of SITES) {
+    if (!site.isTopLevel || !/^[a-z]/.test(site.name) || /^use[A-Z]/.test(site.name) || site.name === "apply") continue;
+    byName.set(site.name, [...(byName.get(site.name) ?? []), site]);
+  }
+  const isPlugin = (file: string) => file.startsWith("plugins/") || file.startsWith("src/builtin-plugins/");
+  return new Map(
+    [...byName].filter(
+      ([, sites]) =>
+        new Set(sites.map((site) => isPlugin(site.file))).size === 2 && new Set(sites.map((site) => site.body)).size > 1,
+    ),
+  );
+}
+
 describe("canonical implementations", () => {
+  it("explains every name a plugin and the host implement differently", () => {
+    const unexplained = [...parallelNames()]
+      .filter(([name]) => !Object.hasOwn(PARALLEL_NAMES, name))
+      .map(([name, sites]) => `${name} at ${sites.map((site) => `${site.file}:${site.line}`).join(", ")}`);
+    expect(unexplained).toEqual([]);
+  });
+
+  it("keeps PARALLEL_NAMES current: entries whose duplication is gone must be removed", () => {
+    const current = parallelNames();
+    expect(Object.keys(PARALLEL_NAMES).filter((name) => !current.has(name))).toEqual([]);
+  });
+
   it("defines each canonical helper only in its home module", () => {
     const violations: string[] = [];
     for (const site of SITES) {
