@@ -132,6 +132,21 @@ function isUnmodifiedSeededCopy(
   return maxFileMtimeMs(installedDir) <= installedAtMs + 5_000;
 }
 
+/** The candidates that exist, canonicalised, without repeats, in the order given. */
+function existingDirectories(candidates: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const resolved: string[] = [];
+  for (const candidate of candidates) {
+    if (!existsSync(candidate)) continue;
+    const canonical = canonicalPath(candidate);
+    const key = pathComparisonKey(canonical);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    resolved.push(canonical);
+  }
+  return resolved;
+}
+
 /** Resolve read-only `bundled-plugins` directories from environment, host binary, and desktop binary paths. */
 export function resolveDesktopBundledPluginRoots(desktopExe?: string): string[] {
   const candidates: string[] = [];
@@ -154,18 +169,7 @@ export function resolveDesktopBundledPluginRoots(desktopExe?: string): string[] 
     }
   }
   candidates.push(join(dirname(process.execPath), "bundled-plugins"));
-
-  const seen = new Set<string>();
-  const resolved: string[] = [];
-  for (const candidate of candidates) {
-    if (!existsSync(candidate)) continue;
-    const canonical = canonicalPath(candidate);
-    const key = pathComparisonKey(canonical);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    resolved.push(canonical);
-  }
-  return resolved;
+  return existingDirectories(candidates);
 }
 
 /** Resolve read-only `bundled-skills` directories from environment, host binary, desktop binary, and dev checkout. */
@@ -191,18 +195,7 @@ export function resolveDesktopBundledSkillRoots(desktopExe?: string): string[] {
       candidates.push(devCheckoutSkills);
     }
   }
-
-  const seen = new Set<string>();
-  const resolved: string[] = [];
-  for (const candidate of candidates) {
-    if (!existsSync(candidate)) continue;
-    const canonical = canonicalPath(candidate);
-    const key = pathComparisonKey(canonical);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    resolved.push(canonical);
-  }
-  return resolved;
+  return existingDirectories(candidates);
 }
 
 /** Resolve the offline TypeScript declaration directory (`plugin-types`) for scaffolded external plugins. */
