@@ -127,6 +127,7 @@ Branch `refactor/entropy-round-2` off `68aa613`. One commit per batch; every bat
 - [x] **R2-11 — Error message extraction**: 87 inline `x instanceof Error ? x.message : String(x)` in 43 files now call `errorMessage` from `@qianji/protocol`. Guarded by `tests/test-error-message.test.ts`.
 - [x] **R2-12 — Lockfile drift**: `package-lock.json` workspace entries were stale for dependencies declared earlier in this branch. Resynced, and guarded by `tests/test-lockfile-sync.test.ts`.
 - [x] **R2-23 — Task plan**: one reader replaces three parsers.
+- [x] **R2-24 — Permission envelope**: one reader and answer writer.
 - [x] **R2-13 to R2-22**: shared domain types, permission and frequency lists, import cycles, token comparison, design tokens, message formats, menu dismissal, wire vocabularies and the Intelligent UI parser (plus the `render_ui` field-name fix). See the second audit table in [`ENTROPY_REDUCTION_PROGRESS.md`](ENTROPY_REDUCTION_PROGRESS.md).
 - [ ] **R2-7 — PD-04-bound renderer clones**: these need either an SDK export through `@qianji/client` or the PD-04 decision.
   - `src/builtin-plugins/*` vs `src/components/*`: `parseConfirmDiffMessage`, `diffLineClass`, `PlanProgressRing`, `DockLeftIcon`, `sortEntries`, the diagram helpers, `computeContextUsageMetrics`, `tierBadgeVariant`.

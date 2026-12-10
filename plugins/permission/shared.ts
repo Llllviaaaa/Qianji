@@ -1,8 +1,8 @@
+import { PERMISSION_ENVELOPE_KEY, PERMISSION_PLACEHOLDER } from "@qianji/protocol";
 import type { PermissionDecisionKind, PermissionRiskLevel } from "@qianji/protocol";
 import { type AgentModeName, isRecord, type PermissionModeName } from "@qianji/protocol";
 
-export const PERMISSION_ENVELOPE_KEY = "__qianjiPermission";
-export const PERMISSION_PLACEHOLDER = "__qianjiPermission__";
+export { PERMISSION_ENVELOPE_KEY, PERMISSION_PLACEHOLDER };
 export const PERMISSION_GRANTS_NAMESPACE = "qianji-permission-grants";
 export const CORE_PERMISSIONS_NAMESPACE = "qianji-permissions";
 export const LEGACY_PERMISSIONS_NAMESPACE = "pid-permissions";

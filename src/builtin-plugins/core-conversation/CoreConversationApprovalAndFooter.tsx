@@ -2,6 +2,7 @@
  * Built-in default slot components for `conversation.approvalDialog` and
  * `conversation.turnFooter` (ADR 0023 `core-conversation`).
  */
+import { permissionAnswer, readPermissionEnvelope } from "@qianji/protocol";
 import { parseConfirmDiffMessage } from "@qianji/protocol";
 import { useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import {
@@ -28,34 +29,6 @@ import {
 const VISIBLE_CHANGE_FILES = 4;
 
 /* ── conversation.approvalDialog: ExtensionDialog ── */
-
-interface CoreFallbackPermissionEnvelope {
-  readonly title: string;
-  readonly message: string;
-  readonly allowSessionOption: boolean;
-  readonly allowAlwaysOption: boolean;
-}
-
-function parseCoreFallbackPermission(
-  request: ConversationApprovalDialogSlotProps["request"],
-): CoreFallbackPermissionEnvelope | null {
-  if (request.method !== "input") return null;
-  if (request.placeholder !== "__qianjiPermission__" && !request.title.includes("__qianjiPermission")) {
-    return null;
-  }
-  try {
-    const parsed = JSON.parse(request.title) as Record<string, unknown>;
-    if (typeof parsed !== "object" || parsed === null || parsed.__qianjiPermission !== 1) return null;
-    return {
-      title: typeof parsed.title === "string" && parsed.title.trim() !== "" ? parsed.title.trim() : "需要权限确认",
-      message: typeof parsed.message === "string" ? parsed.message : "",
-      allowSessionOption: parsed.allowSessionOption === true,
-      allowAlwaysOption: parsed.allowAlwaysOption === true,
-    };
-  } catch {
-    return null;
-  }
-}
 
 export function CoreApprovalDialog({
   request,
@@ -130,7 +103,7 @@ export function CoreApprovalDialog({
     submit();
   };
 
-  const fallbackPermission = parseCoreFallbackPermission(request);
+  const fallbackPermission = readPermissionEnvelope(request);
   const isConfirm = request.method === "confirm";
   const submitDisabled = request.method === "select" && selected === null;
   const shortcut =
@@ -162,7 +135,7 @@ export function CoreApprovalDialog({
         <button
           type="button"
           className="secondary-button"
-          onClick={() => onAnswer(request.id, { value: JSON.stringify({ decision: "deny" }) })}
+          onClick={() => onAnswer(request.id, { value: permissionAnswer("deny") })}
         >
           <X size={14} />
           拒绝
@@ -171,7 +144,7 @@ export function CoreApprovalDialog({
           <button
             type="button"
             className="secondary-button"
-            onClick={() => onAnswer(request.id, { value: JSON.stringify({ decision: "allow_always" }) })}
+            onClick={() => onAnswer(request.id, { value: permissionAnswer("allow_always") })}
           >
             始终允许
           </button>
@@ -180,7 +153,7 @@ export function CoreApprovalDialog({
           <button
             type="button"
             className="secondary-button"
-            onClick={() => onAnswer(request.id, { value: JSON.stringify({ decision: "allow_session" }) })}
+            onClick={() => onAnswer(request.id, { value: permissionAnswer("allow_session") })}
           >
             本会话允许
           </button>
@@ -188,7 +161,7 @@ export function CoreApprovalDialog({
         <button
           type="button"
           className="primary-button"
-          onClick={() => onAnswer(request.id, { value: JSON.stringify({ decision: "allow_once" }) })}
+          onClick={() => onAnswer(request.id, { value: permissionAnswer("allow_once") })}
         >
           <Check size={14} />
           允许一次

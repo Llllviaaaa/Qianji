@@ -14,7 +14,6 @@ import { corePlugins } from "../packages/host/src/agent-plugins.ts";
 import { createHost } from "../packages/host/src/host.ts";
 import { PluginManager } from "../packages/host/src/plugin-manager.ts";
 import {
-  QIANJI_PERMISSION_PLACEHOLDER,
   QIANJI_QUESTION_PLACEHOLDER,
   headlineForUiRequest,
 } from "../src/lib/batchAsk.ts";
@@ -485,10 +484,10 @@ describe("Built-in question & permission full-stack plugins", () => {
       allowAlwaysOption: true,
       allowDenyFeedback: true,
     });
-    expect(headlineForUiRequest("input", pSerialized, QIANJI_PERMISSION_PLACEHOLDER)).toBe("允许执行命令？");
+    expect(headlineForUiRequest("input", pSerialized, PERMISSION_PLACEHOLDER)).toBe("允许执行命令？");
     const pPlan = uiRequestNotification(
       "rt-1",
-      { type: "extension_ui_request", id: "r2", method: "input", title: pSerialized, placeholder: QIANJI_PERMISSION_PLACEHOLDER },
+      { type: "extension_ui_request", id: "r2", method: "input", title: pSerialized, placeholder: PERMISSION_PLACEHOLDER },
       { cwd: "/repo", sessionFile: "harness:s1" },
       true,
     );

@@ -1,14 +1,13 @@
 /** PiDeck `ask_question` and Qianji `question`/`permission` structured envelopes.
  *  RPC opens one `ui/request` input dialog, so host plugins place structured JSON
  *  into `ctx.ui.ask(sessionId, { kind: "input", title, placeholder })`. */
+import { PERMISSION_ENVELOPE_KEY, PERMISSION_PLACEHOLDER, readPermissionEnvelope } from "@qianji/protocol";
 import { isRecord } from "@qianji/protocol";
 
 export const BATCH_ASK_ENVELOPE_KEY = "__piDeckBatchAsk";
 export const BATCH_ASK_PLACEHOLDER = "__piDeckBatchAsk__";
 export const QIANJI_QUESTION_ENVELOPE_KEY = "__qianjiQuestion";
 export const QIANJI_QUESTION_PLACEHOLDER = "__qianjiQuestion__";
-export const QIANJI_PERMISSION_ENVELOPE_KEY = "__qianjiPermission";
-export const QIANJI_PERMISSION_PLACEHOLDER = "__qianjiPermission__";
 
 export type BatchAskType = "select" | "confirm" | "input" | "editor";
 
@@ -126,22 +125,8 @@ export function parseBatchAskEnvelope(title: string, placeholder?: string): Batc
 
 export function isPermissionEnvelopeRequest(method: string, title?: string, placeholder?: string): boolean {
   if (method !== "input") return false;
-  if (placeholder === QIANJI_PERMISSION_PLACEHOLDER) return true;
-  return typeof title === "string" && title.includes(QIANJI_PERMISSION_ENVELOPE_KEY);
-}
-
-export function parsePermissionEnvelopeHeadline(title: string, placeholder?: string): string | null {
-  if (placeholder !== QIANJI_PERMISSION_PLACEHOLDER && !title.includes(QIANJI_PERMISSION_ENVELOPE_KEY)) {
-    return null;
-  }
-  try {
-    const parsed: unknown = JSON.parse(title);
-    if (!isRecord(parsed) || parsed[QIANJI_PERMISSION_ENVELOPE_KEY] !== 1) return null;
-    const rawTitle = typeof parsed.title === "string" ? parsed.title.trim() : "";
-    return rawTitle || "需要权限确认";
-  } catch {
-    return null;
-  }
+  if (placeholder === PERMISSION_PLACEHOLDER) return true;
+  return typeof title === "string" && title.includes(PERMISSION_ENVELOPE_KEY);
 }
 
 export function serializeBatchAskResponse(answers: BatchAskAnswer[], cancelled = false): string {
@@ -156,8 +141,8 @@ export function batchAskHeadline(envelope: BatchAskEnvelope): string {
 
 export function headlineForUiRequest(method: string, title?: string, placeholder?: string): string | undefined {
   if (method === "input" && title) {
-    const permHeadline = parsePermissionEnvelopeHeadline(title, placeholder);
-    if (permHeadline !== null) return permHeadline;
+    const permission = readPermissionEnvelope({ method, title, placeholder });
+    if (permission !== null) return permission.title;
     const batch = parseBatchAskEnvelope(title, placeholder);
     if (batch) return batchAskHeadline(batch);
   }

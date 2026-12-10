@@ -1,3 +1,4 @@
+import { readPermissionEnvelope } from "@qianji/protocol";
 import { parseConfirmDiffMessage } from "@qianji/protocol";
 import { useMemo, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { ArrowRight, Check, CircleHelp, ShieldCheck, X } from "lucide-react";
@@ -7,7 +8,6 @@ import { ExtensionBatchDialog } from "./ExtensionBatchDialog";
 import {
   diffLineClass,
   ExtensionPermissionFallback,
-  parseFallbackPermissionEnvelope,
 } from "./ExtensionPermissionFallback";
 
 function initialDialogValue(request: ExtensionUIRequest): string {
@@ -45,7 +45,7 @@ export function ExtensionDialog({
   const requestPlaceholder = request.method === "input" ? request.placeholder : undefined;
 
   const permissionEnvelope = useMemo(
-    () => parseFallbackPermissionEnvelope(request),
+    () => readPermissionEnvelope(request),
     [request],
   );
 
