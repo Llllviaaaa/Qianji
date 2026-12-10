@@ -5,8 +5,9 @@ export function normalizePreviewUrl(raw: string): string {
   const trimmed = raw.trim();
   if (trimmed === "") return "";
   if (/^https?:\/\//i.test(trimmed)) return trimmed;
-  if (/^[a-zA-Z][a-zA-Z\d+.-]*:/.test(trimmed)) return trimmed;
+  // `localhost:5173` also looks like a scheme, so local hosts are recognised first.
   if (/^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:\/|$)/i.test(trimmed)) return `http://${trimmed}`;
+  if (/^[a-zA-Z][a-zA-Z\d+.-]*:/.test(trimmed)) return trimmed;
   return `https://${trimmed}`;
 }
 
