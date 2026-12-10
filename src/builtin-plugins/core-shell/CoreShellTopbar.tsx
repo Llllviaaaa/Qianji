@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import { ChevronDown, Menu } from "lucide-react";
 import {
   useClientContributions,
@@ -13,6 +13,7 @@ import { LegacyContributionHost, type CoreShellTopbarProps, type SlotComponentPr
 import { BotHandoffReturnChip } from "./CoreShellModeSwitch";
 import { aggregateDiffStats, resolveActiveSessionTitle } from "./shellHelpers";
 import { errorMessage } from "@qianji/protocol";
+import { useDismissMenu } from "./useDismissMenu";
 
 const NOOP_UNSUB = (): void => undefined;
 
@@ -49,28 +50,7 @@ export function CoreShellTopbar(props: SlotComponentProps<CoreShellTopbarProps, 
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState("");
 
-  useEffect(() => {
-    if (!moreOpen || typeof document === "undefined" || typeof window === "undefined") {
-      return undefined;
-    }
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target instanceof Element ? event.target : null;
-      if (target !== null && !target.closest(".title-actions")) {
-        setMoreOpen(false);
-      }
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !event.defaultPrevented) {
-        setMoreOpen(false);
-      }
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [moreOpen]);
+  useDismissMenu(moreOpen, ".title-actions", () => setMoreOpen(false));
 
   const sidebarVisible = navSnap?.sidebarVisible ?? true;
   const newTask = navSnap?.newTask ?? true;

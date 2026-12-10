@@ -2,7 +2,7 @@
  * Message stream helpers, Muse Floating Topbar, and Quick-Option Bubble renderer
  * for `BotChatView` (`src/builtin-plugins/bot-mode/BotChatThreadWidgets.tsx`).
  */
-import { useEffect, useRef, useState, type ReactElement } from "react";
+import { useRef, useState, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import {
   ArrowUpRight,
@@ -33,6 +33,7 @@ import {
 import { BotDeliverableCardList } from "./BotDeliverableCards";
 import { stripLocalMarkdownImages } from "./botDeliverableFiles";
 import type { BotActiveFilePreviewTarget } from "./botUiAtoms";
+import { useDismissMenu } from "./useDismissMenu";
 
 export { extractBotQuickOptions, filterVisibleBotMessages, stripBotThinking };
 
@@ -110,23 +111,7 @@ export function BotChatFloatingTopbar(props: {
   const [menuOpen, setMenuOpen] = useState(false);
   const anchorRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
-    if (!menuOpen || typeof document === "undefined") return undefined;
-    const onPointerDown = (event: MouseEvent) => {
-      if (anchorRef.current !== null && !anchorRef.current.contains(event.target as Node)) {
-        setMenuOpen(false);
-      }
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMenuOpen(false);
-    };
-    document.addEventListener("mousedown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [menuOpen]);
+  useDismissMenu(menuOpen, anchorRef, () => setMenuOpen(false));
 
   const canShowQuickMenu = availableModels.length > 0 && onSelectPrimaryModel !== undefined;
 

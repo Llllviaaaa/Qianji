@@ -22,6 +22,7 @@ import {
   WORKSPACE_PANEL_BOUNDS,
 } from "./shellHelpers";
 import { useCorePanelResize } from "./useCorePanelResize";
+import { useDismissMenu } from "./useDismissMenu";
 
 const NOOP_UNSUB = (): void => undefined;
 
@@ -208,31 +209,10 @@ export function CoreShellRoot(props: SlotComponentProps<CoreRootSlotProps, "root
   }, [handleToggleSidebar, navigationService, sidebarVisible]);
 
   // Dismiss hover-preview sidebar on outside pointerdown or Escape.
-  useEffect(() => {
-    if (!sidebarHoverPreview || sidebarVisible || typeof document === "undefined" || typeof window === "undefined") {
-      return undefined;
-    }
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target instanceof Element ? event.target : null;
-      if (target !== null && target.closest(".primary-sidebar-panel, [data-sidebar-toggle], .sidebar-hover-zone")) {
-        return;
-      }
-      setHoverCloseScheduled(false);
-      setSidebarHoverPreview(false);
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !event.defaultPrevented) {
-        setHoverCloseScheduled(false);
-        setSidebarHoverPreview(false);
-      }
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [sidebarHoverPreview, sidebarVisible]);
+  useDismissMenu(sidebarHoverPreview && !sidebarVisible, ".primary-sidebar-panel, [data-sidebar-toggle], .sidebar-hover-zone", () => {
+    setHoverCloseScheduled(false);
+    setSidebarHoverPreview(false);
+  });
 
   const handleSidebarWidthChange = useCallback(
     (nextWidth: number) => {

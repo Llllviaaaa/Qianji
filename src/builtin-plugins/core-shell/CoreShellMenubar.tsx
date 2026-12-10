@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useState, useSyncExternalStore } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ArrowLeft, ArrowRight, Minus, Square, X } from "lucide-react";
 import {
@@ -18,6 +18,7 @@ import {
   TRANSCRIPT_DENSITY_LABELS,
   TRANSCRIPT_DENSITY_ORDER,
 } from "./shellHelpers";
+import { useDismissMenu } from "./useDismissMenu";
 
 const NOOP_UNSUB = (): void => undefined;
 
@@ -105,28 +106,7 @@ export function CoreShellMenubar(props: SlotComponentProps<CoreShellMenubarProps
   const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
   const appWindow = isTauri ? getCurrentWindow() : null;
 
-  useEffect(() => {
-    if (appMenu === null || typeof document === "undefined" || typeof window === "undefined") {
-      return undefined;
-    }
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target instanceof Element ? event.target : null;
-      if (target !== null && !target.closest(".app-menu-bar, .app-menu-dropdown")) {
-        setAppMenu(null);
-      }
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !event.defaultPrevented) {
-        setAppMenu(null);
-      }
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [appMenu]);
+  useDismissMenu(appMenu !== null, ".app-menu-bar, .app-menu-dropdown", () => setAppMenu(null));
 
   const hasToolsMenu = menuService?.hasItems("menubar.tools") ?? false;
   const menus: readonly AppMenuKey[] = hasToolsMenu ? [...BUILTIN_MENUS, "tools"] : BUILTIN_MENUS;
