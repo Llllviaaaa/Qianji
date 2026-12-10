@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { arch, platform, release } from "node:os";
 import { join } from "node:path";
-import { zip, type ZipEntry } from "@qianji/kernel";
+import { writeJsonAtomic, zip, type ZipEntry } from "@qianji/kernel";
 import { redactSensitiveText } from "@qianji/protocol";
 import type { CrashRecord, ObservabilityExportResult } from "./types.ts";
 
@@ -116,12 +116,7 @@ export function readLastAckedAt(logsDir: string): string | null {
 
 export function writeLastAckedAt(logsDir: string, acknowledgedAt: string): void {
   try {
-    mkdirSync(logsDir, { recursive: true });
-    writeFileSync(
-      join(logsDir, STATE_FILENAME),
-      `${JSON.stringify({ v: 1, lastAckedAt: acknowledgedAt }, null, 2)}\n`,
-      "utf8",
-    );
+    writeJsonAtomic(join(logsDir, STATE_FILENAME), { v: 1, lastAckedAt: acknowledgedAt });
   } catch {
     // Non-fatal on read-only file systems.
   }

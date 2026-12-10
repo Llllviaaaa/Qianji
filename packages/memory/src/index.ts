@@ -4,8 +4,8 @@
  * independent injection switches, and unified-diff confirmation before Agent writes.
  */
 import { existsSync, rmSync } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, isAbsolute, join, resolve } from "node:path";
+import { readFile, realpath } from "node:fs/promises";
+import { isAbsolute, join, resolve } from "node:path";
 import type { Context } from "@deepseek-ai/cordis";
 import { writeFileAtomic } from "@qianji/kernel";
 import "@qianji/permissions";
@@ -61,8 +61,9 @@ export async function readMemory(path: string): Promise<string> {
 
 export async function saveMemory(path: string, content: string): Promise<void> {
   if (Buffer.byteLength(content, "utf8") > MAX_MEMORY_BYTES) throw new Error("Local memory cannot exceed 256 KB");
-  await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, content, { encoding: "utf8", mode: 0o600 });
+  // Replace the file a link points to, not the link itself.
+  const target = await realpath(path).catch(() => path);
+  writeFileAtomic(target, content, { mode: 0o600 });
 }
 
 export interface MemoryToolOptions {
