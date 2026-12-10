@@ -1244,3 +1244,21 @@ describe("question answers", () => {
     });
   });
 });
+
+describe("hand-written question envelopes", () => {
+  it("keeps numeric ids, questions, labels and values", () => {
+    const title = JSON.stringify({
+      __piDeckBatchAsk: 1,
+      questions: [{ id: 7, question: 42, type: "select", options: [{ label: "A", value: 1 }, { label: 5 }] }],
+    });
+    expect(readQuestionEnvelope({ method: "input", title, placeholder: "__piDeckBatchAsk__" })?.questions).toEqual([
+      {
+        id: "7",
+        question: "42",
+        type: "select",
+        options: [{ label: "A", value: "1" }, { label: "5", value: "5" }],
+        allowOther: true,
+      },
+    ]);
+  });
+});

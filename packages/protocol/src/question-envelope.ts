@@ -66,6 +66,12 @@ export function stripRecommendedPrefix(rawLabel: string): { label: string; detec
   return { label: trimmed, detectedRecommended: false };
 }
 
+/** A text field of a request. Numbers and booleans count: hand-written envelopes use them for ids and values. */
+function readText(value: unknown): string | undefined {
+  if (typeof value === "string") return value;
+  return typeof value === "number" || typeof value === "boolean" ? String(value) : undefined;
+}
+
 export function normalizeQuestionOptions(rawOptions: unknown): QuestionOption[] {
   if (!Array.isArray(rawOptions)) return [];
   const normalized: QuestionOption[] = [];
@@ -82,9 +88,8 @@ export function normalizeQuestionOptions(rawOptions: unknown): QuestionOption[] 
       continue;
     }
     if (!isRecord(item)) continue;
-    const rawLabel = typeof item.label === "string" ? item.label : typeof item.value === "string" ? item.value : "";
-    const { label, detectedRecommended } = stripRecommendedPrefix(rawLabel);
-    const rawValue = typeof item.value === "string" && item.value.trim() !== "" ? item.value.trim() : label;
+    const { label, detectedRecommended } = stripRecommendedPrefix(readText(item.label) ?? readText(item.value) ?? "");
+    const rawValue = readText(item.value)?.trim() || label;
     if (label === "" && rawValue === "") continue;
     const description =
       typeof item.description === "string" && item.description.trim() !== "" ? item.description.trim() : undefined;
@@ -130,11 +135,11 @@ export function normalizeQuestionnaireInput(
   for (let index = 0; index < rawList.length && questions.length < maxQuestions; index += 1) {
     const raw = rawList[index];
     if (!isRecord(raw)) continue;
-    const questionText = typeof raw.question === "string" ? raw.question.trim() : "";
+    const questionText = readText(raw.question)?.trim() ?? "";
     if (questionText === "") continue;
     const options = normalizeQuestionOptions(raw.options);
     const type = normalizeQuestionKind(raw.type, options.length > 0);
-    let id = typeof raw.id === "string" && raw.id.trim() !== "" ? raw.id.trim() : `q${questions.length + 1}`;
+    let id = readText(raw.id)?.trim() || `q${questions.length + 1}`;
     if (usedIds.has(id)) {
       id = `${id}_${questions.length + 1}`;
     }

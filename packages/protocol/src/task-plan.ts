@@ -35,8 +35,9 @@ const STATUS_SPELLINGS: ReadonlyMap<unknown, PlanItemStatus> = new Map<unknown, 
 function readStep(value: unknown, index: number): TaskPlanStep[] {
   if (!isRecord(value)) return [];
   const text = TEXT_KEYS.map((key) => value[key]).find((entry) => typeof entry === "string" && entry.trim() !== "");
-  const status = STATUS_SPELLINGS.get(value.status);
-  if (typeof text !== "string" || !status) return [];
+  if (typeof text !== "string") return [];
+  // A step is never hidden for its status: other agents' todo tools omit it or use their own words.
+  const status = STATUS_SPELLINGS.get(value.status) ?? "pending";
   const id = typeof value.id === "string" && value.id.trim() ? value.id.trim() : `step-${index + 1}`;
   return [{ id, text: text.trim(), status }];
 }

@@ -42,4 +42,12 @@ describe("latestTaskPlan", () => {
     const todo = turn("a1", { name: "mcp__agent__TodoWrite", args: { todos: [{ content: "写测试", status: "done" }] } });
     expect(latestTaskPlan([todo])?.steps).toEqual([{ id: "step-1", text: "写测试", status: "completed" }]);
   });
+
+  it("shows a step as pending when its status is missing or unfamiliar", () => {
+    const todo = turn("a1", { args: { items: [{ text: "无状态" }, { text: "陌生状态", status: "blocked" }] } });
+    expect(latestTaskPlan([todo])?.steps.map((step) => [step.text, step.status])).toEqual([
+      ["无状态", "pending"],
+      ["陌生状态", "pending"],
+    ]);
+  });
 });
