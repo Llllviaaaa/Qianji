@@ -10,6 +10,7 @@ import { ArrowUpRight, Menu, Phone, Trash2 } from "lucide-react";
 import { useFrontendService, type AttachmentPayload } from "@qianji/client";
 import { BotChatComposer } from "./BotChatComposer";
 import { openBotModal, patchBotUi, useBotController, useBotSnapshot, useBotUiState } from "./botStore";
+import { toggleBotVoiceCall } from "./botUiActions";
 
 export function BotCreateSpaceView({
   ctx,
@@ -53,11 +54,7 @@ export function BotCreateSpaceView({
             <button
               type="button"
               className={`qj-muse-pill-btn${ui.voiceCallActive ? " active" : ""}`}
-              onClick={() => {
-                const next = !ui.voiceCallActive;
-                patchBotUi({ voiceCallActive: next });
-                navigationService?.showToast(next ? "实时语音模式已开启" : "已结束语音模式", "info");
-              }}
+              onClick={() => toggleBotVoiceCall(ui.voiceCallActive, navigationService)}
             >
               <Phone size={14} strokeWidth={1.85} />
               <span>{ui.voiceCallActive ? "通话中" : "通话"}</span>

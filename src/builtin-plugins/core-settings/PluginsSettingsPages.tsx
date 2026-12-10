@@ -18,15 +18,13 @@ import {
   useWorkspaceState,
 } from "@qianji/client";
 import {
-  ClientSlotsService,
-  clientSlotsRegistry,
   type SettingsPageSlotProps,
   type SettingsSectionSlotProps,
   type SlotComponentProps,
-  type SlotRegistry,
 } from "@qianji/client-slots";
 import { Badge, Button, Card, Switch } from "@qianji/client-primitives";
 import { buildSlotOwnershipRows } from "./slotCatalogMetadata";
+import { resolveSlotRegistry } from "./resolveSlotRegistry";
 
 type PageCompProps = SlotComponentProps<SettingsPageSlotProps, "root">;
 type SectionCompProps = SlotComponentProps<SettingsSectionSlotProps, "root">;
@@ -45,14 +43,7 @@ export function PluginsSettingsSlotPage({ ctx, cwd, closeSettings, renderFactory
   const contributions = useClientContributions();
   const hostConnected = rpcState?.hostStatus === "connected" || workspaceState?.hostConnected === true;
   const effectiveCwd = workspaceState?.cwd || cwd || "";
-  const registry = useMemo<SlotRegistry>(() => {
-    const svc = (ctx as { get?(name: string): unknown } | undefined)?.get?.("slots");
-    if (svc instanceof ClientSlotsService) return svc.registry;
-    if (typeof svc === "object" && svc !== null && "registry" in svc) {
-      return (svc as { registry: SlotRegistry }).registry;
-    }
-    return clientSlotsRegistry;
-  }, [ctx]);
+  const registry = useMemo(() => resolveSlotRegistry(ctx), [ctx]);
   const hasHostFactory = registry.getFactoryCandidates("host.settings.plugins").length > 0;
   const rawNavPage = navigationState?.settingsPage;
   const initialExpandPluginId =
@@ -194,14 +185,7 @@ export function PluginsSlotsShortcutSection({ page, ctx }: SectionCompProps): Re
   const ambientCtx = useClientContext(ctx);
   const resolvedCtx = ctx ?? ambientCtx;
   const navigationService = useFrontendService("navigationService", resolvedCtx);
-  const registry = useMemo<SlotRegistry>(() => {
-    const svc = (resolvedCtx as { get?(name: string): unknown } | undefined)?.get?.("slots");
-    if (svc instanceof ClientSlotsService) return svc.registry;
-    if (typeof svc === "object" && svc !== null && "registry" in svc) {
-      return (svc as { registry: SlotRegistry }).registry;
-    }
-    return clientSlotsRegistry;
-  }, [resolvedCtx]);
+  const registry = useMemo(() => resolveSlotRegistry(resolvedCtx), [resolvedCtx]);
 
   const version = useSyncExternalStore(registry.subscribe, registry.getVersion, registry.getVersion);
   const overrides = useSlotOverrides(registry.overrides);

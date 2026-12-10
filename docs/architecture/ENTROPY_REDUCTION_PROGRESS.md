@@ -80,7 +80,7 @@ Baseline `68aa613` (10 feature commits after Wave 7). Branch `refactor/entropy-r
 
 | Metric | Baseline (`68aa613`) | Current | Guard |
 |---|---|---|---|
-| Identical ≥ 5-line function bodies across files (`src/`, `plugins/`, `packages/*/src`) | 55 groups (68 surplus copies) | R2-1: 40 groups · R2-2: 32 · **R2-3: 31 groups** (29 burn-down + 2 justified cross-plane twins) | `KNOWN_CLONES` / `ALLOWED_CLONES` ratchet in `test-canonical-implementations` |
+| Identical ≥ 5-line function bodies across files (`src/`, `plugins/`, `packages/*/src`) | 55 groups (68 surplus copies) | R2-1: 40 groups · R2-2: 32 · **R2-3: 31 groups** (29 burn-down + 2 justified cross-plane twins) · **R2-6: 25 groups** (23 + 2) | `KNOWN_CLONES` / `ALLOWED_CLONES` ratchet in `test-canonical-implementations` |
 | RPC param validation implementations | 1 Host-only module + 5 package-local copies | **1** (`@qianji/rpc` `params.ts`) | `CANONICAL_HOMES` |
 | `sessionId` → `Session` resolvers | 7 | **1** (`reqSession`) | `CANONICAL_HOMES` |
 | Child-session workspace write guards | 2 (subagents, swarm) | **1** (`@qianji/subagents` `workspace-guard.ts`) | `CANONICAL_HOMES` |

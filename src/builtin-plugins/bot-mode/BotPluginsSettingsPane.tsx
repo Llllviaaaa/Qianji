@@ -12,6 +12,7 @@ import { useBotRpcService, useFrontendService } from "@qianji/client";
 import { Switch } from "@qianji/client-primitives";
 import type { PluginInfo, PluginListResult } from "@qianji/protocol";
 import { openBotConnector, openHostSettingsFromBot } from "./botStore";
+import { useEscapeToClose } from "./botUiActions";
 
 type FilterTab = "bot-capable" | "bot-active" | "connectors";
 
@@ -100,17 +101,7 @@ export function BotPluginConfigModal({
     }
   };
 
-  useEffect(() => {
-    if (typeof window === "undefined") return undefined;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.stopPropagation();
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown, true);
-    return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [onClose]);
+  useEscapeToClose(onClose);
 
   return (
     <div className="qj-bot-modal-backdrop" data-escape-layer="" onClick={onClose} style={{ zIndex: 1120 }}>

@@ -31,15 +31,9 @@ import {
   classifyBotDeliverablePath,
   parseCsvPreviewRows,
 } from "./botDeliverableFiles";
-import { BotFilePreviewStage, renderBotPreviewKindIcon } from "./BotFilePreviewStage";
+import { BotFilePreviewStage } from "./BotFilePreviewStage";
 import { closeActiveBotModal, type BotActiveFilePreviewTarget } from "./botUiAtoms";
-
-function formatFileBytes(bytes?: number): string {
-  if (typeof bytes !== "number" || !Number.isFinite(bytes) || bytes <= 0) return "";
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
+import { formatBotFileBytes, renderBotFileKindIcon } from "./botFileDisplay";
 
 function triggerBrowserDownload(blob: Blob, fileName: string): void {
   if (typeof document === "undefined" || typeof URL === "undefined") return;
@@ -136,7 +130,7 @@ function BotFilePreviewInner({
       effectiveKind === "csv") &&
     typeof textContent === "string";
 
-  const sizeLabel = formatFileBytes(loaded?.size) || target.sizeLabel || "";
+  const sizeLabel = formatBotFileBytes(loaded?.size) || target.sizeLabel || "";
   const locationLabel =
     loaded?.location === "box"
       ? "虚拟电脑 /workspace"
@@ -239,7 +233,7 @@ function BotFilePreviewInner({
         <header className="qj-bot-preview-head">
           <div className="qj-bot-preview-head-left">
             <span className={`qj-bot-file-card-icon kind-${effectiveKind}`} aria-hidden="true">
-              {renderBotPreviewKindIcon(effectiveKind)}
+              {renderBotFileKindIcon(effectiveKind)}
             </span>
             <div className="qj-bot-preview-head-copy">
               <div className="qj-bot-preview-title" title={target.path}>

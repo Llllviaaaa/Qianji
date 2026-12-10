@@ -8,41 +8,12 @@ import {
   AudioLines,
   Download,
   ExternalLink,
-  FileArchive,
-  FileCode,
-  FileSpreadsheet,
-  FileText,
-  Film,
-  Globe,
-  Image as ImageIcon,
   LoaderCircle,
 } from "lucide-react";
 import { Markdown } from "@qianji/client-primitives";
 import type { BotFileCardKind } from "@qianji/protocol";
 import { openBotFilePreview } from "./botUiAtoms";
-
-export function renderBotPreviewKindIcon(kind: BotFileCardKind): ReactElement {
-  switch (kind) {
-    case "image":
-    case "svg":
-      return <ImageIcon size={17} strokeWidth={1.85} />;
-    case "video":
-      return <Film size={17} strokeWidth={1.85} />;
-    case "audio":
-      return <AudioLines size={17} strokeWidth={1.85} />;
-    case "csv":
-      return <FileSpreadsheet size={17} strokeWidth={1.85} />;
-    case "html":
-      return <Globe size={17} strokeWidth={1.85} />;
-    case "code":
-    case "json":
-      return <FileCode size={17} strokeWidth={1.85} />;
-    case "archive":
-      return <FileArchive size={17} strokeWidth={1.85} />;
-    default:
-      return <FileText size={17} strokeWidth={1.85} />;
-  }
-}
+import { renderBotFileKindIcon } from "./botFileDisplay";
 
 function buildSvgStageDocument(svgSource: string): string {
   return `<!DOCTYPE html><html><head><meta charset="utf-8" /><style>
@@ -201,7 +172,7 @@ export function BotFilePreviewStage(props: {
   return (
     <div className="qj-bot-preview-binary-card">
       <span className={`qj-bot-file-card-icon kind-${effectiveKind}`} aria-hidden="true">
-        {renderBotPreviewKindIcon(effectiveKind)}
+        {renderBotFileKindIcon(effectiveKind)}
       </span>
       <div className="qj-bot-preview-state-title">{displayTitle}</div>
       <div className="qj-bot-preview-state-sub">

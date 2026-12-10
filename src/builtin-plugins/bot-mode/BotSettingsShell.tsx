@@ -41,6 +41,7 @@ import {
   type BotSettingsTab,
 } from "./botStore";
 import { openLive2DShowcase } from "./live2d/live2dDirectorStore";
+import { closeBotConnectorDrilldown } from "./botUiActions";
 
 export interface BotSettingsTabMeta {
   readonly id: BotSettingsTab;
@@ -204,18 +205,7 @@ export function BotSettingsShell({
     return mergedCatalog.find((c) => c.id === cid)?.name ?? cid;
   })();
 
-  const handleDrilldownBack = () => {
-    if (ui.connectorOriginTab !== null && ui.connectorOriginTab !== "connectors") {
-      patchBotUi({
-        settingsTab: ui.connectorOriginTab,
-        activeConnectorId: null,
-        connectorOriginTab: null,
-        serverFeedback: null,
-      });
-      return;
-    }
-    patchBotUi({ activeConnectorId: null, connectorOriginTab: null, serverFeedback: null });
-  };
+  const handleDrilldownBack = () => closeBotConnectorDrilldown(ui.connectorOriginTab);
 
   const originBackLabel =
     ui.connectorOriginTab !== null && ui.connectorOriginTab !== "connectors"

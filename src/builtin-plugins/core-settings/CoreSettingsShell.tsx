@@ -11,7 +11,6 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import type { Context } from "@deepseek-ai/cordis";
 import {
   Boxes,
   Cpu,
@@ -35,15 +34,13 @@ import {
   type SettingsSlotContext,
 } from "@qianji/client";
 import {
-  ClientSlotsService,
   LegacyContributionHost,
-  clientSlotsRegistry,
   type CoreShellModalProps,
   type SettingsShellSlotProps,
   type SlotComponentProps,
-  type SlotRegistry,
 } from "@qianji/client-slots";
 import { CoreSettingsNav, type SettingsNavEntry } from "./CoreSettingsNav";
+import { resolveSlotRegistry } from "./resolveSlotRegistry";
 
 export interface BuiltinSettingsPageMeta {
   readonly id: "general" | "appearance" | "providers" | "plugins" | "slots";
@@ -101,15 +98,6 @@ function pluginSettingsPageId(page: string): string | undefined {
 
 interface ResolvedSettingsNavEntry extends SettingsNavEntry {
   readonly legacyPluginPage?: ClientSettingsPageContribution;
-}
-
-function resolveRegistry(ctx: Context | undefined): SlotRegistry {
-  const svc = (ctx as { get?(name: string): unknown } | undefined)?.get?.("slots");
-  if (svc instanceof ClientSlotsService) return svc.registry;
-  if (typeof svc === "object" && svc !== null && "registry" in svc) {
-    return (svc as { registry: SlotRegistry }).registry;
-  }
-  return clientSlotsRegistry;
 }
 
 function matchingLegacySections(
@@ -174,7 +162,7 @@ export function CoreSettingsShell({
   const navigationService = useFrontendService("navigationService", resolvedCtx);
   const themeService = useFrontendService("themeService", resolvedCtx);
   const themeState = useThemeState(resolvedCtx);
-  const registry = useMemo(() => resolveRegistry(resolvedCtx), [resolvedCtx]);
+  const registry = useMemo(() => resolveSlotRegistry(resolvedCtx), [resolvedCtx]);
   const registryVersion = useSyncExternalStore(registry.subscribe, registry.getVersion, registry.getVersion);
   const { settingsPages: legacyPages, settingsSections: legacySections } = useClientContributions();
 

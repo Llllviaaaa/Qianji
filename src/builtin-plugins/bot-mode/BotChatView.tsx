@@ -24,6 +24,7 @@ import {
   isRemoteDesktopMode, patchComputerStudioUi, useComputerStudioSnapshot, useComputerStudioUi,
 } from "./computer-studio/computerStudioStore";
 import { resolveEffectiveBotModel, resolvePendingAutoSend, useBotChatScroll } from "./useBotChatScroll";
+import { toggleBotVoiceCall } from "./botUiActions";
 
 export { resolvePendingAutoSend };
 
@@ -337,11 +338,7 @@ export function BotChatColumn(props: {
           onOpenApprovals={() => {
             patchBotUi({ activeView: "chat", rightPanelOpen: true, rightTab: "approvals" });
           }}
-          onToggleVoice={() => {
-            const next = !ui.voiceCallActive;
-            patchBotUi({ voiceCallActive: next });
-            navigationService?.showToast(next ? "实时语音模式已开启" : "已结束语音模式", "info");
-          }}
+          onToggleVoice={() => toggleBotVoiceCall(ui.voiceCallActive, navigationService)}
           onToggleComputer={
             showRemoteComputerToggle
               ? () => patchComputerStudioUi({ expandedDesktop: !studioUi.expandedDesktop })
