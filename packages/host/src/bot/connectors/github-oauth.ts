@@ -3,7 +3,7 @@
  * & Authenticated GitHub REST API Engine
  * (`packages/host/src/bot/connectors/github-oauth.ts`).
  */
-import type { GitHubDeviceFlowStartResult, GitHubOAuthConfigSource } from "@qianji/protocol";
+import type { GitHubDeviceFlowStartResult, GitHubOAuthConfigSource, GitHubOAuthConfigStatus } from "@qianji/protocol";
 export type { GitHubDeviceFlowStartResult, GitHubOAuthConfigSource };
 import { cloudApiBase } from "./api-base.ts";
 import type { Credentials } from "@qianji/llm";
@@ -51,15 +51,6 @@ export interface GitHubOAuthClientConfig {
   readonly brokerUrl?: string;
 }
 
-
-export interface GitHubOAuthConfigStatus {
-  readonly configured: boolean;
-  readonly source: GitHubOAuthConfigSource;
-  readonly clientId: string;
-  readonly hasClientSecret: boolean;
-  readonly usesBroker: boolean;
-  readonly hasKeychainOverride: boolean;
-}
 
 export async function saveGitHubOAuthClientConfig(
   credentials: Credentials | undefined,

@@ -4,23 +4,14 @@
  * Allows inspecting, configuring, or clearing the GitHub OAuth App Client ID
  * (and optional Client Secret for 1-click loopback redirect vs. secretless Device Flow).
  */
-import type { GitHubOAuthConfigSource } from "@qianji/protocol";
+import type { GitHubOAuthConfigStatus } from "@qianji/protocol";
 import { useEffect, useState, type FormEvent, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { ChevronDown, ExternalLink, Eye, EyeOff, Lock, Pencil, Trash2 } from "lucide-react";
 import { useBotRpcService, useFrontendService } from "@qianji/client";
 import { ConnectorBrandIcon } from "./BotConnectorLogos";
 
-export interface GitHubOAuthStatusPayload {
-  readonly configured: boolean;
-  readonly source: GitHubOAuthConfigSource;
-  readonly clientId: string;
-  readonly hasClientSecret: boolean;
-  readonly usesBroker: boolean;
-  readonly hasKeychainOverride: boolean;
-}
-
-const SOURCE_LABELS: Readonly<Record<GitHubOAuthStatusPayload["source"], string>> = {
+const SOURCE_LABELS: Readonly<Record<GitHubOAuthConfigStatus["source"], string>> = {
   keychain: "系统保险箱",
   env: "本地环境变量",
   builtin: "安装包内置",
@@ -84,7 +75,7 @@ export function BotGitHubOAuthConfigCard({ ctx }: { readonly ctx?: Context }): R
   const rpcService = useBotRpcService(ctx);
   const navigationService = useFrontendService("navigationService", ctx);
 
-  const [status, setStatus] = useState<GitHubOAuthStatusPayload | null>(null);
+  const [status, setStatus] = useState<GitHubOAuthConfigStatus | null>(null);
   const [editing, setEditing] = useState(false);
   const [clientId, setClientId] = useState("");
   const [clientSecret, setClientSecret] = useState("");
@@ -97,7 +88,7 @@ export function BotGitHubOAuthConfigCard({ ctx }: { readonly ctx?: Context }): R
     if (!rpcService) return undefined;
     let cancelled = false;
     rpcService
-      .call<GitHubOAuthStatusPayload>("bot.connector.githubOAuthStatus", {})
+      .call<GitHubOAuthConfigStatus>("bot.connector.githubOAuthStatus", {})
       .then((res) => {
         if (cancelled || !res) return;
         setStatus(res);
@@ -122,7 +113,7 @@ export function BotGitHubOAuthConfigCard({ ctx }: { readonly ctx?: Context }): R
     }
     setBusy(true);
     try {
-      const next = await rpcService.call<GitHubOAuthStatusPayload & { ok: boolean }>(
+      const next = await rpcService.call<GitHubOAuthConfigStatus & { ok: boolean }>(
         "bot.connector.githubOAuthConfigSave",
         {
           clientId: cleanId,
@@ -147,7 +138,7 @@ export function BotGitHubOAuthConfigCard({ ctx }: { readonly ctx?: Context }): R
     if (!rpcService) return;
     setBusy(true);
     try {
-      const next = await rpcService.call<GitHubOAuthStatusPayload & { ok: boolean }>(
+      const next = await rpcService.call<GitHubOAuthConfigStatus & { ok: boolean }>(
         "bot.connector.githubOAuthConfigClear",
         {},
       );

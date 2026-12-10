@@ -12,6 +12,7 @@ import { join } from "node:path";
 import type { Credentials } from "@qianji/llm";
 import type { McpServerConfig } from "@qianji/mcp";
 import { fetchGitHubViewerLogin } from "./cloud-connectors.ts";
+import type { GoogleConnectorId } from "./google-oauth.ts";
 
 export type GoogleWorkspaceServiceId = "gmail" | "calendar" | "drive";
 
@@ -193,12 +194,12 @@ export function connectorToGwsService(connectorId: string): GoogleWorkspaceServi
 }
 
 export function buildGwsStdioMcpConfig(
-  connectorId: "gmail" | "calendar" | "google_drive",
+  connectorId: GoogleConnectorId,
   probe: Pick<GwsProbeResult, "command" | "baseArgs">,
   extraEnv: Record<string, string> = {},
 ): McpServerConfig {
   const service = connectorToGwsService(connectorId);
-  const names: Record<"gmail" | "calendar" | "google_drive", string> = {
+  const names: Record<GoogleConnectorId, string> = {
     gmail: "Gmail (Google Workspace MCP)",
     calendar: "Google Calendar (Google Workspace MCP)",
     google_drive: "Google Drive (Google Workspace MCP)",

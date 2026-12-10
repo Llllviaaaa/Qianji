@@ -187,3 +187,13 @@ export interface GitHubDeviceFlowStartResult {
 
 /** Where the GitHub OAuth client id in use comes from. */
 export type GitHubOAuthConfigSource = "keychain" | "env" | "builtin" | "none";
+
+/** What `bot.connector.githubOAuthStatus` reports; never includes the secret. */
+export interface GitHubOAuthConfigStatus {
+  readonly configured: boolean;
+  readonly source: GitHubOAuthConfigSource;
+  readonly clientId: string;
+  readonly hasClientSecret: boolean;
+  readonly usesBroker: boolean;
+  readonly hasKeychainOverride: boolean;
+}

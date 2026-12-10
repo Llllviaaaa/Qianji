@@ -6,6 +6,7 @@
  * 2. One-time GitHub OAuth App credential setup (`open === true`) when no built-in
  *    `QIANJI_GITHUB_OAUTH_CLIENT_ID` is baked into a local source build yet.
  */
+import type { GitHubOAuthConfigStatus } from "@qianji/protocol";
 import type { GitHubDeviceFlowStartResult } from "@qianji/protocol";
 import { useEffect, useState, type FormEvent, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
@@ -15,7 +16,6 @@ import type { BotSnapshotResult, McpServerConfig } from "@qianji/protocol";
 import { ConnectorBrandIcon } from "./BotConnectorLogos";
 import {
   GitHubCredentialSetupGuide,
-  type GitHubOAuthStatusPayload,
 } from "./BotGitHubOAuthConfigCard";
 import { botDataStore } from "./botStore";
 
@@ -39,7 +39,7 @@ export function BotGitHubOAuthModal({
   const rpcService = useBotRpcService(ctx);
   const navigationService = useFrontendService("navigationService", ctx);
 
-  const [status, setStatus] = useState<GitHubOAuthStatusPayload | null>(null);
+  const [status, setStatus] = useState<GitHubOAuthConfigStatus | null>(null);
   const [clientId, setClientId] = useState("");
   const [clientSecret, setClientSecret] = useState("");
   const [showSecret, setShowSecret] = useState(false);
@@ -53,7 +53,7 @@ export function BotGitHubOAuthModal({
     if (!open || !rpcService) return undefined;
     let cancelled = false;
     rpcService
-      .call<GitHubOAuthStatusPayload>("bot.connector.githubOAuthStatus", {})
+      .call<GitHubOAuthConfigStatus>("bot.connector.githubOAuthStatus", {})
       .then((res) => {
         if (cancelled || !res) return;
         setStatus(res);
@@ -185,7 +185,7 @@ export function BotGitHubOAuthModal({
     }
     setBusyMode("save");
     try {
-      const next = await rpcService.call<GitHubOAuthStatusPayload & { ok: boolean }>(
+      const next = await rpcService.call<GitHubOAuthConfigStatus & { ok: boolean }>(
         "bot.connector.githubOAuthConfigSave",
         {
           clientId: cleanId,
@@ -257,7 +257,7 @@ export function BotGitHubOAuthModal({
     if (!rpcService) return;
     setBusyMode("clear");
     try {
-      const next = await rpcService.call<GitHubOAuthStatusPayload & { ok: boolean }>(
+      const next = await rpcService.call<GitHubOAuthConfigStatus & { ok: boolean }>(
         "bot.connector.githubOAuthConfigClear",
         {},
       );
