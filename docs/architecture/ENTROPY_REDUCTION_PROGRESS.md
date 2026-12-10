@@ -125,7 +125,9 @@ Baseline `68aa613` (10 feature commits after Wave 7). Branch `refactor/entropy-r
 - **After R2-71** (Windows):
   - `typecheck`, `lint`, `build`, `test:public-hygiene`, `test:github-config`, `test:harness-host`, `test:stress` PASS.
   - Vitest: 221/221 files, 1083 passed, 1 skipped. Playwright: 31 passed, 1 skipped.
-  - Before deleting styles, the browser suite ran with every class name on every page recorded (1,379 names): none was on the removal list. The desktop app was not re-run after this change.
+  - Before deleting styles, the browser suite ran with every class name on every page recorded (1,379 names): none was on the removal list.
+  - Computed styles compared before and after R2-69 on 54 screen states, light and dark (39,044 element styles): the only differences came from the random temporary workspace name and a script-driven animation.
+  - Desktop: a debug build with its NSIS installer succeeded; the installer script lists the Host, bundled plugins, bundled skills and plugin types. The app (data redirected as before) rendered the Agent and Bot screens, including the Live2D character, with no errors in its logs. The installer itself was not run.
 
 ## Round 2 Area Audit (convergence)
 
