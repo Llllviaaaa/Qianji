@@ -77,9 +77,9 @@
 - **Decision Needed**: Approve the typed method map as a contract change and its staged rollout order.
 
 ### PD-13: Publish Shared UI Helpers in the Client SDK
-- **Location**: two lists in `tests/test-canonical-implementations.test.ts`, both enforced: the renderer entries of `KNOWN_CLONES` (identical copies: tiling math, diagram helpers, workspace tree sorting, approval-card focus check, small components) and the `PD-13` entries of `PARALLEL_NAMES` (same name, bodies that differ). Also the dismiss effects of `TASK_POOL.md` R2-9. Every affected pair is listed in [SIMILARITY_REVIEW.md](SIMILARITY_REVIEW.md).
+- **Location**: two lists in `tests/test-canonical-implementations.test.ts`, both enforced: the renderer entries of `KNOWN_CLONES` (identical copies: pane tiling, two components shared by sibling plugins, the approval-card focus check) and the `PD-13` entries of `PARALLEL_NAMES` (same name, bodies that differ). Also the dismiss effects of `TASK_POOL.md` R2-9. Every affected pair is listed in [SIMILARITY_REVIEW.md](SIMILARITY_REVIEW.md).
 - **Copies that already behave differently** (sharing one means picking a behaviour): `buildComposerPlaceholder` (only the host mentions `@` file references), `formatRunDuration` (the host shows hours; a two-hour run reads as `120 分` in the built-in), `formatMessageClock` (the host adds the date for earlier days), `describeSafeModeReason` (wording).
-- **Why Deferred**: built-in and bundled plugins may import only public contracts (ADR 0023), so sharing one copy means adding it to `@qianji/client` / `@qianji/client-primitives`, a surface third-party plugins then depend on. Data formats and the rules that read them went to `@qianji/protocol` instead. What remains is UI behaviour (some of it pure, such as the tiling math), which does not belong in the wire contract package.
+- **Why Deferred**: what is left is shared between two plugins, which may not import each other, or between a plugin and kernel code, which must not depend on a plugin. Sharing one copy means adding it to `@qianji/client` / `@qianji/client-primitives`, a surface third-party plugins then depend on. Copies shared only with the host UI did not need this and are merged (ADR 0026 §7).
 - **Decision Needed**: which of these helpers become public SDK exports, and which stay duplicated until PD-04 removes one side.
 
 ### PD-14: Two Half-Wired Features
@@ -99,3 +99,9 @@ Both are listed as `UNWIRED` in `tests/test-dead-exports.test.ts`.
 | ID | Topic | Resolution | Wave / Reference |
 |---|---|---|---|
 | **PD-10** | CI Workflow Branch Triggers (`.github/workflows/ci.yml`, `secret-scan.yml`) | Added `master` alongside `main` in `on.push.branches: [main, master]` while preserving all 40-char SHA action pins. | Wave 1 (PR `#208`, `b63b8fb`) |
+
+### PD-16: Several Workbench Panes Squeeze the Conversation
+- **Found**: desktop smoke run, 1200 px window. With the file, code changes and terminal panes open, the conversation column is about 175 px wide: headings wrap one letter per line and the plugins page is cut off.
+- **Cause**: the right workbench width (`clampRightWidth` in `core-workbench/CoreWorkbenchRight.tsx`) does not reserve room for the conversation. A helper that did (360 px minimum) existed in `src/lib/panelLayout.ts` but nothing called it at the baseline either, so this is not new.
+- **Decision Needed**: the minimum conversation width, and whether panes should stack, shrink or close when it cannot be kept.
+

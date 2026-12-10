@@ -80,7 +80,7 @@ Baseline `68aa613` (10 feature commits after Wave 7). Branch `refactor/entropy-r
 
 | Metric | Baseline (`68aa613`) | Current | Guard |
 |---|---|---|---|
-| Identical ≥ 5-line function bodies across files (`src/`, `plugins/`, `packages/*/src`) | 55 groups (68 surplus copies) | R2-1: 40 groups · R2-2: 32 · **R2-3: 31 groups** (29 burn-down + 2 justified cross-plane twins) · R2-6: 25 groups (23 + 2) · **R2-61: 18 groups** (15 waiting on PD-04/PD-13 + 3 justified) | `KNOWN_CLONES` / `ALLOWED_CLONES` ratchet in `test-canonical-implementations` |
+| Identical ≥ 5-line function bodies across files (`src/`, `plugins/`, `packages/*/src`) | 55 groups (68 surplus copies) | R2-1: 40 groups · R2-2: 32 · **R2-3: 31 groups** (29 burn-down + 2 justified cross-plane twins) · R2-6: 25 groups (23 + 2) · R2-61: 18 groups · **R2-65: 8 groups** (5 waiting on PD-04/PD-13 + 3 justified) | `KNOWN_CLONES` / `ALLOWED_CLONES` ratchet in `test-canonical-implementations` |
 | RPC param validation implementations | 1 Host-only module + 5 package-local copies | **1** (`@qianji/rpc` `params.ts`) | `CANONICAL_HOMES` |
 | `sessionId` → `Session` resolvers | 7 | **1** (`reqSession`) | `CANONICAL_HOMES` |
 | Child-session workspace write guards | 2 (subagents, swarm) | **1** (`@qianji/subagents` `workspace-guard.ts`) | `CANONICAL_HOMES` |
@@ -91,7 +91,7 @@ Baseline `68aa613` (10 feature commits after Wave 7). Branch `refactor/entropy-r
 | Structural casts of typed Cordis services (`ctx.get("x") as {...}`) | 41 | **1** (`tool-fs` sessions, allowlisted with reason) | `test-typed-service-access` |
 | Permission/agent mode unions | 3 (protocol, `@qianji/permissions`, `plugins/permission`) | **1** (`@qianji/protocol`) | `tsc` |
 | Renderer tool-call name/argument readers | 2 name normalizers + 3 arg readers + 2 record guards | **1 + 1** (`src/lib/toolArgs.ts`) + `isRecord` | `CANONICAL_HOMES` |
-| Code delta in `packages/`, `plugins/`, `src/` (incl. package tests), at R2-61 | — | **+5,820 / −9,772** (net −3,952) | — |
+| Code delta in `packages/`, `plugins/`, `src/` (incl. package tests), at R2-65 | — | **+6,129 / −10,420** (net −4,291) | — |
 
 ### Round 2 Verification Record
 
@@ -107,7 +107,13 @@ Baseline `68aa613` (10 feature commits after Wave 7). Branch `refactor/entropy-r
   - Vitest: 216/216 files, 1067 passed, 1 skipped (the symlink test needs a privilege this machine lacks).
   - Playwright: 29 passed, 1 skipped.
   - `src-tauri/` has no changes since the baseline; `cargo fmt --check`, `clippy -D warnings` and `cargo test` (69) passed on this branch.
-  - Not done: nobody has used the desktop app by hand on this branch.
+  - Not done at that point: running the desktop app.
+
+- **After R2-65** (Windows):
+  - `typecheck`, `lint`, `test:doc-links`, `test:public-hygiene`, `test:github-config`, `test:harness-host`, `test:stress` PASS.
+  - Vitest: 217/217 files, 1071 passed, 1 skipped. Playwright: 29 passed, 1 skipped. A temporary browser test confirmed Mermaid and PlantUML render and download.
+  - Desktop smoke run: a debug build with its data redirected to a temporary directory (a two-line patch, not committed) and a scripted model server, driven through Windows UI Automation. Worked: start-up and sidecar with all plugins loaded, project list, a chat turn with both diagram types rendered under the desktop CSP, file tree and editor, code changes diff, terminal, plugins page, scheduled tasks, settings, bot mode and a bot chat turn. No errors or warnings in the app or Host logs.
+  - Not covered by the smoke run: widgets (`render_ui`), approval and question dialogs, drag and drop, real model providers, OAuth connectors, the installer.
 
 ## Round 2 Area Audit (convergence)
 
@@ -121,7 +127,7 @@ Baseline `68aa613` (10 feature commits after Wave 7). Branch `refactor/entropy-r
 | Config / env | `QIANJI_*_API_BASE` centralized (R2-10). Resource-directory variables are read as fallbacks at two layers | No further change. |
 | Rust shell | Same-named functions are `#[cfg]` platform variants; no `unwrap()` outside tests | No change. |
 | Build / toolchain | `package-lock.json` workspace entries had drifted | Resynced, guarded (R2-12). CI runs `test:unit`, which includes every new guard. |
-| UI / design system, shared renderer helpers | Remaining clones cross the host/plugin boundary | Blocked on PD-13 (public SDK exports) and PD-04. |
+| UI / design system, shared renderer helpers | Remaining clones are between two plugins, or between a plugin and kernel code | Blocked on PD-13 (public SDK exports) and PD-04. Those shared only with the host UI are merged (R2-64, R2-65). |
 | API contracts | RPC method names and Tauri command names are plain strings | Names checked against their registrations (R2-59, R2-60). Typed parameters and results are blocked on PD-12; the 12 uncalled commands are PD-05. |
 
 Open tasks R2-7, R2-8 and R2-9 all wait on PD-13.
@@ -180,4 +186,6 @@ The first audit table did not cover these areas.
 | Constants that must agree | The primitives export list, the file-writing tool list behind the permission prompt and the subagent sandbox, bot idea capability kinds and model ID normalization were each written more than once | One of each in `@qianji/protocol` (R2-58). |
 | Cross-process names | Nothing checked that a called RPC method or Tauri command exists | `tests/test-rpc-contract.test.ts` (R2-59, R2-60). |
 | Reasoning blocks | Three implementations of removing `<think>` text | Two shared functions in `@qianji/protocol` (R2-61). |
+| Event names | Nothing checked that a listened event is ever sent | Added to `tests/test-rpc-contract.test.ts` (R2-62). |
+| Host UI and built-in plugins | Helpers were copied because plugins may not import host code, and recorded as waiting on an SDK export | The host UI imports them from the plugin: diagram engine, Enter key rules, plan ring, approval helpers, file tree entries, canvas chrome, widget sandbox (R2-64, R2-65). Kernel code may not, guarded by `tests/test-builtin-plugin-imports.test.ts`. |
 

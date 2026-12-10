@@ -4,39 +4,40 @@ Records what was decided about every near-duplicate found in round 2, so the sam
 
 ## 1. Structural similarity: every pair
 
-Reproduce with `node scripts/find-similar-functions.mjs` (functions of 60+ tokens in different files, 50% shingle overlap, identifiers blanked). At the time of this review: **50 pairs**. Numbers are the script's output order.
+Reproduce with `node scripts/find-similar-functions.mjs` (functions of 60+ tokens in different files, 50% shingle overlap, identifiers blanked). After R2-65: **40 pairs** (50 before R2-64). Numbers are the script's output order.
 
 | Verdict | Pairs | Count |
 |---|---|---|
-| Host UI and built-in UI implement the same thing: blocked on [PD-04 / PD-13](PENDING_DECISIONS.md) | 1, 3, 5, 6, 7, 8, 9, 11, 12, 13, 16, 17, 18, 20, 22, 25, 29, 31, 32, 39, 43, 46 | 22 |
-| Host fallback dialog and the bundled approval plugin: same blocker | 10, 14, 30, 42 | 4 |
-| Two bundled plugins, which may not import each other: same blocker | 21 | 1 |
-| Similar shape, different meaning: keep both | 2, 4, 15, 19, 24, 27, 28, 36, 40, 44, 45, 48, 49 | 13 |
-| Boilerplate or idiom: keep | 23, 26, 33, 34, 35, 37, 38, 41, 47, 50 | 10 |
+| Pane tiling in the kernel and in the built-in workbench: needs [PD-13](PENDING_DECISIONS.md) or PD-04 | 1, 3, 5, 8, 10, 13, 18, 29 | 8 |
+| Host UI and the bot-mode plugin: left apart | 6, 33 | 2 |
+| Host UI and a built-in view that behave differently: needs PD-04 | 7, 36 | 2 |
+| Host fallback dialog and the bundled approval plugin: needs PD-13 | 9, 11, 22, 32 | 4 |
+| Two bundled plugins, which may not import each other: needs PD-13 | 15 | 1 |
+| Similar shape, different meaning: keep both | 2, 4, 12, 14, 17, 20, 21, 26, 30, 34, 35, 38, 39 | 13 |
+| Boilerplate or idiom: keep | 16, 19, 23, 24, 25, 27, 28, 31, 37, 40 | 10 |
 
-### Blocked: host UI and built-in UI (22)
+Most pairs that used to be listed as "host UI and built-in UI" are merged (R2-64, R2-65). They had been marked as blocked on a new SDK export, but only one direction is restricted: a plugin may not import host code, while the host UI may import a side-effect-free plugin module (ADR 0026 §7).
 
-Built-in plugins may import only public contracts (ADR 0023), so one copy means either publishing the helper in the client SDK (PD-13) or retiring one UI (PD-04).
+### Pane tiling (8)
+
+The host copy is used by `workbenchService` and the layout store. Kernel code must not depend on a plugin, so the shared version would have to be published in the SDK (PD-13), or one side removed (PD-04).
+
+### Left apart or waiting on the UI decision (4)
+
+| Pairs | Subject | Why |
+|---|---|---|
+| 6 | User message directive pill | The other side is the bot-mode feature plugin, with its own mention renderer. Sharing would make the main chat depend on an optional feature. |
+| 33 | Whether a native file drag is over the composer | Same reason. The bot copy also guards a zero device pixel ratio. |
+| 7 | Workspace file tree rows | The host rows show loading, error and empty states, a context menu and "add to chat"; the built-in rows have none of these. Sorting and icons are shared. |
+| 36 | Composer placeholder | Already behaves differently: only the host mentions `@` references. |
+
+### Fallback dialog and approval plugin (4), plugin and plugin (1)
 
 | Pairs | Subject | Note |
 |---|---|---|
-| 1, 3, 5, 9, 13, 17, 25, 39 | Workbench tiling math | |
-| 7, 12, 18, 22 | Diagram loading, rendering, SVG download | |
-| 8, 29, 32 | Workspace file tree | |
-| 6 | User message directive pill | Same markup, different text renderer |
-| 11 | Enter key rule in the composer | Same rule; "no action" is spelled `none` in one and `ignore` in the other |
-| 16, 31 | Extension dialog key handling | |
-| 20 | Widget canvas download | |
-| 43 | Whether a native file drag is over the composer | The bot copy also guards a zero device pixel ratio |
-| 46 | Composer placeholder | Already behaves differently: only the host mentions `@` references |
-
-### Blocked: fallback dialog and approval plugin (4), plugin and plugin (1)
-
-| Pairs | Subject | Note |
-|---|---|---|
-| 10 | Permission card keys | The host copy renders when the plugin is not mounted; the plugin also ignores `contentEditable` targets |
-| 14, 30, 42 | Question card keys, advancing, custom answer | The answer data itself is already built by `@qianji/protocol` |
-| 21 | "Is the user typing somewhere else" | Identical in the permission and question plugins |
+| 9 | Permission card keys | The host copy renders when the plugin is not mounted; the plugin also ignores `contentEditable` targets |
+| 11, 22, 32 | Question card keys, advancing, custom answer | The answer data itself is already built by `@qianji/protocol` |
+| 15 | "Is the user typing somewhere else" | Identical in the permission and question plugins |
 
 ### Different meaning (13)
 
@@ -44,24 +45,24 @@ Built-in plugins may import only public contracts (ADR 0023), so one copy means 
 |---|---|
 | 2 GitHub / Google OAuth config reading | Different sources and precedence: Google also reads legacy keychain names, a `client_secret.json` file and extra environment variables. Saving and clearing are shared. |
 | 4 Slash command filtering | The bot menu ranks by localized display name; the composer matches command names and their sub-tokens. |
-| 15 Goal view / plugin info serialization | Two unrelated records copied field by field. |
-| 19 Two `useDismissMenu` hooks | The shell one leaves an Escape that an inner layer handled; the bot one accepts a ref as anchor. Separate plugins. |
-| 24 Two directory walks | Different filters and results. |
-| 27 Log row clock / report timestamp | `HH:MM:SS.mmm` versus `MM-DD HH:MM:SS`. |
-| 28 Thinking budget | Each provider has its own range. |
-| 36 Slack / Feishu webhooks | Different payloads and success checks. |
-| 40, 49 De-duplication loops | Different keys and normalization. |
-| 44 Two `parseArguments` | The renderer must parse JSON that is still streaming. |
-| 45 Quote stripping | YAML front matter versus shell words. |
-| 48 Permission / question result parsing | Different envelopes with different validation. |
+| 12 Goal view / plugin info serialization | Two unrelated records copied field by field. |
+| 14 Two `useDismissMenu` hooks | The shell one leaves an Escape that an inner layer handled; the bot one accepts a ref as anchor. Separate plugins. |
+| 17 Two directory walks | Different filters and results. |
+| 20 Log row clock / report timestamp | `HH:MM:SS.mmm` versus `MM-DD HH:MM:SS`. |
+| 21 Thinking budget | Each provider has its own range. |
+| 26 Slack / Feishu webhooks | Different payloads and success checks. |
+| 30, 39 De-duplication loops | Different keys and normalization. |
+| 34 Two `parseArguments` | The renderer must parse JSON that is still streaming. |
+| 35 Quote stripping | YAML front matter versus shell words. |
+| 38 Permission / question result parsing | Different envelopes with different validation. |
 
 ### Boilerplate (10)
 
 | Pairs | What it is |
 |---|---|
-| 23, 26, 33, 34, 35, 37 | Each LLM adapter's `apply()` registering itself with the same plugin API |
-| 41, 47, 50 | `useSyncExternalStore` wired to different sources |
-| 38 | Two copy buttons with different reset times and repeat-click behaviour |
+| 16, 19, 23, 24, 25, 27 | Each LLM adapter's `apply()` registering itself with the same plugin API |
+| 31, 37, 40 | `useSyncExternalStore` wired to different sources |
+| 28 | Two copy buttons with different reset times and repeat-click behaviour. "Copy, then show a check mark" is a few lines repeated across plugins and host with different timings and notices. |
 
 ## 2. Same meaning, written differently
 
@@ -121,4 +122,4 @@ Checked by reading the old and new code side by side: preview URL filter (one in
 - HTML escaping now also escapes quotes everywhere; rendered text is the same.
 - A bot library note over 1 MiB is shown in MB.
 
-**Not covered:** UI code was checked by type checking and the existing tests (the test environment has no browser). Nobody has clicked through the desktop app on this branch.
+**UI code** was checked by type checking, the existing tests, the browser suite and one desktop smoke run (see the verification record in [ENTROPY_REDUCTION_PROGRESS.md](ENTROPY_REDUCTION_PROGRESS.md), which also lists what that run did not cover).
