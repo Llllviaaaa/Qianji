@@ -76,12 +76,16 @@ function headerPath(raw: string): string {
   return decodeGitPath(raw.endsWith("\t") ? raw.slice(0, -1) : raw);
 }
 
-function parseHunkHeader(line: string): { oldStart: number; newStart: number; header: string } | null {
+function parseHunkHeader(
+  line: string,
+): { oldStart: number; oldCount: number; newStart: number; newCount: number; header: string } | null {
   const match = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@(.*)$/.exec(line);
   if (match === null) return null;
   return {
     oldStart: Number(match[1] ?? 0),
+    oldCount: Number(match[2] ?? 1),
     newStart: Number(match[3] ?? 0),
+    newCount: Number(match[4] ?? 1),
     header: match[5] ?? "",
   };
 }
@@ -124,6 +128,8 @@ export function parseUnifiedDiff(text: string): ParsedDiff {
   let hunk: ParsedDiffHunk | null = null;
   let oldNum = 0;
   let newNum = 0;
+  let oldEnd = 0;
+  let newEnd = 0;
 
   const flushHunk = (): void => {
     if (current !== null && hunk !== null) current.hunks.push(hunk);
@@ -179,11 +185,15 @@ export function parseUnifiedDiff(text: string): ParsedDiff {
       hunk = { oldStart: header.oldStart, newStart: header.newStart, header: header.header, lines: [] };
       oldNum = header.oldStart;
       newNum = header.newStart;
+      oldEnd = header.oldStart + header.oldCount;
+      newEnd = header.newStart + header.newCount;
       inHunk = true;
       continue;
     }
     if (!inHunk || hunk === null) continue;
-    const marker = raw[0];
+    // With `diff.suppressBlankEmpty`, git writes a blank context line without its leading space.
+    const blankContext = (raw === "" || raw === "\r") && oldNum < oldEnd && newNum < newEnd;
+    const marker = blankContext ? " " : raw[0];
     if (marker === "\\") {
       hunk.lines.push({ kind: "meta", text: raw.slice(1), oldNum: null, newNum: null });
       continue;
