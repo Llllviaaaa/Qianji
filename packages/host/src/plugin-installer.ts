@@ -20,6 +20,7 @@ import { dirname, join, relative, resolve } from "node:path";
 import type { PluginInstallOrigin, PluginInstallParams } from "@qianji/protocol";
 import { HOST_SHARED_MODULES } from "./plugin-bridge.ts";
 import { readPluginManifest, type DiscoveredPluginManifest } from "./plugin-manifest.ts";
+import { tarCommand } from "./system-tar.ts";
 import { canonicalPath } from "./plugin-paths.ts";
 import { readPluginsStore, updatePluginsStore } from "./plugin-store.ts";
 
@@ -251,9 +252,9 @@ async function installFromArchive(dataDir: string, spec: string, watchFlag?: boo
   try {
     const extractRoot = join(staging, "extracted");
     mkdirSync(extractRoot, { recursive: true });
-    const listing = await runChecked("tar", ["-tf", archivePath], { label: "tar list" });
+    const listing = await runChecked(tarCommand(), ["-tf", archivePath], { label: "tar list" });
     validateArchiveEntries(listing);
-    await runChecked("tar", ["-xf", archivePath, "-C", extractRoot], { label: "tar extract" });
+    await runChecked(tarCommand(), ["-xf", archivePath, "-C", extractRoot], { label: "tar extract" });
     assertNoEscapingLinks(extractRoot);
 
     const unwrapped = unwrapSingleTopDirectory(extractRoot);
