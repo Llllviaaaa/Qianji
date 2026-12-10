@@ -21,7 +21,8 @@ function readShortArg(args: Record<string, unknown>, keys: readonly string[]): s
   return undefined;
 }
 
-function clipMetaText(value: string, max = 48): string {
+/** `value` as one line of at most `max` characters, ending in `…` when cut. */
+export function clipToLine(value: string, max: number): string {
   const compact = value.replace(/\s+/g, " ").trim();
   return compact.length > max ? `${compact.slice(0, max - 1)}…` : compact;
 }
@@ -40,7 +41,7 @@ export function presentBuiltinMetaTool(
     const requested = Array.isArray(args.names)
       ? args.names.filter((item): item is string => typeof item === "string" && item.trim() !== "").join(", ")
       : readShortArg(args, ["name", "tool"]) ?? "";
-    const detail = requested ? clipMetaText(requested) : undefined;
+    const detail = requested ? clipToLine(requested, 48) : undefined;
     return {
       title: "加载扩展工具",
       ...(detail ? { detail } : {}),
@@ -49,7 +50,7 @@ export function presentBuiltinMetaTool(
   }
   if (normalizedName === "qianji_inspect") {
     const topic = readShortArg(args, ["topic", "target", "section"]);
-    const detail = topic ? clipMetaText(topic) : undefined;
+    const detail = topic ? clipToLine(topic, 48) : undefined;
     return {
       title: "检查宿主架构",
       ...(detail ? { detail } : {}),
@@ -60,7 +61,7 @@ export function presentBuiltinMetaTool(
     const action = readShortArg(args, ["action"]);
     const target = readShortArg(args, ["pluginId", "id", "path", "template"]);
     const rawDetail = [action, target].filter(Boolean).join(" · ");
-    const detail = rawDetail ? clipMetaText(rawDetail) : undefined;
+    const detail = rawDetail ? clipToLine(rawDetail, 48) : undefined;
     return {
       title: "管理扩展插件",
       ...(detail ? { detail } : {}),
@@ -73,7 +74,7 @@ export function presentBuiltinMetaTool(
       !directQ && Array.isArray(args.questions) && typeof args.questions[0] === "object" && args.questions[0] !== null
         ? readShortArg(args.questions[0] as Record<string, unknown>, ["question", "title"])
         : undefined;
-    const detail = (directQ ?? firstBatchQ) ? clipMetaText((directQ ?? firstBatchQ) as string) : undefined;
+    const detail = (directQ ?? firstBatchQ) ? clipToLine((directQ ?? firstBatchQ) as string, 48) : undefined;
     return {
       title: "向你提问确认",
       ...(detail ? { detail } : {}),

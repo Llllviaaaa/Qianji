@@ -175,6 +175,8 @@ const CANONICAL_HOMES: Record<string, string | null> = {
   escapeHtml: "packages/protocol/src/escape.ts",
   escapeRegExp: "packages/protocol/src/escape.ts",
   escapeHtmlAttr: null,
+  clipToLine: "src/lib/toolSkillMeta.ts",
+  clipMetaText: null,
   normalizeSlash: null,
   normalizeSlashPath: null,
   readJsonRecord: "packages/host/src/control.ts",
