@@ -4,7 +4,7 @@ import { useMemo, useState, type KeyboardEvent as ReactKeyboardEvent } from "rea
 import { ArrowRight, Check, CircleHelp, ShieldCheck, X } from "lucide-react";
 import type { ExtensionUIRequest } from "../types";
 import { ExtensionBatchDialog } from "./ExtensionBatchDialog";
-import { diffLineClass, submitOnFieldKey } from "../builtin-plugins/core-conversation/conversationHelpers";
+import { diffLineClass, handleDialogShortcut, submitOnFieldKey } from "../builtin-plugins/core-conversation/conversationHelpers";
 import { ExtensionPermissionFallback } from "./ExtensionPermissionFallback";
 
 function initialDialogValue(request: ExtensionUIRequest): string {
@@ -84,22 +84,8 @@ export function ExtensionDialog({
     onAnswer({ value });
   };
 
-  const handleDialogKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      cancel();
-      return;
-    }
-    if (request.method !== "select" || event.altKey || event.ctrlKey || event.metaKey) return;
-    const optionIndex = Number(event.key) - 1;
-    if (Number.isInteger(optionIndex) && optionIndex >= 0 && optionIndex < Math.min(request.options.length, 9)) {
-      const picked = request.options[optionIndex];
-      if (picked !== undefined) {
-        event.preventDefault();
-        setSelected(picked);
-      }
-    }
-  };
+  const handleDialogKeyDown = (event: ReactKeyboardEvent<HTMLElement>) =>
+    handleDialogShortcut(request, event, cancel, setSelected);
 
   const handleFieldKeyDown = (event: ReactKeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     submitOnFieldKey(request.method, event, submit);

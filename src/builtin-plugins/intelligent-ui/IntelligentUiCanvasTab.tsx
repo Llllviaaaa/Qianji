@@ -22,7 +22,8 @@ import {
   type IntelligentUiStateMap,
 } from "@qianji/protocol";
 import { CanvasEmptyState, CanvasWidgetSwitcher, STARTER_FILLED_NOTICE } from "./canvasChrome";
-import { buildSandboxedWidgetHtml, interpolateWidgetText, serializeWidgetArtifact } from "./widgetView";
+import { buildSandboxedWidgetHtml, saveWidgetExport } from "./widgetSandbox";
+import { interpolateWidgetText } from "./widgetView";
 
 const EMPTY_MESSAGES: readonly UiMessage[] = [];
 
@@ -231,22 +232,7 @@ export function IntelligentUiCanvasTab({
   const isDark = appearance.resolvedScheme === "dark";
 
   const handleDownload = () => {
-    const isHtml = activeArtifact.engine === "html";
-    const content = isHtml
-      ? buildSandboxedWidgetHtml(activeArtifact, isDark)
-      : serializeWidgetArtifact(activeArtifact);
-    const ext = isHtml ? "html" : "json";
-    const mime = isHtml ? "text/html;charset=utf-8" : "application/json;charset=utf-8";
-    const blob = new Blob([content], { type: mime });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `${activeArtifact.id}-v${activeArtifact.version}.${ext}`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-    showToast(`已导出 ${activeArtifact.id}-v${activeArtifact.version}.${ext}`, "info");
+    showToast(`已导出 ${saveWidgetExport(activeArtifact, isDark)}`, "info");
   };
 
   return (
@@ -286,7 +272,12 @@ export function IntelligentUiCanvasTab({
             className="pi-iui-html-iframe"
             title={activeArtifact.title}
             sandbox="allow-scripts"
-            srcDoc={buildSandboxedWidgetHtml(activeArtifact, isDark)}
+            srcDoc={buildSandboxedWidgetHtml({
+              html: activeArtifact.html ?? "",
+              widgetId: activeArtifact.id,
+              title: activeArtifact.title,
+              isDark,
+            })}
           />
         ) : (
           <DeclarativeArtifactView artifact={activeArtifact} />

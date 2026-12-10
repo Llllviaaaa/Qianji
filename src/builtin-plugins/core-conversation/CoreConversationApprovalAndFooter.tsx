@@ -24,6 +24,7 @@ import {
   diffLineClass,
   fileBaseName,
   fileFolderOf,
+  handleDialogShortcut,
   submitOnFieldKey,
 } from "./conversationHelpers";
 
@@ -73,26 +74,8 @@ export function CoreApprovalDialog({
     onAnswer(request.id, { value });
   };
 
-  const handleDialogKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      cancel();
-      return;
-    }
-    if (request.method !== "select" || event.altKey || event.ctrlKey || event.metaKey) return;
-    const optionIndex = Number(event.key) - 1;
-    if (
-      Number.isInteger(optionIndex) &&
-      optionIndex >= 0 &&
-      optionIndex < Math.min(request.options.length, 9)
-    ) {
-      const picked = request.options[optionIndex];
-      if (picked !== undefined) {
-        event.preventDefault();
-        setSelected(picked);
-      }
-    }
-  };
+  const handleDialogKeyDown = (event: ReactKeyboardEvent<HTMLElement>) =>
+    handleDialogShortcut(request, event, cancel, setSelected);
 
   const handleFieldKeyDown = (event: ReactKeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     submitOnFieldKey(request.method, event, submit);

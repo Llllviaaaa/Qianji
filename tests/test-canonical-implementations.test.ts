@@ -206,6 +206,9 @@ const CANONICAL_HOMES: Record<string, string | null> = {
   sortEntries: "src/builtin-plugins/core-workbench/fileTreeEntries.tsx",
   renderFileGlyph: "src/builtin-plugins/core-workbench/fileTreeEntries.tsx",
   CanvasEmptyState: "src/builtin-plugins/intelligent-ui/canvasChrome.tsx",
+  buildSandboxedWidgetHtml: "src/builtin-plugins/intelligent-ui/widgetSandbox.ts",
+  saveWidgetExport: "src/builtin-plugins/intelligent-ui/widgetSandbox.ts",
+  handleDialogShortcut: "src/builtin-plugins/core-conversation/conversationHelpers.ts",
   stripThinkBlocks: "packages/protocol/src/message-formats.ts",
   isFileWriteTool: "packages/protocol/src/tool-calls.ts",
   isWriteToolName: null,
@@ -264,7 +267,6 @@ const KNOWN_CLONES: readonly string[] = [
  * `apply`, the plugin entry point, is not listed.
  */
 const PARALLEL_NAMES: Readonly<Record<string, string>> = {
-  buildSandboxedWidgetHtml: "PD-04: the built-in widget view has a minimal bridge, the host card a full one; the CSP is shared.",
   computeTileLayout: "PD-13: pane tiling, in the built-in workbench and the host store.",
   insertPaneIntoTree: "PD-13: pane tiling.",
   pruneTreeToAllowed: "PD-13: pane tiling.",

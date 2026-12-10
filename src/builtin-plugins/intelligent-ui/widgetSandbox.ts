@@ -1,10 +1,10 @@
 /**
- * The sandboxed HTML engine of Intelligent UI widgets (re-exported by
- * intelligentUi.ts): the widget source and the `sandbox="allow-scripts"`,
- * `connect-src 'none'` document an html widget is rendered in.
+ * The sandboxed HTML engine of Intelligent UI widgets: the widget source, the
+ * `sandbox="allow-scripts"`, `connect-src 'none'` document an html widget is
+ * rendered in, and exporting either one as a file. Used by both canvases.
  */
 import { escapeHtml, WIDGET_SANDBOX_CSP } from "@qianji/protocol";
-import type { IntelligentUiArtifact } from "./intelligentUi";
+import type { IntelligentUiArtifact } from "@qianji/protocol";
 
 export const INTELLIGENT_UI_POSTMESSAGE_SOURCE = "pi-intelligent-ui";
 
@@ -217,4 +217,23 @@ export function buildSandboxedWidgetHtml(options: {
 <div id="pi-widget-root">${html}</div>
 </body>
 </html>`;
+}
+
+/** Save a widget as a standalone HTML page or its JSON definition. Returns the file name. */
+export function saveWidgetExport(artifact: IntelligentUiArtifact, isDark: boolean): string {
+  const isHtml = artifact.engine === "html";
+  const content = isHtml
+    ? buildSandboxedWidgetHtml({ html: artifact.html ?? "", widgetId: artifact.id, title: artifact.title, isDark })
+    : serializeWidgetSource(artifact);
+  const fileName = `${artifact.id}-v${artifact.version}.${isHtml ? "html" : "json"}`;
+  const mime = isHtml ? "text/html;charset=utf-8" : "application/json;charset=utf-8";
+  const url = URL.createObjectURL(new Blob([content], { type: mime }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+  return fileName;
 }

@@ -1,7 +1,8 @@
 import { useMemo } from "react";
 import { Download } from "lucide-react";
 import { CanvasEmptyState, CanvasWidgetSwitcher, STARTER_FILLED_NOTICE } from "../../builtin-plugins/intelligent-ui/canvasChrome";
-import { buildSandboxedWidgetHtml, deriveSessionIntelligentUis, serializeWidgetSource } from "../../lib/intelligentUi";
+import { saveWidgetExport } from "../../builtin-plugins/intelligent-ui/widgetSandbox";
+import { deriveSessionIntelligentUis } from "../../lib/intelligentUi";
 import { groupTranscriptMessages } from "../../lib/transcriptTurns";
 import { showToast } from "../../notifications";
 import { useAppStore } from "../../store";
@@ -45,27 +46,7 @@ export function IntelligentUiCanvasTab() {
 
   const handleDownload = () => {
     const isDark = typeof document !== "undefined" && document.documentElement.dataset.theme === "dark";
-    const isHtml = activeArtifact.engine === "html";
-    const content = isHtml
-      ? buildSandboxedWidgetHtml({
-          html: activeArtifact.html ?? "",
-          widgetId: activeArtifact.id,
-          title: activeArtifact.title,
-          isDark,
-        })
-      : serializeWidgetSource(activeArtifact);
-    const ext = isHtml ? "html" : "json";
-    const mime = isHtml ? "text/html;charset=utf-8" : "application/json;charset=utf-8";
-    const blob = new Blob([content], { type: mime });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `${activeArtifact.id}-v${activeArtifact.version}.${ext}`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-    showToast(`已导出 ${activeArtifact.id}-v${activeArtifact.version}.${ext}`, "info");
+    showToast(`已导出 ${saveWidgetExport(activeArtifact, isDark)}`, "info");
   };
 
   return (

@@ -127,6 +127,33 @@ export function submitOnFieldKey(
   submit();
 }
 
+/** Escape cancels an approval dialog; in a choice list the digits 1-9 pick an option. */
+export function handleDialogShortcut(
+  request: { readonly method: string; readonly options?: readonly string[] },
+  event: {
+    readonly key: string;
+    readonly altKey: boolean;
+    readonly ctrlKey: boolean;
+    readonly metaKey: boolean;
+    preventDefault(): void;
+  },
+  cancel: () => void,
+  select: (option: string) => void,
+): void {
+  if (event.key === "Escape") {
+    event.preventDefault();
+    cancel();
+    return;
+  }
+  if (request.method !== "select" || event.altKey || event.ctrlKey || event.metaKey) return;
+  const index = Number(event.key) - 1;
+  if (!Number.isInteger(index) || index < 0 || index >= 9) return;
+  const picked = request.options?.[index];
+  if (picked === undefined) return;
+  event.preventDefault();
+  select(picked);
+}
+
 export function summarizeToolArgs(args: Record<string, unknown>): string {
   const entries = Object.entries(args);
   if (entries.length === 0) return "";

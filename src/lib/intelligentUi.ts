@@ -17,7 +17,6 @@ import {
 export { messageMayContainIntelligentUi };
 export const INTELLIGENT_UI_CANVAS_TAB_ID = "intelligent-ui-canvas";
 export * from "./intelligentUiFormula";
-export * from "./intelligentUiSandbox";
 export {
   INTELLIGENT_UI_FENCE_LANGUAGE,
   buildInitialWidgetState,

@@ -1,10 +1,10 @@
 import { useCallback, useMemo, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
+import { serializeWidgetSource } from "../builtin-plugins/intelligent-ui/widgetSandbox";
 import { showToast } from "../notifications";
 import {
   buildInitialWidgetState,
   INTELLIGENT_UI_CANVAS_TAB_ID,
-  serializeWidgetSource,
   type IntelligentUiStateMap,
   type IntelligentUiStateValue,
   type IntelligentUiVersionGroup,
