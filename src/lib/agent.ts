@@ -187,12 +187,6 @@ export const agent = {
   restartHost: () => invoke<void>("restart_harness_host"),
 };
 
-export interface PiStartResult {
-  runtimeId: string;
-  sessionLoaded: boolean;
-  sessionForked: boolean;
-}
-
 export interface RuntimeStatus {
   runtimeId: string;
   status: string;

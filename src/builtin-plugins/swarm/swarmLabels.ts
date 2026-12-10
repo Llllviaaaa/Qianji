@@ -4,10 +4,8 @@
  */
 import type { BadgeVariant, SelectOption } from "@qianji/client-primitives";
 import type {
-  SwarmAlertKind,
   SwarmBoardMessage,
   SwarmMemberRole,
-  SwarmMemberState,
   SwarmRunStatus,
   SwarmWorkspaceMode,
 } from "@qianji/protocol";
@@ -17,13 +15,6 @@ export const RUN_STATUS_LABELS: Readonly<Record<SwarmRunStatus, string>> = {
   paused: "已暂停",
   completed: "已完成",
   stopped: "已停止",
-};
-
-export const RUN_STATUS_VARIANTS: Readonly<Record<SwarmRunStatus, BadgeVariant>> = {
-  running: "brand",
-  paused: "warning",
-  completed: "success",
-  stopped: "neutral",
 };
 
 export const MEMBER_ROLE_LABELS: Readonly<Record<SwarmMemberRole, string>> = {
@@ -95,26 +86,10 @@ export const SWARM_EFFORT_OPTIONS: readonly SelectOption[] = [
   { value: "high", label: "高 (high)" },
 ];
 
-export const MEMBER_STATE_LABELS: Readonly<Record<SwarmMemberState, string>> = {
-  working: "推进中",
-  waiting: "待命休眠",
-  stalled: "响应超时",
-  blocked: "等待确认",
-  stopped: "已停止",
-  killed: "已退役",
-};
-
 export const WORKSPACE_MODE_LABELS: Readonly<Record<SwarmWorkspaceMode, string>> = {
   inherit: "共享工作区",
   share: "独立 Worktree",
   branch: "独立分支",
-};
-
-export const ALERT_KIND_LABELS: Readonly<Record<SwarmAlertKind, string>> = {
-  stall: "超时未响应",
-  "worktree-conflict": "文件冲突",
-  "member-error": "成员异常",
-  "approval-needed": "等待审批",
 };
 
 /**

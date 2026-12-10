@@ -16,8 +16,6 @@ import {
 
 export { messageMayContainIntelligentUi };
 export const INTELLIGENT_UI_CANVAS_TAB_ID = "intelligent-ui-canvas";
-export const INTELLIGENT_UI_COMPOSER_ACTION_ID = "intelligent-ui-trigger";
-
 export * from "./intelligentUiFormula";
 export * from "./intelligentUiSandbox";
 export {

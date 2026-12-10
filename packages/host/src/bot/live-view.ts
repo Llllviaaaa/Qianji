@@ -18,18 +18,6 @@ import type {
 import { textOutput, type ToolCall, type ToolOutput } from "@qianji/tools";
 import type { VirtualComputerManager } from "./computer/manager.ts";
 
-export const BOT_BROWSER_TOOLS = new Set([
-  "browser_navigate",
-  "browser_inspect",
-  "browser_screenshot",
-  "browser_click",
-  "browser_type",
-  "browser_press",
-  "browser_scroll",
-  "browser_wait",
-  "browser_tabs",
-]);
-
 export const WELCOME_HTML_DATA_URL = `data:text/html;charset=utf-8,${encodeURIComponent(`<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><style>
 body{margin:0;min-height:100vh;display:grid;place-items:center;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#f7f8fa;color:#111214}

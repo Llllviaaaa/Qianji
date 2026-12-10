@@ -18,8 +18,6 @@ export const STORAGE_KEYS = {
   slotOverrides: "qianji:slot-overrides",
 } as const;
 
-export type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS];
-
 /** Clear persisted active runtime & last-task pointers (e.g. after archiving or deleting the active session). */
 export function clearPersistedTaskState(): void {
   if (typeof window === "undefined") return;

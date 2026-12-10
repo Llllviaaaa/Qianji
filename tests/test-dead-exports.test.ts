@@ -1,10 +1,11 @@
 /**
- * Dead export guardrail (ADR 0026), the function-level companion of
+ * Dead export guardrail (ADR 0026), the declaration-level companion of
  * test-reachability.
  *
- * An exported function that no production code names is either dead, or worse:
- * a tested copy of a rule that production re-implements elsewhere. Delete it, or
- * make production call it. The exceptions are listed here with their reason, and
+ * An exported function, class or constant that no production code names is
+ * either dead, or worse: a tested copy of a rule that production re-implements
+ * elsewhere. Delete it, or make production call it. Types are not checked: the
+ * protocol package declares wire shapes for consumers outside this repository. The exceptions are listed here with their reason, and
  * the list may only shrink: an entry that gains a caller or disappears fails.
  *
  * The check is by name, so it errs on the side of "used".
@@ -24,8 +25,9 @@ const TEST_FACTORY = "test seam: builds an isolated instance of a module singlet
 const PUBLIC_API = "public API of a package or SDK that external plugins can call";
 const TEST_ENTRY = "composes live pieces into the entry point tests drive";
 const UNWIRED = "unwired feature awaiting a product decision (PD-14)";
+const LEGACY_ALIAS = "legacy plugin alias awaiting a compatibility decision (PD-01)";
 
-/** `file#function` -> why it may stay without a production caller. */
+/** `file#name` -> why it may stay without a production reference. */
 const ALLOWED: Record<string, string> = {
   "packages/testkit/src/index.ts#textReply": TEST_KIT,
   "packages/testkit/src/index.ts#toolReply": TEST_KIT,
@@ -66,6 +68,11 @@ const ALLOWED: Record<string, string> = {
   "src/lib/taskPlan.ts#findLatestTurnPlanMessageId": TEST_ENTRY,
   "src/lib/taskPlan.ts#deriveTurnPlans": TEST_ENTRY,
 
+  "packages/protocol/src/app-settings.ts#APP_SETTINGS_FIELD_NAMES": TEST_SEAM,
+  "packages/protocol/src/bot-methods.ts#BOT_TASK_CARD_NAMESPACE": PUBLIC_API,
+  "src/kernel/slots/boundaries.tsx#SessionProvider": PUBLIC_API,
+  "src/lib/clientPluginBootstrap.ts#pidClientSdk": LEGACY_ALIAS,
+
   "packages/host/src/bot/computer/execution-gateway.ts#createExecutionGateway": UNWIRED,
   "src/lib/workspaceEditors.ts#rememberProjectEditor": UNWIRED,
 };
@@ -80,6 +87,29 @@ function sourceFiles(dir: string, out: string[] = []): string[] {
     }
   }
   return out;
+}
+
+const CORDIS_MODULE_EXPORTS = new Set(["apply", "name", "inject", "Config", "reusable"]);
+
+function isDeclarationName(node: ts.Identifier): boolean {
+  const parent = node.parent;
+  return (
+    (ts.isFunctionDeclaration(parent) || ts.isClassDeclaration(parent) || ts.isVariableDeclaration(parent)) &&
+    parent.name === node
+  );
+}
+
+/** Names of the functions, classes and constants a top-level statement exports. */
+function exportedValueNames(statement: ts.Statement): string[] {
+  if (!ts.canHaveModifiers(statement)) return [];
+  const modifiers = ts.getModifiers(statement)?.map((modifier) => modifier.kind) ?? [];
+  if (!modifiers.includes(ts.SyntaxKind.ExportKeyword) || modifiers.includes(ts.SyntaxKind.DefaultKeyword)) return [];
+  if (ts.isVariableStatement(statement)) {
+    return statement.declarationList.declarations.flatMap((d) => (ts.isIdentifier(d.name) ? [d.name.text] : []));
+  }
+  if (ts.isFunctionDeclaration(statement)) return statement.name && statement.body ? [statement.name.text] : [];
+  if (ts.isClassDeclaration(statement)) return statement.name ? [statement.name.text] : [];
+  return [];
 }
 
 function findDeadExports(): string[] {
@@ -103,21 +133,18 @@ function findDeadExports(): string[] {
         renames(node);
         return;
       }
-      if (ts.isIdentifier(node) && !(ts.isFunctionDeclaration(node.parent) && node.parent.name === node)) {
-        used.add(node.text);
-      }
+      if (ts.isIdentifier(node) && !isDeclarationName(node)) used.add(node.text);
       // Names reached through strings, e.g. dynamic member access.
       if (ts.isStringLiteralLike(node)) used.add(node.text);
       ts.forEachChild(node, visit);
     };
     visit(source);
 
-    for (const node of source.statements) {
-      if (!ts.isFunctionDeclaration(node) || !node.name || !node.body) continue;
-      const modifiers = node.modifiers?.map((modifier) => modifier.kind) ?? [];
-      if (!modifiers.includes(ts.SyntaxKind.ExportKeyword) || modifiers.includes(ts.SyntaxKind.DefaultKeyword)) continue;
-      // Cordis calls a plugin module's `apply` itself.
-      if (node.name.text !== "apply") exported.push({ key: `${rel}#${node.name.text}`, name: node.name.text });
+    for (const statement of source.statements) {
+      for (const name of exportedValueNames(statement)) {
+        // Cordis calls a plugin module's `apply`, and reads its `name` / `inject`, itself.
+        if (!CORDIS_MODULE_EXPORTS.has(name)) exported.push({ key: `${rel}#${name}`, name });
+      }
     }
   }
 
@@ -127,7 +154,7 @@ function findDeadExports(): string[] {
 describe("Dead export guardrail", () => {
   const dead = findDeadExports();
 
-  it("has no exported function without a production caller, beyond the listed ones", () => {
+  it("has no exported value without a production reference, beyond the listed ones", () => {
     expect(dead.filter((key) => !(key in ALLOWED))).toEqual([]);
   });
 

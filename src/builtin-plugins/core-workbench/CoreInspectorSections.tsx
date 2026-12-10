@@ -456,11 +456,3 @@ function InspectorDiagnosticsSectionFallback({
     </section>
   );
 }
-
-export const CoreInspectorSections = {
-  Env: InspectorEnvSection,
-  Context: InspectorContextSection,
-  Outputs: InspectorOutputsSection,
-  Extensions: InspectorExtensionsSection,
-  Diagnostics: InspectorDiagnosticsSection,
-};

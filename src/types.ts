@@ -348,35 +348,6 @@ export interface PackageCatalogItem {
   homepageUrl?: string | null;
 }
 
-export interface PackageCatalogPage {
-  items: PackageCatalogItem[];
-  total: number;
-  page: number;
-  pageSize: number;
-}
-
-export interface PackageCatalogDetail {
-  name: string;
-  version: string;
-  description: string;
-  author: string;
-  license: string;
-  keywords: string[];
-  npmUrl: string;
-  repositoryUrl?: string | null;
-  homepageUrl?: string | null;
-  imageUrl?: string | null;
-  videoUrl?: string | null;
-  extensions: string[];
-  skills: string[];
-  prompts: string[];
-  themes: string[];
-  dependencyCount: number;
-  peerDependencyCount: number;
-  unpackedSize: number;
-  integrity: string;
-}
-
 export interface ForkPoint {
   entryId: string;
   text: string;

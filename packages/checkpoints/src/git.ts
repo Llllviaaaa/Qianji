@@ -9,11 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnGit } from "@qianji/kernel";
 
-export const QIANJI_CHECKPOINT_TYPE = "qianji-workspace-checkpoint";
 export const QIANJI_CHECKPOINT_RETENTION = 250;
-export const PIDESKTOP_CHECKPOINT_TYPE = QIANJI_CHECKPOINT_TYPE;
-export const PIDESKTOP_CHECKPOINT_RETENTION = QIANJI_CHECKPOINT_RETENTION;
-
 export interface WorkspaceCheckpoint {
   version: 1;
   root: string;

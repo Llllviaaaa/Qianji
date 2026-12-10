@@ -6,13 +6,11 @@ import {
   splitMessageHeaders,
 } from "@qianji/protocol";
 import type {
-  NavigationSnapshot,
   SessionServiceSnapshot,
   WorkspaceServiceSnapshot,
 } from "@qianji/client";
 
 export type SidebarSessionItem = SessionServiceSnapshot["sessions"][number];
-export type SidebarNotificationItem = NavigationSnapshot["notifications"][number];
 export type SidebarProjectItem = WorkspaceServiceSnapshot["projects"][number];
 export type SidebarGroupMode = "project" | "recent";
 

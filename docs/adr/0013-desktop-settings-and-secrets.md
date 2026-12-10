@@ -61,7 +61,7 @@ P5 方案已经确认了以下几点：
 
 - **两部分插件**：
   - 核心插件（会话、工具、loop 等）只在启动时加载一次；
-  - 功能插件按 key 交给 `ReloadablePlugins` 管理（`reloadable.ts`）：providers、permissions、prompt-context、plan、memory、subagents、mcp、computer、browser、hooks、schedule。
+  - 功能插件按 key 交给 `ReloadablePlugins` 管理（`reloadable.ts`，后由 [ADR 0016](0016-dynamic-plugins-and-hmr.md) 的 `PluginManager` 取代，现已删除）：providers、permissions、prompt-context、plan、memory、subagents、mcp、computer、browser、hooks、schedule。
 - **只重载有变化的插件**：每次重新加载时比较各插件的配置，只卸载并重新加载配置变了的那些。配置没变的插件不受影响，例如 MCP 连接和已经打开的浏览器。不再需要的插件会被卸载。正在运行的会话不受影响，被重载的插件只是替换了它注册的工具和监听器。
 - **如何检测 `providers.json` 的改动**：把文件内容本身作为 providers 插件配置的一部分，文件一改，比较时就会判定为有变化。
 - **默认模型改为读取函数**：`session.create` 和定时任务每次需要时都重新读取默认模型，所以修改默认模型不会导致这两个插件被重载，也就不会打断正在执行的定时任务。

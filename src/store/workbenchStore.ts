@@ -26,14 +26,6 @@ export {
   type WorkbenchPreviewKind,
 };
 
-export type BuiltinWorkbenchTab =
-  | "files"
-  | "editor"
-  | "review"
-  | "preview"
-  | "summary"
-  | "side-chat";
-
 function normalizeWorkbenchTabId(tab: string): string {
   const trimmed = tab.trim();
   if (

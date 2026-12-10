@@ -5,11 +5,8 @@
  */
 import type { ReactElement } from "react";
 import type { BotAvatarPresetId } from "@qianji/protocol";
-import { FELT_AVATAR_URIS, QIANJI_BRAND_FAVICON_URI } from "./botAvatarAssets";
 import type { BotExpressionId } from "./botUiAtoms";
 import { resolveLive2DPresetMeta } from "./live2d/types";
-
-export { FELT_AVATAR_URIS, QIANJI_BRAND_FAVICON_URI };
 
 export const AVATAR_PRESET_LABELS: Readonly<Record<Exclude<BotAvatarPresetId, "custom">, string>> = {
   "alabaster-felt": "云白·虹彩绘师",
