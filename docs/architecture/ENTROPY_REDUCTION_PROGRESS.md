@@ -129,6 +129,11 @@ Baseline `68aa613` (10 feature commits after Wave 7). Branch `refactor/entropy-r
   - Computed styles compared before and after R2-69 on 54 screen states, light and dark (39,044 element styles): the only differences came from the random temporary workspace name and a script-driven animation.
   - Desktop: a debug build with its NSIS installer succeeded; the installer script lists the Host, bundled plugins, bundled skills and plugin types. The app (data redirected as before) rendered the Agent and Bot screens, including the Live2D character, with no errors in its logs. The installer itself was not run.
 
+- **After R2-72** (Windows):
+  - Playwright: 31 passed, 1 skipped. Vitest: 1082 passed, 1 skipped, and one MCP OAuth test failed because its local server was handed port 10080, which `fetch` refuses; the file passes on its own. Tests that listen on port 0 can hit this on machines whose dynamic port range reaches that low.
+  - Desktop: the permission approval card (approved once, the file was written and the model got the result) and the question card (an option picked and submitted, the model got that answer) both work. No errors in the logs.
+  - Still not verified: native file drag and drop (it needs the real mouse), real model providers and OAuth connectors (they need real credentials), running the installer.
+
 ## Round 2 Area Audit (convergence)
 
 | Area | Finding | Outcome |

@@ -173,6 +173,7 @@ Branch `refactor/entropy-round-2` off `68aa613`. One commit per batch; every bat
 - [x] **R2-69 — Dead styles**: rules for classes nothing renders deleted; a test keeps them from coming back.
 - [x] **R2-70 — Dead assets**: unreachable character sprites and a template leftover deleted.
 - [x] **R2-71 — Bundled directory lookups**: one filter for existing, unrepeated directories.
+- [x] **R2-72 — Repeated declarations**: 41 CSS declarations that a later identical rule always overrode.
 - [x] **R2-13 to R2-22**: shared domain types, permission and frequency lists, import cycles, token comparison, design tokens, message formats, menu dismissal, wire vocabularies and the Intelligent UI parser (plus the `render_ui` field-name fix). See the second audit table in [`ENTROPY_REDUCTION_PROGRESS.md`](ENTROPY_REDUCTION_PROGRESS.md).
 - [ ] **R2-7 — Remaining renderer duplicates** (blocked on PD-13 / PD-04): pane tiling (kernel and built-in workbench) and two components shared by sibling built-in plugins. The current list is whatever `KNOWN_CLONES` and `PARALLEL_NAMES` in `tests/test-canonical-implementations.test.ts` hold.
 - [ ] **R2-9 — Dismissable-layer primitive (design system)** (blocked on PD-13; host part done: `src/hooks/useDismissOnOutside.ts` now serves `GitActionButton`, `WorkspaceOpeners`, `DefaultPreferencesCard`, `SettingsSelect`; clone burn-down list 21 → 18):
