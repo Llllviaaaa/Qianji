@@ -1,6 +1,7 @@
 // The Harness Host's session logs as the transcript's messages, and its live
 // progress as transcript events (src/lib/transcript.ts, src/lib/hostSessions.ts),
 // checked against the agent loop's golden logs.
+import { currentBranch } from "@qianji/protocol";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -14,7 +15,6 @@ import {
 } from "../src/lib/harnessReplay";
 import {
   TranscriptTranslator,
-  currentBranch,
   historyToUi,
   planWidgetLines,
   resetStreamingAssistant,

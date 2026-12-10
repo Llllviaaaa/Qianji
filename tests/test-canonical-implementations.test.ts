@@ -97,6 +97,8 @@ const CANONICAL_HOMES: Record<string, string | null> = {
   latestTaskPlan: "packages/protocol/src/task-plan.ts",
   currentPlanStepIndex: "packages/protocol/src/task-plan.ts",
   toolNameTail: null,
+  currentBranch: "packages/protocol/src/session-branch.ts",
+  nextScheduledRun: null,
   spawnGit: "packages/kernel/src/git-process.ts",
   listAncestorDirs: "packages/prompt-context/src/context-files.ts",
   formatUptime: "plugins/observability/format.ts",

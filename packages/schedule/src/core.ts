@@ -201,15 +201,6 @@ export function nextRunAfter(task: ScheduleTimingInput, afterMs: number): number
   }
 }
 
-/** The first run strictly after `from` (epoch ms), in local time. */
-export function nextScheduledRun<T extends ScheduleTimingInput>(
-  task: T,
-  from: number,
-): T["frequency"] extends Exclude<Frequency, "once"> ? number : number | undefined;
-export function nextScheduledRun(task: ScheduleTimingInput, from: number): number | undefined {
-  return nextRunAfter(task, from);
-}
-
 export function truncateOutput(value: string, limit: number): string {
   const chars = [...value];
   return chars.length > limit ? `${chars.slice(0, limit).join("")}\n... output truncated by Qianji` : value;

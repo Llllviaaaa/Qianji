@@ -21,6 +21,7 @@ export * from "./assistant-turn.ts";
 export * from "./question-envelope.ts";
 export * from "./context-usage.ts";
 export * from "./plugin-css.ts";
+export * from "./session-branch.ts";
 export * from "./intelligent-ui-spec.ts";
 export * from "./intelligent-ui.ts";
 export * from "./bot-computer.ts";

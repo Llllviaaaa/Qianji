@@ -13,7 +13,6 @@ import { Ui } from "@qianji/ui";
 import {
   Schedule,
   nextRunAfter,
-  nextScheduledRun,
   validateTask,
   type Config,
   type ScheduledRun,
@@ -41,11 +40,11 @@ describe("next run", () => {
     ["weekly", { hour: 9, minute: 0, weekday: 3 }, at(2026, 11, 4, 9, 0)],
     ["weekly", { hour: 9, minute: 0, weekday: 5 }, at(2026, 10, 30, 9, 0)],
   ] as const)("%s %o", (frequency, time, expected) => {
-    expect(nextScheduledRun({ frequency, weekday: 1, ...time }, wednesday10)).toBe(expected);
+    expect(nextRunAfter({ frequency, weekday: 1, ...time }, wednesday10)).toBe(expected);
   });
 
   it("skips weekends for weekdays", () => {
-    expect(nextScheduledRun({ frequency: "weekdays", hour: 9, minute: 0, weekday: 1 }, at(2026, 10, 30, 10, 0))).toBe(at(2026, 11, 2, 9, 0));
+    expect(nextRunAfter({ frequency: "weekdays", hour: 9, minute: 0, weekday: 1 }, at(2026, 10, 30, 10, 0))).toBe(at(2026, 11, 2, 9, 0));
   });
 
   it("computes interval nextRunAfter with clamping (5..1440, default 30)", () => {

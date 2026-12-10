@@ -4,9 +4,10 @@
  * the session tree, and the harness's efforts as thinking levels. The
  * messages themselves are src/lib/transcript.ts.
  */
+import { currentBranch } from "@qianji/protocol";
 import type { PersistedEvent, SessionInfo as HostSessionInfo } from "@qianji/protocol";
 import type { ForkPoint, SessionInfo } from "../types";
-import { currentBranch, userMessageOf } from "./transcript";
+import { userMessageOf } from "./transcript";
 
 /** The harness's built-in thinking/reasoning effort ladder; custom efforts pass through intact. */
 export const HARNESS_THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];

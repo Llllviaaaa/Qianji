@@ -2,7 +2,7 @@
  * Session logs (`PersistedEvent`s, ADR 0004) and live Host notifications as
  * `UiMessage`s and `TranscriptEvent`s (P6d-2, docs/adr/0014).
  */
-import type { LiveDelta, PersistedEvent } from "@qianji/protocol";
+import { currentBranch, type LiveDelta, type PersistedEvent } from "@qianji/protocol";
 import type { ExtensionUIRequest, ImageContent, UiMessage, UiToolCall, Usage } from "../types";
 import { formatRetryStatusText, parseUiLlmError } from "./llmError";
 import { INTERRUPTED_TURN, interruptTurn, markAbortedToolUseAssistant, settleStoppedTurn } from "./transcriptSettle";
@@ -158,20 +158,6 @@ export function toolResultOf(event: PersistedEvent): { callId: string; name: str
     name: data.name ?? "",
     result: { text: textOf(blocks) || undefined, images: imagesOf(blocks), isError: data.isError === true, finishedAt: timestampOf(event) },
   };
-}
-
-/** The events on the current branch: each `rewind` drops what came after its `toSeq` (ADR 0004). */
-export function currentBranch(events: readonly PersistedEvent[]): PersistedEvent[] {
-  let branch: PersistedEvent[] = [];
-  for (const event of events) {
-    if (event.type === "rewind") {
-      const toSeq = (event.data as { toSeq?: number }).toSeq ?? 0;
-      branch = branch.filter((kept) => kept.seq <= toSeq);
-    } else {
-      branch.push(event);
-    }
-  }
-  return branch;
 }
 
 /**

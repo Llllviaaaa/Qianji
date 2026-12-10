@@ -32,14 +32,3 @@ export function validatePlanState(input: PlanState): PlanState {
   return { explanation: input.explanation.trim(), items };
 }
 
-export function planWidgetLines(state: PlanState): string[] {
-  if (state.items.length === 0) return [];
-  const completed = state.items.filter((item) => item.status === "completed").length;
-  return [
-    `计划 ${completed}/${state.items.length}`,
-    ...state.items.map((item) => {
-      const marker = item.status === "completed" ? "[x]" : item.status === "in_progress" ? "[>]" : "[ ]";
-      return `${marker} ${item.text}`;
-    }),
-  ];
-}
