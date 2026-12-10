@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import WebSocket from "ws";
 import { PROTOCOL_VERSION, clientSubprotocols } from "@qianji/protocol";
 import * as diagnostics from "../src/diagnostics.ts";
-import { crc32, zip } from "../src/diagnostics.ts";
+import { crc32, zip } from "@qianji/kernel";
 import { RpcGateway, WebServer, createHost, type Host } from "../src/index.ts";
 
 const token = Buffer.alloc(32, 5).toString("base64url");

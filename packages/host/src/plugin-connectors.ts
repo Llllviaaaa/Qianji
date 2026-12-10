@@ -3,6 +3,7 @@
  * allowing Host plugins to register dynamic Connectors with custom `connect`,
  * `disconnect`, `status`, and Heartbeat `patrol` lifecycle hooks.
  */
+import { bindCallerEffect } from "@qianji/kernel";
 import type { ConnectorAuthMode, ConnectorCategory } from "@qianji/protocol";
 import { Context, Service } from "@deepseek-ai/cordis";
 import type { PluginConnectorManifest } from "@qianji/protocol";
@@ -54,23 +55,6 @@ declare module "@deepseek-ai/cordis" {
   }
 }
 
-function bindEffect(ctx: Context | undefined, dispose: () => void, label: string): () => void {
-  let done = false;
-  const once = () => {
-    if (done) return;
-    done = true;
-    dispose();
-  };
-  if (ctx?.fiber?.uid != null && ctx.fiber.state !== 5) {
-    try {
-      return ctx.effect(() => once, label) as unknown as () => void;
-    } catch {
-      return once;
-    }
-  }
-  return once;
-}
-
 export class HostConnectorsService extends Service {
   private readonly entries = new Map<string, StoredHostConnector>();
   private readonly listeners = new Set<() => void>();
@@ -86,7 +70,7 @@ export class HostConnectorsService extends Service {
     const stored: StoredHostConnector = { ...registration, id, pluginId };
     this.entries.set(id, stored);
     this.notify();
-    return bindEffect(
+    return bindCallerEffect(
       this.ctx,
       () => {
         if (this.entries.get(id) === stored) {
