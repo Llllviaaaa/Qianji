@@ -9,6 +9,7 @@ import type {
   McpServerStatus,
 } from "@qianji/protocol";
 import type { ConnectorCatalogEntry } from "./botConnectorCatalog";
+import { formatClock } from "@qianji/protocol";
 
 export interface ResolvedConnectorState {
   readonly connected: boolean;
@@ -30,9 +31,7 @@ function legacyPermToTier(perm?: "read-only" | "ask-write"): BotConnectorPolicyT
 
 function formatSyncShort(ts?: number): string | undefined {
   if (!ts || !Number.isFinite(ts)) return undefined;
-  const d = new Date(ts);
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${p(d.getHours())}:${p(d.getMinutes())}`;
+  return formatClock(ts);
 }
 
 export function resolveConnectorState(

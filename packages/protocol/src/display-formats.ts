@@ -2,6 +2,12 @@
  * Labels the host stores in a snapshot and the UI also computes for itself.
  */
 
+/** Local wall-clock time as `HH:MM`. */
+export function formatClock(timestamp = Date.now()): string {
+  const date = new Date(timestamp);
+  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+}
+
 /** `512 B`, `1.5 KB`, `2.0 MB`. */
 export function formatByteSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;

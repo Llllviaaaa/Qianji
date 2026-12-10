@@ -181,11 +181,6 @@ export function formatShortDate(ts = Date.now()): string {
   return `${mm}.${dd}.${yy}`;
 }
 
-export function formatClock(ts = Date.now()): string {
-  const d = new Date(ts);
-  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-}
-
 export const STARTER_IDEA_SECTIONS: BotIdeaSection[] = [
   {
     category: null,

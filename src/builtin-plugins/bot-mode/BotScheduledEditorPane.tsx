@@ -16,6 +16,7 @@ import {
   type NaturalScheduleParseResult,
 } from "./botScheduleStore";
 import { formatStepDuration, openBotModal, patchBotUi, useBotSnapshot, useBotUiState, type BotScheduledSummary } from "./botStore";
+import { formatClock } from "@qianji/protocol";
 
 const FREQUENCY_OPTIONS: ReadonlyArray<{ readonly id: BotScheduleFrequency; readonly label: string }> = [
   { id: "interval", label: "每N分钟" }, { id: "hourly", label: "每小时" }, { id: "daily", label: "每天" },
@@ -44,7 +45,7 @@ function formatRunTime(epochMs: number): string {
   const dt = new Date(epochMs);
   const now = new Date();
   const sameDay = dt.getFullYear() === now.getFullYear() && dt.getMonth() === now.getMonth() && dt.getDate() === now.getDate();
-  const hm = `${pad2(dt.getHours())}:${pad2(dt.getMinutes())}`;
+  const hm = formatClock(epochMs);
   return sameDay ? hm : `${pad2(dt.getMonth() + 1)}/${pad2(dt.getDate())} ${hm}`;
 }
 

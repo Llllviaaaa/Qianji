@@ -15,7 +15,7 @@ import type {
 } from "@qianji/protocol";
 import type { ScheduledRun } from "@qianji/schedule";
 import { currentBranch, type Session, type Sessions } from "@qianji/session";
-import { formatClock, type PersistedBotState } from "./defaults.ts";
+import { type PersistedBotState } from "./defaults.ts";
 import {
   describeToolStepOutcome,
   formatActivityDateBucket,
@@ -25,6 +25,7 @@ import {
 } from "./store-activity-helpers.ts";
 import { deriveTurnActivitySummary, describeToolCallTitle, isUntitledSideChatTitle, stripThinkAndConnectorNoise, type TurnActivityOutcome, type TurnRecordOptions } from "./store-turn-namer.ts";
 import { truncateCodepoints } from "./store-text.ts";
+import { formatClock } from "@qianji/protocol";
 
 export {
   describeToolCallTitle,

@@ -29,7 +29,6 @@ import type {
 import {
   buildDefaultGoalViewPrefs,
   DEFAULT_FEED_INSTRUCTIONS,
-  formatClock,
   type PersistedBotState,
 } from "./defaults.ts";
 import { rememberPreferenceEntry } from "./store-proactive.ts";
@@ -38,7 +37,7 @@ import {
   stripMarkdownFormatting,
   upsertActivityEntry,
 } from "./store-activity-helpers.ts";
-import { formatFeedRelativeTime } from "@qianji/protocol";
+import { formatClock, formatFeedRelativeTime } from "@qianji/protocol";
 
 const MAX_GOAL_TIMELINE = 30;
 

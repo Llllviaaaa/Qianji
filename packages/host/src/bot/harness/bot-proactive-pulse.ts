@@ -19,12 +19,12 @@ import type { ConnectorDelta } from "../connectors/connector-hub.ts";
 import {
   buildDefaultPacingConfig,
   DEFAULT_FEED_INSTRUCTIONS,
-  formatClock,
   type PersistedBotState,
 } from "../defaults.ts";
 import { appendActivityRecord, createRichFeedRecord, createRichGoalRecord } from "../store-discovery.ts";
 import { upsertPersonalizedIdeas, type PersonalizedIdeaDraft } from "../store-ideas.ts";
 import { generateFeedEditionForState } from "./bot-feed-edition.ts";
+import { formatClock } from "@qianji/protocol";
 
 
 function parseHmMinutes(hhmm: string, fallbackMins: number): number {

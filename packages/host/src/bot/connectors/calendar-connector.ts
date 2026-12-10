@@ -8,7 +8,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { BotCalendarConnectorConfig, BotCalendarEventSummary } from "@qianji/protocol";
-import { formatClock } from "../defaults.ts";
+import { formatClock } from "@qianji/protocol";
 
 export interface CalendarSyncResult {
   todayEvents: BotCalendarEventSummary[];

@@ -70,7 +70,7 @@ const CANONICAL_HOMES: Record<string, string | null> = {
   decodeBase64UrlUtf8: "packages/host/src/bot/connectors/gmail-message.ts",
   extractMimePlainText: "packages/host/src/bot/connectors/gmail-message.ts",
   summarizeCalendarDay: "packages/host/src/bot/connectors/calendar-connector.ts",
-  formatClock: "packages/host/src/bot/defaults.ts",
+  formatClock: "packages/protocol/src/display-formats.ts",
   formatClockHm: null,
   // One formatter per label.
   formatByteSize: "packages/protocol/src/display-formats.ts",

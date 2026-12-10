@@ -21,7 +21,6 @@ import {
   buildDefaultGoalViewPrefs,
   buildDefaultPacingConfig,
   DEFAULT_FEED_INSTRUCTIONS,
-  formatClock,
   type PersistedBotState,
 } from "./defaults.ts";
 import {
@@ -43,7 +42,7 @@ import {
   retireBotApprovalsRecord,
   sanitizeApprovalHistory,
 } from "./store-approvals.ts";
-import { formatFeedRelativeTime } from "@qianji/protocol";
+import { formatClock, formatFeedRelativeTime } from "@qianji/protocol";
 
 export { resolveBotApprovalRecord, retireBotApprovalsRecord };
 

@@ -12,7 +12,7 @@ import type {
   PendingBotApproval,
 } from "@qianji/protocol";
 import type { McpOAuthTokenStore } from "../../mcp-oauth-store.ts";
-import { buildDefaultAwareness, buildDefaultConnectorsConfig, formatClock, type PersistedBotState } from "../defaults.ts";
+import { buildDefaultAwareness, buildDefaultConnectorsConfig, type PersistedBotState } from "../defaults.ts";
 import { ensureBotWorkspaceDefaults } from "../store-actions.ts";
 import { isConnectorWriteAllowed } from "../store-proactive.ts";
 import { syncCalendarEvents } from "./calendar-connector.ts";
@@ -35,7 +35,7 @@ import {
   type TelegramMessageEntry,
 } from "./meetings-and-im.ts";
 import { ProcessSensor, type ProcessProbeFn } from "./process-sensor.ts";
-import { errorMessage } from "@qianji/protocol";
+import { formatClock, errorMessage } from "@qianji/protocol";
 
 export interface ConnectorSecrets {
   emailPassword?: string;

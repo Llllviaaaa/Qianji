@@ -9,8 +9,9 @@ import type {
   BotActivityTraceStep,
   BotActivityTraceStepIconKind,
 } from "@qianji/protocol";
-import { formatClock, type PersistedBotState } from "./defaults.ts";
+import { type PersistedBotState } from "./defaults.ts";
 import { truncateCodepoints } from "./store-text.ts";
+import { formatClock } from "@qianji/protocol";
 
 const QUICK_OPTIONS_RE = /\[\[options:\s*[\s\S]*?\]\]/gi;
 const WIDGET_TAG_RE = /\[\[hatch_widget:[\s\S]*?\]\]/gi;
