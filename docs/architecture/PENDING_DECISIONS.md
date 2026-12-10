@@ -35,13 +35,15 @@
   - **Option A**: Port the 4 missing session/UI features into `sessionHandle.ts` & `src/builtin-plugins/*` standalone UIs to reach 100% parity, then retire `host*Factories`, `SideChatPanel`, `Composer.tsx`, and legacy `src/components/*` views.
   - **Option B**: Strip dormant standalone fallback re-implementations down to minimal lightweight fallbacks until full plugin parity migration is funded.
 
-### PD-05: 11 Uninvoked Rust `#[tauri::command]` Handlers
+### PD-05: 12 Uninvoked Rust `#[tauri::command]` Handlers
+- **Guard**: [`tests/test-rpc-contract.test.ts`](../../tests/test-rpc-contract.test.ts) lists exactly these, so the set cannot grow unnoticed.
 - **Location**:
+  - `src-tauri/src/lib.rs` (1 command): `is_safe_mode` (the renderer reads the injected `window.__QIANJI_SAFE_MODE__` instead)
   - `src-tauri/src/commands/pull_request.rs` (5 commands): `list_pull_requests`, `checkout_pull_request`, `pull_request_draft_prompt`, `create_pull_request`, `get_pull_request_detail`
   - `src-tauri/src/commands/memory.rs` (4 commands): `get_local_memory` (stub-only), `set_local_memory`, `export_local_memory`, `delete_local_memory`
   - `src-tauri/src/commands/packages.rs` (2 commands): `open_appearance_directory`, `install_appearance_extension`
 - **Why Deferred**: Unknown whether desktop PR management, local-memory Tauri commands, or appearance extension installation are upcoming roadmap features, external plugin IPC targets, or retired capabilities. Wave 6 (PR `#209`) preserved all 63/63 command wire names and registration order identically.
-- **Decision Needed**: Confirm keep (roadmap/API contract) vs retire for each of the three command groups.
+- **Decision Needed**: Confirm keep (roadmap/API contract) vs retire for each command group.
 
 ### PD-06: `packages/host/src/bot/` (60+ Files, ~19.6k LOC) & `BotCompanionHarness` Extraction
 - **Location**: `packages/host/src/bot/` (~58% of `packages/host` LOC) and `packages/host/src/bot/harness/bot-harness.ts` (425L).

@@ -1,6 +1,7 @@
 /**
- * Every RPC method a client calls by name must be registered on the Host side. The method
- * name is a plain string, so without this a typo or a removed handler only fails at runtime.
+ * Calls that cross a process boundary by name: renderer to desktop shell (Tauri commands) and
+ * clients to Host (RPC methods). The names are plain strings, so without this a typo or a removed
+ * handler only fails at runtime.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -39,6 +40,45 @@ for (const { file, text } of sources) {
   if (text.includes(".method(")) for (const match of text.matchAll(TABLE)) registered.add(match[1] ?? "");
   for (const match of text.matchAll(CALL)) called.set(match[1] ?? "", file);
 }
+
+/** `invoke<Result>("command_name", …)` in the renderer. */
+const INVOKE = /\binvoke(?:<[^"']*?>)?\(\s*["'](\w+)["']/g;
+/** Registered but never invoked. Whether to delete them is PD-05; do not add to this list. */
+const UNUSED_COMMANDS = [
+  "is_safe_mode",
+  "get_local_memory",
+  "set_local_memory",
+  "export_local_memory",
+  "delete_local_memory",
+  "open_appearance_directory",
+  "install_appearance_extension",
+  "list_pull_requests",
+  "checkout_pull_request",
+  "pull_request_draft_prompt",
+  "create_pull_request",
+  "get_pull_request_detail",
+];
+const invoked = new Set(
+  sources.filter(({ file }) => file.startsWith("src/")).flatMap(({ text }) => [...text.matchAll(INVOKE)].map((m) => m[1] ?? "")),
+);
+const handlerList = /generate_handler!\[([^\]]*)\]/.exec(readFileSync(join(repoRoot, "src-tauri/src/lib.rs"), "utf8"))?.[1] ?? "";
+const commands = new Set(
+  handlerList
+    .split(",")
+    .map((entry) => entry.trim().split("::").at(-1) ?? "")
+    .filter(Boolean),
+);
+
+describe("Tauri command names", () => {
+  it("invoked by the renderer are registered by the desktop shell", () => {
+    expect(invoked.size).toBeGreaterThan(45);
+    expect([...invoked].filter((name) => !commands.has(name))).toEqual([]);
+  });
+
+  it("registered by the desktop shell are used by the renderer", () => {
+    expect([...commands].filter((name) => !invoked.has(name))).toEqual(UNUSED_COMMANDS);
+  });
+});
 
 describe("RPC method names", () => {
   it("are all found by this scan", () => {
