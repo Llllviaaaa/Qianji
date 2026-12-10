@@ -146,7 +146,3 @@ export function clampInt(value: unknown, fallback: number, min: number, max: num
   return Math.min(max, Math.max(min, Math.trunc(value)));
 }
 
-export function formatBytesMb(bytes: number): string {
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-

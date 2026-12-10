@@ -1,10 +1,9 @@
-import { formatUptime } from "./format.ts";
+import { formatBytesMb, formatUptime } from "./format.ts";
 import type { Context } from "@deepseek-ai/cordis";
 import "@qianji/commands";
 import { textOutput, type ToolEnv } from "@qianji/tools";
 import {
   clampInt,
-  formatBytesMb,
   type LivePluginSummaryItem,
 } from "./exporter.ts";
 import type {

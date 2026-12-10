@@ -1,7 +1,7 @@
 /** How a Bot deliverable file is shown: its kind icon and its size label. */
 import type { ReactElement } from "react";
 import { AudioLines, FileArchive, FileCode, FileSpreadsheet, FileText, Film, Globe, Image as ImageIcon } from "lucide-react";
-import type { BotFileCardKind } from "@qianji/protocol";
+import { formatByteSize, type BotFileCardKind } from "@qianji/protocol";
 
 export function renderBotFileKindIcon(kind: BotFileCardKind): ReactElement {
   switch (kind) {
@@ -29,7 +29,5 @@ export function renderBotFileKindIcon(kind: BotFileCardKind): ReactElement {
 /** `""` for a missing or empty size. */
 export function formatBotFileBytes(bytes?: number): string {
   if (typeof bytes !== "number" || !Number.isFinite(bytes) || bytes <= 0) return "";
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return formatByteSize(bytes);
 }

@@ -18,6 +18,7 @@ import {
   normalizeAvatarPreset,
   type PersistedBotState,
 } from "./defaults.ts";
+import { formatByteSize } from "@qianji/protocol";
 
 export interface BotStoreConfig {
   dataDir: string;
@@ -101,12 +102,6 @@ const IMAGE_EXTS = new Set([".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"]);
 const VIDEO_EXTS = new Set([".mp4", ".webm", ".mov", ".mkv"]);
 const AUDIO_EXTS = new Set([".mp3", ".wav", ".m4a", ".ogg", ".flac"]);
 
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
 export function scanBotWorkspaceArtifacts(rootDir: string): {
   documents: BotDocumentItem[];
   media: BotMediaItem[];
@@ -155,7 +150,7 @@ export function scanBotWorkspaceArtifacts(rootDir: string): {
           id: `doc:${rel}`,
           name: rel,
           updatedLabel,
-          sizeLabel: formatBytes(st.size),
+          sizeLabel: formatByteSize(st.size),
           content: preview,
           path: full,
           updatedAt: st.mtimeMs,

@@ -15,7 +15,7 @@ import {
   useBotScheduleManager, type BotScheduleFrequency, type BotScheduleSaveDraft,
   type NaturalScheduleParseResult,
 } from "./botScheduleStore";
-import { openBotModal, patchBotUi, useBotSnapshot, useBotUiState, type BotScheduledSummary } from "./botStore";
+import { formatStepDuration, openBotModal, patchBotUi, useBotSnapshot, useBotUiState, type BotScheduledSummary } from "./botStore";
 
 const FREQUENCY_OPTIONS: ReadonlyArray<{ readonly id: BotScheduleFrequency; readonly label: string }> = [
   { id: "interval", label: "每N分钟" }, { id: "hourly", label: "每小时" }, { id: "daily", label: "每天" },
@@ -46,11 +46,6 @@ function formatRunTime(epochMs: number): string {
   const sameDay = dt.getFullYear() === now.getFullYear() && dt.getMonth() === now.getMonth() && dt.getDate() === now.getDate();
   const hm = `${pad2(dt.getHours())}:${pad2(dt.getMinutes())}`;
   return sameDay ? hm : `${pad2(dt.getMonth() + 1)}/${pad2(dt.getDate())} ${hm}`;
-}
-
-function formatDurationSec(durationMs?: number): string {
-  if (typeof durationMs !== "number" || !Number.isFinite(durationMs) || durationMs <= 0) return "";
-  return durationMs < 1000 ? `${Math.round(durationMs)}ms` : `${(durationMs / 1000).toFixed(1)}s`;
 }
 
 export function BotScheduledNlQuickBar(props: {
@@ -292,7 +287,7 @@ export function BotScheduledTaskDetailPane(props: {
   const displayRuns: readonly UnifiedRunItem[] = [
     ...fetchedRuns.map((r) => ({
       id: r.id, status: r.status, trigger: r.trigger,
-      timeLabel: formatRunTime(r.startedAt), durationLabel: formatDurationSec(r.durationMs),
+      timeLabel: formatRunTime(r.startedAt), durationLabel: formatStepDuration(r.durationMs),
       output: r.output || (r.status === "running" ? "正在执行预定任务…" : "执行完毕，无额外文本输出。"),
       sessionId: r.sessionId,
     })),

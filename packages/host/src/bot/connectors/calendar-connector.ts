@@ -8,6 +8,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { BotCalendarConnectorConfig, BotCalendarEventSummary } from "@qianji/protocol";
+import { formatClock } from "../defaults.ts";
 
 export interface CalendarSyncResult {
   todayEvents: BotCalendarEventSummary[];
@@ -22,12 +23,6 @@ export interface CalendarDayEvent {
   readonly startAt: number;
   readonly endAt: number;
   readonly location?: string;
-}
-
-/** Local wall-clock `HH:MM` label for an epoch timestamp. */
-export function formatClockHm(ts: number): string {
-  const d = new Date(ts);
-  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
 /**
@@ -54,7 +49,7 @@ export function summarizeCalendarDay(
         conflicts.push({
           first: a.title,
           second: b.title,
-          overlapLabel: `${formatClockHm(overlapStart)}–${formatClockHm(overlapEnd)}`,
+          overlapLabel: `${formatClock(overlapStart)}–${formatClock(overlapEnd)}`,
         });
         conflictMap.set(a.id, b.title);
         conflictMap.set(b.id, a.title);
@@ -67,7 +62,7 @@ export function summarizeCalendarDay(
     title: ev.title,
     startAt: ev.startAt,
     endAt: ev.endAt,
-    timeRangeLabel: `${formatClockHm(ev.startAt)}–${formatClockHm(ev.endAt)}`,
+    timeRangeLabel: `${formatClock(ev.startAt)}–${formatClock(ev.endAt)}`,
     ...(ev.location ? { location: ev.location } : {}),
     ...(conflictMap.has(ev.id) ? { conflictWith: conflictMap.get(ev.id) } : {}),
   }));
@@ -85,7 +80,7 @@ export function summarizeCalendarDay(
       const endSlot = Math.min(ev.startAt, workEnd);
       const mins = Math.floor((endSlot - cursor) / 60_000);
       if (mins >= 30) {
-        freeBlocks.push({ startLabel: formatClockHm(cursor), endLabel: formatClockHm(endSlot), minutes: mins });
+        freeBlocks.push({ startLabel: formatClock(cursor), endLabel: formatClock(endSlot), minutes: mins });
       }
     }
     cursor = Math.max(cursor, ev.endAt);
@@ -93,7 +88,7 @@ export function summarizeCalendarDay(
   if (cursor < workEnd) {
     const mins = Math.floor((workEnd - cursor) / 60_000);
     if (mins >= 30) {
-      freeBlocks.push({ startLabel: formatClockHm(cursor), endLabel: formatClockHm(workEnd), minutes: mins });
+      freeBlocks.push({ startLabel: formatClock(cursor), endLabel: formatClock(workEnd), minutes: mins });
     }
   }
   return { todayEvents, upcomingSoon, conflicts, freeBlocks };
@@ -188,7 +183,7 @@ export function parseIcsText(rawIcs: string, nowMs = Date.now()): CalendarSyncRe
     title: ev.title,
     startAt: ev.startAt,
     endAt: ev.endAt,
-    timeRangeLabel: `${formatClockHm(ev.startAt)}–${formatClockHm(ev.endAt)}`,
+    timeRangeLabel: `${formatClock(ev.startAt)}–${formatClock(ev.endAt)}`,
     ...(ev.location ? { location: ev.location } : {}),
   }));
 
@@ -203,7 +198,7 @@ export function parseIcsText(rawIcs: string, nowMs = Date.now()): CalendarSyncRe
         conflicts.push({
           first: a.title,
           second: b.title,
-          overlapLabel: `${formatClockHm(Math.max(a.startAt, b.startAt))}–${formatClockHm(Math.min(a.endAt, b.endAt))}`,
+          overlapLabel: `${formatClock(Math.max(a.startAt, b.startAt))}–${formatClock(Math.min(a.endAt, b.endAt))}`,
         });
       }
     }
@@ -219,8 +214,8 @@ export function parseIcsText(rawIcs: string, nowMs = Date.now()): CalendarSyncRe
       if (ev.endAt <= cursor || ev.startAt >= workEnd) continue;
       if (ev.startAt - cursor >= 60 * 60_000) {
         freeBlocks.push({
-          startLabel: formatClockHm(cursor),
-          endLabel: formatClockHm(ev.startAt),
+          startLabel: formatClock(cursor),
+          endLabel: formatClock(ev.startAt),
           minutes: Math.floor((ev.startAt - cursor) / 60_000),
         });
       }
@@ -228,8 +223,8 @@ export function parseIcsText(rawIcs: string, nowMs = Date.now()): CalendarSyncRe
     }
     if (workEnd - cursor >= 60 * 60_000) {
       freeBlocks.push({
-        startLabel: formatClockHm(cursor),
-        endLabel: formatClockHm(workEnd),
+        startLabel: formatClock(cursor),
+        endLabel: formatClock(workEnd),
         minutes: Math.floor((workEnd - cursor) / 60_000),
       });
     }

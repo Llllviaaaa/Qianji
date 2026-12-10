@@ -1,6 +1,8 @@
 import type { SessionStats } from "@qianji/client";
 import type { UsageCurrency } from "./currency.ts";
 
+export { formatDuration } from "./duration.ts";
+
 export { formatCurrencyAmount } from "./currency.ts";
 export type { UsageCurrency };
 
@@ -88,23 +90,6 @@ export function formatContextCapacity(tokens: number): string {
   if (tokens >= 196_000 && tokens <= 205_000) return "200K";
   if (tokens >= 256_000 && tokens <= 263_000) return "256K";
   return `${Math.round(tokens / 1_000)}K`;
-}
-
-export function formatDuration(ms: number, liveTicking: boolean): string {
-  if (!Number.isFinite(ms) || ms <= 0) return "—";
-  const totalSec = ms / 1_000;
-  if (totalSec < 60) {
-    if (liveTicking) {
-      return `${Math.max(1, Math.floor(totalSec))}秒`;
-    }
-    return totalSec < 10 ? `${totalSec.toFixed(1)}秒` : `${Math.round(totalSec)}秒`;
-  }
-  const mins = Math.floor(totalSec / 60);
-  const secs = liveTicking ? Math.floor(totalSec % 60) : Math.round(totalSec % 60);
-  if (secs === 60) {
-    return `${mins + 1}分0秒`;
-  }
-  return `${mins}分${secs}秒`;
 }
 
 export function formatTtft(ms: number | null): string {

@@ -9,3 +9,8 @@ export function formatUptime(ms: number): string {
   const hr = Math.floor(min / 60);
   return `${hr}h ${min % 60}m`;
 }
+
+export function formatBytesMb(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "0 MB";
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}

@@ -25,7 +25,7 @@ import {
   WandSparkles,
 } from "lucide-react";
 import { Markdown } from "@qianji/client-primitives";
-import type { BotFeedItem } from "@qianji/protocol";
+import { formatFeedRelativeTime, type BotFeedItem } from "@qianji/protocol";
 import {
   BotDiscoverySplitToggle,
   BotFeedHtmlWidget,
@@ -38,7 +38,6 @@ import {
   DEFAULT_FEED_INSTRUCTIONS,
   formatFeedEditionLabel,
   formatFeedExactTimestamp,
-  formatFeedRelativeTime,
   useBotController,
   useBotSnapshot,
   useBotUiState,

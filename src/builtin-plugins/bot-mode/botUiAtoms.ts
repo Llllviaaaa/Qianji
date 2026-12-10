@@ -101,6 +101,12 @@ export function clampSplitChatWidth(width: number): number {
   return Math.max(MIN_SPLIT_CHAT_WIDTH, Math.min(MAX_SPLIT_CHAT_WIDTH, Math.round(width)));
 }
 
+/** `850ms` / `1.4s`, or "" when there is no duration to show. */
+export function formatStepDuration(durationMs?: number): string {
+  if (typeof durationMs !== "number" || !Number.isFinite(durationMs) || durationMs <= 0) return "";
+  return durationMs < 1000 ? `${Math.round(durationMs)}ms` : `${(durationMs / 1000).toFixed(1)}s`;
+}
+
 export interface BotDismissedIdeaSummary {
   readonly id: string;
   readonly title: string;

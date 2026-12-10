@@ -1,4 +1,4 @@
-import { formatUptime } from "./format.ts";
+import { formatBytesMb, formatUptime } from "./format.ts";
 import { useState } from "react";
 import { AlertTriangle, Check, ChevronDown, ChevronRight, Copy, FileText, Sparkles, Wrench } from "lucide-react";
 import { callHostRpc, sendChatPrompt, showToast } from "@qianji/client";
@@ -31,11 +31,6 @@ const PLANE_LABELS: Record<CrashRecord["plane"], string> = {
   host: "Host",
   webview: "WebView",
 };
-
-function formatMb(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes <= 0) return "0 MB";
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
 
 function formatTime(iso: string): string {
   const parsed = Date.parse(iso);
@@ -153,8 +148,8 @@ export function OverviewTab({
         </div>
         <div className="obs-metric-card">
           <span className="obs-metric-label">内存占用 (RSS / Heap)</span>
-          <span className="obs-metric-val">{host ? formatMb(host.memoryRssBytes) : "—"}</span>
-          <span className="obs-metric-sub">{host ? `Heap ${formatMb(host.heapUsedBytes)}` : "—"}</span>
+          <span className="obs-metric-val">{host ? formatBytesMb(host.memoryRssBytes) : "—"}</span>
+          <span className="obs-metric-sub">{host ? `Heap ${formatBytesMb(host.heapUsedBytes)}` : "—"}</span>
         </div>
         <div className="obs-metric-card">
           <span className="obs-metric-label">今日日志错误 / 告警</span>
@@ -200,7 +195,7 @@ export function OverviewTab({
         </div>
         {exportedPack && (
           <div className="obs-mono-path" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px" }}>
-            <span>已导出: {exportedPack.path} ({formatMb(exportedPack.sizeBytes)})</span>
+            <span>已导出: {exportedPack.path} ({formatBytesMb(exportedPack.sizeBytes)})</span>
             <button type="button" className="obs-btn ghost" onClick={() => void copyText(exportedPack.path, "诊断包路径")}>
               <Copy size={11} />
             </button>

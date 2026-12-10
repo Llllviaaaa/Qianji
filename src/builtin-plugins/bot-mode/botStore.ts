@@ -35,7 +35,6 @@ export {
   discussInBot,
   formatFeedEditionLabel,
   formatFeedExactTimestamp,
-  formatFeedRelativeTime,
   formatIdeaCapabilitiesBadge,
   groupCompletedGoalsByMonth,
   groupGoalTimelineByDate,

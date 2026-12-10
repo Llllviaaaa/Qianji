@@ -17,10 +17,11 @@ import { buildFeedWidgetSrcDoc } from "../src/builtin-plugins/bot-mode/BotFeedMo
 import { BotIdeaDetailModal } from "../src/builtin-plugins/bot-mode/BotIdeaDetailModal";
 import {
   botDataStore, botUiStore, clampSplitChatWidth, discussInBot, FALLBACK_BOT_SNAPSHOT,
-  formatFeedEditionLabel, formatFeedExactTimestamp, formatFeedRelativeTime,
+  formatFeedEditionLabel, formatFeedExactTimestamp,
   groupCompletedGoalsByMonth, groupGoalTimelineByDate, INITIAL_BOT_UI_STATE,
   patchBotUi, sortActiveGoals, startInBotNow, useBotController,
 } from "../src/builtin-plugins/bot-mode/botStore";
+import { formatFeedRelativeTime } from "@qianji/protocol";
 import { coreShellPlugin } from "../src/builtin-plugins/core-shell";
 import { registerFrontendServices } from "../src/kernel/services";
 

@@ -1,4 +1,5 @@
 import { formatCurrencyAmount } from "./currency.ts";
+import { formatDuration } from "./duration.ts";
 import type { Context } from "@deepseek-ai/cordis";
 import type { Message, ModelPricing, StreamChunk, ToolSchema } from "@qianji/llm";
 import { estimateUsageCost, normalizePricingModelId } from "@qianji/pricing";
@@ -269,17 +270,6 @@ function formatWindowTokensMarkdown(tokens: number): string {
   return `${Math.round(tokens / 1_000)}K`;
 }
 
-function formatDurationChinese(ms: number): string {
-  if (ms <= 0) return "—";
-  const totalSec = ms / 1_000;
-  if (totalSec < 60) {
-    return totalSec < 10 ? `${totalSec.toFixed(1)}秒` : `${Math.round(totalSec)}秒`;
-  }
-  const mins = Math.floor(totalSec / 60);
-  const secs = Math.round(totalSec % 60);
-  return `${mins}分${secs}秒`;
-}
-
 export function formatUsageMarkdown(
   snap: SessionUsageInspectResult,
   currency: "CNY" | "USD",
@@ -288,7 +278,7 @@ export function formatUsageMarkdown(
   const liveExtra = snap.telemetry.activeTurnStartedAt !== null
     ? Math.max(0, Date.now() - snap.telemetry.activeTurnStartedAt)
     : 0;
-  const durationStr = formatDurationChinese(snap.telemetry.activeDurationMs + liveExtra);
+  const durationStr = formatDuration(snap.telemetry.activeDurationMs + liveExtra, false);
   const ttftStr = snap.telemetry.avgTtftMs !== null
     ? `${(snap.telemetry.avgTtftMs / 1_000).toFixed(1)}秒`
     : "—";

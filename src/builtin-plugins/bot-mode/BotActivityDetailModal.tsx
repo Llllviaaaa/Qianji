@@ -30,12 +30,7 @@ import {
 import { useBotRpcService } from "@qianji/client";
 import { Markdown } from "@qianji/client-primitives";
 import type { BotActivityGetTraceResult, BotActivityEntry, BotActivityTraceStep } from "@qianji/protocol";
-import { openBotFilePreview, patchBotUi, useBotController, useBotSnapshot, useBotUiState } from "./botStore";
-
-function formatTraceDuration(durationMs?: number): string {
-  if (typeof durationMs !== "number" || !Number.isFinite(durationMs) || durationMs <= 0) return "";
-  return durationMs < 1000 ? `${Math.round(durationMs)}ms` : `${(durationMs / 1000).toFixed(1)}s`;
-}
+import { formatStepDuration, openBotFilePreview, patchBotUi, useBotController, useBotSnapshot, useBotUiState } from "./botStore";
 
 function buildHonestFallbackSteps(entry: BotActivityEntry): readonly BotActivityTraceStep[] {
   if (Array.isArray(entry.steps) && entry.steps.length > 0) {
@@ -265,7 +260,7 @@ export function BotActivityDetailModal({ ctx }: { readonly ctx?: Context }): Rea
           >
             {steps.map((step, idx) => {
               const active = activeStep?.id === step.id;
-              const dur = formatTraceDuration(step.durationMs);
+              const dur = formatStepDuration(step.durationMs);
               const prevGroup = idx > 0 ? steps[idx - 1]?.groupLabel : undefined;
               const showGroupDivider = Boolean(step.groupLabel && step.groupLabel !== prevGroup);
               return (
@@ -324,7 +319,7 @@ export function BotActivityDetailModal({ ctx }: { readonly ctx?: Context }): Rea
                   <div className="qj-trace-inspector-head">
                     <h3 className="qj-trace-inspector-h">{activeStep.title}</h3>
                     <span className="qj-trace-inspector-time">
-                      {formatTraceDuration(activeStep.durationMs) || mergedEntry.timeLabel}
+                      {formatStepDuration(activeStep.durationMs) || mergedEntry.timeLabel}
                     </span>
                   </div>
 
@@ -370,8 +365,8 @@ export function BotActivityDetailModal({ ctx }: { readonly ctx?: Context }): Rea
                     <span className="qj-trace-meta-chip">
                       状态 · {activeStep.status === "error" ? "受阻" : activeStep.status === "running" ? "执行中" : "已完成"}
                     </span>
-                    {activeStep.durationMs !== undefined && formatTraceDuration(activeStep.durationMs) !== "" && (
-                      <span className="qj-trace-meta-chip">耗时 · {formatTraceDuration(activeStep.durationMs)}</span>
+                    {activeStep.durationMs !== undefined && formatStepDuration(activeStep.durationMs) !== "" && (
+                      <span className="qj-trace-meta-chip">耗时 · {formatStepDuration(activeStep.durationMs)}</span>
                     )}
                     {activeStep.exitCode !== undefined && (
                       <span className="qj-trace-meta-chip">退出码 · {activeStep.exitCode}</span>
