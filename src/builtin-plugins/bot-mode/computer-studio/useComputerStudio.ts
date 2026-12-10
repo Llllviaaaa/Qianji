@@ -63,9 +63,7 @@ export function useComputerStudioRuntimeSync(ctx?: Context): void {
   const rpcService = useBotRpcService(ctx);
   const navState = useNavigationState(ctx);
   const botUi = useBotUiState();
-  const studioUi = useComputerStudioUi();
-  const shouldHydrate =
-    navState?.shellMode === "bot" || studioUi.studioOpen || botUi.modal !== null;
+  const shouldHydrate = navState?.shellMode === "bot" || botUi.modal !== null;
 
   useEffect(() => {
     syncComputerStudioFromBotSnapshot(botDataStore.get());

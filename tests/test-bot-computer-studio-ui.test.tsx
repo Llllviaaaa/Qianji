@@ -3,7 +3,7 @@
  * (`tests/test-bot-computer-studio-ui.test.tsx`):
  * 1. Local Computer mode hides `<BotLiveScreenCard>` and `bot-header-computer-btn`.
  * 2. Remote Desktop mode renders `<BotLiveScreenCard>`, `bot-header-computer-btn`, and
- *    3-column `<BotComputerStudioPane>` transitioning standby -> live VNC -> takeover.
+ *    the live-view `<BotComputerStudioPane>` transitioning standby -> live VNC -> takeover.
  * 3. Two-part Computer Settings (`VirtualServerConsole`): Execution Environment (`本地电脑` / `远程桌面`)
  *    + This Computer (`沙箱模式` / `无沙箱模式`, `询问（推荐）` / `始终允许`, remote isolation switch).
  */
@@ -19,20 +19,17 @@ import {
   botUiStore,
   FALLBACK_BOT_SNAPSHOT,
   INITIAL_BOT_UI_STATE,
+  closeActiveBotModal,
+  openBotLiveView,
   openBotModal,
   patchBotUi,
 } from "../src/builtin-plugins/bot-mode/botStore";
 import {
   applyComputerEventNotification,
   applyComputerStudioSnapshot,
-  clampStudioWidth,
-  closeComputerStudio,
-  DEFAULT_STUDIO_WIDTH,
   FALLBACK_COMPUTER_STUDIO_SNAPSHOT,
-  openComputerStudio,
   patchComputerStudioUi,
   resetComputerStudioStores,
-  toggleComputerStudio,
   useComputerStudio,
 } from "../src/builtin-plugins/bot-mode/computer-studio";
 import { coreShellPlugin } from "../src/builtin-plugins/core-shell";
@@ -106,10 +103,6 @@ describe("Bot Remote Desktop & Local Sandbox Modes UI", () => {
     const harness = await createStudioHarness();
     cleanups.push(harness.dispose);
 
-    expect(clampStudioWidth(200)).toBe(380);
-    expect(clampStudioWidth(900)).toBe(680);
-    expect(DEFAULT_STUDIO_WIDTH).toBe(420);
-
     // Default local computer mode hides the VNC screen preview card and topbar remote-computer button
     const localInitialHtml = harness.renderHtml();
     expect(localInitialHtml).toContain('data-testid="bot-companion-panel"');
@@ -130,14 +123,13 @@ describe("Bot Remote Desktop & Local Sandbox Modes UI", () => {
     expect(remoteStandbyCardHtml).toContain("远程节点未连接");
     expect(remoteStandbyCardHtml).not.toContain('data-testid="live-card-setup-desktop-btn"');
 
-    // Open studio pane: replaces companion panel inside #bot-right-wrap with single-surface standby view
-    openComputerStudio();
+    // Open the live view: a modal holding the single-surface standby view
+    openBotLiveView();
     const standbyHtml = harness.renderHtml();
     expect(standbyHtml).toContain('data-testid="bot-computer-studio-pane"');
     expect(standbyHtml).toContain('data-testid="computer-desktop-standby"');
     expect(standbyHtml).toContain("配置远程桌面节点");
     expect(standbyHtml).not.toContain('data-testid="computer-setup-local-btn"');
-    expect(standbyHtml).not.toContain('data-testid="bot-companion-panel"');
 
     // Live running remote box renders BotVncCanvas in viewOnly="true" mode
     const runningSnap: BotComputerSnapshot = {
@@ -191,9 +183,8 @@ describe("Bot Remote Desktop & Local Sandbox Modes UI", () => {
     // Release handoff collapses fullscreen and returns to viewOnly
     await studio.triggerHandoff({ action: "release" });
     expect(harness.rpcCalls).toContainEqual({ method: "bot.computer.handoff", params: { action: "release" } });
-    toggleComputerStudio();
-    closeComputerStudio();
-    expect(harness.renderHtml()).toContain('data-testid="bot-companion-panel"');
+    closeActiveBotModal();
+    expect(harness.renderHtml()).not.toContain('data-testid="bot-computer-studio-pane"');
   });
 
   it("renders Computer Settings with local sandboxed/unsandboxed switch, remote desktop node form, and remote isolation toggle", async () => {

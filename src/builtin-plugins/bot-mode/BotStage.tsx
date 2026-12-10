@@ -26,17 +26,7 @@ import {
   useBotController,
   useBotUiState,
 } from "./botStore";
-import {
-  BotComputerStudioPane,
-  BotDesktopViewerModal,
-  clampStudioWidth,
-  closeComputerStudio,
-  MAX_STUDIO_WIDTH,
-  MIN_STUDIO_WIDTH,
-  patchComputerStudioUi,
-  useComputerStudioRuntimeSync,
-  useComputerStudioUi,
-} from "./computer-studio";
+import { BotDesktopViewerModal, useComputerStudioRuntimeSync, useComputerStudioUi } from "./computer-studio";
 
 export function BotStage(
   props: SlotComponentProps<{ readonly active?: boolean; readonly cwd?: string }, "root">,
@@ -49,7 +39,6 @@ export function BotStage(
   useBotController(ctx);
   useComputerStudioRuntimeSync(ctx);
   const [draggingSplit, setDraggingSplit] = useState(false);
-  const [draggingStudio, setDraggingStudio] = useState(false);
   const prevHostSettingsOpenRef = useRef(false);
 
   useEffect(() => {
@@ -93,35 +82,7 @@ export function BotStage(
     }
   };
 
-  const handleStudioResizerPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    const startX = event.clientX;
-    const startWidth = studioUi.studioWidth;
-    setDraggingStudio(true);
-    followPointer(
-      (moveEvent) => {
-        const next = clampStudioWidth(startWidth - (moveEvent.clientX - startX));
-        patchComputerStudioUi({ studioWidth: next });
-      },
-      () => setDraggingStudio(false),
-    );
-  };
-
-  const handleStudioResizerKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (event.key === "ArrowLeft") {
-      event.preventDefault();
-      patchComputerStudioUi({ studioWidth: clampStudioWidth(studioUi.studioWidth + 20) });
-    } else if (event.key === "ArrowRight") {
-      event.preventDefault();
-      patchComputerStudioUi({ studioWidth: clampStudioWidth(studioUi.studioWidth - 20) });
-    }
-  };
-
-  // Strict 3-Column Layout: when `studioOpen` is true, `#bot-right-wrap`
-  // renders `BotComputerStudioPane` IN PLACE OF `BotCompanionPanel` (never 4 columns!).
-  const showStudioInRight = studioUi.studioOpen;
-  const showCompanionInRight = !showStudioInRight && ui.rightPanelOpen && ui.activeView === "chat";
-  const showRight = showStudioInRight || showCompanionInRight;
+  const showRight = ui.rightPanelOpen && ui.activeView === "chat";
   const isDiscoveryView =
     ui.activeView === "feed" || ui.activeView === "ideas" || ui.activeView === "goals";
   const showSplitChat = isDiscoveryView && ui.splitChatOpen === true;
@@ -131,7 +92,6 @@ export function BotStage(
       id="pane-bot"
       className="qj-bot-stage"
       data-right-closed={showRight ? "false" : "true"}
-      data-studio-open={showStudioInRight ? "true" : "false"}
       data-bot-view={ui.activeView}
       data-testid="bot-stage"
       onPointerMove={(event) => applyStageGazeMove(event.clientX, event.clientY, event.currentTarget)}
@@ -170,44 +130,8 @@ export function BotStage(
           {ui.activeView === "spaces" && <BotCreateSpaceView ctx={ctx} cwd={cwd} />}
         </div>
 
-        <div
-          id="bot-right-wrap"
-          className={[
-            "qj-bot-right-wrap",
-            showRight ? "" : "closed",
-            showStudioInRight ? "is-computer-studio" : "",
-          ].filter(Boolean).join(" ")}
-          style={
-            showStudioInRight
-              ? { width: `${studioUi.studioWidth}px`, flexBasis: `${studioUi.studioWidth}px` }
-              : undefined
-          }
-        >
-          {showStudioInRight ? (
-            <>
-              <div
-                role="separator"
-                aria-orientation="vertical"
-                aria-label="调整电脑面板宽度"
-                aria-valuemin={MIN_STUDIO_WIDTH}
-                aria-valuemax={MAX_STUDIO_WIDTH}
-                aria-valuenow={studioUi.studioWidth}
-                tabIndex={0}
-                data-testid="bot-computer-studio-resizer"
-                className={`qj-cs-left-resizer${draggingStudio ? " is-dragging" : ""}`}
-                onPointerDown={handleStudioResizerPointerDown}
-                onKeyDown={handleStudioResizerKeyDown}
-              />
-              <BotComputerStudioPane
-                ctx={ctx}
-                onClose={() => {
-                  closeComputerStudio();
-                }}
-              />
-            </>
-          ) : (
-            <BotCompanionPanel ctx={ctx} />
-          )}
+        <div id="bot-right-wrap" className={showRight ? "qj-bot-right-wrap" : "qj-bot-right-wrap closed"}>
+          <BotCompanionPanel ctx={ctx} />
         </div>
       </div>
 

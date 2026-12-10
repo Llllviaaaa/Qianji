@@ -66,32 +66,7 @@
   background: var(--qj-status-warning);
 }
 
-/* ── 2. Right Computer Studio Pane & Modal Shell ──────────────────────── */
-
-.qj-bot-right-wrap.is-computer-studio {
-  position: relative;
-  min-width: 380px;
-  max-width: 680px;
-  transition: opacity 160ms ease;
-}
-
-.qj-cs-left-resizer {
-  position: absolute;
-  inset-block: 0;
-  left: 0;
-  z-index: 16;
-  width: 6px;
-  cursor: col-resize;
-  background: transparent;
-  transition: background-color 120ms ease;
-}
-
-.qj-cs-left-resizer:hover,
-.qj-cs-left-resizer:focus-visible,
-.qj-cs-left-resizer.is-dragging {
-  background: color-mix(in srgb, var(--qj-brand-primary) 36%, transparent);
-  outline: none;
-}
+/* ── 2. Computer Studio Pane & Modal Shell ──────────────────────── */
 
 .qj-cs-modal-shell {
   width: min(880px, 94vw);

@@ -32,7 +32,7 @@ export function BotLiveViewModal({
         className="qj-bot-dialog qj-cs-modal-shell"
         onClick={(e) => e.stopPropagation()}
       >
-        <BotComputerStudioPane ctx={ctx} onClose={onClose} inModal />
+        <BotComputerStudioPane ctx={ctx} onClose={onClose} />
       </div>
     </div>
   );
