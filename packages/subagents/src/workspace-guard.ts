@@ -10,7 +10,7 @@
 import { existsSync, realpathSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import type { Context } from "@deepseek-ai/cordis";
-import { foldPathForMatch } from "@qianji/protocol";
+import { foldPathForMatch, isFileWriteTool } from "@qianji/protocol";
 
 /** Deny reasons a confining feature shows to the model. */
 export interface WorkspaceWriteGuardMessages {
@@ -25,7 +25,6 @@ export const SUBAGENT_WRITE_GUARD_MESSAGES: WorkspaceWriteGuardMessages = {
   outside: (target) => `Write outside workspace blocked by rule: ${target}`,
 };
 
-const CONFINED_WRITE_TOOLS = new Set(["write", "edit", "apply_patch"]);
 const SINGLE_TARGET_KEYS = ["path", "file", "filePath", "target"] as const;
 const MULTI_TARGET_KEYS = ["paths", "files", "targets"] as const;
 
@@ -100,7 +99,7 @@ export function confineSessionWritesToWorkspace(
     root.on("tools/pre-execute", (call, env) => {
       const confined = created.get(env.sessionId);
       if (confined === undefined) return undefined;
-      if (!CONFINED_WRITE_TOOLS.has(call.name.toLowerCase())) return undefined;
+      if (!isFileWriteTool(call.name)) return undefined;
       if (ctx.get("permissions")?.rules.blockWriteOutsideWorkspace === false) return undefined;
       const targets = extractWriteTargets(call.args);
       if (targets.length === 0) return { deny: true, reason: confined.messages.missingPath };

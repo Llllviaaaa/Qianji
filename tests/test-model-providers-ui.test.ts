@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { buildModelCatalog, canDisconnect, credentialSourceText, DEFAULT_CONTEXT_WINDOW, endpointPreview, enrichModel, filterHiddenModels, formatTokenCount, groupProviders, isCustomProvider, matchCatalogModel, modelKey, normalizeModelId, slugifyProviderId } from "../src/lib/modelProviders";
+import { buildModelCatalog, canDisconnect, credentialSourceText, DEFAULT_CONTEXT_WINDOW, endpointPreview, enrichModel, filterHiddenModels, formatTokenCount, groupProviders, isCustomProvider, matchCatalogModel, modelKey, slugifyProviderId } from "../src/lib/modelProviders";
+import { normalizeModelId } from "../packages/protocol/src/index.ts";
 import type { ProviderSummary } from "../src/lib/harnessProviders";
 import type { ModelInfo } from "../src/types";
 import { test } from "vitest";

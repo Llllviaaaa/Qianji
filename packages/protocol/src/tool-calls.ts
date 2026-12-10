@@ -33,6 +33,13 @@ export function normalizedToolName(name: string): string {
   return segments[segments.length - 1] ?? snakeCase;
 }
 
+const FILE_WRITE_TOOLS: ReadonlySet<string> = new Set(["write", "edit", "apply_patch"]);
+
+/** Whether a tool changes workspace files. The permission prompt and the subagent sandbox both gate on this. */
+export function isFileWriteTool(name: string): boolean {
+  return FILE_WRITE_TOOLS.has(name.trim().toLowerCase());
+}
+
 const FILE_PATH_ARGS = ["path", "file", "filename", "filePath", "target", "target_file"] as const;
 
 /** The file a tool call names: a path argument, or the first file of an `apply_patch` body. */

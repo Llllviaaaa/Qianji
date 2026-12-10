@@ -1,3 +1,4 @@
+import { MODEL_DATE_SUFFIX, normalizeModelId } from "@qianji/protocol";
 import type { ProviderModelSummary, ProviderSummary } from "./harnessProviders";
 import type { ModelInfo, ModelProviderModel, ModelThinkingLevel } from "../types";
 
@@ -144,21 +145,6 @@ export const DEFAULT_MAX_TOKENS = 16_384;
 // Providers that publish their own models; their catalog entries win ties over resellers.
 const FIRST_PARTY = new Set(["anthropic", "openai", "google", "xai", "deepseek", "mistral", "moonshotai", "zai", "minimax", "xiaomi", "qwen-token-plan"]);
 const VARIANT_SUFFIX = /-(latest|preview|exp|experimental|xhigh|high|medium|low|minimal|max|thinking|non-thinking|nothinking|think|instruct|chat|fast|turbo)$/;
-const DATE_SUFFIX = /-(\d{8}|\d{4}-\d{2}-\d{2}|\d{4})$/;
-
-/** Canonical form for comparing model IDs across providers and relays. */
-export function normalizeModelId(id: string): string {
-  return id
-    .trim()
-    .toLowerCase()
-    .replace(/^models\//, "")
-    // keep the last path segment: "vendor/model" and "models/vendor/model" become "model"
-    .replace(/^.*\//, "")
-    .replace(/:[^:]*$/, "")
-    .replace(/[._\s]+/g, "-")
-    .replace(/-+/g, "-")
-    .replace(/^-|-$/g, "");
-}
 
 function catalogScore(entry: CatalogMatch): number {
   return (entry.model.contextWindow ? 2 : 0) + (entry.model.maxTokens ? 1 : 0) + (FIRST_PARTY.has(entry.providerId) ? 1 : 0);
@@ -186,7 +172,7 @@ export function matchCatalogModel(catalog: ModelCatalog, modelId: string): Catal
   for (let attempt = 0; attempt < 4; attempt++) {
     const found = catalog.get(key);
     if (found) return found;
-    const shorter = key.replace(DATE_SUFFIX, "").replace(VARIANT_SUFFIX, "");
+    const shorter = key.replace(MODEL_DATE_SUFFIX, "").replace(VARIANT_SUFFIX, "");
     if (shorter === key) break;
     key = shorter;
   }

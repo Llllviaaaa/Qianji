@@ -22,6 +22,8 @@ export * from "./question-envelope.ts";
 export * from "./context-usage.ts";
 export * from "./plugin-css.ts";
 export * from "./contribution-matching.ts";
+export * from "./client-primitives.ts";
+export * from "./model-id.ts";
 export * from "./display-formats.ts";
 export * from "./path-match.ts";
 export * from "./escape.ts";

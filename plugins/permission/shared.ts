@@ -1,4 +1,4 @@
-import { foldPathForMatch, PERMISSION_ENVELOPE_KEY, PERMISSION_PLACEHOLDER } from "@qianji/protocol";
+import { foldPathForMatch, isFileWriteTool, PERMISSION_ENVELOPE_KEY, PERMISSION_PLACEHOLDER } from "@qianji/protocol";
 import type { PermissionDecisionKind, PermissionRiskLevel } from "@qianji/protocol";
 import { type AgentModeName, isRecord, type PermissionModeName } from "@qianji/protocol";
 
@@ -71,7 +71,6 @@ export interface PermissionInspectResult {
 }
 
 const SHELL_TOOLS = new Set(["bash", "powershell", "shell", "exec"]);
-const WRITE_TOOLS = new Set(["write", "edit", "apply_patch"]);
 const SUBCOMMAND_BINS = new Set([
   "git",
   "npm",
@@ -97,10 +96,6 @@ const SCRIPT_RUNNERS = new Set(["npm", "pnpm", "yarn", "bun"]);
 
 export function isShellToolName(toolName: string): boolean {
   return SHELL_TOOLS.has(toolName.trim().toLowerCase());
-}
-
-export function isWriteToolName(toolName: string): boolean {
-  return WRITE_TOOLS.has(toolName.trim().toLowerCase());
 }
 
 export function extractPrimaryPath(args: Record<string, unknown>): string | undefined {
@@ -201,7 +196,7 @@ export function assessPermissionRisk(options: {
     }
     return { riskLevel: "medium", riskLabel: "中风险 · 终端命令" };
   }
-  if (isWriteToolName(tool)) {
+  if (isFileWriteTool(tool)) {
     return { riskLevel: "medium", riskLabel: "常规变更 · 文件写入" };
   }
   return { riskLevel: "medium", riskLabel: "常规权限确认" };
@@ -238,7 +233,7 @@ export function deriveSuggestedGrant(
     };
   }
 
-  if (isWriteToolName(lowerTool)) {
+  if (isFileWriteTool(lowerTool)) {
     const targetPath = extractPrimaryPath(args);
     const normRoot = foldPathForMatch(cwd);
     let dirScope = "*";

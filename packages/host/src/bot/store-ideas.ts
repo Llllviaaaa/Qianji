@@ -7,6 +7,7 @@ import { join } from "node:path";
 import type { Context } from "@deepseek-ai/cordis";
 import { writeFileAtomic } from "@qianji/kernel";
 import { BlockAssembler } from "@qianji/llm";
+import { BOT_IDEA_CAPABILITY_KINDS } from "@qianji/protocol";
 import type {
   BotIdeaBuildStatus, BotIdeaCapabilityItem, BotIdeaCapabilityKind,
   BotIdeaItem, BotIdeaSection, BotIdeaSentiment,
@@ -20,7 +21,7 @@ import { stripThinkAndConnectorNoise } from "./store-turn-namer.ts";
 import { truncateCodepoints } from "./store-text.ts";
 
 const MAX_AI_IDEAS = 8;
-const VALID_CAP_KINDS = new Set<BotIdeaCapabilityKind>(["space", "schedule", "doc", "goal", "workbench", "reminder"]);
+const VALID_CAP_KINDS = new Set<BotIdeaCapabilityKind>(BOT_IDEA_CAPABILITY_KINDS);
 
 export interface PersonalizedIdeaDraft {
   id?: string; icon?: string; title: string; description: string; seedPrompt: string;

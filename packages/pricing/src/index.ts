@@ -9,6 +9,7 @@
  */
 import { Context, Service } from "@deepseek-ai/cordis";
 import type { LlmResponseInfo, ModelPricing, Usage } from "@qianji/llm";
+import { MODEL_DATE_SUFFIX, normalizeModelId } from "@qianji/protocol";
 import type { SessionSummary } from "@qianji/session";
 
 declare module "@deepseek-ai/cordis" {
@@ -85,28 +86,18 @@ export const BUILTIN_MODEL_PRICING: Readonly<Record<string, ModelPricing>> = {
   "glm-4-5": { input: 0.6, output: 2.2, cacheRead: 0.11 },
 };
 
-const DATE_SUFFIX = /-(\d{8}|\d{4}-\d{2}-\d{2}|\d{4})$/;
 const VARIANT_SUFFIX = /-(latest|preview|exp|experimental|high|medium|low|minimal|max|thinking|non-thinking|nothinking|instruct|turbo)$/;
 
-export function normalizePricingModelId(raw: string): string {
-  return raw
-    .trim()
-    .toLowerCase()
-    .replace(/^models\//, "")
-    .replace(/^.*\//, "")
-    .replace(/:[^:]*$/, "")
-    .replace(/[._\s]+/g, "-")
-    .replace(/-+/g, "-")
-    .replace(/^-|-$/g, "");
-}
+/** The name external plugins import it under. */
+export const normalizePricingModelId = normalizeModelId;
 
 export function lookupBuiltinPricing(modelId: string): ModelPricing | undefined {
-  let key = normalizePricingModelId(modelId);
+  let key = normalizeModelId(modelId);
   if (key === "") return undefined;
   for (let step = 0; step < 4; step += 1) {
     const exact = BUILTIN_MODEL_PRICING[key];
     if (exact !== undefined) return exact;
-    const stripped = key.replace(DATE_SUFFIX, "").replace(VARIANT_SUFFIX, "");
+    const stripped = key.replace(MODEL_DATE_SUFFIX, "").replace(VARIANT_SUFFIX, "");
     if (stripped === key) break;
     key = stripped;
   }

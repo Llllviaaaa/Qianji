@@ -3,7 +3,13 @@
  * (`packages/host/src/bot/harness/bot-tools.ts`).
  */
 import { parseFeedAttachment, parseFeedMetricsCard, parseFeedSourceLinks } from "../feed-payload.ts";
-import { BOT_ACTION_KINDS, FREQUENCIES, UNATTENDED_PERMISSIONS, type UnattendedPermission } from "@qianji/protocol";
+import {
+  BOT_ACTION_KINDS,
+  BOT_IDEA_CAPABILITY_KINDS,
+  FREQUENCIES,
+  UNATTENDED_PERMISSIONS,
+  type UnattendedPermission,
+} from "@qianji/protocol";
 import type { LlmAdapter, ToolSchema } from "@qianji/llm";
 import type { ModelRef } from "@qianji/session";
 import { textOutput, type ToolEnv, type ToolOutput } from "@qianji/tools";
@@ -185,7 +191,7 @@ export const BOT_NATIVE_TOOL_SCHEMAS: readonly ToolSchema[] = [
           items: {
             type: "object",
             properties: {
-              kind: { type: "string", enum: ["space", "schedule", "doc", "goal", "workbench", "reminder"] },
+              kind: { type: "string", enum: [...BOT_IDEA_CAPABILITY_KINDS] },
               title: { type: "string" }, subtitle: { type: "string" }, ready: { type: "boolean" },
             },
             required: ["kind", "title", "subtitle"],
@@ -240,7 +246,7 @@ export function getBotNativeToolSchemas(
     return true;
   });
 }
-const VALID_IDEA_CAP_KINDS = new Set<BotIdeaCapabilityKind>(["space", "schedule", "doc", "goal", "workbench", "reminder"]);
+const VALID_IDEA_CAP_KINDS = new Set<BotIdeaCapabilityKind>(BOT_IDEA_CAPABILITY_KINDS);
 
 function extractCapabilities(raw: unknown): BotIdeaCapabilityItem[] | undefined {
   if (!Array.isArray(raw)) return undefined;
