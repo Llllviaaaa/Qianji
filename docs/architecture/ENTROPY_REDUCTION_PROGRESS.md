@@ -101,3 +101,19 @@ Baseline `68aa613` (10 feature commits after Wave 7). Branch `refactor/entropy-r
     - The `tar` archive install test is environmental and pre-existing (MSYS `tar` on Windows).
     - The two plugin-types `tsc` suites timed out at 60 s under full-core parallelism (the known Windows sensitivity), and the two `tool-bash` background-process timing tests failed under the same load. All four pass in isolation.
     - The MCP auto-reconnect test exposed a pre-existing race: it polled `connected === true` before the crash was observed. It now waits for the disconnect and reconnect `mcp/changed` emissions.
+
+## Round 2 Area Audit (convergence)
+
+| Area | Finding | Outcome |
+|---|---|---|
+| Error handling | 87 inline copies of `errorMessage` | Migrated, guarded (R2-11). The two abortable `sleep` helpers differ (resolve vs. reject on abort) and stay separate. |
+| Data access / caching | Scheduler run history was compacted in place | Now atomic. Other JSON persistence already uses `writeJsonAtomic`; session logs only create or append. |
+| Logging / observability | MCP notification dispatch duplicated | Moved to `McpClientBase`. No other ad-hoc `console` use in `packages/*/src` besides MCP stream errors. |
+| State management / data flow | Host `localStorage` keys are registered in `src/lib/storageKeys.ts`; plugins own their keys | No change. |
+| Config / env | `QIANJI_*_API_BASE` centralized (R2-10). Resource-directory variables are read as fallbacks at two layers | No further change. |
+| Rust shell | Same-named functions are `#[cfg]` platform variants; no `unwrap()` outside tests | No change. |
+| Build / toolchain | `package-lock.json` workspace entries had drifted | Resynced, guarded (R2-12). CI runs `test:unit`, which includes every new guard. |
+| UI / design system, shared renderer helpers | Remaining clones cross the host/plugin boundary | Blocked on PD-13 (public SDK exports) and PD-04. |
+| API contracts | Untyped RPC method names | Blocked on PD-12. |
+
+Open tasks R2-7, R2-8 and R2-9 all wait on PD-13.
