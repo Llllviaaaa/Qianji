@@ -1,4 +1,4 @@
-import { useCallback, useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ArrowLeft, ArrowRight, Minus, Square, X } from "lucide-react";
 import {
@@ -19,8 +19,7 @@ import {
   TRANSCRIPT_DENSITY_ORDER,
 } from "./shellHelpers";
 import { useDismissMenu } from "./useDismissMenu";
-
-const NOOP_UNSUB = (): void => undefined;
+import { useSlotRegistryVersion } from "./useSlotRegistryVersion";
 
 type AppMenuKey = "file" | "edit" | "view" | "help" | "tools";
 
@@ -77,15 +76,7 @@ export function CoreShellMenubar(props: SlotComponentProps<CoreShellMenubarProps
   useMenusState(props.ctx);
 
   const slotsRegistry = props.ctx?.slots?.registry;
-  const subscribeSlots = useCallback(
-    (listener: () => void) => (slotsRegistry === undefined ? NOOP_UNSUB : slotsRegistry.subscribe(listener)),
-    [slotsRegistry],
-  );
-  const getSlotsVersion = useCallback(
-    () => (slotsRegistry === undefined ? 0 : slotsRegistry.getVersion()),
-    [slotsRegistry],
-  );
-  useSyncExternalStore(subscribeSlots, getSlotsVersion, getSlotsVersion);
+  useSlotRegistryVersion(slotsRegistry);
   const hasWorkbenchControls = (slotsRegistry?.getEntries("workbench.topbarControls").length ?? 0) > 0;
   const hasWebPreview = (slotsRegistry?.getKeyedCandidates("workbench.panes", "preview").length ?? 0) > 0;
 

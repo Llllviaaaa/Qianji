@@ -1,5 +1,5 @@
 import { aggregateDiffStats, errorMessage } from "@qianji/protocol";
-import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
+import { useMemo, useState } from "react";
 import { ChevronDown, Menu } from "lucide-react";
 import {
   useClientContributions,
@@ -14,8 +14,7 @@ import { LegacyContributionHost, type CoreShellTopbarProps, type SlotComponentPr
 import { BotHandoffReturnChip } from "./CoreShellModeSwitch";
 import { resolveActiveSessionTitle } from "./shellHelpers";
 import { useDismissMenu } from "./useDismissMenu";
-
-const NOOP_UNSUB = (): void => undefined;
+import { useSlotRegistryVersion } from "./useSlotRegistryVersion";
 
 export function CoreShellTopbar(props: SlotComponentProps<CoreShellTopbarProps, "root">) {
   const { ctx, renderFactory } = props;
@@ -33,15 +32,7 @@ export function CoreShellTopbar(props: SlotComponentProps<CoreShellTopbarProps, 
   const contributions = useClientContributions();
 
   const slotsRegistry = ctx?.slots?.registry;
-  const subscribeSlots = useCallback(
-    (listener: () => void) => (slotsRegistry === undefined ? NOOP_UNSUB : slotsRegistry.subscribe(listener)),
-    [slotsRegistry],
-  );
-  const getSlotsVersion = useCallback(
-    () => (slotsRegistry === undefined ? 0 : slotsRegistry.getVersion()),
-    [slotsRegistry],
-  );
-  useSyncExternalStore(subscribeSlots, getSlotsVersion, getSlotsVersion);
+  useSlotRegistryVersion(slotsRegistry);
   const codeReviewAvailable =
     slotsRegistry === undefined ||
     slotsRegistry.getKeyedCandidates("workbench.panes", "review").length > 0;

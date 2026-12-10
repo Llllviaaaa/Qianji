@@ -3,7 +3,6 @@ import {
   useEffect,
   useMemo,
   useState,
-  useSyncExternalStore,
 } from "react";
 import {
   useFrontendService,
@@ -24,8 +23,7 @@ import {
 } from "./shellHelpers";
 import { useCorePanelResize } from "./useCorePanelResize";
 import { useDismissMenu } from "./useDismissMenu";
-
-const NOOP_UNSUB = (): void => undefined;
+import { useSlotRegistryVersion } from "./useSlotRegistryVersion";
 
 export function CoreShellRoot(props: SlotComponentProps<CoreRootSlotProps, "root">) {
   const { renderSlot, renderSlotChain, renderFactory, ctx } = props;
@@ -41,15 +39,7 @@ export function CoreShellRoot(props: SlotComponentProps<CoreRootSlotProps, "root
   const themeSnap = useThemeState(ctx);
 
   const slotsRegistry = ctx?.slots?.registry;
-  const subscribeSlots = useCallback(
-    (listener: () => void) => (slotsRegistry === undefined ? NOOP_UNSUB : slotsRegistry.subscribe(listener)),
-    [slotsRegistry],
-  );
-  const getSlotsVersion = useCallback(
-    () => (slotsRegistry === undefined ? 0 : slotsRegistry.getVersion()),
-    [slotsRegistry],
-  );
-  useSyncExternalStore(subscribeSlots, getSlotsVersion, getSlotsVersion);
+  useSlotRegistryVersion(slotsRegistry);
 
   const [sidebarHoverPreview, setSidebarHoverPreview] = useState(false);
   const [hoverCloseScheduled, setHoverCloseScheduled] = useState(false);

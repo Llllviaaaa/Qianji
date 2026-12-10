@@ -1,4 +1,4 @@
-import { useCallback, useState, useSyncExternalStore, type ReactElement } from "react";
+import { useState, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { Terminal } from "lucide-react";
 import type { BotHandoffCompleteResult } from "@qianji/protocol";
@@ -11,20 +11,11 @@ import {
   useThemeState,
 } from "@qianji/client";
 import { LegacyContributionHost, type BoundRenderSlotFn } from "@qianji/client-slots";
-
-const NOOP_UNSUB = (): void => undefined;
+import { useSlotRegistryVersion } from "./useSlotRegistryVersion";
 
 export function useBotStageAvailable(ctx?: Context): boolean {
   const slotsRegistry = ctx?.slots?.registry;
-  const subscribeSlots = useCallback(
-    (listener: () => void) => (slotsRegistry === undefined ? NOOP_UNSUB : slotsRegistry.subscribe(listener)),
-    [slotsRegistry],
-  );
-  const getSlotsVersion = useCallback(
-    () => (slotsRegistry === undefined ? 0 : slotsRegistry.getVersion()),
-    [slotsRegistry],
-  );
-  useSyncExternalStore(subscribeSlots, getSlotsVersion, getSlotsVersion);
+  useSlotRegistryVersion(slotsRegistry);
   return (slotsRegistry?.getFactoryCandidates("bot.stage").length ?? 0) > 0;
 }
 
