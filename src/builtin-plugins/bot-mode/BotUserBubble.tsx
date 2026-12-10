@@ -5,7 +5,7 @@
  * (`> ...`), trailing local file attachment manifests (`附加的本地文件：`), leading `/skill:*`
  * and `/command` directives, and inline `@file` mentions into tactile Muse tokens.
  */
-import { parseSlashCommandText, splitAttachedFiles, splitMessageHeaders } from "@qianji/protocol";
+import { readUserDirective, type UserDirective, splitAttachedFiles, splitMessageHeaders } from "@qianji/protocol";
 import { useMemo, useState, type ReactElement, type ReactNode } from "react";
 import { Check, Copy, FileText, Folder, Reply, Sparkles } from "lucide-react";
 import { CONNECTOR_CATALOG } from "./botConnectorCatalog";
@@ -23,17 +23,11 @@ interface BotParsedFile {
   readonly ext: string;
 }
 
-interface BotParsedDirective {
-  readonly kind: "goal" | "skill" | "command";
-  readonly displayName: string;
-  readonly args: string;
-}
-
 interface BotStructuredUserPayload {
   readonly quotedText: string | null;
   readonly connectors: ReadonlyArray<{ readonly id: string | null; readonly label: string }>;
   readonly attachedFiles: readonly BotParsedFile[];
-  readonly directive: BotParsedDirective | null;
+  readonly directive: UserDirective | null;
   readonly bodyText: string;
   readonly cleanCopyText: string;
 }
@@ -65,20 +59,7 @@ export function parseBotUserMessage(
   const connectors = headers.connectors.map((label) => ({ id: resolveConnectorBrandId(label), label }));
   const cleanCopyText = headers.text.trim() || rawContent.trim();
 
-  let directive: BotParsedDirective | null = null;
-  const slash = parseSlashCommandText(headers.text);
-  if (slash !== null) {
-    const { command, args, skillName } = slash;
-    if (command === "goal" && args !== "") {
-      directive = { kind: "goal", displayName: "goal", args };
-    } else if (skillName !== undefined) {
-      directive = { kind: "skill", displayName: skillName, args };
-    } else if (knownSkills?.has(command.toLowerCase())) {
-      directive = { kind: "skill", displayName: command, args };
-    } else {
-      directive = { kind: "command", displayName: command, args };
-    }
-  }
+  const directive = readUserDirective(headers.text, knownSkills);
 
   return {
     quotedText: headers.quotedText,

@@ -6,17 +6,6 @@ export interface FileLineStats {
   deletions: number;
 }
 
-export function aggregateDiffStats(diff: string | undefined | null): { add: number; del: number } {
-  let add = 0;
-  let del = 0;
-  if (!diff) return { add, del };
-  for (const line of diff.split("\n")) {
-    if (line.startsWith("+") && !line.startsWith("+++")) add += 1;
-    else if (line.startsWith("-") && !line.startsWith("---")) del += 1;
-  }
-  return { add, del };
-}
-
 export function perFileDiffStats(diff: string | undefined | null): Map<string, { add: number; del: number }> {
   const result = new Map<string, { add: number; del: number }>();
   if (!diff) return result;

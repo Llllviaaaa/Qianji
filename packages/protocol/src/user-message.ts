@@ -80,3 +80,37 @@ export function parseSlashCommandText(text: string): SlashCommandText | null {
   const skillName = command.toLowerCase().startsWith("skill:") && command.length > 6 ? command.slice(6) : undefined;
   return { command, args: (match?.[2] ?? "").trim(), skillName };
 }
+
+/** What a leading slash command in a user message means to a transcript. */
+export interface UserDirective {
+  readonly kind: "goal" | "skill" | "command";
+  /** The command as typed, without the slash. */
+  readonly rawCommand: string;
+  /** The skill's own name for `/skill:<name>`, otherwise the command. */
+  readonly displayName: string;
+  readonly args: string;
+}
+
+/** Lower-cased names of the commands that run a skill. */
+export function knownSkillNames(commands?: readonly { name: string; source: string }[]): ReadonlySet<string> {
+  const names = new Set<string>();
+  for (const command of commands ?? []) {
+    if (command.name.startsWith("skill:")) {
+      const name = command.name.slice(6).trim().toLowerCase();
+      if (name) names.add(name);
+    } else if (command.source === "skill") {
+      names.add(command.name.trim().toLowerCase());
+    }
+  }
+  return names;
+}
+
+export function readUserDirective(text: string, knownSkills?: ReadonlySet<string>): UserDirective | null {
+  const slash = parseSlashCommandText(text);
+  if (slash === null) return null;
+  const { command: rawCommand, args, skillName } = slash;
+  if (rawCommand === "goal" && args !== "") return { kind: "goal", rawCommand, displayName: "goal", args };
+  if (skillName !== undefined) return { kind: "skill", rawCommand, displayName: skillName, args };
+  const kind = knownSkills?.has(rawCommand.toLowerCase()) ? "skill" : "command";
+  return { kind, rawCommand, displayName: rawCommand, args };
+}

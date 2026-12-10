@@ -50,17 +50,6 @@ export function resolveWorkspacePanelMaxWidth(viewportWidth: number, scale: numb
   return Math.max(WORKSPACE_PANEL_BOUNDS.min, Math.min(WORKSPACE_PANEL_BOUNDS.max, Math.floor(logicalWidth - reserved)));
 }
 
-export function aggregateDiffStats(diff: string | undefined): { additions: number; deletions: number } {
-  if (!diff) return { additions: 0, deletions: 0 };
-  let additions = 0;
-  let deletions = 0;
-  for (const line of diff.split("\n")) {
-    if (line.startsWith("+") && !line.startsWith("+++")) additions += 1;
-    else if (line.startsWith("-") && !line.startsWith("---")) deletions += 1;
-  }
-  return { additions, deletions };
-}
-
 export function resolveActiveSessionTitle(options: {
   readonly sessions: readonly SessionItem[];
   readonly sessionFile: string | null;

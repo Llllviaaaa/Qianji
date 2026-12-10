@@ -142,4 +142,5 @@ The first audit table did not cover these areas.
 | Utilities and security rules | The slash command pattern was written four times, local path comparison five times, and the preview iframe URL filter and review path matching twice each | One implementation of each in `@qianji/protocol`; `parseSlashCommand` stays exported from `@qianji/commands` for plugins and delegates (R2-28). |
 | Domain logic | The host transcript and the built-in conversation view each merged a turn's assistant messages into the final answer and its work steps | `mergeAssistantTurn` in `@qianji/protocol`; the host keeps only its memoisation (R2-29). |
 | Data contracts | The question request envelope had its own types, parser and reply writer in both the question plugin and the host dialog, and the parsers had drifted | `@qianji/protocol` owns the envelope and the reply (R2-30). |
+| Domain rules and security policy | How a user message is classified (goal, skill, command) was written three times, the widget sandbox CSP three times, and context usage, review comment ids, diff totals and dev server port detection twice each | One of each in `@qianji/protocol` (R2-31). |
 

@@ -2,7 +2,7 @@
  * Built-in user message row and copy action button for `conversation.message`
  * (ADR 0023 `core-conversation`).
  */
-import { parseSlashCommandText, splitAttachedFiles } from "@qianji/protocol";
+import { knownSkillNames, readUserDirective, splitAttachedFiles } from "@qianji/protocol";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowUp, Check, Copy, FileText, LoaderCircle, Pencil, RotateCcw, Sparkles } from "lucide-react";
 import { useFrontendService, useSessionState, useThemeState, type UiMessage } from "@qianji/client";
@@ -16,36 +16,34 @@ function renderCoreUserContent(rawContent: string, skillSlugs: ReadonlySet<strin
 } {
   const { text, files } = splitAttachedFiles(rawContent);
   if (text.trim() === "") return { body: null, files, hasBubble: false };
-  const slash = parseSlashCommandText(text);
-  if (slash === null) return { body: text, files, hasBubble: true };
+  const directive = readUserDirective(text, skillSlugs);
+  if (directive === null) return { body: text, files, hasBubble: true };
 
-  const { command: cmdName, args: cmdArgs, skillName } = slash;
-  const lower = cmdName.toLowerCase();
-  if (cmdName === "goal" && cmdArgs !== "") {
+  const { kind, rawCommand, displayName, args } = directive;
+  if (kind === "goal") {
     return {
       files,
       hasBubble: true,
       body: (
         <>
           <span className="qj-cmd-pill is-goal">🎯 /goal</span>{" "}
-          <span className="qj-cmd-objective">{cmdArgs}</span>
+          <span className="qj-cmd-objective">{args}</span>
         </>
       ),
     };
   }
-  if (skillName !== undefined || skillSlugs.has(lower)) {
-    const slug = skillName ?? cmdName;
+  if (kind === "skill") {
     return {
       files,
       hasBubble: true,
       body: (
         <>
-          <span className="qj-cmd-pill is-skill" data-skill={slug}>
+          <span className="qj-cmd-pill is-skill" data-skill={displayName}>
             <Sparkles size={11} strokeWidth={2.1} className="qj-cmd-pill-icon" aria-hidden="true" />
             <span className="qj-cmd-skill-badge">技能</span>
-            <span className="qj-cmd-skill-name">{slug}</span>
+            <span className="qj-cmd-skill-name">{displayName}</span>
           </span>
-          {cmdArgs !== "" ? <>{" "}<span className="qj-cmd-args">{cmdArgs}</span></> : null}
+          {args !== "" ? <>{" "}<span className="qj-cmd-args">{args}</span></> : null}
         </>
       ),
     };
@@ -55,8 +53,8 @@ function renderCoreUserContent(rawContent: string, skillSlugs: ReadonlySet<strin
     hasBubble: true,
     body: (
       <>
-        <span className="qj-cmd-pill">/{cmdName}</span>
-        {cmdArgs !== "" ? <>{" "}<span className="qj-cmd-args">{cmdArgs}</span></> : null}
+        <span className="qj-cmd-pill">/{rawCommand}</span>
+        {args !== "" ? <>{" "}<span className="qj-cmd-args">{args}</span></> : null}
       </>
     ),
   };
@@ -120,14 +118,7 @@ export function CoreUserMessageRow({
   const sessionState = useSessionState();
   const workbenchService = useFrontendService("workbenchService");
   const requireCtrlEnter = themeState?.requireCtrlEnter === true;
-  const skillSlugs = useMemo(() => {
-    const slugs = new Set<string>();
-    for (const cmd of sessionState?.commands ?? []) {
-      if (cmd.name.startsWith("skill:")) slugs.add(cmd.name.slice(6).toLowerCase());
-      else if (cmd.source === "skill") slugs.add(cmd.name.toLowerCase());
-    }
-    return slugs;
-  }, [sessionState?.commands]);
+  const skillSlugs = useMemo(() => knownSkillNames(sessionState?.commands), [sessionState?.commands]);
   const parsedContent = useMemo(
     () => renderCoreUserContent(message.content, skillSlugs),
     [message.content, skillSlugs],

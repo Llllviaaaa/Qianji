@@ -22,7 +22,7 @@ import {
   SlotKernelProvider,
   SlotRegistry,
 } from "../src/kernel/slots";
-import type { CodeReviewComment } from "../src/lib/codeReview";
+import type { CodeReviewComment } from "@qianji/protocol";
 import { useAppStore } from "../src/store";
 import {
   clampSplitRatio,

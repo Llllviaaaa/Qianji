@@ -19,6 +19,7 @@ export * from "./local-path.ts";
 export * from "./preview-url.ts";
 export * from "./assistant-turn.ts";
 export * from "./question-envelope.ts";
+export * from "./context-usage.ts";
 export * from "./intelligent-ui-spec.ts";
 export * from "./intelligent-ui.ts";
 export * from "./bot-computer.ts";

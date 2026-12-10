@@ -38,3 +38,16 @@ export function sanitizePreviewUrl(raw: string, hostOrigin?: string): string | n
   }
   return trimmed;
 }
+
+/** The port a project's dev server most likely uses, judged from its package.json. */
+export function inferDevServerPort(pkgRaw: string): number {
+  const portFlag = /--port(?:=|\s+)(\d{2,5})/.exec(pkgRaw) ?? /-p\s+(\d{2,5})/.exec(pkgRaw);
+  if (portFlag?.[1] !== undefined) {
+    const parsed = Number.parseInt(portFlag[1], 10);
+    if (Number.isFinite(parsed) && parsed > 0 && parsed < 65536) return parsed;
+  }
+  if (/astro/i.test(pkgRaw)) return 4321;
+  if (/next\b|nuxt|react-scripts/i.test(pkgRaw)) return 3000;
+  if (/webpack-dev-server/i.test(pkgRaw)) return 8080;
+  return 5173;
+}

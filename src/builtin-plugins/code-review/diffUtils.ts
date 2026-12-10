@@ -7,7 +7,7 @@ import {
   parseUnifiedDiff,
   fileEditKind,
   toolFilePath,
-  parseCodeCommentDirectives,
+  reviewCommentsOfMessage, type CodeReviewComment,
 } from "@qianji/protocol";
 import type { UiMessage } from "@qianji/client";
 
@@ -34,16 +34,6 @@ export interface ParsedDiffFile {
   readonly added: number;
   readonly deleted: number;
   readonly totalRows: number;
-}
-
-export interface AiCodeReviewComment {
-  readonly id: string;
-  readonly title: string;
-  readonly body: string;
-  readonly file: string;
-  readonly start: number | null;
-  readonly end: number | null;
-  readonly priority: number | null;
 }
 
 export interface LocalDraftComment {
@@ -83,12 +73,8 @@ export function reviewDiffFiles(diffText: string): ParsedDiffFile[] {
   });
 }
 
-export function deriveAiReviewComments(messages: readonly UiMessage[]): AiCodeReviewComment[] {
-  return messages
-    .filter((message) => message.role === "assistant")
-    .flatMap((message) =>
-      parseCodeCommentDirectives(message.content).map(({ offset, ...comment }) => ({ id: `${message.id}:${offset}`, ...comment })),
-    );
+export function deriveAiReviewComments(messages: readonly UiMessage[]): CodeReviewComment[] {
+  return messages.filter((message) => message.role === "assistant").flatMap(reviewCommentsOfMessage);
 }
 
 export function deriveSessionEditedPaths(messages: readonly UiMessage[]): ReadonlySet<string> {

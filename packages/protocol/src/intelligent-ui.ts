@@ -265,3 +265,7 @@ export function deriveIntelligentUis(messages: readonly ReadableMessage[]): Sess
 
   return { groupsById, orderedGroups, turnWidgetsByMessageId };
 }
+
+/** Content Security Policy of every sandboxed widget document: inline code only, no network requests. */
+export const WIDGET_SANDBOX_CSP =
+  "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: https:; font-src data:; connect-src 'none';";

@@ -1,16 +1,5 @@
-import { parseCodeCommentDirectives } from "@qianji/protocol";
+import { reviewCommentsOfMessage, type CodeReviewComment } from "@qianji/protocol";
 import type { UiMessage } from "../types";
-
-export interface CodeReviewComment {
-  id: string;
-  title: string;
-  body: string;
-  file: string;
-  start: number | null;
-  end: number | null;
-  priority: number | null;
-  messageId: string;
-}
 
 export type CodeReviewScope =
   | { mode: "uncommitted" }
@@ -31,18 +20,10 @@ export function buildCodeReviewPrompt(target: CodeReviewScope = { mode: "uncommi
 }
 
 
-export function parseCodeReviewComments(message: Pick<UiMessage, "id" | "content">): CodeReviewComment[] {
-  return parseCodeCommentDirectives(message.content).map(({ offset, ...comment }) => ({
-    id: `${message.id}:${offset}`,
-    ...comment,
-    messageId: message.id,
-  }));
-}
-
 export function deriveCodeReviewComments(messages: UiMessage[]): CodeReviewComment[] {
   return messages
     .filter((message) => message.role === "assistant" && message.content.includes("::code-comment{"))
-    .flatMap(parseCodeReviewComments);
+    .flatMap(reviewCommentsOfMessage);
 }
 
 function matchesReviewRequest(content: string, scope: CodeReviewScope): boolean {

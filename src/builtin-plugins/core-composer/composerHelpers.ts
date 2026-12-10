@@ -3,7 +3,6 @@
  * filtering for the built-in `core-composer` plugin (ADR 0023 Wave 2B).
  */
 import type { AppSettings } from "@qianji/protocol";
-import type { SessionStats } from "@qianji/client";
 
 export const PERMISSION_OPTIONS: ReadonlyArray<{
   readonly value: AppSettings["permissionMode"];
@@ -35,39 +34,6 @@ export const AGENT_MODE_OPTIONS: ReadonlyArray<{
   { value: "plan", label: "计划", description: "只读梳理方案，不改文件" },
   { value: "ask", label: "问答", description: "只读回答问题，不改文件" },
 ];
-
-export interface ContextUsageMetrics {
-  readonly normalizedContextPercent: number | null;
-  readonly contextUsedThousands: number | null;
-  readonly contextWindowThousands: number | null;
-  readonly remainingContextPercent: number | null;
-}
-
-export function computeContextUsageMetrics(
-  contextUsage: SessionStats["contextUsage"] | undefined,
-): ContextUsageMetrics {
-  const normalizedContextPercent =
-    typeof contextUsage?.percent === "number" && Number.isFinite(contextUsage.percent)
-      ? Math.min(100, Math.max(0, Math.round(contextUsage.percent)))
-      : null;
-  const contextUsedTokens =
-    typeof contextUsage?.tokens === "number" && Number.isFinite(contextUsage.tokens)
-      ? Math.max(0, contextUsage.tokens)
-      : null;
-  const contextWindow =
-    typeof contextUsage?.contextWindow === "number" &&
-    Number.isFinite(contextUsage.contextWindow) &&
-    contextUsage.contextWindow > 0
-      ? contextUsage.contextWindow
-      : null;
-  return {
-    normalizedContextPercent,
-    contextUsedThousands: contextUsedTokens === null ? null : Math.round(contextUsedTokens / 1_000),
-    contextWindowThousands: contextWindow === null ? null : Math.round(contextWindow / 1_000),
-    remainingContextPercent:
-      normalizedContextPercent === null ? null : Math.max(0, 100 - normalizedContextPercent),
-  };
-}
 
 export function buildComposerPlaceholder(options: {
   readonly disabled?: boolean;

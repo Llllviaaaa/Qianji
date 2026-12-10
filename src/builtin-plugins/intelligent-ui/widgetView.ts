@@ -1,4 +1,5 @@
 /** Text interpolation, source export and the sandbox document of the plugin's fallback canvas. */
+import { WIDGET_SANDBOX_CSP } from "@qianji/protocol";
 import type { IntelligentUiArtifact, IntelligentUiStateMap } from "@qianji/protocol";
 
 /** Zero-eval simple arithmetic/variable interpolation for declarative stats and prompt templates. */
@@ -33,7 +34,7 @@ export function buildSandboxedWidgetHtml(artifact: IntelligentUiArtifact, isDark
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: https:; font-src data:; connect-src 'none';" />
+<meta http-equiv="Content-Security-Policy" content="${WIDGET_SANDBOX_CSP}" />
 <title>${escapedTitle}</title>
 <style>html,body{margin:0;padding:12px;background:${bg};color:${fg};font:13px/1.5 system-ui,sans-serif;}</style>
 </head>

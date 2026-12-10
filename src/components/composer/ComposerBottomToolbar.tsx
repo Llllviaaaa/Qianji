@@ -1,3 +1,4 @@
+import type { ContextUsageMetrics } from "@qianji/protocol";
 import type { CSSProperties } from "react";
 import {
   ArrowUp,
@@ -21,7 +22,6 @@ import { ModelPicker } from "../ModelPicker";
 import {
   PERMISSION_OPTIONS,
   STREAMING_BEHAVIOR_OPTIONS,
-  type ContextUsageMetrics,
 } from "./composerHelpers";
 
 export interface ComposerBottomToolbarProps {

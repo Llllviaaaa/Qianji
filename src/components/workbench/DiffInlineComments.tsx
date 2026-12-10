@@ -1,7 +1,7 @@
 import { matchesReviewPath } from "@qianji/protocol";
 import { useState, type KeyboardEvent } from "react";
 import { Check, MessageSquarePlus, Pencil, Send, Sparkles, Trash2, X } from "lucide-react";
-import type { CodeReviewComment } from "../../lib/codeReview";
+import type { CodeReviewComment } from "@qianji/protocol";
 import {
   dispatchWorkbenchPrompt,
   formatDraftDiffCommentsPrompt,

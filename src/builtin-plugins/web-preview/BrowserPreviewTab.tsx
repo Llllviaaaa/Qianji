@@ -4,7 +4,7 @@
  * Wired purely via `@qianji/client` Frontend Cordis Services with strict
  * `sanitizePreviewUrl` SSRF/same-origin/IPC-host protection.
  */
-import { normalizePreviewUrl, sanitizePreviewUrl } from "@qianji/protocol";
+import { inferDevServerPort, normalizePreviewUrl, sanitizePreviewUrl } from "@qianji/protocol";
 import { useEffect, useState, type FormEvent, type ReactElement } from "react";
 import {
   ChevronLeft,
@@ -34,7 +34,6 @@ import type {
   WorkbenchSlotBaseProps,
 } from "@qianji/client-slots";
 import {
-  inferDevServerPort,
   PreviewFeedbackBar,
   type PreviewViewportMode,
 } from "./previewHelpers";

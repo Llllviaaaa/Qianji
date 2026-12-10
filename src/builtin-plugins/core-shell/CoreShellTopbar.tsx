@@ -1,3 +1,4 @@
+import { aggregateDiffStats, errorMessage } from "@qianji/protocol";
 import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import { ChevronDown, Menu } from "lucide-react";
 import {
@@ -11,8 +12,7 @@ import {
 } from "@qianji/client";
 import { LegacyContributionHost, type CoreShellTopbarProps, type SlotComponentProps } from "@qianji/client-slots";
 import { BotHandoffReturnChip } from "./CoreShellModeSwitch";
-import { aggregateDiffStats, resolveActiveSessionTitle } from "./shellHelpers";
-import { errorMessage } from "@qianji/protocol";
+import { resolveActiveSessionTitle } from "./shellHelpers";
 import { useDismissMenu } from "./useDismissMenu";
 
 const NOOP_UNSUB = (): void => undefined;
@@ -323,9 +323,9 @@ export function CoreShellTopbar(props: SlotComponentProps<CoreShellTopbarProps, 
                     workbenchService?.openReview();
                   }}
                 >
-                  {gitDiffStats.additions > 0 && <em>+{gitDiffStats.additions.toLocaleString()}</em>}
-                  {gitDiffStats.deletions > 0 && <b>−{gitDiffStats.deletions.toLocaleString()}</b>}
-                  {gitDiffStats.additions === 0 && gitDiffStats.deletions === 0 && <span>{reviewFileCount} 个文件</span>}
+                  {gitDiffStats.add > 0 && <em>+{gitDiffStats.add.toLocaleString()}</em>}
+                  {gitDiffStats.del > 0 && <b>−{gitDiffStats.del.toLocaleString()}</b>}
+                  {gitDiffStats.add === 0 && gitDiffStats.del === 0 && <span>{reviewFileCount} 个文件</span>}
                 </button>
               </div>
             )}

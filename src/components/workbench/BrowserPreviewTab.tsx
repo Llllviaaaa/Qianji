@@ -1,4 +1,4 @@
-import { normalizePreviewUrl, sanitizePreviewUrl } from "@qianji/protocol";
+import { inferDevServerPort, normalizePreviewUrl, sanitizePreviewUrl } from "@qianji/protocol";
 import { useEffect, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
@@ -28,18 +28,6 @@ function looksLikeWorkspaceHtmlPath(raw: string): boolean {
   if (/^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:\/|$)/i.test(trimmed)) return false;
   if (trimmed.startsWith("./") || trimmed.startsWith("../")) return true;
   return /\.(?:html?|svg)(?:[?#].*)?$/i.test(trimmed);
-}
-
-function inferDevServerPort(pkgRaw: string): number {
-  const portFlag = /--port(?:=|\s+)(\d{2,5})/.exec(pkgRaw) || /-p\s+(\d{2,5})/.exec(pkgRaw);
-  if (portFlag?.[1]) {
-    const parsed = Number.parseInt(portFlag[1], 10);
-    if (Number.isFinite(parsed) && parsed > 0 && parsed < 65536) return parsed;
-  }
-  if (/astro/i.test(pkgRaw)) return 4321;
-  if (/next\b|nuxt|react-scripts/i.test(pkgRaw)) return 3000;
-  if (/webpack-dev-server/i.test(pkgRaw)) return 8080;
-  return 5173;
 }
 
 type PreviewViewportMode = "responsive" | "mobile" | "desktop";

@@ -211,3 +211,15 @@ export function displayPath(path: string): string {
   if (path.startsWith("a/") || path.startsWith("b/")) return path.slice(2);
   return path;
 }
+
+/** Added and removed line totals of a whole diff. */
+export function aggregateDiffStats(diff: string | undefined | null): { add: number; del: number } {
+  let add = 0;
+  let del = 0;
+  if (!diff) return { add, del };
+  for (const line of diff.split("\n")) {
+    if (line.startsWith("+") && !line.startsWith("+++")) add += 1;
+    else if (line.startsWith("-") && !line.startsWith("---")) del += 1;
+  }
+  return { add, del };
+}

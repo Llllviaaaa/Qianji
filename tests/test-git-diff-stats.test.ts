@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { aggregateDiffStats, perFileDiffStats } from "../src/lib/gitDiffStats.ts";
+import { aggregateDiffStats } from "@qianji/protocol";
+import { perFileDiffStats } from "../src/lib/gitDiffStats.ts";
 import { test } from "vitest";
 
 test("git diff stats", async () => {

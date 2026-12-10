@@ -1,7 +1,7 @@
 import { matchesReviewPath } from "@qianji/protocol";
 import { Fragment } from "react";
 import { ChevronDown, ChevronRight, FileCode2, Minus, Plus, RotateCcw } from "lucide-react";
-import type { CodeReviewComment } from "../../lib/codeReview";
+import type { CodeReviewComment } from "@qianji/protocol";
 import type { ParsedDiffFile } from "@qianji/protocol";
 import type { DiffSegment } from "../../lib/diffView";
 import type { DraftDiffComment } from "../../store/workbenchLayoutStore";

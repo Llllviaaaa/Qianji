@@ -1,4 +1,4 @@
-import type { TurnWorkStep } from "@qianji/protocol";
+import type { ContextUsage, TurnWorkStep } from "@qianji/protocol";
 import { type ScheduledRunStatus, type NotifyLevel, type Frequency, type UnattendedPermission, DEFAULT_APP_SETTINGS } from "@qianji/protocol";
 import type { UiLlmError } from "./lib/llmError";
 export type { UiLlmError };
@@ -103,11 +103,7 @@ export interface SessionStats {
     total: number;
   };
   cost: number;
-  contextUsage?: {
-    tokens: number | null;
-    contextWindow: number;
-    percent: number | null;
-  };
+  contextUsage?: ContextUsage;
 }
 
 export interface SlashCommand {

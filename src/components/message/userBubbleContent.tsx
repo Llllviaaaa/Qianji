@@ -1,7 +1,6 @@
-import { parseSlashCommandText, splitAttachedFiles, splitMessageHeaders } from "@qianji/protocol";
+import { readUserDirective, type UserDirective, splitAttachedFiles, splitMessageHeaders } from "@qianji/protocol";
 import type { ReactNode } from "react";
 import { FileText, Folder, Link2, Sparkles } from "lucide-react";
-import type { SlashCommand } from "../../types";
 
 export interface ParsedAttachedFile {
   readonly fileName: string;
@@ -9,18 +8,11 @@ export interface ParsedAttachedFile {
   readonly ext: string;
 }
 
-export interface ParsedUserDirective {
-  readonly kind: "goal" | "skill" | "command";
-  readonly rawCommand: string;
-  readonly displayName: string;
-  readonly args: string;
-}
-
 export interface StructuredUserMessage {
   readonly quotedText: string | null;
   readonly connectors: readonly string[];
   readonly attachedFiles: readonly ParsedAttachedFile[];
-  readonly directive: ParsedUserDirective | null;
+  readonly directive: UserDirective | null;
   readonly bodyText: string;
 }
 
@@ -35,20 +27,6 @@ function extractFileExt(fileName: string): string {
   return clean.slice(dot + 1).toUpperCase().slice(0, 6);
 }
 
-export function buildKnownSkillSet(commands?: readonly Pick<SlashCommand, "name" | "source">[]): ReadonlySet<string> {
-  const skills = new Set<string>();
-  if (!commands) return skills;
-  for (const cmd of commands) {
-    if (cmd.name.startsWith("skill:")) {
-      const slug = cmd.name.slice(6).trim().toLowerCase();
-      if (slug) skills.add(slug);
-    } else if (cmd.source === "skill") {
-      skills.add(cmd.name.trim().toLowerCase());
-    }
-  }
-  return skills;
-}
-
 export function parseStructuredUserMessage(
   rawContent: string,
   knownSkills?: ReadonlySet<string>,
@@ -57,20 +35,7 @@ export function parseStructuredUserMessage(
   const attachedFiles = attachments.files.map((file) => ({ ...file, ext: extractFileExt(file.fileName) }));
   const { quotedText, connectors, text } = splitMessageHeaders(attachments.text);
 
-  let directive: ParsedUserDirective | null = null;
-  const slash = parseSlashCommandText(text);
-  if (slash !== null) {
-    const { command: rawCommand, args, skillName } = slash;
-    if (rawCommand === "goal" && args !== "") {
-      directive = { kind: "goal", rawCommand, displayName: "goal", args };
-    } else if (skillName !== undefined) {
-      directive = { kind: "skill", rawCommand, displayName: skillName, args };
-    } else if (knownSkills?.has(rawCommand.toLowerCase())) {
-      directive = { kind: "skill", rawCommand, displayName: rawCommand, args };
-    } else {
-      directive = { kind: "command", rawCommand, displayName: rawCommand, args };
-    }
-  }
+  const directive = readUserDirective(text, knownSkills);
 
   return {
     quotedText,

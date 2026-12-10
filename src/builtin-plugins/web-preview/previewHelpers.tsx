@@ -9,18 +9,6 @@ export type PreviewViewportMode = "responsive" | "mobile" | "desktop";
 
 const FEEDBACK_QUICK_CHIPS = ["样式错位", "点击无响应", "白屏/报错"] as const;
 
-export function inferDevServerPort(pkgRaw: string): number {
-  const portFlag = /--port(?:=|\s+)(\d{2,5})/.exec(pkgRaw) ?? /-p\s+(\d{2,5})/.exec(pkgRaw);
-  if (portFlag?.[1] !== undefined) {
-    const parsed = Number.parseInt(portFlag[1], 10);
-    if (Number.isFinite(parsed) && parsed > 0 && parsed < 65536) return parsed;
-  }
-  if (/astro/i.test(pkgRaw)) return 4321;
-  if (/next\b|nuxt|react-scripts/i.test(pkgRaw)) return 3000;
-  if (/webpack-dev-server/i.test(pkgRaw)) return 8080;
-  return 5173;
-}
-
 export function PreviewFeedbackBar({
   feedbackText,
   sending,

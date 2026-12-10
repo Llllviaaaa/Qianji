@@ -3,6 +3,7 @@
  * intelligentUi.ts): the widget source and the `sandbox="allow-scripts"`,
  * `connect-src 'none'` document an html widget is rendered in.
  */
+import { WIDGET_SANDBOX_CSP } from "@qianji/protocol";
 import type { IntelligentUiArtifact } from "./intelligentUi";
 
 export const INTELLIGENT_UI_POSTMESSAGE_SOURCE = "pi-intelligent-ui";
@@ -157,7 +158,7 @@ export function buildSandboxedWidgetHtml(options: {
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: https:; font-src data:; connect-src 'none';" />
+<meta http-equiv="Content-Security-Policy" content="${WIDGET_SANDBOX_CSP}" />
 <title>${escapedTitle}</title>
 <style>
   :root {

@@ -1,3 +1,4 @@
+import { computeContextUsageMetrics } from "@qianji/protocol";
 import { memo, useMemo, useRef, useState } from "react";
 import { useClientContributions } from "../lib/clientContributions";
 import { insertNewlineAtSelection, resolveChatEnterAction } from "../lib/composerKeys";
@@ -13,7 +14,6 @@ import {
 } from "./composer/ComposerBreadcrumbAndMenus";
 import {
   buildComposerPlaceholder,
-  computeContextUsageMetrics,
   type ComposerProps,
 } from "./composer/composerHelpers";
 import { useComposerLifecycleEffects } from "./composer/useComposerLifecycleEffects";

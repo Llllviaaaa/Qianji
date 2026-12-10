@@ -164,3 +164,17 @@ export function matchesReviewPath(left: string, right: string): boolean {
   if (a === "" || b === "") return false;
   return a === b || a.endsWith(`/${b}`) || b.endsWith(`/${a}`);
 }
+
+/** A review finding, tied to the message that made it. */
+export interface CodeReviewComment extends Omit<CodeCommentDirective, "offset"> {
+  id: string;
+  messageId: string;
+}
+
+export function reviewCommentsOfMessage(message: { id: string; content: string }): CodeReviewComment[] {
+  return parseCodeCommentDirectives(message.content).map(({ offset, ...comment }) => ({
+    id: `${message.id}:${offset}`,
+    ...comment,
+    messageId: message.id,
+  }));
+}
