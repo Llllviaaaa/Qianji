@@ -6,6 +6,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import ts from "typescript";
+import { AGENT_MODES, FREQUENCIES, PERMISSION_MODES, UNATTENDED_PERMISSIONS } from "@qianji/protocol";
 import { describe, expect, it } from "vitest";
 
 const root = join(__dirname, "..");
@@ -73,5 +74,17 @@ describe("protocol types", () => {
       .map((d) => `${d.name} @ ${d.file} (use ${canonical.get(d.shape)})`)
       .filter((line) => !Object.keys(DIFFERENT_CONCEPTS).some((key) => line.startsWith(`${key} (`)));
     expect([...new Set(copies)].sort()).toEqual([]);
+  });
+
+  it("owns the lists of permission modes, agent modes and schedule frequencies", () => {
+    const lists = [PERMISSION_MODES, UNATTENDED_PERMISSIONS, AGENT_MODES, FREQUENCIES].map(
+      (list) => new RegExp(`\\[\\s*${list.map((value) => `"${value}"`).join(",\\s*")}\\s*,?\\s*\\]`),
+    );
+    const offenders = ["src", "packages", "plugins"]
+      .flatMap((top) => sources(join(root, top)))
+      .map((path) => [relative(root, path).split(sep).join("/"), readFileSync(path, "utf8")] as const)
+      .filter(([file, text]) => !file.startsWith(PROTOCOL) && lists.some((list) => list.test(text)))
+      .map(([file]) => file);
+    expect(offenders, "import the list from @qianji/protocol").toEqual([]);
   });
 });

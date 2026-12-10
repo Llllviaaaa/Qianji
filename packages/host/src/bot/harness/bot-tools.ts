@@ -2,6 +2,7 @@
  * Proactive companion tools exclusively exposed inside `BotCompanionHarness`
  * (`packages/host/src/bot/harness/bot-tools.ts`).
  */
+import { UNATTENDED_PERMISSIONS, FREQUENCIES } from "@qianji/protocol";
 import type { LlmAdapter, ToolSchema } from "@qianji/llm";
 import type { ModelRef } from "@qianji/session";
 import { textOutput, type ToolEnv, type ToolOutput } from "@qianji/tools";
@@ -87,10 +88,10 @@ export const BOT_NATIVE_TOOL_SCHEMAS: readonly ToolSchema[] = [
       properties: {
         action: { type: "string", enum: ["list", "create", "update", "toggle", "delete", "run_now"] },
         id: { type: "string" }, name: { type: "string" }, prompt: { type: "string" },
-        frequency: { type: "string", enum: ["interval", "hourly", "daily", "weekdays", "weekly", "once"] },
+        frequency: { type: "string", enum: [...FREQUENCIES] },
         intervalMinutes: { type: "integer" }, hour: { type: "integer" }, minute: { type: "integer" }, weekday: { type: "integer" },
         runAtIso: { type: "string" }, delayMinutes: { type: "number" }, enabled: { type: "boolean" },
-        permissionMode: { type: "string", enum: ["read-only", "ask", "workspace-write"] },
+        permissionMode: { type: "string", enum: [...UNATTENDED_PERMISSIONS] },
       },
       required: ["action"],
     },
@@ -325,9 +326,9 @@ export async function executeBotNativeTool(
     const aRaw = String(args.action ?? "list");
     const action: BotManageScheduleInput["action"] = aRaw === "create" || aRaw === "update" || aRaw === "toggle" || aRaw === "delete" || aRaw === "run_now" ? aRaw : "list";
     const fRaw = args.frequency;
-    const frequency: BotManageScheduleInput["frequency"] = fRaw === "interval" || fRaw === "hourly" || fRaw === "daily" || fRaw === "weekdays" || fRaw === "weekly" || fRaw === "once" ? fRaw : undefined;
+    const frequency = FREQUENCIES.find((value) => value === fRaw);
     const pRaw = args.permissionMode;
-    const permissionMode: BotManageScheduleInput["permissionMode"] = pRaw === "read-only" || pRaw === "ask" || pRaw === "workspace-write" ? pRaw : undefined;
+    const permissionMode = UNATTENDED_PERMISSIONS.find((value) => value === pRaw);
     return textOutput(
       await host.manageSchedule({
         action,

@@ -1,10 +1,9 @@
+import { PERMISSION_MODES, AGENT_MODES } from "@qianji/protocol";
 import type { Context } from "@deepseek-ai/cordis";
 import type { AgentModeName, PermissionModeName } from "@qianji/protocol";
 import { textOutput, type ToolDefinition } from "@qianji/tools";
 import "@qianji/ui";
 import {
-  VALID_AGENT_MODES,
-  VALID_PERMISSIONS,
   updateSessionModes,
   type PermissionGrantStore,
 } from "./grants-store.ts";
@@ -55,12 +54,12 @@ export function createRequestPermissionTool(
         },
         requestedAgentMode: {
           type: "string",
-          enum: ["agent", "plan", "ask"],
+          enum: [...AGENT_MODES],
           description: "Target agent mode when scope is 'mode' (typically 'agent').",
         },
         requestedPermission: {
           type: "string",
-          enum: ["read-only", "ask", "workspace-write", "full-access"],
+          enum: [...PERMISSION_MODES],
           description: "Target permission mode when scope is 'mode' (typically 'workspace-write').",
         },
         toolName: {
@@ -84,10 +83,10 @@ export function createRequestPermissionTool(
         return textOutput("Invalid arguments for request_permission: `reason` must be a non-empty string.", true);
       }
 
-      const requestedPermission = VALID_PERMISSIONS.includes(args.requestedPermission as PermissionModeName)
+      const requestedPermission = PERMISSION_MODES.includes(args.requestedPermission as PermissionModeName)
         ? (args.requestedPermission as PermissionModeName)
         : undefined;
-      const requestedAgentMode = VALID_AGENT_MODES.includes(args.requestedAgentMode as AgentModeName)
+      const requestedAgentMode = AGENT_MODES.includes(args.requestedAgentMode as AgentModeName)
         ? (args.requestedAgentMode as AgentModeName)
         : undefined;
       const scope: "mode" | "tool" =

@@ -1,12 +1,10 @@
 import type { Context } from "@deepseek-ai/cordis";
 import "@qianji/commands";
-import { type AgentModeName, ErrorCode, isRecord, type PermissionModeName } from "@qianji/protocol";
+import { PERMISSION_MODES, AGENT_MODES, type AgentModeName, ErrorCode, isRecord, type PermissionModeName } from "@qianji/protocol";
 import { RpcError } from "@qianji/rpc";
 import { SectionOrder } from "@qianji/system-prompt";
 import "@qianji/ui";
 import {
-  VALID_AGENT_MODES,
-  VALID_PERMISSIONS,
   createPermissionGrantStore,
   reconstructSessionGrants,
   resolveSessionModes,
@@ -174,7 +172,7 @@ export function apply(ctx: Context, config: PermissionPluginConfig = {}): void {
 
     if (sub === "mode") {
       const targetMode = (tokens[1] ?? "").toLowerCase() as AgentModeName;
-      if (!VALID_AGENT_MODES.includes(targetMode)) {
+      if (!AGENT_MODES.includes(targetMode)) {
         return { output: "用法：`/permission mode <agent|plan|ask>`", isError: true };
       }
       if (!session) return { output: "请先发送一条消息创建会话后再切换模式。", isError: true };
@@ -182,7 +180,7 @@ export function apply(ctx: Context, config: PermissionPluginConfig = {}): void {
       return { output: `已将当前会话工作模式切换为 \`${targetMode}\`。` };
     }
 
-    if (VALID_PERMISSIONS.includes(sub as PermissionModeName)) {
+    if (PERMISSION_MODES.includes(sub as PermissionModeName)) {
       if (!session) return { output: "请先发送一条消息创建会话后再切换权限。", isError: true };
       updateSessionModes(ctx, session, { permission: sub as PermissionModeName });
       return { output: `已将当前会话执行权限切换为 \`${sub}\`。` };

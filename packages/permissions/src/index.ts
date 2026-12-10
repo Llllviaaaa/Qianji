@@ -11,7 +11,7 @@
 import { Context, Service } from "@deepseek-ai/cordis";
 import type { PermissionConfirmHandler, PermissionsService, SessionModes, SessionModesChange } from "@qianji/agent";
 import { bindCallerEffect } from "@qianji/kernel";
-import { ErrorCode, type AppendResult, type PermissionGetResult } from "@qianji/protocol";
+import { PERMISSION_MODES, AGENT_MODES, ErrorCode, type AppendResult, type PermissionGetResult } from "@qianji/protocol";
 import { asObject, reqSession, RpcError } from "@qianji/rpc";
 import { latestCustom, type Session } from "@qianji/session";
 import { SectionOrder } from "@qianji/system-prompt";
@@ -36,8 +36,6 @@ export * from "./rules.ts";
 export const NAMESPACE = "qianji-permissions";
 export const LEGACY_NAMESPACE = "pid-permissions";
 
-const PERMISSION_MODES: readonly PermissionMode[] = ["read-only", "ask", "workspace-write", "full-access"];
-const AGENT_MODES: readonly AgentMode[] = ["agent", "plan", "ask"];
 
 export interface Config {
   defaultPermission?: PermissionMode;

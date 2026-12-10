@@ -275,6 +275,9 @@ export type UnattendedPermission = Exclude<PermissionModeName, "full-access">;
 export type NotifyLevel = "info" | "warning" | "error";
 export type PlanItemStatus = "pending" | "in_progress" | "completed";
 export type AgentModeName = "agent" | "plan" | "ask";
+export const PERMISSION_MODES: readonly PermissionModeName[] = ["read-only", "ask", "workspace-write", "full-access"];
+export const UNATTENDED_PERMISSIONS: readonly UnattendedPermission[] = ["read-only", "ask", "workspace-write"];
+export const AGENT_MODES: readonly AgentModeName[] = ["agent", "plan", "ask"];
 
 export interface PermissionGetResult {
   permission: PermissionModeName;
@@ -420,6 +423,7 @@ export interface LlmCompleteResult {
 // Scheduled tasks (ADR 0011).
 
 export type Frequency = "interval" | "hourly" | "daily" | "weekdays" | "weekly" | "once";
+export const FREQUENCIES: readonly Frequency[] = ["interval", "hourly", "daily", "weekdays", "weekly", "once"];
 export type ScheduledRunStatus = "running" | "success" | "error" | "cancelled" | "timed-out" | "interrupted";
 
 export interface ScheduledTaskInfo {

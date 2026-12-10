@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Context } from "@deepseek-ai/cordis";
 import { writeJsonAtomic } from "@qianji/kernel";
-import { type AgentModeName, isRecord, type PermissionModeName } from "@qianji/protocol";
+import { PERMISSION_MODES, AGENT_MODES, type AgentModeName, isRecord, type PermissionModeName } from "@qianji/protocol";
 import { currentBranch, latestCustom, type Session } from "@qianji/session";
 import {
   CORE_PERMISSIONS_NAMESPACE,
@@ -12,14 +12,7 @@ import {
   type PermissionGrantSpec,
 } from "./shared.ts";
 
-export const VALID_PERMISSIONS: readonly PermissionModeName[] = [
-  "read-only",
-  "ask",
-  "workspace-write",
-  "full-access",
-];
 
-export const VALID_AGENT_MODES: readonly AgentModeName[] = ["agent", "plan", "ask"];
 
 function alwaysRulesFilePath(dataDir: string): string {
   return join(dataDir, "permission-plugin-rules.json");
@@ -99,10 +92,10 @@ export function resolveSessionModes(
     CORE_PERMISSIONS_NAMESPACE,
     LEGACY_PERMISSIONS_NAMESPACE,
   ]);
-  const permission: PermissionModeName = VALID_PERMISSIONS.includes(stored?.permission as PermissionModeName)
+  const permission: PermissionModeName = PERMISSION_MODES.includes(stored?.permission as PermissionModeName)
     ? (stored?.permission as PermissionModeName)
     : "ask";
-  const agentMode: AgentModeName = VALID_AGENT_MODES.includes(stored?.agentMode as AgentModeName)
+  const agentMode: AgentModeName = AGENT_MODES.includes(stored?.agentMode as AgentModeName)
     ? (stored?.agentMode as AgentModeName)
     : "agent";
   const effective: PermissionModeName = agentMode === "agent" ? permission : "read-only";

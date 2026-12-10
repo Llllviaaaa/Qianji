@@ -16,7 +16,7 @@
  * working directory go through, shell commands need `full-access` or an
  * allow-listed prefix.
  */
-import { isEffortId } from "@qianji/protocol";
+import { PERMISSION_MODES, isEffortId } from "@qianji/protocol";
 import { cpSync, existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
@@ -44,7 +44,6 @@ export interface HeadlessOptions {
   prompt: string;
 }
 
-const PERMISSIONS = ["read-only", "ask", "workspace-write", "full-access"];
 
 function defaultHeadlessDataDir(): string {
   const home = homedir();
@@ -81,7 +80,7 @@ export function parseHeadlessOptions(argv: readonly string[], cwd = process.cwd(
       options.effort = effort;
     } else if (flag === "--permission") {
       const permission = value();
-      if (!PERMISSIONS.includes(permission)) throw new Error(`--permission must be one of ${PERMISSIONS.join(", ")}`);
+      if (!PERMISSION_MODES.some((mode) => mode === permission)) throw new Error(`--permission must be one of ${PERMISSION_MODES.join(", ")}`);
       options.permission = permission as PermissionMode;
     } else if (flag === "--") {
       words.push(...argv.slice(index + 1));
