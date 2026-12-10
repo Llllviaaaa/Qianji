@@ -1,3 +1,4 @@
+import type { PermissionDecisionKind, PermissionRiskLevel } from "@qianji/protocol";
 import { type AgentModeName, isRecord, type PermissionModeName } from "@qianji/protocol";
 
 export const PERMISSION_ENVELOPE_KEY = "__qianjiPermission";
@@ -6,8 +7,8 @@ export const PERMISSION_GRANTS_NAMESPACE = "qianji-permission-grants";
 export const CORE_PERMISSIONS_NAMESPACE = "qianji-permissions";
 export const LEGACY_PERMISSIONS_NAMESPACE = "pid-permissions";
 
-export type RiskLevel = "low" | "medium" | "high";
-export type PermissionDecisionKind = "allow_once" | "allow_session" | "allow_always" | "deny";
+export type RiskLevel = PermissionRiskLevel;
+export type { PermissionDecisionKind };
 
 export interface PermissionGrantSpec {
   toolPattern: string;

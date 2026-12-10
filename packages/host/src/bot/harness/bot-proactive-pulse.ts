@@ -2,6 +2,7 @@
  * Proactive Heartbeat Patrol, Edition Fallback & Tiered Caring Delivery Engine
  * (`packages/host/src/bot/harness/bot-proactive-pulse.ts`).
  */
+import type { BotActionKind } from "@qianji/protocol";
 import { SYNTHETIC_BOT_MODEL, ZERO_USAGE } from "../store-actions.ts";
 import { randomUUID } from "node:crypto";
 import type { Context } from "@deepseek-ai/cordis";
@@ -58,7 +59,7 @@ export interface ProactivePulseHost {
   readMemory?(): string;
   fetchFn?: typeof fetch;
   stageOutboundDraft(input: {
-    kind: "send-email" | "send-telegram" | "send-feishu" | "send-slack" | "github-comment" | "notion-page" | "trigger-webhook" | "shell";
+    kind: BotActionKind;
     title: string;
     summary: string;
     recipient?: string;

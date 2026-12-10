@@ -1,7 +1,8 @@
+import type { ProviderWireApi } from "@qianji/protocol";
 import { createHash } from "node:crypto";
 import type { AssistantContent, Message, ThinkingBlock, ToolCallBlock } from "./types.ts";
 
-export type TargetWireProtocol = "anthropic" | "gemini" | "openai-compat" | "openai-responses";
+export type TargetWireProtocol = ProviderWireApi;
 
 const HASH_HEX_CHARS = 8;
 

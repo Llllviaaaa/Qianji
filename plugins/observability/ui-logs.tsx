@@ -1,3 +1,4 @@
+import type { LogVerbosity } from "@qianji/protocol";
 import { useMemo, useState } from "react";
 import {
   AlertTriangle,
@@ -27,7 +28,7 @@ export interface LogsTabProps {
 }
 
 type PlaneFilter = "all" | LogPlane;
-type MinLevelFilter = "debug" | "info" | "warn" | "error";
+type MinLevelFilter = LogVerbosity;
 
 function formatClockMs(timestamp: string, epochMs: number): string {
   const ms = Number.isFinite(epochMs) && epochMs > 0 ? epochMs : Date.parse(timestamp);

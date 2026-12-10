@@ -129,4 +129,7 @@ The first audit table did not cover these areas.
 | Module boundaries | 7 file-level import cycles | All removed, guarded (R2-15). All 37 packages export only their root and nothing deep-imports. |
 | UI design system | 4 `--qj-*` tokens used but never defined; each defined token has exactly one defining file | Fixed, guarded (R2-17). |
 | Naming / docs | `@qianji/swarm` had no README | Added. |
+| Message formats | Confirm-dialog diff fences, inline `<think>` reasoning, `::code-comment` directives and the user message envelope were each parsed in several places | One reader/writer in `@qianji/protocol` (R2-18, R2-19). |
+| UI behavior | Seven identical menu-dismiss effects in `core-shell` and `bot-mode` | One hook per plugin (R2-20). |
+| Data contracts | Wire string unions (log level, permission decision and risk, subagent role and status, provider API, connector category, unattended permission, bot action kind) were re-spelled across the Host, renderer and plugins | Named once in `@qianji/protocol`; the protocol types guard now also reads protocol's constant lists, so `Exclude<>`-derived types are covered (R2-21). |
 

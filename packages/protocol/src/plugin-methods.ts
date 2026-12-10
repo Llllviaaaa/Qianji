@@ -3,6 +3,8 @@
 /** Which tier a plugin comes from. `workspace` overrides `user`, which overrides `builtin`. */
 import type { BotActionPermissionLevel } from "./bot-connectors.ts";
 
+export type ConnectorCategory = "office" | "dev" | "automation";
+export type ConnectorAuthMode = "plugin" | "browser" | "mcp-oauth" | "mcp-direct";
 export type PluginTier = "builtin" | "user" | "workspace";
 
 /** Runtime mode target (`agent` workbench vs `bot` companion). */
@@ -20,10 +22,10 @@ export interface PluginConnectorManifest {
   name: string;
   tagline: string;
   description?: string;
-  category?: "office" | "dev" | "automation";
+  category?: ConnectorCategory;
   publisher?: string;
   authLabel?: string;
-  authMode?: "plugin" | "browser" | "mcp-oauth" | "mcp-direct";
+  authMode?: ConnectorAuthMode;
   browserAuthUrl?: string;
   mcpUrl?: string;
   trustedReadOnly?: boolean;

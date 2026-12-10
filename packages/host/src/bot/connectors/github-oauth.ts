@@ -3,6 +3,8 @@
  * & Authenticated GitHub REST API Engine
  * (`packages/host/src/bot/connectors/github-oauth.ts`).
  */
+import type { GitHubDeviceFlowStartResult, GitHubOAuthConfigSource } from "@qianji/protocol";
+export type { GitHubDeviceFlowStartResult, GitHubOAuthConfigSource };
 import { cloudApiBase } from "./api-base.ts";
 import type { Credentials } from "@qianji/llm";
 import type { McpOAuthTokenStore } from "../../mcp-oauth-store.ts";
@@ -12,7 +14,6 @@ import {
   GITHUB_OAUTH_SCOPES,
   pollGitHubDeviceFlow,
   startGitHubDeviceFlow,
-  type GitHubDeviceFlowStartResult,
   type GitHubOAuthEndpoints,
 } from "./github-device-flow.ts";
 import {
@@ -31,7 +32,6 @@ export {
   GITHUB_OAUTH_SCOPES,
   pollGitHubDeviceFlow,
   startGitHubDeviceFlow,
-  type GitHubDeviceFlowStartResult,
   type GitHubOAuthEndpoints,
 };
 
@@ -51,7 +51,6 @@ export interface GitHubOAuthClientConfig {
   readonly brokerUrl?: string;
 }
 
-export type GitHubOAuthConfigSource = "keychain" | "env" | "builtin" | "none";
 
 export interface GitHubOAuthConfigStatus {
   readonly configured: boolean;

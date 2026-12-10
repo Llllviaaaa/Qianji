@@ -6,6 +6,7 @@
  * log-derived incidents), tool error/latency tracking, redacted `.zip` export,
  * `/logs` diagnostic command, and the read-only `observability_inspect` Agent tool.
  */
+import type { LogVerbosity } from "@qianji/protocol";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { Logger, type Context, type Exporter } from "@deepseek-ai/cordis";
@@ -56,7 +57,7 @@ const TOOL_ISSUES_CAP = 50;
 const SLOW_TOOL_THRESHOLD_MS = 5_000;
 
 const VALID_PLANES = new Set<LogPlane>(["desktop", "host", "renderer", "webview"]);
-const VALID_MIN_LEVELS = new Set<"debug" | "info" | "warn" | "error">([
+const VALID_MIN_LEVELS = new Set<LogVerbosity>([
   "debug",
   "info",
   "warn",
@@ -305,8 +306,8 @@ export function apply(ctx: Context, config: ObservabilityPluginConfig = {}): voi
         : undefined;
     const minLevel =
       typeof rawParams.minLevel === "string"
-      && VALID_MIN_LEVELS.has(rawParams.minLevel as "debug" | "info" | "warn" | "error")
-        ? (rawParams.minLevel as "debug" | "info" | "warn" | "error")
+      && VALID_MIN_LEVELS.has(rawParams.minLevel as LogVerbosity)
+        ? (rawParams.minLevel as LogVerbosity)
         : "debug";
     const pluginFilter =
       typeof rawParams.pluginId === "string" && rawParams.pluginId.trim() !== ""

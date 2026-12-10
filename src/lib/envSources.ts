@@ -1,3 +1,4 @@
+import type { SubagentRole, SubagentStatus } from "@qianji/protocol";
 import { isRecord } from "@qianji/protocol";
 import type { UiMessage, UiToolCall } from "../types";
 import { firstStringArg } from "./toolArgs";
@@ -40,12 +41,12 @@ export {
   type TurnPlanState,
 } from "./taskPlan";
 
-export type SubagentStatus = "queued" | "running" | "completed" | "failed";
+export type { SubagentStatus };
 
 export interface SubagentActivity {
   id: string;
   label: string;
-  role: "explorer" | "planner" | "reviewer" | "worker";
+  role: SubagentRole;
   task: string;
   permission: "read-only" | "workspace-write";
   status: SubagentStatus;

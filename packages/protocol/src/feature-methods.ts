@@ -185,3 +185,6 @@ export interface WorkbenchPreviewUrlResult {
   url: string | null;
   path: string;
 }
+
+export type SubagentRole = "explorer" | "planner" | "reviewer" | "worker";
+export type SubagentStatus = "queued" | "running" | "completed" | "failed";

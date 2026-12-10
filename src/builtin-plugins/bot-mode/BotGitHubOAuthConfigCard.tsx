@@ -4,6 +4,7 @@
  * Allows inspecting, configuring, or clearing the GitHub OAuth App Client ID
  * (and optional Client Secret for 1-click loopback redirect vs. secretless Device Flow).
  */
+import type { GitHubOAuthConfigSource } from "@qianji/protocol";
 import { useEffect, useState, type FormEvent, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { ChevronDown, ExternalLink, Eye, EyeOff, Lock, Pencil, Trash2 } from "lucide-react";
@@ -12,7 +13,7 @@ import { ConnectorBrandIcon } from "./BotConnectorLogos";
 
 export interface GitHubOAuthStatusPayload {
   readonly configured: boolean;
-  readonly source: "keychain" | "env" | "builtin" | "none";
+  readonly source: GitHubOAuthConfigSource;
   readonly clientId: string;
   readonly hasClientSecret: boolean;
   readonly usesBroker: boolean;

@@ -1,6 +1,7 @@
 /**
  * Reactive UI & Snapshot state atoms for `bot-mode` (`src/builtin-plugins/bot-mode/botUiAtoms.ts`).
  */
+import type { UnattendedPermission } from "@qianji/protocol";
 import type { SessionServiceSnapshot } from "@qianji/client";
 import { createReactiveStore, useStoreValue } from "@qianji/client-store";
 import type {
@@ -79,7 +80,7 @@ export interface BotScheduledSummary {
   readonly minute?: number;
   readonly weekday?: number;
   readonly runAt?: number;
-  readonly permissionMode?: "read-only" | "ask" | "workspace-write";
+  readonly permissionMode?: UnattendedPermission;
   readonly timeoutMinutes?: number;
   readonly cronOrInterval: string;
   readonly enabled: boolean;

@@ -3,19 +3,20 @@
  * dynamic `permission` client plugin bundle has not mounted yet (cold start,
  * Safe Mode, disabled/errored client bundle, or legacy surfaces).
  */
+import type { PermissionDecisionKind, PermissionRiskLevel } from "@qianji/protocol";
 import { useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Check, Lock, MessageSquareReply, Shield, ShieldAlert, ShieldCheck, Terminal, X } from "lucide-react";
 import { parseConfirmDiffMessage, isRecord } from "@qianji/protocol";
 import type { ExtensionUIRequest } from "../types";
 import { QIANJI_PERMISSION_ENVELOPE_KEY, QIANJI_PERMISSION_PLACEHOLDER } from "../lib/batchAsk";
 
-export type FallbackPermissionDecision = "allow_once" | "allow_session" | "allow_always" | "deny";
+export type FallbackPermissionDecision = PermissionDecisionKind;
 
 export interface FallbackPermissionEnvelope {
   readonly source: "tool_guard" | "agent_request";
   readonly title: string;
   readonly message: string;
-  readonly riskLevel: "low" | "medium" | "high";
+  readonly riskLevel: PermissionRiskLevel;
   readonly riskLabel: string;
   readonly showRiskBadge: boolean;
   readonly toolName?: string;

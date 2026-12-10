@@ -2,7 +2,7 @@
  * Proactive companion tools exclusively exposed inside `BotCompanionHarness`
  * (`packages/host/src/bot/harness/bot-tools.ts`).
  */
-import { UNATTENDED_PERMISSIONS, FREQUENCIES } from "@qianji/protocol";
+import { BOT_ACTION_KINDS, FREQUENCIES, UNATTENDED_PERMISSIONS, type UnattendedPermission } from "@qianji/protocol";
 import type { LlmAdapter, ToolSchema } from "@qianji/llm";
 import type { ModelRef } from "@qianji/session";
 import { textOutput, type ToolEnv, type ToolOutput } from "@qianji/tools";
@@ -26,7 +26,7 @@ export interface BotManageScheduleInput {
   frequency?: Frequency;
   intervalMinutes?: number; hour?: number; minute?: number; weekday?: number;
   runAtIso?: string; delayMinutes?: number; enabled?: boolean;
-  permissionMode?: "read-only" | "ask" | "workspace-write";
+  permissionMode?: UnattendedPermission;
 }
 
 export interface BotManageGoalInput {
@@ -73,7 +73,7 @@ export const BOT_NATIVE_TOOL_SCHEMAS: readonly ToolSchema[] = [
     parameters: {
       type: "object",
       properties: {
-        kind: { type: "string", enum: ["send-email", "send-telegram", "send-feishu", "send-slack", "github-comment", "notion-page", "trigger-webhook", "shell"] },
+        kind: { type: "string", enum: [...BOT_ACTION_KINDS] },
         title: { type: "string" }, summary: { type: "string" },
         recipient: { type: "string" }, subject: { type: "string" }, draftBody: { type: "string" }, command: { type: "string" },
       },
@@ -311,7 +311,7 @@ export async function executeBotNativeTool(
 
   if (name === "bot_stage_outbound_approval") {
     const kRaw = String(args.kind ?? "send-email");
-    const kind = kRaw === "send-telegram" || kRaw === "send-feishu" || kRaw === "send-slack" || kRaw === "github-comment" || kRaw === "notion-page" || kRaw === "trigger-webhook" || kRaw === "shell" ? kRaw : "send-email";
+    const kind = BOT_ACTION_KINDS.find((candidate) => candidate === kRaw) ?? "send-email";
     const staged = await host.stageOutboundApproval({
       kind, title: String(args.title ?? "外发确认"), summary: String(args.summary ?? "分身已为您备好外发内容草稿，确认后立即发送。"),
       ...(typeof args.recipient === "string" ? { recipient: args.recipient } : {}),

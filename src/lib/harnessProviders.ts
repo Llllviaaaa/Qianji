@@ -4,6 +4,7 @@
  * onto the Host's four native adapters (`openai-compat`, `openai-responses`,
  * `anthropic`, and `gemini`).
  */
+import type { ProviderKeySource, ProviderWireApi } from "@qianji/protocol";
 import type { ModelListResult, ModelSummary } from "@qianji/protocol";
 import type {
   ModelProviderCheckResult,
@@ -17,7 +18,7 @@ import { harnessRuntimes, isRpcMethodNotFound } from "./harnessRuntime";
 import { parseUiLlmError } from "./llmError";
 import { errorMessage } from "@qianji/protocol";
 
-type HostApi = "openai-compat" | "openai-responses" | "anthropic" | "gemini";
+type HostApi = ProviderWireApi;
 
 interface HostProviderConfig {
   api: HostApi;
@@ -26,7 +27,7 @@ interface HostProviderConfig {
   baseUrl?: string;
   headers?: Record<string, string>;
   models?: ModelSummary[];
-  keySource: "none" | "stored" | "environment";
+  keySource: ProviderKeySource;
 }
 
 const PI_API: Record<HostApi, string> = {

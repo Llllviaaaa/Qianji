@@ -162,17 +162,13 @@ export interface BotInboxItem {
   createdAt: number;
 }
 
+/** What a Bot approval sends or runs once the user confirms it. */
+export type BotActionKind = "send-email" | "send-telegram" | "send-feishu" | "send-slack" | "github-comment" | "notion-page" | "trigger-webhook" | "shell";
+export const BOT_ACTION_KINDS: readonly BotActionKind[] = ["send-email", "send-telegram", "send-feishu", "send-slack", "github-comment", "notion-page", "trigger-webhook", "shell"];
+
 export interface PendingBotApproval {
   id: string;
-  kind?:
-    | "shell"
-    | "send-email"
-    | "send-telegram"
-    | "send-feishu"
-    | "send-slack"
-    | "github-comment"
-    | "notion-page"
-    | "trigger-webhook";
+  kind?: BotActionKind;
   title: string;
   commandSignature: string;
   summary: string;

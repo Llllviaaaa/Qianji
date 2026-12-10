@@ -487,3 +487,11 @@ export interface SessionExportResult {
 
 export * from "./plugin-methods.ts";
 export * from "./feature-methods.ts";
+
+/** The HTTP API a model provider speaks. */
+export type ProviderWireApi = "openai-compat" | "openai-responses" | "anthropic" | "gemini";
+export type ProviderKeySource = "none" | "stored" | "environment";
+
+/** How the user answered a permission request. */
+export type PermissionDecisionKind = "allow_once" | "allow_session" | "allow_always" | "deny";
+export type PermissionRiskLevel = "low" | "medium" | "high";

@@ -5,10 +5,11 @@
  * official Remote MCP + OAuth 2.1, Google Workspace MCP (`gws mcp` / Remote MCP),
  * GitHub CLI + Official MCP, or standards-based ImapFlow/Nodemailer & ICS protocols.
  */
+import type { ConnectorCategory } from "@qianji/protocol";
 import type { BotActionPermissionLevel, BotPluginConnectorCatalogItem } from "@qianji/protocol";
 export { resolveConnectorState, type ResolvedConnectorState } from "./botConnectorState";
 
-export type ConnectorCategoryId = "office" | "dev" | "automation";
+export type ConnectorCategoryId = ConnectorCategory;
 export type ConnectorAuthMode =
   | "mcp-oauth"
   | "mcp-direct"

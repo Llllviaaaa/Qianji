@@ -1,5 +1,8 @@
 import { isRecord } from "@qianji/protocol";
 import { currentBranch, type Session, type SessionEvent } from "@qianji/session";
+import type { GoalPhase } from "./phase.ts";
+
+export type { GoalPhase };
 
 export const GOAL_NAMESPACE = "qianji-goal";
 export const GOAL_DRIFT_EVENT_THRESHOLD = 10;
@@ -8,7 +11,6 @@ export const DEFAULT_BLOCKED_AFTER_ROUNDS = 3;
 export const DEFAULT_ROUND_DELAY_MS = 25;
 export const PENDING_GOAL_TTL_MS = 60_000;
 
-export type GoalPhase = "active" | "paused" | "blocked" | "complete";
 export type GoalStatus = GoalPhase;
 export type GoalAction = "complete" | "blocked" | "pause" | "resume" | "edit" | "progress";
 

@@ -3,6 +3,7 @@
  * allowing Host plugins to register dynamic Connectors with custom `connect`,
  * `disconnect`, `status`, and Heartbeat `patrol` lifecycle hooks.
  */
+import type { ConnectorAuthMode, ConnectorCategory } from "@qianji/protocol";
 import { Context, Service } from "@deepseek-ai/cordis";
 import type { PluginConnectorManifest } from "@qianji/protocol";
 import { getCurrentMountingPluginId } from "./plugin-scopes.ts";
@@ -19,10 +20,10 @@ export interface HostConnectorRegistration {
   name?: string;
   tagline?: string;
   description?: string;
-  category?: "office" | "dev" | "automation";
+  category?: ConnectorCategory;
   publisher?: string;
   authLabel?: string;
-  authMode?: "plugin" | "browser" | "mcp-oauth" | "mcp-direct";
+  authMode?: ConnectorAuthMode;
   browserAuthUrl?: string;
   mcpUrl?: string;
   trustedReadOnly?: boolean;

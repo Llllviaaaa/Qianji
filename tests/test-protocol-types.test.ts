@@ -6,7 +6,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import ts from "typescript";
-import { AGENT_MODES, FREQUENCIES, PERMISSION_MODES, UNATTENDED_PERMISSIONS } from "@qianji/protocol";
+import { AGENT_MODES, BOT_ACTION_KINDS, FREQUENCIES, PERMISSION_MODES, UNATTENDED_PERMISSIONS } from "@qianji/protocol";
 import { describe, expect, it } from "vitest";
 
 const root = join(__dirname, "..");
@@ -48,6 +48,22 @@ function declarations(path: string): Declaration[] {
   const visit = (node: ts.Node) => {
     if (ts.isInterfaceDeclaration(node) && !node.heritageClauses) addMembers(node.name.text, node.members);
     if (ts.isTypeAliasDeclaration(node) && ts.isTypeLiteralNode(node.type)) addMembers(node.name.text, node.type.members);
+    // Protocol's `const LIST: readonly Name[] = [...]` spells out a vocabulary too,
+    // including one whose type is derived (`Exclude<...>`) rather than written as a union.
+    if (
+      file.startsWith(PROTOCOL)
+      && ts.isVariableDeclaration(node)
+      && node.type
+      && ts.isTypeOperatorNode(node.type)
+      && ts.isArrayTypeNode(node.type.type)
+      && node.initializer
+      && ts.isArrayLiteralExpression(node.initializer)
+      && node.initializer.elements.length >= 3
+      && node.initializer.elements.every(ts.isStringLiteral)
+    ) {
+      const values = node.initializer.elements.map((element) => (element as ts.StringLiteral).text);
+      found.push({ shape: values.sort().join("|"), name: node.type.type.elementType.getText(source), file });
+    }
     if (ts.isUnionTypeNode(node) && node.types.length >= 3) {
       const values = node.types.map((type) =>
         ts.isLiteralTypeNode(type) && ts.isStringLiteral(type.literal) ? type.literal.text : null,
@@ -76,8 +92,8 @@ describe("protocol types", () => {
     expect([...new Set(copies)].sort()).toEqual([]);
   });
 
-  it("owns the lists of permission modes, agent modes and schedule frequencies", () => {
-    const lists = [PERMISSION_MODES, UNATTENDED_PERMISSIONS, AGENT_MODES, FREQUENCIES].map(
+  it("owns the lists of permission modes, agent modes, schedule frequencies and bot action kinds", () => {
+    const lists = [PERMISSION_MODES, UNATTENDED_PERMISSIONS, AGENT_MODES, FREQUENCIES, BOT_ACTION_KINDS].map(
       (list) => new RegExp(`\\[\\s*${list.map((value) => `"${value}"`).join(",\\s*")}\\s*,?\\s*\\]`),
     );
     const offenders = ["src", "packages", "plugins"]

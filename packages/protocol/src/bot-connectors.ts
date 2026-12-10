@@ -175,3 +175,15 @@ export interface BotConnectorsConfig {
   /** Bot-owned MCP server configurations (isolated from Agent `AppSettings.mcpServers`). */
   mcpServers?: McpServerConfig[];
 }
+
+/** What the GitHub device authorization flow hands the user to approve. */
+export interface GitHubDeviceFlowStartResult {
+  readonly flowId: string;
+  readonly userCode: string;
+  readonly verificationUri: string;
+  readonly expiresIn: number;
+  readonly interval: number;
+}
+
+/** Where the GitHub OAuth client id in use comes from. */
+export type GitHubOAuthConfigSource = "keychain" | "env" | "builtin" | "none";

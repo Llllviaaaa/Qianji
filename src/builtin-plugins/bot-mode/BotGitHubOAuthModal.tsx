@@ -6,6 +6,7 @@
  * 2. One-time GitHub OAuth App credential setup (`open === true`) when no built-in
  *    `QIANJI_GITHUB_OAUTH_CLIENT_ID` is baked into a local source build yet.
  */
+import type { GitHubDeviceFlowStartResult } from "@qianji/protocol";
 import { useEffect, useState, type FormEvent, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { Check, Copy, ExternalLink, Eye, EyeOff, Trash2, X } from "lucide-react";
@@ -18,14 +19,6 @@ import {
 } from "./BotGitHubOAuthConfigCard";
 import { botDataStore } from "./botStore";
 
-export interface GitHubDeviceFlowState {
-  readonly flowId: string;
-  readonly userCode: string;
-  readonly verificationUri: string;
-  readonly expiresIn: number;
-  readonly interval: number;
-}
-
 export function BotGitHubOAuthModal({
   open,
   deviceFlow,
@@ -36,10 +29,10 @@ export function BotGitHubOAuthModal({
   onClose,
 }: {
   readonly open: boolean;
-  readonly deviceFlow: GitHubDeviceFlowState | null;
+  readonly deviceFlow: GitHubDeviceFlowStartResult | null;
   readonly ctx?: Context;
   readonly onConnected?: (serverConfig?: McpServerConfig) => Promise<void> | void;
-  readonly onDeviceFlowStarted?: (flow: GitHubDeviceFlowState) => void;
+  readonly onDeviceFlowStarted?: (flow: GitHubDeviceFlowStartResult) => void;
   readonly onCancelDeviceFlow?: () => void;
   readonly onClose: () => void;
 }): ReactElement | null {

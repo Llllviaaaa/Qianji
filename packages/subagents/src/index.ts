@@ -4,6 +4,7 @@
  * model routing, `forkContext` prefix sharing, trusted verification shell
  * access, and dirty-aware Git worktree isolation.
  */
+import type { SubagentStatus } from "@qianji/protocol";
 import type { Context } from "@deepseek-ai/cordis";
 import "@qianji/agent";
 import { finalAssistantText, type Session } from "@qianji/session";
@@ -64,7 +65,7 @@ export interface RunSubagentOptions {
   forkContext?: boolean;
 }
 
-type Status = "queued" | "running" | "completed" | "failed";
+type Status = SubagentStatus;
 
 async function mapWithConcurrency<T, R>(items: T[], concurrency: number, fn: (item: T, index: number) => Promise<R>): Promise<R[]> {
   const results = new Array<R>(items.length);

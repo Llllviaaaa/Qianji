@@ -1,4 +1,4 @@
-import { type ScheduledRunStatus, type NotifyLevel, type Frequency, DEFAULT_APP_SETTINGS } from "@qianji/protocol";
+import { type ScheduledRunStatus, type NotifyLevel, type Frequency, type UnattendedPermission, DEFAULT_APP_SETTINGS } from "@qianji/protocol";
 import type { UiLlmError } from "./lib/llmError";
 export type { UiLlmError };
 export { DEFAULT_APP_SETTINGS };
@@ -266,7 +266,7 @@ export interface ProjectConfig {
 }
 
 export type ScheduledFrequency = Frequency;
-export type ScheduledPermissionMode = "read-only" | "ask" | "workspace-write";
+export type ScheduledPermissionMode = UnattendedPermission;
 
 export interface ScheduledTask {
   id: string;
