@@ -72,6 +72,9 @@ const CANONICAL_HOMES: Record<string, string | null> = {
   summarizeCalendarDay: "packages/host/src/bot/connectors/calendar-connector.ts",
   formatClockHm: "packages/host/src/bot/connectors/calendar-connector.ts",
   fmtHm: null,
+  cloudApiBase: "packages/host/src/bot/connectors/api-base.ts",
+  normalizeBase: null,
+  resolveGitHubApiBase: null,
   // Renderer tool-call readers (src/lib/toolArgs.ts).
   normalizedToolName: "src/lib/toolArgs.ts",
   firstStringArg: "src/lib/toolArgs.ts",

@@ -121,6 +121,7 @@ Branch `refactor/entropy-round-2` off `68aa613`. One commit per batch; every bat
   - `@qianji/agent` now owns `PermissionsService` / `SessionModes` / the confirm-handler types and the `ctx.permissions` augmentation; `Permissions` implements it, and `registerConfirmHandler` uses `bindCallerEffect`.
   - `sessionEffectiveMode` replaces 3 copies (browser, computer, mcp). The plugin-local mode unions are replaced by `@qianji/protocol` names.
   - Typed-service casts went from 41 to 1 (`tool-fs` sessions, allowlisted with a reason). Guarded by `tests/test-typed-service-access.test.ts`.
+- [x] **R2-10 — Cloud API base URLs**: `cloudApiBase` (`packages/host/src/bot/connectors/api-base.ts`) replaces 11 inline resolutions and 2 normalizers; it is now the only reader of `QIANJI_*_API_BASE`. Behavior change: blank Gmail/Calendar/Drive overrides now fall back to the public endpoint instead of producing an empty base URL.
 - [ ] **R2-5 — Host entry-point clones**: `main.ts` / `headless.ts` / `bot-host.ts` share option parsing and bootstrap closures.
 - [ ] **R2-6 — `bot-mode` internal clones**: byte formatting, file-kind icons, back-navigation handlers, and modal key handlers repeated across `src/builtin-plugins/bot-mode/*`.
 - [ ] **R2-7 — PD-04-bound renderer clones**: these need either an SDK export through `@qianji/client` or the PD-04 decision.

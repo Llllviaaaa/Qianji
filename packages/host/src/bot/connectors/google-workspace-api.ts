@@ -5,6 +5,7 @@
  * Executes standard Google REST API requests directly with OS-Keychain-managed OAuth 2.0
  * tokens (`google-oauth/<connectorId>`), matching ChatGPT / Grok / Meta Muse native connectors.
  */
+import { cloudApiBase } from "./api-base.ts";
 import type { McpOAuthTokenStore } from "../../mcp-oauth-store.ts";
 import { summarizeCalendarDay, type CalendarSyncResult } from "./calendar-connector.ts";
 import type { FetchedEmail } from "./email-connector.ts";
@@ -46,7 +47,7 @@ export async function syncGmailMessages(
   oauthStore: McpOAuthTokenStore,
   options?: { limit?: number; query?: string } & GoogleApiBaseOverrides,
 ): Promise<FetchedEmail[]> {
-  const base = (options?.gmailApiBase ?? process.env.QIANJI_GMAIL_API_BASE ?? "https://gmail.googleapis.com/gmail/v1").replace(/\/+$/, "");
+  const base = cloudApiBase("gmail", options?.gmailApiBase);
   const limit = Math.max(1, Math.min(25, options?.limit ?? 8));
   const query = options?.query?.trim() || "in:inbox";
   const listUrl = `${base}/users/me/messages?maxResults=${limit}&q=${encodeURIComponent(query)}`;
@@ -77,7 +78,7 @@ export async function getGmailMessageById(
   messageId: string,
   overrides?: GoogleApiBaseOverrides,
 ): Promise<FetchedEmail> {
-  const base = (overrides?.gmailApiBase ?? process.env.QIANJI_GMAIL_API_BASE ?? "https://gmail.googleapis.com/gmail/v1").replace(/\/+$/, "");
+  const base = cloudApiBase("gmail", overrides?.gmailApiBase);
   const url = `${base}/users/me/messages/${encodeURIComponent(messageId.trim())}?format=full`;
   const res = await googleApiFetch(oauthStore, "gmail", url, undefined, overrides?.fetchImpl);
   if (!res.ok) {
@@ -93,7 +94,7 @@ export async function createGmailDraft(
   input: { to: string; subject: string; body: string; threadId?: string },
   overrides?: GoogleApiBaseOverrides,
 ): Promise<{ draftId: string }> {
-  const base = (overrides?.gmailApiBase ?? process.env.QIANJI_GMAIL_API_BASE ?? "https://gmail.googleapis.com/gmail/v1").replace(/\/+$/, "");
+  const base = cloudApiBase("gmail", overrides?.gmailApiBase);
   const raw = buildRfc2822RawMessage(input);
   const res = await googleApiFetch(
     oauthStore,
@@ -124,7 +125,7 @@ export async function sendGmailMessage(
   input: { to: string; subject: string; body: string; threadId?: string },
   overrides?: GoogleApiBaseOverrides,
 ): Promise<{ messageId: string }> {
-  const base = (overrides?.gmailApiBase ?? process.env.QIANJI_GMAIL_API_BASE ?? "https://gmail.googleapis.com/gmail/v1").replace(/\/+$/, "");
+  const base = cloudApiBase("gmail", overrides?.gmailApiBase);
   const raw = buildRfc2822RawMessage(input);
   const res = await googleApiFetch(
     oauthStore,
@@ -152,7 +153,7 @@ export async function listGoogleCalendarEvents(
   oauthStore: McpOAuthTokenStore,
   options?: { timeMin?: string; timeMax?: string; maxResults?: number; query?: string } & GoogleApiBaseOverrides,
 ): Promise<Array<{ id: string; title: string; startAt: number; endAt: number; location?: string }>> {
-  const base = (options?.calendarApiBase ?? process.env.QIANJI_CALENDAR_API_BASE ?? "https://www.googleapis.com/calendar/v3").replace(/\/+$/, "");
+  const base = cloudApiBase("calendar", options?.calendarApiBase);
   const params = new URLSearchParams({
     singleEvents: "true",
     orderBy: "startTime",
@@ -221,7 +222,7 @@ export async function searchGoogleDriveFiles(
   oauthStore: McpOAuthTokenStore,
   options?: { query?: string; pageSize?: number } & GoogleApiBaseOverrides,
 ): Promise<GoogleDriveFileSummary[]> {
-  const base = (options?.driveApiBase ?? process.env.QIANJI_DRIVE_API_BASE ?? "https://www.googleapis.com/drive/v3").replace(/\/+$/, "");
+  const base = cloudApiBase("drive", options?.driveApiBase);
   const pageSize = Math.max(1, Math.min(25, options?.pageSize ?? 10));
   const qTerm = options?.query?.trim();
   const qExpr = qTerm
@@ -253,7 +254,7 @@ export async function readGoogleDriveFileText(
   fileId: string,
   overrides?: GoogleApiBaseOverrides,
 ): Promise<{ name: string; mimeType: string; content: string }> {
-  const base = (overrides?.driveApiBase ?? process.env.QIANJI_DRIVE_API_BASE ?? "https://www.googleapis.com/drive/v3").replace(/\/+$/, "");
+  const base = cloudApiBase("drive", overrides?.driveApiBase);
   const cleanId = encodeURIComponent(fileId.trim());
   const metaRes = await googleApiFetch(oauthStore, "google_drive", `${base}/files/${cleanId}?fields=id,name,mimeType`, undefined, overrides?.fetchImpl);
   if (!metaRes.ok) {

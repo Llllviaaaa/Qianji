@@ -5,6 +5,7 @@
  * Covers GitHub (issues/PRs & comments), Notion (page search & creation),
  * Slack (Incoming Webhooks), and Custom / Zapier Webhooks.
  */
+import { cloudApiBase } from "./api-base.ts";
 import type {
   BotConnectorsConfig,
   BotCustomWebhookConnectorConfig,
@@ -33,13 +34,9 @@ export interface NotionPageEntry {
   lastEditedAt: number;
 }
 
-function normalizeBase(raw: string | undefined, fallback: string): string {
-  return (raw?.trim() || fallback).replace(/\/+$/, "");
-}
-
 export async function fetchGitHubViewerLogin(apiBase: string | undefined, token: string): Promise<string | undefined> {
   if (!token.trim()) return undefined;
-  const base = normalizeBase(apiBase ?? process.env.QIANJI_GITHUB_API_BASE, "https://api.github.com");
+  const base = cloudApiBase("github", apiBase);
   const res = await fetch(`${base}/user`, {
     headers: {
       Accept: "application/vnd.github+json",
@@ -57,7 +54,7 @@ export async function syncGitHubRepos(
   config: BotGitHubConnectorConfig,
   token?: string,
 ): Promise<{ items: GitHubIssueEntry[]; totalCount: number; discoveredRepos?: string[] }> {
-  const base = normalizeBase(config.apiBase ?? process.env.QIANJI_GITHUB_API_BASE, "https://api.github.com");
+  const base = cloudApiBase("github", config.apiBase);
   const headers: Record<string, string> = {
     Accept: "application/vnd.github+json",
     "User-Agent": "Qianji-Bot",
@@ -144,7 +141,7 @@ export async function postGitHubIssueComment(
   if (!m?.[1] || !m[2]) {
     throw new Error("GitHub 评论目标格式必须为 owner/repo#编号（如 acme/app#42）");
   }
-  const base = normalizeBase(config.apiBase ?? process.env.QIANJI_GITHUB_API_BASE, "https://api.github.com");
+  const base = cloudApiBase("github", config.apiBase);
   const res = await fetch(`${base}/repos/${m[1]}/issues/${m[2]}/comments`, {
     method: "POST",
     headers: {
@@ -186,7 +183,7 @@ export async function syncNotionPages(
   token: string,
 ): Promise<NotionPageEntry[]> {
   if (!token.trim()) throw new Error("请填写 Notion Integration Token");
-  const base = normalizeBase(config.apiBase, "https://api.notion.com/v1");
+  const base = cloudApiBase("notion", config.apiBase);
   const res = await fetch(`${base}/search`, {
     method: "POST",
     headers: {
@@ -236,7 +233,7 @@ export async function createNotionPageNote(
   if (!token.trim()) throw new Error("创建 Notion 页面需要配置 Integration Token");
   const parentId = (parentPageId.trim() || config.parentPageId.trim());
   if (!parentId) throw new Error("请先在 Notion 连接器或批准项中指定父页面 ID (parentPageId)");
-  const base = normalizeBase(config.apiBase, "https://api.notion.com/v1");
+  const base = cloudApiBase("notion", config.apiBase);
   const res = await fetch(`${base}/pages`, {
     method: "POST",
     headers: {

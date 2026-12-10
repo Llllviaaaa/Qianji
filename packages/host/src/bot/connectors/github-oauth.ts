@@ -3,6 +3,7 @@
  * & Authenticated GitHub REST API Engine
  * (`packages/host/src/bot/connectors/github-oauth.ts`).
  */
+import { cloudApiBase } from "./api-base.ts";
 import type { Credentials } from "@qianji/llm";
 import type { McpOAuthTokenStore } from "../../mcp-oauth-store.ts";
 import { fetchGitHubViewerLogin } from "./cloud-connectors.ts";
@@ -59,10 +60,6 @@ export interface GitHubOAuthConfigStatus {
   readonly hasClientSecret: boolean;
   readonly usesBroker: boolean;
   readonly hasKeychainOverride: boolean;
-}
-
-function resolveGitHubApiBase(override?: string): string {
-  return (override?.trim() || process.env.QIANJI_GITHUB_API_BASE?.trim() || "https://api.github.com").replace(/\/+$/, "");
 }
 
 export async function saveGitHubOAuthClientConfig(
@@ -266,7 +263,7 @@ export async function githubApiFetch(
 ): Promise<Response> {
   const url = /^https?:\/\//i.test(pathOrUrl)
     ? pathOrUrl
-    : `${resolveGitHubApiBase()}${pathOrUrl.startsWith("/") ? pathOrUrl : `/${pathOrUrl}`}`;
+    : `${cloudApiBase("github")}${pathOrUrl.startsWith("/") ? pathOrUrl : `/${pathOrUrl}`}`;
   return fetchWithOAuthRetry({
     oauthStore,
     serverId: GITHUB_OAUTH_SERVER_ID,
