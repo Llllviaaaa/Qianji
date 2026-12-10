@@ -1,7 +1,7 @@
 /**
- * Calls that cross a process boundary by name: renderer to desktop shell (Tauri commands) and
- * clients to Host (RPC methods). The names are plain strings, so without this a typo or a removed
- * handler only fails at runtime.
+ * What crosses a process boundary by name: renderer to desktop shell (Tauri commands), clients to
+ * Host (RPC methods), and events coming back from both. The names are plain strings, so without
+ * this a typo or a removed handler only fails at runtime.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -77,6 +77,37 @@ describe("Tauri command names", () => {
 
   it("registered by the desktop shell are used by the renderer", () => {
     expect([...commands].filter((name) => !invoked.has(name))).toEqual(UNUSED_COMMANDS);
+  });
+});
+
+function names(pattern: RegExp, texts: readonly string[]): string[] {
+  return [...new Set(texts.flatMap((text) => [...text.matchAll(pattern)].map((match) => match[1] ?? "")))];
+}
+
+function rustSources(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) return rustSources(full);
+    return entry.name.endsWith(".rs") ? [readFileSync(full, "utf8")] : [];
+  });
+}
+
+const allTexts = sources.map(({ text }) => text);
+
+/** An event nobody sends fails silently: the listener just never runs. */
+describe("event names", () => {
+  it("listened for from the desktop shell are emitted by it", () => {
+    const listened = names(/\blisten(?:<[^"']*?>)?\(\s*["']([^"']+)["']/g, allTexts);
+    const emitted = new Set(names(/\.emit\(\s*"([^"]+)"/g, rustSources(join(repoRoot, "src-tauri/src"))));
+    expect(listened.length).toBeGreaterThan(2);
+    expect(listened.filter((name) => !emitted.has(name))).toEqual([]);
+  });
+
+  it("subscribed to from the Host are sent by it", () => {
+    const subscribed = names(/\bonNotification(?:<[^"']*?>)?\(\s*["']([^"']+)["']/g, allTexts);
+    const sent = new Set(names(/\b(?:broadcast|broadcaster|notify)(?:\?\.)?\(\s*["']([^"']+)["']/g, allTexts));
+    expect(subscribed.length).toBeGreaterThan(8);
+    expect(subscribed.filter((name) => !sent.has(name))).toEqual([]);
   });
 });
 
