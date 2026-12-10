@@ -179,6 +179,13 @@ export function reviewCommentsOfMessage(message: { id: string; content: string }
   }));
 }
 
+/** The findings in a transcript. Only the assistant makes them; a user quoting one does not. */
+export function reviewCommentsOfMessages(
+  messages: readonly { id: string; role: string; content: string }[],
+): CodeReviewComment[] {
+  return messages.filter((message) => message.role === "assistant").flatMap(reviewCommentsOfMessage);
+}
+
 /** A line comment the user wrote on a diff, not yet sent to the agent. */
 export interface DraftReviewComment {
   readonly id: string;

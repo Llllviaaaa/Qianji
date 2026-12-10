@@ -5,6 +5,7 @@
  * store imports or host component traversals.
  */
 import {
+  reviewCommentsOfMessages,
   formatDraftCommentsPrompt,
   type DraftReviewComment,
   matchesReviewPath,
@@ -28,7 +29,6 @@ import type {
 } from "@qianji/client-slots";
 import { DiffFileItemCard, type ComposeTarget } from "./DiffFileItemCard";
 import {
-  deriveAiReviewComments,
   deriveSessionEditedPaths,
   OVERSIZED_DIFF_THRESHOLD,
   reviewDiffFiles,
@@ -108,7 +108,7 @@ function ReviewDiffTabFallback({
   const [sending, setSending] = useState(false);
 
   const sessionPaths = useMemo(() => deriveSessionEditedPaths(messages), [messages]);
-  const aiComments = useMemo(() => deriveAiReviewComments(messages), [messages]);
+  const aiComments = useMemo(() => reviewCommentsOfMessages(messages), [messages]);
   const parsedFiles = useMemo(() => reviewDiffFiles(git?.diff ?? ""), [git?.diff]);
 
   const handleRequestAiReview = () => {

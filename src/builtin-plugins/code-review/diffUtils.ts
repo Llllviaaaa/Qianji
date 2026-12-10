@@ -7,7 +7,6 @@ import {
   parseUnifiedDiff,
   fileEditKind,
   toolFilePath,
-  reviewCommentsOfMessage, type CodeReviewComment,
 } from "@qianji/protocol";
 import type { UiMessage } from "@qianji/client";
 
@@ -62,10 +61,6 @@ export function reviewDiffFiles(diffText: string): ParsedDiffFile[] {
       totalRows: rows.length,
     };
   });
-}
-
-export function deriveAiReviewComments(messages: readonly UiMessage[]): CodeReviewComment[] {
-  return messages.filter((message) => message.role === "assistant").flatMap(reviewCommentsOfMessage);
 }
 
 export function deriveSessionEditedPaths(messages: readonly UiMessage[]): ReadonlySet<string> {

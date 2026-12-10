@@ -155,4 +155,5 @@ The first audit table did not cover these areas.
 | Unreachable UI mode | The computer studio could be a right-hand column or a modal; #203 removed every control that opened the column but kept its state, resize handling and styles | Column mode deleted; the live-view modal is the one surface (R2-41). |
 | Unreferenced exports had no guard | Nothing stopped dead or test-only functions from accumulating again | `tests/test-dead-exports.test.ts` fails on a new one; every exception carries a reason (R2-42). Two half-wired features are recorded as PD-14. |
 | Second plugin reconciler | `ReloadablePlugins` kept loading and disposing plugins by config in tests after `PluginManager` took over in production; unused constants and a file of avatar images nothing rendered sat beside it | Deleted; the leak test drives the plugins directly, and the guard now covers classes and constants (R2-43). |
+| Review findings | Host and built-in code review each wrapped the shared parser with their own "which messages count" rule | One `reviewCommentsOfMessages` in `@qianji/protocol` (R2-44). |
 

@@ -1,9 +1,6 @@
-import { reviewCommentsOfMessage, stripCodeReviewDirectives } from "@qianji/protocol";
+import { reviewCommentsOfMessage, reviewCommentsOfMessages, stripCodeReviewDirectives } from "@qianji/protocol";
 import assert from "node:assert/strict";
-import {
-  deriveCodeReviewComments,
-  deriveLatestCodeReviewComments,
-} from "../src/lib/codeReview";
+import { deriveLatestCodeReviewComments } from "../src/lib/codeReview";
 import { test } from "vitest";
 
 test("code review", async () => {
@@ -28,9 +25,9 @@ test("code review", async () => {
 
   assert.equal(stripCodeReviewDirectives(content), "发现一个需要修复的问题。");
   assert.equal(reviewCommentsOfMessage({ id: "invalid", content: "::code-comment{title=\"Missing fields\"}" }).length, 0);
-  assert.equal(deriveCodeReviewComments([
-    { id: "user", role: "user", content, timestamp: 1 },
-    { id: "assistant", role: "assistant", content, timestamp: 2 },
+  assert.equal(reviewCommentsOfMessages([
+    { id: "user", role: "user", content },
+    { id: "assistant", role: "assistant", content },
   ]).length, 1);
 
   const reviewMessages = [

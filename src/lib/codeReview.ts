@@ -1,4 +1,4 @@
-import { reviewCommentsOfMessage, type CodeReviewComment } from "@qianji/protocol";
+import { reviewCommentsOfMessages, type CodeReviewComment } from "@qianji/protocol";
 import type { UiMessage } from "../types";
 
 export type CodeReviewScope =
@@ -19,12 +19,6 @@ export function buildCodeReviewPrompt(target: CodeReviewScope = { mode: "uncommi
   return [scope, CODE_REVIEW_GUIDANCE, CODE_REVIEW_COMMENT_FORMAT].join("\n\n");
 }
 
-
-export function deriveCodeReviewComments(messages: UiMessage[]): CodeReviewComment[] {
-  return messages
-    .filter((message) => message.role === "assistant" && message.content.includes("::code-comment{"))
-    .flatMap(reviewCommentsOfMessage);
-}
 
 function matchesReviewRequest(content: string, scope: CodeReviewScope): boolean {
   if (scope.mode === "uncommitted") {
@@ -48,5 +42,5 @@ export function deriveLatestCodeReviewComments(
     }
   }
   if (requestIndex < 0) return [];
-  return deriveCodeReviewComments(messages.slice(requestIndex + 1));
+  return reviewCommentsOfMessages(messages.slice(requestIndex + 1));
 }
