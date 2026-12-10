@@ -1,5 +1,6 @@
 import type { UiMessage, UiToolCall } from "../types";
-import { firstStringArg, normalizedToolName } from "./toolArgs";
+import { normalizedToolName } from "@qianji/protocol";
+import { firstStringArg } from "./toolArgs";
 
 export type GoalToolKind = "create" | "get" | "update";
 

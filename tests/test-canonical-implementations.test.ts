@@ -92,7 +92,12 @@ const CANONICAL_HOMES: Record<string, string | null> = {
   normalizeBase: null,
   resolveGitHubApiBase: null,
   // Renderer tool-call readers (src/lib/toolArgs.ts).
-  normalizedToolName: "src/lib/toolArgs.ts",
+  normalizedToolName: "packages/protocol/src/tool-names.ts",
+  deriveIntelligentUis: "packages/protocol/src/intelligent-ui.ts",
+  parseDeclarativeSpec: "packages/protocol/src/intelligent-ui-spec.ts",
+  buildInitialWidgetState: "packages/protocol/src/intelligent-ui-spec.ts",
+  normalizeToolName: null,
+  deriveSessionWidgets: null,
   firstStringArg: "src/lib/toolArgs.ts",
   stringArg: null,
   argString: null,

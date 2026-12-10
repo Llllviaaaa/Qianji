@@ -1,7 +1,7 @@
 import { useContext, useState, type ReactNode } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type { AppSettings, UiToolCall } from "../types";
-import { normalizedToolName } from "../lib/toolArgs";
+import { normalizedToolName } from "@qianji/protocol";
 import {
   displayPath,
   presentToolCall,

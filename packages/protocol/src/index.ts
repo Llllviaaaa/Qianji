@@ -11,5 +11,8 @@ export * from "./bot-methods.ts";
 export * from "./bot-files.ts";
 export * from "./message-formats.ts";
 export * from "./user-message.ts";
+export * from "./tool-names.ts";
+export * from "./intelligent-ui-spec.ts";
+export * from "./intelligent-ui.ts";
 export * from "./bot-computer.ts";
 export * from "./swarm-methods.ts";

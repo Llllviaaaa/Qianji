@@ -3,9 +3,18 @@
  * `@qianji/intelligent-ui`.
  */
 
-import { isRecord, MAX_WIDGET_ID_LEN, normalizeWidgetId } from "@qianji/protocol";
+import {
+  isRecord,
+  MAX_WIDGET_ID_LEN,
+  normalizeWidgetId,
+  type IntelligentUiArtifact as WidgetArtifact,
+  type IntelligentUiEngine,
+  type IntelligentUiStateMap,
+  type IntelligentUiStateValue,
+} from "@qianji/protocol";
 
 export { MAX_WIDGET_ID_LEN, normalizeWidgetId };
+export type { IntelligentUiEngine, IntelligentUiStateMap, IntelligentUiStateValue };
 
 export const NAMESPACE = "qianji-intelligent-ui";
 export const LEGACY_NAMESPACE = "pid-intelligent-ui";
@@ -13,20 +22,9 @@ export const MAX_PAYLOAD_BYTES = 96 * 1024;
 export const MAX_TITLE_LEN = 120;
 export const MAX_SUBTITLE_LEN = 240;
 
-export type IntelligentUiEngine = "declarative" | "html";
-
-export type IntelligentUiStateValue = number | string | boolean;
-export type IntelligentUiStateMap = Record<string, IntelligentUiStateValue>;
-
-export interface IntelligentUiArtifact {
-  id: string;
-  version: number;
-  title: string;
-  subtitle?: string;
-  engine: IntelligentUiEngine;
+/** A widget as the Host records it: the spec is stored as the model sent it. */
+export interface IntelligentUiArtifact extends Omit<WidgetArtifact, "spec" | "running"> {
   spec?: Record<string, unknown>;
-  html?: string;
-  updatedAt: string;
 }
 
 export interface RenderUiInput {

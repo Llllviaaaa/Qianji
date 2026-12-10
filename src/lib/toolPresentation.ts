@@ -1,6 +1,7 @@
 import type { UiToolCall } from "../types";
 import { goalMilestoneCopy } from "./activeGoal";
-import { firstStringArg, normalizedToolName } from "./toolArgs";
+import { normalizedToolName } from "@qianji/protocol";
+import { firstStringArg } from "./toolArgs";
 import { planFromToolCall, type TaskPlanSummary } from "./envSources";
 import { extractSkillSlugFromPath, presentBuiltinMetaTool } from "./toolSkillMeta";
 import { isWebSearchTool, webSearchQuery, webSearchSources, type WebSearchSource } from "./webAccess";

@@ -16,14 +16,12 @@ import {
 } from "@qianji/client";
 import type { SlotComponentProps, WorkbenchPaneSlotProps } from "@qianji/client-slots";
 import {
-  buildInitialState,
-  buildSandboxedWidgetHtml,
-  deriveSessionWidgets,
-  interpolateWidgetText,
-  serializeWidgetArtifact,
+  buildInitialWidgetState,
+  deriveIntelligentUis,
   type IntelligentUiArtifact,
   type IntelligentUiStateMap,
-} from "./artifactParser";
+} from "@qianji/protocol";
+import { buildSandboxedWidgetHtml, interpolateWidgetText, serializeWidgetArtifact } from "./widgetView";
 
 const EMPTY_MESSAGES: readonly UiMessage[] = [];
 
@@ -49,13 +47,13 @@ const CANVAS_STARTERS = [
 ] as const;
 
 function DeclarativeArtifactView({ artifact }: { readonly artifact: IntelligentUiArtifact }): ReactElement {
-  const [state, setState] = useState<IntelligentUiStateMap>(() => buildInitialState(artifact.spec));
+  const [state, setState] = useState<IntelligentUiStateMap>(() => buildInitialWidgetState(artifact.spec));
   const [prevKey, setPrevKey] = useState(`${artifact.id}:${artifact.version}`);
 
   const currentKey = `${artifact.id}:${artifact.version}`;
   if (prevKey !== currentKey) {
     setPrevKey(currentKey);
-    setState(buildInitialState(artifact.spec));
+    setState(buildInitialWidgetState(artifact.spec));
   }
 
   const blocks = artifact.spec?.blocks ?? [];
@@ -210,7 +208,7 @@ export function IntelligentUiCanvasTab({
   const appearance = useAppearanceTheme();
 
   const messages = session?.messages ?? EMPTY_MESSAGES;
-  const groups = useMemo(() => deriveSessionWidgets(messages), [messages]);
+  const groups = useMemo(() => deriveIntelligentUis(messages).orderedGroups, [messages]);
   const [selectedWidgetId, setSelectedWidgetId] = useState<string | null>(null);
   const [selectedVersions, setSelectedVersions] = useState<Record<string, number>>({});
 

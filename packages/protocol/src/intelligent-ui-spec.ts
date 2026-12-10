@@ -1,8 +1,8 @@
 /**
- * Intelligent UI declarative specification types, state coercion, validation,
- * and initial-state extraction (`src/lib/intelligentUiSpec.ts`).
+ * The Intelligent UI declarative spec: the blocks a widget is made of, how a
+ * spec is parsed, and the state it starts with.
  */
-import { isRecord } from "@qianji/protocol";
+import { isRecord } from "./utils.ts";
 
 export type IntelligentUiEngine = "declarative" | "html";
 export type IntelligentUiStateValue = number | string | boolean;

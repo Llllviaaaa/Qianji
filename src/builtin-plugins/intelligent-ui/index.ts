@@ -7,7 +7,7 @@
  */
 import type { Context, Plugin } from "@deepseek-ai/cordis";
 import type { ConversationToolCallSlotProps, SlotComponentProps } from "@qianji/client-slots";
-import { deriveSessionWidgets } from "./artifactParser";
+import { deriveIntelligentUis } from "@qianji/protocol";
 import { IntelligentUiCanvasTab } from "./IntelligentUiCanvasTab";
 
 export const INTELLIGENT_UI_PLUGIN_ID = "intelligent-ui";
@@ -44,7 +44,7 @@ export const intelligentUiPlugin: Plugin = {
 
     const seenHtmlArtifacts = new Set<string>();
     const initial = ctx.sessionService.getSnapshot();
-    for (const grp of deriveSessionWidgets(initial.messages)) {
+    for (const grp of deriveIntelligentUis(initial.messages).orderedGroups) {
       if (grp.latest.engine === "html") {
         seenHtmlArtifacts.add(`${initial.sessionFile ?? "draft"}::${grp.id}::v${grp.latest.version}`);
       }
@@ -53,7 +53,7 @@ export const intelligentUiPlugin: Plugin = {
     const unsubscribe = ctx.sessionService.subscribe(() => {
       const snap = ctx.sessionService.getSnapshot();
       if (snap.messages.length === 0) return;
-      for (const grp of deriveSessionWidgets(snap.messages)) {
+      for (const grp of deriveIntelligentUis(snap.messages).orderedGroups) {
         if (grp.latest.engine !== "html") continue;
         const key = `${snap.sessionFile ?? "draft"}::${grp.id}::v${grp.latest.version}`;
         if (!seenHtmlArtifacts.has(key)) {

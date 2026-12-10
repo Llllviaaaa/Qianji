@@ -8,9 +8,9 @@ import { join } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { renderUiTool } from "../packages/intelligent-ui/src/index.ts";
-import { parseDeclarativeSpec } from "../src/lib/intelligentUi";
+import { parseDeclarativeSpec } from "@qianji/protocol";
 
-const SPEC_TYPES = join(__dirname, "..", "src/lib/intelligentUiSpec.ts");
+const SPEC_TYPES = join(__dirname, "..", "packages/protocol/src/intelligent-ui-spec.ts");
 
 /** The text inside the bracket opening at `start`, up to its matching close. */
 function bracketed(text: string, start: number): string {
