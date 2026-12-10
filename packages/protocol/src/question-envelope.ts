@@ -267,6 +267,17 @@ export function buildInitialQuestionAnswers(
   return seeded;
 }
 
+/** The answer that picking one option gives. A yes/no question (options `yes` / `no`) answers with a boolean. */
+export function answerForOption(target: QuestionItem, optValue: string, optLabel: string): QuestionAnswerItem {
+  const base = { id: target.id, question: target.question, type: target.type, label: optLabel };
+  return target.type === "confirm" ? { ...base, value: optValue === "yes" } : { ...base, value: optValue, wasCustom: false };
+}
+
+/** The answer that typing one's own text gives to a single-choice question. */
+export function answerForCustomText(target: QuestionItem, text: string): QuestionAnswerItem {
+  return { id: target.id, question: target.question, type: target.type, value: text, label: text, wasCustom: true };
+}
+
 /** `existing` with one option of a multiple-choice question switched on or off. */
 export function toggleMultiOptionAnswer(
   target: QuestionItem,

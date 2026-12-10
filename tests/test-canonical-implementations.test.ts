@@ -134,6 +134,8 @@ const CANONICAL_HOMES: Record<string, string | null> = {
   reviewCommentsOfMessage: "packages/protocol/src/message-formats.ts",
   reviewCommentsOfMessages: "packages/protocol/src/message-formats.ts",
   matchesNamePattern: "packages/protocol/src/contribution-matching.ts",
+  answerForOption: "packages/protocol/src/question-envelope.ts",
+  answerForCustomText: "packages/protocol/src/question-envelope.ts",
   findFileViewer: "packages/protocol/src/contribution-matching.ts",
   matchFileViewer: null,
   matchLegacyViewer: null,

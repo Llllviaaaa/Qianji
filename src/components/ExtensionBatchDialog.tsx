@@ -8,6 +8,8 @@
 import { useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { ArrowRight, Check, CircleHelp, X } from "lucide-react";
 import {
+  answerForCustomText,
+  answerForOption,
   buildInitialQuestionAnswers,
   isAllQuestionsAnswered,
   isQuestionAnswered,
@@ -109,21 +111,11 @@ export function ExtensionBatchDialog({
       return;
     }
     setOtherOpen(false);
-    if (target.type === "confirm") {
-      setAnswer({
-        id: target.id,
-        question: target.question,
-        type: target.type,
-        value: value === "yes" || value === "是",
-        label,
-      });
-      return;
-    }
     if (target.multiple) {
       toggleMulti(target, value, label);
       return;
     }
-    setAnswer({ id: target.id, question: target.question, type: target.type, value, label, wasCustom: false });
+    setAnswer(answerForOption(target, value, label));
   };
 
   const commitOther = () => {
@@ -135,14 +127,7 @@ export function ExtensionBatchDialog({
       setOtherOpen(false);
       return;
     }
-    setAnswer({
-      id: question.id,
-      question: question.question,
-      type: question.type,
-      value: text,
-      label: text,
-      wasCustom: true,
-    });
+    setAnswer(answerForCustomText(question, text));
     setOtherOpen(false);
   };
 

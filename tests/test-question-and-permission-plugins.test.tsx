@@ -1,4 +1,4 @@
-import { buildInitialQuestionAnswers } from "@qianji/protocol";
+import { answerForCustomText, answerForOption, buildInitialQuestionAnswers } from "@qianji/protocol";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -1227,5 +1227,20 @@ describe("Built-in question & permission full-stack plugins", () => {
       answers: Array<{ id: string; value: string[] }>;
     };
     expect(parsedMulti.answers[0]).toMatchObject({ id: "os", value: ["win", "mac"] });
+  });
+});
+
+describe("question answers", () => {
+  it("answers a yes/no question with a boolean and a choice with its value", () => {
+    expect(answerForOption({ id: "a", question: "继续？", type: "confirm" }, "yes", "是")).toEqual({
+      id: "a", question: "继续？", type: "confirm", value: true, label: "是",
+    });
+    expect(answerForOption({ id: "a", question: "继续？", type: "confirm" }, "no", "否").value).toBe(false);
+    expect(answerForOption({ id: "b", question: "选哪个", type: "select" }, "x", "X")).toEqual({
+      id: "b", question: "选哪个", type: "select", value: "x", label: "X", wasCustom: false,
+    });
+    expect(answerForCustomText({ id: "b", question: "选哪个", type: "select" }, "自定义")).toEqual({
+      id: "b", question: "选哪个", type: "select", value: "自定义", label: "自定义", wasCustom: true,
+    });
   });
 });
