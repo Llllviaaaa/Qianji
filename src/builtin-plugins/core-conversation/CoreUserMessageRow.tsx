@@ -2,41 +2,24 @@
  * Built-in user message row and copy action button for `conversation.message`
  * (ADR 0023 `core-conversation`).
  */
+import { parseSlashCommandText, splitAttachedFiles } from "@qianji/protocol";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowUp, Check, Copy, FileText, LoaderCircle, Pencil, RotateCcw, Sparkles } from "lucide-react";
 import { useFrontendService, useSessionState, useThemeState, type UiMessage } from "@qianji/client";
 import type { BoundRenderSlotFn } from "@qianji/client-slots";
 
-const CORE_SLASH_RE = /^\/([a-zA-Z0-9][a-zA-Z0-9:_-]*)(?:\s+([\s\S]*))?$/;
-const CORE_ATTACHED_FILES_RE = /(?:^|\r?\n\r?\n)附加的本地文件：\r?\n((?:- .+(?:\r?\n|$))+)\s*$/;
 
 function renderCoreUserContent(rawContent: string, skillSlugs: ReadonlySet<string>): {
   body: ReactNode;
   files: Array<{ fileName: string; path: string }>;
   hasBubble: boolean;
 } {
-  let text = rawContent;
-  const files: Array<{ fileName: string; path: string }> = [];
-  const attachMatch = CORE_ATTACHED_FILES_RE.exec(text);
-  if (attachMatch?.[1] !== undefined) {
-    for (const rawLine of attachMatch[1].split(/\r?\n/)) {
-      const line = rawLine.trim();
-      if (!line.startsWith("- ")) continue;
-      const idx = line.indexOf(": ");
-      if (idx > 2) {
-        files.push({ fileName: line.slice(2, idx).trim(), path: line.slice(idx + 2).trim() });
-      }
-    }
-    if (files.length > 0) text = text.slice(0, attachMatch.index).trimEnd();
-  }
+  const { text, files } = splitAttachedFiles(rawContent);
+  if (text.trim() === "") return { body: null, files, hasBubble: false };
+  const slash = parseSlashCommandText(text);
+  if (slash === null) return { body: text, files, hasBubble: true };
 
-  const trimmed = text.trim();
-  if (trimmed === "") return { body: null, files, hasBubble: false };
-  const match = CORE_SLASH_RE.exec(trimmed);
-  if (match?.[1] === undefined) return { body: text, files, hasBubble: true };
-
-  const cmdName = match[1];
-  const cmdArgs = (match[2] ?? "").trim();
+  const { command: cmdName, args: cmdArgs, skillName } = slash;
   const lower = cmdName.toLowerCase();
   if (cmdName === "goal" && cmdArgs !== "") {
     return {
@@ -50,8 +33,8 @@ function renderCoreUserContent(rawContent: string, skillSlugs: ReadonlySet<strin
       ),
     };
   }
-  if ((lower.startsWith("skill:") && cmdName.length > 6) || skillSlugs.has(lower)) {
-    const slug = lower.startsWith("skill:") ? cmdName.slice(6) : cmdName;
+  if (skillName !== undefined || skillSlugs.has(lower)) {
+    const slug = skillName ?? cmdName;
     return {
       files,
       hasBubble: true,

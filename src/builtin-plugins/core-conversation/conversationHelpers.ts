@@ -2,6 +2,7 @@
  * Pure transcript, turn grouping, live plan, code-fence splitting, and
  * approval dialog helpers for the built-in `core-conversation` plugin (ADR 0023).
  */
+import { parseSlashCommandText, splitAttachedFiles, splitMessageHeaders } from "@qianji/protocol";
 import { foldThinking, extractInlineThinking } from "@qianji/protocol";
 import type { PlanItemStatus } from "@qianji/protocol";
 import type { UiMessage, UiToolCall } from "@qianji/client";
@@ -243,17 +244,11 @@ export function groupMessagesIntoTurns(messages: readonly UiMessage[]): readonly
 }
 
 export function singleLineExcerpt(text: string, maxLen = 46): string {
-  let clean = text
-    .replace(/(?:^|\r?\n\r?\n)附加的本地文件：\r?\n[\s\S]*$/, "")
-    .replace(/^(?:>[ \t]?.*(?:\r?\n|$))+\r?\n/, "")
-    .replace(/^\[已关联连接器上下文:\s*[^\]]+\]\r?\n?/, "")
-    .trim();
-  const slash = /^\/([a-zA-Z0-9][a-zA-Z0-9:_-]*)(?:\s+([\s\S]*))?$/.exec(clean);
-  if (slash?.[1] !== undefined) {
-    const cmd = slash[1];
-    const args = (slash[2] ?? "").trim();
-    const label = cmd.toLowerCase().startsWith("skill:") && cmd.length > 6 ? `✦ ${cmd.slice(6)}` : `/${cmd}`;
-    clean = args !== "" ? `${label} ${args}` : label;
+  let clean = splitMessageHeaders(splitAttachedFiles(text).text).text.trim();
+  const slash = parseSlashCommandText(clean);
+  if (slash !== null) {
+    const label = slash.skillName !== undefined ? `✦ ${slash.skillName}` : `/${slash.command}`;
+    clean = slash.args !== "" ? `${label} ${slash.args}` : label;
   }
   clean = clean.replace(/\s+/g, " ").trim();
   if (clean === "") return "（图片或附件）";

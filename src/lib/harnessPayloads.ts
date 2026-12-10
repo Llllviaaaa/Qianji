@@ -3,6 +3,7 @@
  * harnessRuntime.ts): prompt payloads and content, Host UI requests as
  * dialogs, and leading slash commands.
  */
+import { appendAttachedFiles } from "@qianji/protocol";
 import type { UiRequestNotification } from "@qianji/protocol";
 import type { AttachmentPayload, ExtensionUIRequest } from "../types";
 
@@ -15,13 +16,7 @@ export interface PromptInput {
 
 /** What the composer sends: the text, local file references, and attached images. */
 export function buildPromptPayload(text: string, attachments: AttachmentPayload[]): PromptInput {
-  const trimmed = text.trim();
-  const fileReferences = attachments
-    .filter((item) => item.kind !== "image")
-    .map((item) => `- ${item.fileName}: ${item.path}`);
-  const message = fileReferences.length
-    ? `${trimmed}\n\n附加的本地文件：\n${fileReferences.join("\n")}`.trim()
-    : trimmed;
+  const message = appendAttachedFiles(text, attachments.filter((item) => item.kind !== "image"));
   const images = attachments.flatMap((item) => (item.kind === "image" && item.data ? [{ type: "image" as const, data: item.data, mimeType: item.mimeType }] : []));
   return { message, images };
 }

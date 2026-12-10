@@ -1,3 +1,4 @@
+import { parseSlashCommandText, splitAttachedFiles, splitMessageHeaders } from "@qianji/protocol";
 import type {
   NavigationSnapshot,
   SessionServiceSnapshot,
@@ -81,10 +82,6 @@ export function repoName(path: string): string {
   return path.split(/[\\/]/).filter(Boolean).pop() || path;
 }
 
-const ATTACHED_FILES_TAIL_RE = /(?:^|\r?\n\r?\n)附加的本地文件：\r?\n((?:- .+(?:\r?\n|$))+)\s*$/;
-const LEADING_QUOTE_RE = /^(?:>[ \t]?.*(?:\r?\n|$))+\r?\n/;
-const LEADING_CONN_RE = /^\[已关联连接器上下文:\s*[^\]]+\]\r?\n?/;
-const LEADING_SLASH_RE = /^\/([a-zA-Z0-9][a-zA-Z0-9:_-]*)(?:\s+([\s\S]*))?$/;
 
 function looksLikeBareFilesystemPath(raw: string): boolean {
   if (/\s/.test(raw)) return false;
@@ -100,31 +97,11 @@ export function formatSessionTitle(session: SidebarSessionItem): string {
   if (!raw) {
     let working = (session.firstMessage ?? "").trim();
     if (working) {
-      let fallbackFileName = "";
-      const attachMatch = ATTACHED_FILES_TAIL_RE.exec(working);
-      if (attachMatch?.[1] !== undefined) {
-        const firstFileLine = attachMatch[1]
-          .split(/\r?\n/)
-          .map((line) => line.trim())
-          .find((line) => line.startsWith("- "));
-        if (firstFileLine !== undefined) {
-          const sep = firstFileLine.indexOf(": ");
-          if (sep > 2) fallbackFileName = firstFileLine.slice(2, sep).trim();
-        }
-        working = working.slice(0, attachMatch.index).trim();
-      }
-      working = working.replace(LEADING_QUOTE_RE, "").trim();
-      working = working.replace(LEADING_CONN_RE, "").trim();
-      const slash = LEADING_SLASH_RE.exec(working);
-      if (slash?.[1] !== undefined) {
-        const args = (slash[2] ?? "").trim();
-        working =
-          args !== ""
-            ? args
-            : slash[1].toLowerCase().startsWith("skill:") && slash[1].length > 6
-              ? slash[1].slice(6)
-              : `/${slash[1]}`;
-      }
+      const attachments = splitAttachedFiles(working);
+      const fallbackFileName = attachments.files[0]?.fileName ?? "";
+      working = splitMessageHeaders(attachments.text.trim()).text.trim();
+      const slash = parseSlashCommandText(working);
+      if (slash !== null) working = slash.args || slash.skillName || `/${slash.command}`;
       raw = working.replace(/\s+/g, " ").trim() || fallbackFileName;
     }
   }

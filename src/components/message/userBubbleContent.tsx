@@ -1,3 +1,4 @@
+import { parseSlashCommandText, splitAttachedFiles, splitMessageHeaders } from "@qianji/protocol";
 import type { ReactNode } from "react";
 import { FileText, Folder, Link2, Sparkles } from "lucide-react";
 import type { SlashCommand } from "../../types";
@@ -23,10 +24,6 @@ export interface StructuredUserMessage {
   readonly bodyText: string;
 }
 
-const TRAILING_ATTACHED_FILES_RE = /(?:^|\r?\n\r?\n)附加的本地文件：\r?\n((?:- .+(?:\r?\n|$))+)\s*$/;
-const LEADING_QUOTE_BLOCK_RE = /^((?:>[ \t]?.*(?:\r?\n|$))+)\r?\n([\s\S]*)$/;
-const LEADING_CONNECTOR_PREFIX_RE = /^\[已关联连接器上下文:\s*([^\]]+)\]\r?\n?([\s\S]*)$/;
-const LEADING_SLASH_CMD_RE = /^\/([a-zA-Z0-9][a-zA-Z0-9:_-]*)(?:\s+([\s\S]*))?$/;
 
 const INLINE_MENTION_RE =
   /(^|[\s(（[【])(?:@"([^"\r\n]+)"|@([A-Za-z0-9_.\u4e00-\u9fa5~-]+(?:[\\/][A-Za-z0-9_.\u4e00-\u9fa5~-]*)+|[A-Za-z0-9_\u4e00-\u9fa5-]+\.[A-Za-z0-9]{1,8}))/g;
@@ -36,22 +33,6 @@ function extractFileExt(fileName: string): string {
   const dot = clean.lastIndexOf(".");
   if (dot <= 0 || dot === clean.length - 1) return "";
   return clean.slice(dot + 1).toUpperCase().slice(0, 6);
-}
-
-function parseAttachedFileLines(rawLines: string): ParsedAttachedFile[] {
-  const out: ParsedAttachedFile[] = [];
-  for (const rawLine of rawLines.split(/\r?\n/)) {
-    const line = rawLine.trim();
-    if (!line.startsWith("- ")) continue;
-    const body = line.slice(2).trim();
-    const colonIdx = body.indexOf(": ");
-    if (colonIdx <= 0) continue;
-    const fileName = body.slice(0, colonIdx).trim();
-    const path = body.slice(colonIdx + 2).trim();
-    if (!fileName || !path) continue;
-    out.push({ fileName, path, ext: extractFileExt(fileName) });
-  }
-  return out;
 }
 
 export function buildKnownSkillSet(commands?: readonly Pick<SlashCommand, "name" | "source">[]): ReadonlySet<string> {
@@ -72,63 +53,22 @@ export function parseStructuredUserMessage(
   rawContent: string,
   knownSkills?: ReadonlySet<string>,
 ): StructuredUserMessage {
-  let working = rawContent;
-  let attachedFiles: ParsedAttachedFile[] = [];
-
-  const attachMatch = TRAILING_ATTACHED_FILES_RE.exec(working);
-  if (attachMatch?.[1] !== undefined) {
-    const parsedFiles = parseAttachedFileLines(attachMatch[1]);
-    if (parsedFiles.length > 0) {
-      attachedFiles = parsedFiles;
-      working = working.slice(0, attachMatch.index).trimEnd();
-    }
-  }
-
-  let quotedText: string | null = null;
-  const quoteMatch = LEADING_QUOTE_BLOCK_RE.exec(working);
-  if (quoteMatch?.[1] !== undefined && quoteMatch[2] !== undefined) {
-    const strippedQuote = quoteMatch[1]
-      .split(/\r?\n/)
-      .map((line) => line.replace(/^>[ \t]?/, "").trimEnd())
-      .filter((line, idx, arr) => !(idx === arr.length - 1 && line === ""))
-      .join("\n")
-      .trim();
-    if (strippedQuote !== "") {
-      quotedText = strippedQuote;
-      working = quoteMatch[2];
-    }
-  }
-
-  let connectors: string[] = [];
-  const connMatch = LEADING_CONNECTOR_PREFIX_RE.exec(working);
-  if (connMatch?.[1] !== undefined && connMatch[2] !== undefined) {
-    connectors = connMatch[1]
-      .split(/[、,，]/)
-      .map((item) => item.trim())
-      .filter(Boolean);
-    working = connMatch[2];
-  }
+  const attachments = splitAttachedFiles(rawContent);
+  const attachedFiles = attachments.files.map((file) => ({ ...file, ext: extractFileExt(file.fileName) }));
+  const { quotedText, connectors, text } = splitMessageHeaders(attachments.text);
 
   let directive: ParsedUserDirective | null = null;
-  const trimmed = working.trim();
-  const slashMatch = LEADING_SLASH_CMD_RE.exec(trimmed);
-  if (slashMatch?.[1] !== undefined) {
-    const rawCommand = slashMatch[1];
-    const args = (slashMatch[2] ?? "").trim();
-    const lower = rawCommand.toLowerCase();
+  const slash = parseSlashCommandText(text);
+  if (slash !== null) {
+    const { command: rawCommand, args, skillName } = slash;
     if (rawCommand === "goal" && args !== "") {
       directive = { kind: "goal", rawCommand, displayName: "goal", args };
-      working = args;
-    } else if (lower.startsWith("skill:") && rawCommand.length > 6) {
-      const slug = rawCommand.slice(6);
-      directive = { kind: "skill", rawCommand, displayName: slug, args };
-      working = args;
-    } else if (knownSkills?.has(lower)) {
+    } else if (skillName !== undefined) {
+      directive = { kind: "skill", rawCommand, displayName: skillName, args };
+    } else if (knownSkills?.has(rawCommand.toLowerCase())) {
       directive = { kind: "skill", rawCommand, displayName: rawCommand, args };
-      working = args;
     } else {
       directive = { kind: "command", rawCommand, displayName: rawCommand, args };
-      working = args;
     }
   }
 
@@ -137,7 +77,7 @@ export function parseStructuredUserMessage(
     connectors,
     attachedFiles,
     directive,
-    bodyText: directive !== null ? directive.args : working,
+    bodyText: directive !== null ? directive.args : text,
   };
 }
 
