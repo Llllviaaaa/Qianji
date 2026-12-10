@@ -133,6 +133,7 @@ Branch `refactor/entropy-round-2` off `68aa613`. One commit per batch; every bat
 - [x] **R2-27 — Connector shapes**: GitHub OAuth status and Google connector ids declared once.
 - [x] **R2-28 — Shared pure rules**: slash command parsing, local path identity, review path matching and the preview URL filter each have one implementation.
 - [x] **R2-29 — Assistant turn merging**: one implementation shared by the host transcript and the built-in view.
+- [x] **R2-30 — Question envelope**: one set of types, one reader and one reply writer.
 - [x] **R2-13 to R2-22**: shared domain types, permission and frequency lists, import cycles, token comparison, design tokens, message formats, menu dismissal, wire vocabularies and the Intelligent UI parser (plus the `render_ui` field-name fix). See the second audit table in [`ENTROPY_REDUCTION_PROGRESS.md`](ENTROPY_REDUCTION_PROGRESS.md).
 - [ ] **R2-7 — PD-04-bound renderer clones**: these need either an SDK export through `@qianji/client` or the PD-04 decision.
   - `src/builtin-plugins/*` vs `src/components/*`: `parseConfirmDiffMessage`, `diffLineClass`, `PlanProgressRing`, `DockLeftIcon`, `sortEntries`, the diagram helpers, `computeContextUsageMetrics`, `tierBadgeVariant`.

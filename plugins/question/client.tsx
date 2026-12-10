@@ -6,7 +6,7 @@ import { QuestionApprovalCard } from "./approval-card.tsx";
 import { buildInitialQuestionAnswers } from "./approval-helpers.ts";
 import {
   normalizeQuestionnaireInput,
-  parseQuestionEnvelopeFromRequest,
+  readQuestionEnvelope,
   parseQuestionResultPayload,
   type QuestionEnvelope,
 } from "./shared.ts";
@@ -90,7 +90,7 @@ export function apply(ctx: Context): void {
     {
       id: "question:approval-dialog",
       priority: 30,
-      select: (props) => parseQuestionEnvelopeFromRequest(props.request) ?? false,
+      select: (props) => readQuestionEnvelope(props.request) ?? false,
       component: QuestionApprovalCard,
     },
   );

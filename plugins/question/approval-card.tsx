@@ -13,7 +13,7 @@ import {
   formatAnswerDisplay,
   isAllQuestionsAnswered,
   isQuestionAnswered,
-  parseQuestionEnvelopeFromRequest,
+  readQuestionEnvelope,
   serializeQuestionResponse,
   type QuestionAnswerItem,
   type QuestionEnvelope,
@@ -28,7 +28,7 @@ type ApprovalProps = SlotComponentProps<
 >;
 
 export function QuestionApprovalCard({ request, onAnswer, selected }: ApprovalProps) {
-  const envelope = selected ?? parseQuestionEnvelopeFromRequest(request);
+  const envelope = selected ?? readQuestionEnvelope(request);
   const requestId = typeof request.id === "string" ? request.id : "";
 
   const [trackedRequestId, setTrackedRequestId] = useState(requestId);

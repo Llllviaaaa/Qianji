@@ -1,13 +1,8 @@
-import type { QuestionAnswerItem, QuestionEnvelope, QuestionItem } from "./shared.ts";
+import type { QuestionAnswerItem, QuestionEnvelope, QuestionItem, QuestionOption } from "./shared.ts";
 
 export const OTHER_OPTION_VALUE = "__qianji_other__";
 
-export interface QuestionOptionRow {
-  readonly label: string;
-  readonly value: string;
-  readonly description?: string;
-  readonly recommended?: boolean;
-}
+export type QuestionOptionRow = Readonly<QuestionOption>;
 
 export function isTypingInExternalEditable(cardEl: HTMLElement | null): boolean {
   if (typeof document === "undefined") return false;

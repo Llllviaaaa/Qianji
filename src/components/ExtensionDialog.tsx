@@ -1,9 +1,9 @@
-import { readPermissionEnvelope } from "@qianji/protocol";
+import { readPermissionEnvelope, readQuestionEnvelope } from "@qianji/protocol";
 import { parseConfirmDiffMessage } from "@qianji/protocol";
 import { useMemo, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { ArrowRight, Check, CircleHelp, ShieldCheck, X } from "lucide-react";
 import type { ExtensionUIRequest } from "../types";
-import { headlineForUiRequest, parseBatchAskEnvelope } from "../lib/batchAsk";
+import { headlineForUiRequest } from "../lib/batchAsk";
 import { ExtensionBatchDialog } from "./ExtensionBatchDialog";
 import {
   diffLineClass,
@@ -52,7 +52,7 @@ export function ExtensionDialog({
   const batch = useMemo(
     () =>
       request.method === "input" && permissionEnvelope === null
-        ? parseBatchAskEnvelope(requestTitle, requestPlaceholder)
+        ? readQuestionEnvelope({ method: "input", title: requestTitle, placeholder: requestPlaceholder })
         : null,
     [request.method, requestTitle, requestPlaceholder, permissionEnvelope],
   );

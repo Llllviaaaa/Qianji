@@ -75,7 +75,7 @@
 - **Decision Needed**: Approve the typed method map as a contract change and its staged rollout order.
 
 ### PD-13: Publish Shared UI Helpers in the Client SDK
-- **Location**: the renderer entries of `KNOWN_CLONES` in `tests/test-canonical-implementations.test.ts` (tiling math, diff parsing, diagram helpers, workspace tree sorting, approval-card focus check) and the dismiss effects of `TASK_POOL.md` R2-9.
+- **Location**: the renderer entries of `KNOWN_CLONES` in `tests/test-canonical-implementations.test.ts` (tiling math, diff parsing, diagram helpers, workspace tree sorting, approval-card focus check) and the dismiss effects of `TASK_POOL.md` R2-9. Also these host/plugin pairs, which behave the same today but are not textual clones, so no check catches drift: `resolveChatEnterAction` and `insertNewlineAtSelection` (send key and IME handling), `aggregateDiffStats`, `buildComposerPlaceholder`, `formatRunDuration`, `formatMessageClock`, `inferDevServerPort`, `describeSafeModeReason`.
 - **Why Deferred**: built-in and bundled plugins may import only public contracts (ADR 0023), so sharing one copy means adding it to `@qianji/client` / `@qianji/client-primitives`, a surface third-party plugins then depend on.
 - **Decision Needed**: which of these helpers become public SDK exports, and which stay duplicated until PD-04 removes one side.
 
