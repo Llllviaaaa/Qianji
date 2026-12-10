@@ -99,6 +99,18 @@ The readers that were unified were checked by running the pre-refactor modules (
 
 Two regressions were found this way and fixed in R2-53: plan steps with a missing or unfamiliar status disappeared, and hand-written question envelopes lost numeric fields.
 
+A later pass covered the other merges.
+
+| Compared on generated inputs | Result |
+|---|---|
+| Inline thinking extraction and folding, turn merging, confirm-dialog diff fence, permission envelope and headline | Identical |
+| User message bubbles, prompt payload, review comments and directives, draft review prompt | Identical, apart from added fields (`rawCommand`, `messageId`) |
+| Sidebar title and turn excerpt | Identical for every shape the composers write; differ only for malformed input |
+| Host diff parser, review diff files, diff totals, review path match, slash command parser, context usage | Identical, except blank context lines without a leading space (regression, fixed in R2-55) |
+| Leading reasoning block splitter (R2-61), 200,000 inputs | Identical |
+
+Checked by reading the old and new code side by side: preview URL filter (one intended fix for `localhost` without a scheme), widget CSP (byte-identical), rewind rule, tool file path keys (a superset), CSS sanitizer, ZIP writer, effort list, cost format, `git` process wrappers, disposer binding, feed payload parsing, OAuth credential saving, drag hooks, browser download, question form helpers, contribution matching.
+
 **Intended differences that remain:**
 
 - Built-in task plan views no longer show a plan that was cleared (`/plan clear` or an empty list, including one only the tool receipt confirms) or one from a failed call, and show the items the tool confirmed rather than the ones requested.

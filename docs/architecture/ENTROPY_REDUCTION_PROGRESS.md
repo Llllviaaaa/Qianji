@@ -80,7 +80,7 @@ Baseline `68aa613` (10 feature commits after Wave 7). Branch `refactor/entropy-r
 
 | Metric | Baseline (`68aa613`) | Current | Guard |
 |---|---|---|---|
-| Identical ≥ 5-line function bodies across files (`src/`, `plugins/`, `packages/*/src`) | 55 groups (68 surplus copies) | R2-1: 40 groups · R2-2: 32 · **R2-3: 31 groups** (29 burn-down + 2 justified cross-plane twins) · **R2-6: 25 groups** (23 + 2) | `KNOWN_CLONES` / `ALLOWED_CLONES` ratchet in `test-canonical-implementations` |
+| Identical ≥ 5-line function bodies across files (`src/`, `plugins/`, `packages/*/src`) | 55 groups (68 surplus copies) | R2-1: 40 groups · R2-2: 32 · **R2-3: 31 groups** (29 burn-down + 2 justified cross-plane twins) · R2-6: 25 groups (23 + 2) · **R2-61: 18 groups** (15 waiting on PD-04/PD-13 + 3 justified) | `KNOWN_CLONES` / `ALLOWED_CLONES` ratchet in `test-canonical-implementations` |
 | RPC param validation implementations | 1 Host-only module + 5 package-local copies | **1** (`@qianji/rpc` `params.ts`) | `CANONICAL_HOMES` |
 | `sessionId` → `Session` resolvers | 7 | **1** (`reqSession`) | `CANONICAL_HOMES` |
 | Child-session workspace write guards | 2 (subagents, swarm) | **1** (`@qianji/subagents` `workspace-guard.ts`) | `CANONICAL_HOMES` |
@@ -91,7 +91,7 @@ Baseline `68aa613` (10 feature commits after Wave 7). Branch `refactor/entropy-r
 | Structural casts of typed Cordis services (`ctx.get("x") as {...}`) | 41 | **1** (`tool-fs` sessions, allowlisted with reason) | `test-typed-service-access` |
 | Permission/agent mode unions | 3 (protocol, `@qianji/permissions`, `plugins/permission`) | **1** (`@qianji/protocol`) | `tsc` |
 | Renderer tool-call name/argument readers | 2 name normalizers + 3 arg readers + 2 record guards | **1 + 1** (`src/lib/toolArgs.ts`) + `isRecord` | `CANONICAL_HOMES` |
-| Code delta in `packages/`, `plugins/`, `src/` (incl. package tests) | — | **+851 / −1,099** (net −248) | — |
+| Code delta in `packages/`, `plugins/`, `src/` (incl. package tests), at R2-61 | — | **+5,820 / −9,772** (net −3,952) | — |
 
 ### Round 2 Verification Record
 
@@ -102,19 +102,27 @@ Baseline `68aa613` (10 feature commits after Wave 7). Branch `refactor/entropy-r
     - The two plugin-types `tsc` suites timed out at 60 s under full-core parallelism (the known Windows sensitivity), and the two `tool-bash` background-process timing tests failed under the same load. All four pass in isolation.
     - The MCP auto-reconnect test exposed a pre-existing race: it polled `connected === true` before the crash was observed. It now waits for the disconnect and reconnect `mcp/changed` emissions.
 
+- **After R2-61** (Windows):
+  - `typecheck`, `lint`, `build`, `test:doc-links` (99 MD), `test:public-hygiene`, `test:github-config`, `test:harness-host`, `test:stress` PASS.
+  - Vitest: 216/216 files, 1067 passed, 1 skipped (the symlink test needs a privilege this machine lacks).
+  - Playwright: 29 passed, 1 skipped.
+  - `src-tauri/` has no changes since the baseline; `cargo fmt --check`, `clippy -D warnings` and `cargo test` (69) passed on this branch.
+  - Not done: nobody has used the desktop app by hand on this branch.
+
 ## Round 2 Area Audit (convergence)
 
 | Area | Finding | Outcome |
 |---|---|---|
 | Error handling | 87 inline copies of `errorMessage` | Migrated, guarded (R2-11). The two abortable `sleep` helpers differ (resolve vs. reject on abort) and stay separate. |
-| Data access / caching | Scheduler run history was compacted in place | Now atomic. Other JSON persistence already uses `writeJsonAtomic`; session logs only create or append. |
+| Data access / caching | Scheduler run history was compacted in place; memory files and the observability export marker were overwritten directly (found later, R2-57) | All atomic; session logs only create or append. `tests/test-persistence-writes.test.ts` requires a reason for every direct write. |
+| Retry / backoff | One policy per transport: LLM calls, OAuth refresh, MCP reconnect, renderer WebSocket reconnect | Different rules; no change. |
 | Logging / observability | MCP notification dispatch duplicated | Moved to `McpClientBase`. No other ad-hoc `console` use in `packages/*/src` besides MCP stream errors. |
 | State management / data flow | Host `localStorage` keys are registered in `src/lib/storageKeys.ts`; plugins own their keys | No change. |
 | Config / env | `QIANJI_*_API_BASE` centralized (R2-10). Resource-directory variables are read as fallbacks at two layers | No further change. |
 | Rust shell | Same-named functions are `#[cfg]` platform variants; no `unwrap()` outside tests | No change. |
 | Build / toolchain | `package-lock.json` workspace entries had drifted | Resynced, guarded (R2-12). CI runs `test:unit`, which includes every new guard. |
 | UI / design system, shared renderer helpers | Remaining clones cross the host/plugin boundary | Blocked on PD-13 (public SDK exports) and PD-04. |
-| API contracts | Untyped RPC method names | Blocked on PD-12. |
+| API contracts | RPC method names and Tauri command names are plain strings | Names checked against their registrations (R2-59, R2-60). Typed parameters and results are blocked on PD-12; the 12 uncalled commands are PD-05. |
 
 Open tasks R2-7, R2-8 and R2-9 all wait on PD-13.
 
@@ -165,4 +173,11 @@ The first audit table did not cover these areas.
 | Escaping | HTML was escaped with three different character sets; regex escaping was copied inline | `escapeHtml` and `escapeRegExp` in `@qianji/protocol` (R2-51). |
 | Behaviour check | Unifying readers was verified only by updated tests | Pre-refactor readers run beside current ones; two regressions found and fixed (R2-53). |
 | Similar pairs | Pairs found by the structural scan had no recorded verdict | All 50 recorded in [SIMILARITY_REVIEW.md](SIMILARITY_REVIEW.md), with the scan committed as `scripts/find-similar-functions.mjs` (R2-54). |
+| Behaviour check, remaining merges | The unified diff parser dropped blank context lines that git writes without a leading space (`diff.suppressBlankEmpty`) | Fixed with a test (R2-55). |
+| Child processes | A child that exits without reading its input raised an uncaught exception in three call sites | Each handles the stream error; a test requires it of every file that writes to a child's input (R2-56). |
+| Plugin installation | Unpacking a plugin archive failed on Windows when GNU `tar` came first on `PATH` | Uses the system `tar` (`system-tar.ts`). |
+| Persistence | Memory files could be left half-written | Atomic writes that keep symlinks in place (R2-57). |
+| Constants that must agree | The primitives export list, the file-writing tool list behind the permission prompt and the subagent sandbox, bot idea capability kinds and model ID normalization were each written more than once | One of each in `@qianji/protocol` (R2-58). |
+| Cross-process names | Nothing checked that a called RPC method or Tauri command exists | `tests/test-rpc-contract.test.ts` (R2-59, R2-60). |
+| Reasoning blocks | Three implementations of removing `<think>` text | Two shared functions in `@qianji/protocol` (R2-61). |
 
