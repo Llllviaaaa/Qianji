@@ -22,7 +22,7 @@ import {
   Puzzle,
   RefreshCw,
 } from "lucide-react";
-import type { HostInfoResult, PlanGetResult } from "@qianji/protocol";
+import { latestTaskPlan, type HostInfoResult, type PlanGetResult, type TaskPlanStep } from "@qianji/protocol";
 import {
   useClientContributions,
   useFrontendService,
@@ -33,10 +33,8 @@ import {
 import type { SlotComponentProps, WorkbenchSlotBaseProps } from "@qianji/client-slots";
 import {
   deriveOutputs,
-  derivePlanSteps,
   EMPTY_MESSAGES,
   splitWorkspaceDisplay,
-  type DerivedPlanItem,
 } from "./inspectorHelpers";
 import {
   isPaneRegistered,
@@ -140,7 +138,7 @@ function InspectorContextSectionFallback({
   const stats = session?.stats ?? null;
   const model = session?.model ?? null;
 
-  const [rpcPlanItems, setRpcPlanItems] = useState<readonly DerivedPlanItem[]>([]);
+  const [rpcPlanItems, setRpcPlanItems] = useState<readonly TaskPlanStep[]>([]);
 
   const hostSessionId =
     sessionFile !== null && sessionFile.startsWith("harness://")
@@ -152,13 +150,7 @@ function InspectorContextSectionFallback({
     try {
       const result = await rpcService.call<PlanGetResult>("plan.get", { sessionId: hostSessionId });
       const items = result?.plan?.items ?? [];
-      setRpcPlanItems(
-        items.map((item) => ({
-          id: item.id,
-          text: item.text,
-          status: item.status === "completed" || item.status === "in_progress" ? item.status : "pending",
-        })),
-      );
+      setRpcPlanItems(items);
     } catch {
       // Ignore when offline or method unavailable.
     }
@@ -172,13 +164,7 @@ function InspectorContextSectionFallback({
       .then((result) => {
         if (cancelled) return;
         const items = result?.plan?.items ?? [];
-        setRpcPlanItems(
-          items.map((item) => ({
-            id: item.id,
-            text: item.text,
-            status: item.status === "completed" || item.status === "in_progress" ? item.status : "pending",
-          })),
-        );
+        setRpcPlanItems(items);
       })
       .catch(() => undefined);
     return () => {
@@ -198,7 +184,7 @@ function InspectorContextSectionFallback({
   const meterTone =
     contextPct !== null && contextPct >= 90 ? "danger" : contextPct !== null && contextPct >= 75 ? "warn" : "normal";
 
-  const derivedSteps = useMemo(() => derivePlanSteps(messages), [messages]);
+  const derivedSteps = useMemo(() => latestTaskPlan(messages)?.steps ?? [], [messages]);
   const planSteps = rpcPlanItems.length > 0 ? rpcPlanItems : derivedSteps;
   const completedSteps = planSteps.filter((step) => step.status === "completed").length;
   const hasContextActivity = messages.length > 0 || contextTokens > 0;

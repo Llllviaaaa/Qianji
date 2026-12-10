@@ -1,28 +1,22 @@
-import { type PlanItemStatus, isRecord } from "@qianji/protocol";
+import {
+  currentPlanStepIndex,
+  planChangeOfMessage,
+  readPlanChange,
+  type PlanItemStatus,
+  type TaskPlanChange,
+  type TaskPlanStep,
+  type TaskPlanSummary,
+} from "@qianji/protocol";
 import type { UiMessage, UiToolCall } from "../types";
 
 export type TaskPlanStatus = PlanItemStatus;
 
-export interface TaskPlanStep {
-  id: string;
-  text: string;
-  status: TaskPlanStatus;
-}
-
-export interface TaskPlanSummary {
-  explanation: string;
-  steps: TaskPlanStep[];
-  completed: number;
-}
+export { currentPlanStepIndex, type TaskPlanStep, type TaskPlanSummary };
 
 export interface TurnPlanState {
   turnPlans: Map<string, TaskPlanSummary>;
   latestPlanMessageId: string | undefined;
 }
-
-type PlanAction =
-  | { kind: "set"; plan: TaskPlanSummary }
-  | { kind: "clear" };
 
 type ActiveTurnPlan = {
   ownerMessageId: string;
@@ -44,87 +38,25 @@ const EMPTY_TURN_PLAN_STATE: TurnPlanState = {
   turnPlans: EMPTY_TURN_PLANS,
   latestPlanMessageId: undefined,
 };
-const messagePlanActionCache = new WeakMap<UiMessage, PlanAction | null>();
+const messagePlanChangeCache = new WeakMap<UiMessage, TaskPlanChange | null>();
 const turnPlanByArrayCache = new WeakMap<
   readonly UiMessage[],
   { streaming?: TurnPlanState; settled?: TurnPlanState }
 >();
 let lastPlanPrefix: TurnPlanPrefixEntry | null = null;
 
-function planStatus(value: unknown): TaskPlanStatus | null {
-  return value === "pending" || value === "in_progress" || value === "completed" ? value : null;
-}
-
-function toolNameTail(name: string): string {
-  const segments = name.toLowerCase().split(/__|[.:/]/).filter(Boolean);
-  return segments[segments.length - 1] ?? name.toLowerCase();
-}
-
-function toolCallPlanAction(call: UiToolCall): PlanAction | null {
-  if (toolNameTail(call.name) !== "update_plan" || call.isError) return null;
-  const hasDetailItems = Array.isArray(call.details?.items);
-  const rawItems = hasDetailItems
-    ? call.details?.items
-    : Array.isArray(call.args.items)
-      ? call.args.items
-      : null;
-  if (!Array.isArray(rawItems)) return null;
-  if (rawItems.length === 0) {
-    // Partial streaming JSON `{"items":[` transiently parses as `[]`; only clear once settled or confirmed by details.
-    return !call.running || hasDetailItems ? { kind: "clear" } : null;
-  }
-  const steps = rawItems.flatMap((value, stepIndex) => {
-    const item = isRecord(value) ? value : null;
-    const text = typeof item?.text === "string" ? item.text.trim() : "";
-    const status = planStatus(item?.status);
-    if (!text || !status) return [];
-    return [{
-      id: typeof item?.id === "string" && item.id.trim() ? item.id.trim() : `step-${stepIndex + 1}`,
-      text,
-      status,
-    }];
-  });
-  if (steps.length === 0) return null;
-  const explanation = typeof call.details?.explanation === "string"
-    ? call.details.explanation.trim()
-    : typeof call.args.explanation === "string" ? call.args.explanation.trim() : "";
-  return {
-    kind: "set",
-    plan: {
-      explanation,
-      steps,
-      completed: steps.filter((step) => step.status === "completed").length,
-    },
-  };
-}
-
 /** Parse a single update_plan tool call into the conversation/inspector plan widget. */
 export function planFromToolCall(call: UiToolCall): TaskPlanSummary | null {
-  const action = toolCallPlanAction(call);
-  return action?.kind === "set" ? action.plan : null;
+  const change = readPlanChange(call);
+  return change?.kind === "set" ? change.plan : null;
 }
 
-function messagePlanAction(message: UiMessage): PlanAction | null {
-  if (messagePlanActionCache.has(message)) {
-    return messagePlanActionCache.get(message) ?? null;
-  }
-  let resolved: PlanAction | null = null;
-  if (message.role === "user") {
-    if (/^\/plan\s+clear$/i.test(message.content.trim())) {
-      resolved = { kind: "clear" };
-    }
-  } else {
-    const calls = message.toolCalls ?? [];
-    for (let index = calls.length - 1; index >= 0; index -= 1) {
-      const action = toolCallPlanAction(calls[index]);
-      if (action) {
-        resolved = action;
-        break;
-      }
-    }
-  }
-  messagePlanActionCache.set(message, resolved);
-  return resolved;
+function messagePlanAction(message: UiMessage): TaskPlanChange | null {
+  const cached = messagePlanChangeCache.get(message);
+  if (cached !== undefined) return cached;
+  const change = planChangeOfMessage(message);
+  messagePlanChangeCache.set(message, change);
+  return change;
 }
 
 /** Return the latest valid update_plan payload for the active conversation branch. */
@@ -327,12 +259,4 @@ export function findLatestTurnPlanMessageId(messages: UiMessage[]): string | und
 /** Map each turn's final plan to the message that last updated it; skips open turn while streaming. */
 export function deriveTurnPlans(messages: UiMessage[], skipOpenTurn = false): Map<string, TaskPlanSummary> {
   return deriveTurnPlanState(messages, skipOpenTurn).turnPlans;
-}
-
-/** The step a plan is on: the first in progress, else the first pending, else the last. */
-export function currentPlanStepIndex(plan: TaskPlanSummary): number {
-  const active = plan.steps.findIndex((step) => step.status === "in_progress");
-  if (active >= 0) return active;
-  const pending = plan.steps.findIndex((step) => step.status === "pending");
-  return pending >= 0 ? pending : plan.steps.length - 1;
 }

@@ -3,6 +3,7 @@
  * added here when its phase lands; the host checks params at runtime.
  */
 
+import type { TaskPlanStep } from "./task-plan.ts";
 export interface HostInfoResult {
   version: string;
   protocolVersion: string;
@@ -293,7 +294,7 @@ export interface PermissionSetParams extends SessionRef {
 
 export interface PlanInfo {
   explanation: string;
-  items: Array<{ id: string; text: string; status: PlanItemStatus }>;
+  items: TaskPlanStep[];
 }
 
 export interface PlanGetResult {

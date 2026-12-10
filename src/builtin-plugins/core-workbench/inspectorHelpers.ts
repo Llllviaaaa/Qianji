@@ -1,7 +1,6 @@
 /**
  * Pure derivation helpers for `CoreInspectorSections` (`core-workbench`, ADR 0023).
  */
-import type { PlanItemStatus } from "@qianji/protocol";
 import type { UiMessage, UiToolCall } from "@qianji/client";
 
 export const EMPTY_MESSAGES: readonly UiMessage[] = [];
@@ -11,12 +10,6 @@ export interface DerivedOutputItem {
   readonly path: string;
   readonly fileName: string;
   readonly dirHint: string;
-}
-
-export interface DerivedPlanItem {
-  readonly id: string;
-  readonly text: string;
-  readonly status: PlanItemStatus;
 }
 
 export function splitWorkspaceDisplay(cwd: string): { name: string; parent: string } {
@@ -66,44 +59,4 @@ export function deriveOutputs(messages: readonly UiMessage[], limit = 20): Deriv
     }
   }
   return [...byPath.values()].slice(-limit).reverse();
-}
-
-export function derivePlanSteps(messages: readonly UiMessage[]): DerivedPlanItem[] {
-  for (let i = messages.length - 1; i >= 0; i -= 1) {
-    const msg = messages[i];
-    if (msg === undefined) continue;
-    const calls = msg.toolCalls ?? [];
-    for (let j = calls.length - 1; j >= 0; j -= 1) {
-      const call = calls[j];
-      if (call === undefined) continue;
-      const lower = call.name.toLowerCase();
-      if (lower !== "update_plan" && lower !== "plan_update" && lower !== "todo_write") continue;
-      const rawSteps = Array.isArray(call.args.items)
-        ? call.args.items
-        : Array.isArray(call.args.plan)
-          ? call.args.plan
-          : Array.isArray(call.args.todos)
-            ? call.args.todos
-            : [];
-      const parsed: DerivedPlanItem[] = [];
-      rawSteps.forEach((raw, idx) => {
-        if (typeof raw !== "object" || raw === null) return;
-        const rec = raw as Record<string, unknown>;
-        const text =
-          typeof rec.text === "string"
-            ? rec.text
-            : typeof rec.step === "string"
-              ? rec.step
-              : typeof rec.content === "string"
-                ? rec.content
-                : "";
-        if (text.trim() === "") return;
-        const status =
-          rec.status === "completed" || rec.status === "in_progress" ? rec.status : "pending";
-        parsed.push({ id: `${call.id}:${idx}`, text: text.trim(), status });
-      });
-      if (parsed.length > 0) return parsed;
-    }
-  }
-  return [];
 }

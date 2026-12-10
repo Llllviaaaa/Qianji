@@ -4,7 +4,6 @@
  */
 import { parseSlashCommandText, splitAttachedFiles, splitMessageHeaders } from "@qianji/protocol";
 import { foldThinking, extractInlineThinking } from "@qianji/protocol";
-import type { PlanItemStatus } from "@qianji/protocol";
 import type { UiMessage, UiToolCall } from "@qianji/client";
 
 type WorkStep = NonNullable<UiMessage["workSteps"]>[number];
@@ -15,18 +14,6 @@ export interface ConversationTurnGroup {
   readonly userMessage?: UiMessage;
   readonly assistantMessages: readonly UiMessage[];
   readonly isLastTurn: boolean;
-}
-
-export interface LivePlanStep {
-  readonly id: string;
-  readonly text: string;
-  readonly status: PlanItemStatus;
-}
-
-export interface LivePlanSummary {
-  readonly steps: readonly LivePlanStep[];
-  readonly completed: number;
-  readonly explanation?: string;
 }
 
 export type MarkdownSegment =
@@ -269,93 +256,6 @@ export function formatRunDuration(durationMs: number): string {
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
   return seconds > 0 ? `${minutes} 分 ${seconds} 秒` : `${minutes} 分`;
-}
-
-function normalizePlanStatus(raw: unknown): LivePlanStep["status"] {
-  if (raw === "completed" || raw === "done") return "completed";
-  if (raw === "in_progress" || raw === "in-progress" || raw === "running") return "in_progress";
-  return "pending";
-}
-
-function toolNameTail(name: string): string {
-  const segments = name.toLowerCase().split(/__|[.:/]/).filter(Boolean);
-  return segments[segments.length - 1] ?? name.toLowerCase();
-}
-
-function parsePlanFromToolCall(call: UiToolCall): LivePlanSummary | null {
-  if (call.isError === true) return null;
-  const normalized = toolNameTail(call.name);
-  if (
-    normalized !== "update_plan" &&
-    normalized !== "todo_write" &&
-    normalized !== "todowrite" &&
-    normalized !== "task_plan"
-  ) {
-    return null;
-  }
-  const detailItems = Array.isArray(call.details?.items) ? call.details.items : null;
-  const rawList =
-    detailItems ??
-    (Array.isArray(call.args.items)
-      ? call.args.items
-      : Array.isArray(call.args.plan)
-        ? call.args.plan
-        : Array.isArray(call.args.todos)
-          ? call.args.todos
-          : Array.isArray(call.args.steps)
-            ? call.args.steps
-            : null);
-  if (rawList === null || rawList.length === 0) return null;
-
-  const steps: LivePlanStep[] = [];
-  for (let idx = 0; idx < rawList.length; idx += 1) {
-    const item = rawList[idx];
-    if (typeof item !== "object" || item === null) continue;
-    const record = item as Record<string, unknown>;
-    const textCandidate = record.step ?? record.content ?? record.text ?? record.title;
-    if (typeof textCandidate !== "string" || textCandidate.trim() === "") continue;
-    steps.push({
-      id: typeof record.id === "string" && record.id.trim() !== "" ? record.id : `step-${idx}`,
-      text: textCandidate.trim(),
-      status: normalizePlanStatus(record.status),
-    });
-  }
-  if (steps.length === 0) return null;
-  const completed = steps.filter((step) => step.status === "completed").length;
-  const rawExplanation =
-    typeof call.details?.explanation === "string"
-      ? call.details.explanation
-      : typeof call.args.explanation === "string"
-        ? call.args.explanation
-        : "";
-  const explanation = rawExplanation.trim() !== "" ? rawExplanation.trim() : undefined;
-  return {
-    steps,
-    completed,
-    ...(explanation === undefined ? {} : { explanation }),
-  };
-}
-
-export function deriveLivePlan(messages: readonly UiMessage[]): LivePlanSummary | null {
-  for (let i = messages.length - 1; i >= 0; i -= 1) {
-    const msg = messages[i];
-    if (msg === undefined || msg.toolCalls === undefined) continue;
-    for (let j = msg.toolCalls.length - 1; j >= 0; j -= 1) {
-      const call = msg.toolCalls[j];
-      if (call === undefined) continue;
-      const parsed = parsePlanFromToolCall(call);
-      if (parsed !== null) return parsed;
-    }
-  }
-  return null;
-}
-
-export function currentPlanStepIndex(plan: LivePlanSummary): number {
-  const activeIdx = plan.steps.findIndex((step) => step.status === "in_progress");
-  if (activeIdx >= 0) return activeIdx;
-  const pendingIdx = plan.steps.findIndex((step) => step.status === "pending");
-  if (pendingIdx >= 0) return pendingIdx;
-  return Math.max(0, plan.steps.length - 1);
 }
 
 export function diffLineClass(line: string): string {

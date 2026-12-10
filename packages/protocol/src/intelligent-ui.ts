@@ -12,30 +12,10 @@ import {
   type SessionIntelligentUiSummary,
   type TurnWidgetRef,
 } from "./intelligent-ui-spec.ts";
-import { normalizedToolName } from "./tool-names.ts";
+import { normalizedToolName, type ReadableMessage, type ReadableToolCall } from "./tool-calls.ts";
 import { isRecord, normalizeWidgetId } from "./utils.ts";
 
 export const INTELLIGENT_UI_FENCE_LANGUAGE = "intelligent-ui";
-
-/** The part of a tool call a widget is read from. */
-export interface WidgetSourceCall {
-  name: string;
-  args: Record<string, unknown>;
-  details?: unknown;
-  isError?: boolean;
-  running?: boolean;
-  startedAt?: number;
-  finishedAt?: number;
-}
-
-/** The part of a conversation message widgets are read from. */
-export interface WidgetSourceMessage {
-  id: string;
-  role: string;
-  content: string;
-  timestamp: number;
-  toolCalls?: readonly WidgetSourceCall[];
-}
 
 function artifactFromDetails(details: unknown): IntelligentUiArtifact | null {
   if (!isRecord(details) || typeof details.id !== "string" || typeof details.title !== "string") {
@@ -68,7 +48,7 @@ function artifactFromDetails(details: unknown): IntelligentUiArtifact | null {
 }
 
 function artifactFromToolCall(
-  call: WidgetSourceCall,
+  call: ReadableToolCall,
   toolName: "render_ui" | "update_ui",
   previous: IntelligentUiArtifact | undefined,
   fallbackTimestamp: number,
@@ -197,7 +177,7 @@ function extractIntelligentUiFences(markdown: string, messageId: string): Intell
 }
 
 /** Folds a conversation into its widgets: every version of each, and which turn showed which. */
-export function deriveIntelligentUis(messages: readonly WidgetSourceMessage[]): SessionIntelligentUiSummary {
+export function deriveIntelligentUis(messages: readonly ReadableMessage[]): SessionIntelligentUiSummary {
   const groupsById = new Map<string, IntelligentUiVersionGroup>();
   const orderedIds: string[] = [];
   const turnWidgetsByMessageId = new Map<string, TurnWidgetRef[]>();

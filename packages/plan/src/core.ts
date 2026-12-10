@@ -1,14 +1,10 @@
 /**
  * Taken from the Pi engine's pidesktop-plan-core.ts, which went with Pi in P6c (ADR 0009).
  */
-import type { PlanItemStatus } from "@qianji/protocol";
+import type { PlanItemStatus, TaskPlanStep } from "@qianji/protocol";
 export type { PlanItemStatus };
 
-export interface PlanItem {
-  id: string;
-  text: string;
-  status: PlanItemStatus;
-}
+export type PlanItem = TaskPlanStep;
 
 export interface PlanState {
   explanation: string;

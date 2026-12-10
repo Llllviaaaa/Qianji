@@ -2,6 +2,7 @@
  * Built-in default slot components for `conversation.header` and
  * `conversation.composerDock` (including `LivePlanBar`, ADR 0023 `core-conversation`).
  */
+import { currentPlanStepIndex, latestTaskPlan, type TaskPlanStep } from "@qianji/protocol";
 import { useId, useMemo, useState, type ReactNode } from "react";
 import {
   Check,
@@ -26,9 +27,6 @@ import type {
   SlotComponentProps,
 } from "@qianji/client-slots";
 import {
-  currentPlanStepIndex,
-  deriveLivePlan,
-  type LivePlanStep,
 } from "./conversationHelpers";
 import { errorMessage } from "@qianji/protocol";
 
@@ -111,7 +109,7 @@ export function CoreWorkspaceTrustBanner({
 
 /* ── LivePlanBar (pinned above composer inside conversation.composerDock) ── */
 
-function PlanStepIcon({ status }: { readonly status: LivePlanStep["status"] }): ReactNode {
+function PlanStepIcon({ status }: { readonly status: TaskPlanStep["status"] }): ReactNode {
   if (status === "completed") return <Check size={13} strokeWidth={2} />;
   if (status === "in_progress") return <LoaderCircle className="spin" size={13} strokeWidth={2} />;
   return <Circle size={13} strokeWidth={1.8} />;
@@ -166,7 +164,7 @@ function CoreLivePlanBar({
   const messages = handleSnap !== null ? handleSnap.messages : matchesMain ? sessionState.messages : EMPTY_MESSAGES;
   const isStreaming = handleSnap !== null ? handleSnap.isStreaming : matchesMain ? sessionState.isStreaming : false;
 
-  const plan = useMemo(() => (isStreaming ? deriveLivePlan(messages) : null), [isStreaming, messages]);
+  const plan = useMemo(() => (isStreaming ? latestTaskPlan(messages) : null), [isStreaming, messages]);
   if (plan === null) return null;
 
   const total = plan.steps.length;
