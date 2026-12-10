@@ -2,7 +2,7 @@ import { memo, useState, type ReactNode } from "react";
 import { goalToolKind } from "../lib/activeGoal";
 import type { TaskPlanSummary } from "../lib/envSources";
 import type { IntelligentUiVersionGroup, TurnWidgetRef } from "../lib/intelligentUi";
-import { extractInlineThinking, foldThinking } from "../lib/thinkingDisplay";
+import { extractInlineThinking, foldThinking } from "@qianji/protocol";
 import { normalizeTranscriptDensity, type TranscriptDensity } from "../lib/transcriptDensity";
 import { useAppStore } from "../store";
 import type { UiMessage, WorkStep } from "../types";

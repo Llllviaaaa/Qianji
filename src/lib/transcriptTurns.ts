@@ -1,5 +1,5 @@
 import type { UiMessage, UiToolCall, WorkStep } from "../types";
-import { extractInlineThinking, foldThinking } from "./thinkingDisplay";
+import { extractInlineThinking, foldThinking } from "@qianji/protocol";
 
 function mergeToolCalls(messages: UiMessage[]): UiToolCall[] | undefined {
   // A Map keeps first-insertion order even when a later update replaces the value,

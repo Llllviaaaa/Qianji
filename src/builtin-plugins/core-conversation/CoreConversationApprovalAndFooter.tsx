@@ -2,6 +2,7 @@
  * Built-in default slot components for `conversation.approvalDialog` and
  * `conversation.turnFooter` (ADR 0023 `core-conversation`).
  */
+import { parseConfirmDiffMessage } from "@qianji/protocol";
 import { useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import {
   ArrowRight,
@@ -22,7 +23,6 @@ import {
   diffLineClass,
   fileBaseName,
   fileFolderOf,
-  parseConfirmDiffMessage,
 } from "./conversationHelpers";
 
 const VISIBLE_CHANGE_FILES = 4;

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { extractInlineThinking, foldThinking } from "../src/lib/thinkingDisplay";
+import { extractInlineThinking, foldThinking } from "@qianji/protocol";
 import { mergeAssistantTurn } from "../src/lib/transcriptTurns";
 import { test } from "vitest";
 

@@ -1,6 +1,7 @@
 /**
  * Pure unified-diff parser and inline review comment helpers for `code-review` (ADR 0023).
  */
+import { parseCodeCommentDirectives } from "@qianji/protocol";
 import type { UiMessage } from "@qianji/client";
 
 export const OVERSIZED_DIFF_THRESHOLD = 800;
@@ -154,48 +155,13 @@ export function parseUnifiedDiff(diffText: string): ParsedDiffFile[] {
   });
 }
 
-const DIRECTIVE_RE = /::code-comment\{([^}\n]*)\}/g;
-const ATTR_RE = /([A-Za-z][\w-]*)=(?:"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'|([^\s]+))/g;
-
-function parseAttrs(source: string): Record<string, string> {
-  const attrs: Record<string, string> = {};
-  ATTR_RE.lastIndex = 0;
-  let m: RegExpExecArray | null;
-  while ((m = ATTR_RE.exec(source)) !== null) {
-    const key = m[1];
-    if (key === undefined) continue;
-    const val = (m[2] ?? m[3] ?? m[4] ?? "").replace(/\\([\\"'])/g, "$1").replace(/\\n/g, "\n");
-    attrs[key] = val;
-  }
-  return attrs;
-}
 
 export function deriveAiReviewComments(messages: readonly UiMessage[]): AiCodeReviewComment[] {
-  const comments: AiCodeReviewComment[] = [];
-  for (const msg of messages) {
-    if (msg.role !== "assistant" || !msg.content.includes("::code-comment{")) continue;
-    DIRECTIVE_RE.lastIndex = 0;
-    let match: RegExpExecArray | null;
-    while ((match = DIRECTIVE_RE.exec(msg.content)) !== null) {
-      const attrs = parseAttrs(match[1] ?? "");
-      if (!attrs.title || !attrs.body || !attrs.file) continue;
-      const startParsed = attrs.start !== undefined ? Number.parseInt(attrs.start, 10) : Number.NaN;
-      const endParsed = attrs.end !== undefined ? Number.parseInt(attrs.end, 10) : Number.NaN;
-      const prioParsed = attrs.priority !== undefined ? Number.parseInt(attrs.priority, 10) : Number.NaN;
-      const start = Number.isFinite(startParsed) && startParsed > 0 ? startParsed : null;
-      const end = Number.isFinite(endParsed) && endParsed > 0 ? endParsed : start;
-      comments.push({
-        id: `${msg.id}:${match.index}`,
-        title: attrs.title,
-        body: attrs.body,
-        file: attrs.file,
-        start,
-        end,
-        priority: Number.isFinite(prioParsed) ? prioParsed : null,
-      });
-    }
-  }
-  return comments;
+  return messages
+    .filter((message) => message.role === "assistant")
+    .flatMap((message) =>
+      parseCodeCommentDirectives(message.content).map(({ offset, ...comment }) => ({ id: `${message.id}:${offset}`, ...comment })),
+    );
 }
 
 export function deriveSessionEditedPaths(messages: readonly UiMessage[]): ReadonlySet<string> {

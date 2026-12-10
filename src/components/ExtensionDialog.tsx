@@ -1,3 +1,4 @@
+import { parseConfirmDiffMessage } from "@qianji/protocol";
 import { useMemo, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { ArrowRight, Check, CircleHelp, ShieldCheck, X } from "lucide-react";
 import type { ExtensionUIRequest } from "../types";
@@ -6,7 +7,6 @@ import { ExtensionBatchDialog } from "./ExtensionBatchDialog";
 import {
   diffLineClass,
   ExtensionPermissionFallback,
-  parseConfirmDiffMessage,
   parseFallbackPermissionEnvelope,
 } from "./ExtensionPermissionFallback";
 

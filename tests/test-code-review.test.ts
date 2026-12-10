@@ -1,9 +1,9 @@
+import { stripCodeReviewDirectives } from "@qianji/protocol";
 import assert from "node:assert/strict";
 import {
   deriveCodeReviewComments,
   deriveLatestCodeReviewComments,
   parseCodeReviewComments,
-  stripCodeReviewDirectives,
 } from "../src/lib/codeReview";
 import { test } from "vitest";
 

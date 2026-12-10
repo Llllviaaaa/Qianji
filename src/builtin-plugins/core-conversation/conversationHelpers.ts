@@ -2,6 +2,7 @@
  * Pure transcript, turn grouping, live plan, code-fence splitting, and
  * approval dialog helpers for the built-in `core-conversation` plugin (ADR 0023).
  */
+import { foldThinking, extractInlineThinking } from "@qianji/protocol";
 import type { PlanItemStatus } from "@qianji/protocol";
 import type { UiMessage, UiToolCall } from "@qianji/client";
 
@@ -31,76 +32,7 @@ export type MarkdownSegment =
   | { readonly kind: "prose"; readonly text: string }
   | { readonly kind: "code"; readonly language: string; readonly code: string; readonly rawFence: string };
 
-const LEADING_THINK_OPEN = /^\s*<(think(?:ing)?)>(?:\r?\n)?/i;
-const THINK_CLOSE = /<\/think>\s*/i;
-const THINKING_CLOSE = /<\/thinking>\s*/i;
-const DRAFT_OPENER = /(?:^|\n)(?:好的[，, ]*)?(?:我来(?:给你)?(?:整理|总结|说明|回答)|下面是|以下是)/;
-const INCOMPLETE_TAIL = /\n+(?:#{1,6}\s*)?(?:\d+\.|[-*])\s*$/;
 const CODE_FENCE_RE = /```([a-zA-Z0-9_+#.-]*)[ \t]*\r?\n([\s\S]*?)```/g;
-
-function isAnswerDraft(text: string, content?: string): boolean {
-  const heading = text.match(/^#{1,6}\s+(.+)$/m)?.[1]?.trim();
-  if (heading !== undefined && heading !== "" && content?.includes(heading) === true) return true;
-  if (/^(?:好的[，,]?)?我来(?:给你)?(?:整理|总结|说明|回答)/.test(text)) return true;
-  if (/^(?:下面是|以下是)/.test(text) && (content ?? "").trim().length > 40) return true;
-  return false;
-}
-
-export function extractInlineThinking(
-  content: string,
-  explicitThinking?: string,
-): { readonly content: string; readonly thinking: string } {
-  let remaining = content;
-  const extracted: string[] = [];
-
-  for (;;) {
-    const openMatch = LEADING_THINK_OPEN.exec(remaining);
-    if (openMatch === null) break;
-    const closeRe = (openMatch[1] ?? "").toLowerCase() === "thinking" ? THINKING_CLOSE : THINK_CLOSE;
-    remaining = remaining.slice(openMatch[0].length);
-    const closeMatch = closeRe.exec(remaining);
-    if (closeMatch === null) {
-      const partial = remaining.trim();
-      if (partial !== "") extracted.push(partial);
-      remaining = "";
-      break;
-    }
-    const block = remaining.slice(0, closeMatch.index).trim();
-    if (block !== "") extracted.push(block);
-    remaining = remaining.slice(closeMatch.index + closeMatch[0].length);
-  }
-
-  const base = (explicitThinking ?? "").trim();
-  const inlineText = extracted.join("\n\n").trim();
-  const merged =
-    base !== "" && inlineText !== ""
-      ? base.includes(inlineText)
-        ? base
-        : `${base}\n\n${inlineText}`
-      : base || inlineText;
-
-  return {
-    content: remaining,
-    thinking: merged,
-  };
-}
-
-export function foldThinking(thinking: string | undefined, content?: string): string {
-  let text = (thinking ?? "").replace(/\r\n/g, "\n").trim();
-  if (text === "") return "";
-
-  const headingAt = text.search(/\n#{1,6}\s+\S/);
-  if (headingAt > 0) text = text.slice(0, headingAt).trim();
-
-  const draft = text.match(DRAFT_OPENER);
-  if (draft !== null && draft.index !== undefined && draft.index > 24) {
-    text = text.slice(0, draft.index).trim();
-  }
-
-  text = text.replace(INCOMPLETE_TAIL, "").trim();
-  if (text === "" || isAnswerDraft(text, content)) return "";
-  return text;
-}
 
 function mergeToolCalls(messages: readonly UiMessage[]): UiToolCall[] | undefined {
   const byId = new Map<string, UiToolCall>();
@@ -117,7 +49,7 @@ function normalizedAssistantMessages(messages: readonly UiMessage[]): UiMessage[
   return messages.map((message) => {
     if (message.role !== "assistant") return message;
     const split = extractInlineThinking(message.content, message.thinking);
-    const nextThinking = split.thinking === "" ? undefined : split.thinking;
+    const nextThinking = split.thinking;
     if (split.content === message.content && nextThinking === message.thinking) return message;
     return { ...message, content: split.content, thinking: nextThinking };
   });
@@ -429,25 +361,6 @@ export function currentPlanStepIndex(plan: LivePlanSummary): number {
   const pendingIdx = plan.steps.findIndex((step) => step.status === "pending");
   if (pendingIdx >= 0) return pendingIdx;
   return Math.max(0, plan.steps.length - 1);
-}
-
-export function parseConfirmDiffMessage(message: string): {
-  readonly before: string;
-  readonly diffLines: readonly string[] | null;
-  readonly after: string;
-} {
-  const lfStart = message.indexOf("```diff\n");
-  const crlfStart = lfStart < 0 ? message.indexOf("```diff\r\n") : -1;
-  const start = lfStart >= 0 ? lfStart : crlfStart;
-  if (start < 0) return { before: message, diffLines: null, after: "" };
-  const bodyStart = start + (lfStart >= 0 ? "```diff\n".length : "```diff\r\n".length);
-  const fenceEnd = message.indexOf("\n```", bodyStart);
-  if (fenceEnd < 0) return { before: message, diffLines: null, after: "" };
-  return {
-    before: message.slice(0, start).trim(),
-    diffLines: message.slice(bodyStart, fenceEnd).replace(/\r\n/g, "\n").split("\n"),
-    after: message.slice(fenceEnd + "\n```".length).trim(),
-  };
 }
 
 export function diffLineClass(line: string): string {

@@ -5,7 +5,7 @@
  */
 import { useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Check, Lock, MessageSquareReply, Shield, ShieldAlert, ShieldCheck, Terminal, X } from "lucide-react";
-import { isRecord } from "@qianji/protocol";
+import { parseConfirmDiffMessage, isRecord } from "@qianji/protocol";
 import type { ExtensionUIRequest } from "../types";
 import { QIANJI_PERMISSION_ENVELOPE_KEY, QIANJI_PERMISSION_PLACEHOLDER } from "../lib/batchAsk";
 
@@ -27,21 +27,6 @@ export interface FallbackPermissionEnvelope {
   readonly allowSessionOption: boolean;
   readonly allowAlwaysOption: boolean;
   readonly allowDenyFeedback: boolean;
-}
-
-export function parseConfirmDiffMessage(message: string): { before: string; diffLines: string[] | null; after: string } {
-  const lfStart = message.indexOf("```diff\n");
-  const crlfStart = lfStart < 0 ? message.indexOf("```diff\r\n") : -1;
-  const start = lfStart >= 0 ? lfStart : crlfStart;
-  if (start < 0) return { before: message, diffLines: null, after: "" };
-  const bodyStart = start + (lfStart >= 0 ? "```diff\n".length : "```diff\r\n".length);
-  const fenceEnd = message.indexOf("\n```", bodyStart);
-  if (fenceEnd < 0) return { before: message, diffLines: null, after: "" };
-  return {
-    before: message.slice(0, start).trim(),
-    diffLines: message.slice(bodyStart, fenceEnd).replace(/\r\n/g, "\n").split("\n"),
-    after: message.slice(fenceEnd + "\n```".length).trim(),
-  };
 }
 
 export function diffLineClass(line: string): string {

@@ -428,25 +428,6 @@ export function parsePermissionResponse(raw: unknown): PermissionPromptResponse 
   return { decision: "deny" };
 }
 
-export function parseConfirmDiffSegments(message: string): {
-  before: string;
-  diffLines: string[] | null;
-  after: string;
-} {
-  const lfStart = message.indexOf("```diff\n");
-  const crlfStart = lfStart < 0 ? message.indexOf("```diff\r\n") : -1;
-  const start = lfStart >= 0 ? lfStart : crlfStart;
-  if (start < 0) return { before: message, diffLines: null, after: "" };
-  const bodyStart = start + (lfStart >= 0 ? "```diff\n".length : "```diff\r\n".length);
-  const fenceEnd = message.indexOf("\n```", bodyStart);
-  if (fenceEnd < 0) return { before: message, diffLines: null, after: "" };
-  return {
-    before: message.slice(0, start).trim(),
-    diffLines: message.slice(bodyStart, fenceEnd).replace(/\r\n/g, "\n").split("\n"),
-    after: message.slice(fenceEnd + "\n```".length).trim(),
-  };
-}
-
 export function parseRequestPermissionResult(rawResult: unknown): RequestPermissionResultPayload | null {
   if (typeof rawResult !== "string" || rawResult.trim() === "") return null;
   try {

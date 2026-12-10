@@ -1,3 +1,4 @@
+import { parseConfirmDiffMessage } from "@qianji/protocol";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { SlotComponentProps, SlotPropsOf } from "@qianji/client-slots";
 import {
@@ -11,7 +12,6 @@ import {
   X,
 } from "lucide-react";
 import {
-  parseConfirmDiffSegments,
   parsePermissionEnvelopeFromRequest,
   serializePermissionResponse,
   type PermissionDecisionKind,
@@ -125,7 +125,7 @@ export function PermissionApprovalCard({ request, onAnswer, selected }: Approval
     }
   };
 
-  const parsedDiff = parseConfirmDiffSegments(envelope.message);
+  const parsedDiff = parseConfirmDiffMessage(envelope.message);
   const isAgentRequest = envelope.source === "agent_request";
   const RiskIcon = envelope.riskLevel === "high" ? ShieldAlert : envelope.riskLevel === "low" ? ShieldCheck : Shield;
 

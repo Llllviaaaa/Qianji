@@ -8,7 +8,7 @@ import { Check, Copy, FileText } from "lucide-react";
 import { useAppStore } from "../store";
 import { showToast } from "../notifications";
 import { agent } from "../lib/agent";
-import { stripCodeReviewDirectives } from "../lib/codeReview";
+import { stripCodeReviewDirectives } from "@qianji/protocol";
 import { matchCodeBlockRenderer, useClientContributions } from "../lib/clientContributions";
 import { describeError } from "../lib/errors";
 import { FILE_SCHEME, INLINE_FILE_RE, fileHref, linkifyFilePaths, normalizeMarkdownUrl, parseFileHref } from "../lib/markdownFileLinks";

@@ -46,7 +46,7 @@ import {
 import { ToolCall } from "../../components/ToolCall";
 import { goalToolKind } from "../../lib/activeGoal";
 import { deriveTurnPlanState } from "../../lib/envSources";
-import { extractInlineThinking, foldThinking } from "../../lib/thinkingDisplay";
+import { extractInlineThinking, foldThinking } from "@qianji/protocol";
 import { normalizeTranscriptDensity } from "../../lib/transcriptDensity";
 import { groupTranscriptMessages } from "../../lib/transcriptTurns";
 import { useAppStore } from "../../store";
