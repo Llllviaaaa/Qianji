@@ -106,14 +106,6 @@ export function pickSecondaryTab(primaryTab: string): string {
   return "summary";
 }
 
-export function filterAllowedPanes(panes: readonly string[]): string[] {
-  const pluginIds = new Set(clientContributions.getSnapshot().rightWorkbenchTabs.map((t) => t.id));
-  return panes.filter((id) => {
-    if (id === "files" || id === "terminal") return true;
-    return isWorkbenchPaneAvailable(id) || pluginIds.has(id);
-  });
-}
-
 export function selectDraftCommentsForCwd(
   state: Pick<WorkbenchLayoutState, "draftCommentsByCwd">,
   cwd: string,

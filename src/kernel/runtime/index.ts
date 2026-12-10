@@ -46,8 +46,6 @@ export {
 } from "./builtinCorePlugins";
 
 export {
-  hasCodeBlockSlotEntry,
-  isBuiltinFeatureCoordinatorActive,
   isWorkbenchPaneAvailable,
   setBuiltinFeatureCoordinatorActive,
   useCodeBlockSlotStatus,

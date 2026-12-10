@@ -151,14 +151,6 @@ export function insideWorkspace(path: string, workspace: string): boolean {
   return candidate === root || candidate.startsWith(`${root}/`);
 }
 
-export function parseAllowPrefixes(raw: string | undefined | null): string[] {
-  if (!raw) return [];
-  return raw
-    .split(/[\n,]/)
-    .map((item) => item.trim())
-    .filter(Boolean);
-}
-
 export function commandMatchesAllowPrefix(command: string, prefixes: string[]): boolean {
   const normalized = command.trim();
   if (!normalized || prefixes.length === 0) return false;

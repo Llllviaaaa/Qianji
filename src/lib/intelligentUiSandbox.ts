@@ -221,12 +221,3 @@ export function buildSandboxedWidgetHtml(options: {
 </body>
 </html>`;
 }
-
-export function buildSandboxedWidgetDataUrl(options: {
-  html: string;
-  widgetId: string;
-  title: string;
-  isDark: boolean;
-}): string {
-  return `data:text/html;charset=utf-8,${encodeURIComponent(buildSandboxedWidgetHtml(options))}`;
-}

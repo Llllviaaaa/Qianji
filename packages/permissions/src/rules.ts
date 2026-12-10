@@ -7,8 +7,6 @@ import {
   commandMatchesAllowPrefix,
   insideWorkspace,
   matchingToolRule,
-  parseAllowPrefixes,
-  parseToolRules,
   pathsFromToolInput,
   resolveAgainstWorkspace,
   shellCommandFromInput,
@@ -28,13 +26,6 @@ export function normalizeAgentMode(value: string | undefined | null): AgentMode 
 
 export function normalizePermissionMode(value: string | undefined | null): PermissionMode {
   return value === "read-only" || value === "workspace-write" || value === "full-access" ? value : "ask";
-}
-
-export function shouldConfirmInteractiveAction(
-  permissionMode: string | undefined | null,
-  confirmActions: boolean,
-): boolean {
-  return confirmActions && normalizePermissionMode(permissionMode) !== "full-access";
 }
 
 export function permissionForAgentMode(agentMode: AgentMode, permissionMode: PermissionMode): PermissionMode {
@@ -328,22 +319,4 @@ export function evaluateToolPermission(options: {
   }
 
   return { action: "allow" };
-}
-
-export function rulesFromEnv(env: {
-  alwaysConfirmShell?: string;
-  blockWriteOutsideWorkspace?: string;
-  shellAllowPrefixes?: string;
-  toolRulesEncoded?: string;
-}): PermissionRules {
-  const always = env.alwaysConfirmShell;
-  const block = env.blockWriteOutsideWorkspace;
-  return {
-    // Default on: always confirm shell unless explicitly disabled
-    alwaysConfirmShell: always !== "0" && always !== "false",
-    // Default on: block outside-workspace writes unless explicitly disabled
-    blockWriteOutsideWorkspace: block !== "0" && block !== "false",
-    shellAllowPrefixes: parseAllowPrefixes(env.shellAllowPrefixes),
-    toolRules: parseToolRules(env.toolRulesEncoded),
-  };
 }

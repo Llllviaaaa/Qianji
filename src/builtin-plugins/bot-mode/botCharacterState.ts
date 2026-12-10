@@ -11,7 +11,6 @@ import {
   type BotUiState,
 } from "./botUiAtoms";
 import {
-  getHoveredHeroTaskPreview,
   hoveredHeroTaskStore,
   setHoveredHeroTaskPreview,
   useHoveredHeroTaskPreview,
@@ -19,7 +18,6 @@ import {
 } from "./live2d/botTaskChoreographer";
 
 export {
-  getHoveredHeroTaskPreview,
   hoveredHeroTaskStore,
   setHoveredHeroTaskPreview,
   useHoveredHeroTaskPreview,

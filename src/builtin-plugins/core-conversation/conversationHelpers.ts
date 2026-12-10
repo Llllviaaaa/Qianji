@@ -13,12 +13,6 @@ export interface ConversationTurnGroup {
   readonly isLastTurn: boolean;
 }
 
-export type MarkdownSegment =
-  | { readonly kind: "prose"; readonly text: string }
-  | { readonly kind: "code"; readonly language: string; readonly code: string; readonly rawFence: string };
-
-const CODE_FENCE_RE = /```([a-zA-Z0-9_+#.-]*)[ \t]*\r?\n([\s\S]*?)```/g;
-
 /** Collapse consecutive assistant messages from one agent turn into a single display message. */
 export function collapseConsecutiveAssistantMessages(messages: readonly UiMessage[]): UiMessage[] {
   const out: UiMessage[] = [];
@@ -38,42 +32,6 @@ export function collapseConsecutiveAssistantMessages(messages: readonly UiMessag
   }
   flush();
   return out;
-}
-
-export function splitMarkdownCodeBlocks(markdown: string): readonly MarkdownSegment[] {
-  const segments: MarkdownSegment[] = [];
-  let cursor = 0;
-  CODE_FENCE_RE.lastIndex = 0;
-
-  for (;;) {
-    const match = CODE_FENCE_RE.exec(markdown);
-    if (match === null) break;
-    const matchIndex = match.index;
-    if (matchIndex > cursor) {
-      const prose = markdown.slice(cursor, matchIndex);
-      if (prose.trim() !== "") {
-        segments.push({ kind: "prose", text: prose });
-      }
-    }
-    const language = (match[1] ?? "").trim().toLowerCase() || "text";
-    const code = (match[2] ?? "").replace(/\r\n/g, "\n").replace(/\n$/, "");
-    segments.push({
-      kind: "code",
-      language,
-      code,
-      rawFence: match[0],
-    });
-    cursor = matchIndex + match[0].length;
-  }
-
-  if (cursor < markdown.length) {
-    const tail = markdown.slice(cursor);
-    if (tail.trim() !== "") {
-      segments.push({ kind: "prose", text: tail });
-    }
-  }
-
-  return segments;
 }
 
 export function groupMessagesIntoTurns(messages: readonly UiMessage[]): readonly ConversationTurnGroup[] {

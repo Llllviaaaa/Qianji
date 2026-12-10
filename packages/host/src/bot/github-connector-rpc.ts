@@ -21,7 +21,7 @@ import {
   startGitHubDeviceFlow,
 } from "./connectors/github-oauth.ts";
 import type { McpOAuthTokenRecord } from "./connectors/mcp-oauth.ts";
-import { detectGitCredentialToken, detectGitHubCliToken } from "./connectors/standard-cli-mcp.ts";
+import { detectGitCredentialToken, detectGitHubCliToken } from "./connectors/github-cli-token.ts";
 import type { BotStateStore } from "./store.ts";
 
 function buildGitHubMcpConfig(): McpServerConfig {

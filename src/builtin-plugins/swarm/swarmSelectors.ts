@@ -10,7 +10,7 @@ import type {
   SwarmSummaryInfo,
   SwarmTaskItem,
 } from "@qianji/protocol";
-import type { SwarmDataState, SwarmMemberFilter, SwarmUiState } from "./swarmStore";
+import type { SwarmDataState, SwarmUiState } from "./swarmStore";
 
 export function computeMemberCounts(members: readonly SwarmMemberInfo[]): SwarmSummaryInfo["memberCounts"] {
   let total = 0;
@@ -156,18 +156,6 @@ export function resolveActiveSwarmSnapshot(
     return data.snapshotsById[ui.activeSwarmId] ?? null;
   }
   return null;
-}
-
-export function filterSwarmMembers(
-  members: readonly SwarmMemberInfo[],
-  filter: SwarmMemberFilter,
-): SwarmMemberInfo[] {
-  return members.filter((member) => {
-    if (filter === "all") return true;
-    if (filter === "working") return !member.killed && member.state === "working";
-    if (filter === "waiting") return !member.killed && member.state === "waiting";
-    return !member.killed && (member.state === "stalled" || member.state === "blocked" || Boolean(member.error));
-  });
 }
 
 /* ── Outcome Threads & Overview Derivation (v2 Antigravity Architecture) ── */
@@ -403,10 +391,4 @@ export function formatTokenCompact(tokens: number): string {
   if (tokens >= 1_000_000) return `${(tokens / 1_000_000).toFixed(2)}M`;
   if (tokens >= 1_000) return `${(tokens / 1_000).toFixed(1)}K`;
   return String(Math.round(tokens));
-}
-
-export function formatUsdCost(usd: number): string {
-  if (!Number.isFinite(usd) || usd <= 0) return "$0.00";
-  if (usd < 0.01) return `$${usd.toFixed(4)}`;
-  return `$${usd.toFixed(2)}`;
 }

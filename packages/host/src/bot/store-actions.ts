@@ -9,8 +9,6 @@ import type {
   BotComputerStudioSnapshot,
   BotConnectorItem,
   BotConnectorsConfig,
-  BotFeedItem,
-  BotGoalItem,
   BotHandoffCompleteParams,
   BotSideThreadInfo,
   BotSnapshotResult,
@@ -28,8 +26,6 @@ import {
 } from "./defaults.ts";
 import {
   appendActivityRecord,
-  createRichFeedRecord,
-  createRichGoalRecord,
   createSpaceRecord,
   formatRelativeFeedTime,
 } from "./store-discovery.ts";
@@ -187,24 +183,6 @@ export function deleteSpaceRecord(st: PersistedBotState, botWorkspaceDir: string
   } catch {
     // Ignore missing space markdown file.
   }
-}
-
-export function createGoalRecord(
-  st: PersistedBotState,
-  botWorkspaceDir: string,
-  title: string,
-  category: string,
-): BotGoalItem {
-  return createRichGoalRecord(st, botWorkspaceDir, { title, category });
-}
-
-export function createFeedRecord(
-  st: PersistedBotState,
-  title: string,
-  body: string,
-  seedPrompt?: string,
-): BotFeedItem {
-  return createRichFeedRecord(st, { title, body, seedPrompt });
 }
 
 export function ensureBotWorkspaceDefaults(cfg: BotConnectorsConfig): BotConnectorsConfig {

@@ -127,11 +127,6 @@ export const CLIENT_MODULES: Record<string, () => Promise<unknown>> = {
   "lucide-react": () => import("lucide-react"),
 };
 
-/** Register an additional shared module specifier (e.g. `@qianji/client-primitives`) before runtime preload. */
-export function registerClientModule(specifier: string, loader: () => Promise<unknown>): void {
-  CLIENT_MODULES[specifier] = loader;
-}
-
 const rawHostPluginTransport: ClientPluginTransport = {
   list: (workspace) => pluginClient.list(workspace),
   clientBundle: (params) => pluginClient.clientBundle(params),

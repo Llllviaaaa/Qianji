@@ -127,13 +127,6 @@ export function filterHiddenModels(models: readonly ModelInfo[], hidden: readonl
     || (current !== null && current.provider === model.provider && current.id === model.id));
 }
 
-/** Stable hue per provider for the monogram avatar. */
-export function providerHue(providerId: string): number {
-  let hash = 0;
-  for (const character of providerId) hash = (hash * 31 + character.charCodeAt(0)) >>> 0;
-  return hash % 360;
-}
-
 export function providerMonogram(name: string): string {
   const letters = name.replace(/[^A-Za-z0-9一-鿿]/g, "");
   return (letters[0] ?? "?").toUpperCase();

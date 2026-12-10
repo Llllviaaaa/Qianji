@@ -129,17 +129,6 @@ function buildRemoteToolEntry(
   return { definition: definition as unknown as ToolDefinition<never>, gate };
 }
 
-/** Builds a Qianji `ToolDefinition` wrapping a remote server's MCP tool. */
-export function buildRemoteToolDefinition(
-  ctx: Context,
-  server: ConnectedServer,
-  remote: ConnectedServer["tools"][number],
-  name: string,
-  options: { confirmTools?: boolean; defaultDeferTools?: boolean },
-): ToolDefinition {
-  return buildRemoteToolEntry(ctx, server, remote, name, options).definition as unknown as ToolDefinition;
-}
-
 function buildResourceAndPromptEntries(options: BuildMcpToolsOptions): GateEntry[] {
   const { ctx, subscriptions, confirmTools } = options;
   const connectedList = [...options.connected];
@@ -310,11 +299,6 @@ function buildResourceAndPromptEntries(options: BuildMcpToolsOptions): GateEntry
   return entries;
 }
 
-/** Builds built-in MCP resource and prompt tool definitions for connected servers. */
-export function buildResourceAndPromptToolDefinitions(options: BuildMcpToolsOptions): Array<ToolDefinition<never>> {
-  return buildResourceAndPromptEntries(options).map((entry) => entry.definition);
-}
-
 function buildAllMcpEntries(options: BuildMcpToolsOptions): GateEntry[] {
   const used = new Set<string>();
   const entries: GateEntry[] = [];
@@ -330,11 +314,6 @@ function buildAllMcpEntries(options: BuildMcpToolsOptions): GateEntry[] {
   }
   entries.push(...buildResourceAndPromptEntries(options));
   return entries;
-}
-
-/** Collects all remote server tools plus capability-gated resource and prompt tools. */
-export function buildAllMcpToolDefinitions(options: BuildMcpToolsOptions): Array<ToolDefinition<never>> {
-  return buildAllMcpEntries(options).map((entry) => entry.definition);
 }
 
 /** Registers MCP tool definitions alongside their `tools/pre-execute` approval listener, returning disposers. */

@@ -8,7 +8,6 @@
  */
 import { useRef, type ReactElement } from "react";
 import type { BotAvatarPresetId } from "@qianji/protocol";
-import { resolvePlushPrefix } from "./BotAvatarArt";
 import {
   ACTION_LABELS,
   applyGazePointerMove,
@@ -41,35 +40,6 @@ export {
   resolveCharacterPresence,
   triggerCharacterPoke,
 };
-
-export type PlushPoseKey = "calm" | "wave" | "think" | "patrol" | "curious" | "sleepy";
-
-export const ALL_PLUSH_POSES: ReadonlyArray<PlushPoseKey> = [
-  "calm",
-  "wave",
-  "think",
-  "patrol",
-  "curious",
-  "sleepy",
-];
-
-export function resolvePlushPoseKey(expression: BotExpressionId, action: BotActionId): PlushPoseKey {
-  if (expression === "sleepy") return "sleepy";
-  if (action === "wave" || action === "celebrate" || expression === "happy") return "wave";
-  if (action === "think" || expression === "focused") return "think";
-  if (action === "scan" || expression === "patrol") return "patrol";
-  if (expression === "curious" || action === "nod") return "curious";
-  return "calm";
-}
-
-export function resolvePlushSpriteSrc(
-  preset: BotAvatarPresetId,
-  customDataUrl: string | undefined,
-  poseKey: PlushPoseKey,
-): string {
-  if (preset === "custom" && customDataUrl) return customDataUrl;
-  return `/bot-plush/${resolvePlushPrefix(preset)}-${poseKey}.webp`;
-}
 
 export interface BotCharacterRigProps {
   readonly preset: BotAvatarPresetId;

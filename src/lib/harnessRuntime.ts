@@ -57,10 +57,6 @@ export type { HostStatus, RewindExecutionResult, RewindInspection, RewindMode, R
 export const HARNESS_RUNTIME_PREFIX = "harness:";
 export const HARNESS_SESSION_PREFIX = "harness:";
 
-export function isHarnessRuntime(runtimeId: string): boolean {
-  return runtimeId.startsWith(HARNESS_RUNTIME_PREFIX);
-}
-
 export function isHarnessSessionFile(sessionFile: string | null | undefined): boolean {
   return typeof sessionFile === "string" && sessionFile.startsWith(HARNESS_SESSION_PREFIX);
 }

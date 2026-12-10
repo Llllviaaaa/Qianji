@@ -3,7 +3,6 @@ import { parseConfirmDiffMessage } from "@qianji/protocol";
 import { useMemo, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { ArrowRight, Check, CircleHelp, ShieldCheck, X } from "lucide-react";
 import type { ExtensionUIRequest } from "../types";
-import { headlineForUiRequest } from "../lib/batchAsk";
 import { ExtensionBatchDialog } from "./ExtensionBatchDialog";
 import {
   diffLineClass,
@@ -12,16 +11,6 @@ import {
 
 function initialDialogValue(request: ExtensionUIRequest): string {
   return request.method === "editor" ? request.prefill ?? "" : "";
-}
-
-export function extensionRequestHeadline(request: ExtensionUIRequest): string {
-  return (
-    headlineForUiRequest(
-      request.method,
-      "title" in request ? request.title : undefined,
-      request.method === "input" ? request.placeholder : undefined,
-    ) || "需要输入"
-  );
 }
 
 export function ExtensionDialog({

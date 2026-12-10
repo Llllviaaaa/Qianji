@@ -85,11 +85,6 @@ interface InternalRunOutcome {
   collectedPatch?: { repoRoot: string; patch: CollectedWorktreePatch };
 }
 
-function isJsonSchemaArg(value: JsonSchema | RunSubagentOptions | undefined): value is JsonSchema {
-  if (value === undefined) return false;
-  return !("schema" in value) && !("allowShell" in value) && !("isolateWorktree" in value) && !("forkContext" in value);
-}
-
 async function runSubagentInternal(
   ctx: Context,
   parent: Session,
@@ -166,22 +161,6 @@ async function runSubagentInternal(
       await cleanupWorktree(prepared.repoRoot, prepared.wtRoot);
     }
   }
-}
-
-export async function runSubagent(
-  ctx: Context,
-  parent: Session,
-  task: SubagentTask,
-  permission: SubagentPermission,
-  env: ToolEnv,
-  config: Config,
-  schemaOrOptions?: JsonSchema | RunSubagentOptions,
-): Promise<SubagentResult> {
-  const opts: RunSubagentOptions = isJsonSchemaArg(schemaOrOptions)
-    ? { schema: schemaOrOptions }
-    : (schemaOrOptions ?? {});
-  const { result } = await runSubagentInternal(ctx, parent, task, permission, env, config, opts);
-  return result;
 }
 
 export function delegateTool(ctx: Context, config: Config): ToolDefinition<{
