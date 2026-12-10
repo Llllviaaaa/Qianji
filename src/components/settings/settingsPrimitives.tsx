@@ -2,9 +2,10 @@
  * Shared building blocks for Settings pages: layout cards, rows, the switch,
  * the custom select and the shortcut recorder, plus the form defaults.
  */
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import { DEFAULT_SETTINGS, type AppSettings, type SettingsDisplayMode } from "../../types";
+import { useDismissOnOutside } from "../../hooks/useDismissOnOutside";
 
 export function normalizeSettingsDisplayMode(value?: string | null): SettingsDisplayMode {
   return value === "modal" ? "modal" : "page";
@@ -156,24 +157,7 @@ export function SettingsSelect({
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    const onPointer = (event: MouseEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.stopPropagation();
-        setOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", onPointer);
-    document.addEventListener("keydown", onKey, true);
-    return () => {
-      document.removeEventListener("mousedown", onPointer);
-      document.removeEventListener("keydown", onKey, true);
-    };
-  }, [open]);
+  useDismissOnOutside(rootRef, open, setOpen, { nested: true });
 
   const current = options.find((opt) => opt.value === value)?.label ?? value;
 

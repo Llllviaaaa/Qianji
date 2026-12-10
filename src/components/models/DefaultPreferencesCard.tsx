@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Check, ChevronDown, Search } from "lucide-react";
 import type { ProviderModelSummary, ProviderSummary } from "../../lib/harnessProviders";
 import { inferModelThinkingLevels, modelKey } from "../../lib/modelProviders";
 import { preferredThinkingLevelForModel } from "../../lib/thinkingLevels";
 import type { AppSettings } from "../../types";
 import type { Update } from "./modelPageHelpers";
+import { useDismissOnOutside } from "../../hooks/useDismissOnOutside";
 
 export function DefaultPreferencesCard({
   providers,
@@ -85,24 +86,7 @@ function ModelCombobox({
   const [query, setQuery] = useState("");
   const rootRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    const onPointer = (event: MouseEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.stopPropagation();
-        setOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", onPointer);
-    document.addEventListener("keydown", onKey, true);
-    return () => {
-      document.removeEventListener("mousedown", onPointer);
-      document.removeEventListener("keydown", onKey, true);
-    };
-  }, [open]);
+  useDismissOnOutside(rootRef, open, setOpen, { nested: true });
 
   const needle = query.trim().toLowerCase();
   const filtered = groups

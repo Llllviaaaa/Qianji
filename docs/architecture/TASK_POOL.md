@@ -127,7 +127,7 @@ Branch `refactor/entropy-round-2` off `68aa613`. One commit per batch; every bat
 - [ ] **R2-7 — PD-04-bound renderer clones**: these need either an SDK export through `@qianji/client` or the PD-04 decision.
   - `src/builtin-plugins/*` vs `src/components/*`: `parseConfirmDiffMessage`, `diffLineClass`, `PlanProgressRing`, `DockLeftIcon`, `sortEntries`, the diagram helpers, `computeContextUsageMetrics`, `tierBadgeVariant`.
   - The workbench tiling math (`walk`, `detectPaneDropZone`).
-- [ ] **R2-9 — Dismissable-layer primitive (design system)**:
+- [ ] **R2-9 — Dismissable-layer primitive (design system)** (host part started: `src/hooks/useDismissOnOutside.ts` now serves `GitActionButton`, `WorkspaceOpeners`, `DefaultPreferencesCard`, `SettingsSelect`; clone burn-down list 21 → 18):
   - About 31 hand-rolled "close on outside pointer / Escape" effects use three event variants (bubble `pointerdown`, bubble `mousedown`, capture `pointerdown` + capture Escape with `stopPropagation`). 22 of them are in `src/builtin-plugins/*` and 7 in host components.
   - The `@qianji/client-primitives` `Popover` already exists. Add one public `useDismissableLayer` (or route these through `Popover`) to `@qianji/client-primitives`, then migrate host and built-in callers with UI tests.
 - [ ] **R2-8 — Bundled plugin approval helper**: `isTypingInExternalEditable` is duplicated between `plugins/permission` and `plugins/question`. Bundled plugins cannot import each other, so it belongs in the `@qianji/client` SDK.

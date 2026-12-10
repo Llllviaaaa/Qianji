@@ -109,8 +109,6 @@ const ALLOWED_CLONES: Readonly<Record<string, string>> = {
 const KNOWN_CLONES: readonly string[] = [
   "<anonymous> @ src/builtin-plugins/core-composer/CoreComposerInput.tsx == <anonymous> @ src/kernel/primitives/hostComposerFactories.tsx",
   "<anonymous> @ src/builtin-plugins/intelligent-ui/IntelligentUiCanvasTab.tsx == <anonymous> @ src/components/workbench/IntelligentUiCanvasTab.tsx",
-  "<anonymous> @ src/components/GitActionButton.tsx == <anonymous> @ src/components/WorkspaceOpeners.tsx",
-  "<anonymous> @ src/components/models/DefaultPreferencesCard.tsx == <anonymous> @ src/components/settings/settingsPrimitives.tsx",
   "DockLeftIcon @ src/builtin-plugins/core-shell/shellHelpers.tsx == DockLeftIcon @ src/components/common/ChromeIcons.tsx",
   "HomeWorkspaceTrustBanner @ src/builtin-plugins/core-home/CoreHomePlugin.tsx == HubWorkspaceTrustBanner @ src/builtin-plugins/core-hubs/CoreHubsPlugin.tsx",
   "PlanProgressRing @ src/builtin-plugins/core-conversation/CoreConversationHeaderAndDock.tsx == PlanProgressRing @ src/components/ConversationPlan.tsx",
@@ -122,7 +120,6 @@ const KNOWN_CLONES: readonly string[] = [
   "failAll @ packages/mcp/src/client.ts == rejectPending @ packages/browser/src/cdp-client.ts",
   "handleFieldKeyDown @ src/builtin-plugins/core-conversation/CoreConversationApprovalAndFooter.tsx == handleFieldKeyDown @ src/components/ExtensionDialog.tsx",
   "isTypingInExternalEditable @ plugins/permission/approval-card.tsx == isTypingInExternalEditable @ plugins/question/approval-helpers.ts",
-  "onKey @ src/components/models/DefaultPreferencesCard.tsx == onKey @ src/components/settings/settingsPrimitives.tsx == onKeyDown @ src/kernel/primitives/hostComponentFactories.tsx",
   "parseConfirmDiffMessage @ src/builtin-plugins/core-conversation/conversationHelpers.ts == parseConfirmDiffMessage @ src/components/ExtensionPermissionFallback.tsx == parseConfirmDiffSegments @ plugins/permission/shared.ts",
   "sanitizePlantUmlSvg @ src/builtin-plugins/diagram-viewer/diagramEngine.ts == sanitizePlantUmlSvg @ src/components/DiagramBlock.tsx",
   "sortEntries @ src/builtin-plugins/core-workbench/CoreWorkspaceFileTree.tsx == sortEntries @ src/components/workbench/WorkspaceFilesTab.tsx",
