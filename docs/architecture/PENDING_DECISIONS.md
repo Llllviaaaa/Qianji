@@ -80,6 +80,11 @@
 - **Why Deferred**: built-in and bundled plugins may import only public contracts (ADR 0023), so sharing one copy means adding it to `@qianji/client` / `@qianji/client-primitives`, a surface third-party plugins then depend on. Data formats and the rules that read them went to `@qianji/protocol` instead. What remains is UI behaviour (some of it pure, such as the tiling math), which does not belong in the wire contract package.
 - **Decision Needed**: which of these helpers become public SDK exports, and which stay duplicated until PD-04 removes one side.
 
+### PD-14: Two Half-Wired Features
+Both are listed as `UNWIRED` in `tests/test-dead-exports.test.ts`.
+- **Per-project editor choice**: `preferredEditorFor` still reads a remembered choice first, but nothing writes one. The picker that called `rememberProjectEditor` was in the legacy shell removed by #210, and the built-in shell has no equivalent. **Decide**: add an "open in…" picker, or delete the per-project memory and keep only the Settings default.
+- **Execution node gateway**: `createExecutionGateway` (`packages/host/src/bot/computer/execution-gateway.ts`) is the server side of `rokbot-execution/v1`. The Host only uses the client side (`testExecutionNodeHealth`, `validateExecutionNode`); no command or script starts the gateway, only tests do. **Decide**: ship it as something a user can run on the remote machine, or delete it. It handles authentication and proxying, so it should not stay as unexercised code indefinitely.
+
 ---
 
 ## Resolved Decisions

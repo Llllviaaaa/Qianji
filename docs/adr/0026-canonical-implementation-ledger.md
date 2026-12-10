@@ -25,6 +25,8 @@
 
 新增共享逻辑时，要么复用账本里的规范实现，要么把新实现登记进账本；不允许再复制一份。
 
+同一规则还有一种隐蔽的第二份实现：经过测试的函数没有任何生产调用方，线上跑的是另一份没有测试的拷贝。[`tests/test-dead-exports.test.ts`](../../tests/test-dead-exports.test.ts) 因此要求每个导出函数都有生产代码引用；测试钩子、公共 API 等例外登记在它的 `ALLOWED` 名单里，每条写明理由，只能减不能增。
+
 ### 2. 契约下沉到契约包
 
 - **RPC 参数校验归 `@qianji/rpc`**（[`packages/rpc/src/params.ts`](../../packages/rpc/src/params.ts)），取代 0025 的 `packages/host/src/rpc-params.ts`。新增 `optCwd`、`reqExistingCwd`、`optScope`、`reqSession`。Host、功能包和官方插件都从同一处导入。`@qianji/host` 的 `rpc.ts` 不再转发 `RpcError`/`RpcCall`，避免同一符号有两条导入路径。
