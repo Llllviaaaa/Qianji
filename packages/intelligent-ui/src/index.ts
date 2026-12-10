@@ -95,7 +95,7 @@ export function renderUiTool(ctx: Context): ToolDefinition<Record<string, unknow
         },
         spec: {
           type: "object",
-          description: "For 'declarative': {state?:{...}, blocks:[...]}. Blocks: controls {type:'controls',title?,items:[{key,label,kind:'slider'|'number'|'text'|'select'|'toggle',min?,max?,step?,unit?,options?:[{label,value}]}]}; stats {type:'stats',title?,items:[{label,value?,formula?,unit?,prefix?,suffix?,decimals?,tone?}]} (formulas use state keys & Math.*); chart {type:'chart',chartType:'bar'|'line'|'area'|'donut',title?,unit?,items:[{label,value?,formula?,color?}]}; table {type:'table',title?,searchable?,columns,rows}; tabs {type:'tabs',tabs:[{id,label,blocks}]}; form {type:'form',title?,submitLabel?,promptTemplate}; callout {type:'callout',tone?,title?,body}; checklist {type:'checklist',title?,items:[{id,label,checked?}]}.",
+          description: "For 'declarative': {state?:{...}, blocks:[...]}. Blocks: controls {type:'controls',title?,items:[{key,label,kind:'slider'|'number'|'text'|'select'|'toggle',min?,max?,step?,unit?,options?:[{label,value}]}]}; stats {type:'stats',title?,items:[{label,value?,formula?,prefix?,suffix?,decimals?,caption?,tone?}]} (formulas use state keys & Math.*); chart {type:'chart',kind:'bar'|'line'|'area'|'donut',title?,unit?,series:[{label,value?,formula?,tone?}]}; table {type:'table',title?,searchable?,columns,rows}; tabs {type:'tabs',items:[{id,label,blocks}]}; form {type:'form',title?,submitLabel?,promptTemplate}; callout {type:'callout',tone?,title?,body}; checklist {type:'checklist',title?,items:[{id,label,checked?}]}.",
         },
         html: {
           type: "string",

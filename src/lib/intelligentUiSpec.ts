@@ -171,6 +171,40 @@ export function coerceStateMap(raw: unknown): IntelligentUiStateMap {
   return result;
 }
 
+/**
+ * Maps the field names an earlier `render_ui` description advertised onto the
+ * ones the renderer reads. Recorded sessions still carry the old names.
+ */
+function currentFieldNames(block: unknown): unknown {
+  if (!isRecord(block)) return block;
+  if (block.type === "chart" && block.series === undefined && Array.isArray(block.items)) {
+    const { chartType, items, ...rest } = block;
+    return { ...rest, ...(chartType === undefined ? {} : { kind: chartType }), series: items };
+  }
+  if (block.type === "tabs") {
+    const { tabs, ...rest } = block;
+    const items = rest.items ?? tabs;
+    if (!Array.isArray(items)) return block;
+    return {
+      ...rest,
+      items: items.map((tab: unknown) =>
+        isRecord(tab) && Array.isArray(tab.blocks) ? { ...tab, blocks: tab.blocks.map(currentFieldNames) } : tab,
+      ),
+    };
+  }
+  if (block.type === "stats" && Array.isArray(block.items)) {
+    return {
+      ...block,
+      items: block.items.map((item: unknown) => {
+        if (!isRecord(item) || typeof item.unit !== "string" || item.suffix !== undefined) return item;
+        const { unit, ...rest } = item;
+        return { ...rest, suffix: ` ${unit}` };
+      }),
+    };
+  }
+  return block;
+}
+
 export function parseDeclarativeSpec(raw: unknown): IntelligentUiDeclarativeSpec | undefined {
   let candidate: unknown = raw;
   if (typeof raw === "string" && raw.trim()) {
@@ -183,9 +217,11 @@ export function parseDeclarativeSpec(raw: unknown): IntelligentUiDeclarativeSpec
   if (!isRecord(candidate) || !Array.isArray(candidate.blocks) || candidate.blocks.length === 0) {
     return undefined;
   }
-  const blocks = candidate.blocks.filter(
-    (item): item is IntelligentUiBlock => isRecord(item) && typeof item.type === "string" && item.type.trim() !== "",
-  );
+  const blocks = candidate.blocks
+    .map(currentFieldNames)
+    .filter(
+      (item): item is IntelligentUiBlock => isRecord(item) && typeof item.type === "string" && item.type.trim() !== "",
+    );
   if (blocks.length === 0) return undefined;
   return {
     state: coerceStateMap(candidate.state),
