@@ -17,7 +17,8 @@ import { SlotHost, clientSlotsRegistry } from "@qianji/client-slots";
 import { SlotEntryHost } from "../common/ErrorBoundary";
 import { useFileActions } from "../WorkspaceOpeners";
 import { agent } from "../../lib/agent";
-import { matchFileViewer, useClientContributions } from "../../lib/clientContributions";
+import { findFileViewer } from "@qianji/protocol";
+import { useClientContributions } from "../../lib/clientContributions";
 import { describeError } from "../../lib/errors";
 import { resolveWorkspacePath } from "../../lib/workspaceEditors";
 import { useAppStore } from "../../store";
@@ -157,10 +158,7 @@ export function CodeEditorTab({ cwd }: CodeEditorTabProps) {
     );
   }
 
-  const customViewer = matchFileViewer(contributions.fileViewers, {
-    path: activeFile.path,
-    mimeType: activeFile.mimeType,
-  });
+  const customViewer = findFileViewer(contributions.fileViewers, activeFile.path, activeFile.mimeType);
   const hasSlotFileViewer =
     clientSlotsRegistry.getKeyedCandidates("workbench.fileViewer", activeFile.path).length > 0;
   const hasCustomViewer = hasSlotFileViewer || customViewer !== undefined;

@@ -3,7 +3,7 @@
  * `conversation.toolCall`, `conversation.markdown.codeBlock`, and legacy
  * `conversation.message.actions` bridge (ADR 0023 `core-conversation`).
  */
-import { toolFilePath } from "@qianji/protocol";
+import { matchesNamePattern, toolFilePath } from "@qianji/protocol";
 import { useState, type ReactNode } from "react";
 import {
   Check,
@@ -19,7 +19,6 @@ import {
   useFrontendService,
   type ClientCodeBlockRendererContribution,
   type ClientMessageActionContribution,
-  type ClientToolRendererContribution,
   type CodeBlockRendererSlotContext,
   type MessageActionSlotContext,
   type ToolRendererSlotContext,
@@ -82,22 +81,6 @@ function LegacyContribBox<TContext>({
       </SlotKernelErrorBoundary>
     </div>
   );
-}
-
-function matchLegacyToolRenderer(
-  renderers: readonly ClientToolRendererContribution[],
-  toolName: string,
-): ClientToolRendererContribution | undefined {
-  const normalized = toolName.trim();
-  for (const item of renderers) {
-    for (const pattern of item.toolNames) {
-      const clean = pattern.trim();
-      if (clean === "" ) continue;
-      if (clean === "*" || clean === normalized) return item;
-      if (clean.endsWith("*") && normalized.startsWith(clean.slice(0, -1))) return item;
-    }
-  }
-  return undefined;
 }
 
 function matchLegacyCodeBlockRenderer(
@@ -173,7 +156,7 @@ export function CoreToolCallCard({
   const contributions = useClientContributions();
   const workbenchService = useFrontendService("workbenchService");
 
-  const legacyRenderer = matchLegacyToolRenderer(contributions.toolRenderers, call.name);
+  const legacyRenderer = contributions.toolRenderers.find((item) => matchesNamePattern(item.toolNames, call.name));
   if (legacyRenderer !== undefined) {
     const legacyCtx: ToolRendererSlotContext = {
       cwd: cwd ?? "",

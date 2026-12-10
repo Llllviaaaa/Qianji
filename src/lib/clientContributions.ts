@@ -9,7 +9,7 @@
  */
 import { useSyncExternalStore } from "react";
 import { Context, Service } from "@deepseek-ai/cordis";
-import { CLIENT_SLOT_CATALOG, type ClientSlotMetadata } from "@qianji/protocol";
+import { CLIENT_SLOT_CATALOG, findFileViewer, matchesNamePattern, type ClientSlotMetadata } from "@qianji/protocol";
 import type { UiMessage } from "../types";
 import type { AppearanceThemeDefinition } from "./appearanceCatalog";
 import { injectPluginGlobalStyle } from "../kernel/runtime/pluginStyles";
@@ -70,64 +70,13 @@ function sortByOrder<T extends { id: string; order?: number }>(items: Iterable<T
   return [...items].sort((a, b) => (a.order ?? 100) - (b.order ?? 100) || a.id.localeCompare(b.id));
 }
 
-function normalizeExt(ext: string): string {
-  const trimmed = ext.trim().toLowerCase();
-  if (trimmed === "") return "";
-  return trimmed.startsWith(".") ? trimmed.slice(1) : trimmed;
-}
-
-/** Match the highest-priority registered `ClientFileViewerContribution` for a file path / MIME type. */
-export function matchFileViewer(
-  viewers: readonly ClientFileViewerContribution[],
-  file: { path: string; mimeType?: string },
-): ClientFileViewerContribution | undefined {
-  const lowerPath = file.path.toLowerCase();
-  const lastDot = lowerPath.lastIndexOf(".");
-  const fileExt = lastDot >= 0 ? lowerPath.slice(lastDot + 1) : "";
-  const lowerMime = file.mimeType?.trim().toLowerCase() ?? "";
-
-  for (const viewer of viewers) {
-    if (viewer.extensions !== undefined && fileExt !== "") {
-      for (const rawExt of viewer.extensions) {
-        if (normalizeExt(rawExt) === fileExt) {
-          return viewer;
-        }
-      }
-    }
-    if (viewer.mimeTypes !== undefined && lowerMime !== "") {
-      for (const rawMime of viewer.mimeTypes) {
-        const pattern = rawMime.trim().toLowerCase();
-        if (pattern === "") continue;
-        if (pattern.endsWith("/*")) {
-          const prefix = pattern.slice(0, -1);
-          if (lowerMime.startsWith(prefix)) return viewer;
-        } else if (lowerMime === pattern) {
-          return viewer;
-        }
-      }
-    }
-  }
-  return undefined;
-}
-
 /** Match the highest-priority registered `ClientToolRendererContribution` for a tool call name. */
 export function matchToolRenderer(
   renderers: readonly ClientToolRendererContribution[],
   toolName: string,
 ): ClientToolRendererContribution | undefined {
-  const normalized = toolName.trim();
-  if (normalized === "") return undefined;
-  for (const renderer of renderers) {
-    for (const pattern of renderer.toolNames) {
-      const clean = pattern.trim();
-      if (clean === "") continue;
-      if (clean === "*" || clean === normalized) return renderer;
-      if (clean.endsWith("*") && normalized.startsWith(clean.slice(0, -1))) {
-        return renderer;
-      }
-    }
-  }
-  return undefined;
+  if (toolName.trim() === "") return undefined;
+  return renderers.find((renderer) => matchesNamePattern(renderer.toolNames, toolName));
 }
 
 /** Match the highest-priority registered `ClientCodeBlockRendererContribution` for a fence language. */
@@ -222,7 +171,7 @@ export class ClientContributionRegistry {
   }
 
   findFileViewer(file: { path: string; mimeType?: string }): ClientFileViewerContribution | undefined {
-    return matchFileViewer(this.snapshot.fileViewers, file);
+    return findFileViewer(this.snapshot.fileViewers, file.path, file.mimeType);
   }
 
   findCodeBlockRenderer(language: string): ClientCodeBlockRendererContribution | undefined {

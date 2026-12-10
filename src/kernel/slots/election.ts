@@ -4,6 +4,7 @@
  */
 import type { ReactNode } from "react";
 import type { Context } from "@deepseek-ai/cordis";
+import { matchesNamePattern } from "@qianji/protocol";
 import {
   SlotOwnershipError,
   StaleAuthorizationError,
@@ -72,16 +73,7 @@ export function matchesRouteKey(
   if (entry.keys === undefined || entry.keys.length === 0) {
     return true;
   }
-  const normalized = routeKey.trim();
-  for (const rawPattern of entry.keys) {
-    const pattern = rawPattern.trim();
-    if (pattern === "") continue;
-    if (pattern === "*" || pattern === normalized) return true;
-    if (pattern.endsWith("*") && normalized.startsWith(pattern.slice(0, -1))) {
-      return true;
-    }
-  }
-  return false;
+  return matchesNamePattern(entry.keys, routeKey);
 }
 
 function isContextFiberDisposed(ctx: Context | undefined): boolean {
