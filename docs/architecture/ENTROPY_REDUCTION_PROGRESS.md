@@ -156,4 +156,13 @@ The first audit table did not cover these areas.
 | Unreferenced exports had no guard | Nothing stopped dead or test-only functions from accumulating again | `tests/test-dead-exports.test.ts` fails on a new one; every exception carries a reason (R2-42). Two half-wired features are recorded as PD-14. |
 | Second plugin reconciler | `ReloadablePlugins` kept loading and disposing plugins by config in tests after `PluginManager` took over in production; unused constants and a file of avatar images nothing rendered sat beside it | Deleted; the leak test drives the plugins directly, and the guard now covers classes and constants (R2-43). |
 | Review findings | Host and built-in code review each wrapped the shared parser with their own "which messages count" rule | One `reviewCommentsOfMessages` in `@qianji/protocol` (R2-44). |
+| Plugin contribution matching | Which tool names and file types a plugin claims was decided by separate matchers in the host and in two built-in views | `matchesNamePattern` and `findFileViewer` in `@qianji/protocol` (R2-45). |
+| Question answers | The fallback dialog and the question card built the answer payload by hand | `answerForOption` and `answerForCustomText` in `@qianji/protocol` (R2-46). |
+| OAuth credentials | GitHub and Google saved and cleared keychain overrides with the same code | One helper, with the first test of that behaviour (R2-47). |
+| Slot subscription | Four shell components wired up the same registry subscription | `useSlotRegistryVersion` inside the plugin (R2-48). |
+| Labels | Clock, size, feed age, duration and memory labels each had a second implementation under another name; the `/usage` copy could print 60 seconds past the minute | One function per label (R2-49, R2-52). |
+| Security rules | Three copies folded paths before permission matching; about twenty places detected the desktop shell by hand | `foldPathForMatch` in `@qianji/protocol`; one shell check per boundary, guarded (R2-50). |
+| Escaping | HTML was escaped with three different character sets; regex escaping was copied inline | `escapeHtml` and `escapeRegExp` in `@qianji/protocol` (R2-51). |
+| Behaviour check | Unifying readers was verified only by updated tests | Pre-refactor readers run beside current ones; two regressions found and fixed (R2-53). |
+| Similar pairs | Pairs found by the structural scan had no recorded verdict | All 50 recorded in [SIMILARITY_REVIEW.md](SIMILARITY_REVIEW.md), with the scan committed as `scripts/find-similar-functions.mjs` (R2-54). |
 

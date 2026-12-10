@@ -148,6 +148,15 @@ Branch `refactor/entropy-round-2` off `68aa613`. One commit per batch; every bat
 - [x] **R2-42 — Dead export guard**: added; half-wired features moved to PD-14.
 - [x] **R2-43 — Dead values**: removed `ReloadablePlugins` and unused constants; guard extended to them.
 - [x] **R2-44 — Review findings of a transcript**: one derivation for both review views.
+- [x] **R2-45 — Contribution matching**: one tool-name matcher and one file viewer lookup.
+- [x] **R2-46 — Question answers**: built in the protocol.
+- [x] **R2-47 — OAuth credential storage**: one helper for both providers.
+- [x] **R2-48 — Slot registry subscription**: one hook in the shell plugin.
+- [x] **R2-49 / R2-52 — Labels**: one formatter per label.
+- [x] **R2-50 — Path folding, shell detection, JSON object files**: one rule each.
+- [x] **R2-51 — Escaping**: one HTML and one regex escaper.
+- [x] **R2-53 — Behaviour check**: differential run against `68aa613`; two regressions fixed.
+- [x] **R2-54 — Similarity review**: every remaining pair has a verdict ([SIMILARITY_REVIEW.md](SIMILARITY_REVIEW.md)).
 - [x] **R2-13 to R2-22**: shared domain types, permission and frequency lists, import cycles, token comparison, design tokens, message formats, menu dismissal, wire vocabularies and the Intelligent UI parser (plus the `render_ui` field-name fix). See the second audit table in [`ENTROPY_REDUCTION_PROGRESS.md`](ENTROPY_REDUCTION_PROGRESS.md).
 - [ ] **R2-7 — PD-04-bound renderer clones** (blocked on PD-13 / PD-04): these need either an SDK export through `@qianji/client` or the PD-04 decision. The current list is whatever `KNOWN_CLONES` and `PARALLEL_NAMES` in `tests/test-canonical-implementations.test.ts` hold.
 - [ ] **R2-9 — Dismissable-layer primitive (design system)** (host part started: `src/hooks/useDismissOnOutside.ts` now serves `GitActionButton`, `WorkspaceOpeners`, `DefaultPreferencesCard`, `SettingsSelect`; clone burn-down list 21 → 18):
