@@ -117,3 +117,16 @@ Baseline `68aa613` (10 feature commits after Wave 7). Branch `refactor/entropy-r
 | API contracts | Untyped RPC method names | Blocked on PD-12. |
 
 Open tasks R2-7, R2-8 and R2-9 all wait on PD-13.
+
+## Round 2 Second Audit Pass
+
+The first audit table did not cover these areas.
+
+| Area | Finding | Outcome |
+|---|---|---|
+| Domain models | About 30 types redeclared a protocol type; the Host and renderer Bot file classifiers had drifted (`.env`, `dockerfile`) | One definition in `@qianji/protocol`, guarded (R2-13). |
+| Permissions / auth | Permission, agent-mode and frequency lists hand-written in several places; two constant-time token comparisons | Lists in protocol, guarded (R2-14); one `timingSafeTokenEqual` (R2-16). |
+| Module boundaries | 7 file-level import cycles | All removed, guarded (R2-15). All 37 packages export only their root and nothing deep-imports. |
+| UI design system | 4 `--qj-*` tokens used but never defined; each defined token has exactly one defining file | Fixed, guarded (R2-17). |
+| Naming / docs | `@qianji/swarm` had no README | Added. |
+

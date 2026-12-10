@@ -49,6 +49,14 @@
 
 几处实现之间的业务规则差异属于产品决策，先登记到 [PENDING_DECISIONS.md](../architecture/PENDING_DECISIONS.md)，不在熵减中改写。例如 ICS 日历用 09:00–19:00 和 60 分钟空闲块，REST/MCP 用 09:00–18:00 和 30 分钟。
 
+### 6. 领域定义归 `@qianji/protocol`，文件之间无环
+
+协议类型、模式与频率清单，以及 Host 与渲染层必须判断一致的规则（Bot 文件类型、配额错误识别、effort 标识）只在 `@qianji/protocol` 定义。机械约束：
+
+- `tests/test-protocol-types.test.ts`：协议之外不得再声明与协议导出类型同形的类型或字符串联合，也不得手写权限模式 / agent 模式 / 调度频率清单。
+- `tests/test-import-cycles.test.ts`：`src/`、`packages/*/src`、`plugins/` 内不允许文件级运行时循环依赖（含 `@qianji/client*` 别名）。
+- `tests/test-design-tokens.test.ts`：无回退值使用的 `--qj-*` 令牌必须有定义。
+
 ## 后果
 
 - 新增共享工具有了唯一的放置规则，Agent 也有可执行的检查。复制粘贴会在 CI 中失败，并给出规范实现的位置。
