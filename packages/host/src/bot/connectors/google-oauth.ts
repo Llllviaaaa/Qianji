@@ -20,10 +20,14 @@ import {
   type McpOAuthResult,
 } from "./mcp-oauth.ts";
 import {
+  clearOAuthClientOverride,
   createPkceChallenge,
   fetchWithOAuthRetry,
   readLocalDotEnvVars,
+  saveOAuthClientOverride,
   startOAuthLoopbackServer,
+  type OAuthClientOverrideInput,
+  type OAuthClientVaultKeys,
 } from "./oauth-shared.ts";
 
 declare const QIANJI_BUILTIN_GOOGLE_CLIENT_ID: string | undefined;
@@ -117,36 +121,21 @@ export interface GoogleOAuthConfigStatus {
   readonly hasKeychainOverride: boolean;
 }
 
-export async function saveGoogleOAuthClientConfig(
-  credentials: Credentials | undefined,
-  input: { clientId?: string; clientSecret?: string; brokerUrl?: string; clearSecret?: boolean },
-): Promise<void> {
-  if (!credentials?.writable) return;
-  if (input.clientId?.trim()) {
-    await credentials.set(GOOGLE_CLIENT_ID_VAULT_KEY, input.clientId.trim()).catch(() => undefined);
-  }
-  if (input.clearSecret) {
-    await credentials.delete(GOOGLE_CLIENT_SECRET_VAULT_KEY).catch(() => false);
-    await credentials.delete("gws/secret").catch(() => false);
-  } else if (input.clientSecret?.trim()) {
-    await credentials.set(GOOGLE_CLIENT_SECRET_VAULT_KEY, input.clientSecret.trim()).catch(() => undefined);
-  }
-  if (input.brokerUrl?.trim()) {
-    await credentials.set(GOOGLE_BROKER_URL_VAULT_KEY, input.brokerUrl.trim()).catch(() => undefined);
-  }
+const GOOGLE_VAULT_KEYS: OAuthClientVaultKeys = {
+  clientId: GOOGLE_CLIENT_ID_VAULT_KEY,
+  clientSecret: GOOGLE_CLIENT_SECRET_VAULT_KEY,
+  brokerUrl: GOOGLE_BROKER_URL_VAULT_KEY,
+  // Written by the Workspace CLI bridge before native OAuth; still read below.
+  legacySecret: ["gws/secret"],
+  legacyOther: ["gws/client-id"],
+};
+
+export function saveGoogleOAuthClientConfig(credentials: Credentials | undefined, input: OAuthClientOverrideInput): Promise<void> {
+  return saveOAuthClientOverride(credentials, GOOGLE_VAULT_KEYS, input);
 }
 
-export async function clearGoogleOAuthClientConfig(credentials: Credentials | undefined): Promise<void> {
-  if (!credentials?.writable) return;
-  for (const key of [
-    GOOGLE_CLIENT_ID_VAULT_KEY,
-    GOOGLE_CLIENT_SECRET_VAULT_KEY,
-    GOOGLE_BROKER_URL_VAULT_KEY,
-    "gws/client-id",
-    "gws/secret",
-  ]) {
-    await credentials.delete(key).catch(() => false);
-  }
+export function clearGoogleOAuthClientConfig(credentials: Credentials | undefined): Promise<void> {
+  return clearOAuthClientOverride(credentials, GOOGLE_VAULT_KEYS);
 }
 
 export async function inspectGoogleOAuthClientConfig(

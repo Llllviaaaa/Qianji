@@ -22,10 +22,14 @@ import {
   type McpOAuthResult,
 } from "./mcp-oauth.ts";
 import {
+  clearOAuthClientOverride,
   createPkceChallenge,
   fetchWithOAuthRetry,
   readLocalDotEnvVars,
+  saveOAuthClientOverride,
   startOAuthLoopbackServer,
+  type OAuthClientOverrideInput,
+  type OAuthClientVaultKeys,
 } from "./oauth-shared.ts";
 
 export {
@@ -52,29 +56,18 @@ export interface GitHubOAuthClientConfig {
 }
 
 
-export async function saveGitHubOAuthClientConfig(
-  credentials: Credentials | undefined,
-  input: { clientId?: string; clientSecret?: string; brokerUrl?: string; clearSecret?: boolean },
-): Promise<void> {
-  if (!credentials?.writable) return;
-  if (input.clientId?.trim()) {
-    await credentials.set(GITHUB_CLIENT_ID_VAULT_KEY, input.clientId.trim()).catch(() => undefined);
-  }
-  if (input.clearSecret) {
-    await credentials.delete(GITHUB_CLIENT_SECRET_VAULT_KEY).catch(() => false);
-  } else if (input.clientSecret?.trim()) {
-    await credentials.set(GITHUB_CLIENT_SECRET_VAULT_KEY, input.clientSecret.trim()).catch(() => undefined);
-  }
-  if (input.brokerUrl?.trim()) {
-    await credentials.set(GITHUB_BROKER_URL_VAULT_KEY, input.brokerUrl.trim()).catch(() => undefined);
-  }
+const GITHUB_VAULT_KEYS: OAuthClientVaultKeys = {
+  clientId: GITHUB_CLIENT_ID_VAULT_KEY,
+  clientSecret: GITHUB_CLIENT_SECRET_VAULT_KEY,
+  brokerUrl: GITHUB_BROKER_URL_VAULT_KEY,
+};
+
+export function saveGitHubOAuthClientConfig(credentials: Credentials | undefined, input: OAuthClientOverrideInput): Promise<void> {
+  return saveOAuthClientOverride(credentials, GITHUB_VAULT_KEYS, input);
 }
 
-export async function clearGitHubOAuthClientConfig(credentials: Credentials | undefined): Promise<void> {
-  if (!credentials?.writable) return;
-  for (const key of [GITHUB_CLIENT_ID_VAULT_KEY, GITHUB_CLIENT_SECRET_VAULT_KEY, GITHUB_BROKER_URL_VAULT_KEY]) {
-    await credentials.delete(key).catch(() => false);
-  }
+export function clearGitHubOAuthClientConfig(credentials: Credentials | undefined): Promise<void> {
+  return clearOAuthClientOverride(credentials, GITHUB_VAULT_KEYS);
 }
 
 export async function inspectGitHubOAuthClientConfig(
