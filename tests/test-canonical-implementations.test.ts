@@ -104,6 +104,8 @@ const ALLOWED_CLONES: Readonly<Record<string, string>> = {
     "Idempotent disposer in bindCallerEffect (Host) and trackContextEffect (renderer); src/ imports only @qianji/protocol from packages/ (ADR 0005).",
   "add @ src/kernel/services/shared.ts == onChange @ packages/host/src/plugin-connectors.ts == subscribe @ plugins/session-usage/store.ts == subscribe @ plugins/smart-rewind/store.ts":
     "Set-based subscribe idiom in the renderer ServiceEmitter, the Host connector registry, and two bundled plugin stores that cannot import each other (ADR 0005, ADR 0017).",
+  "failAll @ packages/mcp/src/client.ts == rejectPending @ packages/browser/src/cdp-client.ts":
+    "Five-line pending-request teardown in two unrelated transports (CDP, MCP stdio); sharing it would add a package dependency for no shared rule.",
 };
 
 const KNOWN_CLONES: readonly string[] = [
@@ -117,7 +119,6 @@ const KNOWN_CLONES: readonly string[] = [
   "detectPaneDropZone @ src/builtin-plugins/core-workbench/tilingHelpers.ts == detectPaneDropZone @ src/lib/workbenchTiling.ts",
   "diffLineClass @ src/builtin-plugins/core-conversation/conversationHelpers.ts == diffLineClass @ src/components/ExtensionPermissionFallback.tsx",
   "downloadDiagramSvg @ src/builtin-plugins/diagram-viewer/diagramEngine.ts == downloadDiagramSvg @ src/components/DiagramBlock.tsx",
-  "failAll @ packages/mcp/src/client.ts == rejectPending @ packages/browser/src/cdp-client.ts",
   "handleFieldKeyDown @ src/builtin-plugins/core-conversation/CoreConversationApprovalAndFooter.tsx == handleFieldKeyDown @ src/components/ExtensionDialog.tsx",
   "isTypingInExternalEditable @ plugins/permission/approval-card.tsx == isTypingInExternalEditable @ plugins/question/approval-helpers.ts",
   "parseConfirmDiffMessage @ src/builtin-plugins/core-conversation/conversationHelpers.ts == parseConfirmDiffMessage @ src/components/ExtensionPermissionFallback.tsx == parseConfirmDiffSegments @ plugins/permission/shared.ts",
