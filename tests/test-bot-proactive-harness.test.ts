@@ -211,7 +211,9 @@ describe("Independent Proactive Bot Harness & 4 Real Connectors", () => {
 
     // Both meetings must fall on "today", so run at noon whatever the wall clock says.
     vi.useFakeTimers({ toFake: ["Date"], now: new Date().setHours(12, 0, 0, 0) });
-    cleanups.push(() => vi.useRealTimers());
+    cleanups.push(() => {
+      vi.useRealTimers();
+    });
     const now = Date.now();
     const mStart = new Date(now + 10 * 60_000);
     const mEnd = new Date(now + 70 * 60_000);
