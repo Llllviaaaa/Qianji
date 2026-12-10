@@ -3,8 +3,9 @@
  * and `~/.qianji/rules`), static prompt rendering, and on-demand `tools/execute`
  * activation for glob rules and nested subdirectory context files.
  */
+import { leavesDirectory } from "@qianji/kernel";
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, isAbsolute, join, parse, relative, resolve } from "node:path";
+import { dirname, join, parse, relative, resolve } from "node:path";
 import type { Context } from "@deepseek-ai/cordis";
 import "@qianji/tools";
 import { getCachedAlwaysRuleBlocks, getCachedDiscoveredRules } from "./cache.ts";
@@ -285,7 +286,7 @@ export function registerScopedRuleInjector(
     const rules = discoverRules(config.dataDir, env.cwd).filter((rule) => rule.mode === "glob");
     for (const rule of rules) {
       const rel = relative(rule.baseDir, absTarget).replace(/\\/g, "/");
-      if (rel === "" || rel.startsWith("..") || isAbsolute(rel)) continue;
+      if (rel === "" || leavesDirectory(rel)) continue;
       if (!matchesRuleGlobs(rel, rule.globs)) continue;
       const key = `rule:${normalizeComparePath(rule.path)}`;
       if (seen.has(key)) continue;

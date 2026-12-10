@@ -2,6 +2,7 @@
  * Multi-channel plugin installer and updater (`local`, `archive`, `git`, `npm`)
  * for `<dataDir>/plugins` (ADR 0016).
  */
+import { leavesDirectory } from "@qianji/kernel";
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import {
@@ -15,7 +16,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import type { PluginInstallOrigin, PluginInstallParams } from "@qianji/protocol";
 import { HOST_SHARED_MODULES } from "./plugin-bridge.ts";
 import { readPluginManifest, type DiscoveredPluginManifest } from "./plugin-manifest.ts";
@@ -84,7 +85,7 @@ function assertNoEscapingLinks(rootDir: string, currentDir: string = rootDir): v
     if (stat.isSymbolicLink()) {
       const target = canonicalPath(full);
       const rel = relative(canonicalRoot, target);
-      if (rel.startsWith("..") || isAbsolute(rel)) {
+      if (leavesDirectory(rel)) {
         throw new Error(`Archive contains a symbolic link escaping the plugin root: ${item}`);
       }
       continue;
@@ -480,7 +481,7 @@ export function removeUserPluginFiles(dataDir: string, pluginId: string, discove
     if (!existsSync(dir)) continue;
     const real = canonicalPath(dir);
     const rel = relative(managedRoot, real);
-    if (!rel.startsWith("..") && !isAbsolute(rel) && rel !== "") {
+    if (!leavesDirectory(rel) && rel !== "") {
       rmSync(real, { recursive: true, force: true });
     }
   }

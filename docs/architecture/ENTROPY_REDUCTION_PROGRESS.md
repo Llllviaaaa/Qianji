@@ -144,4 +144,5 @@ The first audit table did not cover these areas.
 | Data contracts | The question request envelope had its own types, parser and reply writer in both the question plugin and the host dialog, and the parsers had drifted | `@qianji/protocol` owns the envelope and the reply (R2-30). |
 | Domain rules and security policy | How a user message is classified (goal, skill, command) was written three times, the widget sandbox CSP three times, and context usage, review comment ids, diff totals and dev server port detection twice each | One of each in `@qianji/protocol` (R2-31). |
 | Utilities (host) | A structural comparison that ignores names found a second ZIP writer in the observability plugin, a second set of bot feed payload parsers and a copy of the kernel's disposer binding | ZIP writer in `@qianji/kernel`, one `bot/feed-payload.ts`, `bindCallerEffect` reused (R2-32). |
+| Security rules | About fifteen places tested by hand whether a relative path leaves its base directory, in several different spellings | `leavesDirectory` in `@qianji/kernel`; `tests/test-path-containment.test.ts` rejects new prefix tests (R2-33). |
 

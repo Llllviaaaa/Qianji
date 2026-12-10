@@ -97,6 +97,7 @@ const CANONICAL_HOMES: Record<string, string | null> = {
   latestTaskPlan: "packages/protocol/src/task-plan.ts",
   currentPlanStepIndex: "packages/protocol/src/task-plan.ts",
   toolNameTail: null,
+  leavesDirectory: "packages/kernel/src/path-containment.ts",
   zip: "packages/kernel/src/zip.ts",
   crc32: "packages/kernel/src/zip.ts",
   buildZipArchive: null,

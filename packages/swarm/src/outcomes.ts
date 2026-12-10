@@ -3,6 +3,7 @@
  * (`completedAt`, `waitingOn`), live `currentStep` formatting, and
  * `Screenshot:` reel extraction (`@qianji/swarm`).
  */
+import { leavesDirectory } from "@qianji/kernel";
 import { relative, resolve } from "node:path";
 import type {
   SwarmBoardMessage,
@@ -318,7 +319,7 @@ function shortenPathForStep(rawPath: string, baseCwd?: string): string {
       const absBase = resolve(baseCwd);
       const absTarget = resolve(absBase, trimmed);
       const rel = relative(absBase, absTarget).replace(/\\/g, "/");
-      if (rel !== "" && !rel.startsWith("../") && rel !== "..") {
+      if (rel !== "" && !leavesDirectory(rel)) {
         return rel;
       }
     } catch {

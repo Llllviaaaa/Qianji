@@ -2,6 +2,7 @@
  * Action execution and confirmation gating for the built-in `plugin_manager`
  * Agent development tool.
  */
+import { leavesDirectory } from "@qianji/kernel";
 import { existsSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import type { Context } from "@deepseek-ai/cordis";
@@ -143,7 +144,7 @@ export async function executePluginManagerAction(
       return textOutput("Unable to resolve target scaffold directory.", true);
     }
     const relToWorkspace = relative(resolve(env.cwd), targetDir);
-    if (relToWorkspace.startsWith("..") || isAbsolute(relToWorkspace)) {
+    if (leavesDirectory(relToWorkspace)) {
       return textOutput(
         `Scaffold target must stay inside the current workspace (${env.cwd}), got: ${targetDir}`,
         true,

@@ -3,6 +3,7 @@
  * folders) under `<dataDir>/plugins/*` and trusted `<workspace>/.qianji/plugins/*`
  * (ADR 0016).
  */
+import { leavesDirectory } from "@qianji/kernel";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, isAbsolute, join, parse, relative, resolve } from "node:path";
 import { errorMessage, isRecord, type PluginConnectorManifest, type PluginTargetMode, type PluginTier } from "@qianji/protocol";
@@ -79,7 +80,7 @@ export function resolveInsideDir(rootDir: string, subpath: string): string | und
     ? canonicalPath(subpath)
     : resolve(normalizedRoot, subpath);
   const rel = relative(normalizedRoot, rawCandidate);
-  if (rel.startsWith("..") || isAbsolute(rel)) return undefined;
+  if (leavesDirectory(rel)) return undefined;
   if (!existsSync(rawCandidate)) return undefined;
   const realCandidate = canonicalPath(rawCandidate);
   const realKey = pathComparisonKey(realCandidate);
@@ -103,7 +104,7 @@ export function resolveBundlerMetafileInput(
   const pluginRootKey = pathComparisonKey(pluginRootCanonical);
   const insideRoot = (candidate: string): boolean => {
     const rel = relative(pluginRootCanonical, candidate);
-    if (rel.startsWith("..") || isAbsolute(rel)) return false;
+    if (leavesDirectory(rel)) return false;
     const key = pathComparisonKey(candidate);
     return key === pluginRootKey || key.startsWith(`${pluginRootKey}/`);
   };

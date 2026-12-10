@@ -3,9 +3,10 @@
  * project boundary detection, nested subdirectory discovery, and bounded
  * `@path` import expansion.
  */
+import { leavesDirectory } from "@qianji/kernel";
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, dirname, extname, isAbsolute, join, parse, relative, resolve } from "node:path";
+import { basename, dirname, extname, join, parse, relative, resolve } from "node:path";
 
 export const SHARED_CONTEXT_FILES = ["AGENTS.md", "CLAUDE.md"] as const;
 export const LOCAL_CONTEXT_FILES = ["AGENTS.local.md", "CLAUDE.local.md"] as const;
@@ -64,7 +65,7 @@ export function isPathInside(childPath: string, parentDir: string): boolean {
   const comparableChild = process.platform === "win32" ? child.toLowerCase() : child;
   const comparableParent = process.platform === "win32" ? parent.toLowerCase() : parent;
   const rel = relative(comparableParent, comparableChild);
-  return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
+  return !leavesDirectory(rel);
 }
 
 /**

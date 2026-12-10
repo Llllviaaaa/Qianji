@@ -31,6 +31,7 @@ import {
   realpathNearest,
   resolveLocalReadPath,
   resolveLocalWritePath,
+  isInsideDir,
 } from "./local-path-guard.ts";
 import { findLocalFiles, grepLocalFiles } from "./local-search.ts";
 import type { BoxDirEntry, BoxExecResult, BoxReadFileResult, SandBox } from "./remote-box.ts";
@@ -140,14 +141,10 @@ export class LocalExecController implements SandBox {
     const target = normalizeLocalPath(root, requestedPath);
     const api = process.platform === "win32" ? path.win32 : path.posix;
     const fold = process.platform === "linux" ? (v: string) => v : (v: string) => v.toLowerCase();
-    const check = (base: string, cand: string): boolean => {
-      const rel = api.relative(fold(api.resolve(base)), fold(api.resolve(cand)));
-      return rel === "" || (!rel.startsWith(`..${api.sep}`) && rel !== ".." && !api.isAbsolute(rel));
-    };
-    if (!check(root, target)) return false;
+    if (!isInsideDir(api, fold, root, target)) return false;
     const realRoot = await realpathNearest(root).catch(() => root);
     const realTarget = await realpathNearest(target).catch(() => target);
-    return check(realRoot, realTarget);
+    return isInsideDir(api, fold, realRoot, realTarget);
   }
 
   async resolveReadTarget(requestedPath: string): Promise<string> {

@@ -2,6 +2,7 @@
  * Bun/esbuild client bundler and plugin-root import boundary enforcement for
  * dynamic plugin client entries (ADR 0016).
  */
+import { leavesDirectory } from "@qianji/kernel";
 import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -115,7 +116,7 @@ function loadNodeEsbuild(): EsbuildModule {
 function isPathInsidePluginRoot(pluginRootCanonical: string, pluginRootKey: string, candidatePath: string): boolean {
   const canonicalTarget = canonicalPath(candidatePath);
   const lexicalRel = relative(pluginRootCanonical, canonicalTarget);
-  if (lexicalRel.startsWith("..") || isAbsolute(lexicalRel)) {
+  if (leavesDirectory(lexicalRel)) {
     return false;
   }
   const realKey = pathComparisonKey(canonicalTarget);
@@ -134,7 +135,7 @@ function assertImportInsidePluginRoot(
     ? canonicalPath(specifier)
     : resolve(baseCanonical, specifier);
   const lexicalRel = relative(pluginRootCanonical, rawCandidate);
-  if (lexicalRel.startsWith("..") || isAbsolute(lexicalRel)) {
+  if (leavesDirectory(lexicalRel)) {
     throw new Error(`Client import "${specifier}" escapes plugin directory "${pluginDir}"`);
   }
   const rawKey = pathComparisonKey(rawCandidate);

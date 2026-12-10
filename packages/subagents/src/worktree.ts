@@ -2,6 +2,7 @@
  * Isolated Git Worktree lifecycle and patch extraction/application for
  * parallel `workspace-write` subagents, with dirty working-tree inheritance.
  */
+import { leavesDirectory } from "@qianji/kernel";
 import type { SwarmWorktreeMergeSummary } from "@qianji/protocol";
 import { spawn } from "node:child_process";
 import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -179,7 +180,7 @@ export async function prepareIsolatedWorktree(
     return { ok: false, error: added.stderr || "Failed to create temporary Git worktree." };
   }
   const baseHead = await syncDirtyParentState(repoRoot, wtRoot, headSha, signal);
-  const sessionCwd = relSubdir === "" || relSubdir === "." || relSubdir.startsWith("..")
+  const sessionCwd = relSubdir === "" || relSubdir === "." || leavesDirectory(relSubdir)
     ? wtRoot
     : join(wtRoot, relSubdir);
   return { ok: true, worktree: { repoRoot, wtRoot, baseHead, sessionCwd } };
