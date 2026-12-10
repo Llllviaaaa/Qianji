@@ -10,12 +10,12 @@
  * Rust scheduler keeps its own tasks for the Pi engine until P5, so the two
  * never fire the same task.
  */
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { randomUUID } from "node:crypto";
 import { Context, Service } from "@deepseek-ai/cordis";
 import type { RunOutcome } from "@qianji/agent";
-import { writeJsonAtomic } from "@qianji/kernel";
+import { writeFileAtomic, writeJsonAtomic } from "@qianji/kernel";
 import {
   errorMessage,
   ErrorCode,
@@ -402,7 +402,7 @@ export class Schedule extends Service {
     // ends); keep it to the latest runs once it has grown well past that.
     if (existsSync(this.config.runsFile) && readFileSync(this.config.runsFile, "utf8").split("\n").length > RUN_HISTORY_LIMIT * 4) {
       const kept = this.runs(undefined, RUN_HISTORY_LIMIT).reverse();
-      writeFileSync(this.config.runsFile, kept.map((run) => `${JSON.stringify(run)}\n`).join(""));
+      writeFileAtomic(this.config.runsFile, kept.map((run) => `${JSON.stringify(run)}\n`).join(""));
     }
     if (this.tasks.length > 0) this.persist();
   }
