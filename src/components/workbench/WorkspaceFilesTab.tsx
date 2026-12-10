@@ -4,16 +4,14 @@ import {
   ChevronDown,
   ChevronRight,
   ChevronsDownUp,
-  FileCode2,
-  FileText,
   Folder,
   FolderOpen,
-  Globe,
   MessageSquarePlus,
   RefreshCw,
   Search,
   X,
 } from "lucide-react";
+import { renderFileGlyph, sortEntries } from "../../builtin-plugins/core-workbench/fileTreeEntries";
 import { useSyncOnChange } from "../../hooks/useSyncOnChange";
 import { agent } from "../../lib/agent";
 import { describeError } from "../../lib/errors";
@@ -24,29 +22,6 @@ import { useFileActions } from "../WorkspaceOpeners";
 export interface WorkspaceFilesTabProps {
   cwd: string;
   onAddToChat?: (path: string) => void;
-}
-
-const CODE_FILE_EXTS = new Set([
-  "ts", "tsx", "js", "jsx", "mjs", "cjs", "py", "rs", "go", "java", "c", "cpp", "h", "hpp",
-  "css", "scss", "less", "json", "toml", "yaml", "yml", "sh", "ps1", "vue", "svelte", "sql",
-]);
-
-function renderFileGlyph(fileName: string) {
-  const ext = fileName.split(".").pop()?.toLowerCase() ?? "";
-  if (ext === "html" || ext === "htm" || ext === "svg") {
-    return <Globe size={14} className="pid-wb-icon-file is-web" />;
-  }
-  if (CODE_FILE_EXTS.has(ext)) {
-    return <FileCode2 size={14} className="pid-wb-icon-file is-code" />;
-  }
-  return <FileText size={14} className="pid-wb-icon-file" />;
-}
-
-function sortEntries(entries: readonly WorkspaceDirEntry[]): WorkspaceDirEntry[] {
-  return [...entries].sort((a, b) => {
-    if (a.isDir !== b.isDir) return a.isDir ? -1 : 1;
-    return a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" });
-  });
 }
 
 export function WorkspaceFilesTab({ cwd, onAddToChat }: WorkspaceFilesTabProps) {

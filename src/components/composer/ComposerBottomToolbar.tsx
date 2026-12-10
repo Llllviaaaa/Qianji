@@ -15,7 +15,7 @@ import {
   Square,
 } from "lucide-react";
 import type { ClientContributionsSnapshot } from "../../lib/clientContributions";
-import { formatSendShortcutHint } from "../../lib/composerKeys";
+import { formatSendShortcutHint } from "../../builtin-plugins/core-composer/composerKeys";
 import type { AppSettings, ModelInfo, SessionStats } from "../../types";
 import { SlotEntryHost } from "../common/ErrorBoundary";
 import { ModelPicker } from "../ModelPicker";

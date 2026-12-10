@@ -94,3 +94,9 @@ export function insertNewlineAtSelection(
 export function formatSendShortcutHint(requireCtrlEnter: boolean): string {
   return requireCtrlEnter ? "Ctrl+Enter" : "Enter";
 }
+
+/** Put the caret back once the textarea has re-rendered with its new value. */
+export function restoreCaret(textarea: { readonly current: HTMLTextAreaElement | null }, caret: number): void {
+  if (typeof window === "undefined" || typeof window.requestAnimationFrame !== "function") return;
+  window.requestAnimationFrame(() => textarea.current?.setSelectionRange(caret, caret));
+}

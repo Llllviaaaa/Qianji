@@ -59,6 +59,12 @@
 - `tests/test-import-cycles.test.ts`：`src/`、`packages/*/src`、`plugins/` 内不允许文件级运行时循环依赖（含 `@qianji/client*` 别名）。
 - `tests/test-design-tokens.test.ts`：无回退值使用的 `--qj-*` 令牌必须有定义。
 
+### 7. 宿主界面与内置插件共用的代码放在插件里
+
+内置插件不能导入宿主代码（ADR 0023），反方向没有这个限制。所以两边都需要的界面辅助放在对应内置插件的无副作用叶子模块里（如 `diagram-viewer/diagramEngine.ts`、`core-composer/composerKeys.ts`），宿主的旧版界面导入它。这样不需要扩大公开插件 SDK，也不预设 PD-04 最终保留哪套界面。
+
+只有宿主界面（`src/components/`、`src/kernel/primitives/`）和插件注册器可以这样导入；内核服务、store 与 `src/lib/` 不得依赖任何插件，由 `tests/test-builtin-plugin-imports.test.ts` 检查。因此面板分屏算法（内核服务与 `core-workbench` 各一份）不适用，仍在 PD-13。
+
 ## 后果
 
 - 新增共享工具有了唯一的放置规则，Agent 也有可执行的检查。复制粘贴会在 CI 中失败，并给出规范实现的位置。

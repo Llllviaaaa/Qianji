@@ -4,10 +4,8 @@ import { useMemo, useState, type KeyboardEvent as ReactKeyboardEvent } from "rea
 import { ArrowRight, Check, CircleHelp, ShieldCheck, X } from "lucide-react";
 import type { ExtensionUIRequest } from "../types";
 import { ExtensionBatchDialog } from "./ExtensionBatchDialog";
-import {
-  diffLineClass,
-  ExtensionPermissionFallback,
-} from "./ExtensionPermissionFallback";
+import { diffLineClass, submitOnFieldKey } from "../builtin-plugins/core-conversation/conversationHelpers";
+import { ExtensionPermissionFallback } from "./ExtensionPermissionFallback";
 
 function initialDialogValue(request: ExtensionUIRequest): string {
   return request.method === "editor" ? request.prefill ?? "" : "";
@@ -103,15 +101,8 @@ export function ExtensionDialog({
     }
   };
 
-  const handleFieldKeyDown = (event: ReactKeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    const shouldSubmit =
-      request.method === "editor"
-        ? event.key === "Enter" && (event.ctrlKey || event.metaKey)
-        : event.key === "Enter" && !event.shiftKey;
-    if (!shouldSubmit || event.nativeEvent.isComposing) return;
-    event.preventDefault();
-    submit();
-  };
+  const handleFieldKeyDown = (event: ReactKeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+    submitOnFieldKey(request.method, event, submit);
 
   const isConfirm = request.method === "confirm";
   const submitDisabled = request.method === "select" && selected === null;

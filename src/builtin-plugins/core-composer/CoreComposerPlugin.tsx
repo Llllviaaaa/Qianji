@@ -35,10 +35,10 @@ import type {
 } from "@qianji/client-slots";
 import {
   buildComposerPlaceholder,
-  formatSendShortcutHint,
   resolveComposerSessionKey,
   STREAMING_BEHAVIOR_OPTIONS,
 } from "./composerHelpers";
+import { formatSendShortcutHint } from "./composerKeys";
 import { CoreComposerBreadcrumb, CoreComposerModelPicker } from "./CoreComposerControls";
 import { useDismissComposerMenu } from "./useDismissComposerMenu";
 

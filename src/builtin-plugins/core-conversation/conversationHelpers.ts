@@ -108,6 +108,25 @@ export function diffLineClass(line: string): string {
   return "diff-line";
 }
 
+/** Submit an approval text field on its submit key: Ctrl/Cmd+Enter in the editor, Enter elsewhere. */
+export function submitOnFieldKey(
+  method: string,
+  event: {
+    readonly key: string;
+    readonly ctrlKey: boolean;
+    readonly metaKey: boolean;
+    readonly shiftKey: boolean;
+    readonly nativeEvent: { readonly isComposing: boolean };
+    preventDefault(): void;
+  },
+  submit: () => void,
+): void {
+  if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+  if (method === "editor" ? !(event.ctrlKey || event.metaKey) : event.shiftKey) return;
+  event.preventDefault();
+  submit();
+}
+
 export function summarizeToolArgs(args: Record<string, unknown>): string {
   const entries = Object.entries(args);
   if (entries.length === 0) return "";

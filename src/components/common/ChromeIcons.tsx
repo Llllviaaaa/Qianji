@@ -5,30 +5,6 @@ export interface DockIconProps {
   size?: number;
 }
 
-export function DockLeftIcon({ open = false, size = 15 }: DockIconProps) {
-  const clipId = useId();
-  return (
-    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <defs>
-        <clipPath id={clipId}>
-          <rect x="1.75" y="2.25" width="12.5" height="11.5" rx="2.5" />
-        </clipPath>
-      </defs>
-      <rect
-        x="1.75"
-        y="2.25"
-        width="4.5"
-        height="11.5"
-        fill="currentColor"
-        fillOpacity={open ? 0.78 : 0.14}
-        clipPath={`url(#${clipId})`}
-      />
-      <path d="M6.25 2.5V13.5" stroke="currentColor" strokeWidth="1.25" />
-      <rect x="1.75" y="2.25" width="12.5" height="11.5" rx="2.5" stroke="currentColor" strokeWidth="1.3" />
-    </svg>
-  );
-}
-
 export function DockBottomIcon({ open = false, size = 15 }: DockIconProps) {
   const clipId = useId();
   return (

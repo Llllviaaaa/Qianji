@@ -1,30 +1,21 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { createPortal } from "react-dom";
-import DOMPurify from "dompurify";
 import { queryKeys } from "../lib/queries";
 import { Check, Code2, Copy, Download, Eye, LoaderCircle, Maximize2, Minus, Plus, RotateCcw, TriangleAlert, X } from "lucide-react";
 import { errorMessage } from "@qianji/protocol";
-
-export type DiagramKind = "mermaid" | "plantuml";
+import {
+  clampDiagramZoom,
+  darkThemeActive,
+  downloadDiagramSvg,
+  renderDiagramSvg,
+  type DiagramKind,
+} from "../builtin-plugins/diagram-viewer/diagramEngine";
 
 interface DiagramState {
   status: "loading" | "ready" | "error";
   svg: string;
   error: string;
-}
-
-let diagramSequence = 0;
-let mermaidQueue: Promise<void> = Promise.resolve();
-let plantUmlQueue: Promise<void> = Promise.resolve();
-let vizLoader: Promise<void> | null = null;
-let plantUmlLoader: Promise<typeof import("@plantuml/core")> | null = null;
-const MIN_DIAGRAM_ZOOM = 0.5;
-const MAX_DIAGRAM_ZOOM = 3;
-
-export function clampDiagramZoom(value: number): number {
-  const rounded = Math.round(value * 100) / 100;
-  return Math.min(MAX_DIAGRAM_ZOOM, Math.max(MIN_DIAGRAM_ZOOM, rounded));
 }
 
 export function diagramZoomFromWheel(current: number, deltaY: number): number {
@@ -39,121 +30,6 @@ export function diagramKindForLanguage(language: string): DiagramKind | null {
   return null;
 }
 
-function darkThemeActive(): boolean {
-  return typeof document !== "undefined" && document.documentElement.dataset.theme === "dark";
-}
-
-function sanitizePlantUmlSvg(svg: string): string {
-  return DOMPurify.sanitize(svg, {
-    USE_PROFILES: { html: true, svg: true, svgFilters: true },
-  });
-}
-
-function downloadDiagramSvg(kind: DiagramKind, svg: string): void {
-  const portableSvg = /<svg\b[^>]*\bxmlns=/.test(svg)
-    ? svg
-    : svg.replace(/<svg\b/, '<svg xmlns="http://www.w3.org/2000/svg"');
-  const blob = new Blob([portableSvg], { type: "image/svg+xml;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = `qianji-${kind}-${new Date().toISOString().replace(/[:.]/g, "-")}.svg`;
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 0);
-}
-
-async function renderMermaid(source: string, dark: boolean): Promise<string> {
-  let rendered = "";
-  const task = mermaidQueue.then(async () => {
-    const { default: mermaid } = await import("mermaid");
-    mermaid.initialize({
-      startOnLoad: false,
-      securityLevel: "strict",
-      suppressErrorRendering: true,
-      theme: dark ? "dark" : "default",
-      flowchart: { htmlLabels: false },
-    });
-    const result = await mermaid.render(`qianji-diagram-${++diagramSequence}`, source);
-    rendered = result.svg;
-  });
-  mermaidQueue = task.catch(() => undefined);
-  await task;
-  return rendered;
-}
-
-function loadVizGlobal(): Promise<void> {
-  if (typeof window === "undefined") return Promise.reject(new Error("图形渲染仅支持桌面页面"));
-  if ((window as Window & { Viz?: unknown }).Viz) return Promise.resolve();
-  if (vizLoader) return vizLoader;
-  vizLoader = import("@plantuml/core/viz-global.js?url").then(({ default: vizGlobalUrl }) => (
-    new Promise<void>((resolve, reject) => {
-      const existing = document.querySelector<HTMLScriptElement>("script[data-qianji-plantuml-viz]");
-      const script = existing ?? document.createElement("script");
-      const loaded = () => resolve();
-      const failed = () => reject(new Error("PlantUML 布局引擎加载失败"));
-      script.addEventListener("load", loaded, { once: true });
-      script.addEventListener("error", failed, { once: true });
-      if (!existing) {
-        script.src = vizGlobalUrl;
-        script.dataset.qianjiPlantumlViz = "true";
-        document.head.appendChild(script);
-      }
-    })
-  ));
-  return vizLoader;
-}
-
-async function renderPlantUmlNow(source: string, dark: boolean): Promise<string> {
-  await loadVizGlobal();
-  plantUmlLoader ??= import("@plantuml/core");
-  const { render } = await plantUmlLoader;
-  const normalized = /^\s*@start\w+/mi.test(source)
-    ? source
-    : `@startuml\n${source}\n@enduml`;
-  return new Promise((resolve, reject) => {
-    const target = document.createElement("div");
-    target.id = `qianji-plantuml-${++diagramSequence}`;
-    target.style.cssText = "position:absolute;left:-100000px;top:0;width:1px;height:1px;overflow:hidden";
-    document.body.appendChild(target);
-    let timer = 0;
-    const cleanup = () => {
-      window.clearTimeout(timer);
-      observer.disconnect();
-      target.remove();
-    };
-    const observer = new MutationObserver(() => {
-      const svg = target.querySelector("svg");
-      if (!svg) return;
-      const markup = svg.outerHTML;
-      cleanup();
-      resolve(markup);
-    });
-    observer.observe(target, { childList: true, subtree: true });
-    timer = window.setTimeout(() => {
-      cleanup();
-      reject(new Error("PlantUML 渲染超时"));
-    }, 20_000);
-    try {
-      render(normalized.split(/\r\n|\r|\n/), target.id, { dark });
-    } catch (error) {
-      cleanup();
-      reject(error);
-    }
-  });
-}
-
-async function renderPlantUml(source: string, dark: boolean): Promise<string> {
-  let rendered = "";
-  const task = plantUmlQueue.then(async () => {
-    rendered = await renderPlantUmlNow(source, dark);
-  });
-  plantUmlQueue = task.catch(() => undefined);
-  await task;
-  return rendered;
-}
-
 export function DiagramBlock({ kind, source }: { kind: DiagramKind; source: string }) {
   const [dark, setDark] = useState(darkThemeActive);
   const [showSource, setShowSource] = useState(false);
@@ -166,10 +42,7 @@ export function DiagramBlock({ kind, source }: { kind: DiagramKind; source: stri
   // appears twice, or re-renders after scrolling back, is drawn once.
   const rendered = useQuery({
     queryKey: queryKeys.diagram(kind, dark, source),
-    queryFn: async () => {
-      const svg = kind === "mermaid" ? await renderMermaid(source, dark) : await renderPlantUml(source, dark);
-      return kind === "mermaid" ? svg : sanitizePlantUmlSvg(svg);
-    },
+    queryFn: () => renderDiagramSvg(kind, source, dark),
     staleTime: Infinity,
   });
   const state: DiagramState = rendered.isSuccess

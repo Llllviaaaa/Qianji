@@ -7,7 +7,7 @@ import {
   formatSendShortcutHint,
   insertNewlineAtSelection,
   resolveChatEnterAction,
-} from "../../lib/composerKeys";
+} from "../../builtin-plugins/core-composer/composerKeys";
 import { useAppStore } from "../../store";
 import type { UiMessage } from "../../types";
 import { PluginSlot } from "../common/PluginSlot";

@@ -18,7 +18,11 @@ import { ComposerDirectiveBar } from "../../components/composer/ComposerDirectiv
 import { ComposerSuggestionMenus } from "../../components/composer/ComposerSuggestionMenus";
 import { useComposerSuggestionsAndDrop } from "../../components/composer/useComposerSuggestionsAndDrop";
 import { useTextareaAutoGrow } from "../../components/composer/useTextareaAutoGrow";
-import { insertNewlineAtSelection, resolveChatEnterAction } from "../../lib/composerKeys";
+import {
+  insertNewlineAtSelection,
+  resolveChatEnterAction,
+  restoreCaret,
+} from "../../builtin-plugins/core-composer/composerKeys";
 import { findMentionCandidates } from "../../lib/workspaceSearch";
 import { useAppStore } from "../../store";
 import type { AttachmentPayload, SlashCommand } from "../../types";
@@ -359,14 +363,7 @@ function HostComposerInputFactory({
               );
               updateDraft(next.value);
               setCaret(next.caret);
-              if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
-                window.requestAnimationFrame(() => {
-                  const el = textareaRef.current;
-                  if (el !== null) {
-                    el.setSelectionRange(next.caret, next.caret);
-                  }
-                });
-              }
+              restoreCaret(textareaRef, next.caret);
             }
           }}
         />

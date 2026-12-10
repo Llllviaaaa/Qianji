@@ -145,6 +145,11 @@ async function renderPlantUml(source: string, dark: boolean): Promise<string> {
   return rendered;
 }
 
+/** Render a diagram to SVG markup that is safe to insert. */
+export function renderDiagramSvg(kind: DiagramKind, source: string, dark: boolean): Promise<string> {
+  return kind === "mermaid" ? renderMermaid(source, dark) : renderPlantUml(source, dark).then(sanitizePlantUmlSvg);
+}
+
 function getOrCreateCell(kind: DiagramKind, dark: boolean, source: string): DiagramCacheCell {
   const key = `${kind}:${dark ? "dark" : "light"}:${source}`;
   let cell = diagramCache.get(key);
@@ -169,11 +174,7 @@ export function subscribeDiagramCell(
   cell.listeners.add(listener);
   if (!cell.started && typeof window !== "undefined" && typeof document !== "undefined") {
     cell.started = true;
-    const run =
-      kind === "mermaid"
-        ? renderMermaid(source, dark)
-        : renderPlantUml(source, dark).then(sanitizePlantUmlSvg);
-    void run.then(
+    void renderDiagramSvg(kind, source, dark).then(
       (svg) => {
         cell.state = { status: "ready", svg, error: "" };
         for (const cb of [...cell.listeners]) cb();

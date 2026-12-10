@@ -28,6 +28,7 @@ import type {
 } from "@qianji/client-slots";
 import {
 } from "./conversationHelpers";
+import { PlanProgressRing } from "./PlanProgressRing";
 import { errorMessage } from "@qianji/protocol";
 
 /* ── conversation.header: WorkspaceTrustBanner ── */
@@ -113,28 +114,6 @@ function PlanStepIcon({ status }: { readonly status: TaskPlanStep["status"] }): 
   if (status === "completed") return <Check size={13} strokeWidth={2} />;
   if (status === "in_progress") return <LoaderCircle className="spin" size={13} strokeWidth={2} />;
   return <Circle size={13} strokeWidth={1.8} />;
-}
-
-function PlanProgressRing({ completed, total }: { readonly completed: number; readonly total: number }): ReactNode {
-  const radius = 5.5;
-  const circumference = 2 * Math.PI * radius;
-  const done = total > 0 ? Math.min(1, completed / total) : 0;
-  return (
-    <svg className="plan-progress-ring" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
-      <circle cx="7" cy="7" r={radius} fill="none" strokeWidth="2" className="plan-progress-track" />
-      <circle
-        cx="7"
-        cy="7"
-        r={radius}
-        fill="none"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeDasharray={`${circumference * done} ${circumference}`}
-        transform="rotate(-90 7 7)"
-        className="plan-progress-value"
-      />
-    </svg>
-  );
 }
 
 const EMPTY_MESSAGES: readonly UiMessage[] = [];

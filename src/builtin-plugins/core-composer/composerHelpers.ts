@@ -56,69 +56,6 @@ export function buildComposerPlaceholder(options: {
     : `继续对话，用 / 调用命令${idleTail}`;
 }
 
-export function formatSendShortcutHint(requireCtrlEnter: boolean): string {
-  return requireCtrlEnter ? "Ctrl+Enter" : "Enter";
-}
-
-export function resolveChatEnterAction(
-  event: {
-    readonly key: string;
-    readonly ctrlKey: boolean;
-    readonly metaKey: boolean;
-    readonly shiftKey: boolean;
-    readonly altKey: boolean;
-    readonly isComposing?: boolean;
-    readonly keyCode?: number;
-    readonly defaultPrevented?: boolean;
-  },
-  options: {
-    readonly requireCtrlEnter: boolean;
-    readonly hasActiveSuggestion?: boolean;
-  },
-): "none" | "submit" | "insert-newline" | "accept-suggestion" {
-  if (event.defaultPrevented === true || event.isComposing === true || event.keyCode === 229) {
-    return "none";
-  }
-  const mod = event.ctrlKey || event.metaKey;
-  if (options.hasActiveSuggestion === true) {
-    if (event.key === "Tab" && !mod && !event.altKey) {
-      return "accept-suggestion";
-    }
-    if (event.key === "Enter" && !mod && !event.shiftKey && !event.altKey) {
-      return "accept-suggestion";
-    }
-  }
-  const isEnterKey = event.key === "Enter" || (mod && event.key === "\n");
-  if (!isEnterKey) return "none";
-  if (options.requireCtrlEnter) {
-    if (mod && !event.shiftKey && !event.altKey) {
-      return "submit";
-    }
-    if (event.altKey && !mod && !event.shiftKey) {
-      return "insert-newline";
-    }
-    return "none";
-  }
-  if (!mod && !event.shiftKey && !event.altKey) {
-    return "submit";
-  }
-  if ((mod || event.altKey) && !event.shiftKey) {
-    return "insert-newline";
-  }
-  return "none";
-}
-
-export function insertNewlineAtSelection(
-  value: string,
-  selectionStart: number | null,
-  selectionEnd: number | null,
-): { readonly value: string; readonly caret: number } {
-  const start = selectionStart ?? value.length;
-  const end = selectionEnd ?? start;
-  const nextValue = `${value.slice(0, start)}\n${value.slice(end)}`;
-  return { value: nextValue, caret: start + 1 };
-}
-
 export function extractLeadingSlashQuery(text: string): string | null {
   const match = /^\/([a-zA-Z0-9:_-]*)$/.exec(text);
   return match !== null ? (match[1] ?? "") : null;

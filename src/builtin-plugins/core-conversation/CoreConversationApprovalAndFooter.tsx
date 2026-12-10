@@ -24,6 +24,7 @@ import {
   diffLineClass,
   fileBaseName,
   fileFolderOf,
+  submitOnFieldKey,
 } from "./conversationHelpers";
 
 const VISIBLE_CHANGE_FILES = 4;
@@ -93,15 +94,8 @@ export function CoreApprovalDialog({
     }
   };
 
-  const handleFieldKeyDown = (event: ReactKeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    const shouldSubmit =
-      request.method === "editor"
-        ? event.key === "Enter" && (event.ctrlKey || event.metaKey)
-        : event.key === "Enter" && !event.shiftKey;
-    if (!shouldSubmit || event.nativeEvent.isComposing) return;
-    event.preventDefault();
-    submit();
-  };
+  const handleFieldKeyDown = (event: ReactKeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+    submitOnFieldKey(request.method, event, submit);
 
   const fallbackPermission = readPermissionEnvelope(request);
   const isConfirm = request.method === "confirm";

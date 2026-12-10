@@ -7,15 +7,7 @@ import { permissionAnswer, type PermissionDecisionKind, type PermissionEnvelopeV
 import { useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Check, Lock, MessageSquareReply, Shield, ShieldAlert, ShieldCheck, Terminal, X } from "lucide-react";
 import { parseConfirmDiffMessage } from "@qianji/protocol";
-
-export function diffLineClass(line: string): string {
-  if (line.startsWith("--- ") || line.startsWith("+++ ") || line.startsWith("@@")) {
-    return "diff-line diff-meta";
-  }
-  if (line.startsWith("+")) return "diff-line diff-add";
-  if (line.startsWith("-")) return "diff-line diff-del";
-  return "diff-line";
-}
+import { diffLineClass } from "../builtin-plugins/core-conversation/conversationHelpers";
 
 export function ExtensionPermissionFallback({
   requestId,

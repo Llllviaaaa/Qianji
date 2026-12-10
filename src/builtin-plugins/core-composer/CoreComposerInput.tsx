@@ -16,10 +16,9 @@ import {
 import type { ComposerInputSlotProps, SlotComponentProps } from "@qianji/client-slots";
 import {
   extractLeadingSlashQuery,
-  insertNewlineAtSelection,
-  resolveChatEnterAction,
   resolveComposerSessionKey,
 } from "./composerHelpers";
+import { insertNewlineAtSelection, resolveChatEnterAction, restoreCaret } from "./composerKeys";
 
 export function CoreComposerInput({
   cwd = "",
@@ -244,14 +243,7 @@ function CoreComposerInputFallback({
                 event.currentTarget.selectionEnd,
               );
               updateDraft(next.value);
-              if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
-                window.requestAnimationFrame(() => {
-                  const el = textareaRef.current;
-                  if (el !== null) {
-                    el.setSelectionRange(next.caret, next.caret);
-                  }
-                });
-              }
+              restoreCaret(textareaRef, next.caret);
             }
           }}
         />
