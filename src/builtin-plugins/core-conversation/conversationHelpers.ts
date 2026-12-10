@@ -2,11 +2,8 @@
  * Pure transcript, turn grouping, live plan, code-fence splitting, and
  * approval dialog helpers for the built-in `core-conversation` plugin (ADR 0023).
  */
-import { parseSlashCommandText, splitAttachedFiles, splitMessageHeaders } from "@qianji/protocol";
-import { foldThinking, extractInlineThinking } from "@qianji/protocol";
-import type { UiMessage, UiToolCall } from "@qianji/client";
-
-type WorkStep = NonNullable<UiMessage["workSteps"]>[number];
+import { mergeAssistantTurn, parseSlashCommandText, splitAttachedFiles, splitMessageHeaders } from "@qianji/protocol";
+import type { UiMessage } from "@qianji/client";
 
 export interface ConversationTurnGroup {
   readonly key: string;
@@ -21,120 +18,6 @@ export type MarkdownSegment =
   | { readonly kind: "code"; readonly language: string; readonly code: string; readonly rawFence: string };
 
 const CODE_FENCE_RE = /```([a-zA-Z0-9_+#.-]*)[ \t]*\r?\n([\s\S]*?)```/g;
-
-function mergeToolCalls(messages: readonly UiMessage[]): UiToolCall[] | undefined {
-  const byId = new Map<string, UiToolCall>();
-  for (const message of messages) {
-    for (const call of message.toolCalls ?? []) {
-      byId.set(call.id, { ...byId.get(call.id), ...call });
-    }
-  }
-  if (byId.size === 0) return undefined;
-  return [...byId.values()];
-}
-
-function normalizedAssistantMessages(messages: readonly UiMessage[]): UiMessage[] {
-  return messages.map((message) => {
-    if (message.role !== "assistant") return message;
-    const split = extractInlineThinking(message.content, message.thinking);
-    const nextThinking = split.thinking;
-    if (split.content === message.content && nextThinking === message.thinking) return message;
-    return { ...message, content: split.content, thinking: nextThinking };
-  });
-}
-
-function findFinalContentIndex(messages: readonly UiMessage[]): number {
-  for (let index = messages.length - 1; index >= 0; index -= 1) {
-    const msg = messages[index];
-    if (msg !== undefined && /```(?:qianji-rich|pidesktop-rich)/.test(msg.content)) return index;
-  }
-  for (let index = messages.length - 1; index >= 0; index -= 1) {
-    const msg = messages[index];
-    if (msg === undefined) continue;
-    // Any text on or before a tool-calling message is narration that preceded those tool calls.
-    if ((msg.toolCalls?.length ?? 0) > 0) return -1;
-    if (msg.content.trim() !== "") return index;
-  }
-  return -1;
-}
-
-function turnDurationMs(messages: readonly UiMessage[]): number | undefined {
-  const last = messages[messages.length - 1];
-  const explicit = last?.durationMs;
-  if (typeof explicit === "number" && explicit > 0) return explicit;
-  const timestamps = messages.map((message) => message.timestamp).filter((value) => value > 0);
-  if (timestamps.length < 2) {
-    return messages.find((message) => (message.durationMs ?? 0) > 0)?.durationMs;
-  }
-  const firstTs = timestamps[0] ?? 0;
-  const lastTs = timestamps[timestamps.length - 1] ?? firstTs;
-  return Math.max(0, lastTs - firstTs);
-}
-
-function buildWorkSteps(
-  normalized: readonly UiMessage[],
-  finalContent: string,
-  finalContentIndex: number,
-): WorkStep[] {
-  const steps: WorkStep[] = [];
-  for (let index = 0; index < normalized.length; index += 1) {
-    const message = normalized[index];
-    if (message === undefined) continue;
-    const thinking = foldThinking(message.thinking, finalContent);
-    if (thinking !== "") steps.push({ kind: "thinking", text: thinking });
-    const note = message.content.trim();
-    if (note !== "" && index !== finalContentIndex) {
-      steps.push({ kind: "note", text: note });
-    }
-    for (const call of message.toolCalls ?? []) {
-      steps.push({ kind: "tool", call });
-    }
-  }
-  return steps;
-}
-
-export function mergeAssistantTurn(messages: readonly UiMessage[]): UiMessage {
-  const normalized = normalizedAssistantMessages(messages);
-  const first = normalized[0];
-  const last = normalized[normalized.length - 1];
-  if (first === undefined || last === undefined) {
-    return { id: "empty", role: "assistant", content: "", timestamp: 0 };
-  }
-  const lastErrorMessage = [...normalized]
-    .reverse()
-    .find((message) => message.isError === true || message.error !== undefined);
-  const turnError = lastErrorMessage?.error;
-  const finalIndex = findFinalContentIndex(normalized);
-  const preserveLastError = finalIndex < 0 && last.isError === true && last.content.trim() !== "";
-  const effectiveFinalIndex = preserveLastError ? normalized.length - 1 : finalIndex;
-  const rawFinalContent =
-    effectiveFinalIndex >= 0 ? (normalized[effectiveFinalIndex]?.content ?? "") : "";
-  const content =
-    rawFinalContent ||
-    (last.isError === true ? (turnError?.message ?? lastErrorMessage?.content ?? "") : "");
-  const steps = buildWorkSteps(normalized, content, effectiveFinalIndex);
-  const thinking =
-    steps
-      .filter((step): step is { kind: "thinking"; text: string } => step.kind === "thinking")
-      .map((step) => step.text)
-      .join("\n\n") || undefined;
-
-  return {
-    ...last,
-    id: first.id,
-    content,
-    thinking,
-    workSteps: steps,
-    toolCalls: mergeToolCalls(normalized),
-    isStreaming: normalized.some((message) => message.isStreaming === true),
-    isError: normalized.some((message) => message.isError === true),
-    ...(turnError === undefined ? {} : { error: turnError }),
-    isAborted: normalized.some((message) => message.isAborted === true),
-    stopReason: last.stopReason,
-    durationMs: turnDurationMs(normalized),
-    timestamp: last.timestamp || first.timestamp,
-  };
-}
 
 /** Collapse consecutive assistant messages from one agent turn into a single display message. */
 export function collapseConsecutiveAssistantMessages(messages: readonly UiMessage[]): UiMessage[] {

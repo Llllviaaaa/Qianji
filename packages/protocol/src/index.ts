@@ -17,6 +17,7 @@ export * from "./permission-envelope.ts";
 export * from "./unified-diff.ts";
 export * from "./local-path.ts";
 export * from "./preview-url.ts";
+export * from "./assistant-turn.ts";
 export * from "./intelligent-ui-spec.ts";
 export * from "./intelligent-ui.ts";
 export * from "./bot-computer.ts";

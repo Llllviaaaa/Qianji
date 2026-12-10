@@ -1,3 +1,4 @@
+import type { TurnWorkStep } from "@qianji/protocol";
 import { type ScheduledRunStatus, type NotifyLevel, type Frequency, type UnattendedPermission, DEFAULT_APP_SETTINGS } from "@qianji/protocol";
 import type { UiLlmError } from "./lib/llmError";
 export type { UiLlmError };
@@ -421,10 +422,7 @@ export interface UiToolCall {
 }
 
 /** One native process row inside a DeepSeek-Harness-style turn fold. */
-export type WorkStep =
-  | { kind: "thinking"; text: string }
-  | { kind: "note"; text: string }
-  | { kind: "tool"; call: UiToolCall };
+export type WorkStep = TurnWorkStep<UiToolCall>;
 
 export interface AgentBrowserState {
   url: string;

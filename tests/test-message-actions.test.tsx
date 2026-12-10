@@ -15,7 +15,7 @@ import {
   USER_MESSAGE_COLLAPSED_LINES,
 } from "../src/components/Message";
 import { historyToUi, settleStoppedTurn, startAssistant, TranscriptTranslator } from "../src/lib/transcript";
-import { mergeAssistantTurn } from "../src/lib/transcriptTurns";
+import { mergeAssistantTurn } from "@qianji/protocol";
 import { test } from "vitest";
 
 /** The visible words of a rendering, tags removed. */
