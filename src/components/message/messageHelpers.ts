@@ -22,22 +22,6 @@ export function isUserMessageOverLineLimit(contentHeight: number, lineHeight: nu
   return contentHeight > lineHeight * USER_MESSAGE_COLLAPSED_LINES + 2;
 }
 
-export function isLiveAssistantWork(
-  working: boolean,
-  content: string | undefined,
-  toolCalls: Array<{ running?: boolean }> | undefined,
-): boolean {
-  if (!working) return false;
-  if (toolCalls?.some((call) => call.running)) return true;
-  return !(content ?? "").trim();
-}
-
-export function foldWorkingLabel(workingLabel: string | undefined): string {
-  const label = workingLabel?.trim();
-  if (!label || /正在工作/.test(label)) return "正在工作…";
-  return label;
-}
-
 function pad2(value: number): string {
   return String(value).padStart(2, "0");
 }

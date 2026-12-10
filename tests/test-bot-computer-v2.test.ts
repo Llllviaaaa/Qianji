@@ -35,7 +35,7 @@ import {
   testExecutionNodeHealth,
   validateExecutionNode,
 } from "../packages/host/src/bot/computer/execution-gateway";
-import { openLocalVerifiedReadStream, streamFileSha256, writeStreamAtomicVerified } from "../packages/host/src/bot/computer/file-transfer";
+import { openLocalVerifiedReadStream, writeStreamAtomicVerified } from "../packages/host/src/bot/computer/file-transfer";
 import {
   LocalPathGuardError,
   resolveLocalReadPath,
@@ -461,10 +461,9 @@ describe("RokBot-aligned Virtual Computer & Local-Exec Architecture", () => {
     const payload = Buffer.alloc(64 * 1024, 0x42);
     writeFileSync(src, payload);
 
-    const expected = await streamFileSha256(src);
     const written = await writeStreamAtomicVerified(dst, openLocalVerifiedReadStream(src, { chunkBytes: 8192 }));
     expect(written.bytes).toBe(payload.length);
-    expect(written.sha256).toBe(expected.sha256);
+    expect(written.sha256).toBe(createHash("sha256").update(payload).digest("hex"));
     expect(readFileSync(dst).equals(payload)).toBe(true);
 
     // Dirty read detection when source file changes mid-stream

@@ -10,7 +10,6 @@ import {
   find,
   globToRegExp,
   grep,
-  grepWithNode,
   grepWithNodeAsync,
   inspectFileBeforeRead,
   isWindowsDeviceBaseName,
@@ -144,7 +143,7 @@ describe("ls, find and grep", () => {
     expect((await call(grep, { pattern: "(", literal: true, path: "src/deep/b.test.ts" })).text).toBe("b.test.ts:1: test('needle', () => {});");
     expect((await call(grep, { pattern: "needle", limit: 1 })).text).toContain("[Stopped at 1 matches");
     expect((await call(grep, { pattern: "(" })).isError).toBe(true);
-    const nodeOnly = grepWithNode({ pattern: "needle" }, env());
+    const nodeOnly = await grepWithNodeAsync({ pattern: "needle" }, env());
     expect(nodeOnly.matches).toEqual([
       "src/a.ts:2: const hidden = 'needle';",
       "src/deep/b.test.ts:1: test('needle', () => {});",

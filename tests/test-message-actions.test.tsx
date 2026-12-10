@@ -2,18 +2,7 @@ import assert from "node:assert/strict";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { LiveDelta, PersistedEvent } from "@qianji/protocol";
-import {
-  buildProcessSummary,
-  foldWorkingLabel,
-  formatMessageClock,
-  formatRunDuration,
-  isLiveAssistantWork,
-  isUserMessageOverLineLimit,
-  Message,
-  processSegments,
-  summarizeProcessGroup,
-  USER_MESSAGE_COLLAPSED_LINES,
-} from "../src/components/Message";
+import { buildProcessSummary, formatMessageClock, formatRunDuration, isUserMessageOverLineLimit, Message, processSegments, summarizeProcessGroup, USER_MESSAGE_COLLAPSED_LINES } from "../src/components/Message";
 import { historyToUi, settleStoppedTurn, startAssistant, TranscriptTranslator } from "../src/lib/transcript";
 import { mergeAssistantTurn } from "@qianji/protocol";
 import { test } from "vitest";
@@ -336,13 +325,6 @@ test("message actions", async () => {
   }));
 
   assert.match(createGoalMilestone, /设定长程目标/);
-
-  assert.equal(isLiveAssistantWork(true, "", [{ running: false }]), true);
-  assert.equal(isLiveAssistantWork(true, "Here is the answer.", [{ running: false }]), false);
-  assert.equal(isLiveAssistantWork(true, "Here is the answer.", [{ running: true }]), true);
-  assert.equal(isLiveAssistantWork(false, "", [{ running: true }]), false);
-  assert.equal(foldWorkingLabel("Agent 正在工作…"), "正在工作…");
-  assert.equal(foldWorkingLabel("正在压缩上下文"), "正在压缩上下文");
 
   const streamingAnswer = renderToStaticMarkup(createElement(Message, {
     message: {

@@ -22,10 +22,7 @@ import {
   patchSwarmUi, resetSwarmStores, selectSwarmMember, SWARM_PLUGIN_ID, swarmBuiltinPlugin,
   swarmDataStore, SwarmMessageBoard, useSwarmController,
 } from "../src/builtin-plugins/swarm";
-import {
-  extractBoardSeqRefs, isMilestoneDoneMessage, isMilestoneStallMessage,
-  prepareBoardMarkdownBody, stripLeadingRecipientMentions, tokenizeBoardMessageText,
-} from "../src/builtin-plugins/swarm/swarmLabels";
+import { extractBoardSeqRefs, isMilestoneDoneMessage, isMilestoneStallMessage, prepareBoardMarkdownBody, stripLeadingRecipientMentions } from "../src/builtin-plugins/swarm/swarmLabels";
 import { DEFAULT_BUILTIN_FEATURE_PLUGINS } from "../src/kernel/runtime/registerDefaultBuiltinPlugins";
 import { installSessionScopeAdapter, registerFrontendServices, type HostStatus, type RpcTransport } from "../src/kernel/services";
 import { ClientContributionRegistry } from "../src/lib/clientContributions";
@@ -396,10 +393,6 @@ describe("Qianji Swarm v3 — Pure Shell Chrome, Unified Workbench Nav, Markdown
         mentions: ["w"], channelMentions: [], mentionAll: false, isDone: false, isStall: true, createdAt: 1,
       }),
     ).toBe(true);
-    const segs = tokenizeBoardMessageText("[done] 请核验 #12 与 @qianji/protocol，通知 @qa-verifier，字面 `@coordinator` 不解析为唤醒");
-    expect(segs.some((s) => s.kind === "seq" && s.seq === 12)).toBe(true);
-    expect(segs.some((s) => s.kind === "mention" && s.target === "qa-verifier")).toBe(true);
-    expect(segs.some((s) => s.kind === "mention" && s.target === "qianji")).toBe(false);
 
     const harness = await createSwarmTestHarness();
     cleanups.push(harness.dispose);

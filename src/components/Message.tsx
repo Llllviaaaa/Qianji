@@ -18,10 +18,8 @@ import {
 import {
   buildProcessSummary,
   computeMergedFileTools,
-  foldWorkingLabel,
   formatMessageClock,
   formatRunDuration,
-  isLiveAssistantWork,
   isUserMessageOverLineLimit,
   liveActivityLabel,
   processSegments,
@@ -40,10 +38,8 @@ import { ToolCall } from "./ToolCall";
 
 export {
   buildProcessSummary,
-  foldWorkingLabel,
   formatMessageClock,
   formatRunDuration,
-  isLiveAssistantWork,
   isUserMessageOverLineLimit,
   processSegments,
   summarizeProcessGroup,

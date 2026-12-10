@@ -82,12 +82,6 @@ export function formatTokenCount(value: number | null | undefined): string {
   return String(value);
 }
 
-export function formatCost(cost: { input: number; output: number } | null): string {
-  if (!cost || (!cost.input && !cost.output)) return "";
-  const price = (value: number) => `$${Number(value.toFixed(2))}`;
-  return `${price(cost.input)} / ${price(cost.output)}`;
-}
-
 /** Full request URL Pi will call for a base URL, so users can catch a missing or doubled /v1. */
 export function endpointPreview(api: string, baseUrl: string): string {
   const base = baseUrl.trim().replace(/\/+$/, "");
@@ -125,11 +119,6 @@ export function filterHiddenModels(models: readonly ModelInfo[], hidden: readonl
   const hiddenKeys = new Set(hidden);
   return models.filter((model) => !hiddenKeys.has(modelKey(model.provider, model.id))
     || (current !== null && current.provider === model.provider && current.id === model.id));
-}
-
-export function providerMonogram(name: string): string {
-  const letters = name.replace(/[^A-Za-z0-9一-鿿]/g, "");
-  return (letters[0] ?? "?").toUpperCase();
 }
 
 /** Where a custom model's capabilities came from, shown so users know what to double-check. */
@@ -324,12 +313,6 @@ export function guessModelProfile(modelId: string): GuessedModelProfile {
   }
 
   return { reasoning, image, contextWindow, maxTokens, thinkingLevel };
-}
-
-/** Name-based guesses in the spirit of other clients; only used when the catalog has no match. */
-export function guessCapabilities(modelId: string): { reasoning: boolean; image: boolean } {
-  const { reasoning, image } = guessModelProfile(modelId);
-  return { reasoning, image };
 }
 
 /**

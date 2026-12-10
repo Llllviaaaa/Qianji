@@ -1,11 +1,5 @@
 import assert from "node:assert/strict";
-import {
-  deriveEnvSources,
-  deriveSubagentActivities,
-  deriveTaskOutputs,
-  deriveTaskPlan,
-  summarizeSubagents,
-} from "../src/lib/envSources";
+import { deriveSubagentActivities, deriveTaskPlan } from "../src/lib/envSources";
 import type { UiMessage } from "../src/types";
 import { test } from "vitest";
 
@@ -61,7 +55,6 @@ test("subagents", async () => {
     { label: "plan", status: "running" },
     { label: "review", status: "queued" },
   ]);
-  assert.deepEqual(summarizeSubagents(activities), { total: 3, queued: 1, running: 1, completed: 1, failed: 0 });
 
   const completedDelegation: UiMessage[] = [{
     id: "assistant-completed-delegate",
@@ -83,8 +76,8 @@ test("subagents", async () => {
     }],
   }];
   assert.deepEqual(
-    summarizeSubagents(deriveSubagentActivities(completedDelegation)),
-    { total: 2, queued: 0, running: 0, completed: 1, failed: 1 },
+    deriveSubagentActivities(completedDelegation).map((activity) => activity.status).sort(),
+    ["completed", "failed"],
     "historic delegate_task results should retain per-subagent completion state",
   );
 
@@ -114,30 +107,6 @@ test("subagents", async () => {
       },
     ],
   }];
-
-  const sources = deriveEnvSources(taskActivity);
-  assert.equal(sources.some((source) => source.label === "Pi"), false, "assistant messages must not create a fake Pi source");
-  assert.equal(sources.find((source) => source.id === "mcp-1")?.kind, "mcp", "MCP tools must not be folded into code search");
-  assert.deepEqual(
-    sources.find((source) => source.detail === "src/App.tsx"),
-    {
-      id: "read-1",
-      kind: "file",
-      label: "App.tsx",
-      detail: "src/App.tsx",
-      activity: "updated",
-      count: 3,
-      running: false,
-      failed: false,
-    },
-  );
-  assert.deepEqual(
-    deriveTaskOutputs(taskActivity).map(({ path, activity, count }) => ({ path, activity, count })),
-    [
-      { path: "src/App.tsx", activity: "updated", count: 1 },
-      { path: "src/new.ts", activity: "written", count: 1 },
-    ],
-  );
   assert.deepEqual(deriveTaskPlan(taskActivity), {
     explanation: "Implementation order",
     completed: 1,

@@ -7,7 +7,7 @@
 - **`edit`**：原子化批量应用修改（要么全部生效，要么全部回滚），执行前同样做二进制/UTF-16 预检，写回时保留文件原有的 UTF-8 BOM 与 CRLF 换行，并在 `details.diff` 返回统一 diff：
   - 传统 `{ oldText, newText }`：先精确唯一匹配，失败时回退到 `tolerantPattern`（忽略弯/直引号、Unicode 破折号与空格、行尾空白和 CRLF/LF 差异，缩进与其他字符须一致，仍要求唯一匹配并标注模糊匹配索引）。
   - `HashlineEdit`（`{ anchor, endAnchor?, op?, newText? }`）：支持 `replace`（默认）、`insert_after`、`insert_before`、`delete`；支持基于行内容哈希在 `±20` 行漂移窗口内自动重定位。
-- **`ls` / `find` / `grep`**（均为 `readOnly: true`）：跳过 `.git`、`node_modules`、`.hg`、`.svn`。`ls` 最多返回 500 项（目录以 `/` 结尾）；`find` 按 glob 最多返回 1000 个路径；`grep` 跳过二进制文件与 2 MB 以上文件（默认最多 100 条匹配，单行截断 500 字符），优先走 `ripgrep`（`rg`）高速路径，不可用或执行异常时回退至纯 Node 实现（`grepWithNode`）。
+- **`ls` / `find` / `grep`**（均为 `readOnly: true`）：跳过 `.git`、`node_modules`、`.hg`、`.svn`。`ls` 最多返回 500 项（目录以 `/` 结尾）；`find` 按 glob 最多返回 1000 个路径；`grep` 跳过二进制文件与 2 MB 以上文件（默认最多 100 条匹配，单行截断 500 字符），优先走 `ripgrep`（`rg`）高速路径，不可用或执行异常时回退至纯 Node 实现（`grepWithNodeAsync`）。
 - **`diagnostics`**（`deferred: true`、`group: "code_intelligence"`、`readOnly: true`、`timeoutMs: 60_000`）：对指定 `.json` 文件（或默认 `package.json`，跳过 `tsconfig*`）执行严格 JSON 语法校验，并调用工作区本地 `node_modules/typescript/bin/tsc --noEmit` 进行 TypeScript 诊断（内置 45 秒执行超时，默认最多返回 50 条）。
 
 本包不做权限检查，权限由 `tools/pre-execute` 上的插件负责。

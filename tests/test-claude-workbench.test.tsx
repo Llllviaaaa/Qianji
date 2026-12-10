@@ -23,14 +23,7 @@ import {
   SlotRegistry,
 } from "../src/kernel/slots";
 import { useAppStore } from "../src/store";
-import {
-  clampSplitRatio,
-  computeGridColumns,
-  computeTileLayout,
-  detectPaneDropZone,
-  selectDraftCommentsForCwd,
-  useWorkbenchLayoutStore,
-} from "../src/store/workbenchLayoutStore";
+import { clampSplitRatio, computeTileLayout, detectPaneDropZone, selectDraftCommentsForCwd, useWorkbenchLayoutStore } from "../src/store/workbenchLayoutStore";
 import { useWorkbenchStore } from "../src/store/workbenchStore";
 import type { GitSnapshot, UiMessage } from "../src/types";
 
@@ -139,11 +132,6 @@ describe("Claude Desktop 2D Multi-Pane Right Workbench & Hairline Inspector", ()
     expect(twoLayout.hasHorizontalSplit).toBe(false);
     expect(twoLayout.panes.review).toEqual({ left: 0, top: 0, width: 1, height: 0.5 });
     expect(twoLayout.panes.preview).toEqual({ left: 0, top: 0.5, width: 1, height: 0.5 });
-    expect(computeGridColumns(["review", "preview"], "vertical", null)).toEqual({
-      col1: ["review", "preview"],
-      col2: [],
-      hasCol2: false,
-    });
 
     // Opening 3rd & 4th panes expands to 2x2 balanced binary split tree.
     layout.togglePane("files");

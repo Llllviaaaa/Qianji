@@ -15,17 +15,7 @@ import {
   CORE_SHELL_PLUGIN_ID,
   coreShellPlugin,
 } from "../src/builtin-plugins/core-shell";
-import {
-  clampPopoverTop,
-  computeMenuPlacement,
-  computeMenuTop,
-  CORE_SIDEBAR_PLUGIN_ID,
-  coreSidebarPlugin,
-  openSidebarProjectMenu,
-  openSidebarSessionMenu,
-  resolvePopoverContainer,
-  type SidebarMenuPlacement,
-} from "../src/builtin-plugins/core-sidebar";
+import { clampPopoverTop, computeMenuPlacement, CORE_SIDEBAR_PLUGIN_ID, coreSidebarPlugin, openSidebarProjectMenu, openSidebarSessionMenu, resolvePopoverContainer, type SidebarMenuPlacement } from "../src/builtin-plugins/core-sidebar";
 import { SidebarContextMenus } from "../src/builtin-plugins/core-sidebar/CoreSidebarMenus";
 import { CoreSidebarProjectSection } from "../src/builtin-plugins/core-sidebar/CoreSidebarProjectSection";
 import { CoreSidebarSessionRow } from "../src/builtin-plugins/core-sidebar/CoreSidebarSessionRow";
@@ -871,27 +861,27 @@ describe("ADR 0023 Wave 2B built-in core-shell / core-sidebar / core-home / core
     flushUpdaters();
     expect(threadMenu).toEqual({ session: sampleSession, top: 292 });
 
-    // 4. computeMenuTop handles null currentTarget via target.closest(...) and null target safely
+    // 4. computeMenuPlacement handles null currentTarget via target.closest(...) and null target safely
     const fallbackTargetEv = createMockMenuEvent({
       clientY: 200,
       sidebarTop: 50,
       currentTargetNull: true,
     });
-    expect(computeMenuTop(fallbackTargetEv.event)).toBe(143);
+    expect(computeMenuPlacement(fallbackTargetEv.event, "button")).toEqual({ top: 143 });
 
     const bothNullEv = createMockMenuEvent({
       clientY: 120,
       currentTargetNull: true,
       targetNull: true,
     });
-    expect(computeMenuTop(bothNullEv.event)).toBe(113);
+    expect(computeMenuPlacement(bothNullEv.event, "button")).toEqual({ top: 113 });
 
     const clampedEv = createMockMenuEvent({
       clientY: 20,
       currentTargetNull: true,
       targetNull: true,
     });
-    expect(computeMenuTop(clampedEv.event)).toBe(54);
+    expect(computeMenuPlacement(clampedEv.event, "button")).toEqual({ top: 54 });
   });
 
   it("skips useClampedPopover pointerdown close when clicking a [data-sidebar-menu-trigger] and closes on outside clicks", () => {

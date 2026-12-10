@@ -15,6 +15,7 @@ import {
 } from "@qianji/client";
 import type { CoreRootSlotProps, SlotComponentProps } from "@qianji/client-slots";
 import { CoreShellGlobalChrome, CoreShellStatusbar } from "./CoreShellModeSwitch";
+import { isCollapsibleNarrowViewport } from "./narrowViewport";
 import {
   clampPanelSize,
   resolveActiveSessionTitle,
@@ -71,14 +72,14 @@ export function CoreShellRoot(props: SlotComponentProps<CoreRootSlotProps, "root
 
   const [isNarrowViewport, setIsNarrowViewport] = useState(() => {
     if (typeof window === "undefined") return false;
-    return window.innerWidth > 0 && window.innerHeight > 0 && window.innerWidth / layoutScale <= 760;
+    return isCollapsibleNarrowViewport(window.innerWidth, window.innerHeight, layoutScale);
   });
 
   useEffect(() => {
     if (typeof window === "undefined") return undefined;
     const syncViewport = () => {
       if (window.innerWidth <= 0 || window.innerHeight <= 0) return;
-      setIsNarrowViewport(window.innerWidth / layoutScale <= 760);
+      setIsNarrowViewport(isCollapsibleNarrowViewport(window.innerWidth, window.innerHeight, layoutScale));
     };
     const raf = typeof window.requestAnimationFrame === "function"
       ? window.requestAnimationFrame(syncViewport)

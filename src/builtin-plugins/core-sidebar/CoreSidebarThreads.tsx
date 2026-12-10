@@ -37,13 +37,6 @@ function resolveMenuAnchor(event: ReactMouseEvent<HTMLElement>): Element | null 
   );
 }
 
-export function computeMenuTop(event: ReactMouseEvent<HTMLElement>): number {
-  const anchor = resolveMenuAnchor(event);
-  const sidebar = anchor?.closest<HTMLElement>("[data-slot='sidebar']") ?? null;
-  const sidebarTop = sidebar?.getBoundingClientRect().top ?? 0;
-  return Math.max(54, event.clientY - sidebarTop - 7);
-}
-
 export function computeMenuPlacement(
   event: ReactMouseEvent<HTMLElement>,
   mode: "button" | "context",

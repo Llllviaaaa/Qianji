@@ -4,7 +4,7 @@
  * deterministic fallback to in-process recursive scanning (`walkFiles`).
  */
 import { spawn, spawnSync } from "node:child_process";
-import { readFileSync, statSync } from "node:fs";
+import { statSync } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import { basename, dirname } from "node:path";
 import { textOutput, type ToolDefinition, type ToolEnv } from "@qianji/tools";
@@ -144,53 +144,6 @@ function collectBufferMatches(
   return false;
 }
 
-/** Pure-Node synchronous grep implementation retained for direct unit tests. */
-export function grepWithNode(
-  params: GrepParams,
-  env: Pick<ToolEnv, "cwd" | "signal">,
-  limits?: GrepScanLimits,
-): GrepRunResult {
-  const compiled = compileGrepRegex(params);
-  if ("error" in compiled) return { matches: [], more: false, error: compiled.error };
-  const target = resolvePath(env.cwd, params.path ?? ".");
-  if (isWindowsDeviceBaseName(basename(target))) {
-    return { matches: [], more: false, error: `Cannot search Windows reserved device name: ${basename(target)}` };
-  }
-  const single = statSync(target).isFile();
-  const base = single ? dirname(target) : target;
-  const files = single ? [target] : walkFiles(target, env.signal);
-  const max = Math.max(1, params.limit ?? MAX_GREP_MATCHES);
-  const maxFiles = limits?.maxFiles ?? MAX_SCAN_FILES;
-  const maxDurationMs = limits?.maxDurationMs ?? MAX_SCAN_DURATION_MS;
-  const startedAt = performance.now();
-  const matches: string[] = [];
-  let more = false;
-  let capped = false;
-  let scanned = 0;
-  for (const file of files) {
-    if (env.signal.aborted) break;
-    scanned += 1;
-    if (scanned > maxFiles || performance.now() - startedAt > maxDurationMs) {
-      capped = true;
-      break;
-    }
-    const rel = displayPath(base, file);
-    if (params.glob !== undefined && !matchesGlob(params.glob, rel)) continue;
-    let buffer: Buffer;
-    try {
-      if (statSync(file).size > MAX_GREP_FILE_BYTES) continue;
-      buffer = readFileSync(file);
-    } catch {
-      continue;
-    }
-    if (collectBufferMatches(buffer, rel, compiled, max, matches)) {
-      more = true;
-      break;
-    }
-  }
-  return { matches, more, ...(capped ? { capped: true } : {}) };
-}
-
 /**
  * Cooperative async fallback grep used by the live `grep` tool when `rg` is
  * unavailable: yields to the JS event loop every ~20ms and reads files via
@@ -262,7 +215,7 @@ interface RgMatchData {
   line_number?: number;
 }
 
-/** Run ripgrep and format output identically to `grepWithNode`; returns undefined to fall back to Node. */
+/** Run ripgrep and format output identically to `grepWithNodeAsync`; returns undefined to fall back to Node. */
 export function grepWithRipgrep(
   rgBinary: string,
   params: GrepParams,

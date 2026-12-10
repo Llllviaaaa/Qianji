@@ -323,26 +323,3 @@ export interface UpsertDraftDiffCommentInput {
   lineText: string;
   body: string;
 }
-
-export interface WorkbenchGridColumns {
-  col1: string[];
-  col2: string[];
-  hasCol2: boolean;
-}
-
-export function computeGridColumns(
-  panes: readonly string[],
-  twoPaneDirection: WorkbenchSplitDirection,
-  leftColumnCount: number | null,
-): WorkbenchGridColumns {
-  if (panes.length === 0) return { col1: [], col2: [], hasCol2: false };
-  if (panes.length === 1) return { col1: [panes[0] ?? "files"], col2: [], hasCol2: false };
-  if (panes.length === 2) {
-    return twoPaneDirection === "vertical"
-      ? { col1: [...panes], col2: [], hasCol2: false }
-      : { col1: [panes[0] ?? "files"], col2: [panes[1] ?? "preview"], hasCol2: true };
-  }
-  const splitIndex = Math.min(panes.length - 1, Math.max(1, leftColumnCount ?? 2));
-  return { col1: panes.slice(0, splitIndex), col2: panes.slice(splitIndex), hasCol2: true };
-}
-

@@ -96,8 +96,3 @@ export function PluginMenuItems<L extends ClientMenuLocation>({
     </>
   );
 }
-
-/** True when at least one plugin item targets `location` (used to show the optional "工具" menu). */
-export function hasMenuItems(items: readonly ClientMenuItemContribution[], location: ClientMenuLocation): boolean {
-  return items.some((item) => item.location === location);
-}
