@@ -17,7 +17,6 @@ import {
   type BotIdeaSentiment,
 } from "@qianji/protocol";
 import { asObject, reqString, RpcError } from "@qianji/rpc";
-import type { Schedule } from "@qianji/schedule";
 import type { ProactivePulseEngine } from "./harness/bot-proactive-pulse.ts";
 import type { BotStateStore } from "./store.ts";
 
@@ -194,7 +193,7 @@ export function registerBotDiscoveryRpc(
 
   rpcCtx.rpc.method("bot.ideas.launch", async (raw) => {
     const p = asObject(raw);
-    const scheduleSvc = rpcCtx.get("schedule") as Schedule | undefined;
+    const scheduleSvc = rpcCtx.get("schedule");
     const launched = await store.launchIdea(reqString(p, "id"), scheduleSvc);
     const snapshot = await store.snapshot();
     notifyUpdated("idea-launched");

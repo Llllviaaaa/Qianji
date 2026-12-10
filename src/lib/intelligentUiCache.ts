@@ -1,6 +1,6 @@
 import type { UiMessage } from "../types";
 import type { SessionIntelligentUiSummary } from "./intelligentUiSpec";
-import { normalizedToolName } from "./toolPresentation";
+import { normalizedToolName } from "./toolArgs";
 
 export const INTELLIGENT_UI_FENCE_LANGUAGE = "intelligent-ui";
 

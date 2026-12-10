@@ -3,7 +3,7 @@
  * and server resolution helpers for `@qianji/mcp`.
  */
 import type { Context } from "@deepseek-ai/cordis";
-import type { Session } from "@qianji/session";
+import { sessionEffectiveMode } from "@qianji/agent";
 import type { ToolDecision, ToolDefinition, ToolEnv } from "@qianji/tools";
 import {
   promptListMarkdown,
@@ -57,12 +57,6 @@ export function resolveMcpServer(
   throw new Error(`请指定 serverId。可用：${candidates.map((server) => server.config.id).join(", ")}`);
 }
 
-async function getEffectiveMode(ctx: Context, sessionId: string): Promise<string> {
-  const permissions = ctx.get("permissions") as { modes(session: Session): { effective: string } } | undefined;
-  const session = await ctx.sessions.get(sessionId);
-  return session === undefined || permissions === undefined ? "ask" : permissions.modes(session).effective;
-}
-
 interface GateOptions {
   trusted: boolean;
   confirmTools: boolean | undefined;
@@ -74,7 +68,7 @@ interface GateOptions {
 }
 
 async function gateMcpPreExecute(ctx: Context, env: ToolEnv, options: GateOptions): Promise<ToolDecision | undefined> {
-  const mode = await getEffectiveMode(ctx, env.sessionId);
+  const mode = await sessionEffectiveMode(ctx, env.sessionId);
   if (mode === "read-only" && !options.trusted) {
     return { deny: true, reason: options.readOnlyMessage };
   }

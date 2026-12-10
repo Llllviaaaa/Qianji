@@ -58,22 +58,20 @@ export function bindSwarmWorkerSession(
   const unrestrict = ctx.tools.restrict(session.id, allowedTools);
   ctx.tools.activate(session.id, [SWARM_TOOL_GROUP, ...SWARM_TOOL_NAMES]);
 
-  const permissions = ctx.get("permissions") as {
-    set?(target: Session, change: { permission: string; agentMode: string }): number;
-  } | undefined;
-  const ui = ctx.get("ui") as { markUnattended?(sessionId: string): () => void } | undefined;
+  const permissions = ctx.get("permissions");
+  const ui = ctx.get("ui");
 
   const needsShellOrWrite = role === "worker" || role === "verifier";
   if (needsShellOrWrite) {
-    permissions?.set?.(session, { permission: "full-access", agentMode: "agent" });
+    permissions?.set(session, { permission: "full-access", agentMode: "agent" });
   } else {
-    permissions?.set?.(session, { permission: "read-only", agentMode: "agent" });
+    permissions?.set(session, { permission: "read-only", agentMode: "agent" });
   }
 
   const disposeConfinement = role === "worker"
     ? confineSessionWritesToWorkspace(ctx, session.id, workspaceCwd, SWARM_WRITE_GUARD_MESSAGES)
     : undefined;
-  const disposeUnattended = ui?.markUnattended?.(session.id);
+  const disposeUnattended = ui?.markUnattended(session.id);
 
   let disposed = false;
   return {

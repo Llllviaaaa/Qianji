@@ -9,6 +9,8 @@
  * they follow the branch and survive restarts.
  */
 import { Context, Service } from "@deepseek-ai/cordis";
+import type { PermissionConfirmHandler, PermissionsService, SessionModes, SessionModesChange } from "@qianji/agent";
+import { bindCallerEffect } from "@qianji/kernel";
 import { ErrorCode, type AppendResult, type PermissionGetResult } from "@qianji/protocol";
 import { asObject, reqSession, RpcError } from "@qianji/rpc";
 import { latestCustom, type Session } from "@qianji/session";
@@ -31,24 +33,11 @@ import {
 
 export * from "./rules.ts";
 
-declare module "@deepseek-ai/cordis" {
-  interface Context {
-    permissions: Permissions;
-  }
-}
-
 export const NAMESPACE = "qianji-permissions";
 export const LEGACY_NAMESPACE = "pid-permissions";
 
 const PERMISSION_MODES: readonly PermissionMode[] = ["read-only", "ask", "workspace-write", "full-access"];
 const AGENT_MODES: readonly AgentMode[] = ["agent", "plan", "ask"];
-
-export interface SessionModes {
-  permission: PermissionMode;
-  agentMode: AgentMode;
-  /** What tool calls are judged by: read-only unless the agent mode is `agent`. */
-  effective: PermissionMode;
-}
 
 export interface Config {
   defaultPermission?: PermissionMode;
@@ -63,27 +52,6 @@ export interface Config {
   toolRules?: ToolPermissionRule[];
 }
 
-export interface PermissionConfirmContext {
-  sessionId: string;
-  session?: Session;
-  cwd: string;
-  mode: PermissionMode;
-  toolName: string;
-  args: Record<string, unknown>;
-  title: string;
-  message: string;
-  signal: AbortSignal;
-}
-
-export type PermissionConfirmOutcome =
-  | boolean
-  | { allowed: true }
-  | { allowed: false; reason?: string };
-
-export type PermissionConfirmHandler = (
-  request: PermissionConfirmContext,
-) => Promise<PermissionConfirmOutcome | undefined> | PermissionConfirmOutcome | undefined;
-
 /** Rules from config, with the guard's defaults; tool rules go through the guard's own validation. */
 export function rulesFromConfig(config: Config): PermissionRules {
   return {
@@ -95,7 +63,7 @@ export function rulesFromConfig(config: Config): PermissionRules {
   };
 }
 
-export class Permissions extends Service {
+export class Permissions extends Service implements PermissionsService {
   static inject = ["sessions", "tools", "ui", "systemPrompt"];
   static provide = "permissions";
 
@@ -221,7 +189,7 @@ export class Permissions extends Service {
   }
 
   /** Change a session's modes; returns the appended event's seq. */
-  set(session: Session, change: { permission?: PermissionMode; agentMode?: AgentMode }): number {
+  set(session: Session, change: SessionModesChange): number {
     const current = this.modes(session);
     return session.append("custom", {
       ns: NAMESPACE,
@@ -237,20 +205,9 @@ export class Permissions extends Service {
    */
   registerConfirmHandler(handler: PermissionConfirmHandler): () => void {
     this.confirmHandlers.push(handler);
-    let disposed = false;
-    const remove = (): void => {
-      if (disposed) return;
-      disposed = true;
+    return bindCallerEffect(this.ctx, () => {
       const idx = this.confirmHandlers.lastIndexOf(handler);
       if (idx >= 0) this.confirmHandlers.splice(idx, 1);
-    };
-    if (this.ctx?.fiber?.uid != null && this.ctx.fiber.state !== 5) {
-      try {
-        return this.ctx.effect(() => remove, "permissions.registerConfirmHandler") as unknown as () => void;
-      } catch {
-        return remove;
-      }
-    }
-    return remove;
+    }, "permissions.registerConfirmHandler");
   }
 }

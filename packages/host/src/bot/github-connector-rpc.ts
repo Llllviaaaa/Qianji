@@ -47,8 +47,8 @@ export function registerGitHubConnectorRpcMethods(
   mcpOAuthStore: McpOAuthTokenStore,
   notifyUpdated: (reason: string) => void,
 ): void {
-  const getMcp = (): Mcp | undefined => rpcCtx.get("mcp") as Mcp | undefined;
-  const getCredentials = (): Credentials | undefined => rpcCtx.get("credentials") as Credentials | undefined;
+  const getMcp = (): Mcp | undefined => rpcCtx.get("mcp");
+  const getCredentials = (): Credentials | undefined => rpcCtx.get("credentials");
 
   const finalizeGitHubConnection = async (
     tokenRecord: McpOAuthTokenRecord,

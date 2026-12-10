@@ -39,7 +39,7 @@ import {
   type SidebarUiCommand,
   type UiShellMode,
 } from "./navigationTypes";
-import { ServiceEmitter, shallowEqualObject, trackContextEffect } from "./shared";
+import { publishSnapshot, ServiceEmitter, trackContextEffect } from "./shared";
 
 export type {
   BotTaskHandoffPayload,
@@ -155,10 +155,7 @@ export class NavigationService extends Service {
 
   private publish(): void {
     const next = this.computeSnapshot();
-    if (!shallowEqualObject(this.internal.snapshot, next)) {
-      this.internal.snapshot = next;
-      this.internal.emitter.emit();
-    }
+    publishSnapshot(this.internal, next);
   }
 
   private syncDraftWorkspace(workspace: string): void {

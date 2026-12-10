@@ -18,7 +18,6 @@ import type { BuiltinPluginDefinition } from "./agent-plugins.ts";
 import { listConnectorsForPlugin } from "./bot/plugin-connector-rpc.ts";
 import type { ClientBundleRegistry, ClientRouteTarget } from "./client-bundles.ts";
 import type { ResolvedCandidate } from "./plugin-candidates.ts";
-import type { HostConnectorsService } from "./plugin-connectors.ts";
 import { canonicalPath, pathComparisonKey, readPluginManifest } from "./plugin-manifest.ts";
 import { buildUntrustedWorkspaceOverlay, matchPluginIdFromErrorStack } from "./plugin-scopes.ts";
 import { updatePluginsStore, workspacePluginKey } from "./plugin-store.ts";
@@ -269,7 +268,7 @@ export class PluginRuntimeState {
     candidates: readonly ResolvedCandidate[],
     hostMode?: PluginTargetMode,
   ): PluginInfo[] {
-    const connectorsSvc = ctx.get("connectors") as HostConnectorsService | undefined;
+    const connectorsSvc = ctx.get("connectors");
     const clientRoutePrefix = hostMode === "bot" ? "/bot-plugins" : "/plugins";
     return candidates.map((candidate): PluginInfo => {
       const err = this.errors.get(candidate.id);

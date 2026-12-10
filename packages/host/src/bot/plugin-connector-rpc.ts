@@ -76,7 +76,7 @@ export function registerBotPluginConnectorRpc(
   notifyUpdated: (reason: string) => void,
 ): void {
   const getConnectorsSvc = (): HostConnectorsService | undefined =>
-    rpcCtx.get("connectors") as HostConnectorsService | undefined;
+    rpcCtx.get("connectors");
 
   const listPluginTools = (pluginId: string, connectorId: string): BotMcpDiscoveredTool[] => {
     const all = rpcCtx.get("tools")?.listDefinitions() ?? [];

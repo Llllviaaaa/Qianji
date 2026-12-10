@@ -14,6 +14,7 @@ import type {
   SlotRegistry,
 } from "@qianji/client-slots";
 import { Dialog as HostDialog } from "../../components/ui/Dialog";
+import { combineDisposers } from "../services/shared";
 import { Card } from "./Card";
 import { Markdown } from "./Markdown";
 import { Popover } from "./Popover";
@@ -136,10 +137,5 @@ export function registerCorePrimitiveFactories(
     }),
   ];
 
-  let disposed = false;
-  return () => {
-    if (disposed) return;
-    disposed = true;
-    for (const dispose of disposers) dispose();
-  };
+  return combineDisposers(disposers);
 }

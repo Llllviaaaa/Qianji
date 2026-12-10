@@ -327,8 +327,7 @@ export class Schedule extends Service {
     handle.sessionId = session.id;
     session.append("model", model);
     session.append("label", { title: `${task.name}（定时）` });
-    const permissions = this.ctx.get("permissions") as { set(session: Session, change: { permission: string; agentMode: string }): number } | undefined;
-    permissions?.set(session, { permission: task.permissionMode, agentMode: "agent" });
+    this.ctx.get("permissions")?.set(session, { permission: task.permissionMode, agentMode: "agent" });
     const unattended = this.ctx.ui.markUnattended(session.id);
 
     let outcome: RunOutcome | undefined;

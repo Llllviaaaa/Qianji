@@ -10,7 +10,8 @@
 1. **同一语义多份实现，且没有机器检查。** 0025 只为 `isRecord` 等少数工具做了一次性归并，没有阻止新的复制。用 TypeScript AST 比对函数体，`src/`、`plugins/`、`packages/*/src` 里还有 55 组逐字相同（≥ 5 行）的函数体，即 68 份多余副本。另有一批同名但已经分叉的实现，比如 Bot 日历日程摘要在 REST、MCP、ICS 三处各写了一遍，工作时段和空闲块阈值各不相同。
 2. **契约放在实现包里。** RPC 参数校验（`asObject`、`reqString` …）归口在 `packages/host/src/rpc-params.ts`，但 `memory`、`prompt-context`、`mcp`、`tool-bash` 和官方插件都不能依赖 `@qianji/host`，只好各自再写一份 `recordOf`/`optionalCwd`/`requiredStr`。按 `sessionId` 查会话再抛 `SessionNotFound` 的写法也有 7 份。
 3. **安全相关逻辑重复。** 子 agent 与 swarm worker 的“写入限定在工作区内”守卫是两份逐字复制的 `tools/pre-execute` 钩子和路径解析。
-4. **遗留兼容读取分散。** `QIANJI_COMPUTER_HELPER || PID_COMPUTER_HELPER` 在 3 处重复。PD-03 的退场因此需要改多个文件。
+4. **服务契约被结构化断言复制。** `@qianji/permissions` 是实现包，功能包不能依赖它。于是 browser、computer、mcp、checkpoints、schedule、subagents、swarm 各自写 `ctx.get("permissions") as { modes(...): ... }`，Host 里对 `mcp`、`credentials`、`connectors`、`schedule` 等已有类型声明的服务也有同样的断言，共 41 处。这些副本会和真实接口逐渐分叉，编译器也就看不到破坏性改动。
+5. **遗留兼容读取分散。** `QIANJI_COMPUTER_HELPER || PID_COMPUTER_HELPER` 在 3 处重复。PD-03 的退场因此需要改多个文件。
 
 ## 决策
 
@@ -20,6 +21,7 @@
 
 - `CANONICAL_HOMES` 为每个共享工具登记唯一的定义文件。同名的自由函数（声明，或绑定到变量的函数表达式）如果出现在其他文件里，测试就失败，并提示应从哪里导入。值为 `null` 表示该名字已退役，比如 `recordOf`、`boundPort`、`fmtHm`。
 - 克隆棘轮：任意两个文件之间出现逐字相同（忽略空白）且 ≥ 5 行的函数体即视为克隆。`KNOWN_CLONES` 只登记棘轮引入前已有的克隆组，只能减不能增：新克隆直接失败，已消除的条目也必须删掉。
+- 少数克隆是边界本身的代价：它们分处不同平面，或位于不能互相导入的官方插件中。这类克隆登记在 `ALLOWED_CLONES`，每条都写明理由；不允许把可消除的克隆塞进这里。
 
 新增共享逻辑时，要么复用账本里的规范实现，要么把新实现登记进账本；不允许再复制一份。
 
@@ -29,14 +31,21 @@
 - **会话日志派生 `finalAssistantText` 归 `@qianji/session`**，子 agent、协作代理和定时任务共用。
 - **子会话写入限定归 `@qianji/subagents`**（[`workspace-guard.ts`](../../packages/subagents/src/workspace-guard.ts)）。每个 Host 根上只挂一个 pre-execute 钩子，各功能通过 `WorkspaceWriteGuardMessages` 保留自己的拒绝措辞；swarm 直接复用（`swarm → subagents` 是既有的 `IMPLEMENTATION_EDGES`）。
 
-### 3. 深模块优先于转发与复制
+### 3. 服务契约只声明一次
+
+- **权限服务契约归 `@qianji/agent`**（[`permissions.ts`](../../packages/agent/src/permissions.ts)），因为 agent 模式与权限模式本身就是 agent 的运行策略。它包括 `PermissionsService`、`SessionModes`、确认处理器类型和 `ctx.permissions` 的 Cordis 声明。`@qianji/permissions` 中的 `Permissions` 实现这个接口，不再自己声明 `Context.permissions`；模式词汇统一使用 `@qianji/protocol` 的 `PermissionModeName` / `AgentModeName`。“工具调用所在会话的生效模式”收敛为 `sessionEffectiveMode`。
+- 外部插件的离线类型（`plugin-types/`）因此也能拿到有类型的 `ctx.permissions`。这只是新增类型，不改变运行时行为。
+- [`tests/test-typed-service-access.test.ts`](../../tests/test-typed-service-access.test.ts) 从各包的 `declare module "@deepseek-ai/cordis"` 中收集已声明的服务名，禁止对这些服务做 `ctx.get("name") as ...` 断言；确有理由的例外登记在 `ALLOWED_CASTS` 中，并写明理由。
+
+### 4. 深模块优先于转发与复制
 
 - `WebServer.boundPort()` 取代 4 处读取 `server.address()` 的拷贝。
 - MCP 的 stdio 与 Streamable HTTP 两个客户端共用抽象基类 `McpClientBase`（握手、分页列举、工具/资源/提示调用），传输层只提供 `request`/`notify`/`connect`/`close`。
 - Bot 账户型连接器（Google REST 与 MCP）共用 `normalizeGmailMessage` 和 `summarizeCalendarDay`。
+- 渲染层服务管线集中在 [`src/kernel/services/shared.ts`](../../src/kernel/services/shared.ts)：`trackContextEffect`（把可幂等释放的句柄绑定到调用方 fiber）、`ServiceEmitter`（监听者集合）、`publishSnapshot`（浅比较后发布快照）、`combineDisposers`。工具调用名与参数的读取集中在 [`src/lib/toolArgs.ts`](../../src/lib/toolArgs.ts)。
 - Host 进程环境变量集中在 [`host-env.ts`](../../packages/host/src/host-env.ts) 读取。`PID_*` 回退仍然保留（PD-03），以后退场只需改这一个文件。
 
-### 4. 行为差异先登记，不静默合并
+### 5. 行为差异先登记，不静默合并
 
 几处实现之间的业务规则差异属于产品决策，先登记到 [PENDING_DECISIONS.md](../architecture/PENDING_DECISIONS.md)，不在熵减中改写。例如 ICS 日历用 09:00–19:00 和 60 分钟空闲块，REST/MCP 用 09:00–18:00 和 30 分钟。
 

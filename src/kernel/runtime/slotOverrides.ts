@@ -8,6 +8,7 @@
  */
 import { useSyncExternalStore } from "react";
 import { STORAGE_KEYS } from "../../lib/storageKeys";
+import { ServiceEmitter } from "../services/shared";
 
 export const SLOT_OVERRIDES_STORAGE_KEY = STORAGE_KEYS.slotOverrides;
 
@@ -69,7 +70,7 @@ function writeOverridesToStorage(
 export class SlotOverridesStore {
   private readonly storage: SlotOverridesStorageLike | null;
   private readonly storageKey: string;
-  private readonly listeners = new Set<() => void>();
+  private readonly changes = new ServiceEmitter("slot-overrides");
   private snapshot: Readonly<Record<string, string>>;
 
   constructor(options: SlotOverridesStoreOptions = {}) {
@@ -94,7 +95,7 @@ export class SlotOverridesStore {
     const next: Record<string, string> = { ...this.snapshot, [cleanSlot]: cleanTarget };
     this.snapshot = next;
     writeOverridesToStorage(this.storage, this.storageKey, next);
-    this.emit();
+    this.changes.emit();
   }
 
   /** Clear the manual override for a single slot so automatic election takes over. */
@@ -104,7 +105,7 @@ export class SlotOverridesStore {
     delete next[slotKey];
     this.snapshot = next;
     writeOverridesToStorage(this.storage, this.storageKey, next);
-    this.emit();
+    this.changes.emit();
   }
 
   /** Reset all manual slot overrides. */
@@ -112,7 +113,7 @@ export class SlotOverridesStore {
     if (Object.keys(this.snapshot).length === 0) return;
     this.snapshot = {};
     writeOverridesToStorage(this.storage, this.storageKey, this.snapshot);
-    this.emit();
+    this.changes.emit();
   }
 
   /** Replace the full override map atomically (e.g. syncing from Host settings). */
@@ -133,21 +134,10 @@ export class SlotOverridesStore {
     }
     this.snapshot = clean;
     writeOverridesToStorage(this.storage, this.storageKey, clean);
-    this.emit();
+    this.changes.emit();
   }
 
-  subscribe = (listener: () => void): (() => void) => {
-    this.listeners.add(listener);
-    return () => {
-      this.listeners.delete(listener);
-    };
-  };
-
-  private emit(): void {
-    for (const listener of this.listeners) {
-      listener();
-    }
-  }
+  subscribe = (listener: () => void): (() => void) => this.changes.add(listener);
 }
 
 export function createSlotOverridesStore(options?: SlotOverridesStoreOptions): SlotOverridesStore {

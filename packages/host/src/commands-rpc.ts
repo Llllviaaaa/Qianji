@@ -70,12 +70,7 @@ export function apply(ctx: Context, config: Config = {}): void {
           const plugins = manager ? await manager.list(env.cwd) : [];
           const activePlugins = plugins.filter((item) => item.status === "active").length;
           const erroredPlugins = plugins.filter((item) => item.status === "errored");
-          const mcpService = ctx.get("mcp") as
-            | {
-                ready: Promise<void>;
-                statuses(): Array<{ config: { id: string; name?: string }; connected: boolean; toolCount: number; error?: string }>;
-              }
-            | undefined;
+          const mcpService = ctx.get("mcp");
           if (mcpService !== undefined) {
             await mcpService.ready;
           }
@@ -123,17 +118,7 @@ export function apply(ctx: Context, config: Config = {}): void {
         description: "打开 MCP 服务管理页或查看已启用 MCP 服务状态",
         source: "builtin",
         async execute() {
-          const mcpService = ctx.get("mcp") as
-            | {
-                ready: Promise<void>;
-                statuses(): Array<{
-                  config: { id: string; name?: string; transport?: string };
-                  connected: boolean;
-                  toolCount: number;
-                  error?: string;
-                }>;
-              }
-            | undefined;
+          const mcpService = ctx.get("mcp");
           if (mcpService !== undefined) {
             await mcpService.ready;
           }

@@ -1,4 +1,6 @@
+import { isRecord } from "@qianji/protocol";
 import type { UiMessage, UiToolCall } from "../types";
+import { firstStringArg } from "./toolArgs";
 import { WEB_ACCESS_LABELS, webAccessKindForTool, webSearchQuery } from "./webAccess";
 
 export type EnvSourceKind = "file" | "search" | "web-search" | "agent-browser" | "mcp" | "tool";
@@ -64,22 +66,8 @@ function basename(path: string): string {
   return path.split(/[\\/]/).filter(Boolean).pop() || path;
 }
 
-function argString(args: Record<string, unknown>, keys: string[]): string | undefined {
-  for (const key of keys) {
-    const value = args[key];
-    if (typeof value === "string" && value.trim()) return value.trim();
-  }
-  return undefined;
-}
-
-function recordValue(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === "object" && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : null;
-}
-
 function toolPath(call: UiToolCall): string | undefined {
-  const direct = argString(call.args, ["path", "file", "filename", "filePath", "target"]);
+  const direct = firstStringArg(call.args, ["path", "file", "filename", "filePath", "target"]);
   if (direct) return direct;
   const patch = typeof call.args.patch === "string" ? call.args.patch : "";
   return patch.match(/^\*\*\* (?:Add|Update|Delete) File:\s*(.+)$/m)?.[1]?.trim();
@@ -97,8 +85,8 @@ function sourceActivity(name: string): EnvSourceActivity {
 function classifyTool(call: UiToolCall): EnvSourceItem | null {
   const name = (call.name || "").toLowerCase();
   const path = toolPath(call);
-  const url = argString(call.args, ["url", "href"]);
-  const query = argString(call.args, ["query", "pattern", "q", "search"]);
+  const url = firstStringArg(call.args, ["url", "href"]);
+  const query = firstStringArg(call.args, ["query", "pattern", "q", "search"]);
   const webKind = webAccessKindForTool(name);
   const base = {
     id: call.id,
@@ -126,7 +114,7 @@ function classifyTool(call: UiToolCall): EnvSourceItem | null {
     };
   }
   if (name.startsWith("mcp__") || name.startsWith("mcp_")) {
-    const uri = argString(call.args, ["uri", "resource", "resourceUri"]);
+    const uri = firstStringArg(call.args, ["uri", "resource", "resourceUri"]);
     return {
       ...base,
       kind: "mcp",
@@ -249,13 +237,14 @@ function delegatedTasks(call: UiToolCall): Array<Omit<SubagentActivity, "id" | "
   const permission = call.args.permission === "workspace-write" ? "workspace-write" : "read-only";
 
   return rawTasks.flatMap((value, index) => {
-    const task = recordValue(value);
-    if (!task || typeof task.task !== "string" || !task.task.trim()) return [];
-    const role = subagentRole(task.role);
-    const label = typeof task.label === "string" && task.label.trim()
-      ? task.label.trim()
+    if (!isRecord(value)) return [];
+    const text = typeof value.task === "string" ? value.task.trim() : "";
+    if (!text) return [];
+    const role = subagentRole(value.role);
+    const label = typeof value.label === "string" && value.label.trim()
+      ? value.label.trim()
       : `${role}-${index + 1}`;
-    return [{ label, role, task: task.task.trim(), permission }];
+    return [{ label, role, task: text, permission }];
   });
 }
 
@@ -273,8 +262,10 @@ export function deriveSubagentActivities(messages: UiMessage[]): SubagentActivit
         : 0;
 
       inputs.forEach((input, index) => {
-        const progressItem = recordValue(progress[index]);
-        const resultItem = recordValue(results[index]);
+        const progressRaw: unknown = progress[index];
+        const resultRaw: unknown = results[index];
+        const progressItem = isRecord(progressRaw) ? progressRaw : null;
+        const resultItem = isRecord(resultRaw) ? resultRaw : null;
         const detail = progressItem ?? resultItem;
         const role = subagentRole(detail?.role ?? input.role);
         const label = typeof detail?.label === "string" && detail.label.trim() ? detail.label.trim() : input.label;

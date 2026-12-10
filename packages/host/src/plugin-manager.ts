@@ -481,7 +481,7 @@ export class PluginManager {
         this.emitChanged(params.reason, changed.length > 0 ? changed : [...(params.forceIds ?? [])]);
       }
       if (params.reason !== undefined && (changed.length > 0 || params.reason === "trust" || params.reason === "toggled" || params.reason === "reloaded")) {
-        (this.ctx.get("commands") as { notifyChanged?: (r: string) => void } | undefined)?.notifyChanged?.("plugins-skills");
+        this.ctx.get("commands")?.notifyChanged("plugins-skills");
       }
       return changed;
     } finally {

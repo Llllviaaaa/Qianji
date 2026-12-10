@@ -1,3 +1,4 @@
+import { isRecord } from "@qianji/protocol";
 import type { UiMessage, UiToolCall } from "../types";
 
 export type TaskPlanStatus = "pending" | "in_progress" | "completed";
@@ -50,12 +51,6 @@ const turnPlanByArrayCache = new WeakMap<
 >();
 let lastPlanPrefix: TurnPlanPrefixEntry | null = null;
 
-function recordValue(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === "object" && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : null;
-}
-
 function planStatus(value: unknown): TaskPlanStatus | null {
   return value === "pending" || value === "in_progress" || value === "completed" ? value : null;
 }
@@ -79,7 +74,7 @@ function toolCallPlanAction(call: UiToolCall): PlanAction | null {
     return !call.running || hasDetailItems ? { kind: "clear" } : null;
   }
   const steps = rawItems.flatMap((value, stepIndex) => {
-    const item = recordValue(value);
+    const item = isRecord(value) ? value : null;
     const text = typeof item?.text === "string" ? item.text.trim() : "";
     const status = planStatus(item?.status);
     if (!text || !status) return [];

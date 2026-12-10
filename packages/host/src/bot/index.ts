@@ -8,15 +8,12 @@
  * 4. Outbound `tools/pre-execute` safety boundary & JSON-RPC `bot.*` API (`bot-rpc.ts`)
  */
 import type { Context } from "@deepseek-ai/cordis";
-import type { Credentials } from "@qianji/llm";
-import type { Mcp } from "@qianji/mcp";
 import "@qianji/schedule";
-import type { Schedule, ScheduledRun } from "@qianji/schedule";
+import type { ScheduledRun } from "@qianji/schedule";
 import "@qianji/session";
 import "@qianji/tools";
 import { McpOAuthTokenStore } from "../mcp-oauth-store.ts";
 import { HostConnectorsService } from "../plugin-connectors.ts";
-import type { WebServer } from "../web-server.ts";
 import { registerBotRpcMethods } from "./bot-rpc.ts";
 import { BOT_WORKSPACE_INTERCEPTED_TOOLS } from "./computer/bot-computer-tools.ts";
 import { LocalPathGuardError } from "./computer/local-path-guard.ts";
@@ -49,10 +46,10 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
   if (!ctx.get("connectors")) {
     ctx.plugin(HostConnectorsService);
   }
-  const credentials = ctx.get("credentials") as Credentials | undefined;
-  const mcpOAuthStore = new McpOAuthTokenStore(() => ctx.get("credentials") as Credentials | undefined);
+  const credentials = ctx.get("credentials");
+  const mcpOAuthStore = new McpOAuthTokenStore(() => ctx.get("credentials"));
   const store = new BotStateStore(ctx.sessions, config, credentials);
-  store.connectorsHub.setMcpGetter(() => ctx.get("mcp") as Mcp | undefined);
+  store.connectorsHub.setMcpGetter(() => ctx.get("mcp"));
   store.connectorsHub.setOAuthStore(mcpOAuthStore);
   const disposeGoogleTools = registerGoogleWorkspaceTools(ctx.tools, mcpOAuthStore);
   const disposeGitHubTools = registerGitHubConnectorTools(ctx.tools, mcpOAuthStore);
@@ -63,20 +60,20 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
     ctx.get("rpc")?.broadcast(channel, payload);
   });
   ctx.inject(["webServer"], (wsCtx) => {
-    store.computer.attachWebServer(wsCtx.get("webServer") as WebServer | undefined);
+    store.computer.attachWebServer(wsCtx.get("webServer"));
   });
 
   const notifyUpdated = (reason: string, extra?: Record<string, unknown>) => {
     ctx.get("rpc")?.broadcast("bot/updated", { reason, ts: Date.now(), ...extra });
   };
 
-  const offConnectors = (ctx.get("connectors") as HostConnectorsService | undefined)?.onChange(() => {
+  const offConnectors = ctx.get("connectors")?.onChange(() => {
     notifyUpdated("plugin-connectors-changed");
   });
 
   ctx.tools.setSessionFilter((sessionId, def) => {
     const manager = config.pluginManager?.();
-    const connectorsSvc = ctx.get("connectors") as HostConnectorsService | undefined;
+    const connectorsSvc = ctx.get("connectors");
     const isBot = store.isBotSession(sessionId);
     if (!def.pluginId && def.connectorId) {
       return isBot && store.isAppPolicyConnectedSync(def.connectorId);
@@ -123,7 +120,7 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
     });
   }
 
-  const harnessHost = createBotHarnessHost(store, notifyUpdated, () => ctx.get("schedule") as Schedule | undefined);
+  const harnessHost = createBotHarnessHost(store, notifyUpdated, () => ctx.get("schedule"));
   const botHarness = new BotCompanionHarness(ctx, harnessHost);
   store.computer.setHarnessBusyProbe(() => botHarness.isBusy());
   store.setApprovalListener((reason, extra) => notifyUpdated(reason, extra));
@@ -159,7 +156,7 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
     collectDelta: async (nowMs) => {
       const base = await store.collectConnectorDelta(nowMs);
       const st = await store.ensureLoaded();
-      const connectorsSvc = ctx.get("connectors") as HostConnectorsService | undefined;
+      const connectorsSvc = ctx.get("connectors");
       for (const reg of connectorsSvc?.list() ?? []) {
         if (!reg.patrol) continue;
         const pol = st.connectorConfigs?.appPolicies?.[reg.id];
@@ -196,7 +193,7 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
 
       const def = ctx.tools.get(call.name);
       const manager = config.pluginManager?.();
-      const connectorsSvc = ctx.get("connectors") as HostConnectorsService | undefined;
+      const connectorsSvc = ctx.get("connectors");
       const pluginConnId = def ? resolvePluginConnectorIdForTool(def, manager, connectorsSvc) : undefined;
       const mcpServerId = def?.group?.startsWith("mcp_") ? def.group.slice(4) : undefined;
       const appKey =
@@ -325,10 +322,7 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
   );
 
   ctx.on("schedule/run", (run: ScheduledRun) => {
-    const scheduleSvc = ctx.get("schedule") as
-      | { list?: () => Array<{ id: string; cwd?: string; scope?: string }> }
-      | undefined;
-    const matchedTask = scheduleSvc?.list?.().find((t) => t.id === run.taskId);
+    const matchedTask = ctx.get("schedule")?.list().find((t) => t.id === run.taskId);
     const taskCwd = run.cwd ?? matchedTask?.cwd;
     const taskScope = run.scope ?? matchedTask?.scope;
     if (run.sessionId !== undefined && (config.asPrimaryAgent === true || taskScope === "bot")) {

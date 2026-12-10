@@ -76,10 +76,8 @@ export function recomputeSwarmTotals(swarm: ManagedSwarm): void {
 }
 
 export function estimateMemberSessionCost(ctx: Context, summary: SessionSummary): number {
-  const pricing = ctx.get("pricing") as { estimateSessionCost?: (s: SessionSummary) => number } | undefined;
-  if (pricing?.estimateSessionCost !== undefined) {
-    return pricing.estimateSessionCost(summary);
-  }
+  const pricing = ctx.get("pricing");
+  if (pricing !== undefined) return pricing.estimateSessionCost(summary);
   let cost = 0;
   for (const bucket of summary.modelUsage ?? []) {
     cost += estimateUsageCost(bucket.usage, lookupBuiltinPricing(bucket.model));

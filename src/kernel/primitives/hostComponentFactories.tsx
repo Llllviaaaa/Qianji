@@ -28,6 +28,7 @@ import { SideChatTab as HostSideChatTab } from "../../components/SideChatTab";
 import { CodeWorkspacePane } from "../../components/workbench/CodeWorkspacePane";
 import { IntelligentUiCanvasTab as HostIntelligentUiCanvasTab } from "../../components/workbench/IntelligentUiCanvasTab";
 import { useSyncOnChange } from "../../hooks/useSyncOnChange";
+import { combineDisposers } from "../services/shared";
 import { agent } from "../../lib/agent";
 import { mergeAppearanceCatalog } from "../../lib/appearanceCatalog";
 import { useClientContributions } from "../../lib/clientContributions";
@@ -463,10 +464,5 @@ export function registerHostComponentFactories(
     ...registerHostWorkbenchFactories(target),
   ];
 
-  let disposed = false;
-  return () => {
-    if (disposed) return;
-    disposed = true;
-    for (const dispose of disposers) dispose();
-  };
+  return combineDisposers(disposers);
 }

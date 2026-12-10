@@ -107,12 +107,26 @@ Branch `refactor/entropy-round-2` off `68aa613`. One commit per batch; every bat
   - Browser `delay` copies were replaced by `node:timers/promises`.
   - Bundled plugins use `@qianji/protocol` `isRecord`.
   - Added the canonical-implementation guardrail (40 pre-existing clone groups recorded in `KNOWN_CLONES`).
-- [ ] **R2-2 — Renderer pure-helper duplicates (`src/lib`)**: `normalizedToolName` (`activeGoal` / `toolPresentation`), `argString` / `pickString` / `stringArg`, `recordValue` (`envSources` / `taskPlan`), `once` (`betterSidebarCompat` / `clientContributions`).
-- [ ] **R2-3 — Typed `permissions` service contract**: 7 packages cast `ctx.get("permissions") as {...}`; move the interface + Cordis augmentation into a contract package.
-- [ ] **R2-4 — Frontend kernel listener/emitter clones**: `add` / `emit` / `publish` / `once` bodies repeated across `src/kernel/services/*`, `src/kernel/runtime/{safeMode,slotOverrides}.ts`, and `src/kernel/slots/service.ts`.
+- [x] **R2-2 — Renderer helper & service-plumbing canonicalization** (also closes the former R2-4):
+  - `src/lib/toolArgs.ts` (`normalizedToolName`, `firstStringArg`) replaces copies in `activeGoal` / `toolPresentation` / `envSources`. `webAccess`'s different slug normalizer is renamed `webToolSlug` instead of sharing the name.
+  - `recordValue` copies are replaced by `@qianji/protocol` `isRecord`.
+  - `src/kernel/services/shared.ts` is now the single home of renderer service plumbing:
+    - `trackContextEffect` replaces 5 hand-rolled `ctx.effect(() => once)` trackers (`slots/service`, `clientContributions` ×2, `betterSidebarCompat` ×2).
+    - `ServiceEmitter` replaces 4 hand-rolled listener sets (`safeMode`, `slotOverrides`, `builtinCorePlugins`, `clientContributions`).
+    - `publishSnapshot` replaces the shallow-compare/assign/emit idiom in 6 services.
+    - `combineDisposers` replaces 2 copies in the primitives.
+  - `useTextareaAutoGrow` is shared by `Composer` and the `host.composer` factory.
+  - Clone groups 40 → 32 (30 burn-down + 2 justified cross-plane twins moved to `ALLOWED_CLONES`).
+- [x] **R2-3 — Typed service contracts**:
+  - `@qianji/agent` now owns `PermissionsService` / `SessionModes` / the confirm-handler types and the `ctx.permissions` augmentation; `Permissions` implements it, and `registerConfirmHandler` uses `bindCallerEffect`.
+  - `sessionEffectiveMode` replaces 3 copies (browser, computer, mcp). The plugin-local mode unions are replaced by `@qianji/protocol` names.
+  - Typed-service casts went from 41 to 1 (`tool-fs` sessions, allowlisted with a reason). Guarded by `tests/test-typed-service-access.test.ts`.
 - [ ] **R2-5 — Host entry-point clones**: `main.ts` / `headless.ts` / `bot-host.ts` share option parsing and bootstrap closures.
 - [ ] **R2-6 — `bot-mode` internal clones**: byte formatting, file-kind icons, back-navigation handlers, and modal key handlers repeated across `src/builtin-plugins/bot-mode/*`.
 - [ ] **R2-7 — PD-04-bound renderer clones**: these need either an SDK export through `@qianji/client` or the PD-04 decision.
   - `src/builtin-plugins/*` vs `src/components/*`: `parseConfirmDiffMessage`, `diffLineClass`, `PlanProgressRing`, `DockLeftIcon`, `sortEntries`, the diagram helpers, `computeContextUsageMetrics`, `tierBadgeVariant`.
   - The workbench tiling math (`walk`, `detectPaneDropZone`).
+- [ ] **R2-9 — Dismissable-layer primitive (design system)**:
+  - About 31 hand-rolled "close on outside pointer / Escape" effects use three event variants (bubble `pointerdown`, bubble `mousedown`, capture `pointerdown` + capture Escape with `stopPropagation`). 22 of them are in `src/builtin-plugins/*` and 7 in host components.
+  - The `@qianji/client-primitives` `Popover` already exists. Add one public `useDismissableLayer` (or route these through `Popover`) to `@qianji/client-primitives`, then migrate host and built-in callers with UI tests.
 - [ ] **R2-8 — Bundled plugin approval helper**: `isTypingInExternalEditable` is duplicated between `plugins/permission` and `plugins/question`. Bundled plugins cannot import each other, so it belongs in the `@qianji/client` SDK.

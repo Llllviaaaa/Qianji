@@ -1,4 +1,4 @@
-import { isRecord } from "@qianji/protocol";
+import { type AgentModeName, isRecord, type PermissionModeName } from "@qianji/protocol";
 
 export const PERMISSION_ENVELOPE_KEY = "__qianjiPermission";
 export const PERMISSION_PLACEHOLDER = "__qianjiPermission__";
@@ -8,8 +8,6 @@ export const LEGACY_PERMISSIONS_NAMESPACE = "pid-permissions";
 
 export type RiskLevel = "low" | "medium" | "high";
 export type PermissionDecisionKind = "allow_once" | "allow_session" | "allow_always" | "deny";
-export type PermissionModeValue = "read-only" | "ask" | "workspace-write" | "full-access";
-export type AgentModeValue = "agent" | "plan" | "ask";
 
 export interface PermissionGrantSpec {
   toolPattern: string;
@@ -33,8 +31,8 @@ export interface PermissionPromptEnvelope {
   targetPath?: string;
   cwd?: string;
   reason?: string;
-  requestedPermission?: PermissionModeValue;
-  requestedAgentMode?: AgentModeValue;
+  requestedPermission?: PermissionModeName;
+  requestedAgentMode?: AgentModeName;
   riskLevel: RiskLevel;
   riskLabel: string;
   showRiskBadge: boolean;
@@ -54,8 +52,8 @@ export interface RequestPermissionResultPayload {
   scope: "mode" | "tool";
   decision?: PermissionDecisionKind;
   reason: string;
-  requestedPermission?: PermissionModeValue;
-  requestedAgentMode?: AgentModeValue;
+  requestedPermission?: PermissionModeName;
+  requestedAgentMode?: AgentModeName;
   grantLabel?: string;
   feedback?: string;
   message: string;
@@ -63,9 +61,9 @@ export interface RequestPermissionResultPayload {
 
 export interface PermissionInspectResult {
   modes: {
-    permission: PermissionModeValue;
-    agentMode: AgentModeValue;
-    effective: PermissionModeValue;
+    permission: PermissionModeName;
+    agentMode: AgentModeName;
+    effective: PermissionModeName;
   };
   sessionGrants: PermissionGrantRule[];
   alwaysRules: PermissionGrantRule[];
@@ -182,7 +180,7 @@ export function assessPermissionRisk(options: {
   toolName?: string;
   command?: string;
   message?: string;
-  requestedPermission?: PermissionModeValue;
+  requestedPermission?: PermissionModeName;
 }): { riskLevel: RiskLevel; riskLabel: string } {
   if (options.requestedPermission === "full-access") {
     return { riskLevel: "high", riskLabel: "高风险 · 完全访问" };

@@ -15,6 +15,7 @@ import {
   getClientPluginRuntimeMeta,
   subscribeClientPluginErrors,
 } from "../../lib/clientPluginState";
+import { ServiceEmitter } from "../services/shared";
 import { safeModeController, type SafeModeController } from "./safeMode";
 import { setPluginTier } from "./slotOverrides";
 
@@ -194,7 +195,7 @@ export class BuiltinCorePluginCoordinator {
   private readonly descriptors = new Map<string, BuiltinCorePluginDescriptor>();
   private readonly mounted = new Map<string, MountedBuiltinRecord>();
   private readonly statusById = new Map<string, BuiltinCorePluginState>();
-  private readonly listeners = new Set<() => void>();
+  private readonly changes = new ServiceEmitter("builtin-core-plugins");
   private readonly unsubscribers: Array<() => void> = [];
   private lastPluginsById = new Map<string, PluginInfo>();
   private snapshot: BuiltinCorePluginCoordinatorSnapshot;
@@ -324,12 +325,7 @@ export class BuiltinCorePluginCoordinator {
 
   getSnapshot = (): BuiltinCorePluginCoordinatorSnapshot => this.snapshot;
 
-  subscribe = (listener: () => void): (() => void) => {
-    this.listeners.add(listener);
-    return () => {
-      this.listeners.delete(listener);
-    };
-  };
+  subscribe = (listener: () => void): (() => void) => this.changes.add(listener);
 
   sync(options: { readonly fetchList?: boolean } = {}): Promise<void> {
     const shouldFetch = options.fetchList !== false;
@@ -352,7 +348,7 @@ export class BuiltinCorePluginCoordinator {
       await item.fiber.dispose().catch(() => undefined);
     }
     this.publishSnapshot();
-    this.listeners.clear();
+    this.changes.clear();
   }
 
   private async reconcileOnce(shouldFetch: boolean): Promise<void> {
@@ -477,9 +473,7 @@ export class BuiltinCorePluginCoordinator {
       safeMode: this.safeMode.isEnabled(),
       plugins,
     };
-    for (const listener of [...this.listeners]) {
-      listener();
-    }
+    this.changes.emit();
   }
 }
 

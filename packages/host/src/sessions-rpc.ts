@@ -192,8 +192,8 @@ export function apply(ctx: Context, config: Config = {}): void {
 
 
   const runnerFor = (sessionId: string): Agents => {
-    const bot = ctx.get("botHarness") as (Agents & { ownsSession?: (id: string) => boolean }) | undefined;
-    if (bot?.ownsSession?.(sessionId) === true) return bot;
+    const bot = ctx.get("botHarness");
+    if (bot?.ownsSession(sessionId) === true) return bot;
     return ctx.agents;
   };
 

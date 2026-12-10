@@ -2,26 +2,24 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Context } from "@deepseek-ai/cordis";
 import { writeJsonAtomic } from "@qianji/kernel";
-import { isRecord } from "@qianji/protocol";
+import { type AgentModeName, isRecord, type PermissionModeName } from "@qianji/protocol";
 import { currentBranch, latestCustom, type Session } from "@qianji/session";
 import {
   CORE_PERMISSIONS_NAMESPACE,
   LEGACY_PERMISSIONS_NAMESPACE,
   PERMISSION_GRANTS_NAMESPACE,
-  type AgentModeValue,
   type PermissionGrantRule,
   type PermissionGrantSpec,
-  type PermissionModeValue,
 } from "./shared.ts";
 
-export const VALID_PERMISSIONS: readonly PermissionModeValue[] = [
+export const VALID_PERMISSIONS: readonly PermissionModeName[] = [
   "read-only",
   "ask",
   "workspace-write",
   "full-access",
 ];
 
-export const VALID_AGENT_MODES: readonly AgentModeValue[] = ["agent", "plan", "ask"];
+export const VALID_AGENT_MODES: readonly AgentModeName[] = ["agent", "plan", "ask"];
 
 function alwaysRulesFilePath(dataDir: string): string {
   return join(dataDir, "permission-plugin-rules.json");
@@ -89,7 +87,7 @@ export function reconstructSessionGrants(session: Session): PermissionGrantRule[
 export function resolveSessionModes(
   ctx: Context,
   session: Session | undefined,
-): { permission: PermissionModeValue; agentMode: AgentModeValue; effective: PermissionModeValue } {
+): { permission: PermissionModeName; agentMode: AgentModeName; effective: PermissionModeName } {
   const perms = ctx.get("permissions");
   if (perms !== undefined) {
     return session !== undefined ? perms.modes(session) : perms.defaultModes();
@@ -101,20 +99,20 @@ export function resolveSessionModes(
     CORE_PERMISSIONS_NAMESPACE,
     LEGACY_PERMISSIONS_NAMESPACE,
   ]);
-  const permission: PermissionModeValue = VALID_PERMISSIONS.includes(stored?.permission as PermissionModeValue)
-    ? (stored?.permission as PermissionModeValue)
+  const permission: PermissionModeName = VALID_PERMISSIONS.includes(stored?.permission as PermissionModeName)
+    ? (stored?.permission as PermissionModeName)
     : "ask";
-  const agentMode: AgentModeValue = VALID_AGENT_MODES.includes(stored?.agentMode as AgentModeValue)
-    ? (stored?.agentMode as AgentModeValue)
+  const agentMode: AgentModeName = VALID_AGENT_MODES.includes(stored?.agentMode as AgentModeName)
+    ? (stored?.agentMode as AgentModeName)
     : "agent";
-  const effective: PermissionModeValue = agentMode === "agent" ? permission : "read-only";
+  const effective: PermissionModeName = agentMode === "agent" ? permission : "read-only";
   return { permission, agentMode, effective };
 }
 
 export function updateSessionModes(
   ctx: Context,
   session: Session,
-  change: { permission?: PermissionModeValue; agentMode?: AgentModeValue },
+  change: { permission?: PermissionModeName; agentMode?: AgentModeName },
 ): void {
   const perms = ctx.get("permissions");
   if (perms !== undefined) {

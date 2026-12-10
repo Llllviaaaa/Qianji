@@ -1,6 +1,7 @@
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { useSyncOnChange } from "../../hooks/useSyncOnChange";
 import { rewindController } from "../../lib/rewindController";
+import { useTextareaAutoGrow } from "./useTextareaAutoGrow";
 
 export interface UseComposerLifecycleEffectsOptions {
   text: string;
@@ -61,7 +62,7 @@ export function useComposerLifecycleEffects({
   modelMenuOpen,
   streamingMenuOpen,
 }: UseComposerLifecycleEffectsOptions) {
-  const resizeFrameRef = useRef<number | null>(null);
+  useTextareaAutoGrow(textareaRef, text);
 
   useEffect(() => {
     textRef.current = text;
@@ -147,17 +148,4 @@ export function useComposerLifecycleEffects({
     setStreamingMenuOpen, setWorkspaceOpen, setWorkspaceQuery, streamingMenuOpen, workspaceOpen,
   ]);
 
-  useEffect(() => {
-    const element = textareaRef.current;
-    if (!element || resizeFrameRef.current !== null) return;
-    resizeFrameRef.current = window.requestAnimationFrame(() => {
-      resizeFrameRef.current = null;
-      element.style.height = "auto";
-      element.style.height = `${Math.min(element.scrollHeight, 160)}px`;
-    });
-  }, [text, textareaRef]);
-
-  useEffect(() => () => {
-    if (resizeFrameRef.current !== null) window.cancelAnimationFrame(resizeFrameRef.current);
-  }, []);
 }

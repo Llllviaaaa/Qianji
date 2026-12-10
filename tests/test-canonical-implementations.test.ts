@@ -9,7 +9,8 @@
  *    that are textually identical (whitespace-insensitive) across different
  *    files. KNOWN_CLONES lists the groups that predate the ratchet; it may only
  *    shrink. A new group fails with its locations; a listed group that no
- *    longer exists fails until its entry is removed.
+ *    longer exists fails until its entry is removed. ALLOWED_CLONES holds the
+ *    few intentional twins across plane boundaries, each with its reason.
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
@@ -47,6 +48,9 @@ const CANONICAL_HOMES: Record<string, string | null> = {
   recordOf: null,
   optionalCwd: null,
   requiredExistingCwd: null,
+  // Permissions service contract (@qianji/agent).
+  sessionEffectiveMode: "packages/agent/src/permissions.ts",
+  getEffectiveMode: null,
   // Session-log derivations (@qianji/session).
   finalAssistantText: "packages/session/src/derive.ts",
   finalText: null,
@@ -68,9 +72,33 @@ const CANONICAL_HOMES: Record<string, string | null> = {
   summarizeCalendarDay: "packages/host/src/bot/connectors/calendar-connector.ts",
   formatClockHm: "packages/host/src/bot/connectors/calendar-connector.ts",
   fmtHm: null,
+  // Renderer tool-call readers (src/lib/toolArgs.ts).
+  normalizedToolName: "src/lib/toolArgs.ts",
+  firstStringArg: "src/lib/toolArgs.ts",
+  stringArg: null,
+  argString: null,
+  pickString: null,
+  recordValue: null,
+  // Renderer service plumbing (src/kernel/services/shared.ts).
+  trackContextEffect: "src/kernel/services/shared.ts",
+  combineDisposers: "src/kernel/services/shared.ts",
+  publishSnapshot: "src/kernel/services/shared.ts",
+  // Composer textarea sizing.
+  useTextareaAutoGrow: "src/components/composer/useTextareaAutoGrow.ts",
 };
 
 /** Clone groups that predate the ratchet (keyed by `name @ file` members). Burn these down; never add to it. */
+/**
+ * Intentional clone groups: their members live in planes or bundled plugins that
+ * must not share a module, so the duplication is the price of the boundary.
+ */
+const ALLOWED_CLONES: Readonly<Record<string, string>> = {
+  "once @ packages/kernel/src/index.ts == once @ src/kernel/services/shared.ts":
+    "Idempotent disposer in bindCallerEffect (Host) and trackContextEffect (renderer); src/ imports only @qianji/protocol from packages/ (ADR 0005).",
+  "add @ src/kernel/services/shared.ts == onChange @ packages/host/src/plugin-connectors.ts == subscribe @ plugins/session-usage/store.ts == subscribe @ plugins/smart-rewind/store.ts":
+    "Set-based subscribe idiom in the renderer ServiceEmitter, the Host connector registry, and two bundled plugin stores that cannot import each other (ADR 0005, ADR 0017).",
+};
+
 const KNOWN_CLONES: readonly string[] = [
   "<anonymous> @ packages/host/src/bot-host.ts == <anonymous> @ packages/host/src/main.ts",
   "<anonymous> @ src/builtin-plugins/bot-mode/BotChatView.tsx == <anonymous> @ src/builtin-plugins/bot-mode/BotCreateSpaceView.tsx",
@@ -78,34 +106,23 @@ const KNOWN_CLONES: readonly string[] = [
   "<anonymous> @ src/builtin-plugins/core-settings/PluginsSettingsPages.tsx == resolveRegistry @ src/builtin-plugins/core-settings/CoreSettingsShell.tsx",
   "<anonymous> @ src/builtin-plugins/intelligent-ui/IntelligentUiCanvasTab.tsx == <anonymous> @ src/components/workbench/IntelligentUiCanvasTab.tsx",
   "<anonymous> @ src/components/GitActionButton.tsx == <anonymous> @ src/components/WorkspaceOpeners.tsx",
-  "<anonymous> @ src/components/composer/useComposerLifecycleEffects.ts == <anonymous> @ src/kernel/primitives/hostComposerFactories.tsx",
   "<anonymous> @ src/components/models/DefaultPreferencesCard.tsx == <anonymous> @ src/components/settings/settingsPrimitives.tsx",
-  "<anonymous> @ src/kernel/primitives/factories.ts == <anonymous> @ src/kernel/primitives/hostComponentFactories.tsx",
   "DockLeftIcon @ src/builtin-plugins/core-shell/shellHelpers.tsx == DockLeftIcon @ src/components/common/ChromeIcons.tsx",
   "HomeWorkspaceTrustBanner @ src/builtin-plugins/core-home/CoreHomePlugin.tsx == HubWorkspaceTrustBanner @ src/builtin-plugins/core-hubs/CoreHubsPlugin.tsx",
   "PlanProgressRing @ src/builtin-plugins/core-conversation/CoreConversationHeaderAndDock.tsx == PlanProgressRing @ src/components/ConversationPlan.tsx",
-  "add @ src/kernel/services/shared.ts == onChange @ packages/host/src/plugin-connectors.ts == subscribe @ plugins/session-usage/store.ts == subscribe @ plugins/smart-rewind/store.ts == subscribe @ src/kernel/runtime/builtinCorePlugins.ts == subscribe @ src/kernel/runtime/safeMode.ts == subscribe @ src/kernel/runtime/slotOverrides.ts == subscribe @ src/lib/clientContributions.ts",
-  "argString @ src/lib/envSources.ts == pickString @ src/lib/activeGoal.ts == stringArg @ src/lib/toolPresentation.ts",
   "cleanup @ src/builtin-plugins/diagram-viewer/diagramEngine.ts == cleanup @ src/components/DiagramBlock.tsx",
   "computeContextUsageMetrics @ src/builtin-plugins/core-composer/composerHelpers.ts == computeContextUsageMetrics @ src/components/composer/composerHelpers.ts",
   "detectPaneDropZone @ src/builtin-plugins/core-workbench/tilingHelpers.ts == detectPaneDropZone @ src/lib/workbenchTiling.ts",
   "diffLineClass @ src/builtin-plugins/core-conversation/conversationHelpers.ts == diffLineClass @ src/components/ExtensionPermissionFallback.tsx",
   "downloadDiagramSvg @ src/builtin-plugins/diagram-viewer/diagramEngine.ts == downloadDiagramSvg @ src/components/DiagramBlock.tsx",
-  "effective @ packages/computer/src/index.ts == mode @ packages/browser/src/index.ts",
-  "emit @ src/kernel/runtime/safeMode.ts == emit @ src/kernel/runtime/slotOverrides.ts",
   "failAll @ packages/mcp/src/client.ts == rejectPending @ packages/browser/src/cdp-client.ts",
   "formatCardBytes @ src/builtin-plugins/bot-mode/BotDeliverableCards.tsx == formatFileBytes @ src/builtin-plugins/bot-mode/BotFilePreviewModal.tsx",
   "handleConnectorBack @ src/builtin-plugins/bot-mode/BotConnectorsConsole.tsx == handleDrilldownBack @ src/builtin-plugins/bot-mode/BotSettingsShell.tsx",
   "handleFieldKeyDown @ src/builtin-plugins/core-conversation/CoreConversationApprovalAndFooter.tsx == handleFieldKeyDown @ src/components/ExtensionDialog.tsx",
   "isTypingInExternalEditable @ plugins/permission/approval-card.tsx == isTypingInExternalEditable @ plugins/question/approval-helpers.ts",
-  "normalizedToolName @ src/lib/activeGoal.ts == normalizedToolName @ src/lib/toolPresentation.ts",
   "onKey @ src/components/models/DefaultPreferencesCard.tsx == onKey @ src/components/settings/settingsPrimitives.tsx == onKeyDown @ src/kernel/primitives/hostComponentFactories.tsx",
   "onKeyDown @ src/builtin-plugins/bot-mode/BotConnectorModals.tsx == onKeyDown @ src/builtin-plugins/bot-mode/BotPluginsSettingsPane.tsx",
-  "once @ packages/kernel/src/index.ts == once @ src/kernel/services/shared.ts == once @ src/kernel/slots/service.ts == once @ src/lib/clientContributions.ts",
-  "once @ src/lib/betterSidebarCompat.ts == once @ src/lib/clientContributions.ts",
   "parseConfirmDiffMessage @ src/builtin-plugins/core-conversation/conversationHelpers.ts == parseConfirmDiffMessage @ src/components/ExtensionPermissionFallback.tsx == parseConfirmDiffSegments @ plugins/permission/shared.ts",
-  "publish @ src/kernel/services/navigationService.ts == publish @ src/kernel/services/themeService.ts == sync @ src/kernel/services/themeService.ts",
-  "recordValue @ src/lib/envSources.ts == recordValue @ src/lib/taskPlan.ts",
   "renderBotPreviewKindIcon @ src/builtin-plugins/bot-mode/BotFilePreviewStage.tsx == renderCardIcon @ src/builtin-plugins/bot-mode/BotDeliverableCards.tsx",
   "sanitizePlantUmlSvg @ src/builtin-plugins/diagram-viewer/diagramEngine.ts == sanitizePlantUmlSvg @ src/components/DiagramBlock.tsx",
   "sortEntries @ src/builtin-plugins/core-workbench/CoreWorkspaceFileTree.tsx == sortEntries @ src/components/workbench/WorkspaceFilesTab.tsx",
@@ -237,7 +254,7 @@ describe("canonical implementations", () => {
   });
 
   it(`adds no new identical function bodies (>= ${CLONE_MIN_LINES} lines) across files`, () => {
-    const known = new Set(KNOWN_CLONES);
+    const known = new Set([...KNOWN_CLONES, ...Object.keys(ALLOWED_CLONES)]);
     const fresh = [...cloneGroups()]
       .filter(([key]) => !known.has(key))
       .map(([key, group]) => `${key}\n    at ${group.map((site) => `${site.file}:${site.line}`).join(", ")}`);
@@ -247,5 +264,10 @@ describe("canonical implementations", () => {
   it("burns KNOWN_CLONES down: entries whose duplication is gone must be removed", () => {
     const current = cloneGroups();
     expect(KNOWN_CLONES.filter((key) => !current.has(key))).toEqual([]);
+  });
+
+  it("keeps ALLOWED_CLONES current: entries whose duplication is gone must be removed", () => {
+    const current = cloneGroups();
+    expect(Object.keys(ALLOWED_CLONES).filter((key) => !current.has(key))).toEqual([]);
   });
 });

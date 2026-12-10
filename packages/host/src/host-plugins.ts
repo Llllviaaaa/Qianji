@@ -44,8 +44,7 @@ export const bashSandboxPlugin = {
     ctx.plugin(toolBash.BashSandbox, { enabled: true });
     ctx.on("tools/pre-execute", async (call, env) => {
       if (call.name !== "bash" && call.name !== "powershell") return undefined;
-      const botHarness = ctx.get("botHarness") as { ownsSession?: (id: string) => boolean } | undefined;
-      if (botHarness?.ownsSession?.(env.sessionId) === true) return undefined;
+      if (ctx.get("botHarness")?.ownsSession(env.sessionId) === true) return undefined;
       const permissions = ctx.get("permissions");
       if (permissions !== undefined) {
         const session = await ctx.sessions.get(env.sessionId);

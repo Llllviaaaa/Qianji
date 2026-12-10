@@ -14,6 +14,7 @@
 import { useSyncExternalStore } from "react";
 import type { PluginChangedNotification, PluginInfo } from "@qianji/protocol";
 import { STORAGE_KEYS } from "../../lib/storageKeys";
+import { ServiceEmitter } from "../services/shared";
 
 export const SAFE_MODE_STORAGE_KEY = STORAGE_KEYS.safeMode;
 
@@ -127,7 +128,7 @@ export class SafeModeController {
   private readonly storage: SafeModeStorageLike | null;
   private readonly isMacOverride: boolean | undefined;
   private readonly explicitSearch: string | undefined;
-  private readonly listeners = new Set<() => void>();
+  private readonly changes = new ServiceEmitter("safe-mode");
   private snapshot: SafeModeSnapshot;
   private installed = false;
   private keydownHandler: ((event: SafeModeKeyEventLike) => void) | null = null;
@@ -188,7 +189,7 @@ export class SafeModeController {
       reason: enabled ? reason : null,
       toggledCount: this.snapshot.toggledCount + 1,
     };
-    this.emit();
+    this.changes.emit();
   }
 
   enable(reason: SafeModeReason = "manual"): void {
@@ -217,15 +218,10 @@ export class SafeModeController {
       reason: detected.reason,
       toggledCount: this.snapshot.toggledCount,
     };
-    this.emit();
+    this.changes.emit();
   }
 
-  subscribe = (listener: () => void): (() => void) => {
-    this.listeners.add(listener);
-    return () => {
-      this.listeners.delete(listener);
-    };
-  };
+  subscribe = (listener: () => void): (() => void) => this.changes.add(listener);
 
   private persistStorage(enabled: boolean): void {
     if (this.storage === null) return;
@@ -237,12 +233,6 @@ export class SafeModeController {
       }
     } catch {
       // Ignore storage write failures in restricted environments.
-    }
-  }
-
-  private emit(): void {
-    for (const listener of this.listeners) {
-      listener();
     }
   }
 }

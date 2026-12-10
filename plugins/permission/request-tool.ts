@@ -1,4 +1,5 @@
 import type { Context } from "@deepseek-ai/cordis";
+import type { AgentModeName, PermissionModeName } from "@qianji/protocol";
 import { textOutput, type ToolDefinition } from "@qianji/tools";
 import "@qianji/ui";
 import {
@@ -13,9 +14,7 @@ import {
   deriveSuggestedGrant,
   parsePermissionResponse,
   serializePermissionEnvelope,
-  type AgentModeValue,
   type PermissionGrantSpec,
-  type PermissionModeValue,
   type PermissionPromptEnvelope,
   type RequestPermissionResultPayload,
 } from "./shared.ts";
@@ -85,11 +84,11 @@ export function createRequestPermissionTool(
         return textOutput("Invalid arguments for request_permission: `reason` must be a non-empty string.", true);
       }
 
-      const requestedPermission = VALID_PERMISSIONS.includes(args.requestedPermission as PermissionModeValue)
-        ? (args.requestedPermission as PermissionModeValue)
+      const requestedPermission = VALID_PERMISSIONS.includes(args.requestedPermission as PermissionModeName)
+        ? (args.requestedPermission as PermissionModeName)
         : undefined;
-      const requestedAgentMode = VALID_AGENT_MODES.includes(args.requestedAgentMode as AgentModeValue)
-        ? (args.requestedAgentMode as AgentModeValue)
+      const requestedAgentMode = VALID_AGENT_MODES.includes(args.requestedAgentMode as AgentModeName)
+        ? (args.requestedAgentMode as AgentModeName)
         : undefined;
       const scope: "mode" | "tool" =
         args.scope === "tool" ||

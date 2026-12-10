@@ -1,6 +1,7 @@
 /**
  * Taken from the Pi engine's pidesktop-rules.ts, which went with Pi in P6c (ADR 0009).
  */
+import type { AgentModeName, PermissionModeName } from "@qianji/protocol";
 import { inspectSelfKillCommand, isSelfKillCommand } from "@qianji/protocol";
 import {
   commandMatchesAllowPrefix,
@@ -18,8 +19,8 @@ import {
 export { inspectSelfKillCommand, isSelfKillCommand };
 export * from "./helpers.ts";
 
-export type PermissionMode = "read-only" | "ask" | "workspace-write" | "full-access";
-export type AgentMode = "agent" | "plan" | "ask";
+export type PermissionMode = PermissionModeName;
+export type AgentMode = AgentModeName;
 
 export function normalizeAgentMode(value: string | undefined | null): AgentMode {
   return value === "plan" || value === "ask" ? value : "agent";

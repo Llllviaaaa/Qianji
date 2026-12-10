@@ -37,7 +37,7 @@ import {
   type SessionHandleSnapshot,
   type SessionPoolEntry,
 } from "./sessionHandle";
-import { ServiceEmitter, shallowEqualObject, trackContextEffect } from "./shared";
+import { publishSnapshot, ServiceEmitter, trackContextEffect } from "./shared";
 
 export type { RetainSessionOptions, SessionHandle, SessionHandleSnapshot };
 
@@ -194,10 +194,7 @@ export class SessionService extends Service {
 
     const offStore = useAppStore.subscribe(() => {
       const next = buildSessionServiceSnapshot();
-      if (!shallowEqualObject(this.internal.snapshot, next)) {
-        this.internal.snapshot = next;
-        this.internal.emitter.emit();
-      }
+      publishSnapshot(this.internal, next);
     });
 
     ctx.effect(() => () => {

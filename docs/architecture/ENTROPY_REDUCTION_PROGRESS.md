@@ -78,15 +78,19 @@
 
 Baseline `68aa613` (10 feature commits after Wave 7). Branch `refactor/entropy-round-2`.
 
-| Metric | Baseline (`68aa613`) | After R2-1 | Guard |
+| Metric | Baseline (`68aa613`) | Current | Guard |
 |---|---|---|---|
-| Identical ≥ 5-line function bodies across files (`src/`, `plugins/`, `packages/*/src`) | 55 groups (68 surplus copies) | **40 groups** (53 surplus copies; all recorded, burn-down only) | `KNOWN_CLONES` ratchet in `test-canonical-implementations` |
+| Identical ≥ 5-line function bodies across files (`src/`, `plugins/`, `packages/*/src`) | 55 groups (68 surplus copies) | R2-1: 40 groups · R2-2: 32 · **R2-3: 31 groups** (29 burn-down + 2 justified cross-plane twins) | `KNOWN_CLONES` / `ALLOWED_CLONES` ratchet in `test-canonical-implementations` |
 | RPC param validation implementations | 1 Host-only module + 5 package-local copies | **1** (`@qianji/rpc` `params.ts`) | `CANONICAL_HOMES` |
 | `sessionId` → `Session` resolvers | 7 | **1** (`reqSession`) | `CANONICAL_HOMES` |
 | Child-session workspace write guards | 2 (subagents, swarm) | **1** (`@qianji/subagents` `workspace-guard.ts`) | `CANONICAL_HOMES` |
 | MCP method layers (initialize, pagination, calls) | 2 (stdio, HTTP) | **1** (`McpClientBase`) | clone ratchet |
 | Gmail message / calendar digest normalizers (REST + MCP) | 2 + 2 | **1 + 1** (ICS divergence → PD-11) | `CANONICAL_HOMES` |
 | Legacy `PID_*` env read sites | 3 files | **1** (`host-env.ts`) | `CANONICAL_HOMES` |
+| Renderer Cordis effect trackers / listener sets / snapshot publishers | 6 / 5 / 9 hand-rolled | **1 / 1 / 1** (`trackContextEffect`, `ServiceEmitter`, `publishSnapshot`; 3 closure-based handles keep local state) | `CANONICAL_HOMES` |
+| Structural casts of typed Cordis services (`ctx.get("x") as {...}`) | 41 | **1** (`tool-fs` sessions, allowlisted with reason) | `test-typed-service-access` |
+| Permission/agent mode unions | 3 (protocol, `@qianji/permissions`, `plugins/permission`) | **1** (`@qianji/protocol`) | `tsc` |
+| Renderer tool-call name/argument readers | 2 name normalizers + 3 arg readers + 2 record guards | **1 + 1** (`src/lib/toolArgs.ts`) + `isRecord` | `CANONICAL_HOMES` |
 | Code delta in `packages/`, `plugins/`, `src/` (incl. package tests) | — | **+851 / −1,099** (net −248) | — |
 
 ### Round 2 Verification Record

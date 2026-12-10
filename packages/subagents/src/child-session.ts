@@ -82,11 +82,8 @@ export async function spawnConfiguredChild(
   input: SpawnChildInput,
   config: Config,
 ): Promise<SpawnChildResult> {
-  const permissions = ctx.get("permissions") as {
-    modes?(session: Session): { effective: string };
-    set(session: Session, change: { permission: string; agentMode: string }): number;
-  } | undefined;
-  if (input.permission === "workspace-write" && permissions?.modes?.(parent).effective === "read-only") {
+  const permissions = ctx.get("permissions");
+  if (input.permission === "workspace-write" && permissions?.modes(parent).effective === "read-only") {
     return { ok: false, error: "Qianji read-only mode only permits read-only subagents" };
   }
 
@@ -122,7 +119,7 @@ export async function spawnConfiguredChild(
   child.append("label", { title: `${input.label} (${input.role})` });
 
   const allowShell = input.permission === "workspace-write" && input.allowShell === true && config.allowShell !== false;
-  const ui = ctx.get("ui") as { canAsk(sessionId?: string): boolean; markUnattended(sessionId: string): () => void } | undefined;
+  const ui = ctx.get("ui");
   let disposeWorkspaceGuard: (() => void) | undefined;
   let disposeUnattended: (() => void) | undefined;
 

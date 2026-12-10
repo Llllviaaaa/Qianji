@@ -104,8 +104,7 @@ export function confineSessionWritesToWorkspace(
       const confined = created.get(env.sessionId);
       if (confined === undefined) return undefined;
       if (!CONFINED_WRITE_TOOLS.has(call.name.toLowerCase())) return undefined;
-      const permissions = ctx.get("permissions") as { rules?: { blockWriteOutsideWorkspace?: boolean } } | undefined;
-      if (permissions?.rules?.blockWriteOutsideWorkspace === false) return undefined;
+      if (ctx.get("permissions")?.rules.blockWriteOutsideWorkspace === false) return undefined;
       const targets = extractWriteTargets(call.args);
       if (targets.length === 0) return { deny: true, reason: confined.messages.missingPath };
       const outside = targets.find((candidate) => !isInsideWorkspace(candidate, confined.workspace));

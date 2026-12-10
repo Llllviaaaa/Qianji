@@ -54,7 +54,7 @@ export function registerCollabTools(ctx: Context, options: CollabOptions): () =>
   const notifyWaiters = (): void => { for (const wake of [...wakeCallbacks]) wake(); };
   const isSettled = (e: ManagedAgent): boolean => e.closed || (!e.running && !ctx.agents.status(e.agentId).running);
   const isParentReadOnly = (parent: Session): boolean =>
-    (ctx.get("permissions") as { modes?(s: Session): { effective: string } } | undefined)?.modes?.(parent).effective === "read-only";
+    ctx.get("permissions")?.modes(parent).effective === "read-only";
 
   const closeHandle = async (entry: ManagedAgent, applyChanges = true): Promise<WorktreePatchResult | undefined> => {
     if (entry.closed) return undefined;

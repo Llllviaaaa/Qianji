@@ -10,7 +10,6 @@ import * as browser from "@qianji/browser";
 import * as computer from "@qianji/computer";
 import * as hooks from "@qianji/hooks";
 import * as intelligentUi from "@qianji/intelligent-ui";
-import type { Credentials } from "@qianji/llm";
 import { Mcp, type Config as McpPluginConfig, type McpServerConfig } from "@qianji/mcp";
 import * as memory from "@qianji/memory";
 import { Permissions } from "@qianji/permissions";
@@ -38,7 +37,7 @@ export function createMcpHostPlugin(pluginName: string): Plugin {
     name: pluginName,
     inject: ["sessions", "tools", "ui"],
     apply(ctx: Context, cfg: McpPluginConfig) {
-      const authProvider = new McpOAuthTokenStore(() => ctx.get("credentials") as Credentials | undefined);
+      const authProvider = new McpOAuthTokenStore(() => ctx.get("credentials"));
       ctx.plugin(Mcp, { ...cfg, authProvider });
     },
   };

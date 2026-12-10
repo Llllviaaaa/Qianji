@@ -23,7 +23,7 @@ import {
   type SessionIntelligentUiSummary,
   type TurnWidgetRef,
 } from "./intelligentUiSpec";
-import { normalizedToolName } from "./toolPresentation";
+import { normalizedToolName } from "./toolArgs";
 
 export { INTELLIGENT_UI_FENCE_LANGUAGE, messageMayContainIntelligentUi };
 export const INTELLIGENT_UI_CANVAS_TAB_ID = "intelligent-ui-canvas";

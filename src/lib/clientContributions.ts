@@ -13,6 +13,7 @@ import { CLIENT_SLOT_CATALOG, type ClientSlotMetadata } from "@qianji/protocol";
 import type { UiMessage } from "../types";
 import type { AppearanceThemeDefinition } from "./appearanceCatalog";
 import { injectPluginGlobalStyle } from "../kernel/runtime/pluginStyles";
+import { ServiceEmitter, trackContextEffect } from "../kernel/services/shared";
 import {
   clientSlotsRegistry,
   mirrorContributionToSlot,
@@ -145,7 +146,7 @@ export class ClientContributionRegistry {
   ) as unknown as ContributionMaps;
   private readonly slotMirrorDisposers = new Map<string, () => void>();
   private readonly slotRegistry: SlotRegistry | undefined;
-  private readonly listeners = new Set<() => void>();
+  private readonly changes = new ServiceEmitter("client-contributions");
   private snapshot: ClientContributionsSnapshot = this.buildSnapshot();
 
   constructor(slotRegistry?: SlotRegistry) {
@@ -164,7 +165,7 @@ export class ClientContributionRegistry {
 
   private emit(): void {
     this.snapshot = this.buildSnapshot();
-    for (const listener of this.listeners) listener();
+    this.changes.emit();
   }
 
   /** Register one contribution of `kind`; the returned disposer only removes this exact entry. */
@@ -275,12 +276,7 @@ export class ClientContributionRegistry {
     return false;
   }
 
-  subscribe = (listener: () => void): (() => void) => {
-    this.listeners.add(listener);
-    return () => {
-      this.listeners.delete(listener);
-    };
-  };
+  subscribe = (listener: () => void): (() => void) => this.changes.add(listener);
 
   getSnapshot = (): ClientContributionsSnapshot => this.snapshot;
 
@@ -309,13 +305,7 @@ export class ClientContributionService extends Service {
   }
 
   private track(dispose: () => void): () => void {
-    let disposed = false;
-    const once = () => {
-      if (disposed) return;
-      disposed = true;
-      dispose();
-    };
-    return this.ctx.effect(() => once);
+    return trackContextEffect(this.ctx, dispose);
   }
 
   registerPage(page: ClientPageContribution): () => void {
@@ -416,13 +406,7 @@ export class ClientStylesService extends Service {
   }
 
   private trackInjection(rawDispose: () => void): () => void {
-    let disposed = false;
-    const once = () => {
-      if (disposed) return;
-      disposed = true;
-      rawDispose();
-    };
-    return this.ctx.effect(() => once);
+    return trackContextEffect(this.ctx, rawDispose);
   }
 
   inject(css: string, key?: string): () => void {

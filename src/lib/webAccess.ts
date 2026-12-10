@@ -22,19 +22,19 @@ const WEB_SEARCH_TOOL_NAMES = new Set([
   "web_search",
 ]);
 
-function normalizedToolName(toolName: string): string {
+function webToolSlug(toolName: string): string {
   return toolName.trim().toLowerCase().replace(/[.\-\s]+/g, "_");
 }
 
 export function isWebSearchTool(toolName: string): boolean {
-  const name = normalizedToolName(toolName);
+  const name = webToolSlug(toolName);
   return WEB_SEARCH_TOOL_NAMES.has(name)
     || name.includes("web_search")
     || name.includes("search_web");
 }
 
 export function webAccessKindForTool(toolName: string): WebAccessKind | null {
-  const name = normalizedToolName(toolName);
+  const name = webToolSlug(toolName);
   if (isWebSearchTool(name) || name.includes("web_fetch") || name.includes("fetch_url")) {
     return "web-search";
   }
