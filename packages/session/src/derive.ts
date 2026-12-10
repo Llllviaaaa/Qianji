@@ -4,6 +4,7 @@
  * event list, so tests can assert on JSONL fixtures directly.
  */
 import type { AssistantContent, AssistantMessage, Effort, Message, ToolResultMessage } from "@qianji/llm";
+import { extractInlineThinking } from "@qianji/protocol";
 import { applyPrunedToolContent, collectPruneReplacements } from "./prune.ts";
 import { currentBranch } from "./summarize.ts";
 import { estimateEventTokens } from "./tokens.ts";
@@ -29,20 +30,12 @@ export const UNKNOWN_OUTCOME_TOOL_RESULT =
   "[TOOL_OUTCOME_UNKNOWN] The tool call was interrupted before it returned a result; retry read-only calls directly, and verify workspace/external state before re-running mutating calls.";
 export const INTERRUPTED_TOOL_RESULT = UNKNOWN_OUTCOME_TOOL_RESULT;
 
-const LEADING_INLINE_THINK_RE = /^\s*<(think(?:ing)?)>(?:\r?\n)?[\s\S]*?(?:<\/\1>\s*|$)/i;
-
 /**
  * Strip leading `<think>...</think>` and `<thinking>...</thinking>` blocks
  * (including consecutive leading blocks and an unclosed trailing block at EOF).
  */
 export function stripLeadingInlineThink(raw: string): string {
-  let remaining = raw;
-  while (remaining !== "") {
-    const match = LEADING_INLINE_THINK_RE.exec(remaining);
-    if (match === null || match[0].length === 0) break;
-    remaining = remaining.slice(match[0].length);
-  }
-  return remaining;
+  return extractInlineThinking(raw).content;
 }
 
 /** Whether `text` contains visible prose outside leading `<think>` / `<thinking>` blocks. */

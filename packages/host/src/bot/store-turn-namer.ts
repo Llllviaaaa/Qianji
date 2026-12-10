@@ -3,7 +3,7 @@
  * (`packages/host/src/bot/store-turn-namer.ts`).
  */
 import { basename } from "node:path";
-import type { BotActivityKind, BotActivityStatus } from "@qianji/protocol";
+import { stripThinkBlocks, type BotActivityKind, type BotActivityStatus } from "@qianji/protocol";
 import type { SessionEvent } from "@qianji/session";
 import {
   extractCleanOutcomeSubtitle,
@@ -44,11 +44,8 @@ export function isUntitledSideChatTitle(title: string): boolean {
   return UNTITLED_SIDE_CHAT_RE.test(title.trim());
 }
 
-const CLOSED_INLINE_THINK_RE = /<(think(?:ing)?|thought)(?:\s[^>]*)?>[\s\S]*?<\/\1\s*>/gi;
-const UNCLOSED_INLINE_THINK_RE = /<(?:think(?:ing)?|thought)(?:\s[^>]*)?>[\s\S]*$/i;
-
 export function stripThinkAndConnectorNoise(raw: string, stripConnector = false): string {
-  let cleaned = raw.replace(CLOSED_INLINE_THINK_RE, "").replace(UNCLOSED_INLINE_THINK_RE, "");
+  let cleaned = stripThinkBlocks(raw);
   if (stripConnector) cleaned = cleaned.replace(CONNECTOR_PREFIX_RE, "");
   return cleaned.trim();
 }

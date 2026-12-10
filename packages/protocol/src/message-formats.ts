@@ -72,6 +72,14 @@ export function extractInlineThinking(
   return { content: remaining, thinking: merged || undefined };
 }
 
+const CLOSED_THINK_BLOCK = /<(think(?:ing)?|thought)(?:\s[^>]*)?>[\s\S]*?<\/\1\s*>/gi;
+const UNCLOSED_THINK_BLOCK = /<(?:think(?:ing)?|thought)(?:\s[^>]*)?>[\s\S]*$/i;
+
+/** Remove reasoning blocks anywhere in `text`, including one still open at the end. */
+export function stripThinkBlocks(text: string): string {
+  return text.replace(CLOSED_THINK_BLOCK, "").replace(UNCLOSED_THINK_BLOCK, "");
+}
+
 function isAnswerDraft(text: string, content?: string): boolean {
   const heading = text.match(/^#{1,6}\s+(.+)$/m)?.[1]?.trim();
   if (heading && content?.includes(heading)) return true;

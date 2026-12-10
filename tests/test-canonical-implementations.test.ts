@@ -198,6 +198,7 @@ const CANONICAL_HOMES: Record<string, string | null> = {
   fileEditKind: "packages/protocol/src/tool-calls.ts",
   extractToolFilePath: null,
   outputActivity: null,
+  stripThinkBlocks: "packages/protocol/src/message-formats.ts",
   isFileWriteTool: "packages/protocol/src/tool-calls.ts",
   isWriteToolName: null,
   normalizeModelId: "packages/protocol/src/model-id.ts",
