@@ -26,6 +26,7 @@ import type { PermissionMode } from "@qianji/permissions";
 import { builtinPluginDefinitions, corePlugins } from "./agent-plugins.ts";
 import { readEffectiveHarnessConfig } from "./harness-config.ts";
 import { createHost } from "./host.ts";
+import { computerHelperPathFromEnv } from "./host-env.ts";
 import { PluginManager } from "./plugin-manager.ts";
 import { readDefaultModel } from "./providers.ts";
 import { dpapiCodec } from "./secrets.ts";
@@ -143,7 +144,7 @@ export async function runHeadless(argv: readonly string[], out: NodeJS.WritableS
         }
       }
       const permission = options.permission ?? config.permissions.defaultPermission ?? "workspace-write";
-      const computerHelper = process.env.QIANJI_COMPUTER_HELPER || process.env.PID_COMPUTER_HELPER;
+      const computerHelper = computerHelperPathFromEnv();
       return builtinPluginDefinitions(options.dataDir, config, {
         permission,
         pluginManager: () => managerRef.current,

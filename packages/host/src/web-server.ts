@@ -94,6 +94,14 @@ export class WebServer extends Service {
     });
   }
 
+  /** The loopback port the server listens on, or `null` before `listen()` resolves. */
+  boundPort(): number | null {
+    const addr = this.server.address();
+    return typeof addr === "object" && addr !== null && typeof addr.port === "number" && addr.port > 0
+      ? addr.port
+      : null;
+  }
+
   register(route: WebRoute): () => void {
     this.routes.add(route);
     let disposed = false;

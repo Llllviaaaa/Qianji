@@ -14,30 +14,8 @@ import {
   type McpServerStatus,
   type McpStatusResult,
 } from "@qianji/protocol";
-import { RpcError } from "@qianji/rpc";
+import { asObject, optString, reqString, RpcError } from "@qianji/rpc";
 import type { Mcp } from "./index.ts";
-
-function recordOf(params: unknown): Record<string, unknown> {
-  if (params === undefined || params === null) return {};
-  if (!isRecord(params)) {
-    throw new RpcError(ErrorCode.InvalidParams, "params must be an object");
-  }
-  return params;
-}
-
-function optionalStr(p: Record<string, unknown>, key: string): string | undefined {
-  const raw = p[key];
-  if (raw === undefined) return undefined;
-  if (typeof raw !== "string") throw new RpcError(ErrorCode.InvalidParams, `${key} must be a string`);
-  const trimmed = raw.trim();
-  return trimmed === "" ? undefined : trimmed;
-}
-
-function requiredStr(p: Record<string, unknown>, key: string): string {
-  const value = optionalStr(p, key);
-  if (value === undefined) throw new RpcError(ErrorCode.InvalidParams, `${key} must be a non-empty string`);
-  return value;
-}
 
 export function registerMcpRpcMethods(ctx: Context, mcp: Mcp, isClosed: () => boolean): void {
   ctx.inject(["rpc"], (rpcCtx) => {
@@ -75,8 +53,8 @@ export function registerMcpRpcMethods(ctx: Context, mcp: Mcp, isClosed: () => bo
       },
 
       "mcp.reconnect": async (params): Promise<McpStatusResult> => {
-        const p = recordOf(params);
-        const serverId = optionalStr(p, "serverId");
+        const p = asObject(params);
+        const serverId = optString(p, "serverId");
         try {
           await mcp.reconnect(serverId);
         } catch (error) {
@@ -86,8 +64,8 @@ export function registerMcpRpcMethods(ctx: Context, mcp: Mcp, isClosed: () => bo
       },
 
       "mcp.resources": async (params): Promise<McpResourcesResult> => {
-        const p = recordOf(params);
-        const serverId = optionalStr(p, "serverId");
+        const p = asObject(params);
+        const serverId = optString(p, "serverId");
         try {
           const resources = await mcp.listAllResources(serverId);
           return { resources };
@@ -97,9 +75,9 @@ export function registerMcpRpcMethods(ctx: Context, mcp: Mcp, isClosed: () => bo
       },
 
       "mcp.readResource": async (params): Promise<McpReadResourceResult> => {
-        const p = recordOf(params);
-        const serverId = optionalStr(p, "serverId");
-        const uri = requiredStr(p, "uri");
+        const p = asObject(params);
+        const serverId = optString(p, "serverId");
+        const uri = reqString(p, "uri");
         try {
           return await mcp.readServerResource(serverId, uri);
         } catch (error) {
@@ -108,8 +86,8 @@ export function registerMcpRpcMethods(ctx: Context, mcp: Mcp, isClosed: () => bo
       },
 
       "mcp.prompts": async (params): Promise<McpPromptsResult> => {
-        const p = recordOf(params);
-        const serverId = optionalStr(p, "serverId");
+        const p = asObject(params);
+        const serverId = optString(p, "serverId");
         try {
           const prompts = await mcp.listAllPrompts(serverId);
           return { prompts };
@@ -119,9 +97,9 @@ export function registerMcpRpcMethods(ctx: Context, mcp: Mcp, isClosed: () => bo
       },
 
       "mcp.getPrompt": async (params): Promise<McpGetPromptResult> => {
-        const p = recordOf(params);
-        const serverId = optionalStr(p, "serverId");
-        const name = requiredStr(p, "name");
+        const p = asObject(params);
+        const serverId = optString(p, "serverId");
+        const name = reqString(p, "name");
         const rawArgs = p.arguments;
         const args: Record<string, string> = {};
         if (rawArgs !== undefined) {

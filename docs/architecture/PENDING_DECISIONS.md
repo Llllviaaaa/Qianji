@@ -17,7 +17,7 @@
 - **Decision Needed**: Confirm whether to keep the mirror indefinitely as a stable compatibility layer or schedule migration of all bundled plugins (`plugins/*`) to `ctx.slots` followed by a formal deprecation timeline.
 
 ### PD-03: Legacy Environment Variable & Workspace Path Fallbacks (`PID_*`, `<workspace>/.pid/`)
-- **Location**: `PID_HARNESS_TOKEN`, `PID_COMPUTER_HELPER` (3 files), `PID_SECRET_` (`packages/tool-bash/src/sandbox.ts`), `PIDESKTOP_*` constants, `<workspace>/.pid/` directory reading.
+- **Location**: `PID_HARNESS_TOKEN`, `PID_COMPUTER_HELPER` (read only in [`packages/host/src/host-env.ts`](../../packages/host/src/host-env.ts) since round 2, [ADR 0026](../adr/0026-canonical-implementation-ledger.md)), `PID_SECRET_` (`packages/tool-bash/src/sandbox.ts`), `PIDESKTOP_*` constants, `<workspace>/.pid/` directory reading.
 - **Why Deferred**: Documented as active fallbacks in [`docs/adr/README.md`](../adr/README.md); silent removal could break existing user scripts, workspaces, and CI setups.
 - **Decision Needed**: Approve sunset release version and one-time startup deprecation logging before removal.
 
@@ -62,6 +62,17 @@
 - **Location**: `src/builtin-plugins/bot-mode/` (bundling PixiJS, Live2D, noVNC) and `src/builtin-plugins/swarm/`.
 - **Why Deferred**: Converting built-in feature plugins to `React.lazy` async chunks changes startup/chunk loading semantics and test mocking behavior, though it could significantly shrink initial renderer bundle parse time.
 - **Decision Needed**: Confirm whether to lazy-load heavy disableable built-in plugins (`bot-mode`, `swarm`) via dynamic `import()` chunks in Vite.
+
+### PD-11: Divergent Bot Calendar Day-Digest Rules (ICS vs REST/MCP)
+- **Location**: `summarizeCalendarDay` (canonical for Google Calendar REST and MCP accounts, [`calendar-connector.ts`](../../packages/host/src/bot/connectors/calendar-connector.ts)) vs `parseIcsText` (ICS subscriptions, same file).
+- **Divergence**: REST/MCP count free blocks of `>= 30 min` between `09:00–18:00` and record conflicts symmetrically on both events; ICS counts free blocks of `>= 60 min` between `09:00–19:00` and records `conflictWith` only on the later event.
+- **Why Deferred**: The proactive Bot briefing quotes these numbers to users; picking one rule set changes user-visible output for one account type ([ADR 0026](../adr/0026-canonical-implementation-ledger.md) §4).
+- **Decision Needed**: Choose one working-hours window, free-block threshold, and conflict symmetry for every calendar source, then route ICS through `summarizeCalendarDay`.
+
+### PD-12: Typed JSON-RPC Method Map (`@qianji/protocol`)
+- **Location**: ~117 `ctx.rpc.method("<name>", (params: unknown) => ...)` registrations across `packages/*` and `plugins/*`, consumed by string name from `src/lib/*` clients.
+- **Why Deferred**: A `RpcMethodMap { [method]: { params; result } }` with typed `ctx.rpc.method` / client `call` would make request/response drift a compile error, but it touches every Host plugin and the public plugin SDK (`plugin-types/`), so it needs its own ADR and a staged migration (declaration merging per package).
+- **Decision Needed**: Approve the typed method map as a contract change and its staged rollout order.
 
 ---
 

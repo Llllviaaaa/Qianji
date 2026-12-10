@@ -2,12 +2,12 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Context } from "@deepseek-ai/cordis";
 import { writeJsonAtomic } from "@qianji/kernel";
+import { isRecord } from "@qianji/protocol";
 import { currentBranch, latestCustom, type Session } from "@qianji/session";
 import {
   CORE_PERMISSIONS_NAMESPACE,
   LEGACY_PERMISSIONS_NAMESPACE,
   PERMISSION_GRANTS_NAMESPACE,
-  isRecord,
   type AgentModeValue,
   type PermissionGrantRule,
   type PermissionGrantSpec,

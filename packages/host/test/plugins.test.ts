@@ -35,7 +35,8 @@ import { createHost, type Host } from "../src/host.ts";
 import { validateArchiveEntries } from "../src/plugin-installer.ts";
 import { PluginManager } from "../src/plugin-manager.ts";
 import * as pluginsRpc from "../src/plugins-rpc.ts";
-import { RpcError, RpcGateway } from "../src/rpc.ts";
+import { RpcError } from "@qianji/rpc";
+import { RpcGateway } from "../src/rpc.ts";
 import { WebServer } from "../src/web-server.ts";
 
 const pageOrigin = "http://tauri.localhost";

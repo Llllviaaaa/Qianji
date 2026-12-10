@@ -5,6 +5,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { StringDecoder } from "node:string_decoder";
 import { errorMessage } from "@qianji/protocol";
+import { McpClientBase, type McpRequestOptions } from "./client-base.ts";
 import { HttpMcpClient } from "./http-client.ts";
 
 export const PROTOCOL_VERSION = "2025-11-25";
@@ -145,7 +146,7 @@ function commandForWindows(command: string, args: string[]): { command: string; 
   return { command, args, shell: needsShell };
 }
 
-class StdioMcpClient implements McpClient {
+class StdioMcpClient extends McpClientBase {
   private child: ChildProcessWithoutNullStreams | null = null;
   private nextId = 1;
   private pending = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void; timeout: ReturnType<typeof setTimeout> }>();
@@ -154,10 +155,10 @@ class StdioMcpClient implements McpClient {
   private closing = false;
   private initialized = false;
   private stderrTail = "";
-  private notificationHandler: McpNotificationHandler | undefined;
-  private disconnectHandler: ((error: Error) => void) | undefined;
 
-  constructor(private config: McpServerConfig) {}
+  constructor(private config: McpServerConfig) {
+    super();
+  }
 
   async connect(): Promise<McpConnectResult> {
     const launch = commandForWindows(this.config.command, this.config.args || []);
@@ -181,67 +182,9 @@ class StdioMcpClient implements McpClient {
         if (this.initialized) this.disconnectHandler?.(err);
       }
     });
-    const result = await this.request("initialize", {
-      protocolVersion: PROTOCOL_VERSION,
-      capabilities: {},
-      clientInfo: { name: "Qianji", version: "0.4.0" },
-    }) as { protocolVersion?: string; capabilities?: McpCapabilities };
-    const negotiated = result.protocolVersion || PROTOCOL_VERSION;
-    if (!SUPPORTED_PROTOCOL_VERSIONS.has(negotiated)) {
-      throw new Error(`MCP server selected unsupported protocol version ${negotiated}`);
-    }
-    this.notify("notifications/initialized");
+    const result = await this.handshake();
     this.initialized = true;
-    return { protocolVersion: negotiated, capabilities: result.capabilities || {} };
-  }
-
-  async listTools(): Promise<McpTool[]> {
-    const tools: McpTool[] = [];
-    let cursor: string | undefined;
-    for (let page = 0; page < 50; page += 1) {
-      const result = await this.request("tools/list", cursor ? { cursor } : {}) as { tools?: McpTool[]; nextCursor?: string };
-      tools.push(...(result.tools || []));
-      cursor = result.nextCursor;
-      if (!cursor) return tools;
-    }
-    throw new Error("MCP tools/list exceeded 50 pages");
-  }
-
-  async callTool(name: string, args: Record<string, unknown>, signal?: AbortSignal): Promise<McpToolResult> {
-    return this.request("tools/call", { name, arguments: args }, 120_000, signal) as Promise<McpToolResult>;
-  }
-
-  setNotificationHandler(handler: McpNotificationHandler): void {
-    this.notificationHandler = handler;
-  }
-
-  setDisconnectHandler(handler: (error: Error) => void): void {
-    this.disconnectHandler = handler;
-    void this.disconnectHandler;
-  }
-
-  async listResources(): Promise<McpResource[]> {
-    return this.listPaginated<McpResource>("resources/list", "resources");
-  }
-
-  async readResource(uri: string): Promise<{ contents?: McpResourceContents[] }> {
-    return this.request("resources/read", { uri }) as Promise<{ contents?: McpResourceContents[] }>;
-  }
-
-  async subscribeResource(uri: string): Promise<void> {
-    await this.request("resources/subscribe", { uri });
-  }
-
-  async unsubscribeResource(uri: string): Promise<void> {
-    await this.request("resources/unsubscribe", { uri });
-  }
-
-  async listPrompts(): Promise<McpPrompt[]> {
-    return this.listPaginated<McpPrompt>("prompts/list", "prompts");
-  }
-
-  async getPrompt(name: string, args: Record<string, string>): Promise<McpPromptResult> {
-    return this.request("prompts/get", { name, arguments: args }) as Promise<McpPromptResult>;
+    return result;
   }
 
   close(): void {
@@ -253,7 +196,8 @@ class StdioMcpClient implements McpClient {
     this.child = null;
   }
 
-  private request(method: string, params: Record<string, unknown>, timeoutMs = 20_000, signal?: AbortSignal): Promise<unknown> {
+  protected request(method: string, params: Record<string, unknown>, options: McpRequestOptions = {}): Promise<unknown> {
+    const { timeoutMs = 20_000, signal } = options;
     const id = this.nextId++;
     return new Promise((resolve, reject) => {
       const timeout = setTimeout(() => {
@@ -295,20 +239,7 @@ class StdioMcpClient implements McpClient {
     });
   }
 
-  private async listPaginated<T>(method: string, field: string): Promise<T[]> {
-    const items: T[] = [];
-    let cursor: string | undefined;
-    for (let page = 0; page < 50; page += 1) {
-      const result = await this.request(method, cursor ? { cursor } : {}) as Record<string, unknown> & { nextCursor?: string };
-      const pageItems = result[field];
-      if (Array.isArray(pageItems)) items.push(...pageItems as T[]);
-      cursor = result.nextCursor;
-      if (!cursor) return items;
-    }
-    throw new Error(`${method} exceeded 50 pages`);
-  }
-
-  private notify(method: string, params?: Record<string, unknown>): void {
+  protected notify(method: string, params?: Record<string, unknown>): void {
     this.send({ jsonrpc: "2.0", method, ...(params ? { params } : {}) });
   }
 

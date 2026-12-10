@@ -10,7 +10,7 @@
  */
 import { Context, Service } from "@deepseek-ai/cordis";
 import { ErrorCode, type AppendResult, type PermissionGetResult } from "@qianji/protocol";
-import { RpcError } from "@qianji/rpc";
+import { asObject, reqSession, RpcError } from "@qianji/rpc";
 import { latestCustom, type Session } from "@qianji/session";
 import { SectionOrder } from "@qianji/system-prompt";
 import "@qianji/tools";
@@ -165,11 +165,8 @@ export class Permissions extends Service {
 
     ctx.inject(["rpc"], (rpcCtx) => {
       const resolveSession = async (params: unknown): Promise<{ target: Session; p: Record<string, unknown> }> => {
-        const p = (typeof params === "object" && params !== null ? params : {}) as Record<string, unknown>;
-        if (typeof p.sessionId !== "string") throw new RpcError(ErrorCode.InvalidParams, "sessionId must be a string");
-        const target = await rpcCtx.sessions.get(p.sessionId);
-        if (target === undefined) throw new RpcError(ErrorCode.SessionNotFound, `No session ${p.sessionId}`);
-        return { target, p };
+        const p = asObject(params);
+        return { target: await reqSession(p, rpcCtx.sessions), p };
       };
 
       rpcCtx.effect(

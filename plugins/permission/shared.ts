@@ -1,3 +1,5 @@
+import { isRecord } from "@qianji/protocol";
+
 export const PERMISSION_ENVELOPE_KEY = "__qianjiPermission";
 export const PERMISSION_PLACEHOLDER = "__qianjiPermission__";
 export const PERMISSION_GRANTS_NAMESPACE = "qianji-permission-grants";
@@ -67,10 +69,6 @@ export interface PermissionInspectResult {
   };
   sessionGrants: PermissionGrantRule[];
   alwaysRules: PermissionGrantRule[];
-}
-
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 const SHELL_TOOLS = new Set(["bash", "powershell", "shell", "exec"]);

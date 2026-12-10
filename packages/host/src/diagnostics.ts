@@ -11,7 +11,7 @@ import { isAbsolute, join } from "node:path";
 import { deflateRawSync } from "node:zlib";
 import type { Context } from "@deepseek-ai/cordis";
 import { ErrorCode, redactSensitiveText } from "@qianji/protocol";
-import { RpcError } from "./rpc.ts";
+import { RpcError } from "@qianji/rpc";
 
 export const name = "qianji-diagnostics";
 export const inject = ["rpc", "hostInfo"];

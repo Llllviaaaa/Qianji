@@ -50,6 +50,16 @@ export function hasVisibleProse(text: string): boolean {
   return stripLeadingInlineThink(text).trim() !== "";
 }
 
+/**
+ * The reply text of the last `assistant` event after `afterSeq`: its text
+ * blocks joined by newlines and trimmed, or `""` when there is no such event.
+ */
+export function finalAssistantText(events: readonly SessionEvent[], afterSeq = 0): string {
+  const last = events.findLast((event) => event.seq > afterSeq && event.type === "assistant");
+  if (last?.type !== "assistant") return "";
+  return last.data.content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("\n").trim();
+}
+
 export interface BranchSummaryNote {
   atSeq: number;
   summary: string;

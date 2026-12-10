@@ -13,7 +13,7 @@ import { writeJsonAtomic } from "@qianji/kernel";
 import { LlmError, type ModelInfo, type SecretRef } from "@qianji/llm";
 import { ErrorCode, isRecord } from "@qianji/protocol";
 import { entryProblem, resolveActiveProtocolMap, type Api, type ProviderEntry } from "./providers.ts";
-import { RpcError } from "./rpc.ts";
+import { RpcError } from "@qianji/rpc";
 import { readSecretFile, writeSecretFile, type SecretCodec } from "./secrets.ts";
 
 export const name = "qianji-provider-admin";

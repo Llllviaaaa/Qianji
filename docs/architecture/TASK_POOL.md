@@ -1,6 +1,6 @@
-# Architecture Entropy Reduction Task Pool (Waves 0–7 — Completed)
+# Architecture Entropy Reduction Task Pool (Waves 0–7 Completed · Round 2 Active)
 
-> **Governance Basis**: [ADR 0025](../adr/0025-architecture-entropy-governance.md) · [ARCHITECTURE_MAP.md](ARCHITECTURE_MAP.md)
+> **Governance Basis**: [ADR 0025](../adr/0025-architecture-entropy-governance.md) · [ADR 0026](../adr/0026-canonical-implementation-ledger.md) · [ARCHITECTURE_MAP.md](ARCHITECTURE_MAP.md)
 > **Final Scoreboard**: [ENTROPY_REDUCTION_PROGRESS.md](ENTROPY_REDUCTION_PROGRESS.md)
 > **Deferred / Product Decisions**: [PENDING_DECISIONS.md](PENDING_DECISIONS.md)
 
@@ -88,4 +88,31 @@ Every code/doc/CI wave was executed on a dedicated `refactor/wave-*` feature bra
 
 1. **Pre-existing Midnight-Boundary Test Flake (`tests/test-bot-proactive-harness.test.ts:212-216`)**: Discovered during Wave 5B verification at `23:30–23:59` local time — `cStart = now + 30min` rolls past midnight onto the next calendar day, causing `todayEvents` / `conflictCount` assertions to read `0` during that 30-minute window. Pinning a fixed midday clock or anchor timestamp in that test will make it 100% deterministic at all hours.
 2. **Windows Concurrent `plugin-types` Test Fixture Sharing**: 7 Vitest suites independently call `generatePluginTypes` + `tsc --noEmit` in parallel, which can hit the 60s timeout under default full-core workers on Windows (`--maxWorkers=2..4` passes cleanly). Caching a shared temp `plugin-types` build via Vitest `globalSetup` would cut wall-clock test time and eliminate Windows worker sensitivity.
-3. **Deferred Product Decisions**: Review [PENDING_DECISIONS.md](PENDING_DECISIONS.md) (PD-01 through PD-09) as product priorities evolve.
+3. **Deferred Product Decisions**: Review [PENDING_DECISIONS.md](PENDING_DECISIONS.md) (PD-01 through PD-12) as product priorities evolve.
+
+---
+
+## Round 2 — Canonical Implementation Ledger ([ADR 0026](../adr/0026-canonical-implementation-ledger.md))
+
+Branch `refactor/entropy-round-2` off `68aa613`. One commit per batch; every batch migrates all callers, deletes the replaced code, and extends [`tests/test-canonical-implementations.test.ts`](../../tests/test-canonical-implementations.test.ts) (`CANONICAL_HOMES` + the `KNOWN_CLONES` burn-down list).
+
+- [x] **R2-1 — Host-side contract sinking & clone ratchet**:
+  - `@qianji/rpc` owns parameter validation (`packages/host/src/rpc-params.ts` → `packages/rpc/src/params.ts`), plus `optCwd` / `reqExistingCwd` / `optScope` / `reqSession`. Local copies in `memory`, `prompt-context`, `mcp`, `tool-bash`, `llm-rpc`, `checkpoints`, `permissions`, `plan`, `intelligent-ui`, `host/sessions-rpc`, `plugins/question`, and `plugins/smart-rewind` were removed.
+  - `@qianji/session` `finalAssistantText` replaces 3 copies (subagents ×2, schedule).
+  - `@qianji/subagents` `confineSessionWritesToWorkspace` replaces the swarm/subagent write-guard twins.
+  - `McpClientBase` is shared by the stdio and HTTP MCP clients.
+  - `WebServer.boundPort()` replaces 4 `server.address()` readers.
+  - `host-env.ts` centralizes the PD-03 `PID_*` env fallbacks.
+  - Bot Gmail/Calendar normalizers were unified (`gmail-message.ts`, `summarizeCalendarDay`).
+  - Browser `delay` copies were replaced by `node:timers/promises`.
+  - Bundled plugins use `@qianji/protocol` `isRecord`.
+  - Added the canonical-implementation guardrail (40 pre-existing clone groups recorded in `KNOWN_CLONES`).
+- [ ] **R2-2 — Renderer pure-helper duplicates (`src/lib`)**: `normalizedToolName` (`activeGoal` / `toolPresentation`), `argString` / `pickString` / `stringArg`, `recordValue` (`envSources` / `taskPlan`), `once` (`betterSidebarCompat` / `clientContributions`).
+- [ ] **R2-3 — Typed `permissions` service contract**: 7 packages cast `ctx.get("permissions") as {...}`; move the interface + Cordis augmentation into a contract package.
+- [ ] **R2-4 — Frontend kernel listener/emitter clones**: `add` / `emit` / `publish` / `once` bodies repeated across `src/kernel/services/*`, `src/kernel/runtime/{safeMode,slotOverrides}.ts`, and `src/kernel/slots/service.ts`.
+- [ ] **R2-5 — Host entry-point clones**: `main.ts` / `headless.ts` / `bot-host.ts` share option parsing and bootstrap closures.
+- [ ] **R2-6 — `bot-mode` internal clones**: byte formatting, file-kind icons, back-navigation handlers, and modal key handlers repeated across `src/builtin-plugins/bot-mode/*`.
+- [ ] **R2-7 — PD-04-bound renderer clones**: these need either an SDK export through `@qianji/client` or the PD-04 decision.
+  - `src/builtin-plugins/*` vs `src/components/*`: `parseConfirmDiffMessage`, `diffLineClass`, `PlanProgressRing`, `DockLeftIcon`, `sortEntries`, the diagram helpers, `computeContextUsageMetrics`, `tierBadgeVariant`.
+  - The workbench tiling math (`walk`, `detectPaneDropZone`).
+- [ ] **R2-8 — Bundled plugin approval helper**: `isTypingInExternalEditable` is duplicated between `plugins/permission` and `plugins/question`. Bundled plugins cannot import each other, so it belongs in the `@qianji/client` SDK.

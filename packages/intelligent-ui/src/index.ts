@@ -11,8 +11,7 @@
  */
 import type { Context } from "@deepseek-ai/cordis";
 import "@qianji/commands";
-import { ErrorCode } from "@qianji/protocol";
-import { RpcError } from "@qianji/rpc";
+import { asObject, reqSession } from "@qianji/rpc";
 import { currentBranch, type Session } from "@qianji/session";
 import { SectionOrder } from "@qianji/system-prompt";
 import { textOutput, type ToolDefinition } from "@qianji/tools";
@@ -221,14 +220,7 @@ export function apply(ctx: Context): void {
   ctx.inject(["rpc"], (rpcCtx) => {
     rpcCtx.effect(
       () => rpcCtx.rpc.method("intelligentUi.list", async (params) => {
-        const p = (typeof params === "object" && params !== null ? params : {}) as Record<string, unknown>;
-        if (typeof p.sessionId !== "string") {
-          throw new RpcError(ErrorCode.InvalidParams, "sessionId must be a string");
-        }
-        const target = await rpcCtx.sessions.get(p.sessionId);
-        if (target === undefined) {
-          throw new RpcError(ErrorCode.SessionNotFound, `No session ${p.sessionId}`);
-        }
+        const target = await reqSession(asObject(params), rpcCtx.sessions);
         const map = widgetsOf(target);
         const widgets = [...map.entries()].map(([id, versions]) => ({
           id,

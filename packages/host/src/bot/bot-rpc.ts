@@ -13,10 +13,9 @@ import {
   type BotServerMode,
   type McpServerConfig,
 } from "@qianji/protocol";
-import { RpcError } from "@qianji/rpc";
+import { asObject, reqString, rethrowRpcError, RpcError } from "@qianji/rpc";
 import { McpOAuthTokenStore } from "../mcp-oauth-store.ts";
 import type { PluginManager } from "../plugin-manager.ts";
-import { asObject, reqString, rethrowRpcError } from "../rpc-params.ts";
 import { registerBotConnectorRpcMethods } from "./bot-connector-rpc.ts";
 import { registerBotDiscoveryRpc } from "./bot-discovery-rpc.ts";
 import { registerBotFilesRpc } from "./bot-files-rpc.ts";

@@ -36,6 +36,7 @@ import { createHost } from "./host.ts";
 import { logFileExporter } from "./log-file.ts";
 import { PluginManager } from "./plugin-manager.ts";
 import * as pluginsRpc from "./plugins-rpc.ts";
+import { computerHelperPathFromEnv, harnessTokenFromEnv } from "./host-env.ts";
 import { readDefaultModel } from "./providers.ts";
 import { dpapiCodec, fileSecretStore } from "./secrets.ts";
 import { watchEventLoopStalls } from "./stall-watch.ts";
@@ -124,7 +125,7 @@ export async function main(argv: readonly string[]): Promise<void> {
   const { dataDir } = options;
   activeLogsDir = join(dataDir, "logs");
 
-  let token = process.env.QIANJI_HARNESS_TOKEN || process.env.PID_HARNESS_TOKEN;
+  let token = harnessTokenFromEnv();
   if (token === undefined || token === "") {
     token = randomBytes(32).toString("base64url");
     process.stderr.write(`[harness] QIANJI_HARNESS_TOKEN not set; generated ${token}\n`);
@@ -174,7 +175,7 @@ export async function main(argv: readonly string[]): Promise<void> {
         logger.info("%s", note);
       }
     }
-    const computerHelper = process.env.QIANJI_COMPUTER_HELPER || process.env.PID_COMPUTER_HELPER;
+    const computerHelper = computerHelperPathFromEnv();
     let latestDesktopExe: string | undefined;
     const pluginManager = new PluginManager(host.ctx, {
       dataDir,

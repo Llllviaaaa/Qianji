@@ -25,7 +25,7 @@ import {
   type ScheduledTaskInfo,
 } from "@qianji/protocol";
 import { RpcError } from "@qianji/rpc";
-import type { Session } from "@qianji/session";
+import { finalAssistantText, type Session } from "@qianji/session";
 import "@qianji/ui";
 import {
   clampIntervalMinutes,
@@ -350,9 +350,7 @@ export class Schedule extends Service {
       unattended();
     }
     const reply = session.events.findLast((event) => event.type === "assistant");
-    const text = reply?.type === "assistant"
-      ? reply.data.content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("\n").trim()
-      : "";
+    const text = finalAssistantText(session.events);
     const error = reply?.type === "assistant" ? reply.data.error?.message : undefined;
     if (handle.cancelled) return { status: "cancelled", output: "Qianji cancelled this scheduled task.", sessionId: session.id };
     if (timedOut) return { status: "timed-out", output: `Scheduled task exceeded its ${timeoutMinutes(task)} minute timeout.`, sessionId: session.id };

@@ -17,8 +17,7 @@ import "@qianji/session";
 import "@qianji/tools";
 import "./host-info.ts";
 import type { PluginManager } from "./plugin-manager.ts";
-import { asObject, optString, reqString } from "./rpc-params.ts";
-import type { RpcCall } from "./rpc.ts";
+import { asObject, optString, reqString, type RpcCall } from "@qianji/rpc";
 
 export const name = "qianji-commands-rpc";
 export const inject = ["rpc", "commands", "sessions", "agents", "llm", "tools", "hostInfo"];

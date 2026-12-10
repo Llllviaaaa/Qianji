@@ -4,7 +4,8 @@
  */
 import { readdir } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve } from "node:path";
-import { delay, type CdpClient } from "./cdp-client.ts";
+import { setTimeout as delay } from "node:timers/promises";
+import type { CdpClient } from "./cdp-client.ts";
 
 export interface PageSnapshot {
   url: string;

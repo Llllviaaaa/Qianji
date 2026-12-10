@@ -5,7 +5,6 @@
 import { open } from "node:fs/promises";
 import { extname, join, posix } from "node:path";
 import type { BotFileCardKind } from "@qianji/protocol";
-import type { WebServer } from "../web-server.ts";
 
 export interface BotFileMeta {
   readonly fileName: string;
@@ -158,14 +157,6 @@ export function toLocalCandidate(raw: string, workspaceDir: string): string {
     return join(workspaceDir, norm.slice("/home/box/".length));
   }
   return raw;
-}
-
-export function boundWebServerPort(webServer: WebServer | undefined): number | null {
-  if (!webServer) return null;
-  const addr = webServer.server.address();
-  return typeof addr === "object" && addr !== null && typeof addr.port === "number" && addr.port > 0
-    ? addr.port
-    : null;
 }
 
 export async function readStreamToBuffer(stream: AsyncIterable<Uint8Array>, maxBytes: number): Promise<Buffer> {

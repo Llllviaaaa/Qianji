@@ -18,7 +18,7 @@ Update the same version in:
 - `package.json` and the root package in `package-lock.json`;
 - `src-tauri/Cargo.toml` and the `qianji` package in `src-tauri/Cargo.lock`;
 - `src-tauri/tauri.conf.json`;
-- bundled MCP client metadata in `packages/mcp/src/client.ts`.
+- bundled MCP client metadata (`clientInfo`) in `packages/mcp/src/client-base.ts`.
 
 Do not replace an existing release while keeping the same version number.
 

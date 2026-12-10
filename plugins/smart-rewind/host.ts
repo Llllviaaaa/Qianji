@@ -12,7 +12,7 @@ import type { Context } from "@deepseek-ai/cordis";
 import "@qianji/agent";
 import "@qianji/commands";
 import { ErrorCode } from "@qianji/protocol";
-import { RpcError } from "@qianji/rpc";
+import { asObject, reqSession, RpcError } from "@qianji/rpc";
 import { currentBranch, type SessionEvent } from "@qianji/session";
 
 export const name = "smart-rewind";
@@ -64,17 +64,11 @@ export function apply(ctx: Context): void {
   ctx.effect(
     () =>
       ctx.rpc.method("smartRewind.undoBranch", async (rawParams) => {
-        const p = (typeof rawParams === "object" && rawParams !== null ? rawParams : {}) as Record<string, unknown>;
-        if (typeof p.sessionId !== "string" || p.sessionId.trim() === "") {
-          throw new RpcError(ErrorCode.InvalidParams, "sessionId must be a non-empty string");
-        }
+        const p = asObject(rawParams);
         if (!Number.isInteger(p.rewindSeq)) {
           throw new RpcError(ErrorCode.InvalidParams, "rewindSeq must be an integer seq");
         }
-        const target = await ctx.sessions.get(p.sessionId);
-        if (!target) {
-          throw new RpcError(ErrorCode.SessionNotFound, `No session ${p.sessionId}`);
-        }
+        const target = await reqSession(p, ctx.sessions);
         if (ctx.agents.status(target.id).running) {
           throw new RpcError(ErrorCode.SessionBusy, `Session ${target.id} is running`);
         }

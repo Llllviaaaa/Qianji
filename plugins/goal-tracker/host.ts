@@ -2,6 +2,7 @@ import type { Context } from "@deepseek-ai/cordis";
 import "@qianji/agent";
 import "@qianji/commands";
 import "@qianji/llm";
+import { isRecord } from "@qianji/protocol";
 import "@qianji/rpc";
 import { currentBranch } from "@qianji/session";
 import { createGoalEngine } from "./engine.ts";
@@ -18,7 +19,6 @@ import {
   findPendingGoalDriftReminder,
   formatGoalDriftReminder,
   formatGoalStatusMarkdown,
-  isObjectRecord,
   normalizeBlockedThreshold,
   normalizeMaxGoalRounds,
   reconstructSessionGoal,
@@ -153,7 +153,7 @@ export function apply(ctx: Context, rawConfig: GoalTrackerConfig = {}): void {
   ctx.effect(
     () =>
       ctx.rpc.method("goalTracker.get", async (rawParams): Promise<GoalSnapshot> => {
-        const p = isObjectRecord(rawParams) ? rawParams : {};
+        const p = isRecord(rawParams) ? rawParams : {};
         const sid = typeof p.sessionId === "string" ? p.sessionId : undefined;
         const record = await engine.readGoal(sid);
         return { goal: record === null ? null : engine.toView(record.sessionId, record) };
@@ -164,7 +164,7 @@ export function apply(ctx: Context, rawConfig: GoalTrackerConfig = {}): void {
   ctx.effect(
     () =>
       ctx.rpc.method("goalTracker.pause", async (rawParams): Promise<GoalSnapshot> => {
-        const p = isObjectRecord(rawParams) ? rawParams : {};
+        const p = isRecord(rawParams) ? rawParams : {};
         const sid = typeof p.sessionId === "string" ? p.sessionId : undefined;
         const res = await engine.pauseSessionGoal(sid, { goalId: p.goalId, revision: p.revision });
         if (res.error !== undefined) throw new Error(res.error);
@@ -176,7 +176,7 @@ export function apply(ctx: Context, rawConfig: GoalTrackerConfig = {}): void {
   ctx.effect(
     () =>
       ctx.rpc.method("goalTracker.resume", async (rawParams): Promise<GoalSnapshot> => {
-        const p = isObjectRecord(rawParams) ? rawParams : {};
+        const p = isRecord(rawParams) ? rawParams : {};
         const sid = typeof p.sessionId === "string" ? p.sessionId : undefined;
         const res = await engine.resumeSessionGoal(sid, { goalId: p.goalId, revision: p.revision });
         if (res.error !== undefined) throw new Error(res.error);
@@ -188,7 +188,7 @@ export function apply(ctx: Context, rawConfig: GoalTrackerConfig = {}): void {
   ctx.effect(
     () =>
       ctx.rpc.method("goalTracker.edit", async (rawParams): Promise<GoalSnapshot> => {
-        const p = isObjectRecord(rawParams) ? rawParams : {};
+        const p = isRecord(rawParams) ? rawParams : {};
         const sid = typeof p.sessionId === "string" ? p.sessionId : undefined;
         const objective = typeof p.objective === "string" ? p.objective : "";
         const res = await engine.editSessionGoal(sid, objective, { goalId: p.goalId, revision: p.revision });
@@ -201,7 +201,7 @@ export function apply(ctx: Context, rawConfig: GoalTrackerConfig = {}): void {
   ctx.effect(
     () =>
       ctx.rpc.method("goalTracker.complete", async (rawParams): Promise<GoalSnapshot> => {
-        const p = isObjectRecord(rawParams) ? rawParams : {};
+        const p = isRecord(rawParams) ? rawParams : {};
         const sid = typeof p.sessionId === "string" ? p.sessionId : undefined;
         const res = await engine.completeSessionGoal(sid, { goalId: p.goalId, revision: p.revision });
         if (res.error !== undefined) throw new Error(res.error);
@@ -213,7 +213,7 @@ export function apply(ctx: Context, rawConfig: GoalTrackerConfig = {}): void {
   ctx.effect(
     () =>
       ctx.rpc.method("goalTracker.clear", async (rawParams): Promise<{ cleared: boolean }> => {
-        const p = isObjectRecord(rawParams) ? rawParams : {};
+        const p = isRecord(rawParams) ? rawParams : {};
         const sid = typeof p.sessionId === "string" ? p.sessionId : undefined;
         if (p.goalId !== undefined || p.revision !== undefined) {
           const existing = await engine.readGoal(sid);

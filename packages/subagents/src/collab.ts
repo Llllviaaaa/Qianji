@@ -4,7 +4,7 @@
  */
 import type { Context } from "@deepseek-ai/cordis";
 import type { RunOutcome } from "@qianji/agent";
-import type { Session } from "@qianji/session";
+import { finalAssistantText, type Session } from "@qianji/session";
 import { textOutput, type ToolDefinition, type ToolEnv } from "@qianji/tools";
 import type { SpawnChildInput, SpawnChildResult } from "./child-session.ts";
 import { subagentPrompt, type SubagentPermission, type SubagentRole } from "./core.ts";
@@ -24,12 +24,6 @@ interface ManagedAgent {
   prepared?: PreparedWorktree; disposeRestrictions: () => void; releaseHold: () => void;
   running: boolean; closed: boolean; interrupting: boolean; parentWasRunning: boolean;
   deliveredToParent: boolean; waiterCount: number; promptSeq: number; lastOutcome?: RunOutcome; lastOutput: string;
-}
-
-function finalTextAfter(session: Session, afterSeq: number): string {
-  const last = session.events.findLast((event) => event.seq > afterSeq && event.type === "assistant");
-  if (last?.type !== "assistant") return "";
-  return last.data.content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("\n").trim();
 }
 
 async function sessionDepth(ctx: Context, session: Session): Promise<number> {
@@ -97,7 +91,7 @@ export function registerCollabTools(ctx: Context, options: CollabOptions): () =>
     if (entry === undefined || entry.closed || entry.interrupting) return;
     entry.running = false;
     entry.lastOutcome = outcome;
-    entry.lastOutput = finalTextAfter(entry.child, entry.promptSeq);
+    entry.lastOutput = finalAssistantText(entry.child.events, entry.promptSeq);
     if (entry.waiterCount > 0) {
       entry.deliveredToParent = true;
       notifyWaiters();
@@ -294,7 +288,7 @@ export function registerCollabTools(ctx: Context, options: CollabOptions): () =>
         return {
           agentId: t.agentId, label: t.label, role: t.role,
           status: settled ? (t.lastOutcome ?? "done") : "running",
-          output: t.lastOutput || finalTextAfter(t.child, t.promptSeq),
+          output: t.lastOutput || finalAssistantText(t.child.events, t.promptSeq),
         };
       });
       const details = { agents: snapshots, timedOut, steered: steered || env.steeringSignal?.aborted === true };
@@ -320,7 +314,7 @@ export function registerCollabTools(ctx: Context, options: CollabOptions): () =>
       if (entry === undefined || entry.closed || entry.parentSessionId !== env.sessionId) {
         return textOutput(`Unknown or unowned background subagent "${args.agentId ?? ""}".`, true);
       }
-      const output = entry.lastOutput || finalTextAfter(entry.child, entry.promptSeq);
+      const output = entry.lastOutput || finalAssistantText(entry.child.events, entry.promptSeq);
       const patch = await closeHandle(entry, args.applyChanges !== false && !isParentReadOnly(entry.parent));
       const details = { agentId: entry.agentId, label: entry.label, status: "closed" as const, output, ...(patch === undefined ? {} : { patch }) };
       return { content: [{ type: "text", text: JSON.stringify(details, null, 2) }], details };

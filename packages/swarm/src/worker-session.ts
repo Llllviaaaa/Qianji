@@ -2,15 +2,15 @@
  * Swarm worker child-session provisioning, role-tiered tool allowlists,
  * unattended UI marking, and isolated workspace write confinement (`@qianji/swarm`).
  */
-import { existsSync, realpathSync } from "node:fs";
-import { basename, dirname, join, resolve } from "node:path";
 import type { Context } from "@deepseek-ai/cordis";
 import type { SwarmMemberRole } from "@qianji/protocol";
 import type { Session } from "@qianji/session";
 import {
   buildForkedContextSeed,
+  confineSessionWritesToWorkspace,
   resolveSubagentAllowedTools,
   SHELL_VERIFICATION_TOOLS,
+  type WorkspaceWriteGuardMessages,
 } from "@qianji/subagents";
 
 export const SWARM_TOOL_GROUP = "swarm";
@@ -24,82 +24,10 @@ export const SWARM_TOOL_NAMES = [
   "swarm_wait",
 ] as const;
 
-function realOrResolved(targetPath: string): string {
-  const abs = resolve(targetPath);
-  let cur = abs;
-  const tail: string[] = [];
-  while (!existsSync(cur)) {
-    const parentDir = dirname(cur);
-    if (parentDir === cur) break;
-    tail.unshift(basename(cur));
-    cur = parentDir;
-  }
-  try {
-    const realBase = realpathSync(cur);
-    return tail.length > 0 ? join(realBase, ...tail) : realBase;
-  } catch {
-    return abs;
-  }
-}
-
-function normalizeSlash(pathValue: string): string {
-  return pathValue.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
-}
-
-function isInsideWorkspace(candidatePath: string, workspaceRoot: string): boolean {
-  const realRoot = normalizeSlash(realOrResolved(workspaceRoot));
-  if (realRoot === "") return false;
-  const resolvedCandidate = normalizeSlash(realOrResolved(resolve(workspaceRoot, candidatePath)));
-  return resolvedCandidate === realRoot || resolvedCandidate.startsWith(`${realRoot}/`);
-}
-
-function extractWriteTargets(args: Record<string, unknown>): string[] {
-  const out: string[] = [];
-  for (const key of ["path", "file", "filePath", "target"]) {
-    const val = args[key];
-    if (typeof val === "string" && val.trim() !== "") out.push(val.trim());
-  }
-  for (const key of ["paths", "files", "targets"]) {
-    const arr = args[key];
-    if (!Array.isArray(arr)) continue;
-    for (const item of arr) {
-      if (typeof item === "string" && item.trim() !== "") out.push(item.trim());
-    }
-  }
-  return out;
-}
-
-const confinedSwarmWorkspaces = new WeakMap<object, Map<string, string>>();
-
-function confineSessionWritesToWorkspace(ctx: Context, sessionId: string, workspaceCwd: string): () => void {
-  const rootKey = (ctx.root ?? ctx) as object;
-  let map = confinedSwarmWorkspaces.get(rootKey);
-  if (map === undefined) {
-    const created = new Map<string, string>();
-    confinedSwarmWorkspaces.set(rootKey, created);
-    map = created;
-    (ctx.root ?? ctx).on("tools/pre-execute", (call, env) => {
-      const workspace = created.get(env.sessionId);
-      if (workspace === undefined) return undefined;
-      const lower = call.name.toLowerCase();
-      if (lower !== "write" && lower !== "edit" && lower !== "apply_patch") return undefined;
-      const permissions = ctx.get("permissions") as { rules?: { blockWriteOutsideWorkspace?: boolean } } | undefined;
-      if (permissions?.rules?.blockWriteOutsideWorkspace === false) return undefined;
-      const targets = extractWriteTargets(call.args);
-      if (targets.length === 0) {
-        return { deny: true, reason: "Swarm worker write requires an explicit path inside its workspace." };
-      }
-      const outside = targets.find((candidate) => !isInsideWorkspace(candidate, workspace));
-      return outside === undefined
-        ? undefined
-        : { deny: true, reason: `Swarm worker write outside workspace (${workspace}) blocked: ${outside}` };
-    }, true);
-  }
-  map.set(sessionId, workspaceCwd);
-  return () => {
-    map.delete(sessionId);
-  };
-}
+const SWARM_WRITE_GUARD_MESSAGES: WorkspaceWriteGuardMessages = {
+  missingPath: "Swarm worker write requires an explicit path inside its workspace.",
+  outside: (target, workspace) => `Swarm worker write outside workspace (${workspace}) blocked: ${target}`,
+};
 
 export function resolveSwarmWorkerAllowedTools(ctx: Context, role: SwarmMemberRole): string[] {
   if (role === "worker") {
@@ -143,7 +71,7 @@ export function bindSwarmWorkerSession(
   }
 
   const disposeConfinement = role === "worker"
-    ? confineSessionWritesToWorkspace(ctx, session.id, workspaceCwd)
+    ? confineSessionWritesToWorkspace(ctx, session.id, workspaceCwd, SWARM_WRITE_GUARD_MESSAGES)
     : undefined;
   const disposeUnattended = ui?.markUnattended?.(session.id);
 

@@ -9,9 +9,9 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { mkdir, mkdtemp, readdir, rm, stat, unlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import {
   CdpClient,
-  delay,
   findBrowserExecutable,
   isRecoverableBrowserError,
   waitForChildExit,

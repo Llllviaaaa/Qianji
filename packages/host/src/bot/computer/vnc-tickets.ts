@@ -328,9 +328,9 @@ export class VncWsGateway {
   }
 
   private async resolveListeningPort(): Promise<number | undefined> {
-    const wsAddr = this.webServer?.server.address();
-    if (wsAddr && typeof wsAddr === "object" && wsAddr.port > 0) {
-      return wsAddr.port;
+    const wsPort = this.webServer?.boundPort();
+    if (wsPort !== undefined && wsPort !== null) {
+      return wsPort;
     }
     if (this.fallbackPort !== undefined && this.fallbackServer?.listening) {
       return this.fallbackPort;

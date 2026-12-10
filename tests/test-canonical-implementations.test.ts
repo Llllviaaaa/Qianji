@@ -1,0 +1,251 @@
+/**
+ * Canonical-implementation guardrails (ADR 0026).
+ *
+ * 1. CANONICAL_HOMES pins shared helpers to their single home module. Any other
+ *    function (declaration, or arrow/function expression bound to a variable)
+ *    with the same name under src/, plugins/, or packages/<name>/src is a
+ *    parallel implementation: import the canonical one instead.
+ * 2. The clone ratchet finds function bodies of at least CLONE_MIN_LINES lines
+ *    that are textually identical (whitespace-insensitive) across different
+ *    files. KNOWN_CLONES lists the groups that predate the ratchet; it may only
+ *    shrink. A new group fails with its locations; a listed group that no
+ *    longer exists fails until its entry is removed.
+ */
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join, relative, resolve, sep } from "node:path";
+import ts from "typescript";
+import { describe, expect, it } from "vitest";
+
+const REPO_ROOT = resolve(__dirname, "..");
+const CLONE_MIN_LINES = 5;
+
+/**
+ * Helper name -> the only file allowed to define it. `null` bans the name
+ * everywhere (a retired local alias of a canonical helper).
+ */
+const CANONICAL_HOMES: Record<string, string | null> = {
+  // Cross-plane pure contract utilities (@qianji/protocol).
+  isRecord: "packages/protocol/src/utils.ts",
+  isObjectRecord: null,
+  errorMessage: "packages/protocol/src/utils.ts",
+  normalizeWidgetId: "packages/protocol/src/utils.ts",
+  // Host contract primitives (@qianji/kernel).
+  bindCallerEffect: "packages/kernel/src/index.ts",
+  writeFileAtomic: "packages/kernel/src/atomic-fs.ts",
+  writeJsonAtomic: "packages/kernel/src/atomic-fs.ts",
+  // JSON-RPC method parameter validation (@qianji/rpc).
+  asObject: "packages/rpc/src/params.ts",
+  reqString: "packages/rpc/src/params.ts",
+  optString: "packages/rpc/src/params.ts",
+  optBool: "packages/rpc/src/params.ts",
+  optNumber: "packages/rpc/src/params.ts",
+  optCwd: "packages/rpc/src/params.ts",
+  reqExistingCwd: "packages/rpc/src/params.ts",
+  optScope: "packages/rpc/src/params.ts",
+  reqSession: "packages/rpc/src/params.ts",
+  rethrowRpcError: "packages/rpc/src/params.ts",
+  recordOf: null,
+  optionalCwd: null,
+  requiredExistingCwd: null,
+  // Session-log derivations (@qianji/session).
+  finalAssistantText: "packages/session/src/derive.ts",
+  finalText: null,
+  finalTextAfter: null,
+  // Delegated child-session write confinement (@qianji/subagents).
+  confineSessionWritesToWorkspace: "packages/subagents/src/workspace-guard.ts",
+  extractWriteTargets: "packages/subagents/src/workspace-guard.ts",
+  trackConfinedSubagentWorkspace: null,
+  // Host process environment (legacy PID_* fallbacks live only here, PD-03).
+  computerHelperPathFromEnv: "packages/host/src/host-env.ts",
+  harnessTokenFromEnv: "packages/host/src/host-env.ts",
+  // Loopback web server port: `WebServer.boundPort()`.
+  boundPort: null,
+  boundWebServerPort: null,
+  // Bot account connectors: one Gmail normalizer, one calendar day digest.
+  normalizeGmailMessage: "packages/host/src/bot/connectors/gmail-message.ts",
+  decodeBase64UrlUtf8: "packages/host/src/bot/connectors/gmail-message.ts",
+  extractMimePlainText: "packages/host/src/bot/connectors/gmail-message.ts",
+  summarizeCalendarDay: "packages/host/src/bot/connectors/calendar-connector.ts",
+  formatClockHm: "packages/host/src/bot/connectors/calendar-connector.ts",
+  fmtHm: null,
+};
+
+/** Clone groups that predate the ratchet (keyed by `name @ file` members). Burn these down; never add to it. */
+const KNOWN_CLONES: readonly string[] = [
+  "<anonymous> @ packages/host/src/bot-host.ts == <anonymous> @ packages/host/src/main.ts",
+  "<anonymous> @ src/builtin-plugins/bot-mode/BotChatView.tsx == <anonymous> @ src/builtin-plugins/bot-mode/BotCreateSpaceView.tsx",
+  "<anonymous> @ src/builtin-plugins/core-composer/CoreComposerInput.tsx == <anonymous> @ src/kernel/primitives/hostComposerFactories.tsx",
+  "<anonymous> @ src/builtin-plugins/core-settings/PluginsSettingsPages.tsx == resolveRegistry @ src/builtin-plugins/core-settings/CoreSettingsShell.tsx",
+  "<anonymous> @ src/builtin-plugins/intelligent-ui/IntelligentUiCanvasTab.tsx == <anonymous> @ src/components/workbench/IntelligentUiCanvasTab.tsx",
+  "<anonymous> @ src/components/GitActionButton.tsx == <anonymous> @ src/components/WorkspaceOpeners.tsx",
+  "<anonymous> @ src/components/composer/useComposerLifecycleEffects.ts == <anonymous> @ src/kernel/primitives/hostComposerFactories.tsx",
+  "<anonymous> @ src/components/models/DefaultPreferencesCard.tsx == <anonymous> @ src/components/settings/settingsPrimitives.tsx",
+  "<anonymous> @ src/kernel/primitives/factories.ts == <anonymous> @ src/kernel/primitives/hostComponentFactories.tsx",
+  "DockLeftIcon @ src/builtin-plugins/core-shell/shellHelpers.tsx == DockLeftIcon @ src/components/common/ChromeIcons.tsx",
+  "HomeWorkspaceTrustBanner @ src/builtin-plugins/core-home/CoreHomePlugin.tsx == HubWorkspaceTrustBanner @ src/builtin-plugins/core-hubs/CoreHubsPlugin.tsx",
+  "PlanProgressRing @ src/builtin-plugins/core-conversation/CoreConversationHeaderAndDock.tsx == PlanProgressRing @ src/components/ConversationPlan.tsx",
+  "add @ src/kernel/services/shared.ts == onChange @ packages/host/src/plugin-connectors.ts == subscribe @ plugins/session-usage/store.ts == subscribe @ plugins/smart-rewind/store.ts == subscribe @ src/kernel/runtime/builtinCorePlugins.ts == subscribe @ src/kernel/runtime/safeMode.ts == subscribe @ src/kernel/runtime/slotOverrides.ts == subscribe @ src/lib/clientContributions.ts",
+  "argString @ src/lib/envSources.ts == pickString @ src/lib/activeGoal.ts == stringArg @ src/lib/toolPresentation.ts",
+  "cleanup @ src/builtin-plugins/diagram-viewer/diagramEngine.ts == cleanup @ src/components/DiagramBlock.tsx",
+  "computeContextUsageMetrics @ src/builtin-plugins/core-composer/composerHelpers.ts == computeContextUsageMetrics @ src/components/composer/composerHelpers.ts",
+  "detectPaneDropZone @ src/builtin-plugins/core-workbench/tilingHelpers.ts == detectPaneDropZone @ src/lib/workbenchTiling.ts",
+  "diffLineClass @ src/builtin-plugins/core-conversation/conversationHelpers.ts == diffLineClass @ src/components/ExtensionPermissionFallback.tsx",
+  "downloadDiagramSvg @ src/builtin-plugins/diagram-viewer/diagramEngine.ts == downloadDiagramSvg @ src/components/DiagramBlock.tsx",
+  "effective @ packages/computer/src/index.ts == mode @ packages/browser/src/index.ts",
+  "emit @ src/kernel/runtime/safeMode.ts == emit @ src/kernel/runtime/slotOverrides.ts",
+  "failAll @ packages/mcp/src/client.ts == rejectPending @ packages/browser/src/cdp-client.ts",
+  "formatCardBytes @ src/builtin-plugins/bot-mode/BotDeliverableCards.tsx == formatFileBytes @ src/builtin-plugins/bot-mode/BotFilePreviewModal.tsx",
+  "handleConnectorBack @ src/builtin-plugins/bot-mode/BotConnectorsConsole.tsx == handleDrilldownBack @ src/builtin-plugins/bot-mode/BotSettingsShell.tsx",
+  "handleFieldKeyDown @ src/builtin-plugins/core-conversation/CoreConversationApprovalAndFooter.tsx == handleFieldKeyDown @ src/components/ExtensionDialog.tsx",
+  "isTypingInExternalEditable @ plugins/permission/approval-card.tsx == isTypingInExternalEditable @ plugins/question/approval-helpers.ts",
+  "normalizedToolName @ src/lib/activeGoal.ts == normalizedToolName @ src/lib/toolPresentation.ts",
+  "onKey @ src/components/models/DefaultPreferencesCard.tsx == onKey @ src/components/settings/settingsPrimitives.tsx == onKeyDown @ src/kernel/primitives/hostComponentFactories.tsx",
+  "onKeyDown @ src/builtin-plugins/bot-mode/BotConnectorModals.tsx == onKeyDown @ src/builtin-plugins/bot-mode/BotPluginsSettingsPane.tsx",
+  "once @ packages/kernel/src/index.ts == once @ src/kernel/services/shared.ts == once @ src/kernel/slots/service.ts == once @ src/lib/clientContributions.ts",
+  "once @ src/lib/betterSidebarCompat.ts == once @ src/lib/clientContributions.ts",
+  "parseConfirmDiffMessage @ src/builtin-plugins/core-conversation/conversationHelpers.ts == parseConfirmDiffMessage @ src/components/ExtensionPermissionFallback.tsx == parseConfirmDiffSegments @ plugins/permission/shared.ts",
+  "publish @ src/kernel/services/navigationService.ts == publish @ src/kernel/services/themeService.ts == sync @ src/kernel/services/themeService.ts",
+  "recordValue @ src/lib/envSources.ts == recordValue @ src/lib/taskPlan.ts",
+  "renderBotPreviewKindIcon @ src/builtin-plugins/bot-mode/BotFilePreviewStage.tsx == renderCardIcon @ src/builtin-plugins/bot-mode/BotDeliverableCards.tsx",
+  "sanitizePlantUmlSvg @ src/builtin-plugins/diagram-viewer/diagramEngine.ts == sanitizePlantUmlSvg @ src/components/DiagramBlock.tsx",
+  "sortEntries @ src/builtin-plugins/core-workbench/CoreWorkspaceFileTree.tsx == sortEntries @ src/components/workbench/WorkspaceFilesTab.tsx",
+  "tierBadgeVariant @ src/builtin-plugins/core-hubs/PluginsHubPageView.tsx == tierBadgeVariant @ src/builtin-plugins/core-settings/SlotCardRow.tsx",
+  "value @ packages/host/src/headless.ts == value @ packages/host/src/main.ts",
+  "walk @ src/builtin-plugins/core-workbench/tilingHelpers.ts == walk @ src/lib/workbenchTiling.ts",
+];
+
+interface FunctionSite {
+  readonly file: string;
+  /** Class methods are members of their class, not free-standing helpers. */
+  readonly isMethod: boolean;
+  readonly name: string;
+  readonly line: number;
+  readonly bodyLines: number;
+  readonly body: string;
+}
+
+function sourceFiles(dir: string): string[] {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      return entry.name === "node_modules" || entry.name === "plugin-types" ? [] : sourceFiles(path);
+    }
+    return /\.tsx?$/.test(entry.name) && !entry.name.endsWith(".d.ts") ? [path] : [];
+  });
+}
+
+const ROOTS = [
+  join(REPO_ROOT, "src"),
+  join(REPO_ROOT, "plugins"),
+  ...readdirSync(join(REPO_ROOT, "packages"), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => join(REPO_ROOT, "packages", entry.name, "src")),
+];
+
+function functionName(node: ts.Node, source: ts.SourceFile): string {
+  if ((ts.isFunctionDeclaration(node) || ts.isMethodDeclaration(node)) && node.name !== undefined) {
+    return node.name.getText(source);
+  }
+  const parent = node.parent;
+  if (ts.isVariableDeclaration(parent) || ts.isPropertyAssignment(parent) || ts.isPropertyDeclaration(parent)) {
+    return parent.name.getText(source);
+  }
+  return "<anonymous>";
+}
+
+function collectSites(): FunctionSite[] {
+  const sites: FunctionSite[] = [];
+  for (const absolute of ROOTS.flatMap(sourceFiles)) {
+    const file = relative(REPO_ROOT, absolute).split(sep).join("/");
+    const text = readFileSync(absolute, "utf8");
+    const source = ts.createSourceFile(
+      absolute,
+      text,
+      ts.ScriptTarget.Latest,
+      true,
+      absolute.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+    );
+    const visit = (node: ts.Node): void => {
+      if (
+        ts.isFunctionDeclaration(node)
+        || ts.isMethodDeclaration(node)
+        || ts.isArrowFunction(node)
+        || ts.isFunctionExpression(node)
+      ) {
+        const body = node.body;
+        if (body !== undefined && ts.isBlock(body)) {
+          const start = source.getLineAndCharacterOfPosition(body.getStart(source)).line;
+          const end = source.getLineAndCharacterOfPosition(body.getEnd()).line;
+          sites.push({
+            file,
+            isMethod: ts.isMethodDeclaration(node),
+            name: functionName(node, source),
+            line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1,
+            bodyLines: end - start + 1,
+            body: body.getText(source).replace(/\s+/g, " "),
+          });
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
+  }
+  return sites;
+}
+
+const SITES = collectSites();
+
+function cloneGroups(): Map<string, FunctionSite[]> {
+  const byBody = new Map<string, FunctionSite[]>();
+  for (const site of SITES) {
+    if (site.bodyLines < CLONE_MIN_LINES) continue;
+    const group = byBody.get(site.body);
+    if (group === undefined) byBody.set(site.body, [site]);
+    else group.push(site);
+  }
+  const groups = new Map<string, FunctionSite[]>();
+  for (const group of byBody.values()) {
+    if (new Set(group.map((site) => site.file)).size < 2) continue;
+    const key = [...new Set(group.map((site) => `${site.name} @ ${site.file}`))].sort().join(" == ");
+    groups.set(key, group);
+  }
+  return groups;
+}
+
+describe("canonical implementations", () => {
+  it("defines each canonical helper only in its home module", () => {
+    const violations: string[] = [];
+    for (const site of SITES) {
+      if (site.isMethod || !Object.hasOwn(CANONICAL_HOMES, site.name)) continue;
+      const home = CANONICAL_HOMES[site.name];
+      if (home === site.file) continue;
+      violations.push(
+        home === null
+          ? `${site.file}:${site.line} defines retired helper ${site.name}; use its canonical replacement`
+          : `${site.file}:${site.line} redefines ${site.name}; import it from ${home}`,
+      );
+    }
+    expect(violations).toEqual([]);
+  });
+
+  it("keeps every canonical home in place", () => {
+    const missing = Object.entries(CANONICAL_HOMES)
+      .filter(([name, home]) => home !== null && !SITES.some((site) => site.name === name && site.file === home))
+      .map(([name, home]) => `${name} is no longer defined in ${home}; update CANONICAL_HOMES`);
+    expect(missing).toEqual([]);
+  });
+
+  it(`adds no new identical function bodies (>= ${CLONE_MIN_LINES} lines) across files`, () => {
+    const known = new Set(KNOWN_CLONES);
+    const fresh = [...cloneGroups()]
+      .filter(([key]) => !known.has(key))
+      .map(([key, group]) => `${key}\n    at ${group.map((site) => `${site.file}:${site.line}`).join(", ")}`);
+    expect(fresh).toEqual([]);
+  });
+
+  it("burns KNOWN_CLONES down: entries whose duplication is gone must be removed", () => {
+    const current = cloneGroups();
+    expect(KNOWN_CLONES.filter((key) => !current.has(key))).toEqual([]);
+  });
+});

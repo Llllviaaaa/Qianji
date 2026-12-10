@@ -1,6 +1,6 @@
 # 0025 架构熵减治理与机械化约束基线
 
-- 状态：已接受（扩展 [0005](0005-repository-layout.md)、[0016](0016-dynamic-plugins-and-hmr.md)、[0023](0023-frontend-microkernel-and-core-pluginization.md)、[0024](0024-agent-loop-v2-architecture.md)）
+- 状态：已接受（扩展 [0005](0005-repository-layout.md)、[0016](0016-dynamic-plugins-and-hmr.md)、[0023](0023-frontend-microkernel-and-core-pluginization.md)、[0024](0024-agent-loop-v2-architecture.md)）；RPC 参数解析的归口位置由 [0026](0026-canonical-implementation-ledger.md) 修订为 `@qianji/rpc`
 - 日期：2026-12-03
 
 ## 背景

@@ -1,3 +1,5 @@
+import { isRecord } from "@qianji/protocol";
+
 export const QUESTION_ENVELOPE_KEY = "__qianjiQuestion";
 export const QUESTION_PLACEHOLDER = "__qianjiQuestion__";
 export const LEGACY_BATCH_ASK_KEY = "__piDeckBatchAsk";
@@ -66,10 +68,6 @@ export interface QuestionResultPayload {
 export interface QuestionHistoryRecord extends QuestionResultPayload {
   id: string;
   createdAt: number;
-}
-
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 const RECOMMENDED_PREFIX_RE = /^(?:\(\s*recommended\s*\)|（\s*推荐\s*）|\[\s*推荐\s*\]|\[\s*recommended\s*\])\s*/i;

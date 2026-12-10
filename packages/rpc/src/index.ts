@@ -3,7 +3,8 @@
  *
  * Plugins inject `rpc` (either directly or optionally via `ctx.inject(["rpc"], ...)`)
  * to register and dispose their own JSON-RPC methods and broadcast notifications
- * without coupling to `@qianji/host` or a monolithic router.
+ * without coupling to `@qianji/host` or a monolithic router. `params.ts` is the
+ * single home of method parameter validation (`asObject`, `reqString`, `optCwd`, ...).
  */
 import type {} from "@deepseek-ai/cordis";
 
@@ -13,17 +14,8 @@ declare module "@deepseek-ai/cordis" {
   }
 }
 
-/** An error a method handler throws to answer with a specific JSON-RPC error code. */
-export class RpcError extends Error {
-  constructor(
-    readonly code: number,
-    message: string,
-    readonly data?: unknown,
-  ) {
-    super(message);
-    this.name = "RpcError";
-  }
-}
+export { RpcError } from "./error.ts";
+export * from "./params.ts";
 
 export interface RpcCall {
   /** Aborted when the connection that sent the request closes. */

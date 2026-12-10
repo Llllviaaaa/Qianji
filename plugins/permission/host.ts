@@ -1,6 +1,6 @@
 import type { Context } from "@deepseek-ai/cordis";
 import "@qianji/commands";
-import { ErrorCode } from "@qianji/protocol";
+import { ErrorCode, isRecord } from "@qianji/protocol";
 import { RpcError } from "@qianji/rpc";
 import { SectionOrder } from "@qianji/system-prompt";
 import "@qianji/ui";
@@ -19,7 +19,6 @@ import {
   deriveSuggestedGrant,
   extractPrimaryPath,
   extractShellCommand,
-  isRecord,
   matchesGrantRules,
   parsePermissionResponse,
   serializePermissionEnvelope,

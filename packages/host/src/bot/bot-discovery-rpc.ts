@@ -16,9 +16,8 @@ import {
   type BotGoalSource,
   type BotIdeaSentiment,
 } from "@qianji/protocol";
-import { RpcError } from "@qianji/rpc";
+import { asObject, reqString, RpcError } from "@qianji/rpc";
 import type { Schedule } from "@qianji/schedule";
-import { asObject, reqString } from "../rpc-params.ts";
 import type { ProactivePulseEngine } from "./harness/bot-proactive-pulse.ts";
 import type { BotStateStore } from "./store.ts";
 

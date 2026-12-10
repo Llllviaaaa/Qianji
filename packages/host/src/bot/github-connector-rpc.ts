@@ -7,9 +7,8 @@ import type { Context } from "@deepseek-ai/cordis";
 import type { Credentials } from "@qianji/llm";
 import type { Mcp, McpServerConfig } from "@qianji/mcp";
 import { ErrorCode } from "@qianji/protocol";
-import { RpcError } from "@qianji/rpc";
+import { asObject, optString, reqString, rethrowRpcError, RpcError } from "@qianji/rpc";
 import type { McpOAuthTokenStore } from "../mcp-oauth-store.ts";
-import { asObject, optString, reqString, rethrowRpcError } from "../rpc-params.ts";
 import { fetchGitHubViewerLogin } from "./connectors/cloud-connectors.ts";
 import {
   clearGitHubOAuthClientConfig,

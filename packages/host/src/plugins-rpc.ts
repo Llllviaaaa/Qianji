@@ -14,8 +14,7 @@ import {
   type WorkspaceTrustListResult,
 } from "@qianji/protocol";
 import type { PluginManager } from "./plugin-manager.ts";
-import { asObject, optBool, optString, reqString, rethrowRpcError } from "./rpc-params.ts";
-import { RpcError } from "./rpc.ts";
+import { asObject, optBool, optString, reqString, rethrowRpcError, RpcError } from "@qianji/rpc";
 
 export const name = "qianji-plugins-rpc";
 export const inject = ["rpc"];

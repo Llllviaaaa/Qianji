@@ -10,9 +10,8 @@ import {
   type BotConnectorTestKind,
   type BotMcpDiscoveredTool,
 } from "@qianji/protocol";
-import { RpcError } from "@qianji/rpc";
+import { asObject, optString, reqString, rethrowRpcError, RpcError } from "@qianji/rpc";
 import type { McpOAuthTokenStore } from "../mcp-oauth-store.ts";
-import { asObject, optString, reqString, rethrowRpcError } from "../rpc-params.ts";
 import {
   clearGoogleOAuthClientConfig,
   googleOAuthVaultServerId,

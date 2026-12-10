@@ -29,8 +29,7 @@ import {
   type SwarmWorktreeDiffResult,
 } from "@qianji/protocol";
 import "@qianji/swarm";
-import { asObject, optBool, optNumber, optString, reqString, type RpcParams } from "./rpc-params.ts";
-import { RpcError } from "./rpc.ts";
+import { asObject, optBool, optNumber, optString, reqString, RpcError, type RpcParams } from "@qianji/rpc";
 
 export const name = "qianji-swarm-rpc";
 export const inject = ["rpc", "swarm"];

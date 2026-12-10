@@ -6,7 +6,7 @@
 import type { Context } from "@deepseek-ai/cordis";
 import type { LlmRequest } from "@qianji/llm";
 import { ErrorCode, type LlmCompleteResult, type ModelChoice } from "@qianji/protocol";
-import { RpcError } from "./rpc.ts";
+import { asObject, optString, RpcError } from "@qianji/rpc";
 
 export const name = "qianji-llm-rpc";
 export const inject = ["rpc", "llm"];
@@ -16,24 +16,18 @@ export interface Config {
   defaultModel?: ModelChoice | (() => ModelChoice | undefined);
 }
 
-function optionalString(p: Record<string, unknown>, key: string): string | undefined {
-  const value = p[key];
-  if (value === undefined || value === null || value === "") return undefined;
-  if (typeof value !== "string") throw new RpcError(ErrorCode.InvalidParams, `${key} must be a string`);
-  return value;
-}
-
 export function apply(ctx: Context, config: Config = {}): void {
   ctx.effect(() => ctx.rpc.method("llm.complete", async (params, call): Promise<LlmCompleteResult> => {
-    const p = (params ?? {}) as Record<string, unknown>;
-    const prompt = optionalString(p, "prompt");
+    const p = asObject(params);
+    // Prompt text keeps its whitespace; identifiers below are trimmed.
+    const prompt = optString(p, "prompt", { trim: false });
     if (prompt === undefined) throw new RpcError(ErrorCode.InvalidParams, "llm.complete needs a prompt");
-    const provider = optionalString(p, "provider");
-    const modelId = optionalString(p, "model");
+    const provider = optString(p, "provider");
+    const modelId = optString(p, "model");
     const fallback = typeof config.defaultModel === "function" ? config.defaultModel() : config.defaultModel;
     const model = provider !== undefined && modelId !== undefined ? { provider, model: modelId } : fallback;
     if (model === undefined) throw new RpcError(ErrorCode.InvalidParams, "No model given and no default model is set");
-    const system = optionalString(p, "system");
+    const system = optString(p, "system", { trim: false });
 
     const request: LlmRequest = {
       provider: model.provider,

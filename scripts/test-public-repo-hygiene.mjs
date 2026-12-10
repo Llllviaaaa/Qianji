@@ -9,7 +9,7 @@ const packageManifest = JSON.parse(readFileSync("package.json", "utf8"));
 const packageLock = JSON.parse(readFileSync("package-lock.json", "utf8"));
 const cargoManifest = readFileSync("src-tauri/Cargo.toml", "utf8");
 const cargoLock = readFileSync("src-tauri/Cargo.lock", "utf8");
-const mcpClient = readFileSync("packages/mcp/src/client.ts", "utf8");
+const mcpClient = readFileSync("packages/mcp/src/client-base.ts", "utf8");
 const license = readFileSync("LICENSE", "utf8");
 const thirdPartyNotices = readFileSync("THIRD_PARTY_NOTICES.md", "utf8");
 

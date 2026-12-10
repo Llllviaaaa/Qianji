@@ -2,7 +2,7 @@
 
 > **Mission Branch**: `master` (bootstrapped strictly from `origin/main` at `71f6e8d4eabb7808ae22afdba838c06ec3dc95db`)
 > **Pre-Closure Code HEAD**: `efe4a9705881165d3b3eac49c6306976b970f1a9` (`344 files changed`, `+23,924 / -32,777`, **net `-8,853 LOC`** across PRs `#208`–`#216`)
-> **Governance Spec**: [ADR 0025](../adr/0025-architecture-entropy-governance.md) · [ARCHITECTURE_MAP.md](ARCHITECTURE_MAP.md) · [TASK_POOL.md](TASK_POOL.md) · [PENDING_DECISIONS.md](PENDING_DECISIONS.md)
+> **Governance Spec**: [ADR 0025](../adr/0025-architecture-entropy-governance.md) · [ADR 0026](../adr/0026-canonical-implementation-ledger.md) · [ARCHITECTURE_MAP.md](ARCHITECTURE_MAP.md) · [TASK_POOL.md](TASK_POOL.md) · [PENDING_DECISIONS.md](PENDING_DECISIONS.md)
 
 ---
 
@@ -71,3 +71,29 @@
 - **Wave 0 Baseline (`71f6e8d`)**: `typecheck` PASS, `lint` PASS (0/0), Vitest PASS (`187/187` files, `963/963` tests), `test:doc-links` PASS (90 MD), `test:public-hygiene` PASS, `test:github-config` PASS (8 YAML), `scan-secrets` PASS, `cargo check` PASS (0 warnings).
 - **Per-Wave Verification (`#208`–`#216`)**: Every PR passed independent `@verifier` review (Ousterhout Deletion Test, boundary/import cycle audit, zero Node type leakage in `plugin-types/`, `typecheck`, `lint`, Vitest, `build`, `test:harness-host` for Host/plugin waves, and `cargo fmt`/`clippy`/`test` for Rust) before squash-merging to `master`.
 - **Untouched Protected Branches**: `origin/main` and `origin/develop` remained completely untouched at `71f6e8d4eabb7808ae22afdba838c06ec3dc95db` throughout the entire mission.
+
+---
+
+## 5. Round 2 — Canonical Implementation Ledger ([ADR 0026](../adr/0026-canonical-implementation-ledger.md))
+
+Baseline `68aa613` (10 feature commits after Wave 7). Branch `refactor/entropy-round-2`.
+
+| Metric | Baseline (`68aa613`) | After R2-1 | Guard |
+|---|---|---|---|
+| Identical ≥ 5-line function bodies across files (`src/`, `plugins/`, `packages/*/src`) | 55 groups (68 surplus copies) | **40 groups** (53 surplus copies; all recorded, burn-down only) | `KNOWN_CLONES` ratchet in `test-canonical-implementations` |
+| RPC param validation implementations | 1 Host-only module + 5 package-local copies | **1** (`@qianji/rpc` `params.ts`) | `CANONICAL_HOMES` |
+| `sessionId` → `Session` resolvers | 7 | **1** (`reqSession`) | `CANONICAL_HOMES` |
+| Child-session workspace write guards | 2 (subagents, swarm) | **1** (`@qianji/subagents` `workspace-guard.ts`) | `CANONICAL_HOMES` |
+| MCP method layers (initialize, pagination, calls) | 2 (stdio, HTTP) | **1** (`McpClientBase`) | clone ratchet |
+| Gmail message / calendar digest normalizers (REST + MCP) | 2 + 2 | **1 + 1** (ICS divergence → PD-11) | `CANONICAL_HOMES` |
+| Legacy `PID_*` env read sites | 3 files | **1** (`host-env.ts`) | `CANONICAL_HOMES` |
+| Code delta in `packages/`, `plugins/`, `src/` (incl. package tests) | — | **+851 / −1,099** (net −248) | — |
+
+### Round 2 Verification Record
+
+- **R2-1**:
+  - `npm run typecheck` PASS, `npm run lint` PASS, `node scripts/generate-plugin-types.mjs` PASS (no Node types in `@qianji/rpc` declarations), `npm run test:doc-links` PASS (97 MD), `npm run test:public-hygiene` PASS.
+  - Vitest: 995/1001 passed on the full parallel run. The 6 failures:
+    - The `tar` archive install test is environmental and pre-existing (MSYS `tar` on Windows).
+    - The two plugin-types `tsc` suites timed out at 60 s under full-core parallelism (the known Windows sensitivity), and the two `tool-bash` background-process timing tests failed under the same load. All four pass in isolation.
+    - The MCP auto-reconnect test exposed a pre-existing race: it polled `connected === true` before the crash was observed. It now waits for the disconnect and reconnect `mcp/changed` emissions.

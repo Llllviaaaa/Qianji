@@ -28,7 +28,8 @@ V2 重构（[REFACTOR_V2_PLAN.md](../archive/REFACTOR_V2_PLAN.md)）期间的架
 | [0022](0022-agent-capability-enhancements.md) | Agent 核心能力五向演进（Hashline 编辑、隔离 Subagent、滑动压缩与分支摘要、受管后台进程、渐进式记忆索引） | 已接受 |
 | [0023](0023-frontend-microkernel-and-core-pluginization.md) | 前端微内核化、强类型槽位树与全栈核心插件化 | 已接受 |
 | [0024](0024-agent-loop-v2-architecture.md) | Agent Loop V2 架构演进（流后动态安全并发、先读后改 CAS、两阶段缓存感知压缩、双模子代理与模型故障转移） | 已接受 |
-| [0025](0025-architecture-entropy-governance.md) | 架构熵减治理与机械化约束基线 | 已接受 |
+| [0025](0025-architecture-entropy-governance.md) | 架构熵减治理与机械化约束基线 | 已接受，部分由 0026 修订 |
+| [0026](0026-canonical-implementation-ledger.md) | 熵减第二轮：规范实现账本、克隆棘轮与契约下沉 | 已接受 |
 
 ## 旧名对照
 

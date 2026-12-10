@@ -7,7 +7,7 @@ import type {
   BotActivityGetTraceResult,
   BotSideChatUpdateResult,
 } from "@qianji/protocol";
-import { asObject, reqString } from "../rpc-params.ts";
+import { asObject, reqString } from "@qianji/rpc";
 import type { BotStateStore } from "./store.ts";
 
 export function registerBotThreadsRpc(

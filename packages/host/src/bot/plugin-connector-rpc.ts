@@ -10,11 +10,10 @@ import {
   type BotPluginConnectorCatalogItem,
   type PluginConnectorManifest,
 } from "@qianji/protocol";
-import { RpcError } from "@qianji/rpc";
+import { asObject, reqString, rethrowRpcError, RpcError } from "@qianji/rpc";
 import type { ToolDefinition } from "@qianji/tools";
 import type { HostConnectorsService } from "../plugin-connectors.ts";
 import type { PluginManager } from "../plugin-manager.ts";
-import { asObject, reqString, rethrowRpcError } from "../rpc-params.ts";
 import type { BotStateStore } from "./store.ts";
 
 function hasMissingRequiredConfig(

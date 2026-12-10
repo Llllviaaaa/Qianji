@@ -199,8 +199,14 @@ describe("MCP plugin", () => {
     expect((await c.mcp.getServerPrompt("fixture", "review", { path: "index.ts" })).markdown).toContain("Review index.ts");
 
     // Trigger unexpected child exit and wait for automatic backoff reconnect.
+    // `connected` stays true until the child's close event lands, so wait for
+    // both the disconnect and the reconnect `mcp/changed` emissions.
+    let changes = 0;
+    c.on("mcp/changed", () => {
+      changes += 1;
+    });
     await call("mcp__fixture__echo", { text: "__exit_now__" });
-    await expect.poll(() => c.mcp.statuses()[0]?.connected, { timeout: 4_000 }).toBe(true);
+    await expect.poll(() => changes >= 2 && c.mcp.statuses()[0]?.connected === true, { timeout: 4_000 }).toBe(true);
     expect(text(await call("mcp__fixture__echo", { text: "after-crash" }))).toBe("echo: after-crash");
 
     // Manual reconnect also succeeds cleanly.

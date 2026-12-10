@@ -1,3 +1,4 @@
+import { isRecord } from "@qianji/protocol";
 import { currentBranch, type Session, type SessionEvent } from "@qianji/session";
 
 export const GOAL_NAMESPACE = "qianji-goal";
@@ -61,10 +62,6 @@ export interface GoalPersistedPayload extends GoalRecord {
   justCompleted?: boolean;
 }
 
-export function isObjectRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 export function sessionKeyOf(sessionId?: string): string {
   const trimmed = sessionId?.trim();
   return trimmed !== undefined && trimmed.length > 0 ? trimmed : "default";
@@ -93,11 +90,11 @@ export function normalizeRoundDelayMs(value: unknown): number {
 }
 
 function isClearedPayload(raw: unknown): raw is GoalClearedPayload {
-  return isObjectRecord(raw) && raw.cleared === true;
+  return isRecord(raw) && raw.cleared === true;
 }
 
 function parseBlockReason(raw: unknown): GoalBlockReason | undefined {
-  if (!isObjectRecord(raw) || typeof raw.message !== "string") return undefined;
+  if (!isRecord(raw) || typeof raw.message !== "string") return undefined;
   const message = raw.message.trim();
   if (message === "") return undefined;
   const code = typeof raw.code === "string" && raw.code.trim() !== "" ? raw.code.trim() : "blocked";
@@ -109,7 +106,7 @@ export function parseGoalRecord(
   sessionId: string,
   defaultMaxRounds: number,
 ): GoalRecord | undefined {
-  if (!isObjectRecord(raw) || raw.cleared === true) return undefined;
+  if (!isRecord(raw) || raw.cleared === true) return undefined;
   const phase = normalizePhase(raw.phase) ?? normalizePhase(raw.status);
   const objective = typeof raw.objective === "string" ? raw.objective.trim() : "";
   if (phase === undefined || objective === "") return undefined;

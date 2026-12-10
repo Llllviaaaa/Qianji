@@ -1,7 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { ErrorCode } from "@qianji/protocol";
-import { RpcError } from "@qianji/rpc";
-import { asObject, optBool, optNumber, optString, reqString, rethrowRpcError } from "../src/rpc-params.ts";
 import {
   base64Url,
   createPkceChallenge,
@@ -10,57 +7,6 @@ import {
   renderOAuthCallbackHtml,
   startOAuthLoopbackServer,
 } from "../src/bot/connectors/oauth-shared.ts";
-
-describe("host rpc-params", () => {
-  it("validates objects, required strings, optional primitives, and numbers", () => {
-    expect(asObject(undefined)).toEqual({});
-    expect(asObject(null)).toEqual({});
-    expect(asObject({ a: 1 })).toEqual({ a: 1 });
-    expect(() => asObject(undefined, { allowNullish: false })).toThrow("params must be an object");
-    expect(() => asObject(["bad"])).toThrow("params must be an object");
-
-    expect(reqString({ id: "  abc  " }, "id")).toBe("abc");
-    expect(reqString({ text: "  hi  " }, "text", { trim: false })).toBe("  hi  ");
-    expect(reqString({ raw: "   " }, "raw", { trim: false, allowWhitespace: true })).toBe("   ");
-    expect(() => reqString({ id: "   " }, "id")).toThrow("id must be a non-empty string");
-
-    expect(optString({}, "k")).toBeUndefined();
-    expect(optString({ k: "  v " }, "k")).toBe("v");
-    expect(optString({ k: "   " }, "k")).toBeUndefined();
-    expect(optString({ k: null }, "k", { strict: false })).toBeUndefined();
-    expect(() => optString({ k: 42 }, "k")).toThrow("k must be a string");
-
-    expect(optBool({}, "flag")).toBeUndefined();
-    expect(optBool({ flag: true }, "flag")).toBe(true);
-    expect(() => optBool({ flag: "yes" }, "flag")).toThrow("flag must be a boolean");
-
-    expect(optNumber({ seq: 0 }, "seq", { integer: true, min: 0 })).toBe(0);
-    expect(() => optNumber({ seq: -1 }, "seq", { integer: true, min: 0 })).toThrow("seq must be a non-negative integer");
-    expect(() => optNumber({ limit: 0 }, "limit", { integer: true, min: 1 })).toThrow("limit must be a positive integer");
-  });
-
-  it("preserves existing RpcError instances and maps custom error classes", () => {
-    const existing = new RpcError(ErrorCode.SessionBusy, "busy");
-    expect(() => rethrowRpcError(existing)).toThrow(existing);
-
-    try {
-      rethrowRpcError(new Error("forbidden"), () => ErrorCode.PermissionDenied);
-      expect.unreachable();
-    } catch (err) {
-      expect(err).toBeInstanceOf(RpcError);
-      expect((err as RpcError).code).toBe(ErrorCode.PermissionDenied);
-      expect((err as RpcError).message).toBe("forbidden");
-    }
-
-    try {
-      rethrowRpcError(new Error("boom"));
-      expect.unreachable();
-    } catch (err) {
-      expect(err).toBeInstanceOf(RpcError);
-      expect((err as RpcError).code).toBe(ErrorCode.InternalError);
-    }
-  });
-});
 
 describe("bot oauth-shared", () => {
   it("encodes base64url, generates S256 PKCE bundles, and escapes HTML", () => {

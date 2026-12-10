@@ -11,7 +11,7 @@
 import type { Context } from "@deepseek-ai/cordis";
 import "@qianji/agent";
 import { ErrorCode, type CheckpointDiffResult, type CheckpointListResult } from "@qianji/protocol";
-import { RpcError } from "@qianji/rpc";
+import { asObject, reqSession, RpcError } from "@qianji/rpc";
 import { currentBranch, customEvents, type Session } from "@qianji/session";
 import { ACTIVATE_TOOLS_NAME, type ToolCall, type Tools } from "@qianji/tools";
 import {
@@ -157,11 +157,8 @@ export function apply(ctx: Context): void {
 
   ctx.inject(["rpc"], (rpcCtx) => {
     const resolveSession = async (params: unknown): Promise<{ target: Session; p: Record<string, unknown> }> => {
-      const p = (typeof params === "object" && params !== null ? params : {}) as Record<string, unknown>;
-      if (typeof p.sessionId !== "string") throw new RpcError(ErrorCode.InvalidParams, "sessionId must be a string");
-      const target = await rpcCtx.sessions.get(p.sessionId);
-      if (target === undefined) throw new RpcError(ErrorCode.SessionNotFound, `No session ${p.sessionId}`);
-      return { target, p };
+      const p = asObject(params);
+      return { target: await reqSession(p, rpcCtx.sessions), p };
     };
     const parseUserSeq = (p: Record<string, unknown>): number => {
       if (!Number.isInteger(p.userSeq)) {

@@ -18,8 +18,7 @@ import {
   type LocalSandboxMode,
   type LocalToolPermission,
 } from "@qianji/protocol";
-import { RpcError } from "@qianji/rpc";
-import { asObject, rethrowRpcError, type RpcParams } from "../../rpc-params.ts";
+import { asObject, rethrowRpcError, RpcError, type RpcParams } from "@qianji/rpc";
 import type { BotStateStore } from "../store.ts";
 import { LocalPathGuardError } from "./local-path-guard.ts";
 

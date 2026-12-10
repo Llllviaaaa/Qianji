@@ -7,8 +7,8 @@
 import type { Context } from "@deepseek-ai/cordis";
 import "@qianji/agent";
 import "@qianji/commands";
-import { ErrorCode, type PlanGetResult } from "@qianji/protocol";
-import { RpcError } from "@qianji/rpc";
+import type { PlanGetResult } from "@qianji/protocol";
+import { asObject, reqSession } from "@qianji/rpc";
 import { currentBranch, customEvents, latestCustom, type Session } from "@qianji/session";
 import { textOutput, type ToolDefinition } from "@qianji/tools";
 import { validatePlanState, type PlanItemStatus, type PlanState } from "./core.ts";
@@ -217,10 +217,7 @@ export function apply(ctx: Context): void {
   ctx.inject(["rpc"], (rpcCtx) => {
     rpcCtx.effect(
       () => rpcCtx.rpc.method("plan.get", async (params): Promise<PlanGetResult> => {
-        const p = (typeof params === "object" && params !== null ? params : {}) as Record<string, unknown>;
-        if (typeof p.sessionId !== "string") throw new RpcError(ErrorCode.InvalidParams, "sessionId must be a string");
-        const target = await rpcCtx.sessions.get(p.sessionId);
-        if (target === undefined) throw new RpcError(ErrorCode.SessionNotFound, `No session ${p.sessionId}`);
+        const target = await reqSession(asObject(params), rpcCtx.sessions);
         return { plan: planOf(target) };
       }),
       `${name}: plan.get`,

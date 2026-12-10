@@ -16,13 +16,87 @@ export interface CalendarSyncResult {
   freeBlocks: Array<{ startLabel: string; endLabel: string; minutes: number }>;
 }
 
-function pad2(n: number): string {
-  return String(n).padStart(2, "0");
+export interface CalendarDayEvent {
+  readonly id: string;
+  readonly title: string;
+  readonly startAt: number;
+  readonly endAt: number;
+  readonly location?: string;
 }
 
-function formatHm(ts: number): string {
+/** Local wall-clock `HH:MM` label for an epoch timestamp. */
+export function formatClockHm(ts: number): string {
   const d = new Date(ts);
-  return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
+/**
+ * Today's digest for account-backed calendars (Google REST and MCP): pairwise
+ * conflicts, meetings starting within `leadMinutes`, and >= 30 minute free
+ * blocks between 09:00 and 18:00. `events` must already be limited to today.
+ */
+export function summarizeCalendarDay(
+  events: readonly CalendarDayEvent[],
+  nowMs: number,
+  leadMinutes: number,
+): CalendarSyncResult {
+  const now = new Date(nowMs);
+  const conflicts: CalendarSyncResult["conflicts"] = [];
+  const conflictMap = new Map<string, string>();
+  for (let i = 0; i < events.length; i += 1) {
+    for (let j = i + 1; j < events.length; j += 1) {
+      const a = events[i];
+      const b = events[j];
+      if (!a || !b) continue;
+      if (b.startAt < a.endAt && a.startAt < b.endAt) {
+        const overlapStart = Math.max(a.startAt, b.startAt);
+        const overlapEnd = Math.min(a.endAt, b.endAt);
+        conflicts.push({
+          first: a.title,
+          second: b.title,
+          overlapLabel: `${formatClockHm(overlapStart)}–${formatClockHm(overlapEnd)}`,
+        });
+        conflictMap.set(a.id, b.title);
+        conflictMap.set(b.id, a.title);
+      }
+    }
+  }
+
+  const todayEvents: BotCalendarEventSummary[] = events.map((ev) => ({
+    id: ev.id,
+    title: ev.title,
+    startAt: ev.startAt,
+    endAt: ev.endAt,
+    timeRangeLabel: `${formatClockHm(ev.startAt)}–${formatClockHm(ev.endAt)}`,
+    ...(ev.location ? { location: ev.location } : {}),
+    ...(conflictMap.has(ev.id) ? { conflictWith: conflictMap.get(ev.id) } : {}),
+  }));
+
+  const leadMs = Math.max(1, leadMinutes) * 60_000;
+  const upcomingSoon = todayEvents.filter((ev) => ev.startAt >= nowMs && ev.startAt - nowMs <= leadMs);
+
+  const workStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 9, 0, 0, 0).getTime();
+  const workEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 18, 0, 0, 0).getTime();
+  let cursor = Math.max(workStart, nowMs);
+  const freeBlocks: CalendarSyncResult["freeBlocks"] = [];
+  for (const ev of todayEvents) {
+    if (ev.endAt <= cursor) continue;
+    if (ev.startAt > cursor) {
+      const endSlot = Math.min(ev.startAt, workEnd);
+      const mins = Math.floor((endSlot - cursor) / 60_000);
+      if (mins >= 30) {
+        freeBlocks.push({ startLabel: formatClockHm(cursor), endLabel: formatClockHm(endSlot), minutes: mins });
+      }
+    }
+    cursor = Math.max(cursor, ev.endAt);
+  }
+  if (cursor < workEnd) {
+    const mins = Math.floor((workEnd - cursor) / 60_000);
+    if (mins >= 30) {
+      freeBlocks.push({ startLabel: formatClockHm(cursor), endLabel: formatClockHm(workEnd), minutes: mins });
+    }
+  }
+  return { todayEvents, upcomingSoon, conflicts, freeBlocks };
 }
 
 function parseIcsTimestamp(raw: string): { ts: number; allDay: boolean } | null {
@@ -114,7 +188,7 @@ export function parseIcsText(rawIcs: string, nowMs = Date.now()): CalendarSyncRe
     title: ev.title,
     startAt: ev.startAt,
     endAt: ev.endAt,
-    timeRangeLabel: `${formatHm(ev.startAt)}–${formatHm(ev.endAt)}`,
+    timeRangeLabel: `${formatClockHm(ev.startAt)}–${formatClockHm(ev.endAt)}`,
     ...(ev.location ? { location: ev.location } : {}),
   }));
 
@@ -129,7 +203,7 @@ export function parseIcsText(rawIcs: string, nowMs = Date.now()): CalendarSyncRe
         conflicts.push({
           first: a.title,
           second: b.title,
-          overlapLabel: `${formatHm(Math.max(a.startAt, b.startAt))}–${formatHm(Math.min(a.endAt, b.endAt))}`,
+          overlapLabel: `${formatClockHm(Math.max(a.startAt, b.startAt))}–${formatClockHm(Math.min(a.endAt, b.endAt))}`,
         });
       }
     }
@@ -145,8 +219,8 @@ export function parseIcsText(rawIcs: string, nowMs = Date.now()): CalendarSyncRe
       if (ev.endAt <= cursor || ev.startAt >= workEnd) continue;
       if (ev.startAt - cursor >= 60 * 60_000) {
         freeBlocks.push({
-          startLabel: formatHm(cursor),
-          endLabel: formatHm(ev.startAt),
+          startLabel: formatClockHm(cursor),
+          endLabel: formatClockHm(ev.startAt),
           minutes: Math.floor((ev.startAt - cursor) / 60_000),
         });
       }
@@ -154,8 +228,8 @@ export function parseIcsText(rawIcs: string, nowMs = Date.now()): CalendarSyncRe
     }
     if (workEnd - cursor >= 60 * 60_000) {
       freeBlocks.push({
-        startLabel: formatHm(cursor),
-        endLabel: formatHm(workEnd),
+        startLabel: formatClockHm(cursor),
+        endLabel: formatClockHm(workEnd),
         minutes: Math.floor((workEnd - cursor) / 60_000),
       });
     }

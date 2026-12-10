@@ -23,7 +23,6 @@ import {
 } from "@qianji/protocol";
 import { RpcError } from "@qianji/rpc";
 import { textOutput, type ToolOutput } from "@qianji/tools";
-import type { WebServer } from "./web-server.ts";
 
 export const name = "qianji-workbench";
 export const inject = ["rpc", "tools", "sessions"];
@@ -122,21 +121,13 @@ function validateUrl(rawUrl: string): string {
   return parsed.toString();
 }
 
-function boundPort(webServer: WebServer | undefined): number | null {
-  if (webServer === undefined) return null;
-  const addr = webServer.server.address();
-  return typeof addr === "object" && addr !== null && typeof addr.port === "number" && addr.port > 0
-    ? addr.port
-    : null;
-}
-
 export function apply(ctx: Context): void {
   const capabilityToRoot = new Map<string, string>();
   const rootToCapability = new Map<string, string>();
 
   const mintPreviewUrl = (cwd: string, normalizedPath: string): string | null => {
     const webServer = ctx.get("webServer");
-    const port = boundPort(webServer);
+    const port = webServer?.boundPort() ?? null;
     if (port === null) return null;
     const canonicalRoot = canonicalizeRoot(cwd);
     const rootKey = rootLookupKey(canonicalRoot);

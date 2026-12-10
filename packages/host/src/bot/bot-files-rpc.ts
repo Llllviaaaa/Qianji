@@ -15,10 +15,8 @@ import {
   type BotFileReadResult,
   type BotFileStageUploadResult,
 } from "@qianji/protocol";
-import { RpcError } from "@qianji/rpc";
-import { asObject, optString, reqString, rethrowRpcError } from "../rpc-params.ts";
+import { asObject, optString, reqString, rethrowRpcError, RpcError } from "@qianji/rpc";
 import {
-  boundWebServerPort,
   classifyBotFile,
   isBoxAbsolutePath,
   isWindowsOrUncPath,
@@ -83,7 +81,7 @@ export function registerBotFilesRpc(rpcCtx: Context, store: BotStateStore): void
   };
 
   const mintPreviewUrl = (entry: Omit<PreviewTicketEntry, "expiresAt">): string | null => {
-    const port = boundWebServerPort(rpcCtx.get("webServer"));
+    const port = rpcCtx.get("webServer")?.boundPort() ?? null;
     if (port === null) return null;
     pruneTickets();
     const ticket = randomBytes(18).toString("base64url");

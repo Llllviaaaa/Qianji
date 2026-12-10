@@ -1,9 +1,13 @@
 /**
- * Canonical JSON-RPC 2.0 parameter validation and error mapping helpers for
- * `@qianji/host` (`packages/host/src/rpc-params.ts`).
+ * Canonical JSON-RPC 2.0 parameter validation and error mapping for every Host
+ * plugin that registers methods through `ctx.rpc` (`@qianji/host`, feature
+ * packages, and external plugins alike). Each helper throws `RpcError` with
+ * `ErrorCode.InvalidParams` and a stable `<key> must be ...` message.
  */
-import { ErrorCode, errorMessage, isRecord } from "@qianji/protocol";
-import { RpcError } from "@qianji/rpc";
+import { existsSync, statSync } from "node:fs";
+import { isAbsolute, resolve } from "node:path";
+import { ErrorCode, errorMessage, isRecord, type MemoryScope } from "@qianji/protocol";
+import { RpcError } from "./error.ts";
 
 export type RpcParams = Record<string, unknown>;
 
@@ -113,6 +117,20 @@ export function optNumber(p: RpcParams, key: string, options?: OptNumberOptions)
 }
 
 /**
+ * Resolve the `sessionId` param through `sessions` (`ctx.sessions`), throwing
+ * `InvalidParams` when it is missing and `SessionNotFound` when no such session exists.
+ */
+export async function reqSession<S>(
+  p: RpcParams,
+  sessions: { get(id: string): Promise<S | undefined> },
+): Promise<S> {
+  const id = reqString(p, "sessionId", { trim: false, allowWhitespace: true });
+  const found = await sessions.get(id);
+  if (found === undefined) throw new RpcError(ErrorCode.SessionNotFound, `No session ${id}`);
+  return found;
+}
+
+/**
  * Re-throw an existing `RpcError`, or wrap any other thrown value in `RpcError`
  * (defaulting to `ErrorCode.InternalError` unless `classify` maps it to a specific code).
  */
@@ -124,4 +142,33 @@ export function rethrowRpcError(
   const message = errorMessage(err);
   const code = classify?.(err, message) ?? ErrorCode.InternalError;
   throw new RpcError(code, message);
+}
+
+/**
+ * Extract an optional absolute workspace `cwd` (resolved), or `undefined` when
+ * absent or blank. Rejects non-string and relative values.
+ */
+export function optCwd(p: RpcParams): string | undefined {
+  if (p.cwd === undefined || p.cwd === "") return undefined;
+  if (typeof p.cwd !== "string") throw new RpcError(ErrorCode.InvalidParams, "cwd must be a string");
+  const trimmed = p.cwd.trim();
+  if (trimmed === "") return undefined;
+  if (!isAbsolute(trimmed)) throw new RpcError(ErrorCode.InvalidParams, "cwd must be an absolute path");
+  return resolve(trimmed);
+}
+
+/** Like `optCwd`, but the workspace directory must be given and exist on disk. */
+export function reqExistingCwd(p: RpcParams): string {
+  const cwd = optCwd(p);
+  if (cwd === undefined || !existsSync(cwd) || !statSync(cwd).isDirectory()) {
+    throw new RpcError(ErrorCode.InvalidParams, "需要打开有效的工作区目录才能操作当前项目配置");
+  }
+  return cwd;
+}
+
+/** Extract the `scope` of a user-or-project resource (memory, skills); defaults to `"user"`. */
+export function optScope(p: RpcParams): MemoryScope {
+  if (p.scope === undefined || p.scope === "user") return "user";
+  if (p.scope === "project") return "project";
+  throw new RpcError(ErrorCode.InvalidParams, "scope must be 'user' or 'project'");
 }
