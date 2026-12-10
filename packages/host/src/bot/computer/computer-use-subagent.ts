@@ -15,6 +15,7 @@ import {
 } from "@qianji/llm";
 import type { ModelRef } from "@qianji/session";
 import type { BoxGuiActionInput, RemoteBox } from "./remote-box.ts";
+import { errorMessage } from "@qianji/protocol";
 
 const COMPUTER_USE_SYSTEM_PROMPT = [
   "You are the dedicated `computerUse` GUI subagent operating inside the Bot's Linux X11 desktop (`box`).",
@@ -204,7 +205,7 @@ export async function runComputerUseSubagent(params: {
         messages.push({
           role: "tool-result",
           callId: call.id,
-          content: [{ type: "text", text: `box_gui error: ${err instanceof Error ? err.message : String(err)}` }],
+          content: [{ type: "text", text: `box_gui error: ${errorMessage(err)}` }],
           isError: true,
         });
       }

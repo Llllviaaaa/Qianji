@@ -9,6 +9,7 @@
  */
 import { Context, Service } from "@deepseek-ai/cordis";
 import { bindCallerEffect } from "@qianji/kernel";
+import { errorMessage } from "@qianji/protocol";
 
 declare module "@deepseek-ai/cordis" {
   interface Context {
@@ -131,7 +132,7 @@ export class Commands extends Service {
           merged.set(name, { ...item, name });
         }
       } catch (error) {
-        this.ctx.logger("commands").warn("command provider failed: %s", error instanceof Error ? error.message : String(error));
+        this.ctx.logger("commands").warn("command provider failed: %s", errorMessage(error));
       }
     }
     for (const [name, definition] of this.definitions) {
@@ -188,7 +189,7 @@ export class Commands extends Service {
       return {
         handled: true,
         isError: true,
-        output: `命令 \`/${resolved.key}\` 执行失败：${error instanceof Error ? error.message : String(error)}`,
+        output: `命令 \`/${resolved.key}\` 执行失败：${errorMessage(error)}`,
       };
     }
   }

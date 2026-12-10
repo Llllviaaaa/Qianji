@@ -35,6 +35,7 @@ import {
   type TelegramMessageEntry,
 } from "./meetings-and-im.ts";
 import { ProcessSensor, type ProcessProbeFn } from "./process-sensor.ts";
+import { errorMessage } from "@qianji/protocol";
 
 export interface ConnectorSecrets {
   emailPassword?: string;
@@ -157,7 +158,7 @@ export class ConnectorHub {
             this.ingestEmails(st, delta, cfg.email.emailAddress, fetched);
           })
           .catch((err) => {
-            cfg.email.lastError = err instanceof Error ? err.message : String(err);
+            cfg.email.lastError = errorMessage(err);
           }),
       );
     }
@@ -184,7 +185,7 @@ export class ConnectorHub {
           })
           .catch((err) => {
             if (gmailPolicy) {
-              gmailPolicy.lastError = err instanceof Error ? err.message : String(err);
+              gmailPolicy.lastError = errorMessage(err);
             }
           }),
       );
@@ -204,7 +205,7 @@ export class ConnectorHub {
           })
           .catch((err) => {
             if (gmailPolicy) {
-              gmailPolicy.lastError = err instanceof Error ? err.message : String(err);
+              gmailPolicy.lastError = errorMessage(err);
             }
           }),
       );
@@ -230,7 +231,7 @@ export class ConnectorHub {
             delta.awareness.nextMeetingLabel = nextEv ? `${nextEv.timeRangeLabel} ${nextEv.title}` : undefined;
           })
           .catch((err) => {
-            cfg.calendar.lastError = err instanceof Error ? err.message : String(err);
+            cfg.calendar.lastError = errorMessage(err);
           }),
       );
     }
@@ -267,7 +268,7 @@ export class ConnectorHub {
           })
           .catch((err) => {
             if (calPolicy) {
-              calPolicy.lastError = err instanceof Error ? err.message : String(err);
+              calPolicy.lastError = errorMessage(err);
             }
           }),
       );
@@ -298,7 +299,7 @@ export class ConnectorHub {
           })
           .catch((err) => {
             if (calPolicy) {
-              calPolicy.lastError = err instanceof Error ? err.message : String(err);
+              calPolicy.lastError = errorMessage(err);
             }
           }),
       );
@@ -354,7 +355,7 @@ export class ConnectorHub {
             this.mergeInboxItems(st, added);
           })
           .catch((err) => {
-            cfg.meetingsIm.lastError = err instanceof Error ? err.message : String(err);
+            cfg.meetingsIm.lastError = errorMessage(err);
           }),
       );
     }
@@ -388,7 +389,7 @@ export class ConnectorHub {
             this.mergeInboxItems(st, added);
           })
           .catch((err) => {
-            ghCfg.lastError = err instanceof Error ? err.message : String(err);
+            ghCfg.lastError = errorMessage(err);
           }),
       );
     }
@@ -423,7 +424,7 @@ export class ConnectorHub {
             this.mergeInboxItems(st, added);
           })
           .catch((err) => {
-            notionCfg.lastError = err instanceof Error ? err.message : String(err);
+            notionCfg.lastError = errorMessage(err);
           }),
       );
     }

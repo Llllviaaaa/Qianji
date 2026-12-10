@@ -17,6 +17,7 @@ import { Context, Service } from "@deepseek-ai/cordis";
 import type { RunOutcome } from "@qianji/agent";
 import { writeJsonAtomic } from "@qianji/kernel";
 import {
+  errorMessage,
   ErrorCode,
   type ScheduleListResult,
   type ScheduleRunsResult,
@@ -116,7 +117,7 @@ export class Schedule extends Service {
         try {
           return fn();
         } catch (error) {
-          throw new RpcError(ErrorCode.InvalidParams, error instanceof Error ? error.message : String(error));
+          throw new RpcError(ErrorCode.InvalidParams, errorMessage(error));
         }
       };
 
@@ -139,7 +140,7 @@ export class Schedule extends Service {
           try {
             return { run: await this.run(taskId, "manual") };
           } catch (error) {
-            throw new RpcError(ErrorCode.InvalidParams, error instanceof Error ? error.message : String(error));
+            throw new RpcError(ErrorCode.InvalidParams, errorMessage(error));
           }
         },
         "schedule.cancel": (params) => {
@@ -297,7 +298,7 @@ export class Schedule extends Service {
       if (sessionId !== undefined) run.sessionId = sessionId;
     } catch (error) {
       run.status = "error";
-      run.output = error instanceof Error ? error.message : String(error);
+      run.output = errorMessage(error);
     } finally {
       this.running.delete(id);
     }

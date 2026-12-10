@@ -2,6 +2,7 @@ import { useState } from "react";
 import { AlertTriangle, Check, ChevronDown, ChevronRight, Copy, FileText, Sparkles, Wrench } from "lucide-react";
 import { callHostRpc, sendChatPrompt, showToast } from "@qianji/client";
 import type { CrashRecord, ObservabilityAckResult, ObservabilityExportResult, ObservabilityOverviewResult } from "./types";
+import { errorMessage } from "@qianji/protocol";
 
 export interface OverviewTabProps {
   overview: ObservabilityOverviewResult | undefined;
@@ -62,7 +63,7 @@ async function copyText(text: string, label: string): Promise<void> {
       showToast("当前环境不支持剪贴板写入", "warning");
     }
   } catch (err) {
-    showToast(`复制失败：${err instanceof Error ? err.message : String(err)}`, "error");
+    showToast(`复制失败：${errorMessage(err)}`, "error");
   }
 }
 
@@ -107,7 +108,7 @@ export function OverviewTab({
       setExportedPack(res);
       showToast(`已导出脱敏诊断包（${res.files.length} 个文件）`, "info");
     } catch (err) {
-      showToast(`导出诊断包失败：${err instanceof Error ? err.message : String(err)}`, "error");
+      showToast(`导出诊断包失败：${errorMessage(err)}`, "error");
     } finally {
       setExporting(false);
     }
@@ -121,7 +122,7 @@ export function OverviewTab({
       await onRefresh();
       showToast("已将异常告警标为已读", "info");
     } catch (err) {
-      showToast(`操作失败：${err instanceof Error ? err.message : String(err)}`, "error");
+      showToast(`操作失败：${errorMessage(err)}`, "error");
     } finally {
       setAcking(false);
     }

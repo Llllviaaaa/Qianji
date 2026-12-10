@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import DOMPurify from "dompurify";
 import { queryKeys } from "../lib/queries";
 import { Check, Code2, Copy, Download, Eye, LoaderCircle, Maximize2, Minus, Plus, RotateCcw, TriangleAlert, X } from "lucide-react";
+import { errorMessage } from "@qianji/protocol";
 
 export type DiagramKind = "mermaid" | "plantuml";
 
@@ -174,7 +175,7 @@ export function DiagramBlock({ kind, source }: { kind: DiagramKind; source: stri
   const state: DiagramState = rendered.isSuccess
     ? { status: "ready", svg: rendered.data, error: "" }
     : rendered.isError
-      ? { status: "error", svg: "", error: rendered.error instanceof Error ? rendered.error.message : String(rendered.error) }
+      ? { status: "error", svg: "", error: errorMessage(rendered.error) }
       : { status: "loading", svg: "", error: "" };
   const lightboxViewportRef = useRef<HTMLDivElement>(null);
   const panRef = useRef<{

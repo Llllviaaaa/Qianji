@@ -9,6 +9,7 @@ import { ImapFlow } from "imapflow";
 import { simpleParser, type AddressObject } from "mailparser";
 import nodemailer from "nodemailer";
 import type { BotEmailConnectorConfig, BotEmailPreset } from "@qianji/protocol";
+import { errorMessage } from "@qianji/protocol";
 
 export interface FetchedEmail {
   uid: string;
@@ -126,7 +127,7 @@ export async function fetchRecentEmails(
   try {
     await client.connect();
   } catch (err) {
-    const detail = err instanceof Error ? err.message : String(err);
+    const detail = errorMessage(err);
     throw new Error(`IMAP 登录或连接失败 (${host})：${detail}`, { cause: err });
   }
 
@@ -255,7 +256,7 @@ export async function sendSmtpEmail(
       text: input.body,
     });
   } catch (err) {
-    const detail = err instanceof Error ? err.message : String(err);
+    const detail = errorMessage(err);
     throw new Error(`SMTP 发送失败 (${host}:${port})：${detail}`, { cause: err });
   } finally {
     transporter.close();

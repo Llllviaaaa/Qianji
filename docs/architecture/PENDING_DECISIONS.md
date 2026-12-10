@@ -74,6 +74,11 @@
 - **Why Deferred**: A `RpcMethodMap { [method]: { params; result } }` with typed `ctx.rpc.method` / client `call` would make request/response drift a compile error, but it touches every Host plugin and the public plugin SDK (`plugin-types/`), so it needs its own ADR and a staged migration (declaration merging per package).
 - **Decision Needed**: Approve the typed method map as a contract change and its staged rollout order.
 
+### PD-13: Publish Shared UI Helpers in the Client SDK
+- **Location**: the renderer entries of `KNOWN_CLONES` in `tests/test-canonical-implementations.test.ts` (tiling math, diff parsing, diagram helpers, workspace tree sorting, approval-card focus check) and the dismiss effects of `TASK_POOL.md` R2-9.
+- **Why Deferred**: built-in and bundled plugins may import only public contracts (ADR 0023), so sharing one copy means adding it to `@qianji/client` / `@qianji/client-primitives`, a surface third-party plugins then depend on.
+- **Decision Needed**: which of these helpers become public SDK exports, and which stay duplicated until PD-04 removes one side.
+
 ---
 
 ## Resolved Decisions

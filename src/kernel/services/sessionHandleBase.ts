@@ -27,6 +27,7 @@ import type {
   UiMessage,
 } from "../../types";
 import { ServiceEmitter, shallowEqualObject, trackContextEffect } from "./shared";
+import { errorMessage } from "@qianji/protocol";
 
 export interface SessionHandleSnapshot {
   readonly sessionId: string | null;
@@ -128,7 +129,7 @@ export interface SessionPoolEntry {
 }
 
 function describeSessionActionError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  return errorMessage(error);
 }
 
 export type IsolatedSlashOutcome =

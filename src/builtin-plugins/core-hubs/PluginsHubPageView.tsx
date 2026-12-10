@@ -7,6 +7,7 @@ import {
 } from "@qianji/client";
 import { Badge, Button, Card, Input, Switch } from "@qianji/client-primitives";
 import type { HubPageSlotProps, SlotComponentProps } from "@qianji/client-slots";
+import { errorMessage } from "@qianji/protocol";
 
 type TierFilter = "all" | PluginTier;
 
@@ -107,7 +108,7 @@ function PluginsHubPageFallback(props: SlotComponentProps<HubPageSlotProps, "roo
       });
       await fetchPlugins();
     } catch (error) {
-      const msg = error instanceof Error ? error.message : String(error);
+      const msg = errorMessage(error);
       navigationService?.showToast(`操作插件失败：${msg}`, "error");
     }
   };
@@ -120,7 +121,7 @@ function PluginsHubPageFallback(props: SlotComponentProps<HubPageSlotProps, "roo
       await fetchPlugins();
       navigationService?.showToast("已重新加载插件", "info");
     } catch (error) {
-      const msg = error instanceof Error ? error.message : String(error);
+      const msg = errorMessage(error);
       navigationService?.showToast(`重载插件失败：${msg}`, "error");
     } finally {
       setReloading(false);

@@ -124,6 +124,8 @@ Branch `refactor/entropy-round-2` off `68aa613`. One commit per batch; every bat
 - [x] **R2-10 — Cloud API base URLs**: `cloudApiBase` (`packages/host/src/bot/connectors/api-base.ts`) replaces 11 inline resolutions and 2 normalizers; it is now the only reader of `QIANJI_*_API_BASE`. Behavior change: blank Gmail/Calendar/Drive overrides now fall back to the public endpoint instead of producing an empty base URL.
 - [x] **R2-5 — Host entry-point clones**: `requireFlagValue` (`argv.ts`) and `loggedPluginSync` (`plugin-sync.ts`). Clone burn-down list 23 → 21.
 - [x] **R2-6 — In-plugin clones**: `bot-mode` file display (`botFileDisplay.tsx`) and shared UI actions (`botUiActions.ts`: voice toggle, connector back-navigation, Escape-to-close), and `core-settings` `resolveSlotRegistry` (3 copies). Clone burn-down list 29 → 23.
+- [x] **R2-11 — Error message extraction**: 87 inline `x instanceof Error ? x.message : String(x)` in 43 files now call `errorMessage` from `@qianji/protocol`. Guarded by `tests/test-error-message.test.ts`.
+- [x] **R2-12 — Lockfile drift**: `package-lock.json` workspace entries were stale for dependencies declared earlier in this branch. Resynced, and guarded by `tests/test-lockfile-sync.test.ts`.
 - [ ] **R2-7 — PD-04-bound renderer clones**: these need either an SDK export through `@qianji/client` or the PD-04 decision.
   - `src/builtin-plugins/*` vs `src/components/*`: `parseConfirmDiffMessage`, `diffLineClass`, `PlanProgressRing`, `DockLeftIcon`, `sortEntries`, the diagram helpers, `computeContextUsageMetrics`, `tierBadgeVariant`.
   - The workbench tiling math (`walk`, `detectPaneDropZone`).

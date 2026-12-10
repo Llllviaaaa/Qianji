@@ -12,6 +12,7 @@ import {
 import { LegacyContributionHost, type CoreShellTopbarProps, type SlotComponentProps } from "@qianji/client-slots";
 import { BotHandoffReturnChip } from "./CoreShellModeSwitch";
 import { aggregateDiffStats, resolveActiveSessionTitle } from "./shellHelpers";
+import { errorMessage } from "@qianji/protocol";
 
 const NOOP_UNSUB = (): void => undefined;
 
@@ -214,7 +215,7 @@ export function CoreShellTopbar(props: SlotComponentProps<CoreShellTopbarProps, 
                         ?.createWorktree(cwd)
                         .then((worktreePath) => sessionService?.connect(worktreePath))
                         .catch((error) => {
-                          const msg = error instanceof Error ? error.message : String(error);
+                          const msg = errorMessage(error);
                           navigationService?.showToast(`创建 Worktree 失败：${msg}`, "error");
                         });
                     }}
@@ -276,7 +277,7 @@ export function CoreShellTopbar(props: SlotComponentProps<CoreShellTopbarProps, 
                           navigationService?.showToast("已归档对话", "info");
                         })
                         .catch((error) => {
-                          const msg = error instanceof Error ? error.message : String(error);
+                          const msg = errorMessage(error);
                           navigationService?.showToast(`归档失败：${msg}`, "error");
                         });
                     }}

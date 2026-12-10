@@ -25,6 +25,7 @@ import { CONTINUATION_NAMESPACE, type Session } from "@qianji/session";
 import type { ToolCall, ToolEnv, ToolOutput } from "@qianji/tools";
 import "@qianji/ui";
 import { validateDesktopHooks, type DesktopHookConfig, type DesktopHookEvent } from "./core.ts";
+import { errorMessage } from "@qianji/protocol";
 
 export * from "./core.ts";
 
@@ -166,7 +167,7 @@ export function apply(ctx: Context, config: Config): void {
   try {
     hooks = validateDesktopHooks(config.hooks ?? []);
   } catch (error) {
-    ctx.logger("hooks").error("hooks config is invalid: %s", error instanceof Error ? error.message : String(error));
+    ctx.logger("hooks").error("hooks config is invalid: %s", errorMessage(error));
     return;
   }
   const inherit = config.inheritEnvironment === true;

@@ -3,6 +3,7 @@
  * for `diagram-viewer` (`src/builtin-plugins/diagram-viewer/diagramEngine.ts`, ADR 0023).
  */
 import DOMPurify from "dompurify";
+import { errorMessage } from "@qianji/protocol";
 
 export type DiagramKind = "mermaid" | "plantuml";
 
@@ -178,7 +179,7 @@ export function subscribeDiagramCell(
         for (const cb of [...cell.listeners]) cb();
       },
       (error: unknown) => {
-        const message = error instanceof Error ? error.message : String(error);
+        const message = errorMessage(error);
         cell.state = { status: "error", svg: "", error: message };
         for (const cb of [...cell.listeners]) cb();
       },

@@ -41,6 +41,7 @@ import {
   LOCAL_COMPUTER_NATIVE_TOOL_NAMES,
   type BotNativeToolsHost,
 } from "./bot-tools.ts";
+import { errorMessage } from "@qianji/protocol";
 
 interface BotRun {
   controller: AbortController;
@@ -401,7 +402,7 @@ export class BotCompanionHarness implements Agents {
           out = await this.ctx.tools.execute(toolCall, env);
         }
       } catch (err) {
-        out = textOutput(`${call.name} failed: ${err instanceof Error ? err.message : String(err)}`, true);
+        out = textOutput(`${call.name} failed: ${errorMessage(err)}`, true);
       } finally {
         run.runningTools.delete(call.id);
       }

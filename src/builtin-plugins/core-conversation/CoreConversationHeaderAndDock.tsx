@@ -30,6 +30,7 @@ import {
   deriveLivePlan,
   type LivePlanStep,
 } from "./conversationHelpers";
+import { errorMessage } from "@qianji/protocol";
 
 /* ── conversation.header: WorkspaceTrustBanner ── */
 
@@ -66,7 +67,7 @@ export function CoreWorkspaceTrustBanner({
       await workspaceService.setWorkspaceTrust(workspace, true);
       navigationService?.showToast("已信任工作区并启用项目级插件", "info");
     } catch (error) {
-      const msg = error instanceof Error ? error.message : String(error);
+      const msg = errorMessage(error);
       navigationService?.showToast(`信任工作区失败：${msg}`, "error");
     } finally {
       setEnabling(false);

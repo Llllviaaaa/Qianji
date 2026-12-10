@@ -22,6 +22,7 @@ import {
 } from "./sidebarHelpers";
 import type { SidebarMenuPlacement } from "./sidebarPopover";
 import { useCoreSidebarThreads } from "./useCoreSidebarThreads";
+import { errorMessage } from "@qianji/protocol";
 
 export { CoreSidebarSessionRow };
 
@@ -271,7 +272,7 @@ export function CoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSlotP
                   state.navigationService?.showToast("已恢复对话", "info");
                 })
                 .catch((error) => {
-                  const msg = error instanceof Error ? error.message : String(error);
+                  const msg = errorMessage(error);
                   state.navigationService?.showToast(`恢复失败：${msg}`, "error");
                 });
             }}
@@ -283,7 +284,7 @@ export function CoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSlotP
                   state.navigationService?.showToast("已删除对话", "info");
                 })
                 .catch((error) => {
-                  const msg = error instanceof Error ? error.message : String(error);
+                  const msg = errorMessage(error);
                   state.navigationService?.showToast(`删除失败：${msg}`, "error");
                 });
             }}

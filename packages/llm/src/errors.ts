@@ -1,4 +1,4 @@
-import { isRecord } from "@qianji/protocol";
+import { errorMessage, isRecord } from "@qianji/protocol";
 import type { LlmErrorInfo, LlmErrorKind } from "./types.ts";
 
 const MAX_RAW_JSON_CHARS = 4_000;
@@ -371,7 +371,7 @@ export function toLlmError(error: unknown, signal?: AbortSignal): LlmError {
   if (signal?.aborted || (error instanceof Error && error.name === "AbortError")) {
     return new LlmError({ kind: "aborted", message: "Request aborted", retryable: false });
   }
-  const rawMessage = error instanceof Error ? error.message : String(error);
+  const rawMessage = errorMessage(error);
   const message = redactErrorText(cleanFetchMessage(rawMessage) || rawMessage);
   const code = errorCodeOf(error);
   // fetch rejects with a TypeError in Node/Bun, or an Error carrying a socket/transport code or stream-drop message.

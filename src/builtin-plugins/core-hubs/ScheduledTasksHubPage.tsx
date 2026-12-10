@@ -22,6 +22,7 @@ import {
 } from "@qianji/client";
 import { Badge, Button, Card, Input, Switch } from "@qianji/client-primitives";
 import type { HubPageSlotProps, SlotComponentProps } from "@qianji/client-slots";
+import { errorMessage } from "@qianji/protocol";
 
 interface TaskFormState {
   readonly id: string;
@@ -189,7 +190,7 @@ export function ScheduledTasksHubPage(props: SlotComponentProps<HubPageSlotProps
       await loadData();
       navigationService?.showToast("已保存定时任务", "info");
     } catch (error) {
-      const msg = error instanceof Error ? error.message : String(error);
+      const msg = errorMessage(error);
       navigationService?.showToast(`保存失败：${msg}`, "error");
     } finally {
       setSaving(false);
@@ -202,7 +203,7 @@ export function ScheduledTasksHubPage(props: SlotComponentProps<HubPageSlotProps
       await rpcService.call("schedule.save", { task: { ...task, enabled: nextEnabled } });
       await loadData();
     } catch (error) {
-      const msg = error instanceof Error ? error.message : String(error);
+      const msg = errorMessage(error);
       navigationService?.showToast(`更新状态失败：${msg}`, "error");
     }
   };
@@ -214,7 +215,7 @@ export function ScheduledTasksHubPage(props: SlotComponentProps<HubPageSlotProps
       await loadData();
       void sessionService?.refreshSessions();
     } catch (error) {
-      const msg = error instanceof Error ? error.message : String(error);
+      const msg = errorMessage(error);
       navigationService?.showToast(`运行失败：${msg}`, "error");
     }
   };

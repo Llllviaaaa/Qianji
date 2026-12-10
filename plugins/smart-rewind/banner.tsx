@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { rewindController, showToast, useActiveSession } from "@qianji/client";
 import { LoaderCircle, MessageSquareReply, RotateCcw, Undo2, X } from "lucide-react";
 import type { SmartRewindUiStore } from "./store.ts";
+import { errorMessage } from "@qianji/protocol";
 
 export const SMART_REWIND_BANNER_CSS = `
 .sr-composer-banner {
@@ -159,7 +160,7 @@ export function ComposerRewindBannerView({ store }: { store: SmartRewindUiStore 
       }
     } catch (error) {
       showToast(
-        `撤销回退失败：${error instanceof Error ? error.message : String(error)}`,
+        `撤销回退失败：${errorMessage(error)}`,
         "error",
       );
     } finally {

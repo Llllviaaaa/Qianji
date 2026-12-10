@@ -5,7 +5,7 @@
  */
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, parse, relative, resolve } from "node:path";
-import { isRecord, type PluginConnectorManifest, type PluginTargetMode, type PluginTier } from "@qianji/protocol";
+import { errorMessage, isRecord, type PluginConnectorManifest, type PluginTargetMode, type PluginTier } from "@qianji/protocol";
 import { parseManifestConnectors, parseManifestTargets } from "./plugin-scopes.ts";
 
 export interface DiscoveredPluginManifest {
@@ -404,7 +404,7 @@ export function scanPluginsDirectory(pluginsRoot: string, tier: PluginTier, work
         try {
           manifests.push(readPluginManifest(scopedDir, tier, workspace));
         } catch (error) {
-          errors.push({ dir: scopedDir, error: error instanceof Error ? error.message : String(error) });
+          errors.push({ dir: scopedDir, error: errorMessage(error) });
         }
       }
       continue;
@@ -413,7 +413,7 @@ export function scanPluginsDirectory(pluginsRoot: string, tier: PluginTier, work
     try {
       manifests.push(readPluginManifest(fullDir, tier, workspace));
     } catch (error) {
-      errors.push({ dir: fullDir, error: error instanceof Error ? error.message : String(error) });
+      errors.push({ dir: fullDir, error: errorMessage(error) });
     }
   }
   return { manifests, errors };

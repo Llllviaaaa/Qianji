@@ -9,6 +9,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { basename, join } from "node:path";
 import type { Context } from "@deepseek-ai/cordis";
 import {
+  errorMessage,
   ErrorCode,
   type BotFileExportLocalResult,
   type BotFileLocation,
@@ -199,7 +200,7 @@ export function registerBotFilesRpc(rpcCtx: Context, store: BotStateStore): void
           size = buf.length;
           dataBase64 = buf.toString("base64");
         } catch (err) {
-          const msg = err instanceof Error ? err.message : String(err);
+          const msg = errorMessage(err);
           const isOverLimit = /exceeds (?:transfer|preview byte) limit/i.test(msg);
           if (!isOverLimit || previewUrl === null) throw err;
         }

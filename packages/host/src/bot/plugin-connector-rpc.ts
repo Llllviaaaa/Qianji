@@ -5,6 +5,7 @@
  */
 import type { Context } from "@deepseek-ai/cordis";
 import {
+  errorMessage,
   ErrorCode,
   type BotMcpDiscoveredTool,
   type BotPluginConnectorCatalogItem,
@@ -108,7 +109,7 @@ export function registerBotPluginConnectorRpc(
           try {
             runtimeStatus = await reg.status();
           } catch (err) {
-            runtimeStatus = { connected: false, error: err instanceof Error ? err.message : String(err) };
+            runtimeStatus = { connected: false, error: errorMessage(err) };
           }
         }
         items.push({

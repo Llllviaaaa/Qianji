@@ -25,6 +25,7 @@ import {
   type BrowserTab,
   type PageSnapshot,
 } from "./driver.ts";
+import { errorMessage } from "@qianji/protocol";
 
 export * from "./driver.ts";
 
@@ -299,7 +300,7 @@ export function apply(ctx: Context, config: Config = {}): void {
         try {
           executableLine = `- **检测到的浏览器**：\`${findBrowserExecutable(config.executable)}\``;
         } catch (error) {
-          executableLine = `- **检测到的浏览器**：未找到（${error instanceof Error ? error.message : String(error)}）`;
+          executableLine = `- **检测到的浏览器**：未找到（${errorMessage(error)}）`;
         }
         return {
           output: [

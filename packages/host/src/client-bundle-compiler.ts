@@ -6,7 +6,7 @@ import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
-import { CLIENT_SHARED_EXTERNALS } from "@qianji/protocol";
+import { errorMessage, CLIENT_SHARED_EXTERNALS } from "@qianji/protocol";
 import { buildCssModuleSnippet, isGlobalCssPath } from "./client-bundle-css.ts";
 import { canonicalPath, pathComparisonKey, resolveBundlerMetafileInput } from "./plugin-manifest.ts";
 
@@ -292,7 +292,7 @@ export async function bundleClientEntryToCjs(
       logLevel: "silent",
     });
   } catch (error) {
-    const msg = error instanceof Error ? error.message : String(error);
+    const msg = errorMessage(error);
     throw new Error(`Failed to bundle client plugin ${entryFile}: ${msg}`, { cause: error });
   }
   const first = built.outputFiles[0];

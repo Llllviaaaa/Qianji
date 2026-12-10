@@ -14,6 +14,7 @@ import {
   type CoreShellStageProps,
   type SlotComponentProps,
 } from "@qianji/client-slots";
+import { errorMessage } from "@qianji/protocol";
 
 const NOOP_UNSUB = (): void => undefined;
 
@@ -139,7 +140,7 @@ export function CoreHubsStage(
             await workspaceService.setWorkspaceTrust(cwd, true);
             navigationService?.showToast("已信任工作区并启用项目级插件", "info");
           } catch (error) {
-            const msg = error instanceof Error ? error.message : String(error);
+            const msg = errorMessage(error);
             navigationService?.showToast(`信任工作区失败：${msg}`, "error");
           }
         }}

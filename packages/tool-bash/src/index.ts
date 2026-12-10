@@ -16,7 +16,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve as resolvePath, win32 } from "node:path";
 import { Service, type Context } from "@deepseek-ai/cordis";
 import "@qianji/agent";
-import { ErrorCode, type SandboxConfigKind, type SandboxGenerateConfigResult, type SwarmMemberDeltaNotification, type SwarmUpdatedNotification } from "@qianji/protocol";
+import { errorMessage, ErrorCode, type SandboxConfigKind, type SandboxGenerateConfigResult, type SwarmMemberDeltaNotification, type SwarmUpdatedNotification } from "@qianji/protocol";
 import { asObject, reqString, RpcError } from "@qianji/rpc";
 import "@qianji/session";
 import { textOutput, type ToolDefinition } from "@qianji/tools";
@@ -345,7 +345,7 @@ export function shellTool(
             sandbox,
           });
         } catch (error) {
-          return textOutput(error instanceof Error ? error.message : String(error), true);
+          return textOutput(errorMessage(error), true);
         }
         const settled = await bgManager.wait(env.sessionId, started.id, initialWaitMs, env.signal, { tailLines: 200 });
         if (env.signal.aborted) {

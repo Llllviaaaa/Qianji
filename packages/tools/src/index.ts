@@ -16,6 +16,7 @@ import { Context, Service } from "@deepseek-ai/cordis";
 import { bindCallerEffect } from "@qianji/kernel";
 import type { ToolResultContent, ToolSchema } from "@qianji/llm";
 import { argumentProblem, MAX_SCHEMA_DEPTH } from "./schema-validate.ts";
+import { errorMessage } from "@qianji/protocol";
 
 export { argumentProblem, MAX_SCHEMA_DEPTH };
 
@@ -333,7 +334,7 @@ export class Tools extends Service {
       this.ctx.logger("tools").warn(
         "tools/result listener failed for %s: %s",
         call.name,
-        error instanceof Error ? error.message : String(error),
+        errorMessage(error),
       );
     }
     return output;
@@ -376,7 +377,7 @@ export class Tools extends Service {
         });
       } catch (error) {
         if (env.signal.aborted) return textOutput("Aborted.", true);
-        return textOutput(`${call.name} failed: ${error instanceof Error ? error.message : String(error)}`, true);
+        return textOutput(`${call.name} failed: ${errorMessage(error)}`, true);
       }
     }
 
@@ -396,7 +397,7 @@ export class Tools extends Service {
       return await this.ctx.waterfall("tools/execute", call, env, async () => definition.execute(call.args, { ...env, callId: call.id }));
     } catch (error) {
       if (env.signal.aborted) return textOutput("Aborted.", true);
-      return textOutput(`${call.name} failed: ${error instanceof Error ? error.message : String(error)}`, true);
+      return textOutput(`${call.name} failed: ${errorMessage(error)}`, true);
     }
   }
 }

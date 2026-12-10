@@ -34,6 +34,7 @@ import {
 import { BotFilePreviewStage } from "./BotFilePreviewStage";
 import { closeActiveBotModal, type BotActiveFilePreviewTarget } from "./botUiAtoms";
 import { formatBotFileBytes, renderBotFileKindIcon } from "./botFileDisplay";
+import { errorMessage } from "@qianji/protocol";
 
 function triggerBrowserDownload(blob: Blob, fileName: string): void {
   if (typeof document === "undefined" || typeof URL === "undefined") return;
@@ -96,7 +97,7 @@ function BotFilePreviewInner({
       .catch((err: unknown) => {
         if (cancelled) return;
         setLoading(false);
-        setLoadError(err instanceof Error ? err.message : String(err));
+        setLoadError(errorMessage(err));
       });
     return () => {
       cancelled = true;
@@ -191,7 +192,7 @@ function BotFilePreviewInner({
         navigationService?.showToast("当前文件暂不支持直接下载", "warning");
       }
     } catch (err) {
-      navigationService?.showToast(`保存失败：${err instanceof Error ? err.message : String(err)}`, "error");
+      navigationService?.showToast(`保存失败：${errorMessage(err)}`, "error");
     } finally {
       setActionBusy(false);
     }
@@ -211,7 +212,7 @@ function BotFilePreviewInner({
       if (localPath !== "") await agent.openFileInDefaultApp(localPath);
     } catch (err) {
       navigationService?.showToast(
-        `无法使用系统默认应用打开：${err instanceof Error ? err.message : String(err)}`,
+        `无法使用系统默认应用打开：${errorMessage(err)}`,
         "error",
       );
     } finally {

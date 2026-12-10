@@ -18,6 +18,7 @@ import {
 import { ServiceEmitter } from "../services/shared";
 import { safeModeController, type SafeModeController } from "./safeMode";
 import { setPluginTier } from "./slotOverrides";
+import { errorMessage } from "@qianji/protocol";
 
 export interface BuiltinCorePluginDescriptor {
   readonly id: string;
@@ -450,7 +451,7 @@ export class BuiltinCorePluginCoordinator {
         });
       } catch (error) {
         await nextFiber?.dispose().catch(() => undefined);
-        const msg = error instanceof Error ? error.message : String(error);
+        const msg = errorMessage(error);
         this.statusById.set(desc.id, {
           id: desc.id,
           canDisable: desc.canDisable === true,

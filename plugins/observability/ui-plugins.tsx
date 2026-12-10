@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { callHostRpc, sendChatPrompt, showToast } from "@qianji/client";
 import type { PluginInfo, PluginStatus, PluginTier } from "@qianji/protocol";
+import { errorMessage } from "@qianji/protocol";
 
 export interface PluginsHealthTabProps {
   cwd: string;
@@ -126,7 +127,7 @@ export function PluginsHealthTab({
       await onRefreshAll();
       showToast(successToast, "info");
     } catch (err) {
-      showToast(`插件操作失败：${err instanceof Error ? err.message : String(err)}`, "error");
+      showToast(`插件操作失败：${errorMessage(err)}`, "error");
     } finally {
       setBusyKey(null);
     }

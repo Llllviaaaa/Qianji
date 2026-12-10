@@ -16,6 +16,7 @@ import {
   type HomeHeroSlotProps,
   type SlotComponentProps,
 } from "@qianji/client-slots";
+import { errorMessage } from "@qianji/protocol";
 
 const NOOP_UNSUB = (): void => undefined;
 
@@ -209,7 +210,7 @@ export function CoreHomeStage(props: SlotComponentProps<CoreShellStageProps, "se
         try {
           targetCwd = await workspaceService.createWorktree(targetCwd, wsSnap?.git?.branch);
         } catch (error) {
-          const msg = error instanceof Error ? error.message : String(error);
+          const msg = errorMessage(error);
           navigationService?.showToast(`创建 Worktree 失败：${msg}`, "error");
           return false;
         }
@@ -268,7 +269,7 @@ export function CoreHomeStage(props: SlotComponentProps<CoreShellStageProps, "se
               await workspaceService.setWorkspaceTrust(effectiveCwd, true);
               navigationService?.showToast("已信任工作区并启用项目级插件", "info");
             } catch (error) {
-              const message = error instanceof Error ? error.message : String(error);
+              const message = errorMessage(error);
               navigationService?.showToast(`信任工作区失败：${message}`, "error");
             }
           }}
