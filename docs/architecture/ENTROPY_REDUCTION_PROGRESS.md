@@ -115,6 +115,12 @@ Baseline `68aa613` (10 feature commits after Wave 7). Branch `refactor/entropy-r
   - Desktop smoke run: a debug build with its data redirected to a temporary directory (a two-line patch, not committed) and a scripted model server, driven through Windows UI Automation. Worked: start-up and sidecar with all plugins loaded, project list, a chat turn with both diagram types rendered under the desktop CSP, file tree and editor, code changes diff, terminal, plugins page, scheduled tasks, settings, bot mode and a bot chat turn. No errors or warnings in the app or Host logs.
   - Not covered by the smoke run: widgets (`render_ui`), approval and question dialogs, drag and drop, real model providers, OAuth connectors, the installer.
 
+- **After R2-67** (Windows):
+  - `typecheck`, `lint` PASS. Vitest: 219/219 files, 1080 passed, 1 skipped. Playwright: 31 passed, 1 skipped.
+  - Widgets and permission approval are covered by the browser suite, and the question card now is too.
+  - Drag and drop was not run on the desktop. The only change to it on this branch replaces an inline desktop check with a function of the same expression.
+  - Not verified: real model providers and OAuth connectors (they need real credentials), the installer.
+
 ## Round 2 Area Audit (convergence)
 
 | Area | Finding | Outcome |
@@ -188,4 +194,6 @@ The first audit table did not cover these areas.
 | Reasoning blocks | Three implementations of removing `<think>` text | Two shared functions in `@qianji/protocol` (R2-61). |
 | Event names | Nothing checked that a listened event is ever sent | Added to `tests/test-rpc-contract.test.ts` (R2-62). |
 | Host UI and built-in plugins | Helpers were copied because plugins may not import host code, and recorded as waiting on an SDK export | The host UI imports them from the plugin: diagram engine, Enter key rules, plan ring, approval helpers, file tree entries, canvas chrome, widget sandbox (R2-64, R2-65). Kernel code may not, guarded by `tests/test-builtin-plugin-imports.test.ts`. |
+| Untested dialogs | The question card had no test at all | Browser tests for answering and skipping it; unit tests for the shared dialog keys (R2-66). |
+| Command payloads | Tauri parameter names and result structs are declared in both Rust and TypeScript with nothing comparing them | `tests/test-tauri-command-contract.test.ts`; confirmed to fail on an injected mismatch. No existing drift (R2-67). |
 
