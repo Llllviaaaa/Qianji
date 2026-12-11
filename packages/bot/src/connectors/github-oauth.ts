@@ -1,7 +1,6 @@
 /**
  * Official GitHub OAuth 2.0 (Loopback S256 PKCE + Optional Cloud Broker)
- * & Authenticated GitHub REST API Engine
- * (`packages/host/src/bot/connectors/github-oauth.ts`).
+ * & Authenticated GitHub REST API Engine.
  */
 import type { BotOAuthClientParams } from "@qianji/protocol";
 import type { GitHubDeviceFlowStartResult, GitHubOAuthConfigSource, GitHubOAuthConfigStatus } from "@qianji/protocol";

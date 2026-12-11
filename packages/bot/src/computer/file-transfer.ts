@@ -1,7 +1,6 @@
 /**
  * Bounded-memory chunked streaming file transfer with dirty-read detection,
- * `.part` staging, streaming SHA-256 verification, and atomic rename commit
- * (`packages/host/src/bot/computer/file-transfer.ts`).
+ * `.part` staging, streaming SHA-256 verification, and atomic rename commit.
  */
 import { createHash, randomBytes } from "node:crypto";
 import { mkdir, open, rename, unlink } from "node:fs/promises";

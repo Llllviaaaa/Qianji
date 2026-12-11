@@ -1,6 +1,5 @@
 /**
- * Direct Official Google Workspace REST API Clients (`Gmail v1`, `Calendar v3`, `Drive v3`)
- * (`packages/host/src/bot/connectors/google-workspace-api.ts`).
+ * Direct Official Google Workspace REST API Clients (`Gmail v1`, `Calendar v3`, `Drive v3`).
  *
  * Executes standard Google REST API requests directly with OS-Keychain-managed OAuth 2.0
  * tokens (`google-oauth/<connectorId>`), matching ChatGPT / Grok / Meta Muse native connectors.

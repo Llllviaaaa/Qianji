@@ -1,5 +1,5 @@
 /**
- * JSON-RPC 2.0 `bot.*` endpoint registration (`packages/host/src/bot/bot-rpc.ts`).
+ * JSON-RPC 2.0 `bot.*` endpoint registration.
  */
 import type { Context } from "@deepseek-ai/cordis";
 import {

@@ -1,6 +1,5 @@
 /**
- * Context-aware Stage-1 turn activity & side-chat namer for `BotStateStore`
- * (`packages/host/src/bot/store-turn-namer.ts`).
+ * Context-aware Stage-1 turn activity & side-chat namer for `BotStateStore`.
  */
 import { basename } from "node:path";
 import { stripThinkBlocks, type BotActivityKind, type BotActivityStatus } from "@qianji/protocol";

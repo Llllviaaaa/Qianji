@@ -1,8 +1,5 @@
 /**
- * Unified self-owned client plugin bootstrap (`src/lib/clientPluginBootstrap.ts`).
- *
- * Replaces `src/dsh-host/client-plugins.ts` and `src/dsh-host/boot.ts` with a
- * single lightweight Cordis root context (`pidClientRoot`) wired directly to
+ * Client plugin bootstrap: one Cordis root context (`pidClientRoot`) wired to
  * `ClientStylesService` and `createClientPluginRuntime`.
  */
 import { Context, type Plugin } from "@deepseek-ai/cordis";

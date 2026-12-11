@@ -1,5 +1,5 @@
 /**
- * JSON-RPC 2.0 `bot.computer.*` endpoints (`packages/host/src/bot/computer/bot-computer-rpc.ts`).
+ * JSON-RPC 2.0 `bot.computer.*` endpoints.
  *
  * Implements the 6 endpoints in `BotComputerRpcMethodMap`:
  * - `bot.computer.getSnapshot`

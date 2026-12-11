@@ -1,6 +1,5 @@
 /**
- * Isolated `computerUse` visual subagent loop for `box` X11 desktop GUI tasks
- * (`packages/host/src/bot/computer/computer-use-subagent.ts`).
+ * Isolated `computerUse` visual subagent loop for `box` X11 desktop GUI tasks.
  *
  * Keeps heavy desktop screenshots and pixel-coordinate interactions in a
  * throwaway scratch transcript so the primary Bot conversation stays clean and fast.

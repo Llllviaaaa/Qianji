@@ -1,6 +1,6 @@
 /**
  * Bridges `BotCompanionHarness` native tools (`bot_*`) & `ProactivePulseEngine`
- * to `BotStateStore` & `@qianji/schedule` (`packages/host/src/bot/harness/bot-tools-host.ts`).
+ * to `BotStateStore` & `@qianji/schedule`.
  */
 import type { PendingBotApproval } from "@qianji/protocol";
 import type { Schedule, ScheduledTask } from "@qianji/schedule";

@@ -1,6 +1,6 @@
 /**
  * Asymmetric local filesystem path guard with dual lexical + nearest-ancestor
- * `fs.realpath` symlink verification (`packages/host/src/bot/computer/local-path-guard.ts`).
+ * `fs.realpath` symlink verification.
  *
  * - Read / list / `copy_to_box`: permitted across the user's machine EXCEPT a fixed
  *   credential deny-list (SSH/GPG/cloud/GitHub CLI keys, OS keychains, Windows

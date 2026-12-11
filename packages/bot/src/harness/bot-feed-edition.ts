@@ -1,7 +1,7 @@
 /**
  * V2 Personalized Feed Edition Engine (`morning` | `midday` | `evening` | `adhoc`),
  * Real External Web Scouting (HN Algolia + GitHub Search + bounded 32KB `og:image` scraping),
- * and Sandboxed HTML Comparison Widget Synthesis (`packages/host/src/bot/harness/bot-feed-edition.ts`).
+ * and Sandboxed HTML Comparison Widget Synthesis.
  */
 import type { Context } from "@deepseek-ai/cordis";
 import { BlockAssembler } from "@qianji/llm";

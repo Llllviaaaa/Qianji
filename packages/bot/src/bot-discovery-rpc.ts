@@ -1,6 +1,5 @@
 /**
- * JSON-RPC 2.0 V2 `bot.feed.*`, `bot.ideas.*`, & `bot.goals.*` Discovery endpoints
- * (`packages/host/src/bot/bot-discovery-rpc.ts`).
+ * JSON-RPC 2.0 V2 `bot.feed.*`, `bot.ideas.*`, & `bot.goals.*` Discovery endpoints.
  */
 import { parseFeedAttachment, parseFeedMetricsCard, parseFeedSourceLinks } from "./feed-payload.ts";
 import type { Context } from "@deepseek-ai/cordis";

@@ -1,6 +1,5 @@
 /**
- * Short-lived VNC ticket authority & authenticated WebSocket RFB proxy
- * (`packages/host/src/bot/computer/vnc-tickets.ts`).
+ * Short-lived VNC ticket authority & authenticated WebSocket RFB proxy.
  *
  * Keeps upstream `box` / `ExecutionNode` URLs and Bearer keys completely hidden
  * from the renderer WebView: clients only receive 10-minute TTL ticketed URLs

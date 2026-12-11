@@ -1,6 +1,5 @@
 /**
- * Real cloud app & automation connectors for Qianji Bot Mode
- * (`packages/host/src/bot/connectors/cloud-connectors.ts`).
+ * Real cloud app & automation connectors for Qianji Bot Mode.
  *
  * Covers GitHub (issues/PRs & comments), Notion (page search & creation),
  * Slack (Incoming Webhooks), and Custom / Zapier Webhooks.

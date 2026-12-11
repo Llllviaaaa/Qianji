@@ -1,6 +1,5 @@
 /**
- * Bot workspace storage metrics & compatibility virtual-server actions
- * (`packages/host/src/bot/virtual-server.ts`).
+ * Bot workspace storage metrics & compatibility virtual-server actions.
  *
  * Runtime orchestration lives in `VirtualComputerManager` (`./computer/manager.ts`).
  * This module maintains storage metrics, cache reset (`reset-snapshot`), and

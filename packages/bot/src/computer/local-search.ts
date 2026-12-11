@@ -1,6 +1,5 @@
 /**
- * Cross-platform local `find` and `grep` helpers for `LocalExecController`
- * (`packages/host/src/bot/computer/local-search.ts`).
+ * Cross-platform local `find` and `grep` helpers for `LocalExecController`.
  *
  * Enforces the `sensitiveLocalPath` deny-list (lexical + `realpathNearest`)
  * on every traversed directory and file when `sandboxed === true`.

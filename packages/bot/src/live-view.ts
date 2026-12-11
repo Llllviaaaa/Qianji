@@ -1,5 +1,5 @@
 /**
- * Real Live View & Manual Takeover controller for Qianji Bot Mode (`packages/host/src/bot/live-view.ts`).
+ * Real Live View & Manual Takeover controller for Qianji Bot Mode.
  *
  * Bridges:
  * 1. Dedicated Bot-isolated `BrowserSession` (`profileDir: <dataDir>/bot/browser-profile`, `1280×900`)

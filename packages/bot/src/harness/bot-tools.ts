@@ -1,6 +1,5 @@
 /**
- * Proactive companion tools exclusively exposed inside `BotCompanionHarness`
- * (`packages/host/src/bot/harness/bot-tools.ts`).
+ * Proactive companion tools exclusively exposed inside `BotCompanionHarness`.
  */
 import { parseFeedAttachment, parseFeedMetricsCard, parseFeedSourceLinks } from "../feed-payload.ts";
 import {

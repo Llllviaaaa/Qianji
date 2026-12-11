@@ -1,6 +1,6 @@
 /**
  * Dynamic Bot workspace & Virtual Server storage resolution and non-destructive
- * migration helpers (`packages/host/src/bot/storage-paths.ts`).
+ * migration helpers.
  *
  * Metadata (`state.json`, `SOUL.md`) stays anchored under `<dataDir>/bot/` so
  * Host startup discovery never breaks, while heavy VM assets (`wsl-instance/`,

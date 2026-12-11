@@ -1,6 +1,5 @@
 /**
- * Bot approval queue, deduplication, session-grant execution, and history hygiene
- * (`packages/host/src/bot/store-approvals.ts`).
+ * Bot approval queue, deduplication, session-grant execution, and history hygiene.
  */
 import { randomUUID } from "node:crypto";
 import type { PendingBotApproval, ResolvedBotApproval } from "@qianji/protocol";

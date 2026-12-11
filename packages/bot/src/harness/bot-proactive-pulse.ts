@@ -1,6 +1,5 @@
 /**
- * Proactive Heartbeat Patrol, Edition Fallback & Tiered Caring Delivery Engine
- * (`packages/host/src/bot/harness/bot-proactive-pulse.ts`).
+ * Proactive Heartbeat Patrol, Edition Fallback & Tiered Caring Delivery Engine.
  */
 import type { BotPatrolRunResult } from "@qianji/protocol";
 import type { BotActionKind } from "@qianji/protocol";

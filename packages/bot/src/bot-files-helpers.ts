@@ -1,6 +1,6 @@
 /**
  * File classification, path normalization, and bounded stream helpers for
- * `bot-files-rpc.ts` (`packages/host/src/bot/bot-files-helpers.ts`).
+ * `bot-files-rpc.ts`.
  */
 import { botFileKind } from "@qianji/protocol";
 import { open } from "node:fs/promises";

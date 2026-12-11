@@ -1,6 +1,5 @@
 /**
- * Asynchronous post-turn reflection engine for `BotCompanionHarness`
- * (`packages/host/src/bot/harness/bot-reflection.ts`).
+ * Asynchronous post-turn reflection engine for `BotCompanionHarness`.
  *
  * Refines Stage-1 heuristic task titles/summaries & side-chat titles with full
  * semantic accuracy, while extracting enduring habits/preferences, `assistant_tracking`

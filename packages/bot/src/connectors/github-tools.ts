@@ -2,8 +2,7 @@
  * Native GitHub REST API Tools (`github_list_repos`, `github_list_issues`,
  * `github_get_issue_or_pr`, `github_create_issue`, `github_comment_issue`)
  * registered into `ctx.tools` with `connectorId: "github"` and governed by
- * Bot Mode connector permissions & approval queue
- * (`packages/host/src/bot/connectors/github-tools.ts`).
+ * Bot Mode connector permissions & approval queue.
  */
 import type { Tools } from "@qianji/tools";
 import type { McpOAuthTokenStore } from "../mcp-oauth-store.ts";

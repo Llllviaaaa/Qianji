@@ -1,6 +1,6 @@
 /**
  * Standards-based IMAP (receive via `imapflow` + `mailparser`) & SMTP (send via
- * `nodemailer`) connector engine (`packages/host/src/bot/connectors/email-connector.ts`).
+ * `nodemailer`) connector engine.
  *
  * Supports both password / App Password authentication and OAuth 2.0 `XOAUTH2`
  * tokens, full multipart MIME & charset decoding, and STARTTLS / implicit TLS.

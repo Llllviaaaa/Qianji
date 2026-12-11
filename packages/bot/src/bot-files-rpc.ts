@@ -1,6 +1,5 @@
 /**
- * JSON-RPC 2.0 `bot.files.*` endpoints & ticketed loopback preview stream
- * (`packages/host/src/bot/bot-files-rpc.ts`).
+ * JSON-RPC 2.0 `bot.files.*` endpoints & ticketed loopback preview stream.
  */
 import { randomBytes } from "node:crypto";
 import { createReadStream } from "node:fs";

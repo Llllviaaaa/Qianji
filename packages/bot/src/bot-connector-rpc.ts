@@ -1,6 +1,6 @@
 /**
  * Standard MCP OAuth 2.1, Google Workspace (`gws mcp`), and GitHub (`gh` CLI + Official MCP)
- * JSON-RPC handlers for Bot Connectors (`packages/host/src/bot/bot-connector-rpc.ts`).
+ * JSON-RPC handlers for Bot Connectors.
  */
 import type { Context } from "@deepseek-ai/cordis";
 import type { Credentials } from "@qianji/llm";

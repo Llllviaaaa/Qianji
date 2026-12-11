@@ -1,6 +1,6 @@
 /**
  * Independent Companion Execution Loop (`BotCompanionHarness`) implementing `Agents`
- * specifically for Qianji Bot Mode (`packages/host/src/bot/harness/bot-harness.ts`).
+ * specifically for Qianji Bot Mode.
  *
  * Distinct from `AgentLoop` (`packages/agent-loop`): builds caring companion prompts
  * (`bot-prompt.ts`), injects Bot-exclusive proactive tools (`bot-tools.ts`), syncs

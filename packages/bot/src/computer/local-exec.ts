@@ -3,7 +3,7 @@
  * `SandBox` contract with `LocalSandboxMode` (`sandboxed | unsandboxed`),
  * `LocalToolPermission` (`ask | always | never`), turn-scoped `directionEpoch`
  * approval retirement, process-level sandbox isolation, and UTF-8 PowerShell
- * console execution (`packages/host/src/bot/computer/local-exec.ts`).
+ * console execution.
  */
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";

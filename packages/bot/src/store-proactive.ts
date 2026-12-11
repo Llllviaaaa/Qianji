@@ -1,6 +1,6 @@
 /**
  * Proactive companion settings, encrypted connector secrets & reflection helpers
- * for `BotStateStore` (`packages/host/src/bot/store-proactive.ts`).
+ * for `BotStateStore`.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { writeFileAtomic } from "@qianji/kernel";

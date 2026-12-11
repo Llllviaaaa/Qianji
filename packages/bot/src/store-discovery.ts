@@ -1,6 +1,6 @@
 /**
  * Rich V2 Discovery state helpers (`动态` Feed & Widgets, `目标` Commitment State Machine,
- * and Space/Activity primitives) for `BotStateStore` (`packages/host/src/bot/store-discovery.ts`).
+ * and Space/Activity primitives) for `BotStateStore`.
  */
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";

@@ -1,7 +1,6 @@
 /**
  * Native Google Workspace Tools (`Gmail`, `Google Calendar`, `Google Drive`)
- * registered into `ctx.tools` and gated by Bot Connector connection & permission state
- * (`packages/host/src/bot/connectors/google-workspace-tools.ts`).
+ * registered into `ctx.tools` and gated by Bot Connector connection & permission state.
  */
 import type { Tools } from "@qianji/tools";
 import type { McpOAuthTokenStore } from "../mcp-oauth-store.ts";

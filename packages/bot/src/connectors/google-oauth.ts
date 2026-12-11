@@ -1,6 +1,6 @@
 /**
  * Built-in Official Google OAuth 2.0 (Loopback S256 PKCE + Cloud OAuth Broker)
- * & Authenticated Fetch Engine (`packages/host/src/bot/connectors/google-oauth.ts`).
+ * & Authenticated Fetch Engine.
  *
  * Mirrors ChatGPT / Grok / Meta Muse native Google connectors:
  * - Zero `*.googleapis.com/mcp` developer endpoints or RFC 7591 DCR failures.

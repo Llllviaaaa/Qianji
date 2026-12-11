@@ -1,6 +1,6 @@
 /**
  * Unified `SandBox` interface & `RemoteBox` client speaking to either the local
- * Docker `box` gateway or a remote `ExecutionNode` (`packages/host/src/bot/computer/remote-box.ts`).
+ * Docker `box` gateway or a remote `ExecutionNode`.
  */
 import { createHash, randomBytes } from "node:crypto";
 import type { StreamTransferBox } from "./file-transfer.ts";

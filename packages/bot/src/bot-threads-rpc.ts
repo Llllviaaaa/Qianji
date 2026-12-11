@@ -1,6 +1,5 @@
 /**
- * JSON-RPC 2.0 `bot.sideChat.*` & `bot.activity.getTrace` endpoints
- * (`packages/host/src/bot/bot-threads-rpc.ts`).
+ * JSON-RPC 2.0 `bot.sideChat.*` & `bot.activity.getTrace` endpoints.
  */
 import type { Context } from "@deepseek-ai/cordis";
 import type {

@@ -1,7 +1,7 @@
 /**
  * Coordinates Bot connectors (ImapFlow/Nodemailer Email, Standard Gmail/Calendar MCP Sync,
  * ICS Calendar, Process Sensor, Meeting Notes & Telegram/Feishu/GitHub/Notion) and
- * executes approved outbound actions (`packages/host/src/bot/connectors/connector-hub.ts`).
+ * executes approved outbound actions.
  */
 import type { Mcp } from "@qianji/mcp";
 import type {

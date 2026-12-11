@@ -1,6 +1,5 @@
 /**
- * Tool execution helpers for `VirtualComputerManager`
- * (`packages/host/src/bot/computer/bot-computer-tools.ts`).
+ * Tool execution helpers for `VirtualComputerManager`.
  *
  * Keeps `manager.ts` focused on lifecycle/config/handoff coordination while
  * cleanly routing `box` vs. `LocalExecController` tool calls.

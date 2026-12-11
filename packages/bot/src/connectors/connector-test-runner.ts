@@ -1,6 +1,5 @@
 /**
- * On-demand diagnostic & immediate sync runner (`testConnector`) for `ConnectorHub`
- * (`packages/host/src/bot/connectors/connector-test-runner.ts`).
+ * On-demand diagnostic & immediate sync runner (`testConnector`) for `ConnectorHub`.
  */
 import type { Mcp } from "@qianji/mcp";
 import type { BotConnectorTestKind } from "@qianji/protocol";

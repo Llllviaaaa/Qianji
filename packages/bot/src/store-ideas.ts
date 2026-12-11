@@ -1,6 +1,6 @@
 /**
  * V2 Idea Blueprint synthesis, one-click capability provisioning (`launchIdeaRecord`),
- * and `not_interested` undo (`restoreDismissedIdeaRecord`) (`packages/host/src/bot/store-ideas.ts`).
+ * and `not_interested` undo (`restoreDismissedIdeaRecord`).
  */
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";

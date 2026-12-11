@@ -1,7 +1,6 @@
 /**
  * Muse-grade activity sanitization, Markdown stripping, dynamic local-date
- * bucketing (`今天` / `昨天` / `M月D日`), and outcome-aware trace step helpers
- * (`packages/host/src/bot/store-activity-helpers.ts`).
+ * bucketing (`今天` / `昨天` / `M月D日`), and outcome-aware trace step helpers.
  */
 import type {
   BotActivityEntry,

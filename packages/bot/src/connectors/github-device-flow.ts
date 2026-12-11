@@ -1,6 +1,5 @@
 /**
- * Secretless GitHub OAuth Device Flow (RFC 8628) engine
- * (`packages/host/src/bot/connectors/github-device-flow.ts`).
+ * Secretless GitHub OAuth Device Flow (RFC 8628) engine.
  */
 import type { GitHubDeviceFlowStartResult } from "@qianji/protocol";
 import { randomBytes } from "node:crypto";

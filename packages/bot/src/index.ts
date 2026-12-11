@@ -1,5 +1,5 @@
 /**
- * Built-in Host `bot` Cordis plugin (`packages/host/src/bot/index.ts`).
+ * Built-in Host `bot` Cordis plugin.
  *
  * Mounts:
  * 1. `BotStateStore` + real 4-app `ConnectorHub` (`Email`, `Calendar`, `ProcessSensor`, `Meetings/IM`)

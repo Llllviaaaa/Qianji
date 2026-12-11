@@ -1,6 +1,5 @@
 /**
- * RokBot-aligned computer & local-machine native tools for `BotCompanionHarness`
- * (`packages/host/src/bot/harness/bot-computer-native-tools.ts`).
+ * RokBot-aligned computer & local-machine native tools for `BotCompanionHarness`.
  */
 import type { LlmAdapter, ToolSchema } from "@qianji/llm";
 import type { ModelRef } from "@qianji/session";

@@ -1,5 +1,5 @@
 /**
- * Unified Remote Desktop & Local Computer Manager (`packages/host/src/bot/computer/manager.ts`).
+ * Unified Remote Desktop & Local Computer Manager.
  *
  * Coordinates:
  * 1. Optional Remote Desktop (`box`: remote `ExecutionNode` via `rokbot-execution/v1`),

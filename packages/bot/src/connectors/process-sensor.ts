@@ -1,6 +1,5 @@
 /**
- * Real host process & active focus/meeting sensor for Qianji Bot Mode
- * (`packages/host/src/bot/connectors/process-sensor.ts`).
+ * Real host process & active focus/meeting sensor for Qianji Bot Mode.
  */
 import { spawn } from "node:child_process";
 import type { BotBusyState, BotProcessSensorConfig } from "@qianji/protocol";

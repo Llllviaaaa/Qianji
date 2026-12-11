@@ -1,5 +1,5 @@
 /**
- * MCP-Backed Inbox & Calendar Synchronization Engine (`packages/host/src/bot/connectors/mcp-sync.ts`).
+ * MCP-Backed Inbox & Calendar Synchronization Engine.
  *
  * Bridges standard MCP servers (`@googleworkspace/cli` `gws mcp`, Google's official
  * `gmailmcp.googleapis.com` / `calendarmcp.googleapis.com`, Composio, or custom MCP servers)

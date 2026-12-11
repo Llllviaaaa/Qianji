@@ -1,5 +1,5 @@
 /**
- * Real ICS Calendar / Meeting connector (`packages/host/src/bot/connectors/calendar-connector.ts`).
+ * Real ICS Calendar / Meeting connector.
  *
  * Parses RFC 5545 `.ics` feeds (remote `https://` / `webcal://` subscriptions or local files),
  * detects same-day schedule conflicts, identifies upcoming meetings within `leadMinutes`,

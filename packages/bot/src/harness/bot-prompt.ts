@@ -1,6 +1,5 @@
 /**
- * Dedicated companion system prompt builder for `BotCompanionHarness`
- * (`packages/host/src/bot/harness/bot-prompt.ts`).
+ * Dedicated companion system prompt builder for `BotCompanionHarness`.
  *
  * Strictly distinct from the Agent coding harness (`packages/prompt-context`):
  * centers on proactive caring understanding, implicit intent extraction,

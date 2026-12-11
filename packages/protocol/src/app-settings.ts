@@ -2,7 +2,7 @@
  * Authoritative tri-end `AppSettings` contract and defaults shared across:
  * 1. Rust Desktop persistence (`src-tauri/src/config.rs`, `#[serde(rename_all = "camelCase")]`)
  * 2. Harness Host control bridge (`packages/host/src/desktop-settings.ts`)
- * 3. React Renderer (`src/types.ts`, `src/components/SettingsModal.tsx`)
+ * 3. React Renderer (`src/types.ts`, the pages in `src/components/settings/`)
  *
  * Verified 1-to-1 against `src-tauri/src/config.rs` by `tests/test-appsettings-alignment.test.ts`.
  */

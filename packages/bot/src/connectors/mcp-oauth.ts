@@ -1,7 +1,7 @@
 /**
  * Standards-compliant OAuth 2.1 + RFC 8414/9728 Metadata Discovery + RFC 8707
  * Resource Indicators + RFC 7591 Dynamic Client Registration + S256 PKCE +
- * `refresh_token` rotation for Remote MCP servers (`packages/host/src/bot/connectors/mcp-oauth.ts`).
+ * `refresh_token` rotation for Remote MCP servers.
  */
 import { spawn } from "node:child_process";
 import { createPkceChallenge, startOAuthLoopbackServer } from "./oauth-shared.ts";

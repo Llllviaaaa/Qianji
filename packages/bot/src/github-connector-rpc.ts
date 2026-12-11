@@ -1,7 +1,6 @@
 /**
  * JSON-RPC handlers for 1-Click GitHub OAuth (PKCE Loopback, Secretless RFC 8628
- * Device Flow, and Local `gh` CLI / Git Credential Manager Reuse)
- * (`packages/host/src/bot/github-connector-rpc.ts`).
+ * Device Flow, and Local `gh` CLI / Git Credential Manager Reuse).
  */
 import type { Context } from "@deepseek-ai/cordis";
 import type { Credentials } from "@qianji/llm";

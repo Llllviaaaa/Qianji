@@ -1,5 +1,5 @@
 /**
- * OS-Keychain-backed MCP OAuth 2.1 & Bearer credential vault (`packages/host/src/mcp-oauth-store.ts`).
+ * OS-Keychain-backed MCP OAuth 2.1 & Bearer credential vault.
  *
  * Persists OAuth token sets (`accessToken`, `refreshToken`, `clientId`, `tokenEndpoint`,
  * `resource`, `expiresAt`) in `Credentials` (`mcp-oauth/<serverId>`) so tokens never
