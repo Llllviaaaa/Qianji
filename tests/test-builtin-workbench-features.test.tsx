@@ -64,6 +64,7 @@ import {
   INTELLIGENT_UI_PLUGIN_ID,
   intelligentUiPlugin,
 } from "../src/builtin-plugins/intelligent-ui";
+import { registerStubHostViews } from "./helpers/stubHostViews";
 import {
   clearPluginTiers,
   createBuiltinCorePluginCoordinator,
@@ -329,6 +330,7 @@ async function createWorkbenchHarness(initialPlugins?: PluginInfo[]) {
   await registerFrontendServices(root, { contributionRegistry: contributions, shortcutTarget: null });
   const disposeScope = installSessionScopeAdapter(root);
   bindClientRootContext(root);
+  registerStubHostViews(registry);
 
   // Define parent slots `core-shell` / `core-conversation` normally own when mounted standalone
   registry.defineSlot("shell.workbench.right", CORE_SLOT_SPECS["shell.workbench.right"]);
@@ -535,19 +537,6 @@ describe("ADR 0023 Wave 2B: core-workbench + 5 built-in feature client plugins",
       activeFilePath: "docs/arch.mmd",
     });
 
-    // Register a probe `conversation.transcript` slot to verify `side-chat` binds `<SessionArea>` with isolated sessionId
-    let observedSideScope: string | null = null;
-    h.registry.defineSlot("conversation.transcript", CORE_SLOT_SPECS["conversation.transcript"]);
-    const disposeTranscriptProbe = h.registry.register("conversation.transcript", {
-      id: "probe:transcript",
-      pluginId: "probe",
-      component: ({ sessionId }) => {
-        observedSideScope = sessionId;
-        return createElement("div", { "data-probe-transcript": sessionId }, `scope:${sessionId}`);
-      },
-    });
-    activeCleanups.push(disposeTranscriptProbe);
-
     const html = renderToStaticMarkup(
       createElement(
         SlotKernelProvider,
@@ -591,39 +580,33 @@ describe("ADR 0023 Wave 2B: core-workbench + 5 built-in feature client plugins",
     expect(html).toContain('data-core-workbench="right"');
     expect(html).toContain('data-core-workbench="bottom"');
     expect(html).toContain('data-inspector-section="env"');
-    expect(html).toContain('data-inspector-section="context"');
+    expect(html).toContain('data-host-view="host.workbench.inspector.context"');
     expect(html).toContain('data-inspector-section="outputs"');
     expect(html).toContain('data-inspector-section="extensions"');
-    expect(html).toContain('data-inspector-section="diagnostics"');
+    expect(html).toContain('data-host-view="host.workbench.inspector.diagnostics"');
     expect(html).toContain('data-core-workbench-pane="files"');
-    expect(html).toContain('data-core-workbench-pane="terminal"');
+    expect(html).toContain('data-host-view="host.workbench.terminal"');
 
     // Feature 1: code-review pane + diff content + topbar toggle
-    expect(html).toContain('data-feature-pane="code-review"');
+    expect(html).toContain('data-host-view="host.workbench.review"');
     expect(html).toContain('data-plugin-topbar="code-review"');
-    expect(html).toContain("src/app.ts");
     expect(html).toContain("feat/microkernel");
 
     // Feature 2: web-preview pane + topbar toggle
-    expect(html).toContain('data-feature-pane="web-preview"');
+    expect(html).toContain('data-host-view="host.workbench.webPreview"');
     expect(html).toContain('data-plugin-topbar="web-preview"');
 
-    // Feature 3: side-chat pane wrapped in isolated <SessionArea> + topbar toggle
+    // Feature 3: side-chat pane + topbar toggle
     expect(html).toContain('data-feature-pane="side-chat"');
     expect(html).toContain('data-plugin-topbar="side-chat"');
-    expect(observedSideScope).toBe("side:harness://sess-main-1");
-    expect(html).toContain("scope:side:harness://sess-main-1");
+    expect(html).toContain('data-host-view="host.workbench.sideChat"');
 
     // Feature 4: diagram-viewer codeBlock (mermaid + plantuml) & fileViewer (.mmd inside files pane + .puml)
-    expect(html).toContain('data-feature-diagram="mermaid"');
-    expect(html).toContain('data-feature-diagram="plantuml"');
-    expect(html).toContain('data-feature-file-viewer="diagram-mermaid"');
-    expect(html).toContain('data-feature-file-viewer="diagram-plantuml"');
+    expect(html).toContain('data-host-kind="mermaid"');
+    expect(html).toContain('data-host-kind="plantuml"');
 
     // Feature 5: intelligent-ui canvas pane rendering derived widget
     expect(html).toContain('data-feature-pane="intelligent-ui"');
-    expect(html).toContain("预算模拟器");
-    expect(html).toContain("1200");
 
     // Alias check: `"editor"` and `"code"` resolve to `core-workbench`'s `"files"` pane
     expect(h.registry.getKeyedCandidates("workbench.panes", "editor")[0]?.pluginId).toBe(CORE_WORKBENCH_PLUGIN_ID);
@@ -654,8 +637,8 @@ describe("ADR 0023 Wave 2B: core-workbench + 5 built-in feature client plugins",
       ),
     );
 
-    expect(mounted.container.querySelectorAll('[data-feature-pane="code-review"]').length).toBe(1);
-    expect(mounted.container.querySelectorAll('[data-feature-pane="web-preview"]').length).toBe(1);
+    expect(mounted.container.querySelectorAll('[data-host-view="host.workbench.review"]').length).toBe(1);
+    expect(mounted.container.querySelectorAll('[data-host-view="host.workbench.webPreview"]').length).toBe(1);
     expect(mounted.container.querySelectorAll('[data-feature-pane="side-chat"]').length).toBe(1);
     expect(mounted.container.querySelectorAll('[data-feature-pane="intelligent-ui"]').length).toBe(1);
     expect(mounted.container.querySelectorAll('[data-plugin-topbar="code-review"]').length).toBe(1);
@@ -677,7 +660,7 @@ describe("ADR 0023 Wave 2B: core-workbench + 5 built-in feature client plugins",
 
     expect(h.coordinator.isMounted(CODE_REVIEW_PLUGIN_ID)).toBe(false);
     expect(h.registry.getKeyedCandidates("workbench.panes", "review")).toEqual([]);
-    expect(mounted.container.querySelectorAll('[data-feature-pane="code-review"]').length).toBe(0);
+    expect(mounted.container.querySelectorAll('[data-host-view="host.workbench.review"]').length).toBe(0);
     expect(mounted.container.querySelectorAll('[data-plugin-topbar="code-review"]').length).toBe(0);
 
     // Config hot-reload check on `diagram-viewer`: Mermaid remains registered, PlantUML removed!
@@ -715,7 +698,7 @@ describe("ADR 0023 Wave 2B: core-workbench + 5 built-in feature client plugins",
     expect(h.registry.getKeyedCandidates("workbench.fileViewer", ".plantuml")).toEqual([]);
 
     // Live DOM: all disabled feature panes, topbar buttons, and inspector extension entries are gone!
-    expect(mounted.container.querySelectorAll('[data-feature-pane="web-preview"]').length).toBe(0);
+    expect(mounted.container.querySelectorAll('[data-host-view="host.workbench.webPreview"]').length).toBe(0);
     expect(mounted.container.querySelectorAll('[data-feature-pane="side-chat"]').length).toBe(0);
     expect(mounted.container.querySelectorAll('[data-feature-pane="intelligent-ui"]').length).toBe(0);
     expect(mounted.container.querySelectorAll('[data-plugin-topbar="web-preview"]').length).toBe(0);
@@ -743,8 +726,7 @@ describe("ADR 0023 Wave 2B: core-workbench + 5 built-in feature client plugins",
 
     // Baseline: builtin `code-review` renders
     const beforeHtml = renderRightAndTopbar();
-    expect(beforeHtml).toContain('data-feature-pane="code-review"');
-    expect(beforeHtml).toContain("feat/microkernel");
+    expect(beforeHtml).toContain('data-host-view="host.workbench.review"');
     expect(beforeHtml).not.toContain("USER_CUSTOM_CODE_REVIEW_V1");
 
     // Mount a `tier: "user"` plugin with the EXACT same ID (`id: "code-review"`)
@@ -802,14 +784,14 @@ describe("ADR 0023 Wave 2B: core-workbench + 5 built-in feature client plugins",
     const overrideHtml = renderRightAndTopbar();
     expect(overrideHtml).toContain("USER_CUSTOM_CODE_REVIEW_V1");
     expect(overrideHtml).toContain("Custom Review");
-    expect(overrideHtml).not.toContain('data-feature-pane="code-review"');
+    expect(overrideHtml).not.toContain('data-host-view="host.workbench.review"');
 
     // Entering Safe Mode unmounts the user override and immediately restores the builtin `code-review` pane
     h.safeMode.enable("hotkey");
     await h.syncAll();
     expect(h.coordinator.isMounted(CODE_REVIEW_PLUGIN_ID)).toBe(true);
     const safeModeHtml = renderRightAndTopbar();
-    expect(safeModeHtml).toContain('data-feature-pane="code-review"');
+    expect(safeModeHtml).toContain('data-host-view="host.workbench.review"');
     expect(safeModeHtml).not.toContain("USER_CUSTOM_CODE_REVIEW_V1");
 
     // Exiting Safe Mode re-applies the healthy user override
@@ -851,7 +833,7 @@ describe("ADR 0023 Wave 2B: core-workbench + 5 built-in feature client plugins",
 
     expect(h.coordinator.isMounted(CODE_REVIEW_PLUGIN_ID)).toBe(true);
     const restoredHtml = renderRightAndTopbar();
-    expect(restoredHtml).toContain('data-feature-pane="code-review"');
+    expect(restoredHtml).toContain('data-host-view="host.workbench.review"');
     expect(restoredHtml).not.toContain("USER_CUSTOM_CODE_REVIEW_V1");
   });
 });

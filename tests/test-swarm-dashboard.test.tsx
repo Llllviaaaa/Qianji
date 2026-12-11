@@ -23,6 +23,7 @@ import {
   swarmDataStore, SwarmMessageBoard, useSwarmController,
 } from "../src/builtin-plugins/swarm";
 import { extractBoardSeqRefs, isMilestoneDoneMessage, isMilestoneStallMessage, prepareBoardMarkdownBody, stripLeadingRecipientMentions } from "../src/builtin-plugins/swarm/swarmLabels";
+import { registerStubHostViews } from "./helpers/stubHostViews";
 import { DEFAULT_BUILTIN_FEATURE_PLUGINS } from "../src/kernel/runtime/registerDefaultBuiltinPlugins";
 import { installSessionScopeAdapter, registerFrontendServices, type HostStatus, type RpcTransport } from "../src/kernel/services";
 import { ClientContributionRegistry } from "../src/lib/clientContributions";
@@ -199,6 +200,7 @@ async function createSwarmTestHarness() {
   await registerFrontendServices(root, { shortcutTarget: null, rpcTransport: mockRpc.transport, contributionRegistry: contribRegistry });
   installSessionScopeAdapter(root);
   bindClientRootContext(root);
+  registerStubHostViews(registry);
 
   const fibers = await Promise.all([
     root.plugin(coreShellPlugin), root.plugin(coreSidebarPlugin), root.plugin(coreHubsPlugin),

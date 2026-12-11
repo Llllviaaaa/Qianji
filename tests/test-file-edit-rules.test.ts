@@ -1,6 +1,6 @@
 import { fileEditKind, toolFilePath } from "@qianji/protocol";
 import { describe, expect, it } from "vitest";
-import { deriveSessionEditedPaths } from "../src/builtin-plugins/code-review/diffUtils";
+import { sessionEditedPaths } from "../src/lib/sessionEdits";
 
 describe("file edits in tool calls", () => {
   it("recognizes writes and updates, including namespaced MCP file tools", () => {
@@ -20,7 +20,7 @@ describe("file edits in tool calls", () => {
   });
 
   it("counts apply_patch edits among the files a session changed", () => {
-    const edited = deriveSessionEditedPaths([
+    const edited = sessionEditedPaths([
       {
         id: "a1",
         role: "assistant",
@@ -29,6 +29,6 @@ describe("file edits in tool calls", () => {
         toolCalls: [{ id: "t1", name: "apply_patch", args: { patch: "*** Add File: src/c.ts\n+x" }, running: false }],
       },
     ]);
-    expect([...edited]).toEqual(["src/c.ts"]);
+    expect(edited).toEqual(["src/c.ts"]);
   });
 });

@@ -133,6 +133,5 @@ All public compatibility guarantees remain 100% preserved and tracked in [PENDIN
 - `@pid/*` external plugin aliases & `pid` manifest key (PD-01)
 - Legacy `ctx.contributions` & `dsh-better-sidebar` shim (PD-02)
 - `PID_HARNESS_TOKEN` / `PID_COMPUTER_HELPER` / `<workspace>/.pid/` fallbacks (PD-03)
-- `host.*` factory vs `src/builtin-plugins/*` fallback views & `SideChatPanel` parity (PD-04)
 - Safe Mode (`Ctrl+Shift+Alt+R` / `--safe-mode`), slot Abdication, and overridable backend `agent-loop`
 - All `.pid-*` legacy CSS selectors (PD-07)

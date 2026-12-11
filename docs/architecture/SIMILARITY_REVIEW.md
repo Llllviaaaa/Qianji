@@ -10,29 +10,29 @@ A run after R2-76 reports 43 pairs, so the numbers have shifted. The three added
 
 | Verdict | Pairs | Count |
 |---|---|---|
-| Pane tiling in the kernel and in the built-in workbench: needs [PD-13](PENDING_DECISIONS.md) or PD-04 | 1, 3, 5, 8, 10, 13, 18, 29 | 8 |
+| Pane tiling in the kernel and in the built-in workbench: kept ([PD-13](PENDING_DECISIONS.md)) | 1, 3, 5, 8, 10, 13, 18, 29 | 8 |
 | Host UI and the bot-mode plugin: left apart | 6, 33 | 2 |
-| Host UI and a built-in view that behave differently: needs PD-04 | 7, 36 | 2 |
+| Host UI and a built-in view that behave differently: 7 gone (R3-1), 36 kept | 7, 36 | 2 |
 | Host fallback dialog and the bundled approval plugin: needs PD-13 | 9, 11, 22, 32 | 4 |
 | Two bundled plugins, which may not import each other: needs PD-13 | 15 | 1 |
 | Similar shape, different meaning: keep both | 2, 4, 12, 14, 17, 20, 21, 26, 30, 34, 35, 38, 39 | 13 |
 | Boilerplate or idiom: keep | 16, 19, 23, 24, 25, 27, 28, 31, 37, 40 | 10 |
 
-PD-13 was decided on 2026-12-11: no helper is added to the SDK for this. The pairs marked as needing it stay until PD-04 removes one side.
+PD-13 was decided on 2026-12-11: no helper is added to the SDK for this. PD-04 was carried out in R3-1 by deleting the built-in plugins' standalone views, which removed pair 7. The other pairs marked with either number have callers on both sides and stay.
 
 Most pairs that used to be listed as "host UI and built-in UI" are merged (R2-64, R2-65). They had been marked as blocked on a new SDK export, but only one direction is restricted: a plugin may not import host code, while the host UI may import a side-effect-free plugin module (ADR 0026 §7).
 
 ### Pane tiling (8)
 
-The host copy is used by `workbenchService` and the layout store. Kernel code must not depend on a plugin, so the shared version would have to be published in the SDK (PD-13), or one side removed (PD-04).
+The host copy is used by `workbenchService` and the layout store, the other by the built-in workbench. Kernel code must not depend on a plugin, so the shared version would have to be published in the SDK, which PD-13 decided against.
 
-### Left apart or waiting on the UI decision (4)
+### Left apart (4, of which 7 is gone)
 
 | Pairs | Subject | Why |
 |---|---|---|
 | 6 | User message directive pill | The other side is the bot-mode feature plugin, with its own mention renderer. Sharing would make the main chat depend on an optional feature. |
 | 33 | Whether a native file drag is over the composer | Same reason. The bot copy also guards a zero device pixel ratio. |
-| 7 | Workspace file tree rows | The host rows show loading, error and empty states, a context menu and "add to chat"; the built-in rows have none of these. Sorting and icons are shared. |
+| 7 | Workspace file tree rows | Gone: the built-in rows were deleted in R3-1. |
 | 36 | Composer placeholder | Already behaves differently: only the host mentions `@` references. |
 
 ### Fallback dialog and approval plugin (4), plugin and plugin (1)

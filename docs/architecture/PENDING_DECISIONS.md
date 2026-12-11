@@ -6,7 +6,7 @@
 
 ## Open Decisions
 
-> **Decided 2026-12-11, being implemented ([ADR 0027](../adr/0027-retire-compatibility-layers.md))**: PD-01, PD-02, PD-03 (delete the compatibility layers now), PD-04 (replace the standalone fallbacks with a short notice), PD-06 (extract `@qianji/bot`), PD-09 (lazy-load `bot-mode` and `swarm`), PD-12 (typed RPC method map), PD-14 (make the gateway a runnable command). Their entries below stay until the work lands. Only PD-07 and PD-08 still need a decision.
+> **Decided 2026-12-11, being implemented ([ADR 0027](../adr/0027-retire-compatibility-layers.md))**: PD-01, PD-02, PD-03 (delete the compatibility layers now), PD-06 (extract `@qianji/bot`), PD-09 (lazy-load `bot-mode` and `swarm`), PD-12 (typed RPC method map), PD-14 (make the gateway a runnable command). Their entries below stay until the work lands. Only PD-07 and PD-08 still need a decision.
 
 ### PD-01: External Plugin `@pid/*` Aliases & `pid` Manifest Key
 - **Location**: `packages/host/src/plugin-bridge.ts`, `src/lib/clientPluginBootstrap.ts`, `packages/host/src/plugin-methods.ts`, `scripts/generate-plugin-types.mjs`
@@ -22,20 +22,6 @@
 - **Location**: `PID_HARNESS_TOKEN`, `PID_COMPUTER_HELPER` (read only in [`packages/host/src/host-env.ts`](../../packages/host/src/host-env.ts) since round 2, [ADR 0026](../adr/0026-canonical-implementation-ledger.md)), `PID_SECRET_` (`packages/tool-bash/src/sandbox.ts`), `PIDESKTOP_*` constants, `<workspace>/.pid/` directory reading.
 - **Why Deferred**: Documented as active fallbacks in [`docs/adr/README.md`](../adr/README.md); silent removal could break existing user scripts, workspaces, and CI setups.
 - **Decision Needed**: Approve sunset release version and one-time startup deprecation logging before removal.
-
-### PD-04: Dual-UI `host.*` Factories vs `src/builtin-plugins/*` Standalone Fallbacks (~4,500 LOC)
-- **Location**: 13 views under `src/builtin-plugins/*` calling `renderFactory("host.*", ..., { fallback: <FullStandaloneReimpl /> })` (e.g., `code-review/ReviewDiffTabFallback` vs `components/workbench/ReviewDiffTab.tsx`; `web-preview/BrowserPreviewTabFallback` vs `BrowserPreviewTab.tsx`; `diagram-viewer/DiagramBlock.tsx` vs `components/DiagramBlock.tsx`; `intelligent-ui/artifactParser.ts` vs `lib/intelligentUi.ts`; `CoreTerminalPane`, `CoreCodeWorkspacePane`, `CoreMessageItem`, `CoreComposerInput`, `SideChatTab`) alongside `src/kernel/primitives/host*Factories.tsx`.
-- **Wave 4 Concrete Parity Audit (`SideChatPanel` vs `src/builtin-plugins/side-chat/SideChatTab.tsx`)**:
-  - In Wave 4 (PR `#215`), `SideChatPanel.tsx` was decomposed below 500L (`789L -> 215L` + `src/components/side-chat/*`) rather than prematurely retired into `<SessionArea>` because `SideChatPanel` carries production capabilities not yet implemented in `side-chat/SideChatTab.tsx` / `sessionHandle.ts`:
-    1. **`ExtensionDialog` (`ui-request` approvals + `notify` toasts)**: currently dropped by `sessionHandle.ts`.
-    2. **`expired` runtime phase handling**: explicit expired-session recovery state.
-    3. **Automatic parent-turn re-fork & `"主对话已有新进展"` sync banner**: tracks parent session advancement and offers one-click sync.
-    4. **Same-path fork guard + `agent.bindSession` lifecycle** and **`/clear` / `/compact` command handling**.
-    5. **`Composer.tsx` coupling**: `Composer.tsx` is still referenced by [`AGENTS.md`](../../AGENTS.md) §3.3, [`tests/test-architecture-guardrails.test.ts`](../../tests/test-architecture-guardrails.test.ts), [`eslint.config.js`](../../eslint.config.js), and 3 test suites.
-- **Why Deferred**: Removing either side changes the production UI execution model or test fallback contract, and requires closing the concrete feature parity gaps above first.
-- **Options**:
-  - **Option A**: Port the 4 missing session/UI features into `sessionHandle.ts` & `src/builtin-plugins/*` standalone UIs to reach 100% parity, then retire `host*Factories`, `SideChatPanel`, `Composer.tsx`, and legacy `src/components/*` views.
-  - **Option B**: Strip dormant standalone fallback re-implementations down to minimal lightweight fallbacks until full plugin parity migration is funded.
 
 ### PD-06: `packages/host/src/bot/` (60+ Files, ~19.6k LOC) & `BotCompanionHarness` Extraction
 - **Location**: `packages/host/src/bot/` (~58% of `packages/host` LOC) and `packages/host/src/bot/harness/bot-harness.ts` (425L).
@@ -73,8 +59,9 @@ Listed as `UNWIRED` in `tests/test-dead-exports.test.ts`.
 
 | ID | Topic | Resolution | Wave / Reference |
 |---|---|---|---|
+| **PD-04** | Every host view had a second implementation inside a built-in plugin | The host view is the only one (approved 2026-12-11, [ADR 0027](../adr/0027-retire-compatibility-layers.md)). The built-in components pass their props to it; if it crashes, the slot kernel shows its error card with Retry. | R3-1 |
 | **PD-05** | 12 Rust commands nothing called | Deleted (approved 2026-12-11). Five of them were the backend of the desktop pull request feature whose screen #137 removed; reverting R2-75 brings it back. The `pullRequestInstructions` setting is kept so saved settings keep loading, and nothing reads it now. | R2-74, R2-75 |
-| **PD-13** | Publishing duplicated UI helpers in the client SDK | Not published (approved 2026-12-11): third-party plugins would then depend on them. The copies stay, listed in `KNOWN_CLONES` and `PARALLEL_NAMES` in `tests/test-canonical-implementations.test.ts` and in [SIMILARITY_REVIEW.md](SIMILARITY_REVIEW.md), until PD-04 removes one side. | R2-7, R2-8, R2-9 closed |
+| **PD-13** | Publishing duplicated UI helpers in the client SDK | Not published (approved 2026-12-11): third-party plugins would then depend on them. The copies stay, listed in `KNOWN_CLONES` and `PARALLEL_NAMES` in `tests/test-canonical-implementations.test.ts` and in [SIMILARITY_REVIEW.md](SIMILARITY_REVIEW.md), while both sides have callers. | R2-7, R2-8, R2-9 closed |
 | **PD-16** | Several workbench panes squeezed the conversation to about 175 px | The conversation keeps 360 px and a workbench too narrow for two columns stacks its panes (approved 2026-12-11). Below about 870 px with the sidebar pinned both minimums cannot fit; the workbench keeps its 268 px. | R2-76 |
 | **PD-11** | ICS calendars summarized a day by different rules | One rule for every source: free blocks from 30 minutes between 09:00 and 18:00, a conflict marked on both meetings (approved 2026-12-11). | R2-77 |
 | **PD-14** (editor) | The per-project editor choice was read but nothing wrote it | Deleted; the Settings default applies (approved 2026-12-11). The gateway half of PD-14 stays open. | R2-78 |

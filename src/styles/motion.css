@@ -185,8 +185,7 @@
 
 /* ── Stage, Workbench & Toast Entrances ─────────────────────────────── */
 
-.codex-shot .new-task-screen.dsh-claude-home .minimal-home-core,
-.codex-shot .scheduled-page {
+.codex-shot .new-task-screen.dsh-claude-home .minimal-home-core {
   animation: piStageReveal 220ms var(--pi-ease-out) both;
 }
 

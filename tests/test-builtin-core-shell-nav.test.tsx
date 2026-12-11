@@ -19,6 +19,7 @@ import { clampPopoverTop, computeMenuPlacement, CORE_SIDEBAR_PLUGIN_ID, coreSide
 import { SidebarContextMenus } from "../src/builtin-plugins/core-sidebar/CoreSidebarMenus";
 import { CoreSidebarProjectSection } from "../src/builtin-plugins/core-sidebar/CoreSidebarProjectSection";
 import { CoreSidebarSessionRow } from "../src/builtin-plugins/core-sidebar/CoreSidebarSessionRow";
+import { registerStubHostViews } from "./helpers/stubHostViews";
 import {
   registerFrontendServices,
   type HostStatus,
@@ -182,6 +183,7 @@ async function mountCoreShellNavStack() {
     onSwitchSession: () => undefined,
   });
 
+  registerStubHostViews(registry);
   const shellFiber = root.plugin(coreShellPlugin);
   const sidebarFiber = root.plugin(coreSidebarPlugin);
   const homeFiber = root.plugin(coreHomePlugin);
@@ -438,15 +440,13 @@ describe("ADR 0023 Wave 2B built-in core-shell / core-sidebar / core-home / core
     // Scheduled hub
     stack.root.navigationService.setHubView("scheduled");
     const scheduledHtml = stack.renderApp();
-    expect(scheduledHtml).toContain('data-hub-page="scheduled"');
-    expect(scheduledHtml).toContain("新建定时任务");
+    expect(scheduledHtml).toContain('data-host-view="host.hub.scheduled"');
     expect(scheduledHtml).not.toContain("new-task-screen");
 
     // Plugins hub
     stack.root.navigationService.setHubView("plugins");
     const pluginsHtml = stack.renderApp();
-    expect(pluginsHtml).toContain('class="plugins-hub-page"');
-    expect(pluginsHtml).toContain("槽位接管");
+    expect(pluginsHtml).toContain('data-host-view="host.hub.plugins"');
 
     // Keyed hub.pages plugin page
     const offCustomHub = stack.registry.register("hub.pages", {

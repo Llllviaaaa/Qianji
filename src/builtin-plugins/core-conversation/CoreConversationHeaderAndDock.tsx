@@ -26,8 +26,7 @@ import type {
   ConversationHeaderSlotProps,
   SlotComponentProps,
 } from "@qianji/client-slots";
-import {
-} from "./conversationHelpers";
+import { } from "./conversationHelpers";
 import { PlanProgressRing } from "./PlanProgressRing";
 import { errorMessage } from "@qianji/protocol";
 
@@ -224,11 +223,7 @@ export function CoreComposerDock({
       {isolated === true ? (
         <CoreLivePlanBar sessionId={sessionId} isolated />
       ) : (
-        renderFactory(
-          "host.conversation.livePlanBar",
-          {},
-          { fallback: <CoreLivePlanBar sessionId={sessionId} isolated={isolated} /> },
-        )
+        renderFactory("host.conversation.livePlanBar", {})
       )}
       {renderSlotChain(
         "composer.main",

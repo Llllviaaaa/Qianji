@@ -498,108 +498,106 @@ describe("Turn stability UI: empty_response_exhausted retry & length-truncation 
     expect(DEFAULT_TURN_CONTINUE_PROMPT).toBe("请从上次截断处直接继续输出剩余内容。");
   });
 
-  it("mirrors retry and incomplete-turn banner in CoreMessageItem (both pure fallback and host factory)", async () => {
-    for (const withHostFactories of [false, true]) {
-      const sendSpy = vi.fn().mockResolvedValue(true);
-      const messages: UiMessage[] = [
-        { id: "u1", entryId: "1", role: "user", content: "写一份超长报告", timestamp: 1000 },
-        {
-          id: "a-err",
-          role: "assistant",
-          content: "模型未返回可见正文（连续仅输出思考或空响应）。",
-          isError: true,
-          stopReason: "error",
-          error: {
-            kind: "unknown",
-            code: "empty_response_exhausted",
-            message: "模型未返回可见正文（连续仅输出思考或空响应）。",
-            retryable: true,
-          },
-          timestamp: 2000,
+  it("shows retry and incomplete-turn banners for the message CoreMessageItem hands to the host view", async () => {
+    const sendSpy = vi.fn().mockResolvedValue(true);
+    const messages: UiMessage[] = [
+      { id: "u1", entryId: "1", role: "user", content: "写一份超长报告", timestamp: 1000 },
+      {
+        id: "a-err",
+        role: "assistant",
+        content: "模型未返回可见正文（连续仅输出思考或空响应）。",
+        isError: true,
+        stopReason: "error",
+        error: {
+          kind: "unknown",
+          code: "empty_response_exhausted",
+          message: "模型未返回可见正文（连续仅输出思考或空响应）。",
+          retryable: true,
         },
-      ];
-      useAppStore.setState({ messages, sendMessage: sendSpy, isStreaming: false });
+        timestamp: 2000,
+      },
+    ];
+    useAppStore.setState({ messages, sendMessage: sendSpy, isStreaming: false });
 
-      const root = new Context();
-      const registry = new SlotRegistry();
-      const contributions = new ClientContributionRegistry();
-      await root.plugin(ClientSlotsService, registry);
-      await registerFrontendServices(root, { contributionRegistry: contributions, shortcutTarget: null });
-      const disposeAdapter = installSessionScopeAdapter(root);
-      const disposeFactories = withHostFactories ? registerHostComponentFactories(registry) : () => undefined;
-      bindClientRootContext(root);
-      await root.plugin(coreConversationPlugin);
+    const root = new Context();
+    const registry = new SlotRegistry();
+    const contributions = new ClientContributionRegistry();
+    await root.plugin(ClientSlotsService, registry);
+    await registerFrontendServices(root, { contributionRegistry: contributions, shortcutTarget: null });
+    const disposeAdapter = installSessionScopeAdapter(root);
+    const disposeFactories = registerHostComponentFactories(registry);
+    bindClientRootContext(root);
+    await root.plugin(coreConversationPlugin);
 
-      const mountedErr = mountDom(
-        createElement(
-          SlotKernelProvider,
-          { registry, ctx: root },
-          createElement(SlotHost, {
-            slotKey: "conversation.transcript",
-            kind: "chain",
-            scope: "session",
-            sessionId: "sess-stability-1",
-            props: { cwd: "/repo/turn-stability", sessionFile: "harness:sess-stability-1" },
-            registry,
-            rootCtx: root,
-          }),
-        ),
-      );
+    const mountedErr = mountDom(
+      createElement(
+        SlotKernelProvider,
+        { registry, ctx: root },
+        createElement(SlotHost, {
+          slotKey: "conversation.transcript",
+          kind: "chain",
+          scope: "session",
+          sessionId: "sess-stability-1",
+          props: { cwd: "/repo/turn-stability", sessionFile: "harness:sess-stability-1" },
+          registry,
+          rootCtx: root,
+        }),
+      ),
+    );
 
-      expect(mountedErr.container.textContent).toContain("处理失败");
-      expect(mountedErr.container.textContent).toContain("模型未返回可见正文");
-      const retryBtn = mountedErr.container.findOne((el) => el.tagName === "BUTTON" && el.textContent.includes("重试"));
-      expect(retryBtn).toBeDefined();
-      act(() => {
-        retryBtn?.dispatchEvent(new MiniEvent("click", { bubbles: true }));
-      });
-      expect(sendSpy).toHaveBeenCalledTimes(1);
-      mountedErr.unmount();
+    expect(mountedErr.container.textContent).toContain("处理失败");
+    expect(mountedErr.container.textContent).toContain("模型未返回可见正文");
+    const retryBtn = mountedErr.container.findOne((el) => el.tagName === "BUTTON" && el.textContent.includes("重试"));
+    expect(retryBtn).toBeDefined();
+    act(() => {
+      retryBtn?.dispatchEvent(new MiniEvent("click", { bubbles: true }));
+    });
+    expect(sendSpy).toHaveBeenCalledTimes(1);
+    mountedErr.unmount();
 
-      const lengthMessages: UiMessage[] = [
-        { id: "u1", entryId: "1", role: "user", content: "写一份超长报告", timestamp: 1000 },
-        {
-          id: "a-len",
-          role: "assistant",
-          content: "第一部分内容已生成……",
-          stopReason: "length",
-          durationMs: 3_000,
-          timestamp: 4000,
-        },
-      ];
-      useAppStore.setState({ messages: lengthMessages, sendMessage: sendSpy, isStreaming: false });
+    const lengthMessages: UiMessage[] = [
+      { id: "u1", entryId: "1", role: "user", content: "写一份超长报告", timestamp: 1000 },
+      {
+        id: "a-len",
+        role: "assistant",
+        content: "第一部分内容已生成……",
+        stopReason: "length",
+        durationMs: 3_000,
+        timestamp: 4000,
+      },
+    ];
+    useAppStore.setState({ messages: lengthMessages, sendMessage: sendSpy, isStreaming: false });
 
-      const mountedLen = mountDom(
-        createElement(
-          SlotKernelProvider,
-          { registry, ctx: root },
-          createElement(SlotHost, {
-            slotKey: "conversation.transcript",
-            kind: "chain",
-            scope: "session",
-            sessionId: "sess-stability-1",
-            props: { cwd: "/repo/turn-stability", sessionFile: "harness:sess-stability-1" },
-            registry,
-            rootCtx: root,
-          }),
-        ),
-      );
+    const mountedLen = mountDom(
+      createElement(
+        SlotKernelProvider,
+        { registry, ctx: root },
+        createElement(SlotHost, {
+          slotKey: "conversation.transcript",
+          kind: "chain",
+          scope: "session",
+          sessionId: "sess-stability-1",
+          props: { cwd: "/repo/turn-stability", sessionFile: "harness:sess-stability-1" },
+          registry,
+          rootCtx: root,
+        }),
+      ),
+    );
 
-      expect(mountedLen.container.textContent).toContain("未完成（输出受限）");
-      expect(mountedLen.container.textContent).toContain("回答因达到输出长度上限而未完成");
-      const continueBtn = mountedLen.container.findOne((el) => el.tagName === "BUTTON" && el.textContent.includes("继续生成"));
-      expect(continueBtn).toBeDefined();
-      act(() => {
-        continueBtn?.dispatchEvent(new MiniEvent("click", { bubbles: true }));
-      });
-      expect(sendSpy).toHaveBeenCalledTimes(2);
-      expect(sendSpy.mock.lastCall?.[0]).toBe("请从上次截断处直接继续输出剩余内容。");
+    expect(mountedLen.container.textContent).toContain("未完成（输出受限）");
+    expect(mountedLen.container.textContent).toContain("回答因达到输出长度上限而未完成");
+    const continueBtn = mountedLen.container.findOne((el) => el.tagName === "BUTTON" && el.textContent.includes("继续生成"));
+    expect(continueBtn).toBeDefined();
+    act(() => {
+      continueBtn?.dispatchEvent(new MiniEvent("click", { bubbles: true }));
+    });
+    expect(sendSpy).toHaveBeenCalledTimes(2);
+    expect(sendSpy.mock.lastCall?.[0]).toBe("请从上次截断处直接继续输出剩余内容。");
 
-      mountedLen.unmount();
-      disposeFactories();
-      disposeAdapter();
-      bindClientRootContext(undefined);
-      registry.dispose();
-    }
+    mountedLen.unmount();
+    disposeFactories();
+    disposeAdapter();
+    bindClientRootContext(undefined);
+    registry.dispose();
   });
 });

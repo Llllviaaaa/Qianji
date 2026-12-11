@@ -3,25 +3,20 @@
  * `conversation.toolCall`, `conversation.markdown.codeBlock`, and legacy
  * `conversation.message.actions` bridge (ADR 0023 `core-conversation`).
  */
-import { matchesNamePattern, toolFilePath } from "@qianji/protocol";
+import { matchesNamePattern } from "@qianji/protocol";
 import { useState, type ReactNode } from "react";
 import {
   Check,
   ChevronDown,
   ChevronRight,
-  Copy,
-  LoaderCircle,
-  Sparkles,
-  Wrench,
+  Copy, Sparkles
 } from "lucide-react";
 import {
-  useClientContributions,
-  useFrontendService,
-  type ClientCodeBlockRendererContribution,
+  useClientContributions, type ClientCodeBlockRendererContribution,
   type ClientMessageActionContribution,
   type CodeBlockRendererSlotContext,
   type MessageActionSlotContext,
-  type ToolRendererSlotContext,
+  type ToolRendererSlotContext
 } from "@qianji/client";
 import { Markdown } from "@qianji/client-primitives";
 import {
@@ -33,9 +28,7 @@ import {
   type SlotComponentProps,
 } from "@qianji/client-slots";
 import {
-  fileBaseName,
-  singleLineExcerpt,
-  summarizeToolArgs,
+  singleLineExcerpt
 } from "./conversationHelpers";
 
 /* ── Fault-isolated bridge helper for legacy ctx.contributions render callbacks ── */
@@ -152,9 +145,7 @@ export function CoreToolCallCard({
   sessionFile,
   renderFactory,
 }: SlotComponentProps<ConversationToolCallSlotProps, "session">): ReactNode {
-  const [expanded, setExpanded] = useState(false);
   const contributions = useClientContributions();
-  const workbenchService = useFrontendService("workbenchService");
 
   const legacyRenderer = contributions.toolRenderers.find((item) => matchesNamePattern(item.toolNames, call.name));
   if (legacyRenderer !== undefined) {
@@ -176,69 +167,7 @@ export function CoreToolCallCard({
     );
   }
 
-  const filePath = toolFilePath(call.args) ?? null;
-  const summary = filePath !== null ? fileBaseName(filePath) : summarizeToolArgs(call.args);
-  const hasDetail = (call.result !== undefined && call.result !== "") || Object.keys(call.args).length > 0;
-
-  const fallbackCard = (
-    <div
-      className="dshc-tool"
-      data-tool={call.name}
-      data-state={state}
-    >
-      <div className="dshc-tool-row">
-        <button
-          type="button"
-          className="dshc-disclosure-trigger"
-          aria-expanded={hasDetail ? expanded : undefined}
-          onClick={() => hasDetail && setExpanded((value) => !value)}
-        >
-          {state === "running" ? (
-            <LoaderCircle className="spin" size={12} aria-hidden="true" />
-          ) : (
-            <Wrench size={12} aria-hidden="true" />
-          )}
-          <span className="dshc-tool-title">{call.name}</span>
-          {summary !== "" && <span className="dshc-tool-summary">{summary}</span>}
-          {hasDetail && (expanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />)}
-        </button>
-        {filePath !== null && (
-          <button
-            type="button"
-            className="dshc-file-link"
-            title={filePath}
-            onClick={() => {
-              void workbenchService?.openFile(filePath, cwd !== undefined && cwd !== "" ? { cwd } : undefined);
-            }}
-          >
-            打开
-          </button>
-        )}
-      </div>
-      {expanded && hasDetail && (
-        <div className="dshc-tool-body">
-          <div className="dshc-io-card">
-            {Object.keys(call.args).length > 0 && (
-              <div className="dshc-io-section">
-                <span className="dshc-io-label">输入</span>
-                <pre className="dshc-io-text">{JSON.stringify(call.args, null, 2)}</pre>
-              </div>
-            )}
-            {call.result !== undefined && call.result !== "" && (
-              <div className="dshc-io-section">
-                <span className="dshc-io-label">输出</span>
-                <pre className="dshc-io-text" data-error={state === "error" || undefined}>
-                  {call.result}
-                </pre>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-
-  return renderFactory("host.conversation.toolCall", { call }, { fallback: fallbackCard });
+  return renderFactory("host.conversation.toolCall", { call });
 }
 
 /* ── conversation.markdown.codeBlock ── */

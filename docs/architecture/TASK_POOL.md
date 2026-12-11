@@ -189,7 +189,7 @@ Branch `refactor/entropy-round-2` off `68aa613`. One commit per batch; every bat
 
 Branch `refactor/entropy-round-3`, stacked on round 2. Delete first, then restructure.
 
-- [ ] **R3-1 — Standalone fallbacks** (PD-04): replace each full re-implementation with a short "view unavailable" notice.
+- [x] **R3-1 — Standalone fallbacks** (PD-04): deleted; each built-in component now only calls its `host.*` view, and the slot kernel's error card covers a crash. About 5,000 lines out of `src/`. `test-canonical-implementations` fails if a built-in plugin gives a host view a `fallback` again.
 - [ ] **R3-2 — `@pid/*` and the `pid` manifest key** (PD-01).
 - [ ] **R3-3 — `PID_*` env fallbacks and `<workspace>/.pid/`** (PD-03). Keep the `~/.pid` data migration, `PID_SECRET_` and the `PIDESKTOP_*` hook variables.
 - [ ] **R3-4 — `ctx.contributions`** (PD-02): move `plugins/*`, templates and docs to `ctx.slots`, then delete it.

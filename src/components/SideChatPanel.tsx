@@ -3,10 +3,6 @@
  * runtime, shown in the right sidebar's Side Chat tab. Pi forks the session
  * into a scratch directory; the Harness Host forks it into a hidden session.
  * Either way the fork is removed when the runtime stops.
- *
- * Full convergence with `<SessionArea>` (`src/builtin-plugins/side-chat/SideChatTab.tsx`)
- * remains tracked under PD-04 pending isolated runtime parity (`ExtensionDialog`,
- * parent-turn re-fork sync, expired runtime state, and `Composer.tsx` retirement).
  */
 import { useEffect, useRef } from "react";
 import { ArrowLeftToLine, GitBranch, LoaderCircle, MessageSquare, Plus, RotateCcw, Sparkles, Trash2, X } from "lucide-react";

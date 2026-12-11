@@ -256,7 +256,6 @@ const KNOWN_CLONES: readonly string[] = [
   "HomeWorkspaceTrustBanner @ src/builtin-plugins/core-home/CoreHomePlugin.tsx == HubWorkspaceTrustBanner @ src/builtin-plugins/core-hubs/CoreHubsPlugin.tsx",
   "detectPaneDropZone @ src/builtin-plugins/core-workbench/tilingHelpers.ts == detectPaneDropZone @ src/lib/workbenchTiling.ts",
   "isTypingInExternalEditable @ plugins/permission/approval-card.tsx == isTypingInExternalEditable @ plugins/question/approval-helpers.ts",
-  "tierBadgeVariant @ src/builtin-plugins/core-hubs/PluginsHubPageView.tsx == tierBadgeVariant @ src/builtin-plugins/core-settings/SlotCardRow.tsx",
   "walk @ src/builtin-plugins/core-workbench/tilingHelpers.ts == walk @ src/lib/workbenchTiling.ts",
 ];
 
@@ -277,7 +276,6 @@ const PARALLEL_NAMES: Readonly<Record<string, string>> = {
   describeSafeModeReason: "PD-13: same cases, worded differently in the banner and the settings panel.",
   formatDuration: "Different jobs: a scheduled run, a live usage timer, English text in a tool guard error.",
   formatRunTime: "Different formats: the task page shows seconds, the bot editor shortens today to HH:MM.",
-  statusLabel: "Different status sets: scheduled runs, git file status, plan steps.",
   isValidPluginId: "Different jobs: guessing a plugin name from a log line, validating a manifest id.",
   sessionKeyOf: "Different keys: a session file path, a session id with a default.",
 };
@@ -453,12 +451,33 @@ describe("canonical implementations", () => {
     expect(Object.keys(ALLOWED_CLONES).filter((key) => !current.has(key))).toEqual([]);
   });
 
+  it("gives a host view no second implementation inside a built-in plugin", () => {
+    // ADR 0027: the `host.*` view is the only one. If it crashes, the slot kernel shows a card with Retry.
+    const withFallback = sourceFiles(join(REPO_ROOT, "src", "builtin-plugins")).flatMap((absolute) => {
+      const source = ts.createSourceFile(absolute, readFileSync(absolute, "utf8"), ts.ScriptTarget.Latest, true);
+      const found: string[] = [];
+      const visit = (node: ts.Node): void => {
+        if (ts.isCallExpression(node) && node.expression.getText(source).endsWith("renderFactory")) {
+          const [name, , options] = node.arguments;
+          if (name !== undefined && ts.isStringLiteral(name) && name.text.startsWith("host.")
+            && options?.getText(source).includes("fallback")) {
+            found.push(`${relative(REPO_ROOT, absolute).split(sep).join("/")} ${name.text}`);
+          }
+        }
+        ts.forEachChild(node, visit);
+      };
+      visit(source);
+      return found;
+    });
+    // The one entry is a single "loading" line, not a second providers page.
+    expect(withFallback).toEqual(["src/builtin-plugins/bot-mode/BotModelsSettingsPane.tsx host.settings.providers"]);
+  });
+
   it("detects the desktop shell only through the named helpers", () => {
     // The host UI shares one; each built-in plugin that needs it has its own, since plugins may not import host modules.
     const allowed = [
       "src/builtin-plugins/bot-mode/botUiAtoms.ts",
       "src/builtin-plugins/core-shell/CoreShellMenubar.tsx",
-      "src/builtin-plugins/core-workbench/CoreTerminalPane.tsx",
       "src/dev/tauriStub.ts",
       "src/lib/tauriRuntime.ts",
     ];
