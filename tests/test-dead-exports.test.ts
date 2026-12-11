@@ -74,7 +74,6 @@ const ALLOWED: Record<string, string> = {
   "src/lib/clientPluginBootstrap.ts#pidClientSdk": LEGACY_ALIAS,
 
   "packages/host/src/bot/computer/execution-gateway.ts#createExecutionGateway": UNWIRED,
-  "src/lib/workspaceEditors.ts#rememberProjectEditor": UNWIRED,
 };
 
 function sourceFiles(dir: string, out: string[] = []): string[] {

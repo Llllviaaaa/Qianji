@@ -382,7 +382,7 @@ export class WorkspaceService extends Service {
       ? this.internal.editors
       : await this.refreshEditors();
     const defaultOpener = useAppStore.getState().settings?.defaultFileOpener;
-    const editor = preferredEditorFor(target, [...editors], defaultOpener);
+    const editor = preferredEditorFor([...editors], defaultOpener);
     try {
       if (editor !== null) {
         await agent.openFileInEditor(target, editor.id, { workspace: target });

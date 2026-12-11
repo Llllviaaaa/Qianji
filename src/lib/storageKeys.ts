@@ -11,7 +11,6 @@ export const STORAGE_KEYS = {
   sidebarWidth: "qianji:sidebar-width:v2",
   sidebarPinned: "qianji:sidebar-pinned:v1",
   webSettings: "qianji:settings:v1",
-  projectEditors: "qianji:project-editors:v1",
   modelCatalog: "qianji:model-catalog:v1",
   notifications: "qianji:notifications:v1",
   safeMode: "qianji:safe-mode",

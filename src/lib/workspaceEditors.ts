@@ -1,68 +1,19 @@
 /**
  * Which editor a workspace opens in, and how workspace paths become the
  * absolute paths the editor launcher needs.
- *
- * The choice is remembered per project (a Unity project wants Rider, a web
- * app wants VS Code), then falls back to the Settings default, then to the
- * first editor found on this machine.
  */
 import type { WorkspaceEditorInfo } from "../types";
 import { localPathKey } from "@qianji/protocol";
-import { STORAGE_KEYS } from "./storageKeys";
 
-const STORAGE_KEY = STORAGE_KEYS.projectEditors;
-
-type EditorStorage = Pick<Storage, "getItem" | "setItem">;
-
-function defaultStorage(): EditorStorage | null {
-  try {
-    return typeof window === "undefined" ? null : window.localStorage;
-  } catch {
-    return null;
-  }
-}
-
-function readChoices(storage: EditorStorage | null): Record<string, string> {
-  if (!storage) return {};
-  try {
-    const parsed: unknown = JSON.parse(storage.getItem(STORAGE_KEY) || "{}");
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
-    return Object.fromEntries(
-      Object.entries(parsed as Record<string, unknown>).filter((entry): entry is [string, string] => typeof entry[1] === "string"),
-    );
-  } catch {
-    return {};
-  }
-}
-
-export function projectEditorChoice(workspace: string, storage: EditorStorage | null = defaultStorage()): string | null {
-  if (!workspace) return null;
-  return readChoices(storage)[localPathKey(workspace)] ?? null;
-}
-
-export function rememberProjectEditor(workspace: string, editorId: string, storage: EditorStorage | null = defaultStorage()) {
-  if (!workspace || !storage) return;
-  const choices = readChoices(storage);
-  choices[localPathKey(workspace)] = editorId;
-  try {
-    storage.setItem(STORAGE_KEY, JSON.stringify(choices));
-  } catch {
-    // Blocked storage keeps the choice for this session only (the Settings default still applies).
-  }
-}
-
-/** Project choice → Settings default → first detected editor. Only installed editors qualify. */
+/** The Settings default, else the first editor found on this machine. Only installed editors qualify. */
 export function preferredEditorFor(
-  workspace: string,
   editors: WorkspaceEditorInfo[],
   settingsDefault: string | null | undefined,
-  storage: EditorStorage | null = defaultStorage(),
 ): WorkspaceEditorInfo | null {
-  const byId = (id: string | null | undefined) => (id ? editors.find((editor) => editor.id === id) ?? null : null);
-  return byId(projectEditorChoice(workspace, storage))
-    ?? (settingsDefault && settingsDefault !== "system" ? byId(settingsDefault) : null)
-    ?? editors[0]
-    ?? null;
+  const chosen = settingsDefault && settingsDefault !== "system"
+    ? editors.find((editor) => editor.id === settingsDefault)
+    : undefined;
+  return chosen ?? editors[0] ?? null;
 }
 
 export function isAbsoluteLocalPath(path: string): boolean {

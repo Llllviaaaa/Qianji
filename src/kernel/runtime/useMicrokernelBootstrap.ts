@@ -352,8 +352,8 @@ export function useMicrokernelBootstrap(): MicrokernelBootstrapResult {
   }, [root, workspaceEditors]);
 
   const preferredEditor = useMemo(
-    () => preferredEditorFor(effectiveWorkspace, workspaceEditors, settings?.defaultFileOpener),
-    [effectiveWorkspace, settings?.defaultFileOpener, workspaceEditors],
+    () => preferredEditorFor(workspaceEditors, settings?.defaultFileOpener),
+    [settings?.defaultFileOpener, workspaceEditors],
   );
 
   // Typed desktop shell action bridges for `core-shell` menubar/topbar (quit guard & Markdown export).
