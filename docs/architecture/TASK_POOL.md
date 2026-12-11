@@ -200,3 +200,4 @@ Branch `refactor/entropy-round-3`, stacked on round 2. Delete first, then restru
 - [x] **R3-9 — MCP file writes were missing from a session's changes**: the renderer had its own edit rule; it now uses the protocol's.
 - [x] **R3-10 — Stale paths in comments**: 50 files moved in R3-7 still named their old path, and three other comments pointed at deleted files. Fixed; `test-source-path-references` fails on a repository path that does not exist.
 - [x] **R3-11 — Notification payloads were typed by each listener**: R3-8 covered method calls only. `RpcNotificationMap` declares all 20 Host notifications; the casts and one re-declared payload shape in the renderer are gone, and the guard fails on an undeclared notification.
+- [x] **R3-12 — Runtime overrides were undocumented**: the API base and bundled-directory variables and the OAuth aliases appeared only in code. Listed in the architecture map; `test-env-vars-documented` fails on a new one.

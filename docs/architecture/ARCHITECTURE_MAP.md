@@ -119,7 +119,23 @@ Verified cycle-free and boundary-clean by [`tests/test-package-boundaries.test.t
 
 ---
 
-## 5. Mechanical Guardrails & Preserved Compatibility Boundaries
+## 5. Environment Variables
+
+Settings the user changes live in `settings.json` / `harness.json` and the OS keychain. These variables are for the build, the process boundary and development; `tests/test-env-vars-documented.test.ts` fails on one that is listed neither here nor in [`.env.example`](../../.env.example).
+
+| Variable | Read by | Purpose |
+|---|---|---|
+| `QIANJI_HARNESS_TOKEN` | Host | JSON-RPC bearer token the desktop shell hands the Host |
+| `QIANJI_COMPUTER_HELPER` | Host | Path of the native computer-use helper, when `harness.json` does not give one |
+| `QIANJI_EXECUTION_NODE_KEY` | `qianji-harness gateway` | API key a remote execution node requires ([`EXECUTION_NODE.md`](../EXECUTION_NODE.md)) |
+| `QIANJI_BUNDLED_PLUGINS_DIR`, `QIANJI_BUNDLED_SKILLS_DIR`, `QIANJI_PLUGIN_TYPES_DIR` | Host | Override where the shipped plugins, skills and plugin type declarations are found |
+| `QIANJI_GITHUB_API_BASE`, `QIANJI_GMAIL_API_BASE`, `QIANJI_CALENDAR_API_BASE`, `QIANJI_DRIVE_API_BASE` | Bot connectors | Point a connector at a proxy or a test server |
+| `QIANJI_{GITHUB,GOOGLE}_OAUTH_{CLIENT_ID,CLIENT_SECRET,BROKER_URL}` | Bot connectors, host build | OAuth app, from the environment or `.env.local`, or baked in at build time (see `.env.example`) |
+| `GITHUB_OAUTH_CLIENT_ID`, `GITHUB_OAUTH_CLIENT_SECRET`, `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_WORKSPACE_CLI_CLIENT_ID`, `GOOGLE_WORKSPACE_CLI_CLIENT_SECRET` | Bot connectors | Accepted aliases, used when the `QIANJI_` name is unset |
+
+---
+
+## 6. Mechanical Guardrails & Preserved Compatibility Boundaries
 
 ### Active Automated Guardrails
 1. **Renderer AST Reachability** ([`tests/test-reachability.test.ts`](../../tests/test-reachability.test.ts)): 0 unreachable non-ambient `.ts`/`.tsx` files under `src/` from `src/main.tsx` + `src/dev/tauriStub.ts`.
