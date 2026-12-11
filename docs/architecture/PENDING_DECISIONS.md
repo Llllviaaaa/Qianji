@@ -6,6 +6,8 @@
 
 ## Open Decisions
 
+> **Decided 2026-12-11, being implemented ([ADR 0027](../adr/0027-retire-compatibility-layers.md))**: PD-01, PD-02, PD-03 (delete the compatibility layers now), PD-04 (replace the standalone fallbacks with a short notice), PD-06 (extract `@qianji/bot`), PD-09 (lazy-load `bot-mode` and `swarm`), PD-12 (typed RPC method map), PD-14 (make the gateway a runnable command). Their entries below stay until the work lands. Only PD-07 and PD-08 still need a decision.
+
 ### PD-01: External Plugin `@pid/*` Aliases & `pid` Manifest Key
 - **Location**: `packages/host/src/plugin-bridge.ts`, `src/lib/clientPluginBootstrap.ts`, `packages/host/src/plugin-methods.ts`, `scripts/generate-plugin-types.mjs`
 - **Why Deferred**: [`docs/adr/README.md`](../adr/README.md) explicitly promises backward compatibility for external plugins migrated from `~/.pid/plugins` importing `@pid/*` or declaring `"pid"` in `package.json`.

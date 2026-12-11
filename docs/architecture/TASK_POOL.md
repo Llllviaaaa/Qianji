@@ -184,3 +184,16 @@ Branch `refactor/entropy-round-2` off `68aa613`. One commit per batch; every bat
 - [x] **R2-79 — Drag a pane by its title** (PD-15).
 - [x] **R2-80 — ESLint guardrail timeout**: 90 s, like the other heavy tests in that file.
 - [x] **R2-81 — Vulnerable dependencies**: `cross-spawn`, `dompurify`, `ws`, `minimatch` and `serde_json` moved to patched releases; `npm audit` and `cargo audit` pass.
+
+## Round 3 — approved decisions ([ADR 0027](../adr/0027-retire-compatibility-layers.md))
+
+Branch `refactor/entropy-round-3`, stacked on round 2. Delete first, then restructure.
+
+- [ ] **R3-1 — Standalone fallbacks** (PD-04): replace each full re-implementation with a short "view unavailable" notice.
+- [ ] **R3-2 — `@pid/*` and the `pid` manifest key** (PD-01).
+- [ ] **R3-3 — `PID_*` env fallbacks and `<workspace>/.pid/`** (PD-03). Keep the `~/.pid` data migration, `PID_SECRET_` and the `PIDESKTOP_*` hook variables.
+- [ ] **R3-4 — `ctx.contributions`** (PD-02): move `plugins/*`, templates and docs to `ctx.slots`, then delete it.
+- [ ] **R3-5 — Execution node gateway command** (PD-14).
+- [ ] **R3-6 — Lazy-load `bot-mode` and `swarm`** (PD-09).
+- [ ] **R3-7 — Extract `@qianji/bot`** (PD-06).
+- [ ] **R3-8 — Typed RPC method map** (PD-12).

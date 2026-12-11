@@ -26,10 +26,11 @@ V2 重构（[REFACTOR_V2_PLAN.md](../archive/REFACTOR_V2_PLAN.md)）期间的架
 | [0020](0020-tool-guards.md) | 工具调用的时限与重复提醒 | 已接受 |
 | [0021](0021-powershell-fallback.md) | Windows 上没有 Git Bash 时改用 PowerShell | 已接受 |
 | [0022](0022-agent-capability-enhancements.md) | Agent 核心能力五向演进（Hashline 编辑、隔离 Subagent、滑动压缩与分支摘要、受管后台进程、渐进式记忆索引） | 已接受 |
-| [0023](0023-frontend-microkernel-and-core-pluginization.md) | 前端微内核化、强类型槽位树与全栈核心插件化 | 已接受 |
+| [0023](0023-frontend-microkernel-and-core-pluginization.md) | 前端微内核化、强类型槽位树与全栈核心插件化 | 已接受，部分由 0027 修订 |
 | [0024](0024-agent-loop-v2-architecture.md) | Agent Loop V2 架构演进（流后动态安全并发、先读后改 CAS、两阶段缓存感知压缩、双模子代理与模型故障转移） | 已接受 |
 | [0025](0025-architecture-entropy-governance.md) | 架构熵减治理与机械化约束基线 | 已接受，部分由 0026 修订 |
 | [0026](0026-canonical-implementation-ledger.md) | 熵减第二轮：规范实现账本、克隆棘轮与契约下沉 | 已接受 |
+| [0027](0027-retire-compatibility-layers.md) | 清除旧兼容层，并确认四项结构调整 | 已接受（实施中） |
 
 ## 旧名对照
 
