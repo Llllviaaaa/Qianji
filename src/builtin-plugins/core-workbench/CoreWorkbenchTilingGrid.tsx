@@ -65,6 +65,16 @@ const DROP_ZONE_LABELS: Readonly<Record<PaneDropZone, string>> = {
   swap: "互换位置",
 };
 
+/** A drag released where it began ends in a click; keep it from also activating the button there. */
+function swallowNextClick(): void {
+  const swallow = (event: MouseEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  window.addEventListener("click", swallow, { capture: true, once: true });
+  window.setTimeout(() => window.removeEventListener("click", swallow, true), 0);
+}
+
 /** Dynamic tiling grid registered on `workbench.tilingGrid`, owning child slot `workbench.panes`. */
 export function CoreWorkbenchTilingGrid({
   cwd: propCwd,
@@ -169,7 +179,9 @@ export function CoreWorkbenchTilingGrid({
   ) => {
     if (event.button !== 0 || activePanes.length < 2 || fullMaximized || workbenchService === undefined) return;
     const originEl = event.target instanceof Element ? event.target : null;
-    if (originEl !== null && originEl.closest("button, input, a, select, textarea, [role='button']") !== null) return;
+    const control = originEl?.closest("button, input, a, select, textarea, [role='button']") ?? null;
+    // The title is the pane switcher button: dragging it moves the pane, clicking it still opens the switcher.
+    if (control !== null && !control.classList.contains("pid-wb-pane-switcher-btn")) return;
 
     dragCleanupRef.current?.();
     const startX = event.clientX;
@@ -208,6 +220,7 @@ export function CoreWorkbenchTilingGrid({
       const drop = latestTarget;
       const shouldCommit = activated && drop.targetId !== null && drop.targetId !== paneId && drop.zone !== null;
       cleanup();
+      if (activated) swallowNextClick();
       if (shouldCommit && drop.targetId !== null && drop.zone !== null) {
         workbenchService.swapOrDockPanes(paneId, drop.targetId, drop.zone);
       }

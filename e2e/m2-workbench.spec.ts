@@ -180,7 +180,8 @@ test("right workbench prioritizes top-and-bottom stacking and supports pointer d
   expect(filesVertBox.y + filesVertBox.height).toBeLessThanOrEqual(previewVertBox.y + 3);
 
   // 2. Pointer-drag Files header onto the right edge of Browser Preview -> arranges side-by-side (Preview left, Files right).
-  // The pane title is a switcher button and does not start a drag, so grab the bare header beside it.
+  const switcher = filesPane.locator(".pid-wb-pane-switcher-btn");
+  const switcherMenu = filesPane.getByRole("menu", { name: "切换右侧面板" });
   const grabFilesHeader = async () => {
     const header = await filesPane.locator(".pid-wb-pane-header").boundingBox();
     const title = await filesPane.locator(".pid-wb-pane-title-anchor").boundingBox();
@@ -203,8 +204,11 @@ test("right workbench prioritizes top-and-bottom stacking and supports pointer d
   expect(Math.abs(filesHorizBox.y - previewHorizBox.y)).toBeLessThanOrEqual(3);
   expect(previewHorizBox.x + previewHorizBox.width).toBeLessThanOrEqual(filesHorizBox.x + 3);
 
-  // 3. Pointer-drag Files header onto the top edge of Browser Preview -> returns to top-and-bottom (Files on top).
-  await grabFilesHeader();
+  // 3. Drag Files by its title onto the top edge of Browser Preview -> returns to top-and-bottom (Files on top).
+  const titleBox = await switcher.boundingBox();
+  if (!titleBox) throw new Error("Missing files title bounding box");
+  await app.mouse.move(titleBox.x + titleBox.width / 2, titleBox.y + titleBox.height / 2);
+  await app.mouse.down();
   await app.mouse.move(previewHorizBox.x + previewHorizBox.width / 2, previewHorizBox.y + 18, { steps: 10 });
   await expect(previewPane.locator(".pid-wb-drop-indicator.zone-top")).toBeVisible();
   await app.mouse.up();
@@ -216,4 +220,19 @@ test("right workbench prioritizes top-and-bottom stacking and supports pointer d
   if (!filesFinalBox || !previewFinalBox) throw new Error("Missing final vertical pane boxes");
   expect(Math.abs(filesFinalBox.x - previewFinalBox.x)).toBeLessThanOrEqual(3);
   expect(filesFinalBox.y + filesFinalBox.height).toBeLessThanOrEqual(previewFinalBox.y + 3);
+
+  // 4. A drag that ends back on the title does not open the switcher; a plain click does.
+  await expect(switcherMenu).toBeHidden();
+  const restingBox = await switcher.boundingBox();
+  if (!restingBox) throw new Error("Missing files title bounding box");
+  const centerX = restingBox.x + restingBox.width / 2;
+  const centerY = restingBox.y + restingBox.height / 2;
+  await app.mouse.move(centerX, centerY);
+  await app.mouse.down();
+  await app.mouse.move(centerX + 20, centerY, { steps: 4 });
+  await app.mouse.move(centerX, centerY, { steps: 4 });
+  await app.mouse.up();
+  await expect(switcherMenu).toBeHidden();
+  await switcher.click();
+  await expect(switcherMenu).toBeVisible();
 });
