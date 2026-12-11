@@ -24,7 +24,6 @@ const TEST_SEAM = "test seam: resets or observes module state between tests";
 const TEST_FACTORY = "test seam: builds an isolated instance of a module singleton";
 const PUBLIC_API = "public API of a package or SDK that external plugins can call";
 const TEST_ENTRY = "composes live pieces into the entry point tests drive";
-const LEGACY_ALIAS = "legacy plugin alias awaiting a compatibility decision (PD-01)";
 
 /** `file#name` -> why it may stay without a production reference. */
 const ALLOWED: Record<string, string> = {
@@ -70,7 +69,6 @@ const ALLOWED: Record<string, string> = {
   "packages/protocol/src/app-settings.ts#APP_SETTINGS_FIELD_NAMES": TEST_SEAM,
   "packages/protocol/src/bot-methods.ts#BOT_TASK_CARD_NAMESPACE": PUBLIC_API,
   "src/kernel/slots/boundaries.tsx#SessionProvider": PUBLIC_API,
-  "src/lib/clientPluginBootstrap.ts#pidClientSdk": LEGACY_ALIAS,
 
 };
 

@@ -78,8 +78,6 @@ export {
   useAppStore,
 };
 
-export const pidClientSdk = qianjiClientSdk;
-
 /** Shared browser singletons exposed via both `ctx.modules.import()` and CJS `require()`. */
 export const CLIENT_MODULES: Record<string, () => Promise<unknown>> = {
   "react": () => import("react"),
