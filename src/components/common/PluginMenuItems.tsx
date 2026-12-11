@@ -49,7 +49,7 @@ export interface PluginMenuItemsProps<L extends ClientMenuLocation> {
 }
 
 /**
- * Plugin items for one host menu (`ctx.contributions.registerMenuItem`).
+ * Plugin items for one host menu (`ctx.menuService.register`).
  * Renders nothing when no item targets `location`, so host menus look
  * unchanged without plugins. `when`, `disabled` and `onSelect` run guarded:
  * a throw hides or greys out the item and is reported as the plugin's `clientError`.

@@ -24,7 +24,6 @@ import {
 import { agent, useBotRpcService, useFrontendService } from "@qianji/client";
 import type {
   BotFileCardKind,
-  BotFileExportLocalResult,
   BotFileReadResult,
 } from "@qianji/protocol";
 import {
@@ -77,7 +76,7 @@ function BotFilePreviewInner({
     if (isInlineOnly || !rpcService) return undefined;
     let cancelled = false;
     void rpcService
-      .call<BotFileReadResult>("bot.files.read", { path: target.path })
+      .call("bot.files.read", { path: target.path })
       .then((res) => {
         if (cancelled) return;
         setLoaded(res);
@@ -163,7 +162,7 @@ function BotFilePreviewInner({
         const { save } = await import("@tauri-apps/plugin-dialog");
         const destination = await save({ title: "保存文件到本地", defaultPath: fileName });
         if (typeof destination === "string" && destination.trim() !== "") {
-          const exported = await rpcService.call<BotFileExportLocalResult>("bot.files.exportLocal", {
+          const exported = await rpcService.call("bot.files.exportLocal", {
             path: target.path,
             destPath: destination,
           });
@@ -194,7 +193,7 @@ function BotFilePreviewInner({
     try {
       let localPath = loaded?.location === "local" ? loaded.resolvedPath : "";
       if (localPath === "" && rpcService) {
-        const exported = await rpcService.call<BotFileExportLocalResult>("bot.files.exportLocal", {
+        const exported = await rpcService.call("bot.files.exportLocal", {
           path: target.path,
         });
         localPath = exported.localPath;

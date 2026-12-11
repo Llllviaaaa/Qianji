@@ -77,6 +77,7 @@ export type McpNotificationHandler = (message: JsonRpcMessage) => void | Promise
 export interface McpClient {
   connect(): Promise<McpConnectResult>;
   setNotificationHandler(handler: McpNotificationHandler): void;
+  setWarningHandler(handler: (message: string) => void): void;
   setDisconnectHandler?(handler: (error: Error) => void): void;
   listTools(): Promise<McpTool[]>;
   callTool(name: string, args: Record<string, unknown>, signal?: AbortSignal): Promise<McpToolResult>;

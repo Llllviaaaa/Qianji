@@ -140,6 +140,16 @@ export interface IntelligentUiArtifact {
   running?: boolean;
 }
 
+/** A widget as the Host records it: the spec is stored as the model sent it. */
+export type IntelligentUiRecordedArtifact = Omit<IntelligentUiArtifact, "spec" | "running"> & { spec?: Record<string, unknown> };
+
+export interface IntelligentUiRpcMethodMap {
+  "intelligentUi.list": {
+    params: { sessionId: string };
+    result: { widgets: Array<{ id: string; versions: IntelligentUiRecordedArtifact[]; latest?: IntelligentUiRecordedArtifact }> };
+  };
+}
+
 export interface IntelligentUiVersionGroup {
   id: string;
   versions: IntelligentUiArtifact[];

@@ -70,7 +70,7 @@ export function BotConnectorDetailView({
     if (!rpcService || (!mcpServerId && !isGitHubNative) || !entry) return undefined;
     let cancelled = false;
     rpcService
-      .call<{ tools?: BotMcpDiscoveredTool[] }>("bot.connector.mcpTools", {
+      .call("bot.connector.mcpTools", {
         ...(mcpServerId ? { serverId: mcpServerId } : {}),
         connectorId: entry.id,
       })

@@ -2,19 +2,16 @@ import type {
   McpChangedNotification,
   McpGetPromptResult,
   McpPromptInfo,
-  McpPromptsResult,
   McpReadResourceResult,
   McpResourceInfo,
-  McpResourcesResult,
   McpServerStatus,
-  McpStatusResult,
 } from "@qianji/protocol";
 import { harnessRuntimes, isRpcMethodNotFound } from "./harnessRuntime";
 
 export const mcpClient = {
   async status(): Promise<McpServerStatus[]> {
     try {
-      const { servers } = await harnessRuntimes.call<McpStatusResult>("mcp.status");
+      const { servers } = await harnessRuntimes.call("mcp.status");
       return servers;
     } catch (error) {
       if (isRpcMethodNotFound(error)) return [];
@@ -24,7 +21,7 @@ export const mcpClient = {
 
   async reconnect(serverId?: string): Promise<McpServerStatus[]> {
     try {
-      const { servers } = await harnessRuntimes.call<McpStatusResult>(
+      const { servers } = await harnessRuntimes.call(
         "mcp.reconnect",
         serverId ? { serverId } : {},
       );
@@ -37,7 +34,7 @@ export const mcpClient = {
 
   async resources(serverId?: string): Promise<McpResourceInfo[]> {
     try {
-      const { resources } = await harnessRuntimes.call<McpResourcesResult>(
+      const { resources } = await harnessRuntimes.call(
         "mcp.resources",
         serverId ? { serverId } : {},
       );
@@ -49,12 +46,12 @@ export const mcpClient = {
   },
 
   readResource(serverId: string, uri: string): Promise<McpReadResourceResult> {
-    return harnessRuntimes.call<McpReadResourceResult>("mcp.readResource", { serverId, uri });
+    return harnessRuntimes.call("mcp.readResource", { serverId, uri });
   },
 
   async prompts(serverId?: string): Promise<McpPromptInfo[]> {
     try {
-      const { prompts } = await harnessRuntimes.call<McpPromptsResult>(
+      const { prompts } = await harnessRuntimes.call(
         "mcp.prompts",
         serverId ? { serverId } : {},
       );
@@ -66,7 +63,7 @@ export const mcpClient = {
   },
 
   getPrompt(serverId: string, name: string, args: Record<string, string> = {}): Promise<McpGetPromptResult> {
-    return harnessRuntimes.call<McpGetPromptResult>("mcp.getPrompt", {
+    return harnessRuntimes.call("mcp.getPrompt", {
       serverId,
       name,
       arguments: args,
@@ -74,8 +71,6 @@ export const mcpClient = {
   },
 
   onChanged(listener: (payload: McpChangedNotification) => void): () => void {
-    return harnessRuntimes.onNotification("mcp/changed", (params) => {
-      listener(params as McpChangedNotification);
-    });
+    return harnessRuntimes.onNotification("mcp/changed", listener);
   },
 };

@@ -515,7 +515,6 @@ describe("ADR 0023 Wave 1 Integration: slots + store + services + primitives + S
     const root = getClientRootContext();
     expect(root).toBeDefined();
     expect(root?.get("slots")).toBeDefined();
-    expect(root?.get("contributions")).toBeDefined();
     expect(root?.get("styles")).toBeDefined();
     for (const serviceName of FRONTEND_SERVICE_NAMES) {
       expect(root?.get(serviceName)).toBeDefined();

@@ -448,6 +448,21 @@ export const SWARM_RPC_METHODS = {
   configUpdate: "swarm.config.update",
 } as const;
 
+/** Declared shapes of the `swarm.*` methods. */
+export interface SwarmRpcMethodMap {
+  "swarm.list": { params: SwarmListParams; result: SwarmListResult };
+  "swarm.get": { params: SwarmGetParams; result: SwarmGetResult };
+  "swarm.create": { params: SwarmCreateParams; result: SwarmCreateResult };
+  "swarm.board.read": { params: SwarmBoardReadParams; result: SwarmBoardReadResult };
+  "swarm.board.post": { params: SwarmBoardPostParams; result: SwarmBoardPostResult };
+  "swarm.tasks.mutate": { params: SwarmTasksMutateParams; result: SwarmTasksMutateResult };
+  "swarm.member.control": { params: SwarmMemberControlParams; result: SwarmMemberControlResult };
+  "swarm.run.control": { params: SwarmRunControlParams; result: SwarmRunControlResult };
+  "swarm.worktree.diff": { params: SwarmWorktreeDiffParams; result: SwarmWorktreeDiffResult };
+  "swarm.config.get": { params: SwarmConfigGetParams; result: SwarmConfigGetResult };
+  "swarm.config.update": { params: SwarmConfigUpdateParams; result: SwarmConfigUpdateResult };
+}
+
 export const SWARM_RPC_NOTIFICATIONS = {
   updated: "swarm/updated",
   board: "swarm/board",

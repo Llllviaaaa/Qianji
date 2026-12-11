@@ -30,7 +30,7 @@ import {
   useSwarmData,
   useSwarmUi,
 } from "./swarmStore";
-import { openSwarmAuxPane } from "./SwarmWorkbenchPane";
+import { openSwarmAuxPane } from "./swarmPane";
 
 /* ── 1. Inline `SwarmLiveCapsule` (`conversation.turnFooter`) ── */
 

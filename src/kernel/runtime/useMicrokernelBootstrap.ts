@@ -15,12 +15,10 @@ import type { Context } from "@deepseek-ai/cordis";
 import { preferredEditorFor } from "../../lib/workspaceEditors";
 import { useRuntimeBootstrap } from "../../hooks/useRuntimeBootstrap";
 import { agent } from "../../lib/agent";
-import { clientContributions } from "../../lib/clientContributions";
 import { ensureClientPluginRuntime, getClientRootContext } from "../../lib/clientPluginBootstrap";
 import { describeError } from "../../lib/errors";
 import { harnessRuntimes } from "../../lib/harnessRuntime";
 import { INTELLIGENT_UI_CANVAS_TAB_ID } from "../../lib/intelligentUi";
-import { installPluginKeybindings } from "../../lib/pluginKeybindings";
 import { queryKeys } from "../../lib/queries";
 import { queryClient } from "../../lib/queryClient";
 import { hasActiveStreamingTasks, requestAppQuit } from "../../lib/quitGuard";
@@ -227,7 +225,7 @@ export function useMicrokernelBootstrap(): MicrokernelBootstrapResult {
     void root.workspaceService?.refreshProjects().catch(() => undefined);
   }, [isTauri, root, runtimeRecoveryDone]);
 
-  // Bind shell navigation, workbench notifications, legacy keybindings, rewind bridges, and Intelligent UI dispatcher.
+  // Bind shell navigation, workbench notifications, rewind bridges, and Intelligent UI dispatcher.
   useEffect(() => {
     const offShellNav = bindShellNavigation({
       openSettings: (page) => {
@@ -238,10 +236,6 @@ export function useMicrokernelBootstrap(): MicrokernelBootstrapResult {
       },
     });
     const offWorkbenchNotif = bindWorkbenchNotifications(() => ({ cwd: activeWorkspaceRef.current }));
-    const offLegacyKeys = installPluginKeybindings({
-      getKeybindings: () => clientContributions.getSnapshot().keybindings,
-      getContext: () => ({ cwd: activeWorkspaceRef.current, sessionFile: useAppStore.getState().sessionFile }),
-    });
     const offTextBridge = rewindController.bindTextBridge({
       getText: () => root.composerService?.getDraft(activeComposerKey()) ?? "",
       setText: (text, focus) => {
@@ -278,7 +272,6 @@ export function useMicrokernelBootstrap(): MicrokernelBootstrapResult {
       useIntelligentUiStore.getState().setPromptDispatcher(null);
       offAttachBridge();
       offTextBridge();
-      offLegacyKeys();
       offWorkbenchNotif();
       offShellNav();
     };

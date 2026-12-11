@@ -1,16 +1,14 @@
 import { useState, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { Terminal } from "lucide-react";
-import type { BotHandoffCompleteResult } from "@qianji/protocol";
 import {
   useBotRpcService,
-  useClientContributions,
   useFrontendService,
   useNavigationState,
   useRpcState,
   useThemeState,
 } from "@qianji/client";
-import { LegacyContributionHost, type BoundRenderSlotFn } from "@qianji/client-slots";
+import type { BoundRenderSlotFn } from "@qianji/client-slots";
 import { useSlotRegistryVersion } from "./useSlotRegistryVersion";
 
 export function useBotStageAvailable(ctx?: Context): boolean {
@@ -93,7 +91,7 @@ export function BotHandoffReturnChip({ ctx }: { readonly ctx?: Context }): React
     if (submitting) return;
     setSubmitting(true);
     try {
-      await rpcService?.call<BotHandoffCompleteResult>("bot.handoff.complete", {
+      await rpcService?.call("bot.handoff.complete", {
         handoffId: handoff.id,
         title: handoff.title,
         summary: handoff.summary || `已在 Agent 工作台完成深度核验与变更审查：${handoff.title}`,
@@ -134,46 +132,15 @@ export function CoreShellStatusbar({
   readonly renderSlot: BoundRenderSlotFn;
   readonly hasSlotStatusbarItems: boolean;
 }): ReactElement | null {
-  const contributions = useClientContributions();
-  const leftLegacyStatusItems = contributions.statusBarItems.filter((item) => item.align !== "right");
-  const rightLegacyStatusItems = contributions.statusBarItems.filter((item) => item.align === "right");
-  const showStatusbar = hasSlotStatusbarItems || contributions.statusBarItems.length > 0;
-
-  if (!showStatusbar) return null;
+  if (!hasSlotStatusbarItems) return null;
 
   return (
     <footer className="qj-workspace-statusbar" role="status" aria-label="工作区状态栏">
       <div style={{ display: "inline-flex", alignItems: "center", gap: "10px", minWidth: 0 }}>
         {renderSlot("shell.statusbar", { cwd: effectiveCwd, sessionFile, align: "left" })}
-        {leftLegacyStatusItems.map((item) => (
-          <LegacyContributionHost
-            key={item.id}
-            entryId={item.id}
-            pluginId={item.pluginId}
-            slotKey="status.bar"
-            legacySlot="status.bar"
-            boundaryEntryId={`legacy:status.bar:${item.id}`}
-            renderFn={item.render}
-            context={{ cwd: effectiveCwd, sessionFile }}
-            compact
-          />
-        ))}
       </div>
       <div style={{ display: "inline-flex", alignItems: "center", gap: "10px", minWidth: 0 }}>
         {renderSlot("shell.statusbar", { cwd: effectiveCwd, sessionFile, align: "right" })}
-        {rightLegacyStatusItems.map((item) => (
-          <LegacyContributionHost
-            key={item.id}
-            entryId={item.id}
-            pluginId={item.pluginId}
-            slotKey="status.bar"
-            legacySlot="status.bar"
-            boundaryEntryId={`legacy:status.bar:${item.id}`}
-            renderFn={item.render}
-            context={{ cwd: effectiveCwd, sessionFile }}
-            compact
-          />
-        ))}
       </div>
     </footer>
   );
@@ -194,7 +161,6 @@ export function CoreShellGlobalChrome({
   const rpcService = useFrontendService("rpcService", ctx);
   const navSnap = useNavigationState(ctx);
   const rpcSnap = useRpcState(ctx);
-  const contributions = useClientContributions();
 
   const toasts = navSnap?.toasts ?? [];
   const handoffBannerText = navSnap?.handoffBannerText ?? null;
@@ -215,18 +181,6 @@ export function CoreShellGlobalChrome({
         style={{ pointerEvents: "none" }}
       >
         {renderSlot("shell.overlays", { cwd: effectiveCwd, sessionFile })}
-        {contributions.overlays.map((overlay) => (
-          <LegacyContributionHost
-            key={overlay.id}
-            entryId={overlay.id}
-            pluginId={overlay.pluginId}
-            slotKey="overlays"
-            legacySlot="overlays"
-            boundaryEntryId={`legacy:overlays:${overlay.id}`}
-            renderFn={overlay.render}
-            context={{ cwd: effectiveCwd, sessionFile }}
-          />
-        ))}
       </div>
 
       {renderSlot("shell.modals", { cwd: effectiveCwd, sessionFile })}

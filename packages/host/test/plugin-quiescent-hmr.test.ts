@@ -193,7 +193,7 @@ describe("PluginWatcherController quiescent HMR", () => {
       JSON.stringify({
         name: "watched-plugin",
         version: "1.0.0",
-        pid: { id: "watched-plugin", name: "Watched Plugin", host: "./index.ts" },
+        qianji: { id: "watched-plugin", name: "Watched Plugin", host: "./index.ts" },
       }),
     );
     writeWatchedPluginSource(pluginDir, counterKey, "v1");

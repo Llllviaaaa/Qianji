@@ -13,6 +13,6 @@
 | `src/plugin-methods.ts` | 动态插件与工作区信任契约（[ADR 0016](../../docs/adr/0016-dynamic-plugins-and-hmr.md)）：`PluginInfo`、`PluginTier`、`PluginStatus`、`CLIENT_SHARED_EXTERNALS`、安装/更新/重载/配置/前端报错及 `plugin/changed`、`workspace/trustChanged` 通知 |
 | `src/feature-methods.ts` | 斜杠命令（`command.*`/`command/changed`）、记忆与技能管理（`memory.*`、`skill.*`）、沙箱配置生成（`SandboxGenerateConfigParams`）与原生工作台联动（`WorkbenchOpenParams`、`workbench/open`、`WorkbenchPreviewUrlResult`） |
 | `src/app-settings.ts` | 跨桌面端 Rust（`src-tauri/src/config.rs`）、Host（`packages/host/src/desktop-settings.ts`）与 React 前端（`src/types.ts`）的三端统一 `AppSettings` 类型、`DEFAULT_APP_SETTINGS` 与 `APP_SETTINGS_FIELD_NAMES` |
-| `src/plugin-catalog.ts` | 客户端 `<PluginSlot>` 扩展槽位目录 `CLIENT_SLOT_CATALOG` 与 `@qianji/client` SDK 导出清单 `CLIENT_SDK_EXPORTS`，供前端与 `qianji_inspect` 共享 |
+| `src/plugin-catalog.ts` | `@qianji/client` SDK 导出清单 `CLIENT_SDK_EXPORTS`、核心插槽目录 `CORE_SLOT_CATALOG` 与前端服务目录，供前端与 `qianji_inspect` 共享 |
 | `src/redact.ts` | `redactSensitiveText`：在日志或错误输出前脱敏 API Key、Bearer Token 与常见凭据字段 |
 | `src/self-guard.ts` | `inspectSelfKillCommand` / `isSelfKillCommand`：检测并拦截会误杀 `qianji` / `qianji-harness` 或受保护宿主 PID 的 Shell / PowerShell / CMD / WMI 自杀命令 |

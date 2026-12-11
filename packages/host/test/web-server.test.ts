@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { WebServer, createHost, type Host } from "../src/index.ts";
-import { listenOnLoopback } from "../src/loopback-port.ts";
+import { listenOnLoopback } from "@qianji/kernel";
 import { parseOptions } from "../src/main.ts";
 
 const pageOrigin = "http://tauri.localhost";

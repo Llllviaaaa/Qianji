@@ -3,14 +3,14 @@
  * for global user preferences + `<cwd>/.qianji/memory.md` for project conventions),
  * independent injection switches, and unified-diff confirmation before Agent writes.
  */
-import { existsSync, rmSync } from "node:fs";
+import { rmSync } from "node:fs";
 import { readFile, realpath } from "node:fs/promises";
 import { isAbsolute, join, resolve } from "node:path";
 import type { Context } from "@deepseek-ai/cordis";
 import { writeFileAtomic } from "@qianji/kernel";
 import "@qianji/permissions";
 import { ErrorCode, type MemoryExportResult, type MemoryGetResult } from "@qianji/protocol";
-import { asObject, optCwd, optScope, reqExistingCwd, RpcError } from "@qianji/rpc";
+import { asObject, optCwd, optScope, reqExistingCwd, RpcError, type RpcMethodTable } from "@qianji/rpc";
 import "@qianji/session";
 import { SectionOrder } from "@qianji/system-prompt";
 import { textOutput, type ToolDefinition, type ToolEnv } from "@qianji/tools";
@@ -41,13 +41,6 @@ export const MAX_MEMORY_BYTES = 256 * 1024;
 
 export function projectMemoryPath(cwd: string): string {
   return join(cwd, ".qianji", "memory.md");
-}
-
-function readableProjectMemoryPath(cwd: string): string {
-  const primary = projectMemoryPath(cwd);
-  if (existsSync(primary)) return primary;
-  const legacy = join(cwd, ".pid", "memory.md");
-  return existsSync(legacy) ? legacy : primary;
 }
 
 export async function readMemory(path: string): Promise<string> {
@@ -118,8 +111,7 @@ export function memoryTool(
         return textOutput("Project memory is disabled because the current workspace is not trusted.", true);
       }
       const targetPath = scope === "project" ? projectMemoryPath(env.cwd) : options.file;
-      const readPath = scope === "project" ? readableProjectMemoryPath(env.cwd) : options.file;
-      const current = await readMemory(readPath);
+      const current = await readMemory(targetPath);
       if (action === "search") {
         if (query === undefined || query.trim() === "") {
           return textOutput("desktop_memory failed: query is required for search", true);
@@ -255,7 +247,7 @@ export function apply(ctx: Context, config: Config): void {
           "project-memory",
           async ({ cwd }) => {
             if (config.isTrusted?.(cwd) === false) return undefined;
-            const memory = (await readMemory(readableProjectMemoryPath(cwd))).trim();
+            const memory = (await readMemory(projectMemoryPath(cwd))).trim();
             if (memory === "") return undefined;
             if (memory.length <= maxInlineChars) {
               return `Project-specific conventions saved in .qianji/memory.md for this workspace. Follow them unless the user says otherwise:\n<project-memory>\n${memory}\n</project-memory>`;
@@ -270,7 +262,7 @@ export function apply(ctx: Context, config: Config): void {
 
   ctx.inject(["rpc"], (rpcCtx) => {
     const globalMemoryPath = () => resolve(config.file);
-    const methods: Record<string, (raw: unknown) => unknown> = {
+    const methods: RpcMethodTable<[raw: unknown]> = {
       "memory.get": async (raw): Promise<MemoryGetResult> => {
         const p = asObject(raw);
         const scope = optScope(p);
@@ -281,7 +273,7 @@ export function apply(ctx: Context, config: Config): void {
           }
           const path = resolve(projectMemoryPath(cwd));
           const trusted = config.isTrusted ? config.isTrusted(cwd) : true;
-          return { scope: "project", path, content: await readMemory(readableProjectMemoryPath(cwd)), trusted };
+          return { scope: "project", path, content: await readMemory(path), trusted };
         }
         const path = globalMemoryPath();
         return { scope: "user", path, content: await readMemory(path), trusted: true };

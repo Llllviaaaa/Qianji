@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import type { PluginInfo } from "@qianji/protocol";
 import { Boxes, ChevronDown, ShieldAlert, ShieldCheck, X } from "lucide-react";
-import { useClientContributions } from "../lib/clientContributions";
+import { clientSlotsRegistry } from "@qianji/client-slots";
 import { describeError } from "../lib/errors";
 import { useAppStore } from "../store";
 import type { AppSettings } from "../types";
@@ -50,15 +50,20 @@ export function PluginsSettingsPanel({
   );
 
   const state = usePluginsPanelState(cwd, effectiveForm, initialExpandPluginId);
-  const { settingsPages } = useClientContributions();
+  const slotsVersion = useSyncExternalStore(
+    clientSlotsRegistry.subscribe,
+    clientSlotsRegistry.getVersion,
+    clientSlotsRegistry.getVersion,
+  );
   const dedicatedSettingsPluginIds = useMemo(() => {
+    void slotsVersion;
     const ids = new Set<string>();
-    for (const page of settingsPages) {
-      if (page.pluginId) ids.add(page.pluginId);
-      ids.add(page.id);
+    // A `settings.pages` entry that names itself in the Settings rail is the plugin's own page.
+    for (const entry of clientSlotsRegistry.getEntries("settings.pages")) {
+      if (entry.meta?.label !== undefined) ids.add(entry.pluginId);
     }
     return ids;
-  }, [settingsPages]);
+  }, [slotsVersion]);
 
   useEffect(() => {
     if (!initialExpandPluginId || state.pluginsQuery.isPending) return;

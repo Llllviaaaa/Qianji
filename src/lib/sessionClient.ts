@@ -1,4 +1,3 @@
-import type { SessionSearchResult } from "@qianji/protocol";
 import type { SessionInfo, SessionSearchMatch, UiMessage } from "../types";
 import { HARNESS_SESSION_PREFIX, harnessRuntimes } from "./harnessRuntime";
 import { sessionInfoFromHost } from "./hostSessions";
@@ -30,7 +29,7 @@ export const sessionClient = {
   /** A session's transcript, read without starting a task on it. */
   history: async (file: string): Promise<UiMessage[]> => historyToUi(await harnessRuntimes.readEvents(hostId(file))),
   async exportMarkdown(file: string, destination: string): Promise<string> {
-    return (await harnessRuntimes.call<{ path: string }>("session.export", { sessionId: hostId(file), destination })).path;
+    return (await harnessRuntimes.call("session.export", { sessionId: hostId(file), destination })).path;
   },
   listArchived: (): Promise<SessionInfo[]> => hostSessions(true),
   async archive(file: string): Promise<void> {
@@ -54,7 +53,7 @@ export const sessionClient = {
     const trimmed = query.trim();
     if (!trimmed) return [];
     try {
-      const { hits } = await harnessRuntimes.call<SessionSearchResult>("session.search", {
+      const { hits } = await harnessRuntimes.call("session.search", {
         query: trimmed,
         ...(options.cwd ? { cwd: options.cwd } : {}),
         ...(options.includeArchived ? { includeArchived: true } : {}),

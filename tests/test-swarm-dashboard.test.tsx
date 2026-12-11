@@ -8,6 +8,7 @@ import { Context } from "@deepseek-ai/cordis";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SwarmConfigGetResult, SwarmSnapshotResult, SwarmWorktreeDiffResult } from "@qianji/protocol";
 import { ClientSlotsService, SessionArea, SlotHost, SlotKernelProvider, SlotRegistry, SlotRoot } from "@qianji/client-slots";
+import { loadLazyViews, SWARM_VIEW_KEYS } from "./helpers/lazyViews";
 import { coreComposerPlugin } from "../src/builtin-plugins/core-composer";
 import { coreConversationPlugin } from "../src/builtin-plugins/core-conversation";
 import { coreHubsPlugin } from "../src/builtin-plugins/core-hubs";
@@ -16,13 +17,16 @@ import { coreShellPlugin } from "../src/builtin-plugins/core-shell";
 import { coreSidebarPlugin } from "../src/builtin-plugins/core-sidebar";
 import { coreWorkbenchPlugin, listRegisteredExtensionPaneIds, resolvePaneTitle } from "../src/builtin-plugins/core-workbench";
 import { ComposerQueuedDrawer } from "../src/components/composer/ComposerBreadcrumbAndMenus";
+import { SWARM_PLUGIN_ID, swarmBuiltinPlugin } from "../src/builtin-plugins/swarm";
+import { SwarmMessageBoard } from "../src/builtin-plugins/swarm/SwarmMessageBoard";
 import {
   applySwarmAlertNotification, applySwarmBoardNotification, applySwarmConfigPayload,
   applySwarmMemberDeltaNotification, applySwarmSnapshot, applyWorktreeDiff, jumpToBoardSeq,
-  patchSwarmUi, resetSwarmStores, selectSwarmMember, SWARM_PLUGIN_ID, swarmBuiltinPlugin,
-  swarmDataStore, SwarmMessageBoard, useSwarmController,
-} from "../src/builtin-plugins/swarm";
+  patchSwarmUi, resetSwarmStores, selectSwarmMember, swarmDataStore,
+} from "../src/builtin-plugins/swarm/swarmStore";
+import { useSwarmController } from "../src/builtin-plugins/swarm/useSwarmController";
 import { extractBoardSeqRefs, isMilestoneDoneMessage, isMilestoneStallMessage, prepareBoardMarkdownBody, stripLeadingRecipientMentions } from "../src/builtin-plugins/swarm/swarmLabels";
+import { registerStubHostViews } from "./helpers/stubHostViews";
 import { DEFAULT_BUILTIN_FEATURE_PLUGINS } from "../src/kernel/runtime/registerDefaultBuiltinPlugins";
 import { installSessionScopeAdapter, registerFrontendServices, type HostStatus, type RpcTransport } from "../src/kernel/services";
 import { ClientContributionRegistry } from "../src/lib/clientContributions";
@@ -199,12 +203,14 @@ async function createSwarmTestHarness() {
   await registerFrontendServices(root, { shortcutTarget: null, rpcTransport: mockRpc.transport, contributionRegistry: contribRegistry });
   installSessionScopeAdapter(root);
   bindClientRootContext(root);
+  registerStubHostViews(registry);
 
   const fibers = await Promise.all([
     root.plugin(coreShellPlugin), root.plugin(coreSidebarPlugin), root.plugin(coreHubsPlugin),
     root.plugin(coreWorkbenchPlugin), root.plugin(coreConversationPlugin), root.plugin(coreComposerPlugin),
     root.plugin(coreSettingsPlugin), root.plugin(swarmBuiltinPlugin),
   ]);
+  await loadLazyViews(registry, SWARM_VIEW_KEYS);
 
   return {
     root, registry, mockRpc, snapshot,
@@ -233,7 +239,10 @@ describe("Qianji Swarm v3 — Pure Shell Chrome, Unified Workbench Nav, Markdown
   it("removes sidebar.sessionRow sub-chips, composer.toolbar 蜂群 button, and composer-queue 条待处理 bar", async () => {
     const found = DEFAULT_BUILTIN_FEATURE_PLUGINS.find((p) => p.id === SWARM_PLUGIN_ID);
     expect(found?.defaultEnabled).toBe(true);
-    expect(resolvePaneTitle("swarm", [])).toBe("蜂群");
+    expect(resolvePaneTitle("swarm", undefined)).toBe("蜂群");
+    const named = new SlotRegistry();
+    named.register("workbench.panes", { id: "db:pane", pluginId: "db", key: "database", meta: { label: "数据库" }, component: () => null });
+    expect(resolvePaneTitle("database", named)).toBe("数据库");
 
     // Legacy ComposerQueuedDrawer must also render nothing
     const legacyQueueHtml = renderToStaticMarkup(

@@ -50,7 +50,6 @@ export interface ComposerProps {
   requireCtrlEnter?: boolean;
   defaultFollowUpBehavior?: "steer" | "followUp";
   workspace?: string;
-  sessionFile?: string | null;
   workspaceOptions?: string[];
   environment?: "local" | "worktree";
   branchLabel?: string;

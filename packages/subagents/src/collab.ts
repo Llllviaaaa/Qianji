@@ -9,6 +9,7 @@ import { textOutput, type ToolDefinition, type ToolEnv } from "@qianji/tools";
 import type { SpawnChildInput, SpawnChildResult } from "./child-session.ts";
 import { subagentPrompt, type SubagentPermission, type SubagentRole } from "./core.ts";
 import { applyOrSaveWorktreePatch, cleanupWorktree, collectWorktreePatch, type PreparedWorktree, type WorktreePatchResult } from "./worktree.ts";
+import { errorMessage } from "@qianji/protocol";
 
 export const SUBAGENTS_TOOL_GROUP = "subagents";
 export const SUBAGENTS_GROUP_DESCRIPTION =
@@ -172,7 +173,7 @@ export function registerCollabTools(ctx: Context, options: CollabOptions): () =>
         ctx.agents.prompt(child, [{ type: "text", text: promptText }]);
       } catch (error) {
         await closeHandle(entry, false);
-        return textOutput(`Failed to start subagent: ${(error as Error).message}`, true);
+        return textOutput(`Failed to start subagent: ${errorMessage(error)}`, true);
       }
       const details = { agentId: child.id, label, role, permission, status: "running" as const };
       return { content: [{ type: "text", text: JSON.stringify(details) }], details };

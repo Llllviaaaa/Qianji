@@ -1,26 +1,10 @@
 /**
- * Deterministic Mermaid & PlantUML rendering engine and external-store cache
+ * Deterministic Mermaid & PlantUML rendering engine
  * for `diagram-viewer` (`src/builtin-plugins/diagram-viewer/diagramEngine.ts`, ADR 0023).
  */
 import DOMPurify from "dompurify";
-import { errorMessage } from "@qianji/protocol";
 
 export type DiagramKind = "mermaid" | "plantuml";
-
-export interface DiagramRenderState {
-  readonly status: "loading" | "ready" | "error";
-  readonly svg: string;
-  readonly error: string;
-}
-
-interface DiagramCacheCell {
-  state: DiagramRenderState;
-  started: boolean;
-  readonly listeners: Set<() => void>;
-}
-
-const diagramCache = new Map<string, DiagramCacheCell>();
-export const LOADING_DIAGRAM_STATE: DiagramRenderState = { status: "loading", svg: "", error: "" };
 
 let diagramSequence = 0;
 let mermaidQueue: Promise<void> = Promise.resolve();
@@ -148,45 +132,4 @@ async function renderPlantUml(source: string, dark: boolean): Promise<string> {
 /** Render a diagram to SVG markup that is safe to insert. */
 export function renderDiagramSvg(kind: DiagramKind, source: string, dark: boolean): Promise<string> {
   return kind === "mermaid" ? renderMermaid(source, dark) : renderPlantUml(source, dark).then(sanitizePlantUmlSvg);
-}
-
-function getOrCreateCell(kind: DiagramKind, dark: boolean, source: string): DiagramCacheCell {
-  const key = `${kind}:${dark ? "dark" : "light"}:${source}`;
-  let cell = diagramCache.get(key);
-  if (cell === undefined) {
-    cell = { state: LOADING_DIAGRAM_STATE, started: false, listeners: new Set() };
-    diagramCache.set(key, cell);
-  }
-  return cell;
-}
-
-export function getDiagramSnapshot(kind: DiagramKind, dark: boolean, source: string): DiagramRenderState {
-  return getOrCreateCell(kind, dark, source).state;
-}
-
-export function subscribeDiagramCell(
-  kind: DiagramKind,
-  dark: boolean,
-  source: string,
-  listener: () => void,
-): () => void {
-  const cell = getOrCreateCell(kind, dark, source);
-  cell.listeners.add(listener);
-  if (!cell.started && typeof window !== "undefined" && typeof document !== "undefined") {
-    cell.started = true;
-    void renderDiagramSvg(kind, source, dark).then(
-      (svg) => {
-        cell.state = { status: "ready", svg, error: "" };
-        for (const cb of [...cell.listeners]) cb();
-      },
-      (error: unknown) => {
-        const message = errorMessage(error);
-        cell.state = { status: "error", svg: "", error: message };
-        for (const cb of [...cell.listeners]) cb();
-      },
-    );
-  }
-  return () => {
-    cell.listeners.delete(listener);
-  };
 }

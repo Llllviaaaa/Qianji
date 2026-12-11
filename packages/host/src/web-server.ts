@@ -13,7 +13,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { Duplex } from "node:stream";
 import { Context, Service } from "@deepseek-ai/cordis";
-import { listenOnLoopback } from "./loopback-port.ts";
+import { listenOnLoopback } from "@qianji/kernel";
 
 declare module "@deepseek-ai/cordis" {
   interface Context {

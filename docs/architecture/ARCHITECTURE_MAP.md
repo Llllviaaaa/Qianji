@@ -60,9 +60,9 @@ Verified cycle-free and boundary-clean by [`tests/test-package-boundaries.test.t
 - **1 Loop Package** (`@qianji/host`-only import boundary; mounted as overridable builtin `id: "agent-loop"` per [ADR 0023](../adr/0023-frontend-microkernel-and-core-pluginization.md) §6):
   `agent-loop` (6 files, 1,439L)
 - **1 Test-Only Package**: `testkit`
-- **24 Feature / Implementation Packages** (contracts only, plus 4 unchanged `IMPLEMENTATION_EDGES`: `memory -> permissions`, `session-search-fts -> session-jsonl`, `swarm -> pricing`, `swarm -> subagents`):
-  `browser` (modularized `driver.ts` + `cdp-client.ts` + `page-helpers.ts`), `checkpoints`, `computer`, `hooks`, `intelligent-ui`, `llm-anthropic`, `llm-google`, `llm-openai-compat`, `llm-openai-responses`, `mcp` (`index.ts` + `rpc-methods.ts`), `memory`, `permissions`, `plan`, `pricing`, `prompt-context`, `schedule`, `session-jsonl`, `session-search-fts`, `subagents`, `swarm`, `tool-bash`, `tool-fs`, `tool-guards`, `tool-output`.
-- **1 Composition Root (`packages/host`)**: 119 `src/*.ts` files (33,728L), hosting isolated Agent (`/rpc`, `/plugins`) and Bot Companion (`/bot-rpc`, `/bot-plugins`, `/bot-ui-sandbox`) Cordis runtimes with canonical `bot/connectors/oauth-shared.ts`, `bot/connectors/gmail-message.ts`, `host-env.ts` (legacy `PID_*` env reads), shared `createMcpHostPlugin`/`fileRevision`/`createPluginSkillsResolver`, and modularized `plugin-manager.ts` (`plugin-runtime-state.ts`, `plugin-reconciler.ts`, `plugin-scopes.ts`), `client-bundles.ts` (`client-bundle-css.ts`, `client-bundle-compiler.ts`), and `plugin-dev-tools.ts` (`plugin-dev-actions.ts`).
+- **25 Feature / Implementation Packages** (contracts only, plus the horizontal edges listed with their reason in `IMPLEMENTATION_EDGES`: `bot -> browser`/`mcp`/`schedule`/`tool-bash`, `memory -> permissions`, `session-search-fts -> session-jsonl`, `swarm -> pricing`, `swarm -> subagents`):
+  `bot` (Bot Companion: its agent loop, connectors, remote computer and `bot.*` RPC), `browser` (modularized `driver.ts` + `cdp-client.ts` + `page-helpers.ts`), `checkpoints`, `computer`, `hooks`, `intelligent-ui`, `llm-anthropic`, `llm-google`, `llm-openai-compat`, `llm-openai-responses`, `mcp` (`index.ts` + `rpc-methods.ts`), `memory`, `permissions`, `plan`, `pricing`, `prompt-context`, `schedule`, `session-jsonl`, `session-search-fts`, `subagents`, `swarm`, `tool-bash`, `tool-fs`, `tool-guards`, `tool-output`.
+- **1 Composition Root (`packages/host`)**: 119 `src/*.ts` files (33,728L), hosting isolated Agent (`/rpc`, `/plugins`) and Bot Companion (`/bot-rpc`, `/bot-plugins`, `/bot-ui-sandbox`) Cordis runtimes with `host-env.ts`, shared `createMcpHostPlugin`/`fileRevision`/`createPluginSkillsResolver`, and modularized `plugin-manager.ts` (`plugin-runtime-state.ts`, `plugin-reconciler.ts`, `plugin-scopes.ts`), `client-bundles.ts` (`client-bundle-css.ts`, `client-bundle-compiler.ts`), and `plugin-dev-tools.ts` (`plugin-dev-actions.ts`).
 - **Renderer Import Rule** ([ADR 0005](../adr/0005-repository-layout.md)): `src/` imports only `@qianji/protocol` from `packages/*` plus local client contract aliases (`@qianji/client`, `@qianji/client-slots`, `@qianji/client-store`, `@qianji/client-primitives`).
 
 ---
@@ -72,11 +72,12 @@ Verified cycle-free and boundary-clean by [`tests/test-package-boundaries.test.t
 | Layer | Authoritative Store / Medium | Canonical Owners | Post-Governance Invariants |
 |---|---|---|---|
 | **Desktop Shell** | `settings.json` (`AppSettings`), DPAPI `secrets.dat`, `projects.json` | `src-tauri/src/config.rs` (`+ config/storage.rs`), `secret_store.rs`, `commands/project.rs` | Tri-end `AppSettings` parity verified against `DEFAULT_APP_SETTINGS` (`@qianji/protocol` -> `src/types.ts`); all 63 `#[tauri::command]` wire names preserved 1:1; explicit Rust imports (0 `use crate::*;`). |
+| **JSON-RPC shapes** | Params and result of every Host method, payload of every notification | `packages/protocol/src` (`rpc-method-map.ts` composes the per-domain `*RpcMethodMap`s; `rpc-notification-map.ts`) | `ctx.rpc.method` / `broadcast` and the renderer's `call` / `onNotification` are type-checked against them; `tests/test-rpc-method-map.test.ts` ([ADR 0027](../adr/0027-retire-compatibility-layers.md)). |
 | **Harness Host (Agent)** | JSONL sessions, SQLite FTS, `harness.json`, `providers.json`, `plugin-store` | `packages/session-jsonl`, `packages/session-search-fts`, `packages/host/src/*` | All sync atomic persistence routed through `@qianji/kernel` (`writeFileAtomic` / `writeJsonAtomic`); every Host RPC module, feature package, and bundled plugin validates params & maps errors through `@qianji/rpc` (`packages/rpc/src/params.ts`, [ADR 0026](../adr/0026-canonical-implementation-ledger.md)). |
-| **Harness Host (Bot)** | `<dataDir>/bot/state.json`, `bot/harness.json` | `packages/host/src/bot/store*.ts`, `bot-host.ts`, `bot/connectors/oauth-shared.ts` | Isolated Bot Cordis runtime; OAuth connectors share canonical PKCE/loopback/HTML/retry primitives in `oauth-shared.ts`. (`BotCompanionHarness` extraction tracked in [PENDING_DECISIONS.md](PENDING_DECISIONS.md) PD-06.) |
+| **Harness Host (Bot)** | `<dataDir>/bot/state.json`, `bot/harness.json` | `packages/bot/src/store*.ts`, `packages/host/src/bot-host.ts`, `packages/bot/src/connectors/oauth-shared.ts` | Isolated Bot Cordis runtime in `@qianji/bot`; OAuth connectors share canonical PKCE/loopback/HTML/retry primitives in `oauth-shared.ts`. |
 | **Renderer Core Store** | Unified `src/store/` (12 files, all `<= 449L`; `src/stores/` removed) | `src/store/index.ts` (`useAppStore`), `runtime.ts` + `runtimeConfigActions.ts`, `workbenchStore.ts` + `workbenchFileBuffers.ts`, `workbenchLayoutStore.ts`, `intelligentUiStore.ts`, `context.ts`, `sessions.ts`, `transcript.ts`, `ui.ts`, `types.ts` | Zero split store directories; `src/store/selectors.ts` dead file removed; all files within 500L budget. |
-| **Renderer Plugin Stores** | 5 plugin-local stores | `botStore.ts`, `botScheduleStore.ts`, `computerStudioStore.ts`, `live2dDirectorStore.ts`, `swarmStore.ts` | Scoped inside `src/builtin-plugins/{bot-mode,swarm}` (lazy chunking tracked in PD-09). |
-| **Renderer Service Mesh** | 11 Cordis frontend services + `@qianji/client-slots` (`LegacyContributionHost`) | `src/kernel/services/*` (`navigationService` + `navigationTypes`, `workspaceService` + `workspaceHelpers`, `workbenchService`, `composerService`, `sessionService`, etc.), `src/lib/storageKeys.ts` | **Zero `new CustomEvent(...)` in `src/`** (16 intra-frontend channels replaced with typed Cordis service bridges; only the 1 native Rust tray listener `qianji:set-shell-mode` remains in `navigationTypes.ts:160`); single `rewindController.bindTextBridge`; centralized `STORAGE_KEYS`. |
+| **Renderer Plugin Stores** | 5 plugin-local stores | `botStore.ts`, `botScheduleStore.ts`, `computerStudioStore.ts`, `live2dDirectorStore.ts`, `swarmStore.ts` | Scoped inside `src/builtin-plugins/{bot-mode,swarm}` (views load on demand, `test-lazy-builtin-plugins`). |
+| **Renderer Service Mesh** | 11 Cordis frontend services + `@qianji/client-slots` | `src/kernel/services/*` (`navigationService` + `navigationTypes`, `workspaceService` + `workspaceHelpers`, `workbenchService`, `composerService`, `sessionService`, etc.), `src/lib/storageKeys.ts` | **Zero `new CustomEvent(...)` in `src/`** (16 intra-frontend channels replaced with typed Cordis service bridges; only the 1 native Rust tray listener `qianji:set-shell-mode` remains in `navigationTypes.ts:160`); single `rewindController.bindTextBridge`; centralized `STORAGE_KEYS`. |
 | **Renderer Query Cache** | TanStack Query (`src/lib/queries.ts`) | **11** strictly live query keys (pruned from 24) | `workspaceEditors` routed through `queryKeys.workspaceEditors()` -> `workspaceService`. |
 
 ---
@@ -118,7 +119,23 @@ Verified cycle-free and boundary-clean by [`tests/test-package-boundaries.test.t
 
 ---
 
-## 5. Mechanical Guardrails & Preserved Compatibility Boundaries
+## 5. Environment Variables
+
+Settings the user changes live in `settings.json` / `harness.json` and the OS keychain. These variables are for the build, the process boundary and development; `tests/test-env-vars-documented.test.ts` fails on one that is listed neither here nor in [`.env.example`](../../.env.example).
+
+| Variable | Read by | Purpose |
+|---|---|---|
+| `QIANJI_HARNESS_TOKEN` | Host | JSON-RPC bearer token the desktop shell hands the Host |
+| `QIANJI_COMPUTER_HELPER` | Host | Path of the native computer-use helper, when `harness.json` does not give one |
+| `QIANJI_EXECUTION_NODE_KEY` | `qianji-harness gateway` | API key a remote execution node requires ([`EXECUTION_NODE.md`](../EXECUTION_NODE.md)) |
+| `QIANJI_BUNDLED_PLUGINS_DIR`, `QIANJI_BUNDLED_SKILLS_DIR`, `QIANJI_PLUGIN_TYPES_DIR` | Host | Override where the shipped plugins, skills and plugin type declarations are found |
+| `QIANJI_GITHUB_API_BASE`, `QIANJI_GMAIL_API_BASE`, `QIANJI_CALENDAR_API_BASE`, `QIANJI_DRIVE_API_BASE` | Bot connectors | Point a connector at a proxy or a test server |
+| `QIANJI_{GITHUB,GOOGLE}_OAUTH_{CLIENT_ID,CLIENT_SECRET,BROKER_URL}` | Bot connectors, host build | OAuth app, from the environment or `.env.local`, or baked in at build time (see `.env.example`) |
+| `GITHUB_OAUTH_CLIENT_ID`, `GITHUB_OAUTH_CLIENT_SECRET`, `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_WORKSPACE_CLI_CLIENT_ID`, `GOOGLE_WORKSPACE_CLI_CLIENT_SECRET` | Bot connectors | Accepted aliases, used when the `QIANJI_` name is unset |
+
+---
+
+## 6. Mechanical Guardrails & Preserved Compatibility Boundaries
 
 ### Active Automated Guardrails
 1. **Renderer AST Reachability** ([`tests/test-reachability.test.ts`](../../tests/test-reachability.test.ts)): 0 unreachable non-ambient `.ts`/`.tsx` files under `src/` from `src/main.tsx` + `src/dev/tauriStub.ts`.
@@ -130,9 +147,6 @@ Verified cycle-free and boundary-clean by [`tests/test-package-boundaries.test.t
 
 ### Preserved External Plugin & Desktop Contracts (Verified Intact)
 All public compatibility guarantees remain 100% preserved and tracked in [PENDING_DECISIONS.md](PENDING_DECISIONS.md):
-- `@pid/*` external plugin aliases & `pid` manifest key (PD-01)
-- Legacy `ctx.contributions` & `dsh-better-sidebar` shim (PD-02)
-- `PID_HARNESS_TOKEN` / `PID_COMPUTER_HELPER` / `<workspace>/.pid/` fallbacks (PD-03)
-- `host.*` factory vs `src/builtin-plugins/*` fallback views & `SideChatPanel` parity (PD-04)
+- `dsh-better-sidebar` shim, mapped onto the `workbench.*` slots (`ctx.contributions` was removed, ADR 0027)
 - Safe Mode (`Ctrl+Shift+Alt+R` / `--safe-mode`), slot Abdication, and overridable backend `agent-loop`
 - All `.pid-*` legacy CSS selectors (PD-07)

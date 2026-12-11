@@ -5,12 +5,12 @@
  * (`harnessSessionStream.ts`), and checkpoint rewinds (`harnessRewind.ts`).
  */
 import type {
-  CommandListResult,
   CommandRunResult,
   PersistedEvent,
-  SessionGetResult,
+  RpcCallResult,
+  RpcNotificationOf,
+  RpcParamsOf,
   SessionInfo as HostSessionInfo,
-  SessionListResult,
   SessionResult,
   SessionSubscribeResult,
 } from "@qianji/protocol";
@@ -34,6 +34,7 @@ import {
 } from "./harnessRewind";
 import {
   createRuntimeSession,
+  type PermissionChange,
   dispatchSessionNotification,
   fetchProviderModelCatalog,
   filterVisibleTreeEvents,
@@ -101,8 +102,8 @@ export class HarnessRuntimes {
     });
   }
 
-  onNotification(method: string, listener: (params: unknown) => void, options?: { eagerConnect?: boolean }): () => void {
-    return this.transport.onNotification(method, listener, options);
+  onNotification<M extends string>(method: M, listener: (params: RpcNotificationOf<M>) => void, options?: { eagerConnect?: boolean }): () => void {
+    return this.transport.onNotification(method, listener as (params: unknown) => void, options);
   }
 
   subscribe(listener: Listener): () => void {
@@ -150,7 +151,7 @@ export class HarnessRuntimes {
     if (matchedPrefix !== undefined && sessionFile !== undefined) {
       runtime.sessionId = sessionFile.slice(matchedPrefix.length);
       if (side) {
-        const forked = await this.call<SessionResult>("session.fork", { sessionId: runtime.sessionId, side: true });
+        const forked = await this.call("session.fork", { sessionId: runtime.sessionId, side: true });
         runtime.sessionId = forked.session.id;
         runtime.side = true;
       }
@@ -201,21 +202,21 @@ export class HarnessRuntimes {
     await this.call("ui.respond", { requestId: request.id, value });
   }
   async syncPendingUi(targetRuntimeId?: string, connection?: HarnessConnection): Promise<void> {
-    const entries = await fetchPendingUiEvents((m, p) => (connection ? connection.call(m, p) : this.call(m, p)));
+    const entries = await fetchPendingUiEvents((method) => (connection ?? this).call(method));
     routePendingUiEvents(entries, { targetRuntimeId, runtimesOf: (sid) => this.runtimesOf(sid), getFallbackRuntime: () => (this.lastActive !== undefined ? this.runtimes.get(this.lastActive) : undefined), emit: (rid, evs) => this.emit(rid, evs) });
   }
 
-  call<T>(method: string, params?: Record<string, unknown>, options?: { timeoutMs?: number }): Promise<T> {
-    return this.transport.call<T>(method, params, options);
+  call<T = never, M extends string = string>(method: M, params?: RpcParamsOf<M>, options?: { timeoutMs?: number }): Promise<RpcCallResult<T, M>> {
+    return this.transport.call<RpcCallResult<T, M>>(method, params as Record<string, unknown> | undefined, options);
   }
 
   async listSessions(): Promise<HostSessionInfo[]> {
-    const { sessions } = await this.call<SessionListResult>("session.list");
+    const { sessions } = await this.call("session.list");
     return sessions.filter((session) => session.parent === undefined && session.side !== true);
   }
 
   async readEvents(sessionId: string): Promise<PersistedEvent[]> {
-    const { events } = await this.call<SessionSubscribeResult>("session.subscribe", { sessionId, afterSeq: 0 });
+    const { events } = await this.call("session.subscribe", { sessionId, afterSeq: 0 });
     if (this.runtimesOf(sessionId).length === 0) await this.call("session.unsubscribe", { sessionId }).catch(() => undefined);
     return events;
   }
@@ -229,14 +230,12 @@ export class HarnessRuntimes {
 
   async prompt(runtimeId: string, input: PromptInput): Promise<void> {
     const runtime = this.runtime(runtimeId);
-    await this.ensureSession(runtime);
-    await this.call("session.prompt", { sessionId: runtime.sessionId, content: promptContent(input) });
+    await this.call("session.prompt", { sessionId: await this.ensureSession(runtime), content: promptContent(input) });
   }
 
   async queue(runtimeId: string, behavior: "steer" | "followUp", input: PromptInput): Promise<void> {
     const runtime = this.runtime(runtimeId);
-    await this.ensureSession(runtime);
-    await this.call(behavior === "steer" ? "session.steer" : "session.followUp", { sessionId: runtime.sessionId, content: promptContent(input) });
+    await this.call(behavior === "steer" ? "session.steer" : "session.followUp", { sessionId: await this.ensureSession(runtime), content: promptContent(input) });
   }
 
   async abort(runtimeId: string): Promise<void> {
@@ -245,7 +244,7 @@ export class HarnessRuntimes {
     if (runtime.sessionId !== undefined) await this.call("session.abort", { sessionId: runtime.sessionId });
   }
 
-  async setPermission(runtimeId: string, change: { permission?: string; agentMode?: string }): Promise<void> {
+  async setPermission(runtimeId: string, change: PermissionChange): Promise<void> {
     const runtime = this.runtime(runtimeId);
     if (runtime.sessionId === undefined) {
       if (change.permission !== undefined) runtime.pendingPermission = change.permission;
@@ -262,7 +261,7 @@ export class HarnessRuntimes {
   async messages(runtimeId: string): Promise<UiMessage[]> {
     const runtime = this.runtime(runtimeId);
     if (runtime.sessionId === undefined) return [];
-    const replay = await this.call<SessionSubscribeResult>("session.subscribe", { sessionId: runtime.sessionId, afterSeq: 0 });
+    const replay = await this.call("session.subscribe", { sessionId: runtime.sessionId, afterSeq: 0 });
     this.applyReplayWatermark(runtime, replay);
     const { messages, translator, queueEvent } = replaySessionToUi(replay);
     runtime.translator = translator;
@@ -275,7 +274,7 @@ export class HarnessRuntimes {
   }
 
   async commands(cwd?: string): Promise<SlashCommand[]> {
-    const { commands } = await this.call<CommandListResult>("command.list", cwd ? { cwd } : {});
+    const { commands } = await this.call("command.list", cwd ? { cwd } : {});
     return commands.map((item): SlashCommand => ({
       name: item.name,
       description: item.description,
@@ -287,7 +286,7 @@ export class HarnessRuntimes {
   async runCommand(runtimeId: string, name: string, args: string, options?: { ensureSession?: boolean }): Promise<CommandRunResult> {
     const runtime = this.runtime(runtimeId);
     if (options?.ensureSession === true) await this.ensureSession(runtime);
-    return this.call<CommandRunResult>("command.run", {
+    return this.call("command.run", {
       name,
       args,
       cwd: runtime.cwd,
@@ -312,13 +311,13 @@ export class HarnessRuntimes {
     const seq = Number(entryId);
     const entry = (await this.readEvents(runtime.sessionId)).find((event) => event.seq === seq);
     if (entry === undefined) throw new Error("找不到要分叉的消息");
-    await this.switchTo(runtime, await this.call<SessionResult>("session.fork", { sessionId: runtime.sessionId, seq: entry.type === "user" ? seq - 1 : seq }));
+    await this.switchTo(runtime, await this.call("session.fork", { sessionId: runtime.sessionId, seq: entry.type === "user" ? seq - 1 : seq }));
   }
 
   async clone(runtimeId: string): Promise<void> {
     const runtime = this.runtime(runtimeId);
     if (runtime.sessionId === undefined) throw new Error("任务尚未开始");
-    await this.switchTo(runtime, await this.call<SessionResult>("session.fork", { sessionId: runtime.sessionId }));
+    await this.switchTo(runtime, await this.call("session.fork", { sessionId: runtime.sessionId }));
   }
 
   newSession(runtimeId: string): void {
@@ -357,8 +356,7 @@ export class HarnessRuntimes {
 
   async rename(runtimeId: string, name: string): Promise<void> {
     const runtime = this.runtime(runtimeId);
-    await this.ensureSession(runtime);
-    await this.call("session.rename", { sessionId: runtime.sessionId, title: name });
+    await this.call("session.rename", { sessionId: await this.ensureSession(runtime), title: name });
     runtime.title = name;
   }
 
@@ -403,7 +401,7 @@ export class HarnessRuntimes {
         ...(model === undefined ? {} : { model: await this.modelInfo(model) }),
       };
     }
-    const got = await this.call<SessionGetResult>("session.get", { sessionId: runtime.sessionId });
+    const got = await this.call("session.get", { sessionId: runtime.sessionId });
     if (got.model !== undefined) runtime.model = got.model;
     this.setRuntimeStreaming(runtime, got.status.running);
     return projectRuntimeState(got, this.sessionPrefix, (m) => this.modelInfo(m));
@@ -412,7 +410,7 @@ export class HarnessRuntimes {
   async stats(runtimeId: string): Promise<SessionStats> {
     const runtime = this.runtime(runtimeId);
     if (runtime.sessionId === undefined) throw new Error("任务尚未开始");
-    const got = await this.call<SessionGetResult>("session.get", { sessionId: runtime.sessionId });
+    const got = await this.call("session.get", { sessionId: runtime.sessionId });
     return projectSessionStats(got, this.sessionPrefix);
   }
 
@@ -441,13 +439,13 @@ export class HarnessRuntimes {
     if (previous !== undefined && this.runtimesOf(previous).length === 0) await this.call("session.unsubscribe", { sessionId: previous }).catch(() => undefined);
   }
 
-  private async ensureSession(runtime: HarnessRuntimeEntry): Promise<void> {
-    if (runtime.sessionId !== undefined) return;
-    await createRuntimeSession(await this.transport.rpc(), runtime, (entry) => this.attach(entry));
+  private async ensureSession(runtime: HarnessRuntimeEntry): Promise<string> {
+    if (runtime.sessionId === undefined) await createRuntimeSession(await this.transport.rpc(), runtime, (entry) => this.attach(entry));
+    return runtime.sessionId as string;
   }
 
   private async attach(runtime: HarnessRuntimeEntry): Promise<void> {
-    const replay = await this.call<SessionSubscribeResult>("session.subscribe", { sessionId: runtime.sessionId, afterSeq: runtime.lastSeq });
+    const replay = await this.call("session.subscribe", { sessionId: runtime.sessionId as string, afterSeq: runtime.lastSeq });
     this.applyReplayWatermark(runtime, replay);
     runtime.translator = seedTranslatorFromStatus(replay.status);
   }

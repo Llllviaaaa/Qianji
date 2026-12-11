@@ -89,7 +89,7 @@ describe("Harness Host plugin resilience & microkernel isolation (Phase 1)", () 
       JSON.stringify({
         name: "sloppy-plugin",
         version: "1.0.0",
-        pid: {
+        qianji: {
           id: "sloppy-plugin",
           name: "Sloppy Plugin Without ctx.effect",
           host: "./index.ts",
@@ -357,7 +357,7 @@ describe("Harness Host plugin resilience & microkernel isolation (Phase 1)", () 
         JSON.stringify({
           name: id,
           version: "2.0.0",
-          pid: {
+          qianji: {
             id,
             name: `Official ${id}`,
             host: "./index.ts",
@@ -403,7 +403,7 @@ describe("Harness Host plugin resilience & microkernel isolation (Phase 1)", () 
       JSON.stringify({
         name: "official-beta",
         version: "1.5.0-custom",
-        pid: { id: "official-beta", name: "User Customized Beta", host: "./index.ts" },
+        qianji: { id: "official-beta", name: "User Customized Beta", host: "./index.ts" },
       }),
     );
     writeFileSync(
@@ -548,7 +548,7 @@ describe("Harness Host plugin resilience & microkernel isolation (Phase 1)", () 
       JSON.stringify({
         name: "rogue-async",
         version: "1.0.0",
-        pid: { id: "rogue-async", name: "Rogue Async", host: "./index.ts" },
+        qianji: { id: "rogue-async", name: "Rogue Async", host: "./index.ts" },
       }),
     );
     writeFileSync(join(rogueDir, "index.ts"), `export function apply() {}`);
@@ -675,7 +675,7 @@ describe("Harness Host plugin resilience & microkernel isolation (Phase 1)", () 
       JSON.stringify({
         name: "alias-plugin",
         version: "1.0.0",
-        pid: { id: "alias-plugin", name: "Alias Plugin", host: "./index.ts", client: "./client.tsx" },
+        qianji: { id: "alias-plugin", name: "Alias Plugin", host: "./index.ts", client: "./client.tsx" },
       }),
     );
     writeFileSync(join(realTargetDir, "index.ts"), `export function apply() {}`);

@@ -5,11 +5,10 @@
  * onion decorators (`ctx.slots.wrap`), ownership-bound `renderSlot` / `renderSlotChain`,
  * and `<SlotRoot>`. Boundaries, chain logic, and factory hosting live in sibling modules.
  */
-import { useContext, useMemo, useSyncExternalStore, type ReactNode } from "react";
+import { Suspense, useContext, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import {
   createResourceCell,
-  LegacyContributionHost,
   resolveTranslator,
   SessionArea,
   SessionProvider,
@@ -20,7 +19,6 @@ import {
   useResource,
   useSlotScope,
   WrapperErrorBoundary,
-  type LegacyContributionHostProps,
   type ResourceCell,
   type ResourceServiceLike,
   type SessionAreaProps,
@@ -51,7 +49,6 @@ import {
 
 export {
   createResourceCell,
-  LegacyContributionHost,
   resolveChainItems,
   SessionArea,
   SessionProvider,
@@ -61,7 +58,6 @@ export {
   useResource,
   useSlotScope,
   WrapperErrorBoundary,
-  type LegacyContributionHostProps,
   type ResolvedChainItem,
   type ResourceCell,
   type ResourceServiceLike,
@@ -357,14 +353,17 @@ export function SlotHost({
           registry.abdication.clearSlotCrash(slotKey, entry.id, entry.pluginId);
         }}
       >
-        <EntryInvokeBody
-          entry={entry}
-          registry={registry}
-          rootCtx={rootCtx}
-          ownerProps={ownerProps}
-          scopeTarget={scopeTarget}
-          selected={selected}
-        />
+        {/* A lazy entry loads on its own, without blanking its neighbours. */}
+        <Suspense fallback={null}>
+          <EntryInvokeBody
+            entry={entry}
+            registry={registry}
+            rootCtx={rootCtx}
+            ownerProps={ownerProps}
+            scopeTarget={scopeTarget}
+            selected={selected}
+          />
+        </Suspense>
       </SlotKernelErrorBoundary>
     </div>
   );

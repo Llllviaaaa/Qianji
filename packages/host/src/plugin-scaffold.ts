@@ -442,21 +442,21 @@ function FullstackPanel() {
 }
 
 export const name = ${JSON.stringify(`${pluginId}-client`)};
-export const inject = ["contributions", "styles"];
+export const inject = ["slots", "menuService", "styles"];
 
 export function apply(ctx: Context): void {
   ctx.styles.inject(PANEL_CSS, "panel");
 
-  ctx.contributions.registerRightWorkbenchTab({
+  ctx.slots.register("workbench.panes", {
     id: PANEL_TAB_ID,
-    label: ${JSON.stringify(title)},
-    icon: <Blocks size={13} />,
-    render: () => <FullstackPanel />,
+    key: PANEL_TAB_ID,
+    meta: { label: ${JSON.stringify(title)}, icon: <Blocks size={13} /> },
+    component: () => <FullstackPanel />,
   });
 
-  // Extension tabs are auto-discovered by the Right Workbench switcher & Inspector.
+  // Extension panes are auto-discovered by the Right Workbench switcher & Inspector.
   // Pair with a quiet Tools menu command instead of adding persistent topbar buttons.
-  ctx.contributions.registerMenuItem({
+  ctx.menuService.register({
     id: "${toolPrefix}-open-menu",
     location: "menubar.tools",
     label: ${JSON.stringify(`打开 ${title}`)},

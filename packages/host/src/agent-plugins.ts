@@ -71,7 +71,7 @@ export interface FeatureOptions {
   permission?: PermissionMode;
   /** Run scheduled tasks: only the long-running host does, never a headless run. */
   scheduler?: { defaultModel: () => { provider: string; model: string } | undefined };
-  /** Where the computer helper is when harness.json does not say (`PID_COMPUTER_HELPER`). */
+  /** Where the computer helper is when harness.json does not say (`QIANJI_COMPUTER_HELPER`). */
   computerHelper?: string;
   /** Decrypts the desktop's MCP secrets file, when one is configured. */
   codec?: SecretCodec;

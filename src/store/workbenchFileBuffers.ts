@@ -2,7 +2,6 @@
  * Workbench file-buffer state, path/preview helpers, and editor load/save/close
  * actions (`src/store/workbenchFileBuffers.ts`).
  */
-import type { WorkbenchPreviewUrlResult } from "@qianji/protocol";
 import { agent } from "../lib/agent";
 import { describeError } from "../lib/errors";
 import { harnessRuntimes, isRpcMethodNotFound } from "../lib/harnessRuntime";
@@ -94,7 +93,7 @@ export function resolveWorkspaceActiveFilePath(
 export async function resolveWorkspacePreviewUrl(cwd: string, path: string): Promise<string | null> {
   if (!cwd.trim() || !path.trim()) return null;
   try {
-    const res = await harnessRuntimes.call<WorkbenchPreviewUrlResult>("workbench.previewUrl", { cwd, path });
+    const res = await harnessRuntimes.call("workbench.previewUrl", { cwd, path });
     return res.url ?? null;
   } catch (error) {
     if (isRpcMethodNotFound(error)) return null;

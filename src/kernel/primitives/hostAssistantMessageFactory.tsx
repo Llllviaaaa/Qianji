@@ -49,9 +49,9 @@ import { useWorkbenchStore } from "../../store/workbenchStore";
 import type { UiMessage, UiToolCall, WorkStep } from "../../types";
 import { SlotKernelContext } from "../slots/boundaries";
 import { clientSlotsRegistry } from "../slots/registry";
+import { hasCustomToolSlot } from "../runtime/featureSlotQueries";
 
 const DEFAULT_THINKING_ENTRY_ID = "core-conversation:thinking";
-const DEFAULT_TOOL_CALL_ENTRY_ID = "core-conversation:toolCall";
 
 export interface HostAssistantMessageFactoryProps {
   readonly message: UiMessage;
@@ -137,17 +137,6 @@ export function HostAssistantMessageFactory({
           entry.id !== DEFAULT_THINKING_ENTRY_ID &&
           !registry.abdication.isAbdicated("conversation.thinking", entry.id, entry.pluginId),
       );
-
-  const hasCustomToolSlot = (toolName: string): boolean => {
-    if (registry.getWrappers("conversation.toolCall").length > 0) return true;
-    return registry
-      .getKeyedCandidates("conversation.toolCall", toolName)
-      .some(
-        (entry) =>
-          entry.id !== DEFAULT_TOOL_CALL_ENTRY_ID &&
-          !registry.abdication.isAbdicated("conversation.toolCall", entry.id, entry.pluginId),
-      );
-  };
 
   const normalizedAssistant = extractInlineThinking(message.content, message.thinking);
   const assistantContent = normalizedAssistant.content;
@@ -262,7 +251,7 @@ export function HostAssistantMessageFactory({
     if (step.kind === "note") return null;
 
     const isInlineUiTool = step.call.name === "render_ui" || step.call.name === "update_ui";
-    if (!isInlineUiTool && hasCustomToolSlot(step.call.name) && renderToolCall !== undefined) {
+    if (!isInlineUiTool && hasCustomToolSlot(step.call.name, registry) && renderToolCall !== undefined) {
       return <div key={step.call.id}>{renderToolCall(step.call)}</div>;
     }
 

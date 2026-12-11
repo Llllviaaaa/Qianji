@@ -9,7 +9,6 @@ import { useAppStore } from "../store";
 import { showToast } from "../notifications";
 import { agent } from "../lib/agent";
 import { stripCodeReviewDirectives } from "@qianji/protocol";
-import { matchCodeBlockRenderer, useClientContributions } from "../lib/clientContributions";
 import { describeError } from "../lib/errors";
 import { FILE_SCHEME, INLINE_FILE_RE, fileHref, linkifyFilePaths, normalizeMarkdownUrl, parseFileHref } from "../lib/markdownFileLinks";
 import { isRichContentLanguage, parseRichContent } from "../lib/richContent";
@@ -19,7 +18,6 @@ import { INTELLIGENT_UI_FENCE_LANGUAGE, parseIntelligentUiFence } from "../lib/i
 import { SlotHost } from "@qianji/client-slots";
 import { useCodeBlockSlotStatus } from "../kernel/runtime/featureSlotQueries";
 import { useIntelligentUiStore } from "../store/intelligentUiStore";
-import { SlotEntryHost } from "./common/ErrorBoundary";
 import { DiagramBlock, diagramKindForLanguage } from "./DiagramBlock";
 import { IntelligentUiCard } from "./IntelligentUiCard";
 import { RichContent } from "./RichContent";
@@ -162,7 +160,6 @@ function MarkdownPre({
   const { language, text } = codeFenceDetails(children);
   const intelligentUiEnabled = useIntelligentUiStore((state) => state.pluginEnabled);
   const { hasSlotEntry, allowPrebootDiagramFallback } = useCodeBlockSlotStatus(language);
-  const { codeBlockRenderers } = useClientContributions();
   const cwd = useAppStore((state) => state.cwd);
   const sessionFile = useAppStore((state) => state.sessionFile);
   const richDocument = useMemo(
@@ -176,17 +173,6 @@ function MarkdownPre({
   }, [intelligentUiEnabled, language, text]);
   if (richDocument) return <RichContent document={richDocument} />;
   if (intelligentUiGroup) return <IntelligentUiCard group={intelligentUiGroup} mode="inline" />;
-  const pluginRenderer = matchCodeBlockRenderer(codeBlockRenderers, language);
-  if (pluginRenderer) {
-    return (
-      <SlotEntryHost
-        entry={pluginRenderer}
-        context={{ cwd, sessionFile, language, code: text }}
-        slotName="markdown.codeBlock"
-        className="markdown-plugin-block"
-      />
-    );
-  }
   if (hasSlotEntry) {
     const normalizedLang = language.trim().toLowerCase() || "text";
     return (

@@ -1,8 +1,9 @@
 import type { Context } from "@deepseek-ai/cordis";
+import type { ReactNode } from "react";
 import { Code2, GitCompare, Sparkles, Zap } from "lucide-react";
 
 export const name = "quick-prompts";
-export const inject = ["contributions"];
+export const inject = ["slots"];
 
 export interface QuickPromptsConfig {
   sendImmediately?: boolean;
@@ -19,61 +20,37 @@ const GIT_PROMPT = "检查当前工作区的 Git 未提交变更，总结风险�
 
 export function apply(ctx: Context, rawConfig: QuickPromptsConfig = {}): void {
   const sendImmediately = rawConfig.sendImmediately === true;
-  const triggerPrompt = (
-    prompt: string,
-    actions: { prefillComposer: (text: string) => void; sendPrompt: (text: string) => void },
-  ) => {
-    if (sendImmediately) {
-      actions.sendPrompt(prompt);
-    } else {
-      actions.prefillComposer(prompt);
-    }
+  const addStarter = (id: string, order: number, label: string, icon: ReactNode, prompt: string) => {
+    ctx.slots.register("home.quickActions", {
+      id: `quick-prompts:${id}`,
+      order,
+      component: ({ prefillComposer, sendPrompt }) => (
+        <button
+          type="button"
+          className="dsh-home-starter-pill"
+          onClick={() => (sendImmediately ? sendPrompt : prefillComposer)(prompt)}
+        >
+          {icon}
+          <span>{label}</span>
+        </button>
+      ),
+    });
   };
 
   if (rawConfig.showArchitecture !== false) {
-    ctx.contributions.registerHomeQuickAction({
-      id: "quick-prompts:architecture",
-      label: "梳理项目架构",
-      icon: <Code2 size={13} strokeWidth={1.8} />,
-      prompt: ARCH_PROMPT,
-      order: 10,
-      onSelect: (actions) => triggerPrompt(ARCH_PROMPT, actions),
-    });
+    addStarter("architecture", 10, "梳理项目架构", <Code2 size={13} strokeWidth={1.8} />, ARCH_PROMPT);
   }
-
   if (rawConfig.showBugHunt !== false) {
-    ctx.contributions.registerHomeQuickAction({
-      id: "quick-prompts:bug-hunt",
-      label: "排查潜在缺陷",
-      icon: <Sparkles size={13} strokeWidth={1.8} />,
-      prompt: BUG_PROMPT,
-      order: 20,
-      onSelect: (actions) => triggerPrompt(BUG_PROMPT, actions),
-    });
+    addStarter("bug-hunt", 20, "排查潜在缺陷", <Sparkles size={13} strokeWidth={1.8} />, BUG_PROMPT);
   }
-
   if (rawConfig.showGitReview !== false) {
-    ctx.contributions.registerHomeQuickAction({
-      id: "quick-prompts:git-review",
-      label: "审查未提交变更",
-      icon: <GitCompare size={13} strokeWidth={1.8} />,
-      prompt: GIT_PROMPT,
-      order: 30,
-      onSelect: (actions) => triggerPrompt(GIT_PROMPT, actions),
-    });
+    addStarter("git-review", 30, "审查未提交变更", <GitCompare size={13} strokeWidth={1.8} />, GIT_PROMPT);
   }
 
   const customLabel = typeof rawConfig.customLabel === "string" ? rawConfig.customLabel.trim() : "";
   const customPrompt = typeof rawConfig.customPrompt === "string" ? rawConfig.customPrompt.trim() : "";
   if (customLabel !== "" && customPrompt !== "") {
-    ctx.contributions.registerHomeQuickAction({
-      id: "quick-prompts:custom",
-      label: customLabel,
-      icon: <Zap size={13} strokeWidth={1.8} />,
-      prompt: customPrompt,
-      order: 40,
-      onSelect: (actions) => triggerPrompt(customPrompt, actions),
-    });
+    addStarter("custom", 40, customLabel, <Zap size={13} strokeWidth={1.8} />, customPrompt);
   }
 }
 

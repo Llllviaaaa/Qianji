@@ -20,7 +20,6 @@ import {
 } from "../src/components/plugins/pluginHelpers.tsx";
 import {
   ClientContributionRegistry,
-  ClientContributionService,
   ClientStylesService,
 } from "../src/lib/clientContributions.ts";
 import {
@@ -421,16 +420,19 @@ describe("Official bundled feature plugins suite", () => {
     expect(host.ctx.tools.get("create_goal")).toBeDefined();
   });
 
-  it("mounts all newly pluginized client modules cleanly into ClientContributionRegistry & gates workbench features", async () => {
+  it("mounts all newly pluginized client modules into slots and services & gates workbench features", async () => {
     const restoreDom = installMockDom();
     disposers.push(restoreDom);
 
     const registry = new ClientContributionRegistry();
+    const slots = new SlotRegistry();
     const root = new Context();
-    await root.plugin(ClientContributionService, registry);
+    await root.plugin(ClientSlotsService, slots);
     await root.plugin(ClientStylesService);
+    await registerFrontendServices(root, { shortcutTarget: null, contributionRegistry: registry });
     disposers.push(() => {
       void root.fiber.dispose();
+      slots.dispose();
     });
 
     await root.plugin(goalTrackerClient);
@@ -441,38 +443,38 @@ describe("Official bundled feature plugins suite", () => {
     await root.plugin(diagramViewerClient);
     await root.plugin(sideChatClient, {});
 
-    const snap = registry.getSnapshot();
-    expect(snap.homeQuickActions.map((a) => a.id)).toEqual([
+    const ids = (slot: string) => slots.getListEntries(slot).map((entry) => entry.id);
+    expect(ids("home.quickActions")).toEqual([
       "quick-prompts:architecture",
       "quick-prompts:bug-hunt",
       "quick-prompts:git-review",
     ]);
-    expect(snap.messageActions.some((a) => a.id === "message-actions:assistant")).toBe(true);
-    expect(snap.pages.some((p) => p.id === "sites")).toBe(false);
-    expect(snap.fileViewers.some((v) => v.id === "diagram-viewer:file")).toBe(true);
-    expect(snap.composerBanners.some((b) => b.id === "goal-tracker:banner")).toBe(true);
-    expect(snap.keybindings.some((k) => k.id === "side-chat:toggle" && k.key === "Ctrl+Alt+S")).toBe(true);
-    expect(snap.menuItems.some((m) => m.id === "code-review:open-panel-tools")).toBe(true);
-    expect(snap.menuItems.some((m) => m.id === "web-preview:sites-menu")).toBe(false);
-    expect(snap.slashInterceptors.some((s) => s.id === "web-preview:slash")).toBe(true);
-    expect(snap.menuItems.some((m) => m.id === "side-chat:thread-menu")).toBe(true);
+    expect(ids("conversation.message.actions")).toContain("message-actions:assistant");
+    expect(ids("composer.banners")).toContain("goal-tracker:banner");
+    expect(root.shortcutService.getSnapshot().shortcuts).toContainEqual(
+      expect.objectContaining({ id: "side-chat:toggle", key: "Ctrl+Alt+S" }),
+    );
+    const snap = registry.getSnapshot();
+    const menuIds = snap.menuItems.map((item) => item.id);
+    expect(menuIds).toContain("code-review:open-panel-tools");
+    expect(menuIds).toContain("side-chat:thread-menu");
+    expect(menuIds).not.toContain("web-preview:sites-menu");
+    expect(snap.slashInterceptors.map((item) => item.id)).toContain("web-preview:slash");
 
     // Render client widgets via SSR to ensure zero throw on initial render
 
-    const viewer = snap.fileViewers.find((v) => v.id === "diagram-viewer:file");
-    expect(viewer).toBeDefined();
+    const viewer = slots.getKeyedCandidates("workbench.fileViewer", "docs/flow.mmd")[0];
+    expect(viewer?.id).toBe("diagram-viewer:file");
     if (viewer) {
       const html = renderToStaticMarkup(
-        createElement(() =>
-          viewer.render({
-            cwd: "/demo",
-            sessionFile: null,
-            path: "docs/flow.mmd",
-            content: "graph TD; A-->B;",
-            isBinary: false,
-            size: 18,
-          }),
-        ),
+        createElement(viewer.component, {
+          cwd: "/demo",
+          sessionFile: null,
+          path: "docs/flow.mmd",
+          content: "graph TD; A-->B;",
+          isBinary: false,
+          size: 18,
+        }),
       );
       expect(html).toContain("Mermaid 图表");
     }

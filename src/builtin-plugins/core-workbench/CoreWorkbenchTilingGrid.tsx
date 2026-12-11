@@ -20,7 +20,6 @@ import {
   X,
 } from "lucide-react";
 import {
-  useClientContributions,
   useFrontendService,
   useSessionState,
   useWorkbenchState,
@@ -28,7 +27,6 @@ import {
   type PaneDropZone,
 } from "@qianji/client";
 import {
-  LegacyContributionHost,
   type SlotComponentProps,
   type WorkbenchTilingGridSlotProps,
 } from "@qianji/client-slots";
@@ -89,15 +87,14 @@ export function CoreWorkbenchTilingGrid({
   const session = useSessionState(ctx);
   const workbenchService = useFrontendService("workbenchService", ctx);
   const workspaceService = useFrontendService("workspaceService", ctx);
-  const contributions = useClientContributions();
   const registry = ctx?.get("slots")?.registry;
   useSlotRegistryVersion(registry);
 
   const cwd = propCwd ?? workspace?.cwd ?? "";
   const sessionFile = propSessionFile !== undefined ? propSessionFile : (session?.sessionFile ?? null);
   const rawOpenPanes = propOpenPanes ?? workbench?.openPanes ?? [];
-  const activePanes = filterRegisteredPanes(rawOpenPanes, registry, contributions.rightWorkbenchTabs);
-  const availablePanes = listAvailableWorkbenchPanes(registry, contributions.rightWorkbenchTabs, activePanes);
+  const activePanes = filterRegisteredPanes(rawOpenPanes, registry);
+  const availablePanes = listAvailableWorkbenchPanes(registry, activePanes);
   const maximizedPaneId = propMaximizedPaneId !== undefined ? propMaximizedPaneId : (workbench?.maximizedPaneId ?? null);
   const rightMaximized = workbench?.rightMaximized ?? false;
   const inspectorOpen = workbench?.inspectorOpen ?? false;
@@ -301,25 +298,13 @@ export function CoreWorkbenchTilingGrid({
           const isOpen = activePanes.includes(paneId);
           const visible = visibleMaximizedId !== null ? paneId === visibleMaximizedId : isOpen;
           const paneMaximized = visibleMaximizedId === paneId && fullMaximized;
-          const title = resolvePaneTitle(paneId, contributions.rightWorkbenchTabs);
+          const title = resolvePaneTitle(paneId, registry);
           const dropZone = dragState?.targetId === paneId ? dragState.zone : null;
           const isDragging = dragState?.sourceId === paneId;
           const soleDismissible = !inspectorOpen && activePanes.length === 1;
           const closeTitle = soleDismissible ? "隐藏工作台 (Ctrl+Alt+B)" : `关闭${title}`;
           const maxTitle = paneMaximized ? "还原宽度" : "最大化工作台";
-          const legacyTab = contributions.rightWorkbenchTabs.find((tab) => tab.id === paneId);
           const reviewCount = git?.files.length ?? 0;
-
-          const legacyFallback =
-            legacyTab !== undefined ? (
-              <LegacyContributionHost
-                pluginId={legacyTab.pluginId ?? legacyTab.id}
-                entryId={legacyTab.id}
-                slotKey="rightWorkbenchTabs"
-                renderFn={legacyTab.render}
-                context={{ cwd, sessionFile }}
-              />
-            ) : null;
 
           return (
             <section
@@ -418,7 +403,7 @@ export function CoreWorkbenchTilingGrid({
                         }
                       : {}),
                   },
-                  { key: paneId, fallback: legacyFallback },
+                  { key: paneId },
                 )}
               </div>
             </section>

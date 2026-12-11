@@ -1,8 +1,4 @@
-/**
- * Scheduled task definitions and next-run computation, ported from the
- * desktop's Rust scheduler (`src-tauri/src/scheduler.rs`,
- * `commands/schedule.rs`), which keeps serving the Pi engine until P5.
- */
+/** Scheduled task definitions and next-run computation. */
 import { FREQUENCIES, UNATTENDED_PERMISSIONS } from "@qianji/protocol";
 import type { UnattendedPermission, ScheduledRunStatus, Frequency } from "@qianji/protocol";
 

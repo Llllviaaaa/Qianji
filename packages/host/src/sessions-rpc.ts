@@ -30,7 +30,7 @@ import {
   type UsageSummaryResult,
 } from "@qianji/protocol";
 import { currentBranch, sessionMarkdown, settledSeq, type Session, type SessionEvent, type SessionSummary } from "@qianji/session";
-import { asObject, optNumber, reqSession, reqString, type RpcCall, RpcError, type RpcParams } from "@qianji/rpc";
+import { asObject, optNumber, reqSession, reqString, type RpcCall, RpcError, type RpcParams, type RpcMethodTable } from "@qianji/rpc";
 
 export const name = "qianji-sessions-rpc";
 export const inject = ["rpc", "sessions", "agents", "llm"];
@@ -219,7 +219,7 @@ export function apply(ctx: Context, config: Config = {}): void {
     return cost > 0 ? { ...summary, estimatedCostUsd: cost } : summary;
   };
 
-  const methods: Record<string, (p: RpcParams, call: RpcCall) => unknown> = {
+  const methods: RpcMethodTable<[p: RpcParams, call: RpcCall]> = {
     "session.create": (p): SessionResult => {
       const cwd = reqString(p, "cwd", { trim: false, allowWhitespace: true });
       if (!isAbsolute(cwd) || !existsSync(cwd) || !statSync(cwd).isDirectory()) {

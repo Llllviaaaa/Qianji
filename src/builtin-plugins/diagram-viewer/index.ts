@@ -9,7 +9,6 @@
  */
 import { createElement } from "react";
 import type { Context, Plugin } from "@deepseek-ai/cordis";
-import { DiagramBlock, DiagramFileViewer, type DiagramKind } from "./DiagramBlock";
 
 export const DIAGRAM_VIEWER_PLUGIN_ID = "diagram-viewer";
 
@@ -50,11 +49,7 @@ export const diagramViewerPlugin: Plugin<DiagramViewerConfig> = {
               createElement("code", { className: "language-mermaid" }, code),
             );
           }
-          return renderFactory(
-            "host.diagram.block",
-            { kind: "mermaid", source: code },
-            { fallback: createElement(DiagramBlock, { kind: "mermaid", source: code }) },
-          );
+          return renderFactory("host.diagram.block", { kind: "mermaid", source: code });
         },
       });
 
@@ -63,12 +58,8 @@ export const diagramViewerPlugin: Plugin<DiagramViewerConfig> = {
         key: [".mmd", ".mermaid"],
         matchKey: (route) => matchesExtensionRoute(route, ["mmd", "mermaid"]),
         priority: 0,
-        component: ({ path, content, renderFactory }) =>
-          renderFactory(
-            "host.diagram.block",
-            { kind: "mermaid", source: content },
-            { fallback: createElement(DiagramFileViewer, { kind: "mermaid", path, content }) },
-          ),
+        component: ({ content, renderFactory }) =>
+          renderFactory("host.diagram.block", { kind: "mermaid", source: content }),
       });
     }
 
@@ -89,11 +80,7 @@ export const diagramViewerPlugin: Plugin<DiagramViewerConfig> = {
               createElement("code", { className: "language-plantuml" }, code),
             );
           }
-          return renderFactory(
-            "host.diagram.block",
-            { kind: "plantuml", source: code },
-            { fallback: createElement(DiagramBlock, { kind: "plantuml", source: code }) },
-          );
+          return renderFactory("host.diagram.block", { kind: "plantuml", source: code });
         },
       });
 
@@ -102,16 +89,11 @@ export const diagramViewerPlugin: Plugin<DiagramViewerConfig> = {
         key: [".puml", ".plantuml"],
         matchKey: (route) => matchesExtensionRoute(route, ["puml", "plantuml", "wsd"]),
         priority: 0,
-        component: ({ path, content, renderFactory }) =>
-          renderFactory(
-            "host.diagram.block",
-            { kind: "plantuml", source: content },
-            { fallback: createElement(DiagramFileViewer, { kind: "plantuml", path, content }) },
-          ),
+        component: ({ content, renderFactory }) =>
+          renderFactory("host.diagram.block", { kind: "plantuml", source: content }),
       });
     }
   },
 };
 
-export { DiagramBlock, DiagramFileViewer, type DiagramKind };
 export default diagramViewerPlugin;

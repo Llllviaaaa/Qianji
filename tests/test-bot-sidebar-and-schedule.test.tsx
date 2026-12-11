@@ -20,7 +20,8 @@ import { Tools } from "@qianji/tools";
 import { Ui } from "@qianji/ui";
 import { Schedule, nextRunAfter } from "../packages/schedule/src/index";
 import { createHost } from "../packages/host/src/host";
-import * as botHostPlugin from "../packages/host/src/bot/index";
+import * as botHostPlugin from "../packages/bot/src/index";
+import { BOT_VIEW_KEYS, loadLazyViews } from "./helpers/lazyViews";
 import { botModePlugin } from "../src/builtin-plugins/bot-mode";
 import { BotScheduledNlQuickBar } from "../src/builtin-plugins/bot-mode/BotScheduledEditorPane";
 import { BotDrawerTopBar, BotDrawerThreadRow } from "../src/builtin-plugins/bot-mode/BotSideDrawerMenus";
@@ -51,6 +52,7 @@ async function createBotShellHarness() {
   await registerFrontendServices(root, { shortcutTarget: null });
   const shellFiber = await root.plugin(coreShellPlugin);
   const botFiber = await root.plugin(botModePlugin);
+  await loadLazyViews(registry, BOT_VIEW_KEYS);
   return {
     root,
     renderHtml: () => renderToStaticMarkup(createElement(SlotRoot, { registry, ctx: root })),

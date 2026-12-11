@@ -18,10 +18,10 @@ export interface PendingUiTargetRuntime {
 }
 
 export async function fetchPendingUiEvents(
-  call: <T>(method: string, params?: Record<string, unknown>) => Promise<T>,
+  call: (method: "ui.pending") => Promise<UiPendingResult>,
 ): Promise<PendingUiRouteEntry[]> {
   try {
-    const result = await call<UiPendingResult>("ui.pending");
+    const result = await call("ui.pending");
     const rawList = Array.isArray(result?.requests) ? result.requests : [];
     const entries: PendingUiRouteEntry[] = [];
     for (const item of rawList) {

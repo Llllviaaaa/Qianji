@@ -11,8 +11,8 @@ import { IconChevronDown } from "./DshIcons";
 import { IntelligentUiCard } from "./IntelligentUiCard";
 import { Markdown } from "./Markdown";
 import {
-  AssistantExtraActions,
   MessageIconActions,
+  PluginMessageActions,
   TerminalOrNoticeMessageRow,
 } from "./message/MessageActionToolbar";
 import {
@@ -34,7 +34,7 @@ import {
 import { ReasoningRow, RunningRow, ProcessSegments } from "./message/MessageProcessBlocks";
 import { TurnErrorCard, TurnIncompleteBanner } from "./message/TurnErrorCard";
 import { UserMessageRow } from "./message/UserMessageRow";
-import { ToolCall } from "./ToolCall";
+import { SlottedToolCall } from "./ToolCall";
 
 export {
   buildProcessSummary,
@@ -186,7 +186,7 @@ export const Message = memo(function Message({
     const mergeMeta = mergedFileTools.get(step.call.id);
     const head = mergeMeta?.headId === step.call.id;
     return (
-      <ToolCall
+      <SlottedToolCall
         call={step.call}
         key={step.call.id}
         mergedCount={head ? mergeMeta.count : undefined}
@@ -304,11 +304,11 @@ export const Message = memo(function Message({
           copyTitle={copyTitle}
           className="dshc-turn-actions"
           extraActions={(
-            <AssistantExtraActions
+            <PluginMessageActions
               message={message}
-              assistantContent={assistantContent}
-              slotCwd={slotCwd}
-              slotSessionFile={slotSessionFile}
+              contentText={assistantContent}
+              cwd={slotCwd}
+              sessionFile={slotSessionFile}
             />
           )}
         />

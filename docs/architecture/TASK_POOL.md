@@ -184,3 +184,22 @@ Branch `refactor/entropy-round-2` off `68aa613`. One commit per batch; every bat
 - [x] **R2-79 — Drag a pane by its title** (PD-15).
 - [x] **R2-80 — ESLint guardrail timeout**: 90 s, like the other heavy tests in that file.
 - [x] **R2-81 — Vulnerable dependencies**: `cross-spawn`, `dompurify`, `ws`, `minimatch` and `serde_json` moved to patched releases; `npm audit` and `cargo audit` pass.
+
+## Round 3 — approved decisions ([ADR 0027](../adr/0027-retire-compatibility-layers.md))
+
+Branch `refactor/entropy-round-3`, stacked on round 2. Delete first, then restructure.
+
+- [x] **R3-1 — Standalone fallbacks** (PD-04): deleted; each built-in component now only calls its `host.*` view, and the slot kernel's error card covers a crash. About 5,000 lines out of `src/`. `test-canonical-implementations` fails if a built-in plugin gives a host view a `fallback` again.
+- [x] **R3-2 — `@pid/*` and the `pid` manifest key** (PD-01): removed; `test-retired-names` keeps them out.
+- [x] **R3-3 — `PID_*` env fallbacks and `<workspace>/.pid/`** (PD-03): removed. Kept the `~/.pid` data migration, `PID_SECRET_` and the `PIDESKTOP_*` hook variables.
+- [x] **R3-4 — `ctx.contributions`** (PD-02): slot entries can name themselves (`meta`), `plugins/*`, templates and docs use `ctx.slots` and the frontend services, and the old API, its slot mirror and its host rendering paths are deleted. `test-retired-names` keeps it out; the SDK reference's examples are now type-checked against the offline declarations, which caught a wrong `StoreDecl`.
+- [x] **R3-5 — Execution node gateway command** (PD-14): `qianji-harness gateway`, documented in [EXECUTION_NODE.md](../EXECUTION_NODE.md); smoke-tested from the bundled `host.mjs` on Windows, not on Linux.
+- [x] **R3-6 — Lazy-load `bot-mode` and `swarm`** (PD-09): the startup script went from 2,356 kB to 1,193 kB (gzip 708 → 365 kB). `test-lazy-builtin-plugins` fails if either entry imports a view statically again.
+- [x] **R3-7 — Extract `@qianji/bot`** (PD-06): 66 files moved out of `@qianji/host`, with `ctx.connectors` and the MCP OAuth store. Loopback listening, constant-time token comparison and the mounting-plugin context moved down to `@qianji/kernel`. `test-package-boundaries` lists the four new edges.
+- [x] **R3-8 — Typed RPC method map** (PD-12): all 168 Host methods are declared in `RpcMethodMap`; `ctx.rpc.method` checks each handler's result and the renderer's `call` checks params and types the result. `test-rpc-method-map` fails on an undeclared method, an untyped handler table, or a call that overrides the types. It caught the Bot Heartbeat switch sending a field the Host ignored, so the switch flipped back (fixed). Params are still validated at runtime on the Host.
+- [x] **R3-9 — MCP file writes were missing from a session's changes**: the renderer had its own edit rule; it now uses the protocol's.
+- [x] **R3-10 — Stale paths in comments**: 50 files moved in R3-7 still named their old path, and three other comments pointed at deleted files. Fixed; `test-source-path-references` fails on a repository path that does not exist.
+- [x] **R3-11 — Notification payloads were typed by each listener**: R3-8 covered method calls only. `RpcNotificationMap` declares all 20 Host notifications; the casts and one re-declared payload shape in the renderer are gone, and the guard fails on an undeclared notification.
+- [x] **R3-12 — Runtime overrides were undocumented**: the API base and bundled-directory variables and the OAuth aliases appeared only in code. Listed in the architecture map; `test-env-vars-documented` fails on a new one.
+- [x] **R3-13 — Two MCP failures bypassed the Host log**: `console.error` skipped redaction and the log file. They go to `ctx.logger`; ESLint forbids `console` in `packages/*/src`.
+- [x] **R3-14 — A caught value's message was read by casting**: 19 places wrote `(error as Error).message`, which shows `undefined` for a thrown non-`Error`. All use `errorMessage`; `test-canonical-implementations` fails on the cast.

@@ -62,7 +62,7 @@ const FORBID_RAW_SLOT_RENDER_SYNTAX = {
   selector:
     "CallExpression[callee.type='MemberExpression'][callee.object.name!='mermaid'][callee.object.name!='renderer'][callee.property.name='render']",
   message:
-    "Never invoke plugin contribution .render() directly in host or builtin-plugin components; mount via <SlotEntryHost>, <PluginSlot>, or <SlotHost> so synchronous throws and Hooks stay isolated in a child Fiber.",
+    "Never invoke plugin contribution .render() directly in host or builtin-plugin components; mount via <SlotHost> so synchronous throws and Hooks stay isolated in a child Fiber.",
 };
 
 const BUILTIN_PLUGIN_DYNAMIC_SYNTAX = [
@@ -295,6 +295,14 @@ export default tseslint.config(
     files: ["packages/**/*.ts"],
     languageOptions: {
       globals: { ...globals.node },
+    },
+  },
+
+  {
+    // The Host logs through `ctx.logger`, which redacts secrets and writes the log file.
+    files: ["packages/*/src/**/*.ts"],
+    rules: {
+      "no-console": "error",
     },
   },
 );

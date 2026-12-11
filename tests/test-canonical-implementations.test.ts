@@ -66,10 +66,10 @@ const CANONICAL_HOMES: Record<string, string | null> = {
   boundPort: null,
   boundWebServerPort: null,
   // Bot account connectors: one Gmail normalizer, one calendar day digest.
-  normalizeGmailMessage: "packages/host/src/bot/connectors/gmail-message.ts",
-  decodeBase64UrlUtf8: "packages/host/src/bot/connectors/gmail-message.ts",
-  extractMimePlainText: "packages/host/src/bot/connectors/gmail-message.ts",
-  summarizeCalendarDay: "packages/host/src/bot/connectors/calendar-connector.ts",
+  normalizeGmailMessage: "packages/bot/src/connectors/gmail-message.ts",
+  decodeBase64UrlUtf8: "packages/bot/src/connectors/gmail-message.ts",
+  extractMimePlainText: "packages/bot/src/connectors/gmail-message.ts",
+  summarizeCalendarDay: "packages/bot/src/connectors/calendar-connector.ts",
   formatClock: "packages/protocol/src/display-formats.ts",
   formatClockHm: null,
   // One formatter per label.
@@ -94,13 +94,13 @@ const CANONICAL_HOMES: Record<string, string | null> = {
   parseCodeCommentDirectives: "packages/protocol/src/message-formats.ts",
   stripCodeReviewDirectives: "packages/protocol/src/message-formats.ts",
   parseConfirmDiffSegments: null,
-  timingSafeTokenEqual: "packages/host/src/token.ts",
+  timingSafeTokenEqual: "packages/kernel/src/token.ts",
   sameToken: null,
   // In-plugin shared helpers.
   renderBotFileKindIcon: "src/builtin-plugins/bot-mode/botFileDisplay.tsx",
   formatBotFileBytes: "src/builtin-plugins/bot-mode/botFileDisplay.tsx",
   resolveSlotRegistry: "src/builtin-plugins/core-settings/resolveSlotRegistry.ts",
-  cloudApiBase: "packages/host/src/bot/connectors/api-base.ts",
+  cloudApiBase: "packages/bot/src/connectors/api-base.ts",
   normalizeBase: null,
   resolveGitHubApiBase: null,
   // Renderer tool-call readers (src/lib/toolArgs.ts).
@@ -134,7 +134,7 @@ const CANONICAL_HOMES: Record<string, string | null> = {
   crc32: "packages/kernel/src/zip.ts",
   buildZipArchive: null,
   computeCrc32: null,
-  parseFeedAttachment: "packages/host/src/bot/feed-payload.ts",
+  parseFeedAttachment: "packages/bot/src/feed-payload.ts",
   extractAttachment: null,
   extractMetricsCard: null,
   extractSourceLinks: null,
@@ -196,6 +196,7 @@ const CANONICAL_HOMES: Record<string, string | null> = {
   parseDiffRows: null,
   toolFilePath: "packages/protocol/src/tool-calls.ts",
   fileEditKind: "packages/protocol/src/tool-calls.ts",
+  toolPathFromArgs: null,
   extractToolFilePath: null,
   outputActivity: null,
   renderDiagramSvg: "src/builtin-plugins/diagram-viewer/diagramEngine.ts",
@@ -246,7 +247,7 @@ const CANONICAL_HOMES: Record<string, string | null> = {
 const ALLOWED_CLONES: Readonly<Record<string, string>> = {
   "once @ packages/kernel/src/index.ts == once @ src/kernel/services/shared.ts":
     "Idempotent disposer in bindCallerEffect (Host) and trackContextEffect (renderer); src/ imports only @qianji/protocol from packages/ (ADR 0005).",
-  "add @ src/kernel/services/shared.ts == onChange @ packages/host/src/plugin-connectors.ts == subscribe @ plugins/session-usage/store.ts == subscribe @ plugins/smart-rewind/store.ts":
+  "add @ src/kernel/services/shared.ts == onChange @ packages/bot/src/plugin-connectors.ts == subscribe @ plugins/session-usage/store.ts == subscribe @ plugins/smart-rewind/store.ts":
     "Set-based subscribe idiom in the renderer ServiceEmitter, the Host connector registry, and two bundled plugin stores that cannot import each other (ADR 0005, ADR 0017).",
   "failAll @ packages/mcp/src/client.ts == rejectPending @ packages/browser/src/cdp-client.ts":
     "Five-line pending-request teardown in two unrelated transports (CDP, MCP stdio); sharing it would add a package dependency for no shared rule.",
@@ -256,7 +257,6 @@ const KNOWN_CLONES: readonly string[] = [
   "HomeWorkspaceTrustBanner @ src/builtin-plugins/core-home/CoreHomePlugin.tsx == HubWorkspaceTrustBanner @ src/builtin-plugins/core-hubs/CoreHubsPlugin.tsx",
   "detectPaneDropZone @ src/builtin-plugins/core-workbench/tilingHelpers.ts == detectPaneDropZone @ src/lib/workbenchTiling.ts",
   "isTypingInExternalEditable @ plugins/permission/approval-card.tsx == isTypingInExternalEditable @ plugins/question/approval-helpers.ts",
-  "tierBadgeVariant @ src/builtin-plugins/core-hubs/PluginsHubPageView.tsx == tierBadgeVariant @ src/builtin-plugins/core-settings/SlotCardRow.tsx",
   "walk @ src/builtin-plugins/core-workbench/tilingHelpers.ts == walk @ src/lib/workbenchTiling.ts",
 ];
 
@@ -277,7 +277,6 @@ const PARALLEL_NAMES: Readonly<Record<string, string>> = {
   describeSafeModeReason: "PD-13: same cases, worded differently in the banner and the settings panel.",
   formatDuration: "Different jobs: a scheduled run, a live usage timer, English text in a tool guard error.",
   formatRunTime: "Different formats: the task page shows seconds, the bot editor shortens today to HH:MM.",
-  statusLabel: "Different status sets: scheduled runs, git file status, plan steps.",
   isValidPluginId: "Different jobs: guessing a plugin name from a log line, validating a manifest id.",
   sessionKeyOf: "Different keys: a session file path, a session id with a default.",
 };
@@ -453,12 +452,41 @@ describe("canonical implementations", () => {
     expect(Object.keys(ALLOWED_CLONES).filter((key) => !current.has(key))).toEqual([]);
   });
 
+  it("gives a host view no second implementation inside a built-in plugin", () => {
+    // ADR 0027: the `host.*` view is the only one. If it crashes, the slot kernel shows a card with Retry.
+    const withFallback = sourceFiles(join(REPO_ROOT, "src", "builtin-plugins")).flatMap((absolute) => {
+      const source = ts.createSourceFile(absolute, readFileSync(absolute, "utf8"), ts.ScriptTarget.Latest, true);
+      const found: string[] = [];
+      const visit = (node: ts.Node): void => {
+        if (ts.isCallExpression(node) && node.expression.getText(source).endsWith("renderFactory")) {
+          const [name, , options] = node.arguments;
+          if (name !== undefined && ts.isStringLiteral(name) && name.text.startsWith("host.")
+            && options?.getText(source).includes("fallback")) {
+            found.push(`${relative(REPO_ROOT, absolute).split(sep).join("/")} ${name.text}`);
+          }
+        }
+        ts.forEachChild(node, visit);
+      };
+      visit(source);
+      return found;
+    });
+    // The one entry is a single "loading" line, not a second providers page.
+    expect(withFallback).toEqual(["src/builtin-plugins/bot-mode/BotModelsSettingsPane.tsx host.settings.providers"]);
+  });
+
+  it("reads a caught value's message through `errorMessage`", () => {
+    // A cast yields `undefined` when what was thrown is not an `Error`.
+    const casts = ROOTS.flatMap(sourceFiles)
+      .filter((path) => /\(\w+ as Error\)\.message/.test(readFileSync(path, "utf8")))
+      .map((path) => relative(REPO_ROOT, path).split(sep).join("/"));
+    expect(casts).toEqual([]);
+  });
+
   it("detects the desktop shell only through the named helpers", () => {
     // The host UI shares one; each built-in plugin that needs it has its own, since plugins may not import host modules.
     const allowed = [
       "src/builtin-plugins/bot-mode/botUiAtoms.ts",
       "src/builtin-plugins/core-shell/CoreShellMenubar.tsx",
-      "src/builtin-plugins/core-workbench/CoreTerminalPane.tsx",
       "src/dev/tauriStub.ts",
       "src/lib/tauriRuntime.ts",
     ];

@@ -110,7 +110,7 @@ export class HarnessRpcTransport {
 
   /** Invoke a single JSON-RPC method on the active Host connection. */
   async call<T>(method: string, params?: Record<string, unknown>, options?: { timeoutMs?: number }): Promise<T> {
-    return (await this.rpc()).call<T>(method, params, options);
+    return (await this.rpc()).call<T>(method, params, options) as Promise<T>;
   }
 
   private dispatchNotification(method: string, params: unknown): void {

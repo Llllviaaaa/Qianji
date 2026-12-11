@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Context } from "@deepseek-ai/cordis";
 import { ClientSlotsService, SlotRegistry, SlotRoot } from "@qianji/client-slots";
 import type { BotFeedItem, BotGoalItem } from "@qianji/protocol";
+import { BOT_VIEW_KEYS, loadLazyViews } from "./helpers/lazyViews";
 import { botModePlugin } from "../src/builtin-plugins/bot-mode";
 import { BotAssistantBubbleRow, extractBotQuickOptions } from "../src/builtin-plugins/bot-mode/BotChatThreadWidgets";
 import { resolvePendingAutoSend } from "../src/builtin-plugins/bot-mode/BotChatView";
@@ -51,6 +52,7 @@ async function createDiscoveryHarness(
   });
   const shellFiber = await root.plugin(coreShellPlugin);
   const botFiber = await root.plugin(botModePlugin);
+  await loadLazyViews(registry, BOT_VIEW_KEYS);
 
   let latestCtrl: ReturnType<typeof useBotController> | null = null;
   function ControllerProbe() {

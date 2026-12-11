@@ -26,10 +26,11 @@ V2 重构（[REFACTOR_V2_PLAN.md](../archive/REFACTOR_V2_PLAN.md)）期间的架
 | [0020](0020-tool-guards.md) | 工具调用的时限与重复提醒 | 已接受 |
 | [0021](0021-powershell-fallback.md) | Windows 上没有 Git Bash 时改用 PowerShell | 已接受 |
 | [0022](0022-agent-capability-enhancements.md) | Agent 核心能力五向演进（Hashline 编辑、隔离 Subagent、滑动压缩与分支摘要、受管后台进程、渐进式记忆索引） | 已接受 |
-| [0023](0023-frontend-microkernel-and-core-pluginization.md) | 前端微内核化、强类型槽位树与全栈核心插件化 | 已接受 |
+| [0023](0023-frontend-microkernel-and-core-pluginization.md) | 前端微内核化、强类型槽位树与全栈核心插件化 | 已接受，部分由 0027 修订 |
 | [0024](0024-agent-loop-v2-architecture.md) | Agent Loop V2 架构演进（流后动态安全并发、先读后改 CAS、两阶段缓存感知压缩、双模子代理与模型故障转移） | 已接受 |
 | [0025](0025-architecture-entropy-governance.md) | 架构熵减治理与机械化约束基线 | 已接受，部分由 0026 修订 |
 | [0026](0026-canonical-implementation-ledger.md) | 熵减第二轮：规范实现账本、克隆棘轮与契约下沉 | 已接受 |
+| [0027](0027-retire-compatibility-layers.md) | 清除旧兼容层，并确认四项结构调整 | 已接受（实施中） |
 
 ## 旧名对照
 
@@ -37,12 +38,12 @@ V2 重构（[REFACTOR_V2_PLAN.md](../archive/REFACTOR_V2_PLAN.md)）期间的架
 
 | ADR 中的旧名 | 现在 | 兼容情况 |
 |---|---|---|
-| `@pid/*` 包 | `@qianji/*` | 外部插件仍可以导入 `@pid/*`，由 `packages/host/src/plugin-bridge.ts` 映射到新包 |
+| `@pid/*` 包 | `@qianji/*` | 不再提供旧名（[0027](0027-retire-compatibility-layers.md)） |
 | `pid-harness.exe` | `qianji-harness.exe` | 构建时删除旧文件 |
-| `PID_HARNESS_TOKEN`、`PID_COMPUTER_HELPER` | `QIANJI_HARNESS_TOKEN`、`QIANJI_COMPUTER_HELPER` | 旧变量仍作为回退读取 |
+| `PID_HARNESS_TOKEN`、`PID_COMPUTER_HELPER` | `QIANJI_HARNESS_TOKEN`、`QIANJI_COMPUTER_HELPER` | 不再读取旧变量（[0027](0027-retire-compatibility-layers.md)） |
 | `~/.pid/` | `~/.qianji/` | 桌面端启动时自动迁移旧目录 |
-| `<workspace>/.pid/` | `<workspace>/.qianji/` | 旧目录仍会读取 |
-| 插件清单字段 `pid` | `qianji` | `pid` 仍然兼容 |
+| `<workspace>/.pid/` | `<workspace>/.qianji/` | 不再读取旧目录，需要手动改名（[0027](0027-retire-compatibility-layers.md)） |
+| 插件清单字段 `pid` | `qianji` | 不再读取 `pid`（[0027](0027-retire-compatibility-layers.md)） |
 | WebSocket 子协议 `pid.v1`、`pid.token.<token>` | `qianji.v1`、`qianji.token.<token>` | 不再接受旧名（前端与 Host 同版本发布，见 `packages/protocol/src/handshake.ts`） |
 
 包与包之间的依赖规则（[0003](0003-plugin-model-and-events.md)、[0005](0005-repository-layout.md)）由 [`tests/test-package-boundaries.test.ts`](../../tests/test-package-boundaries.test.ts) 检查。

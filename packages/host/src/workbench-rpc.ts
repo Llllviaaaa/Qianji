@@ -17,6 +17,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { extname, relative, resolve } from "node:path";
 import type { Context } from "@deepseek-ai/cordis";
 import {
+  errorMessage,
   ErrorCode,
   type WorkbenchOpenNotification,
   type WorkbenchOpenTarget,
@@ -307,7 +308,7 @@ export function apply(ctx: Context): void {
         try {
           normalizedPath = normalizeWorkspacePath(env.cwd, rawPath);
         } catch (error) {
-          return textOutput((error as Error).message, true);
+          return textOutput(errorMessage(error), true);
         }
       }
 
@@ -316,7 +317,7 @@ export function apply(ctx: Context): void {
         try {
           normalizedUrl = validateUrl(rawUrl);
         } catch (error) {
-          return textOutput((error as Error).message, true);
+          return textOutput(errorMessage(error), true);
         }
       } else if (target === "preview" && normalizedPath !== undefined) {
         normalizedUrl = mintPreviewUrl(env.cwd, normalizedPath) ?? undefined;
@@ -355,7 +356,7 @@ export function apply(ctx: Context): void {
       try {
         normalizedPath = cwd !== undefined ? normalizeWorkspacePath(cwd, p.path) : p.path.trim().replaceAll("\\", "/");
       } catch (error) {
-        throw new RpcError(ErrorCode.InvalidParams, (error as Error).message);
+        throw new RpcError(ErrorCode.InvalidParams, errorMessage(error));
       }
     }
     let normalizedUrl: string | undefined;
@@ -363,7 +364,7 @@ export function apply(ctx: Context): void {
       try {
         normalizedUrl = validateUrl(p.url);
       } catch (error) {
-        throw new RpcError(ErrorCode.InvalidParams, (error as Error).message);
+        throw new RpcError(ErrorCode.InvalidParams, errorMessage(error));
       }
     } else if (rawTarget === "preview" && cwd !== undefined && normalizedPath !== undefined) {
       normalizedUrl = mintPreviewUrl(cwd, normalizedPath) ?? undefined;
@@ -394,7 +395,7 @@ export function apply(ctx: Context): void {
     try {
       normalizedPath = normalizeWorkspacePath(cwd, rawPath);
     } catch (error) {
-      throw new RpcError(ErrorCode.InvalidParams, (error as Error).message);
+      throw new RpcError(ErrorCode.InvalidParams, errorMessage(error));
     }
     return {
       url: mintPreviewUrl(cwd, normalizedPath),

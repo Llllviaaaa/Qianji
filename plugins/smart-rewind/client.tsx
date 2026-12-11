@@ -32,7 +32,7 @@ import { SMART_REWIND_DIALOG_CSS } from "./styles.ts";
 export type { SmartRewindPluginConfig };
 
 export const name = "smart-rewind-client";
-export const inject = ["contributions", "styles"];
+export const inject = ["slots", "composerService", "menuService", "styles"];
 
 export function apply(ctx: Context, rawConfig: SmartRewindPluginConfig = {}): void {
   const uiStore = new SmartRewindUiStore(rawConfig);
@@ -98,7 +98,7 @@ export function apply(ctx: Context, rawConfig: SmartRewindPluginConfig = {}): vo
     return true;
   };
 
-  ctx.contributions.registerRewindHandler({
+  ctx.composerService.registerRewindHandler({
     id: "smart-rewind:handler",
     order: 10,
     onOpenTimeline: () => {
@@ -151,7 +151,7 @@ export function apply(ctx: Context, rawConfig: SmartRewindPluginConfig = {}): vo
     },
   });
 
-  ctx.contributions.registerSlashInterceptor({
+  ctx.composerService.registerSlashInterceptor({
     id: "smart-rewind:slash",
     order: 10,
     onSlashCommand: (cmdName) => {
@@ -160,7 +160,7 @@ export function apply(ctx: Context, rawConfig: SmartRewindPluginConfig = {}): vo
     },
   });
 
-  ctx.contributions.registerMenuItem({
+  ctx.menuService.register({
     id: "smart-rewind:thread-menu",
     location: "thread.more",
     label: "检查点时光机…",
@@ -171,16 +171,21 @@ export function apply(ctx: Context, rawConfig: SmartRewindPluginConfig = {}): vo
     },
   });
 
-  ctx.contributions.registerComposerBanner({
+  ctx.slots.register("composer.banners", {
     id: "smart-rewind:composer-banner",
     order: 10,
-    render: () => <ComposerRewindBannerView store={uiStore} />,
+    component: ({ isolated }) =>
+      isolated ? null : (
+        <div className="composer-plugin-banner">
+          <ComposerRewindBannerView store={uiStore} />
+        </div>
+      ),
   });
 
-  ctx.contributions.registerOverlay({
+  ctx.slots.register("shell.overlays", {
     id: "smart-rewind:dialog-overlay",
     order: 10,
-    render: () => <SmartRewindDialogOverlay store={uiStore} />,
+    component: () => <SmartRewindDialogOverlay store={uiStore} />,
   });
 }
 

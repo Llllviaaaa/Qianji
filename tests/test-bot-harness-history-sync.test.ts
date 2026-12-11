@@ -21,8 +21,8 @@ import { Sessions } from "@qianji/session";
 import { SystemPrompt } from "@qianji/system-prompt";
 import { Tools, textOutput } from "@qianji/tools";
 import { Ui } from "@qianji/ui";
-import { BotCompanionHarness, BotStateStore } from "../packages/host/src/bot/index";
-import { createBotHarnessHost } from "../packages/host/src/bot/harness/bot-tools-host";
+import { BotCompanionHarness, BotStateStore } from "../packages/bot/src/index";
+import { createBotHarnessHost } from "../packages/bot/src/harness/bot-tools-host";
 
 interface DeferredGate {
   readonly promise: Promise<void>;
@@ -207,7 +207,7 @@ describe("BotCompanionHarness History Sync, Per-Turn Trace Isolation & Conversat
           if (inFlightItem !== undefined) {
             inFlightTraceSteps = (await botStore.getActivityTrace({ activityId: inFlightItem.id })).steps;
           }
-          return "## main...origin/main\n M packages/host/src/bot/store.ts";
+          return "## main...origin/main\n M packages/bot/src/store.ts";
         }
         return '{"gpu":"RTX Spark","batteryHours":7.67,"tflops":148}';
       },

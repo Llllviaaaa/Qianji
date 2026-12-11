@@ -1,4 +1,4 @@
-import type { ScheduleListResult, ScheduleRunsResult, ScheduledRunInfo, ScheduledTaskInfo } from "@qianji/protocol";
+import type { ScheduledRunInfo, ScheduledTaskInfo } from "@qianji/protocol";
 import type { ScheduledRunRecord, ScheduledRunResult, ScheduledTask } from "../types";
 import { HARNESS_SESSION_PREFIX, harnessRuntimes, isRpcMethodNotFound } from "./harnessRuntime";
 
@@ -64,7 +64,7 @@ export function runFromHost(run: ScheduledRunInfo, task: ScheduledTask | undefin
 
 async function hostList(): Promise<ScheduledTask[]> {
   try {
-    const { tasks } = await harnessRuntimes.call<ScheduleListResult>("schedule.list");
+    const { tasks } = await harnessRuntimes.call("schedule.list");
     const mapped = tasks.filter((task) => task.scope !== "bot").map(taskFromHost);
     hostTasks.clear();
     for (const task of mapped) hostTasks.set(task.id, task);
@@ -88,7 +88,7 @@ export const scheduleClient = {
   listRuns: async (taskId?: string, limit = 80): Promise<ScheduledRunRecord[]> => {
     if (hostTasks.size === 0) await hostList();
     try {
-      const { runs } = await harnessRuntimes.call<ScheduleRunsResult>("schedule.runs", { ...(taskId ? { taskId } : {}), limit });
+      const { runs } = await harnessRuntimes.call("schedule.runs", { ...(taskId ? { taskId } : {}), limit });
       return runs.map((run) => runFromHost(run, hostTasks.get(run.taskId)));
     } catch (error) {
       if (isRpcMethodNotFound(error)) return [];
@@ -96,7 +96,7 @@ export const scheduleClient = {
     }
   },
   save: async (task: ScheduledTask): Promise<ScheduledTask> => {
-    const saved = taskFromHost((await harnessRuntimes.call<{ task: ScheduledTaskInfo }>("schedule.save", { task: taskToHost(task) })).task);
+    const saved = taskFromHost((await harnessRuntimes.call("schedule.save", { task: taskToHost(task) })).task);
     hostTasks.set(saved.id, saved);
     return saved;
   },
@@ -105,10 +105,10 @@ export const scheduleClient = {
     hostTasks.delete(id);
   },
   run: async (id: string, _nextRunAt?: number | null): Promise<ScheduledRunResult> => {
-    const { run } = await harnessRuntimes.call<{ run: ScheduledRunInfo }>("schedule.run", { id });
+    const { run } = await harnessRuntimes.call("schedule.run", { id });
     return { success: run.status === "success", output: run.output, run: runFromHost(run, hostTasks.get(run.taskId)) };
   },
-  cancel: (id: string) => harnessRuntimes.call<void>("schedule.cancel", { id }),
+  cancel: (id: string) => harnessRuntimes.call("schedule.cancel", { id }),
   /** A task changed. */
   onTaskUpdated: (listener: () => void): Promise<UnlistenFn> => listenHost<unknown>("schedule/task", () => listener(), () => undefined),
   /** A run started or finished. */

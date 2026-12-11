@@ -14,7 +14,7 @@ import {
   type WorkspaceTrustListResult,
 } from "@qianji/protocol";
 import type { PluginManager } from "./plugin-manager.ts";
-import { asObject, optBool, optString, reqString, rethrowRpcError, RpcError } from "@qianji/rpc";
+import { asObject, optBool, optString, reqString, rethrowRpcError, RpcError, type RpcMethodTable } from "@qianji/rpc";
 
 export const name = "qianji-plugins-rpc";
 export const inject = ["rpc"];
@@ -38,7 +38,7 @@ async function wrapPluginAction<T>(fn: () => Promise<T>): Promise<T> {
 export function apply(ctx: Context, config: PluginsRpcConfig): void {
   const { manager } = config;
 
-  const methods: Record<string, (params: unknown) => unknown> = {
+  const methods: RpcMethodTable<[params: unknown]> = {
     "plugin.list": async (params): Promise<PluginListResult> => {
       const p = asObject(params);
       if (p.workspace !== undefined && typeof p.workspace !== "string") {

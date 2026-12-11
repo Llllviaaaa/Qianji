@@ -9,6 +9,8 @@
  * `additionalProperties: false`, `items`, `minItems` and `maxItems`. Other
  * keywords are accepted and not checked.
  */
+import { errorMessage } from "@qianji/protocol";
+
 
 export type JsonSchema = Record<string, unknown>;
 
@@ -37,7 +39,7 @@ export function parseJsonAnswer(text: string): { ok: true; value: unknown } | { 
   try {
     return { ok: true, value: JSON.parse(body) as unknown };
   } catch (error) {
-    return { ok: false, error: `the reply was not valid JSON (${(error as Error).message})` };
+    return { ok: false, error: `the reply was not valid JSON (${errorMessage(error)})` };
   }
 }
 

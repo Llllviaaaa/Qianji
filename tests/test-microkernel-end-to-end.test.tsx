@@ -41,7 +41,6 @@ import {
 } from "../src/kernel/slots";
 import {
   ClientContributionRegistry,
-  ClientContributionService,
   ClientStylesService,
 } from "../src/lib/clientContributions";
 import {
@@ -391,6 +390,10 @@ class MiniElement extends MiniNode {
   attachEvent(): void {}
   detachEvent(): void {}
 
+  closest(): MiniElement | null {
+    return null;
+  }
+
   findAll(predicate: (el: MiniElement) => boolean): MiniElement[] {
     const matches: MiniElement[] = [];
     const walk = (node: MiniNode) => {
@@ -496,6 +499,8 @@ class MiniWindow extends MiniEventTarget {
   readonly KeyboardEvent = MiniEvent;
   setTimeout = globalThis.setTimeout.bind(globalThis);
   clearTimeout = globalThis.clearTimeout.bind(globalThis);
+  setInterval = globalThis.setInterval.bind(globalThis);
+  clearInterval = globalThis.clearInterval.bind(globalThis);
   matchMedia = () => ({
     matches: false,
     addEventListener: () => undefined,
@@ -942,7 +947,6 @@ describe("ADR 0023 Wave 2C: Full microkernel cutover end-to-end", () => {
 
     const coreFibers = await Promise.all([
       root.plugin(ClientSlotsService, registry),
-      root.plugin(ClientContributionService, contributions),
       root.plugin(ClientStylesService),
     ]);
     await registerFrontendServices(root, { contributionRegistry: contributions });

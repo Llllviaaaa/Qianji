@@ -1,7 +1,6 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { Settings } from "lucide-react";
 import {
-  useClientContributions,
   useFrontendService,
   useNavigationState,
   useSessionState,
@@ -9,7 +8,6 @@ import {
   useWorkspaceState,
 } from "@qianji/client";
 import {
-  LegacyContributionHost,
   type CoreShellSidebarProps,
   type SidebarFooterSlotProps,
   type SlotComponentProps,
@@ -60,7 +58,6 @@ export function CoreSidebarRoot(props: SlotComponentProps<CoreShellSidebarProps,
   const navSnap = useNavigationState(ctx);
   const sessionSnap = useSessionState(ctx);
   const workspaceSnap = useWorkspaceState(ctx);
-  const contributions = useClientContributions();
 
   const slotsRegistry = ctx?.slots?.registry;
   const subscribeSlots = useCallback(
@@ -76,8 +73,7 @@ export function CoreSidebarRoot(props: SlotComponentProps<CoreShellSidebarProps,
   const cwd = workspaceSnap?.cwd ?? sessionSnap?.cwd ?? "";
   const sessionFile = sessionSnap?.sessionFile ?? null;
   const activeHub = navSnap?.hubView ?? null;
-  const hasSlotSections = (slotsRegistry?.getEntries("sidebar.sections").length ?? 0) > 0;
-  const hasPluginSections = hasSlotSections || contributions.leftSidebar.length > 0;
+  const hasPluginSections = (slotsRegistry?.getEntries("sidebar.sections").length ?? 0) > 0;
 
   return (
     <aside
@@ -107,19 +103,6 @@ export function CoreSidebarRoot(props: SlotComponentProps<CoreShellSidebarProps,
       {hasPluginSections && (
         <div className="pid-sidebar-plugin-slot" data-slot="sidebar-plugins">
           {renderSlot("sidebar.sections", { cwd, sessionFile })}
-          {contributions.leftSidebar.map((section) => (
-            <div key={section.id} className="pid-sidebar-plugin-section">
-              <LegacyContributionHost
-                entryId={section.id}
-                pluginId={section.pluginId}
-                slotKey="leftSidebar"
-                legacySlot="leftSidebar"
-                boundaryEntryId={`legacy:leftSidebar:${section.id}`}
-                renderFn={section.render}
-                context={{ cwd, sessionFile }}
-              />
-            </div>
-          ))}
         </div>
       )}
 

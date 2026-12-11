@@ -23,18 +23,13 @@ import {
 } from "lucide-react";
 import {
   useClientContext,
-  useClientContributions,
   useFrontendService,
   useNavigationState,
   useSessionState,
   useThemeState,
   useWorkspaceState,
-  type ClientSettingsPageContribution,
-  type ClientSettingsSectionContribution,
-  type SettingsSlotContext,
 } from "@qianji/client";
 import {
-  LegacyContributionHost,
   type CoreShellModalProps,
   type SettingsShellSlotProps,
   type SlotComponentProps,
@@ -96,23 +91,6 @@ function pluginSettingsPageId(page: string): string | undefined {
   return page.startsWith("plugin:") ? page.slice("plugin:".length) : undefined;
 }
 
-interface ResolvedSettingsNavEntry extends SettingsNavEntry {
-  readonly legacyPluginPage?: ClientSettingsPageContribution;
-}
-
-function matchingLegacySections(
-  sections: readonly ClientSettingsSectionContribution[],
-  pageId: string,
-): ClientSettingsSectionContribution[] {
-  const pluginPage = pluginSettingsPageId(pageId);
-  return sections.filter(
-    (section) =>
-      section.page === pageId
-      || (pageId === "plugins" && (section.page === "mcp" || section.page === "skills"))
-      || (pluginPage !== undefined && section.page === pluginPage),
-  );
-}
-
 type ModalHostProps = SlotComponentProps<CoreShellModalProps, "root">;
 type ShellCompProps = SlotComponentProps<SettingsShellSlotProps, "root">;
 
@@ -164,7 +142,6 @@ export function CoreSettingsShell({
   const themeState = useThemeState(resolvedCtx);
   const registry = useMemo(() => resolveSlotRegistry(resolvedCtx), [resolvedCtx]);
   const registryVersion = useSyncExternalStore(registry.subscribe, registry.getVersion, registry.getVersion);
-  const { settingsPages: legacyPages, settingsSections: legacySections } = useClientContributions();
 
   const [localDisplayMode, setLocalDisplayMode] = useState<"modal" | "page">("page");
   const pageScrollRef = useRef<HTMLDivElement>(null);
@@ -215,42 +192,42 @@ export function CoreSettingsShell({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open, closeSettings]);
 
-  const allBuiltinMeta = useMemo<ResolvedSettingsNavEntry[]>(
+  const allBuiltinMeta = useMemo<SettingsNavEntry[]>(
     () => BUILTIN_SETTINGS_PAGE_META.map((meta) => ({ ...meta, icon: renderBuiltinPageIcon(meta.id) })),
     [],
   );
 
   // Keep the primary Settings left rail at the 4 minimalist modules (通用 / 外观 / 模型 / 插件);
   // "slots" remains a built-in keyed page reachable from 插件 -> 管理槽位接管 & openSettingsPage("slots").
-  const builtinNav = useMemo<ResolvedSettingsNavEntry[]>(
+  const builtinNav = useMemo<SettingsNavEntry[]>(
     () => allBuiltinMeta.filter((meta) => meta.id !== "slots"),
     [allBuiltinMeta],
   );
 
-  const extensionNav = useMemo<ResolvedSettingsNavEntry[]>(() => {
+  const extensionNav = useMemo<SettingsNavEntry[]>(() => {
     void registryVersion;
-    const items: ResolvedSettingsNavEntry[] = legacyPages.map((entry) => ({
-      id: `plugin:${entry.id}`,
-      label: entry.label,
-      heading: entry.heading ?? entry.label,
-      subtitle: entry.subtitle ?? "",
-      icon: entry.icon ?? <Boxes {...ICON_PROPS} />,
-      wide: entry.wide === true,
-      legacyPluginPage: entry,
-      contributedBy: entry.pluginId ?? "builtin",
-    }));
-    const knownIds = new Set<string>([...BUILTIN_PAGE_ID_SET, "plugin:slots", ...items.map((item) => item.id)]);
+    const items: SettingsNavEntry[] = [];
+    const knownIds = new Set<string>([...BUILTIN_PAGE_ID_SET, "plugin:slots"]);
     for (const entry of registry.getEntries("settings.pages")) {
       for (const rawKey of entry.keys ?? []) {
         const key = rawKey.trim();
         if (key === "" || key === "*" || knownIds.has(key)) continue;
         knownIds.add(key);
-        const label = key.startsWith("plugin:") ? key.slice("plugin:".length) : key;
-        items.push({ id: key, label, heading: label, subtitle: "", icon: <Boxes {...ICON_PROPS} />, wide: false, contributedBy: entry.pluginId });
+        const meta = entry.meta;
+        const label = meta?.label ?? (key.startsWith("plugin:") ? key.slice("plugin:".length) : key);
+        items.push({
+          id: key,
+          label,
+          heading: meta?.heading ?? label,
+          subtitle: meta?.subtitle ?? "",
+          icon: meta?.icon ?? <Boxes {...ICON_PROPS} />,
+          wide: meta?.wide === true,
+          contributedBy: entry.pluginId,
+        });
       }
     }
     return items;
-  }, [legacyPages, registry, registryVersion]);
+  }, [registry, registryVersion]);
 
   if (!open) return null;
 
@@ -265,9 +242,6 @@ export function CoreSettingsShell({
   const shownPage = activeMeta?.id ?? "general";
   const isWideGrid = activeMeta?.wide === true;
   const isPage = displayMode === "page";
-  const slotContext: SettingsSlotContext = { cwd, sessionFile, page: shownPage, closeSettings };
-  const hasNativePageEntry = registry.getKeyedCandidates("settings.pages", shownPage).length > 0;
-  const activeLegacySections = matchingLegacySections(legacySections, shownPage);
 
   return (
     <div
@@ -334,33 +308,9 @@ export function CoreSettingsShell({
                 <p className="settings-header-sub">{activeMeta.subtitle}</p>
               )}
 
-              {activeMeta?.legacyPluginPage !== undefined && !hasNativePageEntry ? (
-                <LegacyContributionHost
-                  renderFn={activeMeta.legacyPluginPage.render}
-                  context={slotContext}
-                  pluginId={activeMeta.legacyPluginPage.pluginId ?? "builtin"}
-                  entryId={activeMeta.legacyPluginPage.id}
-                  slotKey="settings.pages"
-                />
-              ) : (
-                renderSlot("settings.pages", { cwd, sessionFile, page: shownPage, closeSettings }, { key: shownPage })
-              )}
+              {renderSlot("settings.pages", { cwd, sessionFile, page: shownPage, closeSettings }, { key: shownPage })}
 
               {renderSlot("settings.sections", { cwd, sessionFile, page: shownPage, closeSettings })}
-
-              {activeLegacySections.map((section) => (
-                <section key={section.id} className="settings-layered-section settings-plugin-section">
-                  {section.title !== undefined && section.title !== "" && <h2>{section.title}</h2>}
-                  <LegacyContributionHost
-                    renderFn={section.render}
-                    context={slotContext}
-                    pluginId={section.pluginId ?? "builtin"}
-                    entryId={section.id}
-                    slotKey="settings.sections"
-                    className="settings-soft-card settings-plugin-card"
-                  />
-                </section>
-              ))}
             </div>
           </div>
         </main>

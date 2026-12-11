@@ -14,10 +14,8 @@ import { AbdicationTracker } from "./abdication";
 import {
   electSlotCandidates,
   matchesRouteKey,
-  mirrorContributionToSlot,
   SlotAuthorization,
   tierWeight,
-  type LegacyContributionMirrorItem,
   type RankedSlotCandidate,
 } from "./election";
 import {
@@ -44,10 +42,8 @@ import {
 export {
   electSlotCandidates,
   matchesRouteKey,
-  mirrorContributionToSlot,
   SlotAuthorization,
   tierWeight,
-  type LegacyContributionMirrorItem,
   type RankedSlotCandidate,
 };
 
@@ -148,6 +144,7 @@ export class SlotRegistry {
       registeredSeq,
       ...(keys === undefined ? {} : { keys }),
       ...(input.matchKey === undefined ? {} : { matchKey: input.matchKey }),
+      ...(input.meta === undefined ? {} : { meta: input.meta }),
       ...(input.select === undefined ? {} : { select: input.select as SlotEntryRecord["select"] }),
       overlay: input.overlay === true,
       children,

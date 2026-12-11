@@ -9,7 +9,6 @@
 import type { ReactElement } from "react";
 import { FileText, Layers, Puzzle, SquareTerminal } from "lucide-react";
 import {
-  useClientContributions,
   useFrontendService,
   useWorkbenchState,
 } from "@qianji/client";
@@ -20,7 +19,6 @@ import {
 } from "@qianji/client-slots";
 import {
   filterRegisteredPanes,
-  isPaneRegistered,
   listRegisteredBottomTabIds,
   useSlotRegistryVersion,
 } from "./tilingHelpers";
@@ -51,15 +49,10 @@ export function CorePrimaryTopbarButtons({
 }: SlotComponentProps<WorkbenchSlotBaseProps, "session-maybe">): ReactElement {
   const workbench = useWorkbenchState(ctx);
   const workbenchService = useFrontendService("workbenchService", ctx);
-  const contributions = useClientContributions();
   const registry = ctx?.get("slots")?.registry;
   useSlotRegistryVersion(registry);
 
-  const activePanes = filterRegisteredPanes(
-    workbench?.openPanes ?? [],
-    registry,
-    contributions.rightWorkbenchTabs,
-  );
+  const activePanes = filterRegisteredPanes(workbench?.openPanes ?? [], registry);
   const filesOpen = activePanes.includes("files") || activePanes.includes("editor");
   const terminalOpen = activePanes.includes("terminal");
 
@@ -91,33 +84,27 @@ export function CorePrimaryTopbarButtons({
   );
 }
 
-/** Trailing topbar chrome: active legacy workbench tab pills, bottom drawer toggle, and inspector toggle. */
+/** Trailing topbar chrome: open extension pane pills, bottom drawer toggle, and inspector toggle. */
 export function CoreChromeTopbarButtons({
   ctx,
 }: SlotComponentProps<WorkbenchSlotBaseProps, "session-maybe">): ReactElement {
   const workbench = useWorkbenchState(ctx);
   const workbenchService = useFrontendService("workbenchService", ctx);
-  const contributions = useClientContributions();
   const registry = ctx?.get("slots")?.registry;
   useSlotRegistryVersion(registry);
 
   const rightOpen = workbench?.rightOpen ?? false;
   const bottomOpen = workbench?.bottomOpen ?? false;
   const inspectorOpen = workbench?.inspectorOpen ?? false;
-  const activePanes = filterRegisteredPanes(
-    workbench?.openPanes ?? [],
-    registry,
-    contributions.rightWorkbenchTabs,
-  );
+  const activePanes = filterRegisteredPanes(workbench?.openPanes ?? [], registry);
 
-  // Show pills for active legacy `rightWorkbenchTabs` not already backed by a `workbench.panes` entry
-  const activeLegacyTabs = contributions.rightWorkbenchTabs.filter(
-    (tab) => activePanes.includes(tab.id) && !isPaneRegistered(registry, tab.id),
-  );
+  // A pill closes each open pane that names itself with `meta.label`.
+  const pills = activePanes.flatMap((id) => {
+    const meta = registry?.getKeyedCandidates("workbench.panes", id)[0]?.meta;
+    return meta?.label === undefined ? [] : [{ id, label: meta.label, icon: meta.icon }];
+  });
   const canvasOpen = activePanes.includes("intelligent-ui-canvas");
-  const registeredBottomTabs = listRegisteredBottomTabIds(registry);
-  const hasExtraBottomTabs =
-    contributions.bottomPanelTabs.length > 0 || registeredBottomTabs.some((id) => id !== "terminal");
+  const hasExtraBottomTabs = listRegisteredBottomTabIds(registry).some((id) => id !== "terminal");
   const showBottomControl = bottomOpen || hasExtraBottomTabs;
 
   const inspectorLabel = !rightOpen
@@ -141,7 +128,7 @@ export function CoreChromeTopbarButtons({
           <Layers size={14} strokeWidth={1.65} />
         </button>
       )}
-      {activeLegacyTabs.map((tab) => (
+      {pills.map((tab) => (
         <button
           key={tab.id}
           type="button"

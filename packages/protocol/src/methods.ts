@@ -180,6 +180,7 @@ export interface SessionPromptResult {
 export interface SessionForkParams extends SessionRef {
   /** Copy the current branch up to this seq (default: all of it). */
   seq?: number;
+  side?: boolean; // A side chat: allowed while the source runs.
 }
 
 export interface SessionRewindParams extends SessionRef {

@@ -8,10 +8,9 @@ import { RpcGateway, WebServer, createHost, type Host } from "@qianji/host";
 import { openWorkbenchTab } from "../src/sdk";
 import { formatShortcutChord } from "../src/components/settings/settingsPrimitives";
 import { agent } from "../src/lib/agent";
-import { clientContributions } from "../src/lib/clientContributions";
 import { ensureClientPluginRuntime } from "../src/lib/clientPluginBootstrap";
 import { deriveTurnPlans } from "../src/lib/envSources";
-import { connectHarness } from "../src/lib/harnessClient";
+import { connectHarness, type HarnessConnection } from "../src/lib/harnessClient";
 import { HarnessRuntimes } from "../src/lib/harnessRuntime";
 import {
   deriveSessionIntelligentUis,
@@ -233,7 +232,7 @@ describe("Cross-Workspace Workbench Isolation, Line Nonce & Tab Normalization", 
     expect(postRefreshNonce).toBeGreaterThan(preRefreshNonce);
   });
 
-  it("normalizes 'code' tab alias to 'editor' unless a plugin explicitly registered 'code'", () => {
+  it("normalizes the 'code' tab alias to 'editor'", () => {
     openWorkbenchTab("code");
     expect(useWorkbenchStore.getState().rightOpen).toBe(true);
     expect(useWorkbenchStore.getState().activeTab).toBe("editor");
@@ -241,18 +240,6 @@ describe("Cross-Workspace Workbench Isolation, Line Nonce & Tab Normalization", 
     useWorkbenchStore.getState().openTab("files");
     applyWorkbenchOpenNotification({ target: "code" as never }, "D:\\Workspaces\\ProjectA");
     expect(useWorkbenchStore.getState().activeTab).toBe("editor");
-
-    const disposeCustom = clientContributions.registerRightWorkbenchTab({
-      id: "code",
-      label: "Custom Code",
-      render: () => null,
-    });
-    try {
-      openWorkbenchTab("code");
-      expect(useWorkbenchStore.getState().activeTab).toBe("code");
-    } finally {
-      disposeCustom();
-    }
   });
 });
 
@@ -562,7 +549,7 @@ describe("Harness WebSocket RPC & Runtime Hardening", () => {
     const rpcCalls: Array<{ method: string; params?: Record<string, unknown> }> = [];
     const runtimes = new HarnessRuntimes(async () => ({
       host: { protocolVersion: "1.0", host: { name: "mock", version: "1.0.0" }, capabilities: { methods: [] } },
-      call: async <T>(method: string, params?: Record<string, unknown>): Promise<T> => {
+      call: (async <T>(method: string, params?: Record<string, unknown>): Promise<T> => {
         rpcCalls.push({ method, ...(params === undefined ? {} : { params }) });
         if (method === "session.subscribe") {
           return { status: { running: false }, events: [] } as unknown as T;
@@ -579,7 +566,7 @@ describe("Harness WebSocket RPC & Runtime Hardening", () => {
           } as unknown as T;
         }
         return {} as T;
-      },
+      }) as HarnessConnection["call"],
       onNotification: () => () => undefined,
       onClose: () => undefined,
       close: () => undefined,

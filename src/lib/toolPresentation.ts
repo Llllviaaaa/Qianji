@@ -1,6 +1,6 @@
 import type { UiToolCall } from "../types";
 import { goalMilestoneCopy } from "./activeGoal";
-import { normalizedToolName } from "@qianji/protocol";
+import { normalizedToolName, toolFilePath } from "@qianji/protocol";
 import { firstStringArg } from "./toolArgs";
 import { planFromToolCall, type TaskPlanSummary } from "./envSources";
 import { extractSkillSlugFromPath, presentBuiltinMetaTool } from "./toolSkillMeta";
@@ -59,7 +59,6 @@ const DIFF_MAX_LINES = 48;
 const HIT_MAX = 40;
 const HEADING_COMMAND_MAX = 72;
 
-const PATH_KEYS = ["path", "file", "filename", "filePath", "file_path", "target", "target_file"];
 const COMMAND_KEYS = ["command", "cmd", "script", "code"];
 const QUERY_KEYS = ["query", "pattern", "q", "search", "search_query", "glob", "regex"];
 const OLD_TEXT_KEYS = ["old_string", "oldString", "old_text", "oldText"];
@@ -157,13 +156,6 @@ function diffCounts(diff: ToolDiffLine[]): { added: number; removed: number } {
     if (line.type === "del") removed += 1;
   }
   return { added, removed };
-}
-
-export function toolPathFromArgs(args: Record<string, unknown>): string | undefined {
-  const direct = firstStringArg(args, PATH_KEYS);
-  if (direct) return direct;
-  const patch = typeof args.patch === "string" ? args.patch : "";
-  return patch.match(/^\*\*\* (?:Add|Update|Delete) File:\s*(.+)$/m)?.[1]?.trim();
 }
 
 export function displayPath(path: string): string {
@@ -364,7 +356,7 @@ function computerHeading(name: string): string {
 
 export function presentToolCall(call: UiToolCall): ToolPresentation {
   const baseKind = classifyToolKind(call.name);
-  const path = toolPathFromArgs(call.args);
+  const path = toolFilePath(call.args);
   const skillSlug = baseKind === "read" ? extractSkillSlugFromPath(path) : null;
   const kind: ToolKind = skillSlug !== null ? "skill" : baseKind;
   const command = commandArg(call.args);

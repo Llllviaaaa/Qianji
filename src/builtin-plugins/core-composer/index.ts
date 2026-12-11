@@ -14,7 +14,6 @@ import { CoreComposerInput } from "./CoreComposerInput";
 import { CoreComposerMain } from "./CoreComposerPlugin";
 import {
   CoreComposerAttachments,
-  CoreComposerBanners,
   CoreComposerStatus,
   CoreComposerToolbar,
 } from "./CoreComposerSlots";
@@ -23,7 +22,6 @@ export const CORE_COMPOSER_PLUGIN_ID = "core-composer";
 
 export {
   CoreComposerAttachments,
-  CoreComposerBanners,
   CoreComposerInput,
   CoreComposerMain,
   CoreComposerStatus,
@@ -55,14 +53,6 @@ export const coreComposerPlugin: Plugin.Object = {
         "composer.status": CORE_SLOT_SPECS["composer.status"],
       },
       component: CoreComposerMain,
-    });
-
-    ctx.slots.register("composer.banners", {
-      id: `${CORE_COMPOSER_PLUGIN_ID}:banners:legacy`,
-      pluginId: CORE_COMPOSER_PLUGIN_ID,
-      tier: "builtin",
-      order: 100,
-      component: CoreComposerBanners,
     });
 
     ctx.slots.register("composer.attachments", {

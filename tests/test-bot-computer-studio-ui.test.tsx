@@ -13,6 +13,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Context } from "@deepseek-ai/cordis";
 import { ClientSlotsService, SlotRegistry, SlotRoot } from "@qianji/client-slots";
 import type { BotComputerSnapshot } from "@qianji/protocol";
+import { BOT_VIEW_KEYS, loadLazyViews } from "./helpers/lazyViews";
 import { botModePlugin } from "../src/builtin-plugins/bot-mode";
 import {
   botDataStore,
@@ -61,6 +62,7 @@ async function createStudioHarness(
 
   const shellFiber = await root.plugin(coreShellPlugin);
   const botFiber = await root.plugin(botModePlugin);
+  await loadLazyViews(registry, BOT_VIEW_KEYS);
   root.navigationService.setShellMode("bot", { persist: false });
 
   let latestStudio: ReturnType<typeof useComputerStudio> | null = null;

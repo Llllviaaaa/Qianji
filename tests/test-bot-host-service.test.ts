@@ -8,7 +8,7 @@ import { Sessions } from "@qianji/session";
 import { SystemPrompt } from "@qianji/system-prompt";
 import { textOutput, Tools } from "@qianji/tools";
 import { createHost } from "../packages/host/src/host";
-import * as botPlugin from "../packages/host/src/bot/index";
+import * as botPlugin from "../packages/bot/src/index";
 
 describe("Host Bot service (bot-mode backend)", () => {
   const tempDirs: string[] = [];

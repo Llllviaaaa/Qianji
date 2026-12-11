@@ -153,29 +153,3 @@ export function handleDialogShortcut(
   event.preventDefault();
   select(picked);
 }
-
-export function summarizeToolArgs(args: Record<string, unknown>): string {
-  const entries = Object.entries(args);
-  if (entries.length === 0) return "";
-  const primaryKeys = ["path", "file", "filePath", "command", "cmd", "query", "pattern", "url"];
-  for (const key of primaryKeys) {
-    const val = args[key];
-    if (typeof val === "string" && val.trim() !== "") {
-      return singleLineExcerpt(val, 72);
-    }
-  }
-  try {
-    return singleLineExcerpt(JSON.stringify(args), 72);
-  } catch {
-    return "";
-  }
-}
-
-export function fileBaseName(path: string): string {
-  return path.split(/[\\/]/).pop() || path;
-}
-
-export function fileFolderOf(path: string): string {
-  const normalized = path.replace(/\\/g, "/");
-  return normalized.includes("/") ? normalized.slice(0, normalized.lastIndexOf("/")) : "";
-}

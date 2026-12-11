@@ -591,6 +591,7 @@ async function bootCoreChatKernel(): Promise<{
   const disposeAdapter = installSessionScopeAdapter(root);
   bindClientRootContext(root);
 
+  const disposeHostFactories = registerHostComponentFactories(registry);
   await root.plugin(coreConversationPlugin);
   await root.plugin(coreComposerPlugin);
 
@@ -599,6 +600,7 @@ async function bootCoreChatKernel(): Promise<{
     registry,
     contributions,
     async dispose() {
+      disposeHostFactories();
       disposeAdapter();
       bindClientRootContext(undefined);
       registry.dispose();
@@ -692,7 +694,7 @@ describe("ADR 0023 Wave 2B: core-conversation & core-composer built-in plugins",
     expect(text).toContain("Explain the microkernel architecture");
     expect(text).toContain("Here is the overview:");
     expect(text).toContain("const ok = true;");
-    expect(text).toContain("read_file");
+    expect(text).toContain("读取 1 个文件");
     expect(text).toContain("允许执行测试命令？");
 
     const textarea = mounted.container.findOne((el) => el.getAttribute("data-testid") === "composer-textarea");
@@ -1051,7 +1053,7 @@ describe("ADR 0023 Wave 2B: core-conversation & core-composer built-in plugins",
         {
           id: "a-ext-1",
           role: "assistant",
-          content: "Chart:\n```mermaid\ngraph TD; A-->B;\n```",
+          content: "",
           toolCalls: [
             {
               id: "tc-sql",
@@ -1062,6 +1064,12 @@ describe("ADR 0023 Wave 2B: core-conversation & core-composer built-in plugins",
             },
           ],
           timestamp: 1700000045000,
+        },
+        {
+          id: "a-ext-answer",
+          role: "assistant",
+          content: "Chart:\n```mermaid\ngraph TD; A-->B;\n```",
+          timestamp: 1700000046000,
         },
       ],
     });
@@ -1136,6 +1144,16 @@ describe("ADR 0023 Wave 2B: core-conversation & core-composer built-in plugins",
       ),
     );
 
+    // A finished turn folds its work, and tool calls sit under a group heading: open both.
+    const openByText = (match: (el: MiniElement) => boolean) => {
+      const button = mounted.container.findOne((el) => el.tagName === "BUTTON" && match(el));
+      expect(button).toBeDefined();
+      act(() => {
+        button?.dispatchEvent(new MiniEvent("click", { bubbles: true }));
+      });
+    };
+    openByText((el) => el.getAttribute("aria-label") === "展开工作过程");
+    openByText((el) => el.textContent === "调用 1 次工具");
     const text = mounted.container.textContent;
     expect(text).toContain("SQLiteCard:sqlite_query@sess-main-1");
     expect(text).toContain("Mermaid:mermaid:graph TD; A-->B;@sess-main-1");
@@ -1305,7 +1323,6 @@ describe("ADR 0023 Wave 2B: core-conversation & core-composer built-in plugins",
     });
 
     const env = await bootCoreChatKernel();
-    const disposeHostFactories = registerHostComponentFactories(env.registry);
     try {
       const renderStage = () =>
         createElement(
@@ -1438,7 +1455,6 @@ describe("ADR 0023 Wave 2B: core-conversation & core-composer built-in plugins",
       });
       mounted.unmount();
     } finally {
-      disposeHostFactories();
       useAppStore.setState({ isStreaming: false, messages: [] });
       await env.dispose();
     }

@@ -1,9 +1,7 @@
 import { computeContextUsageMetrics } from "@qianji/protocol";
 import { memo, useMemo, useRef, useState } from "react";
-import { useClientContributions } from "../lib/clientContributions";
 import { insertNewlineAtSelection, resolveChatEnterAction } from "../builtin-plugins/core-composer/composerKeys";
 import { rewindController } from "../lib/rewindController";
-import { SlotEntryHost } from "./common/ErrorBoundary";
 import { ComposerBottomToolbar } from "./composer/ComposerBottomToolbar";
 import { ComposerDirectiveBar } from "./composer/ComposerDirectiveBar";
 import {
@@ -38,7 +36,6 @@ export const Composer = memo(function Composer({
   requireCtrlEnter = false,
   defaultFollowUpBehavior = "steer",
   workspace = "",
-  sessionFile = null,
   workspaceOptions = [],
   environment = "local",
   branchLabel = "",
@@ -75,7 +72,6 @@ export const Composer = memo(function Composer({
 }: ComposerProps) {
   const [text, setText] = useState("");
   const [caret, setCaret] = useState(0);
-  const contributions = useClientContributions();
   const [streamingBehavior, setStreamingBehavior] = useState<"steer" | "followUp">(defaultFollowUpBehavior);
   const [workspaceOpen, setWorkspaceOpen] = useState(false);
   const [environmentOpen, setEnvironmentOpen] = useState(false);
@@ -167,16 +163,6 @@ export const Composer = memo(function Composer({
           branchLabel={branchLabel} onWorkspaceSelect={onWorkspaceSelect} onPickWorkspace={onPickWorkspace}
           onQuickChat={onQuickChat} onEnvironmentChange={onEnvironmentChange}
         />
-      )}
-
-      {!disabled && scope === "main" && contributions.composerBanners.length > 0 && (
-        <div className="composer-dock-banners">
-          {contributions.composerBanners.map((banner) => (
-            <div key={banner.id} className="composer-plugin-banner">
-              <SlotEntryHost entry={banner} context={{ cwd: workspace, sessionFile, variant }} slotName="composerBanners" />
-            </div>
-          ))}
-        </div>
       )}
 
       <div
@@ -303,8 +289,7 @@ export const Composer = memo(function Composer({
         </div>
 
         <ComposerBottomToolbar
-          disabled={disabled} scope={scope} workspace={workspace} sessionFile={sessionFile} variant={variant}
-          contributions={contributions} agentMode={agentMode} permissionMode={permissionMode}
+          disabled={disabled} agentMode={agentMode} permissionMode={permissionMode}
           actionsOpen={actionsOpen} setActionsOpen={setActionsOpen} permissionOpen={permissionOpen}
           setPermissionOpen={setPermissionOpen} setWorkspaceOpen={setWorkspaceOpen}
           setEnvironmentOpen={setEnvironmentOpen} isStreaming={isStreaming}

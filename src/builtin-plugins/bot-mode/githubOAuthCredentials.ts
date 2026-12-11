@@ -17,7 +17,7 @@ export async function saveGitHubCredentials(
     return null;
   }
   try {
-    const next = await rpc.call<GitHubOAuthConfigStatus>("bot.connector.githubOAuthConfigSave", {
+    const next = await rpc.call("bot.connector.githubOAuthConfigSave", {
       clientId: clientId.trim(),
       ...(clientSecret.trim() ? { clientSecret: clientSecret.trim() } : {}),
     });
@@ -32,7 +32,7 @@ export async function saveGitHubCredentials(
 /** The new status, or `null` after telling the user why nothing was cleared. */
 export async function clearGitHubCredentials(rpc: Rpc, toasts: Toasts): Promise<GitHubOAuthConfigStatus | null> {
   try {
-    const next = await rpc.call<GitHubOAuthConfigStatus>("bot.connector.githubOAuthConfigClear", {});
+    const next = await rpc.call("bot.connector.githubOAuthConfigClear", {});
     toasts?.showToast("已清除本地保存的 GitHub OAuth 凭据", "info");
     return next;
   } catch (err) {

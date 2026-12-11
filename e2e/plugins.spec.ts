@@ -12,7 +12,7 @@ test("install a local full-stack plugin, hot-reload its TSX UI, configure it, an
         {
           name: "e2e-fullstack-ext",
           version: "1.0.0",
-          pid: {
+          qianji: {
             name: "E2E 全栈示例插件",
             description: "用于验证前端 TSX 即时编译、配置热应用与无刷新 HMR",
             host: "./host.ts",

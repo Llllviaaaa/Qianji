@@ -4,14 +4,11 @@
  * (`src/lib/harnessSessionStream.ts`).
  */
 import type {
-  ModelListResult,
+  PermissionSetParams,
   PersistedEvent,
-  ProviderListResult,
   SessionDeltaNotification,
   SessionEventNotification,
   SessionGetResult,
-  SessionResult,
-  SessionSubscribeResult,
   UiRequestNotification,
 } from "@qianji/protocol";
 import type { ModelInfo, SessionStats } from "../types";
@@ -22,6 +19,8 @@ import { uiRequestEvent } from "./harnessPayloads";
 import { buildResumeEvents } from "./harnessReplay";
 import { TranscriptTranslator, type TranscriptEvent } from "./transcript";
 
+export type PermissionChange = Omit<PermissionSetParams, "sessionId">;
+
 export interface HarnessRuntimeEntry {
   id: string;
   cwd: string;
@@ -29,8 +28,8 @@ export interface HarnessRuntimeEntry {
   /** Model, effort and permission modes picked before the session exists, applied when it is created. */
   pendingModel?: { provider: string; model: string };
   pendingLevel?: string;
-  pendingPermission?: string;
-  pendingAgentMode?: string;
+  pendingPermission?: PermissionChange["permission"];
+  pendingAgentMode?: PermissionChange["agentMode"];
   lastSeq: number;
   lastLiveSeq: number;
   translator: TranscriptTranslator;
@@ -128,7 +127,7 @@ export async function resumeSessionRuntimes(
   for (const runtime of ctx.runtimes.values()) {
     if (runtime.sessionId === undefined) continue;
     try {
-      const replay = await connection.call<SessionSubscribeResult>("session.subscribe", {
+      const replay = await connection.call("session.subscribe", {
         sessionId: runtime.sessionId,
         afterSeq: runtime.lastSeq,
       });
@@ -185,10 +184,10 @@ export function projectSessionStats(got: SessionGetResult, sessionPrefix: string
 
 /** Query every model the Host's providers offer; an unreachable provider is skipped. */
 export async function fetchProviderModelCatalog(rpc: HarnessConnection): Promise<ModelInfo[]> {
-  const { providers } = await rpc.call<ProviderListResult>("provider.list");
+  const { providers } = await rpc.call("provider.list");
   const lists = await Promise.all(providers.map(async (provider) => {
     try {
-      const { models: found } = await rpc.call<ModelListResult>("model.list", { provider: provider.id });
+      const { models: found } = await rpc.call("model.list", { provider: provider.id });
       return found.map((model) => toModelInfo(provider, model));
     } catch {
       return [];
@@ -204,7 +203,7 @@ export async function createRuntimeSession(
 ): Promise<void> {
   if (runtime.sessionId !== undefined) return;
   const model = runtime.pendingModel ?? runtime.model;
-  const created = await rpc.call<SessionResult>("session.create", {
+  const created = await rpc.call("session.create", {
     cwd: runtime.cwd,
     ...(model === undefined ? {} : { model }),
     ...(runtime.pendingLevel === undefined ? {} : { effort: effortForLevel(runtime.pendingLevel) }),

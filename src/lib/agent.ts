@@ -1,9 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
   SandboxConfigKind,
-  SandboxGenerateConfigResult,
-  UsageSummaryResult,
-  WorkbenchPreviewUrlResult,
 } from "@qianji/protocol";
 import type {
   AppSettings,
@@ -32,7 +29,7 @@ import { isTauriDesktop } from "./tauriRuntime";
 /** Token totals and local estimated cost over the Host's sessions. */
 async function usageSummary(): Promise<UsageSummary> {
   try {
-    const { sessions, messages, usage, totalCostUsd } = await harnessRuntimes.call<UsageSummaryResult>("usage.summary");
+    const { sessions, messages, usage, totalCostUsd } = await harnessRuntimes.call("usage.summary");
     return {
       sessions,
       messages,
@@ -135,7 +132,7 @@ export const agent = {
   gitApplyPatch: gitClient.applyPatch,
   gitLastTurnSnapshot: gitClient.lastTurnSnapshot,
   generateSandboxConfig: (kind: SandboxConfigKind, cwd: string, overwrite = false) =>
-    harnessRuntimes.call<SandboxGenerateConfigResult>("sandbox.generateConfig", { kind, cwd, overwrite }),
+    harnessRuntimes.call("sandbox.generateConfig", { kind, cwd, overwrite }),
   listResources: (cwd: string) => invoke<ResourceItem[]>("list_resources", { cwd }),
   listWorkspaceDir: (cwd: string, path?: string) =>
     invoke<WorkspaceDirEntry[]>("list_workspace_dir", { cwd, path }),
@@ -147,7 +144,7 @@ export const agent = {
     if (isTauriDesktop()) {
       return invoke<WorkspaceFileContent>("read_workspace_file", { cwd, path });
     }
-    const res = await harnessRuntimes.call<WorkbenchPreviewUrlResult>("workbench.previewUrl", { cwd, path });
+    const res = await harnessRuntimes.call("workbench.previewUrl", { cwd, path });
     if (!res.url) throw new Error("无法获取工作区文件预览地址");
     const response = await fetch(res.url);
     if (!response.ok) throw new Error(`读取文件失败 (${response.status})`);

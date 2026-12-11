@@ -6,39 +6,7 @@
 
 ## Open Decisions
 
-### PD-01: External Plugin `@pid/*` Aliases & `pid` Manifest Key
-- **Location**: `packages/host/src/plugin-bridge.ts`, `src/lib/clientPluginBootstrap.ts`, `packages/host/src/plugin-methods.ts`, `scripts/generate-plugin-types.mjs`
-- **Why Deferred**: [`docs/adr/README.md`](../adr/README.md) explicitly promises backward compatibility for external plugins migrated from `~/.pid/plugins` importing `@pid/*` or declaring `"pid"` in `package.json`.
-- **Decision Needed**: Confirm target major/minor version for deprecation warnings and final sunset date before removing the `@pid/*` mapping and `pid` manifest fallback.
-
-### PD-02: Legacy `ctx.contributions` (22 Methods) & `dsh-better-sidebar` / `ctx.betterSidebar` Shim
-- **Location**: `src/sdk/contributions.ts`, `src/kernel/slots/contributionMirror.ts`, `packages/host/src/client-bundles.ts`, `plugins/*`
-- **Why Deferred**: [ADR 0023](../adr/0023-frontend-microkernel-and-core-pluginization.md) §2.6 guarantees 100% backward compatibility for plugins using `ctx.contributions` and `dsh-better-sidebar`.
-- **Decision Needed**: Confirm whether to keep the mirror indefinitely as a stable compatibility layer or schedule migration of all bundled plugins (`plugins/*`) to `ctx.slots` followed by a formal deprecation timeline.
-
-### PD-03: Legacy Environment Variable & Workspace Path Fallbacks (`PID_*`, `<workspace>/.pid/`)
-- **Location**: `PID_HARNESS_TOKEN`, `PID_COMPUTER_HELPER` (read only in [`packages/host/src/host-env.ts`](../../packages/host/src/host-env.ts) since round 2, [ADR 0026](../adr/0026-canonical-implementation-ledger.md)), `PID_SECRET_` (`packages/tool-bash/src/sandbox.ts`), `PIDESKTOP_*` constants, `<workspace>/.pid/` directory reading.
-- **Why Deferred**: Documented as active fallbacks in [`docs/adr/README.md`](../adr/README.md); silent removal could break existing user scripts, workspaces, and CI setups.
-- **Decision Needed**: Approve sunset release version and one-time startup deprecation logging before removal.
-
-### PD-04: Dual-UI `host.*` Factories vs `src/builtin-plugins/*` Standalone Fallbacks (~4,500 LOC)
-- **Location**: 13 views under `src/builtin-plugins/*` calling `renderFactory("host.*", ..., { fallback: <FullStandaloneReimpl /> })` (e.g., `code-review/ReviewDiffTabFallback` vs `components/workbench/ReviewDiffTab.tsx`; `web-preview/BrowserPreviewTabFallback` vs `BrowserPreviewTab.tsx`; `diagram-viewer/DiagramBlock.tsx` vs `components/DiagramBlock.tsx`; `intelligent-ui/artifactParser.ts` vs `lib/intelligentUi.ts`; `CoreTerminalPane`, `CoreCodeWorkspacePane`, `CoreMessageItem`, `CoreComposerInput`, `SideChatTab`) alongside `src/kernel/primitives/host*Factories.tsx`.
-- **Wave 4 Concrete Parity Audit (`SideChatPanel` vs `src/builtin-plugins/side-chat/SideChatTab.tsx`)**:
-  - In Wave 4 (PR `#215`), `SideChatPanel.tsx` was decomposed below 500L (`789L -> 215L` + `src/components/side-chat/*`) rather than prematurely retired into `<SessionArea>` because `SideChatPanel` carries production capabilities not yet implemented in `side-chat/SideChatTab.tsx` / `sessionHandle.ts`:
-    1. **`ExtensionDialog` (`ui-request` approvals + `notify` toasts)**: currently dropped by `sessionHandle.ts`.
-    2. **`expired` runtime phase handling**: explicit expired-session recovery state.
-    3. **Automatic parent-turn re-fork & `"主对话已有新进展"` sync banner**: tracks parent session advancement and offers one-click sync.
-    4. **Same-path fork guard + `agent.bindSession` lifecycle** and **`/clear` / `/compact` command handling**.
-    5. **`Composer.tsx` coupling**: `Composer.tsx` is still referenced by [`AGENTS.md`](../../AGENTS.md) §3.3, [`tests/test-architecture-guardrails.test.ts`](../../tests/test-architecture-guardrails.test.ts), [`eslint.config.js`](../../eslint.config.js), and 3 test suites.
-- **Why Deferred**: Removing either side changes the production UI execution model or test fallback contract, and requires closing the concrete feature parity gaps above first.
-- **Options**:
-  - **Option A**: Port the 4 missing session/UI features into `sessionHandle.ts` & `src/builtin-plugins/*` standalone UIs to reach 100% parity, then retire `host*Factories`, `SideChatPanel`, `Composer.tsx`, and legacy `src/components/*` views.
-  - **Option B**: Strip dormant standalone fallback re-implementations down to minimal lightweight fallbacks until full plugin parity migration is funded.
-
-### PD-06: `packages/host/src/bot/` (60+ Files, ~19.6k LOC) & `BotCompanionHarness` Extraction
-- **Location**: `packages/host/src/bot/` (~58% of `packages/host` LOC) and `packages/host/src/bot/harness/bot-harness.ts` (425L).
-- **Why Deferred**: Extracting Bot into a dedicated `@qianji/bot` workspace package and unifying turn-execution primitives with `packages/agent-loop` is a significant package-topology change affecting build packaging (`prepare-harness-host.mjs`) and dual-harness isolation tests.
-- **Decision Needed**: Confirm whether Bot remains co-located inside `@qianji/host` or should be extracted into `@qianji/bot` in a follow-up initiative.
+> Only PD-07 and PD-08 still need a decision.
 
 ### PD-07: Legacy CSS Retirement & `.pid-*` Class Prefix Compatibility
 - **Location**: `src/styles.css` (pruned `8,433L -> 5,649L` in Wave 7B-CSS / PR `#214`, `@layer legacy`) and `src/styles/skin-*.css` (10,395L, `@layer skin`).
@@ -50,31 +18,24 @@
 - **Why Deferred**: Bundled `diagram-viewer` currently consumes this window global; external diagram plugins could also rely on it if treated as public.
 - **Decision Needed**: Confirm migrating `plugins/diagram-viewer` to a typed `@qianji/client-slots` factory/component export and whether `window.__qianjiDiagramComponent` can be deprecated afterward.
 
-### PD-09: Heavy Built-in Feature Plugins Bundle Splitting (`bot-mode` & `swarm`)
-- **Location**: `src/builtin-plugins/bot-mode/` (bundling PixiJS, Live2D, noVNC) and `src/builtin-plugins/swarm/`.
-- **Why Deferred**: Converting built-in feature plugins to `React.lazy` async chunks changes startup/chunk loading semantics and test mocking behavior, though it could significantly shrink initial renderer bundle parse time.
-- **Decision Needed**: Confirm whether to lazy-load heavy disableable built-in plugins (`bot-mode`, `swarm`) via dynamic `import()` chunks in Vite.
-
-### PD-12: Typed JSON-RPC Method Map (`@qianji/protocol`)
-- **Location**: ~117 `ctx.rpc.method("<name>", (params: unknown) => ...)` registrations across `packages/*` and `plugins/*`, consumed by string name from `src/lib/*` clients.
-- **Why Deferred**: A `RpcMethodMap { [method]: { params; result } }` with typed `ctx.rpc.method` / client `call` would make request/response drift a compile error, but it touches every Host plugin and the public plugin SDK (`plugin-types/`), so it needs its own ADR and a staged migration (declaration merging per package).
-- **Decision Needed**: Approve the typed method map as a contract change and its staged rollout order.
-
-### PD-14: The Execution Node Gateway Has No Entry Point
-Listed as `UNWIRED` in `tests/test-dead-exports.test.ts`.
-- **Location**: `createExecutionGateway` (`packages/host/src/bot/computer/execution-gateway.ts`) is the server side of `rokbot-execution/v1`. The Host only uses the client side (`testExecutionNodeHealth`, `validateExecutionNode`); no command or script starts the gateway, only tests do.
-- **Decide**: ship it as something a user can run on the remote machine, or delete it. It handles authentication and proxying, so it should not stay as unexercised code indefinitely.
-
 ---
 
 ## Resolved Decisions
 
 | ID | Topic | Resolution | Wave / Reference |
 |---|---|---|---|
+| **PD-01** | `@pid/*` module aliases and the `pid` manifest key | Removed without a deprecation period (approved 2026-12-11, [ADR 0027](../adr/0027-retire-compatibility-layers.md)). A plugin declares `qianji` in `package.json` and imports `@qianji/*`. | R3-2 |
+| **PD-02** | The old `ctx.contributions` plugin API (22 methods) | Removed without a deprecation period (approved 2026-12-11, [ADR 0027](../adr/0027-retire-compatibility-layers.md)). Plugins register UI through `ctx.slots` and commands, menus, shortcuts and themes through the frontend services. The `betterSidebar` shim stays and maps onto the `workbench.*` slots. | R3-4 |
+| **PD-03** | `PID_*` environment variables and the workspace `.pid/` directory | No longer read (approved 2026-12-11, [ADR 0027](../adr/0027-retire-compatibility-layers.md)). Kept on purpose: the one-time `~/.pid` data migration, the `PID_SECRET_` sandbox filter and the `PIDESKTOP_*` hook variables. | R3-3 |
+| **PD-04** | Every host view had a second implementation inside a built-in plugin | The host view is the only one (approved 2026-12-11, [ADR 0027](../adr/0027-retire-compatibility-layers.md)). The built-in components pass their props to it; if it crashes, the slot kernel shows its error card with Retry. | R3-1 |
 | **PD-05** | 12 Rust commands nothing called | Deleted (approved 2026-12-11). Five of them were the backend of the desktop pull request feature whose screen #137 removed; reverting R2-75 brings it back. The `pullRequestInstructions` setting is kept so saved settings keep loading, and nothing reads it now. | R2-74, R2-75 |
-| **PD-13** | Publishing duplicated UI helpers in the client SDK | Not published (approved 2026-12-11): third-party plugins would then depend on them. The copies stay, listed in `KNOWN_CLONES` and `PARALLEL_NAMES` in `tests/test-canonical-implementations.test.ts` and in [SIMILARITY_REVIEW.md](SIMILARITY_REVIEW.md), until PD-04 removes one side. | R2-7, R2-8, R2-9 closed |
+| **PD-13** | Publishing duplicated UI helpers in the client SDK | Not published (approved 2026-12-11): third-party plugins would then depend on them. The copies stay, listed in `KNOWN_CLONES` and `PARALLEL_NAMES` in `tests/test-canonical-implementations.test.ts` and in [SIMILARITY_REVIEW.md](SIMILARITY_REVIEW.md), while both sides have callers. | R2-7, R2-8, R2-9 closed |
 | **PD-16** | Several workbench panes squeezed the conversation to about 175 px | The conversation keeps 360 px and a workbench too narrow for two columns stacks its panes (approved 2026-12-11). Below about 870 px with the sidebar pinned both minimums cannot fit; the workbench keeps its 268 px. | R2-76 |
 | **PD-11** | ICS calendars summarized a day by different rules | One rule for every source: free blocks from 30 minutes between 09:00 and 18:00, a conflict marked on both meetings (approved 2026-12-11). | R2-77 |
-| **PD-14** (editor) | The per-project editor choice was read but nothing wrote it | Deleted; the Settings default applies (approved 2026-12-11). The gateway half of PD-14 stays open. | R2-78 |
+| **PD-14** (editor) | The per-project editor choice was read but nothing wrote it | Deleted; the Settings default applies (approved 2026-12-11). The gateway half is resolved below. | R2-78 |
+| **PD-14** (gateway) | Nothing could start the execution node gateway | `qianji-harness gateway` starts it, with usage in [EXECUTION_NODE.md](../EXECUTION_NODE.md) (approved 2026-12-11, [ADR 0027](../adr/0027-retire-compatibility-layers.md)). It refuses plain HTTP except on loopback or a private network address. The services behind it are not part of this repository. | R3-5 |
 | **PD-15** | A workbench pane could not be dragged by its title | Pressing the title and moving drags the pane; a click still opens the switcher (approved 2026-12-11). | R2-79 |
+| **PD-06** | Bot was 58% of `@qianji/host` | Extracted into `@qianji/bot` (approved 2026-12-11, [ADR 0027](../adr/0027-retire-compatibility-layers.md)). It states what it needs from its host in `host-ports.ts` and does not depend on `@qianji/host`. Sharing turn execution with `agent-loop` was not part of the decision. | R3-7 |
+| **PD-09** | `bot-mode` and `swarm` were part of the startup bundle | Their views are `React.lazy` and the slot kernel suspends one entry at a time; registrations, shortcuts and subscriptions still run at startup (approved 2026-12-11, [ADR 0027](../adr/0027-retire-compatibility-layers.md)). The startup script went from 2,356 kB to 1,193 kB. | R3-6 |
+| **PD-12** | Host methods and their callers agreed only by a string name | Params and results are declared in `RpcMethodMap` in `@qianji/protocol` and checked on both sides (approved 2026-12-11, [ADR 0027](../adr/0027-retire-compatibility-layers.md)). Methods that third-party plugins register stay untyped. | R3-8 |
 | **PD-10** | CI Workflow Branch Triggers (`.github/workflows/ci.yml`, `secret-scan.yml`) | Added `master` alongside `main` in `on.push.branches: [main, master]` while preserving all 40-char SHA action pins. | Wave 1 (PR `#208`, `b63b8fb`) |

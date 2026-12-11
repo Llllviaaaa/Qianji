@@ -5,9 +5,16 @@
 import { useCallback } from "react";
 import type { BotRpcClient, useFrontendService } from "@qianji/client";
 import type {
-  BotFeedCreateParams, BotFeedEditionKind, BotFeedItem, BotGoalCreateParams,
-  BotGoalItem, BotGoalTimelineEntry, BotGoalUpdateParams, BotGoalViewPrefs,
-  BotIdeaCapabilityItem, BotIdeaItem, BotIdeaSentiment, BotIdeasLaunchResult, BotSnapshotResult,
+  BotFeedCreateParams,
+  BotFeedEditionKind,
+  BotGoalCreateParams,
+  BotGoalItem,
+  BotGoalTimelineEntry,
+  BotGoalUpdateParams,
+  BotGoalViewPrefs,
+  BotIdeaCapabilityItem,
+  BotIdeaItem,
+  BotIdeaSentiment,
 } from "@qianji/protocol";
 import { botDataStore, botUiStore, patchBotUi, type BotRailView } from "./botUiAtoms";
 
@@ -193,7 +200,7 @@ export function useBotDiscoveryActions({ rpcService, navigationService, refresh 
       patchBotUi({ serverBusy: true });
       try {
         const res = await rpcService
-          ?.call<{ added: number; items: BotFeedItem[]; snapshot: BotSnapshotResult }>("bot.feed.generateEdition", {
+          ?.call("bot.feed.generateEdition", {
             ...(editionKind !== undefined ? { editionKind } : {}),
             force: true,
           })
@@ -204,7 +211,7 @@ export function useBotDiscoveryActions({ rpcService, navigationService, refresh 
           return res;
         }
         const fallback = await rpcService
-          ?.call<{ triggered: boolean; summary: string; snapshot: BotSnapshotResult }>("bot.patrol.runNow", { force: true })
+          ?.call("bot.patrol.runNow", { force: true })
           .catch(() => null);
         if (fallback?.snapshot && Array.isArray(fallback.snapshot.feed)) botDataStore.set(fallback.snapshot);
         else await refresh();
@@ -227,7 +234,7 @@ export function useBotDiscoveryActions({ rpcService, navigationService, refresh 
         return { ...f, liked: nextLiked };
       }),
     }));
-    const res = await rpcService?.call<{ item: BotFeedItem | null }>("bot.feed.toggleLike", { id, liked: nextLiked }).catch(() => null);
+    const res = await rpcService?.call("bot.feed.toggleLike", { id, liked: nextLiked }).catch(() => null);
     if (res?.item) {
       const updated = res.item;
       botDataStore.set((prev) => ({ ...prev, feed: prev.feed.map((f) => (f.id === id ? updated : f)) }));
@@ -243,7 +250,7 @@ export function useBotDiscoveryActions({ rpcService, navigationService, refresh 
     const trimmed = instructions.trim();
     botDataStore.set((prev) => ({ ...prev, feedInstructions: trimmed }));
     const res = await rpcService
-      ?.call<{ instructions: string; snapshot: BotSnapshotResult }>("bot.feed.saveInstructions", { instructions: trimmed, refreshNow })
+      ?.call("bot.feed.saveInstructions", { instructions: trimmed, refreshNow })
       .catch(() => null);
     if (res?.snapshot && Array.isArray(res.snapshot.feed)) botDataStore.set(res.snapshot);
     else await refresh();
@@ -274,7 +281,7 @@ export function useBotDiscoveryActions({ rpcService, navigationService, refresh 
       navigationService?.showToast("正在结合偏好为你构思更多类似点子…", "info");
     }
     const res = await rpcService
-      ?.call<{ ok: true; generated: BotIdeaItem[]; snapshot: BotSnapshotResult }>("bot.ideas.feedback", { id, sentiment })
+      ?.call("bot.ideas.feedback", { id, sentiment })
       .catch(() => null);
     if (res?.snapshot && Array.isArray(res.snapshot.ideaSections)) botDataStore.set(res.snapshot);
   }, [navigationService, rpcService]);
@@ -295,7 +302,7 @@ export function useBotDiscoveryActions({ rpcService, navigationService, refresh 
         };
       });
     }
-    const res = await rpcService?.call<{ ok: true; snapshot: BotSnapshotResult }>("bot.ideas.restore", { id }).catch(() => null);
+    const res = await rpcService?.call("bot.ideas.restore", { id }).catch(() => null);
     if (res?.snapshot && Array.isArray(res.snapshot.ideaSections)) botDataStore.set(res.snapshot);
     navigationService?.showToast("已恢复该点子", "info");
   }, [navigationService, rpcService]);
@@ -309,7 +316,7 @@ export function useBotDiscoveryActions({ rpcService, navigationService, refresh 
         items: sec.items.map((it) => (it.id === id ? { ...it, buildStatus: "installed" } : it)),
       })),
     }));
-    const res = await rpcService?.call<BotIdeasLaunchResult>("bot.ideas.launch", { id }).catch(() => null);
+    const res = await rpcService?.call("bot.ideas.launch", { id }).catch(() => null);
     if (res?.snapshot && Array.isArray(res.snapshot.ideaSections)) botDataStore.set(res.snapshot);
     const promptToSend = res?.launchPrompt && res.launchPrompt.trim() !== ""
       ? res.launchPrompt
@@ -320,7 +327,7 @@ export function useBotDiscoveryActions({ rpcService, navigationService, refresh 
   }, [rpcService]);
 
   const refreshIdeas = useCallback(async () => {
-    const res = await rpcService?.call<{ added: number; snapshot: BotSnapshotResult }>("bot.ideas.refresh", {}).catch(() => null);
+    const res = await rpcService?.call("bot.ideas.refresh", {}).catch(() => null);
     if (res?.snapshot && Array.isArray(res.snapshot.ideaSections)) botDataStore.set(res.snapshot);
     else await refresh();
     navigationService?.showToast("已刷新点子建议", "info");
@@ -346,7 +353,7 @@ export function useBotDiscoveryActions({ rpcService, navigationService, refresh 
         timeline: [{ id: `tl-${now}`, title: `Added ${trimmed}`, detail: `已归入「${category}」分类并开启持续追踪`, createdAt: now }],
       };
       botDataStore.set((prev) => ({ ...prev, goals: [optimistic, ...prev.goals] }));
-      const res = await rpcService?.call<{ goal: BotGoalItem }>("bot.goals.create", { title: trimmed, category, ...extra }).catch(() => null);
+      const res = await rpcService?.call("bot.goals.create", { title: trimmed, category, ...extra }).catch(() => null);
       if (res?.goal) {
         const saved = res.goal;
         botDataStore.set((prev) => ({ ...prev, goals: prev.goals.map((g) => (g.id === optimistic.id ? saved : g)) }));
@@ -367,7 +374,7 @@ export function useBotDiscoveryActions({ rpcService, navigationService, refresh 
       ...prev,
       goals: prev.goals.map((g) => (g.id === params.id ? applyOptimisticGoalPatch(g, params, now) : g)),
     }));
-    const res = await rpcService?.call<{ goal: BotGoalItem | null }>("bot.goals.update", { ...params }).catch(() => null);
+    const res = await rpcService?.call("bot.goals.update", { ...params }).catch(() => null);
     if (res?.goal) {
       const serverGoal = res.goal;
       botDataStore.set((prev) => ({ ...prev, goals: prev.goals.map((g) => (g.id === params.id ? serverGoal : g)) }));
@@ -389,7 +396,7 @@ export function useBotDiscoveryActions({ rpcService, navigationService, refresh 
         ...prefs,
       },
     }));
-    const res = await rpcService?.call<{ goalViewPrefs: BotGoalViewPrefs }>("bot.goals.savePrefs", { ...prefs }).catch(() => null);
+    const res = await rpcService?.call("bot.goals.savePrefs", { ...prefs }).catch(() => null);
     if (res?.goalViewPrefs) botDataStore.set((prev) => ({ ...prev, goalViewPrefs: res.goalViewPrefs }));
   }, [rpcService]);
 

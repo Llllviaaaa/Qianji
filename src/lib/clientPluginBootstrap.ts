@@ -1,9 +1,6 @@
 /**
- * Unified self-owned client plugin bootstrap (`src/lib/clientPluginBootstrap.ts`).
- *
- * Replaces `src/dsh-host/client-plugins.ts` and `src/dsh-host/boot.ts` with a
- * single lightweight Cordis root context (`pidClientRoot`) wired directly to
- * `ClientContributionService` and `createClientPluginRuntime`.
+ * Client plugin bootstrap: one Cordis root context (`pidClientRoot`) wired to
+ * `ClientStylesService` and `createClientPluginRuntime`.
  */
 import { Context, type Plugin } from "@deepseek-ai/cordis";
 import { agent } from "./agent";
@@ -14,7 +11,6 @@ import {
   type LegacySidebarTabDescriptor,
 } from "./betterSidebarCompat";
 import {
-  ClientContributionService,
   ClientStylesService,
   clientContributions,
   useClientContributions,
@@ -79,8 +75,6 @@ export {
   useAppStore,
 };
 
-export const pidClientSdk = qianjiClientSdk;
-
 /** Shared browser singletons exposed via both `ctx.modules.import()` and CJS `require()`. */
 export const CLIENT_MODULES: Record<string, () => Promise<unknown>> = {
   "react": () => import("react"),
@@ -120,8 +114,6 @@ export const CLIENT_MODULES: Record<string, () => Promise<unknown>> = {
   "@qianji/client-store": () => import("../kernel/store"),
   "@qianji/client-primitives": () => import("../kernel/primitives"),
   "@qianji/protocol": () => import("@qianji/protocol"),
-  "@pid/client": async () => qianjiClientSdk,
-  "@pid/protocol": () => import("@qianji/protocol"),
   "dsh-better-sidebar": async () => betterSidebarCompatModule,
   "dsh-better-sidebar/client": async () => betterSidebarCompatModule,
   "lucide-react": () => import("lucide-react"),
@@ -217,9 +209,8 @@ export function ensureClientPluginRuntime(): ClientPluginRuntimeHandle {
   bindClientRootContext(root);
   const coreFibers = [
     root.plugin(ClientSlotsService, clientSlotsRegistry),
-    root.plugin(ClientContributionService, clientContributions),
     root.plugin(ClientStylesService),
-    root.plugin(BetterSidebarCompatService, clientContributions),
+    root.plugin(BetterSidebarCompatService, clientSlotsRegistry),
   ];
   const frontendServicesReady = registerFrontendServices(root, { contributionRegistry: clientContributions });
   installSessionScopeAdapter(root);

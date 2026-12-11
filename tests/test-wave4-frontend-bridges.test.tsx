@@ -1,11 +1,8 @@
 /**
- * Wave 4 regression tests covering consolidated `LegacyContributionHost`,
- * shared `buildCodeReviewPrompt`, centralized `STORAGE_KEYS`, and typed
+ * Wave 4 regression tests covering shared `buildCodeReviewPrompt`, centralized `STORAGE_KEYS`, and typed
  * Cordis service bridges (`navigationService`, `workspaceService`,
  * `workbenchService`, `composerService`, `sessionService`).
  */
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { Context } from "@deepseek-ai/cordis";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildCodeReviewPrompt } from "../src/lib/codeReview";
@@ -18,36 +15,12 @@ import {
   WorkspaceService,
 } from "../src/kernel/services";
 import { trackContextEffect } from "../src/kernel/services/shared";
-import { ClientSlotsService, LegacyContributionHost, SlotRegistry } from "../src/kernel/slots";
+import { ClientSlotsService, SlotRegistry } from "../src/kernel/slots";
 import { useAppStore } from "../src/store";
 
 describe("Wave 4 frontend unification & typed Cordis service bridges", () => {
   afterEach(() => {
     vi.restoreAllMocks();
-  });
-
-  it("renders LegacyContributionHost with plugin/slot metadata and optional custom tag/className", () => {
-    const html = renderToStaticMarkup(
-      createElement(LegacyContributionHost<{ label: string }>, {
-        pluginId: "demo-plugin",
-        entryId: "entry-1",
-        slotKey: "composer.toolbar",
-        domSlot: "composerToolbar",
-        legacySlot: "composerToolbar",
-        renderFn: (ctx) => createElement("em", null, ctx.label),
-        context: { label: "hello-legacy" },
-        className: "composer-plugin-action",
-        as: "span",
-        compact: true,
-      }),
-    );
-
-    expect(html).toContain('<span data-qj-plugin="demo-plugin"');
-    expect(html).toContain('data-qj-slot="composerToolbar"');
-    expect(html).toContain('data-qj-legacy-slot="composerToolbar"');
-    expect(html).toContain('data-qj-entry="entry-1"');
-    expect(html).toContain('class="composer-plugin-action"');
-    expect(html).toContain("<em>hello-legacy</em>");
   });
 
   it("builds canonical uncommitted and base-branch AI code review prompts", () => {

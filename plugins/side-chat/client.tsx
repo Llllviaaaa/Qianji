@@ -2,14 +2,14 @@ import type { Context } from "@deepseek-ai/cordis";
 import { openWorkbenchTab } from "@qianji/client";
 
 export const name = "side-chat";
-export const inject = ["contributions"];
+export const inject = ["composerService", "menuService", "shortcutService"];
 
 export interface SideChatConfig {
   enableShortcut?: boolean;
 }
 
 export function apply(ctx: Context, rawConfig: SideChatConfig = {}): void {
-  ctx.contributions.registerSlashInterceptor({
+  ctx.composerService.registerSlashInterceptor({
     id: "side-chat:slash",
     order: 25,
     onSlashCommand: (cmd, rawArgs) => {
@@ -20,7 +20,7 @@ export function apply(ctx: Context, rawConfig: SideChatConfig = {}): void {
     },
   });
 
-  ctx.contributions.registerMenuItem({
+  ctx.menuService.register({
     id: "side-chat:thread-menu",
     location: "thread.more",
     label: "打开侧边分支对话",
@@ -33,7 +33,7 @@ export function apply(ctx: Context, rawConfig: SideChatConfig = {}): void {
   });
 
   if (rawConfig.enableShortcut !== false) {
-    ctx.contributions.registerKeybinding({
+    ctx.shortcutService.register({
       id: "side-chat:toggle",
       key: "Ctrl+Alt+S",
       label: "打开侧边分支对话",

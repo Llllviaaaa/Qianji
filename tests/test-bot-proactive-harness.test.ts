@@ -18,10 +18,10 @@ import { Sessions } from "@qianji/session";
 import { SystemPrompt } from "@qianji/system-prompt";
 import { textOutput, Tools } from "@qianji/tools";
 import { Ui } from "@qianji/ui";
-import * as botPlugin from "../packages/host/src/bot/index";
+import * as botPlugin from "../packages/bot/src/index";
 import { createHost } from "../packages/host/src/host";
 import * as sessionsRpc from "../packages/host/src/sessions-rpc";
-import type { ProcessEntry } from "../packages/host/src/bot/connectors/process-sensor";
+import type { ProcessEntry } from "../packages/bot/src/connectors/process-sensor";
 
 class SpyRpc extends Service implements RpcService {
   static provide = "rpc";

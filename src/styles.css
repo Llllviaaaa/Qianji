@@ -1907,8 +1907,7 @@ textarea.question-field { min-height: 132px; resize: vertical; font-family: var(
 .codex-shot .title-more { width: 36px; height: 36px; }
 .codex-shot .panel-toggles,
 .codex-shot .panel-toggles.codex-layout-chrome { gap: 6px; margin-right: 0; }
-.codex-shot .main-pane-controls,
-.codex-shot .workspace-pane-controls {
+.codex-shot .main-pane-controls {
   display: inline-flex;
   align-items: center;
   gap: 6px;

@@ -5,7 +5,6 @@ import { useEffect, useState, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { MessageCircle, Search } from "lucide-react";
 import { useBotRpcService, useSessionHandle } from "@qianji/client";
-import type { SessionSearchResult } from "@qianji/protocol";
 import { stripBotThinking } from "./BotChatThreadWidgets";
 import { patchBotUi, toBotSessionFile, useBotSnapshot } from "./botStore";
 
@@ -47,7 +46,7 @@ export function BotSearchDialog({
     let cancelled = false;
     const timer = setTimeout(() => {
       void botRpcService
-        .call<SessionSearchResult>("session.search", { query: q, limit: 6 })
+        .call("session.search", { query: q, limit: 6 })
         .then((res) => {
           if (cancelled || !Array.isArray(res?.hits)) return;
           setRemoteHits(

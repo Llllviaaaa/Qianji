@@ -11,14 +11,13 @@ import {
   SlotOwnershipPanel,
   coreSettingsPlugin,
 } from "../src/builtin-plugins/core-settings";
-import { clientContributions } from "../src/lib/clientContributions";
+import { registerStubHostViews } from "./helpers/stubHostViews";
 import {
   createSafeModeController,
   createSlotOverridesStore,
   safeModeController,
 } from "../src/kernel/runtime";
 import { registerFrontendServices, type RpcTransport } from "../src/kernel/services";
-import type { PluginInfo } from "@qianji/protocol";
 import {
   ClientSlotsService,
   CORE_SLOT_SPECS,
@@ -276,6 +275,7 @@ async function createCoreSettingsHarness(rpcTransport?: RpcTransport) {
   const root = new Context();
   await root.plugin(ClientSlotsService, registry);
   await registerFrontendServices(root, { shortcutTarget: null, ...(rpcTransport === undefined ? {} : { rpcTransport }) });
+  registerStubHostViews(registry);
   const settingsFiber = await root.plugin(coreSettingsPlugin);
   cleanups.push(async () => { await Promise.resolve(settingsFiber.dispose()).catch(() => undefined); registry.dispose(); });
   return { root, registry, overrides, settingsFiber };
@@ -453,7 +453,7 @@ describe("core-settings plugin & SlotOwnershipPanel", () => {
     expect(container.querySelector("[data-testid='slots-safe-mode-banner']")).toBeNull();
 
     act(() => { root.navigationService.openSettings("plugins"); });
-    expect(container.querySelector("[data-testid='settings-page-plugins']")).not.toBeNull();
+    expect(container.querySelector("[data-host-view='host.settings.plugins']")).not.toBeNull();
     expect(container.querySelector("[data-testid='plugins-slots-shortcut-section']")).not.toBeNull();
 
     clickElement(container.querySelector("[data-testid='plugins-open-slots-btn']"));
@@ -461,11 +461,11 @@ describe("core-settings plugin & SlotOwnershipPanel", () => {
     expect(settingsShell?.querySelector("[data-active-settings-page='slots']")).not.toBeNull();
 
     clickElement(container.querySelector("[data-testid='settings-nav-general']"));
-    expect(container.querySelector("[data-testid='settings-page-general']")).not.toBeNull();
+    expect(container.querySelector("[data-host-view='host.settings.general']")).not.toBeNull();
     clickElement(container.querySelector("[data-testid='settings-nav-appearance']"));
-    expect(container.querySelector("[data-testid='settings-page-appearance']")).not.toBeNull();
+    expect(container.querySelector("[data-host-view='host.settings.appearance']")).not.toBeNull();
     clickElement(container.querySelector("[data-testid='settings-nav-providers']"));
-    expect(container.querySelector("[data-testid='settings-page-providers']")).not.toBeNull();
+    expect(container.querySelector("[data-host-view='host.settings.providers']")).not.toBeNull();
 
     act(() => { win.dispatchEvent(new MiniEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); });
     expect(root.navigationService.getSnapshot().settingsOpen).toBe(false);
@@ -478,83 +478,21 @@ describe("core-settings plugin & SlotOwnershipPanel", () => {
     expect(root.navigationService.getSnapshot().settingsOpen).toBe(false);
   });
 
-  it("loads and toggles plugins via Host RPC plugin.list, plugin.disable, plugin.enable, and plugin/changed", async () => {
-    const calls: Array<{ readonly method: string; readonly params?: Record<string, unknown> }> = [];
-    const notifListeners = new Map<string, Set<(params: unknown) => void>>();
-    let pluginEnabled = true;
-    const makePlugin = (): PluginInfo => ({
-      id: "demo-ext", name: "Demo Extension", version: "1.0.0", description: "demo",
-      tier: "user", status: pluginEnabled ? "active" : "disabled", enabled: pluginEnabled,
-      canDisable: true, overridesBuiltin: false, removable: true, hasHost: true, hasClient: true, watch: false,
-    });
-    const mockTransport: RpcTransport = {
-      async call<T>(method: string, params?: Record<string, unknown>): Promise<T> {
-        calls.push({ method, ...(params === undefined ? {} : { params }) });
-        if (method === "plugin.list") return { plugins: [makePlugin()] } as T;
-        if (method === "plugin.disable") { pluginEnabled = false; return { ok: true, plugins: [makePlugin()] } as T; }
-        if (method === "plugin.enable") { pluginEnabled = true; return { ok: true, plugins: [makePlugin()] } as T; }
-        throw new Error(`Unexpected RPC method: ${method}`);
-      },
-      onNotification: (method, listener) => {
-        const set = notifListeners.get(method) ?? new Set();
-        set.add(listener);
-        notifListeners.set(method, set);
-        return () => { set.delete(listener); };
-      },
-      onHostStatus: () => () => undefined,
-      reconnectNow: () => undefined,
-    };
-
-    const { root, registry } = await createCoreSettingsHarness(mockTransport);
-    const { container } = await mountInDom(
-      <SlotKernelProvider registry={registry} ctx={root}>
-        <SlotHost slotKey="shell.modals" kind="list" scope="root" />
-      </SlotKernelProvider>,
-    );
-    await act(async () => { root.navigationService.openSettings("plugins"); await Promise.resolve(); });
-
-    expect(calls[0]?.method).toBe("plugin.list");
-    expect(notifListeners.get("plugin/changed")?.size).toBe(1);
-    expect(container.querySelector("[data-testid='settings-plugin-row-demo-ext']")?.textContent).toContain("Demo Extension");
-
-    const listCallsBefore = calls.filter((c) => c.method === "plugin.list").length;
-    await act(async () => {
-      for (const fn of notifListeners.get("plugin/changed") ?? []) fn({ reason: "reload" });
-      await Promise.resolve();
-    });
-    expect(calls.filter((c) => c.method === "plugin.list").length).toBeGreaterThan(listCallsBefore);
-
-    const toggleSwitch = async () => {
-      await act(async () => {
-        container.querySelector("[data-testid='settings-plugin-toggle-demo-ext']")?.dispatchEvent(new MiniEvent("click", { bubbles: true, cancelable: true }));
-        await Promise.resolve();
-        await Promise.resolve();
-      });
-    };
-    await toggleSwitch();
-    expect(calls.some((c) => c.method === "plugin.disable" && c.params?.id === "demo-ext")).toBe(true);
-    expect(pluginEnabled).toBe(false);
-
-    await toggleSwitch();
-    expect(calls.some((c) => c.method === "plugin.enable" && c.params?.id === "demo-ext")).toBe(true);
-    expect(pluginEnabled).toBe(true);
-  });
-
-  it("wraps legacy registerSettingsPage and registerSettingsSection in data-qj-plugin scope boundaries", async () => {
+  it("wraps plugin settings pages and sections in data-qj-plugin scope boundaries", async () => {
     const { root, registry } = await createCoreSettingsHarness();
-    const disposePage = clientContributions.registerSettingsPage({
+    const disposePage = registry.register("settings.pages", {
       id: "im-demo",
       pluginId: "qianji-im",
-      label: "IM机器人",
-      wide: true,
-      render: () => <section className="dim-page" data-testid="im-settings-body">IM 面板</section>,
+      tier: "user",
+      key: "plugin:im-demo",
+      meta: { label: "IM机器人", wide: true },
+      component: () => <section className="dim-page" data-testid="im-settings-body">IM 面板</section>,
     });
-    const disposeSection = clientContributions.registerSettingsSection({
+    const disposeSection = registry.register("settings.sections", {
       id: "im-general-card",
       pluginId: "qianji-im",
-      page: "general",
-      title: "IM 概览",
-      render: () => <div className="dim-card" data-testid="im-section-body">已在线</div>,
+      tier: "user",
+      component: ({ page }) => (page === "general" ? <div className="dim-card" data-testid="im-section-body">已在线</div> : null),
     });
     cleanups.push(() => {
       disposeSection();
@@ -585,7 +523,5 @@ describe("core-settings plugin & SlotOwnershipPanel", () => {
     expect(sectionScope?.getAttribute("data-qj-plugin")).toBe("qianji-im");
     expect(sectionScope?.getAttribute("data-qj-slot")).toBe("settings.sections");
     expect(sectionScope?.getAttribute("data-qj-entry")).toBe("im-general-card");
-    expect(sectionScope?.className).toContain("settings-soft-card");
-    expect(sectionScope?.className).toContain("settings-plugin-card");
   });
 });

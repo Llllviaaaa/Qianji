@@ -56,11 +56,6 @@ export function buildComposerPlaceholder(options: {
     : `继续对话，用 / 调用命令${idleTail}`;
 }
 
-export function extractLeadingSlashQuery(text: string): string | null {
-  const match = /^\/([a-zA-Z0-9:_-]*)$/.exec(text);
-  return match !== null ? (match[1] ?? "") : null;
-}
-
 export function formatWorkspaceName(workspace: string): string {
   const trimmed = workspace.trim();
   if (trimmed === "") return "默认工作区";

@@ -13,7 +13,7 @@ import {
   type SkillReadResult,
   type SkillScope,
 } from "@qianji/protocol";
-import { asObject, optCwd, optScope, reqExistingCwd, RpcError } from "@qianji/rpc";
+import { asObject, optCwd, optScope, reqExistingCwd, RpcError, type RpcMethodTable } from "@qianji/rpc";
 import { canonicalSkillPath, getCachedScannedSkills } from "./cache.ts";
 
 const MAX_SKILL_BYTES = 256 * 1024;
@@ -200,7 +200,6 @@ export function discoverSkillEntries(
   const trimmedCwd = cwd?.trim();
   if (trimmedCwd) {
     roots.push({ dir: join(trimmedCwd, ".qianji", "skills"), scope: "project" });
-    roots.push({ dir: join(trimmedCwd, ".pid", "skills"), scope: "project" });
     roots.push({ dir: join(trimmedCwd, ".agents", "skills"), scope: "project" });
     roots.push({ dir: join(trimmedCwd, ".claude", "skills"), scope: "project" });
   }
@@ -235,7 +234,7 @@ export function discoverSkillEntries(
 
 /**
  * Ordered skill directories from lowest to highest precedence:
- * `builtin` (`bundled-skills`) < `user` (`~/.qianji/skills`) < `project` (`.claude` / `.agents` / `.pid` / `.qianji`).
+ * `builtin` (`bundled-skills`) < `user` (`~/.qianji/skills`) < `project` (`.claude` / `.agents` / `.qianji`).
  */
 export function skillDirs(
   dataDir: string,
@@ -251,7 +250,6 @@ export function skillDirs(
     join(dataDir, "skills"),
     join(cwd, ".claude", "skills"),
     join(cwd, ".agents", "skills"),
-    join(cwd, ".pid", "skills"),
     join(cwd, ".qianji", "skills"),
   ];
 }
@@ -267,7 +265,6 @@ function allowedSkillRoots(
   ];
   if (cwd !== undefined) {
     roots.push({ root: canonicalSkillPath(join(cwd, ".qianji", "skills")), readOnly: false });
-    roots.push({ root: canonicalSkillPath(join(cwd, ".pid", "skills")), readOnly: false });
     roots.push({ root: canonicalSkillPath(join(cwd, ".agents", "skills")), readOnly: false });
     roots.push({ root: canonicalSkillPath(join(cwd, ".claude", "skills")), readOnly: false });
   }
@@ -357,7 +354,7 @@ export function registerSkillRpc(rpcCtx: Context, pluginName: string, config: Sk
   const notifyCommands = () => {
     rpcCtx.get("commands")?.notifyChanged("skills");
   };
-  const methods: Record<string, (raw: unknown) => unknown> = {
+  const methods: RpcMethodTable<[raw: unknown]> = {
     "skill.list": (raw): SkillListResult => {
       const p = asObject(raw);
       return { skills: listSkills(dataDir, optCwd(p), config.bundledSkillsDirs, config.pluginSkills) };

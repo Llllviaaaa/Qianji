@@ -1,12 +1,12 @@
 /**
- * Contribution shapes accepted by `ctx.contributions.*` (`@qianji/client`).
+ * Shapes the composer, menu and theme services accept (`@qianji/client`).
  *
  * Kept apart from the registry in `clientContributions.ts` so the registry
  * stays small and the offline declarations emitted by
  * `scripts/generate-plugin-types.mjs` have one place to mirror.
  */
 import type { ReactNode } from "react";
-import type { UiMessage, UiToolCall } from "../types";
+import type { UiMessage } from "../types";
 import type { AppearanceScope, AppearanceThemeDefinition } from "./appearanceCatalog";
 
 export interface WorkbenchSlotContext {
@@ -15,44 +15,8 @@ export interface WorkbenchSlotContext {
   variant?: "task-start" | "follow-up";
 }
 
-export interface MessageActionSlotContext extends WorkbenchSlotContext {
-  message: UiMessage;
-  contentText: string;
-}
-
-export interface ToolRendererSlotContext extends WorkbenchSlotContext {
-  call: UiToolCall;
-  state: "running" | "error" | "ok";
-}
-
-export interface FileViewerSlotContext extends WorkbenchSlotContext {
-  path: string;
-  content: string;
-  isBinary: boolean;
-  mimeType?: string;
-  dataBase64?: string;
-  size: number;
-}
-
-export interface HomeQuickActionSlotContext extends WorkbenchSlotContext {
-  prefillComposer: (prompt: string) => void;
-  sendPrompt: (prompt: string) => void;
-}
-
 /** Built-in Settings categories; each one also accepts plugin `settings.sections`. */
 export type BuiltinSettingsPageId = "general" | "appearance" | "providers" | "mcp" | "skills" | "plugins";
-
-export interface SettingsSlotContext extends WorkbenchSlotContext {
-  /** Settings page on screen: a built-in id, or `plugin:<id>` for a plugin settings page. */
-  page: string;
-  closeSettings: () => void;
-}
-
-export interface CodeBlockRendererSlotContext extends WorkbenchSlotContext {
-  /** Lower-cased fence language (```` ```plantuml ```` → `"plantuml"`). */
-  language: string;
-  code: string;
-}
 
 /** Right-click menu on a workspace file path (transcript links, tool cards, file lists). */
 export interface FileMenuContext extends WorkbenchSlotContext {
@@ -112,94 +76,6 @@ export interface ClientMenuItemFor<L extends ClientMenuLocation> {
 
 export type ClientMenuItemContribution = { [L in ClientMenuLocation]: ClientMenuItemFor<L> }[ClientMenuLocation];
 
-export interface ClientPageContribution {
-  id: string;
-  pluginId?: string;
-  label: string;
-  icon?: ReactNode;
-  order?: number;
-  render: (context: WorkbenchSlotContext) => ReactNode;
-}
-
-export interface ClientSidebarSectionContribution {
-  id: string;
-  pluginId?: string;
-  order?: number;
-  render: (context: WorkbenchSlotContext) => ReactNode;
-}
-
-export interface ClientWorkbenchTabContribution {
-  id: string;
-  pluginId?: string;
-  label: string;
-  icon?: ReactNode;
-  order?: number;
-  render: (context: WorkbenchSlotContext) => ReactNode;
-}
-
-export interface ClientActionContribution {
-  id: string;
-  pluginId?: string;
-  order?: number;
-  render: (context: WorkbenchSlotContext) => ReactNode;
-}
-
-export interface ClientComposerStatusContribution {
-  id: string;
-  pluginId?: string;
-  position?: "before-model" | "after-model";
-  order?: number;
-  render: (context: WorkbenchSlotContext) => ReactNode;
-}
-
-export interface ClientMessageActionContribution {
-  id: string;
-  pluginId?: string;
-  role?: "user" | "assistant" | "both";
-  order?: number;
-  render: (context: MessageActionSlotContext) => ReactNode;
-}
-
-export interface ClientToolRendererContribution {
-  id: string;
-  pluginId?: string;
-  /** Exact tool name(s) or prefix wildcard (e.g. `"sqlite_*"`) matched by this card renderer. */
-  toolNames: readonly string[];
-  order?: number;
-  render: (context: ToolRendererSlotContext) => ReactNode;
-}
-
-export interface ClientFileViewerContribution {
-  id: string;
-  pluginId?: string;
-  label?: string;
-  /** File extensions matched case-insensitively (e.g. `[".sqlite", ".db"]` or `["csv"]`). */
-  extensions?: readonly string[];
-  /** Exact or wildcard MIME types (e.g. `["application/vnd.sqlite3", "audio/*"]`). */
-  mimeTypes?: readonly string[];
-  order?: number;
-  render: (context: FileViewerSlotContext) => ReactNode;
-}
-
-export interface ClientStatusBarContribution {
-  id: string;
-  pluginId?: string;
-  align?: "left" | "right";
-  order?: number;
-  render: (context: WorkbenchSlotContext) => ReactNode;
-}
-
-export interface ClientHomeQuickActionContribution {
-  id: string;
-  pluginId?: string;
-  label?: string;
-  icon?: ReactNode;
-  prompt?: string;
-  order?: number;
-  onSelect?: (context: HomeQuickActionSlotContext) => void;
-  render?: (context: HomeQuickActionSlotContext) => ReactNode;
-}
-
 export interface ClientRewindHandlerContribution {
   id: string;
   pluginId?: string;
@@ -215,81 +91,15 @@ export interface ClientSlashInterceptorContribution {
   onSlashCommand: (name: string, rawArgs: string, context: WorkbenchSlotContext) => Promise<boolean> | boolean;
 }
 
-/** A category in the Settings navigation, listed after the built-in ones. */
-export interface ClientSettingsPageContribution {
-  id: string;
-  pluginId?: string;
-  label: string;
-  icon?: ReactNode;
-  /** Page title; defaults to `label`. */
-  heading?: string;
-  subtitle?: string;
-  order?: number;
-  /** Use the wide content column (like the built-in Plugins page). */
-  wide?: boolean;
-  render: (context: SettingsSlotContext) => ReactNode;
-}
-
-/** A card appended to a built-in Settings page or to a plugin settings page. */
-export interface ClientSettingsSectionContribution {
-  id: string;
-  pluginId?: string;
-  /** A built-in page id, or the `id` of a page registered with `registerSettingsPage`. */
-  page: BuiltinSettingsPageId | (string & {});
-  title?: string;
-  order?: number;
-  render: (context: SettingsSlotContext) => ReactNode;
-}
-
-export interface ClientKeybindingContribution {
-  id: string;
-  pluginId?: string;
-  /** Chord such as `"Ctrl+Shift+K"`, `"Alt+F2"` or `"F6"`; `Cmd`/`Meta` count as `Ctrl`. */
-  key: string;
-  /** Human-readable description, for listings. */
-  label?: string;
-  order?: number;
-  /** Also fire while focus is in a text field, the code editor or the terminal. Default `false`. */
-  allowInEditable?: boolean;
-  run: (context: WorkbenchSlotContext) => void | Promise<void>;
-}
-
-export interface ClientCodeBlockRendererContribution {
-  id: string;
-  pluginId?: string;
-  /** Fence languages handled by this renderer, matched case-insensitively (e.g. `["plantuml", "puml"]`). */
-  languages: readonly string[];
-  order?: number;
-  render: (context: CodeBlockRendererSlotContext) => ReactNode;
-}
-
 export type AppearanceThemeInput = Omit<AppearanceThemeDefinition, "scope"> & {
   scope?: AppearanceScope;
 };
 
 /** Registry contents by kind; each list is sorted by `order` then `id` (themes keep insertion order). */
 export interface ClientContributionKinds {
-  pages: ClientPageContribution;
-  leftSidebar: ClientSidebarSectionContribution;
-  rightWorkbenchTabs: ClientWorkbenchTabContribution;
-  bottomPanelTabs: ClientWorkbenchTabContribution;
-  topbarActions: ClientActionContribution;
-  composerToolbar: ClientActionContribution;
-  composerStatus: ClientComposerStatusContribution;
-  composerBanners: ClientActionContribution;
-  overlays: ClientActionContribution;
-  messageActions: ClientMessageActionContribution;
-  toolRenderers: ClientToolRendererContribution;
-  fileViewers: ClientFileViewerContribution;
-  statusBarItems: ClientStatusBarContribution;
-  homeQuickActions: ClientHomeQuickActionContribution;
   rewindHandlers: ClientRewindHandlerContribution;
   slashInterceptors: ClientSlashInterceptorContribution;
-  settingsPages: ClientSettingsPageContribution;
-  settingsSections: ClientSettingsSectionContribution;
   menuItems: ClientMenuItemContribution;
-  keybindings: ClientKeybindingContribution;
-  codeBlockRenderers: ClientCodeBlockRendererContribution;
   themes: AppearanceThemeDefinition;
 }
 

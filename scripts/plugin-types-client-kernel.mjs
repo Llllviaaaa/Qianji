@@ -2,10 +2,23 @@
 // microkernel packages (`@qianji/client-store`, `@qianji/client-slots`,
 // `@qianji/client-primitives`) and `@qianji/client` frontend service hooks.
 
-export const CLIENT_STORE_DTS = `export interface StoreDecl<TStore = unknown, TInit = unknown> {
-  create(init: TInit, scopeKey: string): TStore;
-  dispose?(store: TStore): void;
+export const CLIENT_STORE_DTS = `export interface StoreCreateContext<TProps = unknown> {
+  readonly entryId: string;
+  readonly slotKey: string;
+  readonly scopeKey: string;
+  readonly occurrenceKey?: string;
+  readonly props: TProps;
+  onDispose(cleanup: () => void): () => void;
 }
+
+export interface StoreDeclObject<TStore = unknown, TProps = unknown> {
+  create(ctx: StoreCreateContext<TProps>): TStore;
+  dispose?(store: TStore, ctx: StoreCreateContext<TProps>): void;
+}
+
+export type StoreDecl<TStore = unknown, TProps = unknown> =
+  | StoreDeclObject<TStore, TProps>
+  | ((ctx: StoreCreateContext<TProps>) => TStore);
 
 export interface ReactiveStore<TState> {
   get(): TState;
@@ -65,12 +78,12 @@ export interface CoreSlotMap {
   "conversation.header": SlotSpec<{ readonly cwd?: string; readonly sessionFile?: string | null }, "list", "session">;
   "conversation.transcript": SlotSpec<{ readonly cwd?: string; readonly sessionFile?: string | null; readonly messages?: readonly unknown[]; readonly isStreaming?: boolean }, "single", "session">;
   "conversation.turn": SlotSpec<{ readonly cwd?: string; readonly sessionFile?: string | null; readonly turnIndex: number; readonly userMessage?: unknown; readonly assistantMessages: readonly unknown[]; readonly isStreaming: boolean; readonly isLastTurn: boolean; readonly isLastUserTurn?: boolean }, "chain", "session">;
-  "conversation.message": SlotSpec<{ readonly cwd?: string; readonly sessionFile?: string | null; readonly message: Record<string, unknown>; readonly isStreaming?: boolean; readonly isLast?: boolean; readonly isLastUserTurn?: boolean; readonly turnStartedAt?: number; readonly footer?: ReactNode }, "chain", "session">;
-  "conversation.message.actions": SlotSpec<{ readonly cwd: string; readonly sessionFile: string | null; readonly message: Record<string, unknown>; readonly contentText: string }, "list", "session">;
-  "conversation.thinking": SlotSpec<{ readonly cwd?: string; readonly sessionFile?: string | null; readonly message: Record<string, unknown>; readonly thinking: string; readonly isStreaming?: boolean }, "chain", "session">;
-  "conversation.toolCall": SlotSpec<{ readonly cwd?: string; readonly sessionFile?: string | null; readonly call: Record<string, unknown>; readonly state: "running" | "error" | "ok"; readonly messageId?: string }, "keyed", "session">;
+  "conversation.message": SlotSpec<{ readonly cwd?: string; readonly sessionFile?: string | null; readonly message: import("@qianji/client").UiMessage; readonly isStreaming?: boolean; readonly isLast?: boolean; readonly isLastUserTurn?: boolean; readonly turnStartedAt?: number; readonly footer?: ReactNode }, "chain", "session">;
+  "conversation.message.actions": SlotSpec<{ readonly cwd: string; readonly sessionFile: string | null; readonly message: import("@qianji/client").UiMessage; readonly contentText: string }, "list", "session">;
+  "conversation.thinking": SlotSpec<{ readonly cwd?: string; readonly sessionFile?: string | null; readonly message: import("@qianji/client").UiMessage; readonly thinking: string; readonly isStreaming?: boolean }, "chain", "session">;
+  "conversation.toolCall": SlotSpec<{ readonly cwd?: string; readonly sessionFile?: string | null; readonly call: import("@qianji/client").UiToolCall; readonly state: "running" | "error" | "ok"; readonly messageId?: string }, "keyed", "session">;
   "conversation.markdown.codeBlock": SlotSpec<{ readonly cwd?: string; readonly sessionFile?: string | null; readonly language: string; readonly code: string; readonly isStreaming?: boolean }, "keyed", "session">;
-  "conversation.turnFooter": SlotSpec<{ readonly cwd?: string; readonly sessionFile?: string | null; readonly message: Record<string, unknown>; readonly durationMs?: number }, "list", "session">;
+  "conversation.turnFooter": SlotSpec<{ readonly cwd?: string; readonly sessionFile?: string | null; readonly message: import("@qianji/client").UiMessage; readonly durationMs?: number }, "list", "session">;
   "conversation.composerDock": SlotSpec<{ readonly cwd?: string; readonly sessionFile?: string | null; readonly variant?: "task-start" | "follow-up"; readonly isolated?: boolean }, "single", "session-maybe">;
   "conversation.approvalDialog": SlotSpec<{ readonly cwd?: string; readonly sessionFile?: string | null; readonly request: Record<string, unknown>; readonly onAnswer: (requestId: string, value: unknown) => void }, "chain", "session">;
   "composer.main": SlotSpec<{ readonly cwd?: string; readonly sessionFile?: string | null; readonly variant?: "task-start" | "follow-up"; readonly sessionKey?: string; readonly isolated?: boolean; readonly isStreaming?: boolean; readonly pendingApproval?: boolean; readonly quickChat?: boolean; readonly environment?: "local" | "worktree" }, "chain", "session-maybe">;
@@ -294,6 +307,16 @@ export type SlotComponentProps<
     readonly selected?: TSelected;
   };
 
+/** How a keyed entry names itself where the host lists it: pane switcher, bottom tabs, settings and page navigation. */
+export interface SlotEntryMeta {
+  readonly label?: string;
+  readonly icon?: ReactNode;
+  /** Settings pages: the title above the content (defaults to \`label\`), the line under it, and the wide column. */
+  readonly heading?: string;
+  readonly subtitle?: string;
+  readonly wide?: boolean;
+}
+
 export interface SlotRegistrationInput<
   K extends AnySlotKey = AnySlotKey,
   TStore = unknown,
@@ -307,6 +330,7 @@ export interface SlotRegistrationInput<
   readonly order?: number;
   readonly key?: string | readonly string[];
   readonly matchKey?: (routeKey: string) => boolean;
+  readonly meta?: SlotEntryMeta;
   readonly select?: SlotChainSelector<SlotPropsOf<K>, TSelected>;
   readonly overlay?: boolean;
   readonly children?: ChildrenDecl;
@@ -432,22 +456,6 @@ export declare function SlotFactoryHost(props: {
   readonly fallback?: ReactNode;
 }): ReactNode;
 export declare function SlotRoot(props: { readonly fallback?: ReactNode }): ReactNode;
-export interface LegacyContributionHostProps<TCtx = unknown> {
-  readonly pluginId?: string;
-  readonly entryId: string;
-  readonly slotKey: string;
-  readonly domSlot?: string;
-  readonly legacySlot?: string;
-  readonly boundaryEntryId?: string;
-  readonly renderFn: (ctx: TCtx) => ReactNode;
-  readonly context: TCtx;
-  readonly compact?: boolean;
-  readonly className?: string;
-  readonly as?: "div" | "span";
-}
-export declare function LegacyContributionHost<TCtx = unknown>(
-  props: LegacyContributionHostProps<TCtx>,
-): ReactNode;
 `;
 
 export const CLIENT_PRIMITIVES_DTS = `import type {
@@ -776,6 +784,43 @@ export interface WorkbenchServiceBridge extends FrontendSubscribableService {
 export interface ComposerServiceBridge extends FrontendSubscribableService {
   onFocusInput(listener: (sessionKey: string) => boolean | void): () => void;
   focusInput(sessionKey?: string): boolean;
+  registerSlashInterceptor(interceptor: ClientSlashInterceptorContribution): () => void;
+  registerRewindHandler(handler: ClientRewindHandlerContribution): () => void;
+}
+
+export interface MenuServiceBridge extends FrontendSubscribableService {
+  register<L extends ClientMenuLocation>(item: ClientMenuItemFor<L>): () => void;
+}
+
+export interface ShortcutContext {
+  readonly cwd: string;
+  readonly sessionFile: string | null;
+  readonly inEditable: boolean;
+  readonly inTerminal: boolean;
+  readonly event: KeyboardEvent;
+}
+
+export interface ShortcutRegistration {
+  id: string;
+  pluginId?: string;
+  /** Key chord such as \`"Ctrl+Shift+K"\`, \`"Cmd+K"\`, \`"Alt+F2"\`, or \`"F6"\`. */
+  key: string;
+  label?: string;
+  /** Higher priority matches first (default \`0\`). Ties break by lower \`order\` (default \`100\`), then \`id\`. */
+  priority?: number;
+  order?: number;
+  /** Allow firing while focus is in an input/textarea/CodeMirror/terminal (default \`false\`). */
+  allowInEditable?: boolean;
+  when?: (context: ShortcutContext) => boolean;
+  run: (context: ShortcutContext) => void | Promise<void>;
+}
+
+export interface ShortcutServiceBridge extends FrontendSubscribableService {
+  register(registration: ShortcutRegistration): () => void;
+}
+
+export interface ThemeServiceBridge extends FrontendSubscribableService {
+  registerTheme(theme: AppearanceThemeInput): () => void;
 }
 
 export interface SessionServiceBridge extends FrontendSubscribableService {
@@ -815,8 +860,11 @@ import type { ClientSlotsService } from "@qianji/client-slots";
 import type {
   ComposerServiceBridge,
   FrontendSubscribableService,
+  MenuServiceBridge,
   NavigationServiceBridge,
   SessionServiceBridge,
+  ShortcutServiceBridge,
+  ThemeServiceBridge,
   WorkbenchServiceBridge,
   WorkspaceServiceBridge,
 } from "@qianji/client";
@@ -828,9 +876,9 @@ export interface Context {
   composerService: ComposerServiceBridge;
   workbenchService: WorkbenchServiceBridge;
   navigationService: NavigationServiceBridge;
-  themeService: FrontendSubscribableService;
-  shortcutService: FrontendSubscribableService;
-  menuService: FrontendSubscribableService;
+  themeService: ThemeServiceBridge;
+  shortcutService: ShortcutServiceBridge;
+  menuService: MenuServiceBridge;
   rpcService: FrontendSubscribableService;
   localeService: FrontendSubscribableService;
   resourcesService: FrontendSubscribableService;

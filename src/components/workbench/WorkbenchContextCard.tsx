@@ -1,3 +1,4 @@
+import type { DiagnosticsLogsResult } from "@qianji/protocol";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { save as saveDialog } from "@tauri-apps/plugin-dialog";
@@ -9,7 +10,6 @@ import {
   FolderOpen,
   RefreshCw,
 } from "lucide-react";
-import type { HostInfoResult } from "@qianji/protocol";
 import { useSyncOnChange } from "../../hooks/useSyncOnChange";
 import { agent } from "../../lib/agent";
 import { describeError } from "../../lib/errors";
@@ -22,15 +22,6 @@ export interface WorkbenchContextCardProps {
   sessionFile: string | null;
   mode?: "all" | "context" | "diagnostics";
   children?: ReactNode;
-}
-
-interface DiagnosticsLogsResult {
-  dir: string;
-}
-
-interface DiagnosticsExportResult {
-  path: string;
-  files: string[];
 }
 
 const RULE_FILE_NAMES = new Set(["agents.md", "claude.md", ".cursorrules"]);
@@ -127,7 +118,7 @@ export function WorkbenchContextCard({
 
   const hostInfoQuery = useQuery({
     queryKey: ["workbench-host-info"],
-    queryFn: () => harnessRuntimes.call<HostInfoResult>("host.info"),
+    queryFn: () => harnessRuntimes.call("host.info"),
     enabled: showDiagnostics && diagExpanded,
     staleTime: 30_000,
   });
@@ -136,7 +127,7 @@ export function WorkbenchContextCard({
     queryKey: ["workbench-diag-dir"],
     queryFn: async (): Promise<DiagnosticsLogsResult> => {
       try {
-        return await harnessRuntimes.call<DiagnosticsLogsResult>("diagnostics.logs");
+        return await harnessRuntimes.call("diagnostics.logs");
       } catch (error) {
         if (isRpcMethodNotFound(error)) return { dir: "" };
         throw error;
@@ -164,7 +155,7 @@ export function WorkbenchContextCard({
     if (!destination) return;
     setExporting(true);
     try {
-      const result = await harnessRuntimes.call<DiagnosticsExportResult>("diagnostics.export", {
+      const result = await harnessRuntimes.call("diagnostics.export", {
         path: destination,
         desktop: { cwd, sessionFile, recentLogs: logs.slice(-200) },
       });

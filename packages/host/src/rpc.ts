@@ -9,7 +9,7 @@
 import type { IncomingMessage } from "node:http";
 import type { Duplex } from "node:stream";
 import { Context, Service } from "@deepseek-ai/cordis";
-import { timingSafeTokenEqual } from "./token.ts";
+import { timingSafeTokenEqual } from "@qianji/kernel";
 import { readFiberPluginId } from "./plugin-util.ts";
 import {
   ErrorCode,

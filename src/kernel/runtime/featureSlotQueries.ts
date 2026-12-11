@@ -4,11 +4,10 @@
  * Replaces the legacy `builtinPluginGatesStore` boolean flags (ADR 0023 §6):
  * once the microkernel `BuiltinCorePluginCoordinator` boots, pane and code-block
  * availability is derived directly from live Cordis Fiber registrations in
- * `clientSlotsRegistry` (plus legacy `clientContributions`). Before boot (e.g.
+ * `clientSlotsRegistry`. Before boot (e.g.
  * isolated legacy component unit tests), sensible built-in defaults apply.
  */
 import { useCallback, useContext, useSyncExternalStore } from "react";
-import { clientContributions } from "../../lib/clientContributions";
 import { SlotKernelContext } from "../slots/boundaries";
 import { clientSlotsRegistry, type SlotRegistry } from "../slots/registry";
 
@@ -39,7 +38,7 @@ export function setBuiltinFeatureCoordinatorActive(active: boolean): void {
 
 /**
  * Determine whether a right-workbench pane ID is currently provided by a mounted
- * built-in or external plugin (`workbench.panes` slot or legacy `rightWorkbenchTabs`).
+ * built-in or external plugin in the `workbench.panes` slot.
  */
 export function isWorkbenchPaneAvailable(
   paneId: string,
@@ -50,40 +49,44 @@ export function isWorkbenchPaneAvailable(
   if (registry.getKeyedCandidates("workbench.panes", normalized).length > 0) {
     return true;
   }
-  if (
-    clientContributions
-      .getSnapshot()
-      .rightWorkbenchTabs.some((tab) => tab.id === normalized)
-  ) {
-    return true;
-  }
   if (!coordinatorBooted && registry.getEntries("workbench.panes").length === 0) {
     return DEFAULT_PREBOOT_PANES.has(normalized);
   }
   return false;
 }
 
-/** Reactive hook subscribing to `SlotRegistry` + legacy contributions for pane availability. */
+/** Reactive hook subscribing to the `SlotRegistry` for pane availability. */
 export function useWorkbenchPaneAvailable(
   paneId: string,
   registry: SlotRegistry = clientSlotsRegistry,
 ): boolean {
-  const subscribe = useCallback(
-    (listener: () => void) => {
-      const offSlots = registry.subscribe(listener);
-      const offLegacy = clientContributions.subscribe(listener);
-      return () => {
-        offSlots();
-        offLegacy();
-      };
-    },
-    [registry],
-  );
+  const subscribe = useCallback((listener: () => void) => registry.subscribe(listener), [registry]);
   const getSnapshot = useCallback(
     () => isWorkbenchPaneAvailable(paneId, registry),
     [paneId, registry],
   );
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+}
+
+/** True when a plugin added a bottom tab, or the one named `tabId`; the built-in terminal does not count. */
+export function hasPluginBottomTab(tabId?: string, registry: SlotRegistry = clientSlotsRegistry): boolean {
+  return registry
+    .getEntries("workbench.bottom.tabs")
+    .some((entry) => (entry.keys ?? []).some((key) => key !== "terminal" && (tabId === undefined || key === tabId)));
+}
+
+const DEFAULT_TOOL_CALL_ENTRY_ID = "core-conversation:toolCall";
+
+/** True when a plugin card or wrapper in `conversation.toolCall` claims `toolName`, so the plain row should not draw it. */
+export function hasCustomToolSlot(toolName: string, registry: SlotRegistry = clientSlotsRegistry): boolean {
+  if (registry.getWrappers("conversation.toolCall").length > 0) return true;
+  return registry
+    .getKeyedCandidates("conversation.toolCall", toolName)
+    .some(
+      (entry) =>
+        entry.id !== DEFAULT_TOOL_CALL_ENTRY_ID &&
+        !registry.abdication.isAbdicated("conversation.toolCall", entry.id, entry.pluginId),
+    );
 }
 
 const DEFAULT_CODE_BLOCK_ENTRY_ID = "core-conversation:codeBlock";

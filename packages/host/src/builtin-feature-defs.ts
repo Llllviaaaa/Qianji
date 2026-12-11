@@ -25,7 +25,7 @@ import type { BuiltinPluginDefinition, FeatureOptions } from "./agent-plugins.ts
 import { resolveDesktopBundledSkillRoots, resolveDesktopPluginTypesDir } from "./control.ts";
 import type { HarnessConfig } from "./harness-config.ts";
 import { bashSandboxPlugin } from "./host-plugins.ts";
-import { McpOAuthTokenStore } from "./mcp-oauth-store.ts";
+import { McpOAuthTokenStore } from "@qianji/bot";
 import * as pluginDevTools from "./plugin-dev-tools.ts";
 import type { PluginManager } from "./plugin-manager.ts";
 import * as providers from "./providers.ts";

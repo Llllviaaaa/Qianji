@@ -409,7 +409,7 @@ button.dshc-file-attachment-chip.is-clickable:hover {
 }
 
 .composer-dock-banners:empty,
-.composer-dock-banners:not(:has([data-qj-slot="composerBanners"]:not(:empty), [data-qj-slot="composer.banners"] > *:not([data-qj-slot="composerBanners"]):not(:empty))) {
+.composer-dock-banners:not(:has([data-qj-slot="composer.banners"] > *:not(:empty))) {
   display: none;
   margin: 0;
 }

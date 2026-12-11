@@ -39,7 +39,7 @@ import {
   STREAMING_BEHAVIOR_OPTIONS,
 } from "./composerHelpers";
 import { formatSendShortcutHint } from "./composerKeys";
-import { CoreComposerBreadcrumb, CoreComposerModelPicker } from "./CoreComposerControls";
+import { CoreComposerBreadcrumb } from "./CoreComposerControls";
 import { useDismissComposerMenu } from "./useDismissComposerMenu";
 
 const EMPTY_ATTACHMENTS: readonly AttachmentPayload[] = [];
@@ -325,11 +325,7 @@ export function CoreComposerMain({
           <div className="composer-toolbar-right">
             {renderSlot("composer.status", { ...baseChildProps, position: "before-model" })}
 
-            {renderFactory(
-              "host.composer.modelPicker",
-              { handle, sessionId },
-              { fallback: <CoreComposerModelPicker handle={handle} sessionId={sessionId} /> },
-            )}
+            {renderFactory("host.composer.modelPicker", { handle, sessionId })}
 
             {renderSlot("composer.status", { ...baseChildProps, position: "after-model" })}
 

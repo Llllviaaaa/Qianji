@@ -156,7 +156,7 @@ export function discoverRules(dataDir: string, cwd: string): ProjectRule[] {
     let ancestor = resolvedCwd;
     const root = parse(ancestor).root;
     for (;;) {
-      deps.push(join(ancestor, ".git"), join(ancestor, ".qianji"), join(ancestor, ".pid"));
+      deps.push(join(ancestor, ".git"), join(ancestor, ".qianji"));
       if (ancestor === root) break;
       const parent = dirname(ancestor);
       if (parent === ancestor) break;

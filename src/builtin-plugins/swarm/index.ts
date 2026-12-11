@@ -11,49 +11,31 @@
  *   3) `SwarmSettingsModelsSection` (`settings.sections`) + `SwarmRoleModelsModal` (`shell.modals`)
  */
 import type { Context, Plugin } from "@deepseek-ai/cordis";
+import { lazy } from "react";
 import {
-  SWARM_RPC_METHODS, SWARM_RPC_NOTIFICATIONS,
-  type SwarmAlertNotification, type SwarmBoardNotification, type SwarmConfigUpdatedNotification,
-  type SwarmCreateResult, type SwarmMemberDeltaNotification, type SwarmOpenNotification, type SwarmUpdatedNotification,
+  SWARM_RPC_METHODS,
+  SWARM_RPC_NOTIFICATIONS,
 } from "@qianji/protocol";
-import { SwarmLiveCapsule, SwarmToolCallCard } from "./SwarmConversationCards";
-import { SwarmHoneycombHexCanvas, SwarmMentionsChordCanvas } from "./SwarmHiveCanvases";
-import { SwarmHiveGraphTab } from "./SwarmHiveGraphTab";
-import { SwarmInspectorSummarySection } from "./SwarmInspectorSummarySection";
-import { SwarmMemberDetailView } from "./SwarmMemberDetailView";
-import { SwarmMembersTab } from "./SwarmMembersTab";
-import { SwarmMessageBoard } from "./SwarmMessageBoard";
-import { SwarmOverviewTab } from "./SwarmOverviewTab";
-import { getBeeAccentColor, SwarmBeeCluster, SwarmPixelBee, SwarmPixelBeeSvgNode } from "./SwarmPixelBee";
 import {
-  SwarmRoleModelsConfigurator, SwarmRoleModelsModal, SwarmSettingsModelsSection,
-} from "./SwarmRoleModelsConfig";
-import {
-  applySwarmAlertNotification, applySwarmBoardNotification, applySwarmConfigPayload,
-  applySwarmConfigUpdatedNotification, applySwarmListResult, applySwarmMemberDeltaNotification,
-  applySwarmSnapshot, applySwarmUpdatedNotification, applyWorktreeDiff, deriveOutcomeOverview,
-  findSwarmSummaryForSession, INITIAL_SWARM_DATA_STATE, INITIAL_SWARM_UI_STATE, jumpToBoardSeq,
-  normalizeBareSessionId, patchSwarmUi, resetSwarmStores, selectSwarmMember, swarmDataStore,
-  swarmUiStore, useSwarmData, useSwarmUi,
+  applySwarmAlertNotification, applySwarmBoardNotification, applySwarmConfigUpdatedNotification,
+  applySwarmMemberDeltaNotification, applySwarmSnapshot, applySwarmUpdatedNotification,
+  findSwarmSummaryForSession, normalizeBareSessionId, patchSwarmUi, swarmDataStore, swarmUiStore,
 } from "./swarmStore";
-import { openSwarmAuxPane, SWARM_WORKBENCH_PANE_ID, SwarmWorkbenchPane } from "./SwarmWorkbenchPane";
-import { syncSwarmsFromRpc, useSwarmController } from "./useSwarmController";
+import { openSwarmAuxPane, SWARM_WORKBENCH_PANE_ID } from "./swarmPane";
+import { syncSwarmsFromRpc } from "./useSwarmController";
 
 export const SWARM_PLUGIN_ID = "swarm";
 
-export {
-  applySwarmAlertNotification, applySwarmBoardNotification, applySwarmConfigPayload,
-  applySwarmConfigUpdatedNotification, applySwarmListResult, applySwarmMemberDeltaNotification,
-  applySwarmSnapshot, applySwarmUpdatedNotification, applyWorktreeDiff, deriveOutcomeOverview,
-  getBeeAccentColor, INITIAL_SWARM_DATA_STATE, INITIAL_SWARM_UI_STATE, jumpToBoardSeq,
-  openSwarmAuxPane, patchSwarmUi, resetSwarmStores, selectSwarmMember, SWARM_WORKBENCH_PANE_ID, SwarmBeeCluster,
-  swarmDataStore, SwarmHiveGraphTab, SwarmHoneycombHexCanvas,
-  SwarmInspectorSummarySection, SwarmLiveCapsule, SwarmMemberDetailView, SwarmMembersTab,
-  SwarmMentionsChordCanvas, SwarmMessageBoard, SwarmOverviewTab,
-  SwarmPixelBee, SwarmPixelBeeSvgNode, SwarmRoleModelsConfigurator, SwarmRoleModelsModal,
-  SwarmSettingsModelsSection, SwarmToolCallCard,
-  swarmUiStore, SwarmWorkbenchPane, syncSwarmsFromRpc, useSwarmController, useSwarmData, useSwarmUi,
-};
+// Views load when first shown; the slot kernel suspends each entry meanwhile.
+const SwarmInspectorSummarySection = lazy(() =>
+  import("./SwarmInspectorSummarySection").then((m) => ({ default: m.SwarmInspectorSummarySection })));
+const SwarmWorkbenchPane = lazy(() => import("./SwarmWorkbenchPane").then((m) => ({ default: m.SwarmWorkbenchPane })));
+const SwarmSettingsModelsSection = lazy(() =>
+  import("./SwarmRoleModelsConfig").then((m) => ({ default: m.SwarmSettingsModelsSection })));
+const SwarmRoleModelsModal = lazy(() =>
+  import("./SwarmRoleModelsConfig").then((m) => ({ default: m.SwarmRoleModelsModal })));
+const SwarmToolCallCard = lazy(() => import("./SwarmConversationCards").then((m) => ({ default: m.SwarmToolCallCard })));
+const SwarmLiveCapsule = lazy(() => import("./SwarmConversationCards").then((m) => ({ default: m.SwarmLiveCapsule })));
 
 export const swarmBuiltinPlugin: Plugin.Object = {
   name: SWARM_PLUGIN_ID,
@@ -185,7 +167,7 @@ export const swarmBuiltinPlugin: Plugin.Object = {
         patchSwarmUi({ pendingAdoptingSessionId: targetId });
         if (ui.pendingDraftSwarmId === null) {
           void ctx.rpcService
-            .call<SwarmCreateResult>(SWARM_RPC_METHODS.create, {
+            .call(SWARM_RPC_METHODS.create, {
               goal: "多智能体蜂群协作会话", title: "蜂群协作",
               cwd: snap.cwd || ctx.workspaceService.getSnapshot().cwd, coordinatorSessionId: targetId,
             })
@@ -219,11 +201,11 @@ export const swarmBuiltinPlugin: Plugin.Object = {
       }
     });
 
-    ctx.rpcService.onNotification<SwarmUpdatedNotification>(SWARM_RPC_NOTIFICATIONS.updated, applySwarmUpdatedNotification);
-    ctx.rpcService.onNotification<SwarmBoardNotification>(SWARM_RPC_NOTIFICATIONS.board, applySwarmBoardNotification);
-    ctx.rpcService.onNotification<SwarmMemberDeltaNotification>(SWARM_RPC_NOTIFICATIONS.memberDelta, applySwarmMemberDeltaNotification);
-    ctx.rpcService.onNotification<SwarmConfigUpdatedNotification>(SWARM_RPC_NOTIFICATIONS.configUpdated, applySwarmConfigUpdatedNotification);
-    ctx.rpcService.onNotification<SwarmAlertNotification>(SWARM_RPC_NOTIFICATIONS.alert, (payload) => {
+    ctx.rpcService.onNotification(SWARM_RPC_NOTIFICATIONS.updated, applySwarmUpdatedNotification);
+    ctx.rpcService.onNotification(SWARM_RPC_NOTIFICATIONS.board, applySwarmBoardNotification);
+    ctx.rpcService.onNotification(SWARM_RPC_NOTIFICATIONS.memberDelta, applySwarmMemberDeltaNotification);
+    ctx.rpcService.onNotification(SWARM_RPC_NOTIFICATIONS.configUpdated, applySwarmConfigUpdatedNotification);
+    ctx.rpcService.onNotification(SWARM_RPC_NOTIFICATIONS.alert, (payload) => {
       applySwarmAlertNotification(payload);
       if (payload?.alert && !payload.alert.resolved && typeof window !== "undefined") {
         ctx.navigationService.showToast(
@@ -232,7 +214,7 @@ export const swarmBuiltinPlugin: Plugin.Object = {
         );
       }
     });
-    ctx.rpcService.onNotification<SwarmOpenNotification>(SWARM_RPC_NOTIFICATIONS.open, (payload) => {
+    ctx.rpcService.onNotification(SWARM_RPC_NOTIFICATIONS.open, (payload) => {
       if (payload?.swarmId !== undefined && payload.swarmId !== "") patchSwarmUi({ activeSwarmId: payload.swarmId });
       void syncSwarmsFromRpc(ctx, {
         ...(payload?.cwd !== undefined ? { cwd: payload.cwd } : {}),

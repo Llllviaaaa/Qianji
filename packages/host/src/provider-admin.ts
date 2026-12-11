@@ -7,14 +7,14 @@
  * `{ env }`. Nothing here writes a key into providers.json. After a change
  * the host reloads, so the adapters pick it up at once.
  */
-import type { ProviderKeySource } from "@qianji/protocol";
+import type { ProviderConfigInfo, ProviderDraft } from "@qianji/protocol";
 import { existsSync, readFileSync } from "node:fs";
 import type { Context } from "@deepseek-ai/cordis";
 import { writeJsonAtomic } from "@qianji/kernel";
 import { LlmError, type ModelInfo, type SecretRef } from "@qianji/llm";
 import { ErrorCode, isRecord } from "@qianji/protocol";
-import { entryProblem, resolveActiveProtocolMap, type Api, type ProviderEntry } from "./providers.ts";
-import { RpcError } from "@qianji/rpc";
+import { entryProblem, resolveActiveProtocolMap, type ProviderEntry } from "./providers.ts";
+import { RpcError, type RpcMethodTable } from "@qianji/rpc";
 import { readSecretFile, writeSecretFile, type SecretCodec } from "./secrets.ts";
 
 export const name = "qianji-provider-admin";
@@ -26,25 +26,6 @@ export interface Config {
   codec?: SecretCodec;
   /** Reload the host's plugins after providers.json changed. */
   reload: () => Promise<unknown>;
-}
-
-/** A provider as the form edits it. `apiKey` is the typed key; empty keeps or clears as `keepExistingApiKey` says. */
-export interface ProviderDraft {
-  originalId?: string | null;
-  id: string;
-  name?: string;
-  baseUrl?: string;
-  api: Api;
-  apiKey?: string;
-  keepExistingApiKey?: boolean;
-  headers?: Record<string, string>;
-  reasoningEffort?: boolean;
-  models?: ModelInfo[];
-}
-
-/** A configured provider for the form: everything but the key, and where the key comes from. */
-export interface ProviderConfigInfo extends Omit<ProviderEntry, "apiKey"> {
-  keySource: ProviderKeySource;
 }
 
 const secretId = (provider: string) => `provider/${provider}`;
@@ -110,7 +91,7 @@ export function apply(ctx: Context, config: Config): void {
     return { entry, ...(secret === undefined ? {} : { secret }) };
   };
 
-  const methods: Record<string, (params: Record<string, unknown>, signal: AbortSignal) => unknown> = {
+  const methods: RpcMethodTable<[params: Record<string, unknown>, signal: AbortSignal]> = {
     "provider.configs": (): { providers: ProviderConfigInfo[] } => {
       const specs = resolveActiveProtocolMap(ctx, true);
       return {
@@ -150,7 +131,8 @@ export function apply(ctx: Context, config: Config): void {
         ...(defaultModel?.provider === originalId && originalId !== entry.id ? { defaultModel: { ...defaultModel, provider: entry.id } } : {}),
       });
       await config.reload();
-      return { provider: { ...entry, apiKey: undefined, keySource: keySource(entry.apiKey) } };
+      const { apiKey: savedKey, ...saved } = entry;
+      return { provider: { ...saved, keySource: keySource(savedKey) } };
     },
 
     "provider.delete": async (params) => {

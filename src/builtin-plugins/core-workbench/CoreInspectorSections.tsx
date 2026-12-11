@@ -5,13 +5,8 @@
  * Wired purely through `@qianji/client` Frontend Cordis Services and dynamic
  * `workbench.panes` discovery — zero hardcoded feature plugin gates.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
+import { useMemo, type ReactElement } from "react";
 import {
-  CheckCircle2,
-  ChevronDown,
-  ChevronRight,
-  Circle,
-  Clock,
   FileCode2,
   FileText,
   Folder,
@@ -19,12 +14,9 @@ import {
   Layers,
   MessageSquare,
   Monitor,
-  Puzzle,
-  RefreshCw,
+  Puzzle
 } from "lucide-react";
-import { latestTaskPlan, type HostInfoResult, type PlanGetResult, type TaskPlanStep } from "@qianji/protocol";
 import {
-  useClientContributions,
   useFrontendService,
   useSessionState,
   useWorkbenchState,
@@ -108,143 +100,7 @@ export function InspectorContextSection({
   const cwd = propCwd ?? workspace?.cwd ?? "";
   const sessionFile = propSessionFile !== undefined ? propSessionFile : (session?.sessionFile ?? null);
 
-  return renderFactory(
-    "host.workbench.inspector.context",
-    { cwd, sessionFile },
-    {
-      fallback: (
-        <InspectorContextSectionFallback
-          cwd={cwd}
-          sessionFile={sessionFile}
-          ctx={ctx}
-        />
-      ),
-    },
-  ) as ReactElement;
-}
-
-function InspectorContextSectionFallback({
-  cwd,
-  sessionFile,
-  ctx,
-}: {
-  readonly cwd: string;
-  readonly sessionFile: string | null;
-  readonly ctx: SlotComponentProps<WorkbenchSlotBaseProps, "session-maybe">["ctx"];
-}): ReactElement {
-  const session = useSessionState(ctx);
-  const rpcService = useFrontendService("rpcService", ctx);
-  const messages = session?.messages ?? EMPTY_MESSAGES;
-  const stats = session?.stats ?? null;
-  const model = session?.model ?? null;
-
-  const [rpcPlanItems, setRpcPlanItems] = useState<readonly TaskPlanStep[]>([]);
-
-  const hostSessionId =
-    sessionFile !== null && sessionFile.startsWith("harness://")
-      ? sessionFile.slice("harness://".length)
-      : session?.sessionId ?? undefined;
-
-  const refreshPlan = useCallback(async () => {
-    if (rpcService === undefined || hostSessionId === undefined || hostSessionId === "") return;
-    try {
-      const result = await rpcService.call<PlanGetResult>("plan.get", { sessionId: hostSessionId });
-      const items = result?.plan?.items ?? [];
-      setRpcPlanItems(items);
-    } catch {
-      // Ignore when offline or method unavailable.
-    }
-  }, [hostSessionId, rpcService]);
-
-  useEffect(() => {
-    if (rpcService === undefined || hostSessionId === undefined || hostSessionId === "") return undefined;
-    let cancelled = false;
-    void rpcService
-      .call<PlanGetResult>("plan.get", { sessionId: hostSessionId })
-      .then((result) => {
-        if (cancelled) return;
-        const items = result?.plan?.items ?? [];
-        setRpcPlanItems(items);
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [hostSessionId, messages.length, rpcService]);
-
-  const contextTokens = stats?.contextUsage?.tokens ?? stats?.tokens.total ?? 0;
-  const contextWindow = stats?.contextUsage?.contextWindow ?? model?.contextWindow ?? 0;
-  const rawContextPercent = stats?.contextUsage?.percent;
-  const contextPct =
-    typeof rawContextPercent === "number"
-      ? Math.min(100, Math.max(0, Math.round(rawContextPercent)))
-      : contextWindow > 0 && contextTokens > 0
-        ? Math.min(100, Math.round((contextTokens / contextWindow) * 100))
-        : null;
-  const meterTone =
-    contextPct !== null && contextPct >= 90 ? "danger" : contextPct !== null && contextPct >= 75 ? "warn" : "normal";
-
-  const derivedSteps = useMemo(() => latestTaskPlan(messages)?.steps ?? [], [messages]);
-  const planSteps = rpcPlanItems.length > 0 ? rpcPlanItems : derivedSteps;
-  const completedSteps = planSteps.filter((step) => step.status === "completed").length;
-  const hasContextActivity = messages.length > 0 || contextTokens > 0;
-
-  return (
-    <section className="pid-wb-inspector-section" data-inspector-section="context" data-cwd={cwd}>
-      <header className="pid-wb-inspector-head">
-        <span>上下文</span>
-        {contextPct !== null && (
-          <span className={`pid-wb-inspector-metric${meterTone !== "normal" ? ` ${meterTone}` : ""}`}>
-            {contextPct}%
-          </span>
-        )}
-      </header>
-      {!hasContextActivity ? (
-        <p className="pid-wb-inspector-empty">发送消息后查看上下文用量。</p>
-      ) : (
-        <div className="pid-wb-inspector-context">
-          {contextPct !== null && (
-            <div className="pid-wb-progress-track" aria-hidden="true">
-              <div className={`pid-wb-progress-fill tone-${meterTone}`} style={{ width: `${contextPct}%` }} />
-            </div>
-          )}
-          <div className="pid-wb-inspector-token-row">
-            <span>{contextTokens.toLocaleString()} tokens</span>
-            {contextWindow > 0 && <span className="pid-wb-muted">/ {contextWindow.toLocaleString()}</span>}
-          </div>
-        </div>
-      )}
-      {planSteps.length > 0 && (
-        <div className="pid-wb-inspector-plan">
-          <div className="pid-wb-inspector-head">
-            <span>任务进度</span>
-            <span className="pid-wb-muted">
-              {completedSteps}/{planSteps.length}
-            </span>
-            {rpcService !== undefined && (
-              <button type="button" className="pid-wb-icon-btn small" title="刷新任务进度" onClick={() => void refreshPlan()}>
-                <RefreshCw size={11} />
-              </button>
-            )}
-          </div>
-          <ul className="pid-wb-plan-list">
-            {planSteps.map((step) => (
-              <li key={step.id} className={`pid-wb-plan-item status-${step.status}`}>
-                {step.status === "completed" ? (
-                  <CheckCircle2 size={13} className="pid-wb-plan-icon done" />
-                ) : step.status === "in_progress" ? (
-                  <Clock size={13} className="pid-wb-plan-icon active" />
-                ) : (
-                  <Circle size={13} className="pid-wb-plan-icon" />
-                )}
-                <span>{step.text}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </section>
-  );
+  return renderFactory("host.workbench.inspector.context", { cwd, sessionFile }) as ReactElement;
 }
 
 /** 3. Outputs section (`outputs`). */
@@ -300,22 +156,19 @@ export function InspectorOutputsSection({
   );
 }
 
-/** 4. Extensions section (`extensions`) — dynamically lists registered extension panes + legacy tabs. */
+/** 4. Extensions section (`extensions`) — dynamically lists registered extension panes. */
 export function InspectorExtensionsSection({
   ctx,
 }: SlotComponentProps<WorkbenchSlotBaseProps, "session-maybe">): ReactElement | null {
   const workbench = useWorkbenchState(ctx);
   const workbenchService = useFrontendService("workbenchService", ctx);
-  const contributions = useClientContributions();
   const registry = ctx?.get("slots")?.registry;
   useSlotRegistryVersion(registry);
 
   const openPanes = workbench?.openPanes ?? [];
   const registeredExtIds = listRegisteredExtensionPaneIds(registry);
-  const registeredSet = new Set(registeredExtIds);
-  const legacyOnlyTabs = contributions.rightWorkbenchTabs.filter((tab) => !registeredSet.has(tab.id));
 
-  if (registeredExtIds.length === 0 && legacyOnlyTabs.length === 0) return null;
+  if (registeredExtIds.length === 0) return null;
 
   return (
     <section className="pid-wb-inspector-section" data-inspector-section="extensions">
@@ -325,9 +178,10 @@ export function InspectorExtensionsSection({
       <div className="pid-wb-ext-tabs" role="tablist" aria-label="扩展面板">
         {registeredExtIds.map((paneId) => {
           const isOpen = openPanes.includes(paneId);
-          const label = resolvePaneTitle(paneId, contributions.rightWorkbenchTabs);
+          const label = resolvePaneTitle(paneId, registry);
           const icon =
-            paneId === "side-chat" ? <MessageSquare size={12} /> : paneId === "intelligent-ui-canvas" ? <Layers size={12} /> : <Puzzle size={12} />;
+            registry?.getKeyedCandidates("workbench.panes", paneId)[0]?.meta?.icon ??
+            (paneId === "side-chat" ? <MessageSquare size={12} /> : paneId === "intelligent-ui-canvas" ? <Layers size={12} /> : <Puzzle size={12} />);
           return (
             <button
               key={paneId}
@@ -340,23 +194,6 @@ export function InspectorExtensionsSection({
             >
               {icon}
               <span>{label}</span>
-            </button>
-          );
-        })}
-        {legacyOnlyTabs.map((tab) => {
-          const isOpen = openPanes.includes(tab.id);
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              data-wb-tab={tab.id}
-              aria-selected={isOpen}
-              className={`pid-wb-ext-tab-btn${isOpen ? " active" : ""}`}
-              onClick={() => workbenchService?.activateExtensionPane(tab.id)}
-            >
-              {tab.icon ?? <Puzzle size={12} />}
-              <span>{tab.label}</span>
             </button>
           );
         })}
@@ -377,82 +214,5 @@ export function InspectorDiagnosticsSection({
   const cwd = propCwd ?? workspace?.cwd ?? "";
   const sessionFile = propSessionFile !== undefined ? propSessionFile : (session?.sessionFile ?? null);
 
-  return renderFactory(
-    "host.workbench.inspector.diagnostics",
-    { cwd, sessionFile },
-    { fallback: <InspectorDiagnosticsSectionFallback ctx={ctx} /> },
-  ) as ReactElement;
-}
-
-function InspectorDiagnosticsSectionFallback({
-  ctx,
-}: {
-  readonly ctx: SlotComponentProps<WorkbenchSlotBaseProps, "session-maybe">["ctx"];
-}): ReactElement {
-  const workbench = useWorkbenchState(ctx);
-  const rpcService = useFrontendService("rpcService", ctx);
-  const summaryFocus = workbench?.summaryFocus ?? "overview";
-
-  const diagnosticsRef = useRef<HTMLElement>(null);
-  const [diagExpanded, setDiagExpanded] = useState(() => summaryFocus === "diagnostics");
-  const [prevFocus, setPrevFocus] = useState(summaryFocus);
-  const [hostInfo, setHostInfo] = useState<HostInfoResult | null>(null);
-
-  if (prevFocus !== summaryFocus) {
-    setPrevFocus(summaryFocus);
-    if (summaryFocus === "diagnostics" && !diagExpanded) setDiagExpanded(true);
-  }
-
-  useEffect(() => {
-    if (summaryFocus === "diagnostics") {
-      diagnosticsRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
-    }
-  }, [summaryFocus]);
-
-  const loadHostInfo = useCallback(async () => {
-    if (rpcService === undefined) return;
-    try {
-      setHostInfo(await rpcService.call<HostInfoResult>("host.info"));
-    } catch {
-      // Ignore when offline.
-    }
-  }, [rpcService]);
-
-  const toggleExpanded = () => {
-    const next = !diagExpanded;
-    setDiagExpanded(next);
-    if (next && hostInfo === null) void loadHostInfo();
-  };
-
-  return (
-    <section
-      ref={diagnosticsRef}
-      className="pid-wb-inspector-section is-footer"
-      data-diagnostics-section=""
-      data-inspector-section="diagnostics"
-    >
-      <div className="pid-wb-inspector-head">
-        <button type="button" className="pid-wb-diag-toggle" aria-expanded={diagExpanded} onClick={toggleExpanded}>
-          {diagExpanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
-          <span>诊断日志</span>
-        </button>
-        {diagExpanded && rpcService !== undefined && (
-          <button type="button" className="pid-wb-icon-btn small" title="刷新诊断信息" onClick={() => void loadHostInfo()}>
-            <RefreshCw size={11} />
-          </button>
-        )}
-      </div>
-      {diagExpanded && (
-        <div className="pid-wb-diag-body">
-          {hostInfo !== null ? (
-            <div className="pid-wb-diag-meta">
-              Host v{hostInfo.version} · 协议 v{hostInfo.protocolVersion}
-            </div>
-          ) : (
-            <p className="pid-wb-inspector-empty">暂无运行日志。</p>
-          )}
-        </div>
-      )}
-    </section>
-  );
+  return renderFactory("host.workbench.inspector.diagnostics", { cwd, sessionFile }) as ReactElement;
 }

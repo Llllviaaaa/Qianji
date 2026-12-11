@@ -4,6 +4,7 @@
  * Wraps Harness Host JSON-RPC calls (`call`), server notification subscriptions
  * (`onNotification`), reactive `hostStatus` tracking, and reconnect lifecycle hooks.
  */
+import type { RpcCallResult, RpcListenerParams, RpcParamsOf } from "@qianji/protocol";
 import { Context, Service } from "@deepseek-ai/cordis";
 import { harnessRuntimes, type HostStatus } from "../../lib/harnessRuntime";
 import { useAppStore } from "../../store";
@@ -65,7 +66,7 @@ export class RpcService extends Service {
 
   constructor(ctx: Context, options?: RpcServiceOptions) {
     super(ctx, "rpcService");
-    const transport = options?.transport ?? harnessRuntimes;
+    const transport = options?.transport ?? (harnessRuntimes as RpcTransport);
     const onRestartHost = options?.onRestartHost ?? (() => useAppStore.getState().restartHost());
     this.internal = {
       transport,
@@ -87,7 +88,7 @@ export class RpcService extends Service {
         method: string,
         params?: Record<string, unknown>,
         callOptions?: RpcCallOptions,
-      ) => this.call<T>(method, params, callOptions),
+      ) => this.call<T>(method, params, callOptions) as Promise<T>,
     });
 
     const offStatus = transport.onHostStatus((status) => {
@@ -130,22 +131,22 @@ export class RpcService extends Service {
     return trackContextEffect(this.ctx, rawUnsub);
   }
 
-  async call<T = unknown>(
-    method: string,
-    params?: Record<string, unknown>,
+  async call<T = never, M extends string = string>(
+    method: M,
+    params?: RpcParamsOf<M>,
     options?: RpcCallOptions,
-  ): Promise<T> {
-    return this.internal.transport.call<T>(method, params, options);
+  ): Promise<RpcCallResult<T, M>> {
+    return this.internal.transport.call<RpcCallResult<T, M>>(method, params as Record<string, unknown> | undefined, options);
   }
 
-  onNotification<T = unknown>(
-    method: string,
-    handler: (params: T) => void,
+  onNotification<T = never, M extends string = string>(
+    method: M,
+    handler: (params: RpcListenerParams<T, M>) => void,
     options?: RpcNotificationOptions,
   ): () => void {
     const safeHandler = (rawParams: unknown) => {
       try {
-        handler(rawParams as T);
+        handler(rawParams as RpcListenerParams<T, M>);
       } catch (error) {
         console.error(`[qianji-services:rpcService] notification "${method}" handler failed:`, error);
       }

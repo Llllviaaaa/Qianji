@@ -9,9 +9,8 @@ import { createReactiveStore, useStoreValue } from "@qianji/client-store";
 import type {
   Frequency,
   BotSnapshotResult,
-  ScheduleListResult,
-  ScheduleRunsResult,
   ScheduledRunInfo,
+  ScheduleTaskNotification,
   ScheduledTaskInfo,
 } from "@qianji/protocol";
 import { botDataStore, botUiStore, patchBotUi, useBotSnapshot, useBotUiState, type BotScheduledSummary } from "./botUiAtoms";
@@ -171,28 +170,22 @@ export function syncBotScheduledTasks(
   });
 }
 
-export function applyScheduleTaskNotification(raw: unknown): void {
-  if (typeof raw !== "object" || raw === null) return;
-  const payload = raw as { id?: string; deleted?: boolean; task?: ExtendedTaskWire & { scope?: string } };
-  if (typeof payload.id !== "string") return;
-  if (payload.task?.scope === "agent") return;
+export function applyScheduleTaskNotification(payload: ScheduleTaskNotification): void {
+  if (typeof payload?.id !== "string") return;
   const current = botUiStore.get().scheduledTasks;
-  if (payload.deleted === true) {
+  if ("deleted" in payload) {
     patchBotUi({ scheduledTasks: current.filter((t) => t.id !== payload.id) });
     return;
   }
-  if (payload.task) {
-    const prevItem = current.find((t) => t.id === payload.id);
-    const updated = mapWireTaskToSummary({ ...payload.task, running: prevItem?.running });
-    const exists = current.some((t) => t.id === payload.id);
-    patchBotUi({ scheduledTasks: exists ? current.map((t) => (t.id === payload.id ? updated : t)) : [...current, updated] });
-  }
+  if (payload.task.scope === "agent") return;
+  const prevItem = current.find((t) => t.id === payload.id);
+  const updated = mapWireTaskToSummary({ ...payload.task, running: prevItem?.running });
+  const exists = current.some((t) => t.id === payload.id);
+  patchBotUi({ scheduledTasks: exists ? current.map((t) => (t.id === payload.id ? updated : t)) : [...current, updated] });
 }
 
-export function applyScheduleRunNotification(raw: unknown): void {
-  if (typeof raw !== "object" || raw === null) return;
-  const run = raw as ScheduledRunInfo;
-  if (typeof run.id !== "string" || typeof run.taskId !== "string") return;
+export function applyScheduleRunNotification(run: ScheduledRunInfo): void {
+  if (typeof run?.id !== "string" || typeof run.taskId !== "string") return;
   botScheduleRunsStore.set((prev) =>
     prev.some((r) => r.id === run.id) ? prev.map((r) => (r.id === run.id ? run : r)) : [run, ...prev].slice(0, 100),
   );
@@ -326,8 +319,8 @@ export function useBotScheduleManager(ctx?: Context) {
     botScheduleLoadingStore.set(true);
     try {
       const [listRes, runsRes] = await Promise.all([
-        rpcService.call<ScheduleListResult>("schedule.list", {}).catch(() => null),
-        rpcService.call<ScheduleRunsResult>("schedule.runs", { limit: 40 }).catch(() => null),
+        rpcService.call("schedule.list", {}).catch(() => null),
+        rpcService.call("schedule.runs", { limit: 40 }).catch(() => null),
       ]);
       if (listRes && Array.isArray(listRes.tasks)) {
         syncBotScheduledTasks(listRes.tasks as unknown as readonly ExtendedTaskWire[], botDataStore.get().pacing);
@@ -347,7 +340,7 @@ export function useBotScheduleManager(ctx?: Context) {
       if (rpcService === undefined) return null;
       const workspaceCwd = workspaceService?.getSnapshot().cwd ?? "";
       try {
-        const res = await rpcService.call<{ task: ScheduledTaskInfo }>("schedule.save", {
+        const res = await rpcService.call("schedule.save", {
           task: { ...draft, scope: "bot" as const, cwd: draft.cwd || snapshot.botCwd || workspaceCwd, permissionMode: draft.permissionMode ?? ("ask" as const) },
         });
         await refreshSchedules();
@@ -368,7 +361,7 @@ export function useBotScheduleManager(ctx?: Context) {
         const nextPacing = { ...snapshot.pacing, heartbeatEnabled: nextEnabled };
         botDataStore.set((prev) => ({ ...prev, pacing: nextPacing }));
         syncBotScheduledTasks(null, nextPacing);
-        const res = await rpcService?.call<{ snapshot?: BotSnapshotResult }>("bot.configure", { heartbeatEnabled: nextEnabled }).catch(() => null);
+        const res = await rpcService?.call("bot.configure", { pacing: { heartbeatEnabled: nextEnabled } }).catch(() => null);
         if (res?.snapshot) {
           botDataStore.set(res.snapshot);
           syncBotScheduledTasks(null, res.snapshot.pacing);
@@ -386,14 +379,14 @@ export function useBotScheduleManager(ctx?: Context) {
   const runTaskNow = useCallback(
     async (task: BotScheduledSummary): Promise<ScheduledRunInfo | null> => {
       if (task.isHeartbeat || task.id === "heartbeat") {
-        const res = await rpcService?.call<{ snapshot: BotSnapshotResult }>("bot.patrol.runNow", { force: true }).catch(() => null);
+        const res = await rpcService?.call("bot.patrol.runNow", { force: true }).catch(() => null);
         if (res?.snapshot) botDataStore.set(res.snapshot);
         navigationService?.showToast("已立即触发 Heartbeat 巡检", "info");
         return null;
       }
       patchBotUi({ scheduledTasks: ui.scheduledTasks.map((t) => (t.id === task.id ? { ...t, running: true } : t)) });
       try {
-        const res = await rpcService?.call<{ run: ScheduledRunInfo }>("schedule.run", { id: task.id });
+        const res = await rpcService?.call("schedule.run", { id: task.id });
         navigationService?.showToast(`已启动运行：${task.name}`, "info");
         await refreshSchedules();
         return res?.run ?? null;
@@ -424,7 +417,7 @@ export function useBotScheduleManager(ctx?: Context) {
 
   const fetchRunsForTask = useCallback(async (taskId?: string, limit: number = 30): Promise<readonly ScheduledRunInfo[]> => {
     if (rpcService === undefined) return [];
-    const res = await rpcService.call<ScheduleRunsResult>("schedule.runs", { ...(taskId ? { taskId } : {}), limit }).catch(() => null);
+    const res = await rpcService.call("schedule.runs", { ...(taskId ? { taskId } : {}), limit }).catch(() => null);
     const list = res?.runs ?? [];
     if (!taskId) botScheduleRunsStore.set(list);
     return list;

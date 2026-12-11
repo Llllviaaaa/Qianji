@@ -26,15 +26,16 @@ import { Sessions } from "@qianji/session";
 import { SystemPrompt } from "@qianji/system-prompt";
 import { Tools, textOutput } from "@qianji/tools";
 import { Ui } from "@qianji/ui";
-import { BotCompanionHarness, BotStateStore } from "../packages/host/src/bot/index";
-import { createBotHarnessHost } from "../packages/host/src/bot/harness/bot-tools-host";
+import { BotCompanionHarness, BotStateStore } from "../packages/bot/src/index";
+import { createBotHarnessHost } from "../packages/bot/src/harness/bot-tools-host";
 import {
   formatActivityDateBucket,
   regroupAndSanitizeActivities,
   stripMarkdownFormatting,
-} from "../packages/host/src/bot/store-activity-helpers";
-import { HostConnectorsService } from "../packages/host/src/plugin-connectors";
+} from "../packages/bot/src/store-activity-helpers";
+import { HostConnectorsService } from "../packages/bot/src/plugin-connectors";
 import { parseManifestConnectors } from "../packages/host/src/plugin-scope-parse";
+import { BOT_VIEW_KEYS, loadLazyViews } from "./helpers/lazyViews";
 import { botModePlugin } from "../src/builtin-plugins/bot-mode";
 import {
   botDataStore,
@@ -322,6 +323,7 @@ describe("Bot Mode Muse Task Summary, Native Model Settings & Plugin Connectors"
     const disposeHostFactories = registerHostComponentFactories(root.slots);
     const shellFiber = await root.plugin(coreShellPlugin);
     const botFiber = await root.plugin(botModePlugin);
+    await loadLazyViews(registry, BOT_VIEW_KEYS);
 
     // Register a dynamic Client plugin slot section for a custom plugin connector `feishu_wiki`
     const disposeCustomSlot = root.slots.register("bot.connector.sections", {

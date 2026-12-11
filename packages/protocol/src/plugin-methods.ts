@@ -60,8 +60,6 @@ export const CLIENT_SHARED_EXTERNALS = [
   "@qianji/client-store",
   "@qianji/client-primitives",
   "@qianji/protocol",
-  "@pid/client",
-  "@pid/protocol",
   "dsh-better-sidebar",
   "dsh-better-sidebar/client",
   "lucide-react",
@@ -149,7 +147,7 @@ export interface PluginSetScopeParams {
 }
 
 export interface PluginListParams {
-  /** Optional active workspace path so `<workspace>/.pid/plugins` entries are included. */
+  /** Optional active workspace path so `<workspace>/.qianji/plugins` entries are included. */
   workspace?: string;
 }
 
@@ -245,7 +243,7 @@ export interface WorkspaceTrustStatusParams {
 
 export interface WorkspaceTrustListResult {
   trusted: WorkspaceTrustEntry[];
-  /** Present when `workspace` was passed: trust state and whether `.pid/plugins` or `.pid/harness.json` exists. */
+  /** Present when `workspace` was passed: trust state and whether `.qianji/plugins` or `.qianji/harness.json` exists. */
   current?: {
     workspace: string;
     trusted: boolean;
@@ -265,4 +263,22 @@ export interface WorkspaceTrustChangedNotification {
   workspace: string;
   trusted: boolean;
   trustedList: WorkspaceTrustEntry[];
+}
+
+/** Declared shapes of the plugin and workspace-trust methods. */
+export interface PluginRpcMethodMap {
+  "plugin.list": { params: PluginListParams; result: PluginListResult };
+  "plugin.enable": { params: PluginToggleParams; result: PluginMutationResult };
+  "plugin.disable": { params: PluginToggleParams; result: PluginMutationResult };
+  "plugin.configure": { params: PluginConfigureParams; result: PluginMutationResult };
+  "plugin.reload": { params: PluginReloadParams; result: PluginMutationResult };
+  "plugin.install": { params: PluginInstallParams; result: PluginMutationResult };
+  "plugin.update": { params: PluginUpdateParams; result: PluginMutationResult };
+  "plugin.remove": { params: PluginRemoveParams; result: PluginMutationResult };
+  "plugin.setScope": { params: PluginSetScopeParams; result: PluginMutationResult };
+  "plugin.clientBundle": { params: PluginClientBundleParams; result: PluginClientBundleResult };
+  "plugin.reportClientError": { params: PluginReportClientErrorParams; result: PluginMutationResult };
+  "plugin.clearClientError": { params: PluginClearClientErrorParams; result: PluginMutationResult };
+  "workspace.trust.list": { params: WorkspaceTrustStatusParams; result: WorkspaceTrustListResult };
+  "workspace.trust.set": { params: WorkspaceTrustSetParams; result: WorkspaceTrustListResult };
 }

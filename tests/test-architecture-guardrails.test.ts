@@ -133,7 +133,7 @@ describe("Phase 5: Architectural guardrails, watermarks, ESLint gates & template
     assert.ok(badResult, "expected lint result for virtual component");
     assert.ok(
       badResult.messages.some(
-        (m) => m.ruleId === "no-restricted-syntax" && m.message.includes("<SlotEntryHost>"),
+        (m) => m.ruleId === "no-restricted-syntax" && m.message.includes("<SlotHost>"),
       ),
       `expected no-restricted-syntax error for raw item.render(), got: ${JSON.stringify(badResult.messages)}`,
     );
@@ -144,7 +144,7 @@ describe("Phase 5: Architectural guardrails, watermarks, ESLint gates & template
     assert.ok(badPluginResult, "expected lint result for virtual builtin plugin component");
     assert.ok(
       badPluginResult.messages.some(
-        (m) => m.ruleId === "no-restricted-syntax" && m.message.includes("<SlotEntryHost>"),
+        (m) => m.ruleId === "no-restricted-syntax" && m.message.includes("<SlotHost>"),
       ),
       `expected no-restricted-syntax error for raw item.render() in builtin-plugins, got: ${JSON.stringify(badPluginResult.messages)}`,
     );
@@ -302,9 +302,8 @@ describe("Phase 5: Architectural guardrails, watermarks, ESLint gates & template
     );
   });
 
-  it("verifies skill reference docs have zero hallucinated register* methods and type-checks reference snippets against plugin-types", async () => {
-    const { ClientContributionService } = await import("../src/lib/clientContributions");
-    const { CLIENT_SLOT_CATALOG, CORE_SLOT_CATALOG } = await import("@qianji/protocol");
+  it("verifies skill reference docs only register into real slots and type-checks reference snippets against plugin-types", async () => {
+    const { CORE_SLOT_CATALOG } = await import("@qianji/protocol");
     const { CORE_SLOT_SPECS } = await import("../src/kernel/slots/coreSlotMap");
 
     // Lock 1:1 parity between protocol CORE_SLOT_CATALOG (used by qianji_inspect) and frontend CORE_SLOT_SPECS
@@ -320,16 +319,8 @@ describe("Phase 5: Architectural guardrails, watermarks, ESLint gates & template
       assert.equal(slot.kind, spec.kind, `CORE_SLOT_CATALOG "${slot.id}" kind drift (${slot.kind} !== ${spec.kind})`);
       assert.equal(slot.scope, spec.scope, `CORE_SLOT_CATALOG "${slot.id}" scope drift (${slot.scope} !== ${spec.scope})`);
     }
-    const protoMethods = new Set(
-      Object.getOwnPropertyNames(ClientContributionService.prototype).filter((m) => m.startsWith("register")),
-    );
-    for (const entry of CLIENT_SLOT_CATALOG) {
-      const bareMethod = entry.method.replace(/^ctx\.contributions\./, "");
-      assert.ok(
-        protoMethods.has(bareMethod),
-        `CLIENT_SLOT_CATALOG method "${entry.method}" does not exist on ClientContributionService.prototype`,
-      );
-    }
+    // The bot-mode plugin declares this slot itself.
+    const knownSlots = [...specKeys, "bot.connector.sections"];
 
     const refFiles = [
       "skills/qianji-plugin-development/SKILL.md",
@@ -340,12 +331,9 @@ describe("Phase 5: Architectural guardrails, watermarks, ESLint gates & template
     ];
     for (const relPath of refFiles) {
       const content = readFileSync(join(REPO_ROOT, relPath), "utf8");
-      for (const match of content.matchAll(/contributions\.(register[A-Za-z0-9_]+)/g)) {
-        const methodName = match[1] ?? "";
-        assert.ok(
-          protoMethods.has(methodName),
-          `${relPath} references non-existent ctx.contributions.${methodName} (real methods: ${[...protoMethods].join(", ")})`,
-        );
+      for (const match of content.matchAll(/slots\.register\(\s*"([A-Za-z0-9_.]+)"/g)) {
+        const slotKey = match[1] ?? "";
+        assert.ok(knownSlots.includes(slotKey), `${relPath} registers into the unknown slot "${slotKey}"`);
       }
     }
 
@@ -363,6 +351,7 @@ describe("Phase 5: Architectural guardrails, watermarks, ESLint gates & template
       for (const relPath of [
         "skills/qianji-plugin-development/references/manifest-and-host.md",
         "skills/qianji-plugin-development/references/appearance-and-pets.md",
+        "skills/qianji-plugin-development/references/client-slots-and-sdk.md",
       ]) {
         const md = readFileSync(join(REPO_ROOT, relPath), "utf8");
         for (const match of md.matchAll(/```(ts|tsx)\r?\n([\s\S]*?)```/g)) {

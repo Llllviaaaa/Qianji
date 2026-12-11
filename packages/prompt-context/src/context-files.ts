@@ -69,7 +69,7 @@ export function isPathInside(childPath: string, parentDir: string): boolean {
 }
 
 /**
- * Nearest ancestor containing `.git`, else nearest containing `.qianji` or `.pid`,
+ * Nearest ancestor containing `.git`, else nearest containing `.qianji`,
  * else `resolve(cwd)`. Filesystem root is excluded from marker checks.
  */
 export function findProjectBoundary(cwd: string): string {
@@ -82,7 +82,7 @@ export function findProjectBoundary(cwd: string): string {
     if (existsSync(join(dir, ".git"))) {
       return dir;
     }
-    if (qianjiHit === undefined && (existsSync(join(dir, ".qianji")) || existsSync(join(dir, ".pid")))) {
+    if (qianjiHit === undefined && existsSync(join(dir, ".qianji"))) {
       qianjiHit = dir;
     }
     const parent = dirname(dir);

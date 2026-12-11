@@ -8,20 +8,15 @@ import ts from "typescript";
 import { afterEach, describe, expect, it } from "vitest";
 import { Context } from "@deepseek-ai/cordis";
 import * as qianjiClient from "@qianji/client";
-import { PluginSlot } from "../src/components/common/PluginSlot";
+import { PluginMessageActions } from "../src/components/message/MessageActionToolbar";
+import { clientSlotsRegistry } from "../src/kernel/slots";
 import {
   hasRenderableConfigSchema,
   PluginConfigSchemaForm,
 } from "../src/components/plugins/PluginConfigSchemaForm";
-import { ToolCall } from "../src/components/ToolCall";
-import { findFileViewer } from "@qianji/protocol";
+import { SlottedToolCall } from "../src/components/ToolCall";
 import { CodeEditorTab } from "../src/components/workbench/CodeEditorTab";
-import {
-  ClientContributionService,
-  ClientStylesService,
-  clientContributions,
-  matchToolRenderer,
-} from "../src/lib/clientContributions";
+import { ClientStylesService } from "../src/lib/clientContributions";
 import { BetterSidebarCompatService } from "../src/lib/clientPluginBootstrap";
 import { tagFiberPluginId, wrapPluginScopedCss } from "../src/lib/clientPluginRuntime";
 import { useWorkbenchStore } from "../src/store/workbenchStore";
@@ -116,19 +111,16 @@ function findElementById(node: ReactNode, targetId: string): { type: unknown; pr
   return undefined;
 }
 
-describe("Phase 2: @qianji/client SDK, CSS @scope sandbox, PluginSlot & 6 business extension points", () => {
+describe("Phase 2: @qianji/client SDK, CSS @scope sandbox & business extension points", () => {
   afterEach(() => {
-    clientContributions.clear();
     useWorkbenchStore.getState().resetForTest();
   });
 
-  it("locks the public @qianji/client SDK export surface and slot catalog", () => {
+  it("locks the public @qianji/client SDK export surface", () => {
     const publicKeys = Object.keys(qianjiClient.qianjiClientSdk).sort();
     expect(publicKeys).toEqual([
-      "CLIENT_SLOT_CATALOG",
       "agent",
       "callHostRpc",
-      "clientContributions",
       "getActiveSessionSnapshot",
       "harnessRuntimes",
       "messageImagesToAttachments",
@@ -147,7 +139,6 @@ describe("Phase 2: @qianji/client SDK, CSS @scope sandbox, PluginSlot & 6 busine
       "useBotRpcService",
       "useBotRpcState",
       "useClientContext",
-      "useClientContributions",
       "useComposerState",
       "useFrontendService",
       "useHostRpcQuery",
@@ -167,18 +158,6 @@ describe("Phase 2: @qianji/client SDK, CSS @scope sandbox, PluginSlot & 6 busine
       "useWorkbenchStore",
       "useWorkspaceState",
     ]);
-
-    const slotNames = qianjiClient.CLIENT_SLOT_CATALOG.map((item) => item.name);
-    expect(slotNames).toContain("message.actions");
-    expect(slotNames).toContain("message.toolRenderer");
-    expect(slotNames).toContain("file.viewer");
-    expect(slotNames).toContain("status.bar");
-    expect(slotNames).toContain("home.quickActions");
-    expect(slotNames).toContain("settings.pages");
-    expect(slotNames).toContain("settings.sections");
-    expect(slotNames).toContain("menus");
-    expect(slotNames).toContain("keybindings");
-    expect(slotNames).toContain("markdown.codeBlock");
   });
 
   it("enforces @layer ordering and proves in real Chromium CSS engine that plugin `button { background: red }` never leaks to host buttons", async () => {
@@ -199,7 +178,6 @@ describe("Phase 2: @qianji/client SDK, CSS @scope sandbox, PluginSlot & 6 busine
     let wrappedPluginCss: string;
     try {
       const root = new Context();
-      await root.plugin(ClientContributionService, clientContributions);
       await root.plugin(ClientStylesService);
 
       let tagNextPlugin = false;
@@ -211,13 +189,9 @@ describe("Phase 2: @qianji/client SDK, CSS @scope sandbox, PluginSlot & 6 busine
 
       const pluginApply = {
         name: "red-btn-plugin",
-        inject: ["contributions", "styles"],
+        inject: ["styles"],
         apply(ctx: Context) {
           ctx.styles.inject("button { background: rgb(255, 0, 0); }", "btn-override");
-          ctx.contributions.registerStatusBarItem({
-            id: "red-btn-status",
-            render: () => createElement("button", { className: "plugin-btn" }, "Plugin Button"),
-          });
         },
       };
 
@@ -373,86 +347,46 @@ describe("Phase 2: @qianji/client SDK, CSS @scope sandbox, PluginSlot & 6 busine
     expect(updates.at(-1)).toEqual({ mode: "accurate", endpoint: "https://api.qianji.dev" });
   });
 
-  it("mounts message.actions, status.bar, message.toolRenderer, and file.viewer (including BetterSidebarCompatService)", async () => {
-    // 1. message.actions & status.bar via <PluginSlot>
-    clientContributions.registerMessageAction({
+  it("mounts side chat message actions, tool cards, and file viewers (including BetterSidebarCompatService)", async () => {
+    // 1. Buttons under a side chat message come from the `conversation.message.actions` slot
+    const removeAction = clientSlotsRegistry.register("conversation.message.actions", {
       id: "export-note",
       pluginId: "notes-plugin",
-      role: "assistant",
-      render: ({ contentText }) => createElement("span", { "data-testid": "note-action" }, `导出:${contentText}`),
+      component: ({ contentText }) => createElement("span", null, `导出:${contentText}`),
     });
-    clientContributions.registerStatusBarItem({
-      id: "branch-health",
-      pluginId: "health-plugin",
-      align: "right",
-      render: ({ cwd }) => createElement("span", null, `状态:${cwd}`),
-    });
-
-    const assistantActionsHtml = renderToStaticMarkup(
-      createElement(PluginSlot, {
-        name: "message.actions",
-        messageRole: "assistant",
-        context: {
-          cwd: "/repo",
-          sessionFile: null,
-          message: { id: "m1", role: "assistant", content: "答案正文", timestamp: 1 },
-          contentText: "答案正文",
-        },
+    const actionsHtml = renderToStaticMarkup(
+      createElement(PluginMessageActions, {
+        message: { id: "m1", role: "assistant", content: "答案正文", timestamp: 1 },
+        contentText: "答案正文",
+        cwd: "/repo",
+        sessionFile: null,
       }),
     );
-    expect(assistantActionsHtml).toContain("导出:答案正文");
-    expect(assistantActionsHtml).toContain('data-qj-plugin="notes-plugin"');
+    expect(actionsHtml).toContain("导出:答案正文");
+    expect(actionsHtml).toContain('data-qj-plugin="notes-plugin"');
+    removeAction();
 
-    const userActionsHtml = renderToStaticMarkup(
-      createElement(PluginSlot, {
-        name: "message.actions",
-        messageRole: "user",
-        context: {
-          cwd: "/repo",
-          sessionFile: null,
-          message: { id: "m0", role: "user", content: "提问", timestamp: 0 },
-          contentText: "提问",
-        },
-      }),
-    );
-    expect(userActionsHtml).toBe("");
-
-    const statusBarHtml = renderToStaticMarkup(
-      createElement(PluginSlot, {
-        name: "status.bar",
-        align: "right",
-        context: { cwd: "/workspace/demo", sessionFile: null },
-      }),
-    );
-    expect(statusBarHtml).toContain("状态:/workspace/demo");
-
-    // 2. message.toolRenderer via <ToolCall>
-    clientContributions.registerToolRenderer({
+    // 2. A `conversation.toolCall` entry replaces the side chat tool row for the tools it claims
+    const removeCard = clientSlotsRegistry.register("conversation.toolCall", {
       id: "sqlite-card",
       pluginId: "sqlite-plugin",
-      toolNames: ["sqlite_*"],
-      render: ({ call, state }) =>
+      key: ["sqlite_*"],
+      component: ({ call, state }) =>
         createElement("div", { className: "custom-sqlite-card" }, `${call.name}:${state}:${String(call.args.sql)}`),
     });
-    expect(matchToolRenderer(clientContributions.getSnapshot().toolRenderers, "sqlite_query")?.id).toBe("sqlite-card");
-    expect(matchToolRenderer(clientContributions.getSnapshot().toolRenderers, "bash")).toBeUndefined();
-
-    const customToolHtml = renderToStaticMarkup(
-      createElement(ToolCall, {
-        call: {
-          id: "tc1",
-          name: "sqlite_query",
-          args: { sql: "SELECT 42" },
-          running: false,
-        },
-      }),
-    );
+    const renderTool = (name: string) =>
+      renderToStaticMarkup(
+        createElement(SlottedToolCall, { call: { id: "tc1", name, args: { sql: "SELECT 42" }, running: false } }),
+      );
+    const customToolHtml = renderTool("sqlite_query");
     expect(customToolHtml).toContain("sqlite_query:ok:SELECT 42");
     expect(customToolHtml).toContain('data-qj-plugin="sqlite-plugin"');
+    expect(renderTool("bash")).not.toContain("custom-sqlite-card");
+    removeCard();
 
     // 3. file.viewer via BetterSidebarCompatService & <CodeEditorTab>
     const root = new Context();
-    await root.plugin(BetterSidebarCompatService, clientContributions);
+    await root.plugin(BetterSidebarCompatService, clientSlotsRegistry);
     root.on("internal/plugin", (createdFiber: object) => {
       tagFiberPluginId(createdFiber, "sqlite-viewer-plugin");
     });
@@ -470,9 +404,10 @@ describe("Phase 2: @qianji/client SDK, CSS @scope sandbox, PluginSlot & 6 busine
       },
     });
 
-    expect(
-      findFileViewer(clientContributions.getSnapshot().fileViewers, "data/app.sqlite")?.id,
-    ).toBe("sqlite-viewer");
+    const viewersFor = (key: string) =>
+      clientSlotsRegistry.getKeyedCandidates("workbench.fileViewer", key).map((entry) => entry.id);
+    expect(viewersFor("data/app.sqlite")).toEqual(["sqlite-viewer"]);
+    expect(viewersFor("data/app.txt")).toEqual([]);
 
     useWorkbenchStore.setState({
       openFiles: [
@@ -506,7 +441,7 @@ describe("Phase 2: @qianji/client SDK, CSS @scope sandbox, PluginSlot & 6 busine
     expect(editorHtml).toContain('data-qj-plugin="sqlite-viewer-plugin"');
 
     await viewerFiber.dispose();
-    expect(findFileViewer(clientContributions.getSnapshot().fileViewers, "data/app.sqlite")).toBeUndefined();
+    expect(viewersFor("data/app.sqlite")).toEqual([]);
   });
 
   it("generates zero-dependency offline plugin-types that pass tsc --noEmit in an isolated external directory", () => {
@@ -588,13 +523,12 @@ function DemoWidget() {
 }
 
 export const name = "demo-ext-client";
-export const inject = ["contributions", "styles"];
+export const inject = ["slots", "styles"];
 export function apply(ctx: Context) {
   ctx.styles.inject(".demo { color: var(--qj-text-primary); }");
-  ctx.contributions.registerStatusBarItem({
+  ctx.slots.register("shell.statusbar", {
     id: "demo-status",
-    align: "right",
-    render: () => <DemoWidget />,
+    component: () => <DemoWidget />,
   });
 }
 `,

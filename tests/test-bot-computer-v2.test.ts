@@ -25,25 +25,25 @@ import { SystemPrompt } from "@qianji/system-prompt";
 import * as toolFs from "@qianji/tool-fs";
 import { Tools } from "@qianji/tools";
 import { Ui } from "@qianji/ui";
-import * as botPlugin from "../packages/host/src/bot/index";
-import { getBotNativeToolSchemas } from "../packages/host/src/bot/harness/bot-tools";
-import { runComputerUseSubagent } from "../packages/host/src/bot/computer/computer-use-subagent";
-import { isExplicitUserApprovalReply } from "../packages/host/src/bot/store-approvals";
+import * as botPlugin from "../packages/bot/src/index";
+import { getBotNativeToolSchemas } from "../packages/bot/src/harness/bot-tools";
+import { runComputerUseSubagent } from "../packages/bot/src/computer/computer-use-subagent";
+import { isExplicitUserApprovalReply } from "../packages/bot/src/store-approvals";
 import {
   createExecutionGateway,
   EXECUTION_NODE_PROTOCOL,
   testExecutionNodeHealth,
   validateExecutionNode,
-} from "../packages/host/src/bot/computer/execution-gateway";
-import { openLocalVerifiedReadStream, writeStreamAtomicVerified } from "../packages/host/src/bot/computer/file-transfer";
+} from "../packages/bot/src/computer/execution-gateway";
+import { openLocalVerifiedReadStream, writeStreamAtomicVerified } from "../packages/bot/src/computer/file-transfer";
 import {
   LocalPathGuardError,
   resolveLocalReadPath,
   resolveLocalWritePath,
   sensitiveLocalPath,
-} from "../packages/host/src/bot/computer/local-path-guard";
-import { RemoteBox } from "../packages/host/src/bot/computer/remote-box";
-import { formatVncRejectionLog, VncTickets, VncWsGateway } from "../packages/host/src/bot/computer/vnc-tickets";
+} from "../packages/bot/src/computer/local-path-guard";
+import { RemoteBox } from "../packages/bot/src/computer/remote-box";
+import { formatVncRejectionLog, VncTickets, VncWsGateway } from "../packages/bot/src/computer/vnc-tickets";
 import { createHost, type Host } from "../packages/host/src/host";
 
 const VALID_TOKEN = "placeholder_execution_node_key_0123456789abcdef";

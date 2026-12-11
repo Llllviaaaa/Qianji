@@ -50,67 +50,70 @@ const PAGE_CSS = \`
 \`;
 
 export const name = "e2e-ext-points-client";
-export const inject = ["contributions", "styles"];
+export const inject = ["slots", "menuService", "shortcutService", "styles"];
 export function apply(ctx: Context) {
   ctx.styles.inject(PAGE_CSS, "e2e-ext-points-settings");
 
-  ctx.contributions.registerSettingsPage({
+  ctx.slots.register("settings.pages", {
     id: "ext-points",
-    label: "扩展点演示",
-    subtitle: "插件贡献的设置页",
-    wide: true,
-    render: ({ page }) => (
+    key: "plugin:ext-points",
+    meta: { label: "扩展点演示", subtitle: "插件贡献的设置页", wide: true },
+    component: ({ page }) => (
       <div className="ext-settings-layout" data-testid="ext-settings-page">
         <span className="ext-brand-title" data-testid="ext-brand-title">设置页内容@{page}</span>
         <button type="button" className="ext-primary-btn" data-testid="ext-primary-btn">填写应用凭据</button>
       </div>
     ),
   });
-  ctx.contributions.registerSettingsSection({
+  ctx.slots.register("settings.sections", {
     id: "ext-general-card",
-    page: "general",
-    title: "扩展点卡片",
-    render: () => <p className="ext-section-pill" data-testid="ext-general-section">通用页插件卡片</p>,
+    component: ({ page }) =>
+      page === "general" ? (
+        <section className="settings-layered-section settings-plugin-section">
+          <h2>扩展点卡片</h2>
+          <p className="ext-section-pill" data-testid="ext-general-section">通用页插件卡片</p>
+        </section>
+      ) : null,
   });
-  ctx.contributions.registerMenuItem({
+  ctx.menuService.register({
     id: "ext-tools",
     location: "menubar.tools",
     label: "演示工具项",
     onSelect: () => mark("extTool", "ran"),
   });
-  ctx.contributions.registerMenuItem({
+  ctx.menuService.register({
     id: "ext-help",
     location: "menubar.help",
     label: "打开扩展点设置",
     onSelect: () => { openSettingsPage("ext-points"); },
   });
-  ctx.contributions.registerMenuItem({
+  ctx.menuService.register({
     id: "ext-thread",
     location: "thread.more",
     label: "插件线程项",
     onSelect: ({ sessionFile }) => mark("extThread", sessionFile ?? "none"),
   });
-  ctx.contributions.registerMenuItem({
+  ctx.menuService.register({
     id: "ext-session",
     location: "sidebar.thread",
     label: "插件会话项",
     onSelect: ({ title }) => mark("extSession", title),
   });
-  ctx.contributions.registerMenuItem({
+  ctx.menuService.register({
     id: "ext-file",
     location: "file.context",
     label: "插件文件项",
     onSelect: ({ path }) => mark("extFile", path),
   });
-  ctx.contributions.registerKeybinding({
+  ctx.shortcutService.register({
     id: "ext-key",
     key: "Ctrl+Alt+Y",
     run: () => mark("extKey", "pressed"),
   });
-  ctx.contributions.registerCodeBlockRenderer({
+  ctx.slots.register("conversation.markdown.codeBlock", {
     id: "ext-fence",
-    languages: ["extchart"],
-    render: ({ code }) => <div data-testid="ext-fence">图表:{code}</div>,
+    key: "extchart",
+    component: ({ code }) => <div data-testid="ext-fence">图表:{code}</div>,
   });
 }
 `;
@@ -152,7 +155,7 @@ test("a client plugin extends settings, menus, keybindings, file and session men
     await expect(extPage).toContainText("设置页内容@plugin:ext-points");
     await expect(app.locator(".settings-header-sub")).toHaveText("插件贡献的设置页");
     // Scoped plugin CSS (`@layer plugin-ui { @scope ([data-qj-plugin="e2e-ext-points"]) }`)
-    // must apply inside legacy `registerSettingsPage` surfaces, and legacy resets must not
+    // must apply inside a plugin settings page, and legacy resets must not
     // clobber plugin button `color`, `font-size`, `font-weight`, or `letter-spacing`.
     const pageStyle = await extPage.evaluate((el) => {
       const style = window.getComputedStyle(el);

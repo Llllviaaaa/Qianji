@@ -1,48 +1,23 @@
 /**
- * Unified Client Contribution Registry (`ctx.contributions` / `@qianji/client`).
- *
- * Replaces DSH's multi-tree slot bridge with a single reactive contribution
- * registry shared by Qianji's own React tree and dynamic UI/theme plugins.
- * Every contribution kind listed in `ClientContributionKinds` is a flat
- * registration returning an idempotent disposer `() => void` for HMR.
- * Contribution shapes live in `clientContributionTypes.ts`.
+ * Storage behind the composer, menu and theme services: slash interceptors,
+ * rewind handlers, menu items and themes. Plugins register through those
+ * services; UI they draw goes through `ctx.slots`. Also home of `ctx.styles`.
  */
 import { useSyncExternalStore } from "react";
 import { Context, Service } from "@deepseek-ai/cordis";
-import { CLIENT_SLOT_CATALOG, findFileViewer, matchesNamePattern, type ClientSlotMetadata } from "@qianji/protocol";
 import type { UiMessage } from "../types";
 import type { AppearanceThemeDefinition } from "./appearanceCatalog";
 import { injectPluginGlobalStyle } from "../kernel/runtime/pluginStyles";
 import { ServiceEmitter, trackContextEffect } from "../kernel/services/shared";
-import {
-  clientSlotsRegistry,
-  mirrorContributionToSlot,
-  type LegacyContributionMirrorItem,
-  type SlotRegistry,
-} from "../kernel/slots/registry";
 import { injectPluginScopedStyle, recordClientRenderError, resolveContextPluginId } from "./clientPluginRuntime";
 import type {
   AppearanceThemeInput,
-  ClientActionContribution,
-  ClientCodeBlockRendererContribution,
-  ClientComposerStatusContribution,
   ClientContributionKind,
   ClientContributionKinds,
   ClientContributionsSnapshot,
-  ClientFileViewerContribution,
-  ClientHomeQuickActionContribution,
-  ClientKeybindingContribution,
   ClientMenuItemContribution,
-  ClientMessageActionContribution,
-  ClientPageContribution,
   ClientRewindHandlerContribution,
-  ClientSettingsPageContribution,
-  ClientSettingsSectionContribution,
-  ClientSidebarSectionContribution,
   ClientSlashInterceptorContribution,
-  ClientStatusBarContribution,
-  ClientToolRendererContribution,
-  ClientWorkbenchTabContribution,
   WorkbenchSlotContext,
 } from "./clientContributionTypes";
 
@@ -50,18 +25,12 @@ export type * from "./clientContributionTypes";
 
 declare module "@deepseek-ai/cordis" {
   interface Context {
-    contributions: ClientContributionService;
     styles: ClientStylesService;
   }
 }
 
-export { CLIENT_SLOT_CATALOG, type ClientSlotMetadata };
-
 const CONTRIBUTION_KINDS = [
-  "pages", "leftSidebar", "rightWorkbenchTabs", "bottomPanelTabs", "topbarActions", "composerToolbar",
-  "composerStatus", "composerBanners", "overlays", "messageActions", "toolRenderers", "fileViewers",
-  "statusBarItems", "homeQuickActions", "rewindHandlers", "slashInterceptors", "settingsPages",
-  "settingsSections", "menuItems", "keybindings", "codeBlockRenderers", "themes",
+  "rewindHandlers", "slashInterceptors", "menuItems", "themes",
 ] as const satisfies readonly ClientContributionKind[];
 
 type ContributionMaps = { [K in ClientContributionKind]: Map<string, ClientContributionKinds[K]> };
@@ -70,37 +39,12 @@ function sortByOrder<T extends { id: string; order?: number }>(items: Iterable<T
   return [...items].sort((a, b) => (a.order ?? 100) - (b.order ?? 100) || a.id.localeCompare(b.id));
 }
 
-/** Match the highest-priority registered `ClientToolRendererContribution` for a tool call name. */
-export function matchToolRenderer(
-  renderers: readonly ClientToolRendererContribution[],
-  toolName: string,
-): ClientToolRendererContribution | undefined {
-  if (toolName.trim() === "") return undefined;
-  return renderers.find((renderer) => matchesNamePattern(renderer.toolNames, toolName));
-}
-
-/** Match the highest-priority registered `ClientCodeBlockRendererContribution` for a fence language. */
-export function matchCodeBlockRenderer(
-  renderers: readonly ClientCodeBlockRendererContribution[],
-  language: string,
-): ClientCodeBlockRendererContribution | undefined {
-  const normalized = language.trim().toLowerCase();
-  if (normalized === "") return undefined;
-  return renderers.find((renderer) => renderer.languages.some((lang) => lang.trim().toLowerCase() === normalized));
-}
-
 export class ClientContributionRegistry {
   private readonly maps = Object.fromEntries(
     CONTRIBUTION_KINDS.map((kind) => [kind, new Map()]),
   ) as unknown as ContributionMaps;
-  private readonly slotMirrorDisposers = new Map<string, () => void>();
-  private readonly slotRegistry: SlotRegistry | undefined;
   private readonly changes = new ServiceEmitter("client-contributions");
   private snapshot: ClientContributionsSnapshot = this.buildSnapshot();
-
-  constructor(slotRegistry?: SlotRegistry) {
-    this.slotRegistry = slotRegistry;
-  }
 
   private buildSnapshot(): ClientContributionsSnapshot {
     const next: Partial<Record<ClientContributionKind, readonly unknown[]>> = {};
@@ -118,64 +62,24 @@ export class ClientContributionRegistry {
   }
 
   /** Register one contribution of `kind`; the returned disposer only removes this exact entry. */
-  add<K extends ClientContributionKind>(kind: K, item: ClientContributionKinds[K]): () => void {
+  private add<K extends ClientContributionKind>(kind: K, item: ClientContributionKinds[K]): () => void {
     const map = this.maps[kind];
-    const mirrorKey = `${kind}:${item.id}`;
-    this.slotMirrorDisposers.get(mirrorKey)?.();
     map.set(item.id, item);
-    if (this.slotRegistry !== undefined) {
-      this.slotMirrorDisposers.set(
-        mirrorKey,
-        mirrorContributionToSlot(this.slotRegistry, kind, item as unknown as LegacyContributionMirrorItem),
-      );
-    }
     this.emit();
     return () => {
       if (map.get(item.id) === item) {
         map.delete(item.id);
-        this.slotMirrorDisposers.get(mirrorKey)?.();
-        this.slotMirrorDisposers.delete(mirrorKey);
         this.emit();
       }
     };
   }
 
-  registerPage(page: ClientPageContribution): () => void { return this.add("pages", page); }
-  registerLeftSidebar(section: ClientSidebarSectionContribution): () => void { return this.add("leftSidebar", section); }
-  registerRightWorkbenchTab(tab: ClientWorkbenchTabContribution): () => void { return this.add("rightWorkbenchTabs", tab); }
-  registerBottomPanelTab(tab: ClientWorkbenchTabContribution): () => void { return this.add("bottomPanelTabs", tab); }
-  registerTopbarAction(action: ClientActionContribution): () => void { return this.add("topbarActions", action); }
-  registerComposerToolbar(item: ClientActionContribution): () => void { return this.add("composerToolbar", item); }
-  registerComposerStatus(item: ClientComposerStatusContribution): () => void { return this.add("composerStatus", item); }
-  registerComposerBanner(item: ClientActionContribution): () => void { return this.add("composerBanners", item); }
-  registerOverlay(item: ClientActionContribution): () => void { return this.add("overlays", item); }
-  registerMessageAction(item: ClientMessageActionContribution): () => void { return this.add("messageActions", item); }
-  registerToolRenderer(item: ClientToolRendererContribution): () => void { return this.add("toolRenderers", item); }
-  registerFileViewer(item: ClientFileViewerContribution): () => void { return this.add("fileViewers", item); }
-  registerStatusBarItem(item: ClientStatusBarContribution): () => void { return this.add("statusBarItems", item); }
-  registerHomeQuickAction(item: ClientHomeQuickActionContribution): () => void { return this.add("homeQuickActions", item); }
   registerRewindHandler(handler: ClientRewindHandlerContribution): () => void { return this.add("rewindHandlers", handler); }
   registerSlashInterceptor(interceptor: ClientSlashInterceptorContribution): () => void { return this.add("slashInterceptors", interceptor); }
-  registerSettingsPage(page: ClientSettingsPageContribution): () => void { return this.add("settingsPages", page); }
-  registerSettingsSection(section: ClientSettingsSectionContribution): () => void { return this.add("settingsSections", section); }
   registerMenuItem(item: ClientMenuItemContribution): () => void { return this.add("menuItems", item); }
-  registerKeybinding(binding: ClientKeybindingContribution): () => void { return this.add("keybindings", binding); }
-  registerCodeBlockRenderer(renderer: ClientCodeBlockRendererContribution): () => void { return this.add("codeBlockRenderers", renderer); }
   registerTheme(theme: AppearanceThemeInput): () => void {
     const definition: AppearanceThemeDefinition = { ...theme, scope: theme.scope ?? "user" };
     return this.add("themes", definition);
-  }
-
-  findToolRenderer(toolName: string): ClientToolRendererContribution | undefined {
-    return matchToolRenderer(this.snapshot.toolRenderers, toolName);
-  }
-
-  findFileViewer(file: { path: string; mimeType?: string }): ClientFileViewerContribution | undefined {
-    return findFileViewer(this.snapshot.fileViewers, file.path, file.mimeType);
-  }
-
-  findCodeBlockRenderer(language: string): ClientCodeBlockRendererContribution | undefined {
-    return matchCodeBlockRenderer(this.snapshot.codeBlockRenderers, language);
   }
 
   hasRewindHandler(): boolean {
@@ -230,119 +134,8 @@ export class ClientContributionRegistry {
   getSnapshot = (): ClientContributionsSnapshot => this.snapshot;
 
   clear(): void {
-    for (const dispose of this.slotMirrorDisposers.values()) dispose();
-    this.slotMirrorDisposers.clear();
     for (const kind of CONTRIBUTION_KINDS) this.maps[kind].clear();
     this.emit();
-  }
-}
-
-export class ClientContributionService extends Service {
-  static provide = "contributions";
-  readonly registry: ClientContributionRegistry;
-
-  constructor(ctx: Context, registry: ClientContributionRegistry = clientContributions) {
-    super(ctx, "contributions");
-    this.registry = registry;
-  }
-
-  /** Tag `item` with the calling plugin and tie its disposer to the plugin's Cordis Fiber. */
-  private add<K extends Exclude<ClientContributionKind, "themes">>(kind: K, item: ClientContributionKinds[K]): () => void {
-    const pluginId = item.pluginId ?? resolveContextPluginId(this.ctx);
-    const tagged = pluginId === undefined || item.pluginId !== undefined ? item : { ...item, pluginId };
-    return this.track(this.registry.add(kind, tagged));
-  }
-
-  private track(dispose: () => void): () => void {
-    return trackContextEffect(this.ctx, dispose);
-  }
-
-  registerPage(page: ClientPageContribution): () => void {
-    return this.add("pages", page);
-  }
-
-  registerLeftSidebar(section: ClientSidebarSectionContribution): () => void {
-    return this.add("leftSidebar", section);
-  }
-
-  registerRightWorkbenchTab(tab: ClientWorkbenchTabContribution): () => void {
-    return this.add("rightWorkbenchTabs", tab);
-  }
-
-  registerBottomPanelTab(tab: ClientWorkbenchTabContribution): () => void {
-    return this.add("bottomPanelTabs", tab);
-  }
-
-  registerTopbarAction(action: ClientActionContribution): () => void {
-    return this.add("topbarActions", action);
-  }
-
-  registerComposerToolbar(item: ClientActionContribution): () => void {
-    return this.add("composerToolbar", item);
-  }
-
-  registerComposerStatus(item: ClientComposerStatusContribution): () => void {
-    return this.add("composerStatus", item);
-  }
-
-  registerComposerBanner(item: ClientActionContribution): () => void {
-    return this.add("composerBanners", item);
-  }
-
-  registerOverlay(item: ClientActionContribution): () => void {
-    return this.add("overlays", item);
-  }
-
-  registerMessageAction(item: ClientMessageActionContribution): () => void {
-    return this.add("messageActions", item);
-  }
-
-  registerToolRenderer(item: ClientToolRendererContribution): () => void {
-    return this.add("toolRenderers", item);
-  }
-
-  registerFileViewer(item: ClientFileViewerContribution): () => void {
-    return this.add("fileViewers", item);
-  }
-
-  registerStatusBarItem(item: ClientStatusBarContribution): () => void {
-    return this.add("statusBarItems", item);
-  }
-
-  registerHomeQuickAction(item: ClientHomeQuickActionContribution): () => void {
-    return this.add("homeQuickActions", item);
-  }
-
-  registerRewindHandler(handler: ClientRewindHandlerContribution): () => void {
-    return this.add("rewindHandlers", handler);
-  }
-
-  registerSlashInterceptor(interceptor: ClientSlashInterceptorContribution): () => void {
-    return this.add("slashInterceptors", interceptor);
-  }
-
-  registerSettingsPage(page: ClientSettingsPageContribution): () => void {
-    return this.add("settingsPages", page);
-  }
-
-  registerSettingsSection(section: ClientSettingsSectionContribution): () => void {
-    return this.add("settingsSections", section);
-  }
-
-  registerMenuItem(item: ClientMenuItemContribution): () => void {
-    return this.add("menuItems", item);
-  }
-
-  registerKeybinding(binding: ClientKeybindingContribution): () => void {
-    return this.add("keybindings", binding);
-  }
-
-  registerCodeBlockRenderer(renderer: ClientCodeBlockRendererContribution): () => void {
-    return this.add("codeBlockRenderers", renderer);
-  }
-
-  registerTheme(theme: AppearanceThemeInput): () => void {
-    return this.track(this.registry.registerTheme(theme));
   }
 }
 
@@ -369,7 +162,7 @@ export class ClientStylesService extends Service {
   }
 }
 
-export const clientContributions = new ClientContributionRegistry(clientSlotsRegistry);
+export const clientContributions = new ClientContributionRegistry();
 
 export function useClientContributions(): ClientContributionsSnapshot {
   return useSyncExternalStore(clientContributions.subscribe, clientContributions.getSnapshot, clientContributions.getSnapshot);

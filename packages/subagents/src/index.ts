@@ -27,6 +27,7 @@ import {
   type CollectedWorktreePatch,
   type WorktreePatchResult,
 } from "./worktree.ts";
+import { errorMessage } from "@qianji/protocol";
 
 export * from "./child-session.ts";
 export * from "./collab.ts";
@@ -223,7 +224,7 @@ export function delegateTool(ctx: Context, config: Config): ToolDefinition<{
       try {
         tasks = normalizeSubagentTasks(raw);
       } catch (error) {
-        return textOutput((error as Error).message, true);
+        return textOutput(errorMessage(error), true);
       }
       const permission: SubagentPermission = requested === "workspace-write" ? "workspace-write" : "read-only";
       const statuses: Status[] = tasks.map(() => "queued");

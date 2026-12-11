@@ -19,6 +19,7 @@ import { clampPopoverTop, computeMenuPlacement, CORE_SIDEBAR_PLUGIN_ID, coreSide
 import { SidebarContextMenus } from "../src/builtin-plugins/core-sidebar/CoreSidebarMenus";
 import { CoreSidebarProjectSection } from "../src/builtin-plugins/core-sidebar/CoreSidebarProjectSection";
 import { CoreSidebarSessionRow } from "../src/builtin-plugins/core-sidebar/CoreSidebarSessionRow";
+import { registerStubHostViews } from "./helpers/stubHostViews";
 import {
   registerFrontendServices,
   type HostStatus,
@@ -32,7 +33,6 @@ import {
   SlotRoot,
 } from "../src/kernel/slots";
 import { SlotStoreRegistry } from "../src/kernel/store";
-import { clientContributions } from "../src/lib/clientContributions";
 import { useAppStore } from "../src/store";
 import { useWorkbenchLayoutStore } from "../src/store/workbenchLayoutStore";
 import { useWorkbenchStore } from "../src/store/workbenchStore";
@@ -182,6 +182,7 @@ async function mountCoreShellNavStack() {
     onSwitchSession: () => undefined,
   });
 
+  registerStubHostViews(registry);
   const shellFiber = root.plugin(coreShellPlugin);
   const sidebarFiber = root.plugin(coreSidebarPlugin);
   const homeFiber = root.plugin(coreHomePlugin);
@@ -356,30 +357,19 @@ describe("ADR 0023 Wave 2B built-in core-shell / core-sidebar / core-home / core
     ];
     useAppStore.setState({ sessions: sampleSessions, cwd: "/work/qianji" });
 
-    // Register 4 legacy plugin pages to verify SidebarPluginNavItems overflow collapse ("更多扩展 (2)")
+    // Register 4 plugin pages to verify SidebarPluginNavItems overflow collapse ("更多扩展 (2)")
     const disposePages = [1, 2, 3, 4].map((num) =>
-      clientContributions.registerPage({
+      stack.registry.register("hub.pages", {
         id: `ext-page-${num}`,
         pluginId: `ext-${num}`,
-        label: `扩展页 ${num}`,
-        render: () => createElement("div", null, `Legacy Page ${num}`),
+        tier: "user",
+        key: `ext-page-${num}`,
+        meta: { label: `扩展页 ${num}` },
+        component: () => createElement("div", null, `Plugin Page ${num}`),
       }),
     );
-    const disposeLegacySidebar = clientContributions.registerLeftSidebar({
-      id: "legacy-sidebar-widget",
-      pluginId: "demo-plugin",
-      render: () => createElement("div", null, "Legacy Sidebar Widget"),
-    });
-    const disposeLegacyQuick = clientContributions.registerHomeQuickAction({
-      id: "legacy-quick-starter",
-      pluginId: "demo-plugin",
-      label: "运行巡检脚本",
-      prompt: "/audit",
-    });
     cleanups.push(() => {
       for (const off of disposePages) off();
-      disposeLegacySidebar();
-      disposeLegacyQuick();
     });
 
     // Register typed slots onto sidebar.sections, home.quickActions, home.sections, composer.main
@@ -423,30 +413,26 @@ describe("ADR 0023 Wave 2B built-in core-shell / core-sidebar / core-home / core
     expect(html).toContain("更多扩展 (2)");
     expect(html).toContain('data-slot="sidebar-plugins"');
     expect(html).toContain("Typed Sidebar Section");
-    expect(html).toContain("Legacy Sidebar Widget");
     expect(html).toContain("dsh-home-starters");
-    expect(html).toContain("运行巡检脚本");
     expect(html).toContain("Typed Quick Starter");
     expect(html).toContain("Typed Home Extra Section");
     expect(html).toContain("composer:task-start");
   });
 
-  it("routes hub views (scheduled, plugins, keyed hub.pages, legacy plugin pages) and active thread topbar/statusbar/overlays", async () => {
+  it("routes hub views (scheduled, plugins, keyed hub.pages) and active thread topbar/statusbar/overlays", async () => {
     const stack = await mountCoreShellNavStack();
     cleanups.push(() => stack.dispose());
 
     // Scheduled hub
     stack.root.navigationService.setHubView("scheduled");
     const scheduledHtml = stack.renderApp();
-    expect(scheduledHtml).toContain('data-hub-page="scheduled"');
-    expect(scheduledHtml).toContain("新建定时任务");
+    expect(scheduledHtml).toContain('data-host-view="host.hub.scheduled"');
     expect(scheduledHtml).not.toContain("new-task-screen");
 
     // Plugins hub
     stack.root.navigationService.setHubView("plugins");
     const pluginsHtml = stack.renderApp();
-    expect(pluginsHtml).toContain('class="plugins-hub-page"');
-    expect(pluginsHtml).toContain("槽位接管");
+    expect(pluginsHtml).toContain('data-host-view="host.hub.plugins"');
 
     // Keyed hub.pages plugin page
     const offCustomHub = stack.registry.register("hub.pages", {
@@ -454,6 +440,7 @@ describe("ADR 0023 Wave 2B built-in core-shell / core-sidebar / core-home / core
       pluginId: "analytics-plugin",
       tier: "user",
       key: "analytics",
+      meta: { label: "数据分析页" },
       component: ({ pageId }) => createElement("article", null, `Analytics Hub:${pageId}`),
     });
     cleanups.push(offCustomHub);
@@ -462,20 +449,10 @@ describe("ADR 0023 Wave 2B built-in core-shell / core-sidebar / core-home / core
     const keyedPageHtml = stack.renderApp();
     expect(keyedPageHtml).toContain('class="pid-plugin-page-stage"');
     expect(keyedPageHtml).toContain("Analytics Hub:analytics");
-
-    // Legacy contributions.pages resolution
-    const offLegacyPage = clientContributions.registerPage({
-      id: "legacy-notes",
-      pluginId: "notes-plugin",
-      label: "笔记",
-      render: ({ cwd }) => createElement("section", null, `Legacy Notes Page (${cwd})`),
-    });
-    cleanups.push(offLegacyPage);
+    // A `hub.pages` entry that names itself is listed in the sidebar.
+    expect(keyedPageHtml).toContain('<span class="pid-sidebar-plugin-nav-label">数据分析页</span>');
 
     useAppStore.setState({ cwd: "/repo/notes" });
-    stack.root.navigationService.openPluginPage("legacy-notes");
-    const legacyPageHtml = stack.renderApp();
-    expect(legacyPageHtml).toContain("Legacy Notes Page (/repo/notes)");
 
     // Active session view + topbar + workbench.topbarControls + statusbar + overlays + modals + host banner + toast
     const offStatus = stack.registry.register("shell.statusbar", {

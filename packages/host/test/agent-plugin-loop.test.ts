@@ -268,12 +268,12 @@ describe("Phase 3: Agent plugin development closed loop", () => {
       const inspectJson = JSON.parse(
         (inspectRes.content[0] as { type: "text"; text: string }).text,
       ) as {
-        clientSlots: { slots: Array<{ slot: string }> };
+        clientSlots: { slots: Array<{ id: string }> };
         themeTokens: { tokens: { backgrounds: string[] } };
         sharedModules: { client: string[] };
       };
-      expect(inspectJson.clientSlots.slots.some((s) => s.slot === "message.toolRenderer")).toBe(true);
-      expect(inspectJson.clientSlots.slots.some((s) => s.slot === "file.viewer")).toBe(true);
+      expect(inspectJson.clientSlots.slots.some((s) => s.id === "conversation.toolCall")).toBe(true);
+      expect(inspectJson.clientSlots.slots.some((s) => s.id === "workbench.fileViewer")).toBe(true);
       expect(inspectJson.themeTokens.tokens.backgrounds).toContain("--qj-bg-surface");
       expect(inspectJson.sharedModules.client).toContain("@qianji/client");
       expect(approvalTitles).toEqual([]);
@@ -528,7 +528,7 @@ export function apply(ctx: { tools: unknown; sessions: { list(): Promise<unknown
     );
     writeFileSync(
       join(clientMissingDir, "client.tsx"),
-      `export const inject = ["contributions", "styles"];
+      `export const inject = ["slots", "styles"];
 export function apply(ctx: { betterSidebar: { registerTab(d: unknown): void } }) {
   ctx.betterSidebar.registerTab({ id: "t" });
 }

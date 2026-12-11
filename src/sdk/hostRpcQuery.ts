@@ -27,7 +27,7 @@ function callDedupedHostRpc<T>(
 ): Promise<T> {
   let pending = inflightHostRpcQueries.get(queryKey) as Promise<T> | undefined;
   if (!pending) {
-    const request = internalHarnessRuntimes.call<T>(method, params).finally(() => {
+    const request = (internalHarnessRuntimes.call<T>(method, params) as Promise<T>).finally(() => {
       if (inflightHostRpcQueries.get(queryKey) === request) {
         inflightHostRpcQueries.delete(queryKey);
       }

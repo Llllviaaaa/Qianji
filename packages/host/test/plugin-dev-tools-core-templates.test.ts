@@ -18,7 +18,6 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import {
-  CLIENT_SLOT_CATALOG,
   CORE_SLOT_CATALOG,
   FRONTEND_SERVICE_CATALOG,
 } from "@qianji/protocol";
@@ -173,8 +172,6 @@ describe("ADR 0023 Phase 6: qianji_inspect core topics & core-override/global-sk
         count: number;
         tree: TreeNodeShape[];
         overlaySlots: Array<{ slotKey: string; catalogSlot: string }>;
-        legacySlotsCount: number;
-        legacyMapping: Array<{ legacySlot: string; mirroredSlot: string; method: string; coreSlots: string[] }>;
       };
     }>("slot_tree");
 
@@ -202,14 +199,6 @@ describe("ADR 0023 Phase 6: qianji_inspect core topics & core-override/global-sk
     ]);
 
     expect(slotTreeRes.slotTree.overlaySlots.some((s) => s.slotKey === "composer.main")).toBe(true);
-    expect(slotTreeRes.slotTree.legacySlotsCount).toBe(CLIENT_SLOT_CATALOG.length);
-    expect(slotTreeRes.slotTree.legacyMapping).toHaveLength(22);
-    expect(
-      slotTreeRes.slotTree.legacyMapping.find((m) => m.legacySlot === "file.viewer"),
-    ).toMatchObject({
-      mirroredSlot: "legacy.file.viewer",
-      coreSlots: ["workbench.fileViewer"],
-    });
 
     // 2. frontend_services
     const servicesRes = await inspect<{
@@ -460,7 +449,7 @@ describe("ADR 0023 Phase 6: qianji_inspect core topics & core-override/global-sk
     const skinSource = readFileSync(join(skinDir, "client.tsx"), "utf8");
     expect(skinSource).toContain('import "./skin.global.css"');
     expect(skinSource).toContain("ctx.styles.injectGlobal(");
-    expect(skinSource).toContain("ctx.contributions.registerTheme(");
+    expect(skinSource).toContain("ctx.themeService.registerTheme(");
     expect(skinSource).toContain("ctx.effect(");
 
     const skinVerify = await verifyPluginDirectory(skinDir);

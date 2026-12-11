@@ -9,7 +9,6 @@ import type {
   BotActionPermissionLevel,
   BotConnectorPermission,
   BotConnectorPolicyTier,
-  BotSnapshotResult,
   McpServerConfig,
 } from "@qianji/protocol";
 import type { ConnectorCatalogEntry, ResolvedConnectorState } from "./botConnectorCatalog";
@@ -45,7 +44,7 @@ export function useBotConnectorActions({
 
   const saveMcpServerConfig = async (serverConfig: McpServerConfig) => {
     if (!rpcService) return;
-    const saved = await rpcService.call<{ ok: boolean; snapshot?: BotSnapshotResult }>("bot.mcp.save", {
+    const saved = await rpcService.call("bot.mcp.save", {
       server: serverConfig,
     });
     if (saved?.snapshot) botDataStore.set(saved.snapshot);
@@ -55,7 +54,7 @@ export function useBotConnectorActions({
 
   const removeMcpServerConfig = async (serverId?: string) => {
     if (!rpcService || !serverId) return;
-    const removed = await rpcService.call<{ ok: boolean; snapshot?: BotSnapshotResult }>("bot.mcp.remove", {
+    const removed = await rpcService.call("bot.mcp.remove", {
       serverId,
     });
     if (removed?.snapshot) botDataStore.set(removed.snapshot);
@@ -78,12 +77,7 @@ export function useBotConnectorActions({
       void navigator.clipboard.writeText(flow.userCode).catch(() => undefined);
     }
     void rpcService
-      .call<{
-        status: string;
-        accountLabel?: string;
-        serverConfig?: McpServerConfig;
-        snapshot?: BotSnapshotResult;
-      }>("bot.connector.githubDeviceFlowPoll", { flowId: flow.flowId })
+      .call("bot.connector.githubDeviceFlowPoll", { flowId: flow.flowId })
       .then(async (pollRes) => {
         if (deviceFlowSessionRef.current !== sessionToken) return;
         if (pollRes.serverConfig) await saveMcpServerConfig(pollRes.serverConfig);
@@ -111,18 +105,7 @@ export function useBotConnectorActions({
       let enteredDeviceFlow = false;
       setOauthBusy(true);
       try {
-        const res = await rpcService.call<{
-          status: string;
-          accountLabel?: string;
-          authMethod?: string;
-          serverConfig?: McpServerConfig;
-          snapshot?: BotSnapshotResult;
-          flowId?: string;
-          userCode?: string;
-          verificationUri?: string;
-          expiresIn?: number;
-          interval?: number;
-        }>("bot.connector.githubOAuthConnect", {
+        const res = await rpcService.call("bot.connector.githubOAuthConnect", {
           forceInteractive,
         });
         if (res.status === "connected") {
@@ -162,11 +145,7 @@ export function useBotConnectorActions({
       if (!rpcService) return;
       setOauthBusy(true);
       try {
-        const res = await rpcService.call<{
-          ok: boolean;
-          serverConfig: McpServerConfig;
-          snapshot?: BotSnapshotResult;
-        }>("bot.connector.oauth", {
+        const res = await rpcService.call("bot.connector.oauth", {
           connectorId: entry.id,
           serverId: entry.mcpPreset.serverId,
           name: entry.name,
@@ -218,7 +197,7 @@ export function useBotConnectorActions({
       if (!rpcService) return;
       setOauthBusy(true);
       try {
-        const res = await rpcService.call<{ status: string; accountLabel?: string; message?: string }>(
+        const res = await rpcService.call(
           "bot.connector.pluginConnect",
           {
             pluginId: entry.pluginItem.pluginId,
@@ -273,7 +252,7 @@ export function useBotConnectorActions({
     }
     if (entry.authMode === "github-mcp") {
       const res = await rpcService
-        ?.call<{ ok: boolean; snapshot?: BotSnapshotResult }>("bot.connector.githubOAuthDisconnect", {})
+        ?.call("bot.connector.githubOAuthDisconnect", {})
         .catch(() => undefined);
       if (entry.mcpPreset) {
         await removeMcpServerConfig(entry.mcpPreset.serverId);

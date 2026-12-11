@@ -2,7 +2,7 @@
  * Microkernel orchestration primitives on top of `@deepseek-ai/cordis`:
  * 1. Dependency metadata extraction (`inject` & `provide`) and deterministic topological sort;
  * 2. True Cordis fiber readiness detection (`active` vs `pending` when `inject` services are missing);
- * 3. Isolated child context scopes for active workspace plugins (`.pid/plugins`).
+ * 3. Isolated child context scopes for active workspace plugins (`.qianji/plugins`).
  */
 import type { Context, Fiber } from "@deepseek-ai/cordis";
 import { isRecord } from "@qianji/protocol";
@@ -16,6 +16,9 @@ export {
 export * from "./zip.ts";
 export * from "./git-process.ts";
 export * from "./path-containment.ts";
+export * from "./loopback-port.ts";
+export * from "./token.ts";
+export * from "./plugin-context.ts";
 
 /** Cordis `FiberState` numeric constants (`@deepseek-ai/cordis` enum values). */
 export const CordisFiberState = {

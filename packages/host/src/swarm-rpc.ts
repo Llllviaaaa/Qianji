@@ -29,7 +29,7 @@ import {
   type SwarmWorktreeDiffResult,
 } from "@qianji/protocol";
 import "@qianji/swarm";
-import { asObject, optBool, optNumber, optString, reqString, RpcError, type RpcParams } from "@qianji/rpc";
+import { asObject, optBool, optNumber, optString, reqString, RpcError, type RpcParams, type RpcMethodTable } from "@qianji/rpc";
 
 export const name = "qianji-swarm-rpc";
 export const inject = ["rpc", "swarm"];
@@ -165,7 +165,7 @@ export function apply(ctx: Context): void {
     lastMemberDeltaAt.clear();
   }, `${name}: memberDelta throttle cleanup`);
 
-  const methods: Record<string, (p: RpcParams) => unknown> = {
+  const methods: RpcMethodTable<[p: RpcParams]> = {
     [SWARM_RPC_METHODS.list]: (p): Promise<SwarmListResult> =>
       withSwarmErrors(() => {
         const cwd = optString(p, "cwd");

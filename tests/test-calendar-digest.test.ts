@@ -4,7 +4,7 @@
  * conflict marked on both meetings.
  */
 import { describe, expect, it } from "vitest";
-import { parseIcsText } from "../packages/host/src/bot/connectors/calendar-connector.ts";
+import { parseIcsText } from "../packages/bot/src/connectors/calendar-connector.ts";
 
 function event(uid: string, start: string, end: string): string {
   return ["BEGIN:VEVENT", `UID:${uid}`, `SUMMARY:${uid}`, `DTSTART:20260310T${start}00`, `DTEND:20260310T${end}00`, "END:VEVENT"].join("\r\n");

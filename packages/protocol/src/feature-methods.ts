@@ -188,3 +188,42 @@ export interface WorkbenchPreviewUrlResult {
 
 export type SubagentRole = "explorer" | "planner" | "reviewer" | "worker";
 export type SubagentStatus = "queued" | "running" | "completed" | "failed";
+
+// Diagnostics bundle.
+
+export interface DiagnosticsLogsResult {
+  dir: string;
+}
+
+export interface DiagnosticsExportParams {
+  /** Absolute path of the zip to write. */
+  path: string;
+  /** What the desktop shell knows about itself; included in the bundle. */
+  desktop?: object;
+}
+
+export interface DiagnosticsExportResult {
+  path: string;
+  files: string[];
+}
+
+/** Declared shapes of the command, memory, skill, workbench and diagnostics methods. */
+export interface FeatureRpcMethodMap {
+  "command.list": { params: CommandListParams; result: CommandListResult };
+  "command.run": { params: CommandRunParams; result: CommandRunResult };
+  "memory.get": { params: MemoryGetParams; result: MemoryGetResult };
+  "memory.set": { params: MemorySetParams; result: MemoryGetResult };
+  "memory.delete": { params: MemoryDeleteParams; result: { ok: true } };
+  "memory.export": { params: MemoryExportParams; result: MemoryExportResult };
+  "skill.list": { params: SkillListParams; result: SkillListResult };
+  "skill.read": { params: SkillReadParams; result: SkillReadResult };
+  "skill.create": { params: SkillCreateParams; result: SkillCreateResult };
+  "skill.save": { params: SkillSaveParams; result: SkillListResult };
+  "skill.toggle": { params: SkillToggleParams; result: SkillListResult };
+  "skill.delete": { params: SkillDeleteParams; result: SkillListResult };
+  "sandbox.generateConfig": { params: SandboxGenerateConfigParams; result: SandboxGenerateConfigResult };
+  "workbench.open": { params: WorkbenchOpenParams; result: { ok: true } };
+  "workbench.previewUrl": { params: WorkbenchPreviewUrlParams; result: WorkbenchPreviewUrlResult };
+  "diagnostics.logs": { params: Record<string, never>; result: DiagnosticsLogsResult };
+  "diagnostics.export": { params: DiagnosticsExportParams; result: DiagnosticsExportResult };
+}

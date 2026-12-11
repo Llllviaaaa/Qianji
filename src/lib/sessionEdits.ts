@@ -3,8 +3,8 @@
  * conversation's change card lists and undoes only those, not edits the user
  * or another session left in the same checkout.
  */
+import { fileEditKind, toolFilePath } from "@qianji/protocol";
 import type { GitFileChange, UiMessage } from "../types";
-import { classifyToolKind, toolPathFromArgs } from "./toolPresentation";
 
 const normalize = (path: string): string => path.replace(/\\/g, "/").replace(/^\.\//, "").toLowerCase();
 
@@ -22,10 +22,8 @@ function editedPathsForMessage(message: UiMessage): readonly string[] {
   }
   const found: string[] = [];
   for (const call of calls) {
-    if (call.isError || call.running) continue;
-    const kind = classifyToolKind(call.name);
-    if (kind !== "edit" && kind !== "write") continue;
-    const path = toolPathFromArgs(call.args);
+    if (call.isError || call.running || fileEditKind(call.name) === null) continue;
+    const path = toolFilePath(call.args);
     if (path) found.push(path);
   }
   const result = found.length > 0 ? found : EMPTY_PATHS;

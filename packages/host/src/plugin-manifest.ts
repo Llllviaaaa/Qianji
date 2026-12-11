@@ -150,7 +150,7 @@ function isValidPluginId(id: string): boolean {
 }
 
 function isDshEcosystemPackage(pkg: Record<string, unknown>): boolean {
-  if (isRecord(pkg.qianji) || isRecord(pkg.pid)) return false;
+  if (isRecord(pkg.qianji)) return false;
   if (isRecord(pkg.dsh) || typeof pkg.dsh === "string") return true;
   const name = typeof pkg.name === "string" ? pkg.name : "";
   if (name.startsWith("dsh-") || name.startsWith("@dsh-external/") || name.includes("/dsh-")) return true;
@@ -188,12 +188,12 @@ export function readPluginManifest(dir: string, tier: PluginTier, workspace?: st
     pkg = parsed;
   }
 
-  const pidField = isRecord(pkg.qianji) ? pkg.qianji : isRecord(pkg.pid) ? pkg.pid : undefined;
+  const qianjiField = isRecord(pkg.qianji) ? pkg.qianji : undefined;
   const dshField = isRecord(pkg.dsh) ? pkg.dsh : undefined;
   const exportsField = isRecord(pkg.exports) ? pkg.exports : undefined;
 
-  const rawId = typeof pidField?.id === "string" && pidField.id.trim() !== ""
-    ? pidField.id.trim()
+  const rawId = typeof qianjiField?.id === "string" && qianjiField.id.trim() !== ""
+    ? qianjiField.id.trim()
     : typeof pkg.name === "string" && pkg.name.trim() !== ""
       ? pkg.name.trim()
       : basename(rootDir);
@@ -202,8 +202,8 @@ export function readPluginManifest(dir: string, tier: PluginTier, workspace?: st
     throw new Error(`Invalid plugin id "${rawId}" in ${rootDir}`);
   }
 
-  const name = typeof pidField?.name === "string" && pidField.name.trim() !== ""
-    ? pidField.name.trim()
+  const name = typeof qianjiField?.name === "string" && qianjiField.name.trim() !== ""
+    ? qianjiField.name.trim()
     : typeof dshField?.name === "string" && dshField.name.trim() !== ""
       ? dshField.name.trim()
       : typeof pkg.name === "string" && pkg.name.trim() !== ""
@@ -211,8 +211,8 @@ export function readPluginManifest(dir: string, tier: PluginTier, workspace?: st
         : rawId;
 
   const version = typeof pkg.version === "string" && pkg.version.trim() !== "" ? pkg.version.trim() : "0.0.0";
-  const description = typeof pidField?.description === "string"
-    ? pidField.description
+  const description = typeof qianjiField?.description === "string"
+    ? qianjiField.description
     : typeof pkg.description === "string"
       ? pkg.description
       : undefined;
@@ -222,11 +222,11 @@ export function readPluginManifest(dir: string, tier: PluginTier, workspace?: st
   // Resolve host entry. DSH community packages without a `pid.host` declaration
   // run in client-compat mode so DSH-private host services are never required.
   let hostEntry: string | undefined;
-  if (pidField?.host === false) {
+  if (qianjiField?.host === false) {
     hostEntry = undefined;
-  } else if (typeof pidField?.host === "string") {
-    hostEntry = resolveInsideDir(rootDir, pidField.host);
-    if (hostEntry === undefined) throw new Error(`Plugin "${rawId}" host entry not found: ${pidField.host}`);
+  } else if (typeof qianjiField?.host === "string") {
+    hostEntry = resolveInsideDir(rootDir, qianjiField.host);
+    if (hostEntry === undefined) throw new Error(`Plugin "${rawId}" host entry not found: ${qianjiField.host}`);
   } else if (!dshCompat) {
     const exportedRoot = exportsField !== undefined
       ? extractExportTarget(exportsField["."])
@@ -251,11 +251,11 @@ export function readPluginManifest(dir: string, tier: PluginTier, workspace?: st
 
   // Resolve client entry (`pid.client`, `dsh.client`, `exports["./client"]`, or standard filenames).
   let clientEntry: string | undefined;
-  if (pidField?.client === false) {
+  if (qianjiField?.client === false) {
     clientEntry = undefined;
-  } else if (typeof pidField?.client === "string") {
-    clientEntry = resolveInsideDir(rootDir, pidField.client);
-    if (clientEntry === undefined) throw new Error(`Plugin "${rawId}" client entry not found: ${pidField.client}`);
+  } else if (typeof qianjiField?.client === "string") {
+    clientEntry = resolveInsideDir(rootDir, qianjiField.client);
+    if (clientEntry === undefined) throw new Error(`Plugin "${rawId}" client entry not found: ${qianjiField.client}`);
   } else {
     const dshClientSpec = typeof dshField?.client === "string"
       ? dshField.client
@@ -287,12 +287,12 @@ export function readPluginManifest(dir: string, tier: PluginTier, workspace?: st
   }
 
   let skillsDir: string | undefined;
-  if (pidField?.skills === false) {
+  if (qianjiField?.skills === false) {
     skillsDir = undefined;
-  } else if (typeof pidField?.skills === "string") {
-    const resolvedSkills = resolveInsideDir(rootDir, pidField.skills);
+  } else if (typeof qianjiField?.skills === "string") {
+    const resolvedSkills = resolveInsideDir(rootDir, qianjiField.skills);
     if (resolvedSkills === undefined || !statSync(resolvedSkills).isDirectory()) {
-      throw new Error(`Plugin "${rawId}" skills directory not found: ${pidField.skills}`);
+      throw new Error(`Plugin "${rawId}" skills directory not found: ${qianjiField.skills}`);
     }
     skillsDir = resolvedSkills;
   } else {
@@ -306,20 +306,20 @@ export function readPluginManifest(dir: string, tier: PluginTier, workspace?: st
     throw new Error(`Plugin "${rawId}" in ${rootDir} defines neither a host entry, a client entry, nor a skills directory`);
   }
 
-  const assetsSpec = typeof pidField?.assets === "string" ? pidField.assets : "assets";
+  const assetsSpec = typeof qianjiField?.assets === "string" ? qianjiField.assets : "assets";
   const resolvedAssets = resolveInsideDir(rootDir, assetsSpec);
   const assetsDir = resolvedAssets !== undefined && statSync(resolvedAssets).isDirectory() ? resolvedAssets : undefined;
 
-  const configSchema = isRecord(pidField?.configSchema) ? pidField.configSchema : undefined;
-  const defaultConfig = isRecord(pidField?.defaultConfig) ? pidField.defaultConfig : undefined;
-  const inject = Array.isArray(pidField?.inject)
-    ? pidField.inject.filter((item): item is string => typeof item === "string" && item.trim() !== "")
+  const configSchema = isRecord(qianjiField?.configSchema) ? qianjiField.configSchema : undefined;
+  const defaultConfig = isRecord(qianjiField?.defaultConfig) ? qianjiField.defaultConfig : undefined;
+  const inject = Array.isArray(qianjiField?.inject)
+    ? qianjiField.inject.filter((item): item is string => typeof item === "string" && item.trim() !== "")
     : undefined;
-  const provides = Array.isArray(pidField?.provides)
-    ? pidField.provides.filter((item): item is string => typeof item === "string" && item.trim() !== "")
+  const provides = Array.isArray(qianjiField?.provides)
+    ? qianjiField.provides.filter((item): item is string => typeof item === "string" && item.trim() !== "")
     : undefined;
-  const targets = parseManifestTargets(pidField?.targets);
-  const connectors = parseManifestConnectors(pidField?.connectors, name);
+  const targets = parseManifestTargets(qianjiField?.targets);
+  const connectors = parseManifestConnectors(qianjiField?.connectors, name);
 
   return {
     id: rawId,

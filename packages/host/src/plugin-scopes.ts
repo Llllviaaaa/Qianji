@@ -1,8 +1,6 @@
 /**
- * Agent ⇄ Bot plugin target declarations, per-mode scope resolution, and
- * ambient AsyncLocalStorage plugin-ID propagation for `Tools` & `Connectors`.
+ * Agent ⇄ Bot plugin target declarations and per-mode scope resolution.
  */
-import { AsyncLocalStorage } from "node:async_hooks";
 import { pathToFileURL } from "node:url";
 import {
   type PluginInfo,
@@ -19,16 +17,6 @@ import {
   workspacePluginKey,
 } from "./plugin-store.ts";
 import { extractStackFrameComparisonKeys } from "./plugin-util.ts";
-
-const activePluginStorage = new AsyncLocalStorage<string>();
-
-export function getCurrentMountingPluginId(): string | undefined {
-  return activePluginStorage.getStore();
-}
-
-export function runWithPluginId<T>(pluginId: string, fn: () => T): T {
-  return activePluginStorage.run(pluginId, fn);
-}
 
 /** Built-in & bundled plugins exclusively targeting the Agent coding workbench. */
 export const AGENT_ONLY_BUILTIN_IDS = new Set<string>([

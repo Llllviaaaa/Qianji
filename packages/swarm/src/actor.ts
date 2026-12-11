@@ -2,6 +2,7 @@
 import type { SwarmSnapshotResult } from "@qianji/protocol";
 import type { ToolEnv } from "@qianji/tools";
 import type { SwarmService } from "./service.ts";
+import { errorMessage } from "@qianji/protocol";
 
 export function resolveSwarmAndActor(
   service: SwarmService,
@@ -15,7 +16,7 @@ export function resolveSwarmAndActor(
       const member = snap.members.find((m) => m.sessionId === env.sessionId);
       return { snap, actorName: member?.name ?? "coordinator" };
     } catch (err) {
-      return { error: (err as Error).message };
+      return { error: errorMessage(err) };
     }
   }
   const bySession = service.getActiveSwarmForSession(env.sessionId);

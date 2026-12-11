@@ -5,7 +5,6 @@ import { useState, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { Blocks, ChevronRight, Plus, Search } from "lucide-react";
 import { useBotRpcService } from "@qianji/client";
-import type { BotPluginConnectorCatalogItem } from "@qianji/protocol";
 import {
   CATEGORY_LABELS,
   getMergedConnectorCatalog,
@@ -39,7 +38,7 @@ export function BotConnectorsConsole({ ctx }: { readonly ctx?: Context }): React
   const reloadPluginCatalog = () => {
     if (!rpcService) return;
     rpcService
-      .call<{ items?: BotPluginConnectorCatalogItem[] }>("bot.connector.pluginCatalog", {})
+      .call("bot.connector.pluginCatalog", {})
       .then((res) => {
         if (Array.isArray(res?.items)) patchBotUi({ pluginConnectors: res.items });
       })

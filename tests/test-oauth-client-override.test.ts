@@ -3,8 +3,8 @@
  */
 import type { Credentials } from "@qianji/llm";
 import { describe, expect, it } from "vitest";
-import { clearGitHubOAuthClientConfig, saveGitHubOAuthClientConfig } from "../packages/host/src/bot/connectors/github-oauth.ts";
-import { clearGoogleOAuthClientConfig, saveGoogleOAuthClientConfig } from "../packages/host/src/bot/connectors/google-oauth.ts";
+import { clearGitHubOAuthClientConfig, saveGitHubOAuthClientConfig } from "../packages/bot/src/connectors/github-oauth.ts";
+import { clearGoogleOAuthClientConfig, saveGoogleOAuthClientConfig } from "../packages/bot/src/connectors/google-oauth.ts";
 
 function vault(initial: Record<string, string> = {}, writable = true) {
   const entries = new Map(Object.entries(initial));

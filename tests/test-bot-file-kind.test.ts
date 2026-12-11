@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { botFileKind } from "@qianji/protocol";
-import { classifyBotFile } from "../packages/host/src/bot/bot-files-helpers.ts";
+import { classifyBotFile } from "../packages/bot/src/bot-files-helpers.ts";
 import { classifyBotDeliverablePath } from "../src/builtin-plugins/bot-mode/botDeliverableFiles";
 
 describe("botFileKind", () => {

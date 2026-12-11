@@ -15,7 +15,7 @@ import {
   type PluginTier,
 } from "@qianji/protocol";
 import type { BuiltinPluginDefinition } from "./agent-plugins.ts";
-import { listConnectorsForPlugin } from "./bot/plugin-connector-rpc.ts";
+import { listConnectorsForPlugin } from "@qianji/bot";
 import type { ClientBundleRegistry, ClientRouteTarget } from "./client-bundles.ts";
 import type { ResolvedCandidate } from "./plugin-candidates.ts";
 import { readPluginManifest } from "./plugin-manifest.ts";

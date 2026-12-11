@@ -6,7 +6,6 @@
  * aligned with the actual service classes and event declarations across `packages/*`.
  * These are internal Cordis methods, not a SemVer-versioned plugin contract.
  */
-import { CLIENT_SLOT_CATALOG } from "@qianji/protocol";
 
 export interface HostServiceCatalogEntry {
   readonly name: string;
@@ -185,12 +184,6 @@ export const HOST_SERVICE_CATALOG: readonly HostServiceCatalogEntry[] = [
     plane: "host",
     methods: ["version", "protocolVersion", "dataDir", "startedAt"],
     autoDispose: false,
-  },
-  {
-    name: "contributions",
-    plane: "client",
-    methods: CLIENT_SLOT_CATALOG.map((slot) => `${slot.method.replace("ctx.contributions.", "")}(def)`),
-    autoDispose: true,
   },
   {
     name: "slots",
