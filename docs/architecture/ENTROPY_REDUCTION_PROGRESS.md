@@ -242,3 +242,23 @@ Per-task detail is in [TASK_POOL.md](TASK_POOL.md).
 | Bot | 58% of `@qianji/host` | Its own package, `@qianji/bot` (R3-7). |
 | RPC contract | Method names were strings; each side wrote its own types | 168 methods declared once and checked on both sides (R3-8). |
 
+### Round 3 Area Audit (after the approved items)
+
+Each area of the governance goal, what was checked on the round-3 code, and the outcome.
+
+| Area | Checked | Outcome |
+| :--- | :--- | :--- |
+| UI components & design system | Similarity scan; unused-class guard | The same 40 pairs as [SIMILARITY_REVIEW.md](SIMILARITY_REVIEW.md), none new. Legacy CSS waits on [PD-07](PENDING_DECISIONS.md). |
+| Business logic & domain model | Similarity scan; guard against redeclaring protocol types | No new finding. |
+| API & data contracts | Both directions of the RPC connection | Notifications were still typed by each listener. Fixed (R3-11). |
+| State management & data flow | Persisted browser keys | No key is defined in two files. |
+| Data access & caching | Every file write in the Host packages | State files go through `atomic-fs`; session logs are created once and then only appended to. No change. |
+| Configuration & environment | Every variable the Host and shell read | Runtime overrides were undocumented. Fixed (R3-12). |
+| Error handling & retry | Error-message extraction; delay and retry helpers | 19 casts replaced (R3-14). The two abortable delays differ on abort (one rejects, one resolves) and stay apart. |
+| Logging & observability | Every output path in the Host packages | Two MCP failures skipped the redacted log file. Fixed (R3-13). |
+| Permissions & authentication | The new `gateway` command and the proxy behind it | The bearer key is required on HTTP and WebSocket upgrade and compared in constant time; encoded path traversal is refused; plain HTTP binds only to loopback or private addresses. No change. |
+| Naming, layout & module boundaries | Paths named in comments; forwarding-only modules; package boundary test | 53 stale paths after the package split. Fixed (R3-10). No forwarding-only module. |
+| Utilities & shared infrastructure | Similarity scan; canonical-implementation guard | Covered by R3-14. |
+| Tests, build & toolchain | Declared dependencies; unreferenced scripts | All dependencies are used; every script is called or documented as manual. |
+
+
