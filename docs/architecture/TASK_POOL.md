@@ -179,3 +179,6 @@ Branch `refactor/entropy-round-2` off `68aa613`. One commit per batch; every bat
 - [x] **R2-74 / R2-75 — Uncalled desktop commands**: twelve deleted with their helpers (PD-05).
 - [x] **R2-76 — Conversation width**: 360 px kept beside the workbench; narrow workbenches stack their panes (PD-16).
 - [x] **R2-7, R2-8, R2-9 — Remaining renderer duplicates, the approval focus check, menu dismissal**: closed without merging. PD-13 decided against new SDK exports; what is left is listed in `tests/test-canonical-implementations.test.ts` and waits for PD-04 to remove one side.
+- [x] **R2-77 — Calendar digest**: every source uses one day summary (PD-11).
+- [x] **R2-78 — Per-project editor memory**: deleted (PD-14, editor half).
+- [x] **R2-79 — Drag a pane by its title** (PD-15).

@@ -55,26 +55,15 @@
 - **Why Deferred**: Converting built-in feature plugins to `React.lazy` async chunks changes startup/chunk loading semantics and test mocking behavior, though it could significantly shrink initial renderer bundle parse time.
 - **Decision Needed**: Confirm whether to lazy-load heavy disableable built-in plugins (`bot-mode`, `swarm`) via dynamic `import()` chunks in Vite.
 
-### PD-11: Divergent Bot Calendar Day-Digest Rules (ICS vs REST/MCP)
-- **Location**: `summarizeCalendarDay` (canonical for Google Calendar REST and MCP accounts, [`calendar-connector.ts`](../../packages/host/src/bot/connectors/calendar-connector.ts)) vs `parseIcsText` (ICS subscriptions, same file).
-- **Divergence**: REST/MCP count free blocks of `>= 30 min` between `09:00–18:00` and record conflicts symmetrically on both events; ICS counts free blocks of `>= 60 min` between `09:00–19:00` and records `conflictWith` only on the later event.
-- **Why Deferred**: The proactive Bot briefing quotes these numbers to users; picking one rule set changes user-visible output for one account type ([ADR 0026](../adr/0026-canonical-implementation-ledger.md) §4).
-- **Decision Needed**: Choose one working-hours window, free-block threshold, and conflict symmetry for every calendar source, then route ICS through `summarizeCalendarDay`.
-
 ### PD-12: Typed JSON-RPC Method Map (`@qianji/protocol`)
 - **Location**: ~117 `ctx.rpc.method("<name>", (params: unknown) => ...)` registrations across `packages/*` and `plugins/*`, consumed by string name from `src/lib/*` clients.
 - **Why Deferred**: A `RpcMethodMap { [method]: { params; result } }` with typed `ctx.rpc.method` / client `call` would make request/response drift a compile error, but it touches every Host plugin and the public plugin SDK (`plugin-types/`), so it needs its own ADR and a staged migration (declaration merging per package).
 - **Decision Needed**: Approve the typed method map as a contract change and its staged rollout order.
 
-### PD-14: Two Half-Wired Features
-Both are listed as `UNWIRED` in `tests/test-dead-exports.test.ts`.
-- **Per-project editor choice**: `preferredEditorFor` still reads a remembered choice first, but nothing writes one. The picker that called `rememberProjectEditor` was in the legacy shell removed by #210, and the built-in shell has no equivalent. **Decide**: add an "open in…" picker, or delete the per-project memory and keep only the Settings default.
-- **Execution node gateway**: `createExecutionGateway` (`packages/host/src/bot/computer/execution-gateway.ts`) is the server side of `rokbot-execution/v1`. The Host only uses the client side (`testExecutionNodeHealth`, `validateExecutionNode`); no command or script starts the gateway, only tests do. **Decide**: ship it as something a user can run on the remote machine, or delete it. It handles authentication and proxying, so it should not stay as unexercised code indefinitely.
-
-### PD-15: A Workbench Pane Cannot Be Dragged by Its Title
-- **Location**: `beginPaneHeaderDrag` (`core-workbench/CoreWorkbenchTilingGrid.tsx`) ignores a pointer press on a button; since `a1ff42c` the pane title in `WorkbenchPaneHeader.tsx` is the pane switcher button.
-- **Effect**: dragging works from the bare part of the header only. In a narrow side-by-side pane that is a small target. The e2e drag test grabbed the title and had been failing since; it now grabs the bare header.
-- **Decide**: keep it, or let a press on the title start a drag once the pointer moves more than the 6px threshold, with a plain click still opening the switcher.
+### PD-14: The Execution Node Gateway Has No Entry Point
+Listed as `UNWIRED` in `tests/test-dead-exports.test.ts`.
+- **Location**: `createExecutionGateway` (`packages/host/src/bot/computer/execution-gateway.ts`) is the server side of `rokbot-execution/v1`. The Host only uses the client side (`testExecutionNodeHealth`, `validateExecutionNode`); no command or script starts the gateway, only tests do.
+- **Decide**: ship it as something a user can run on the remote machine, or delete it. It handles authentication and proxying, so it should not stay as unexercised code indefinitely.
 
 ---
 
@@ -85,4 +74,7 @@ Both are listed as `UNWIRED` in `tests/test-dead-exports.test.ts`.
 | **PD-05** | 12 Rust commands nothing called | Deleted (approved 2026-12-11). Five of them were the backend of the desktop pull request feature whose screen #137 removed; reverting R2-75 brings it back. The `pullRequestInstructions` setting is kept so saved settings keep loading, and nothing reads it now. | R2-74, R2-75 |
 | **PD-13** | Publishing duplicated UI helpers in the client SDK | Not published (approved 2026-12-11): third-party plugins would then depend on them. The copies stay, listed in `KNOWN_CLONES` and `PARALLEL_NAMES` in `tests/test-canonical-implementations.test.ts` and in [SIMILARITY_REVIEW.md](SIMILARITY_REVIEW.md), until PD-04 removes one side. | R2-7, R2-8, R2-9 closed |
 | **PD-16** | Several workbench panes squeezed the conversation to about 175 px | The conversation keeps 360 px and a workbench too narrow for two columns stacks its panes (approved 2026-12-11). Below about 870 px with the sidebar pinned both minimums cannot fit; the workbench keeps its 268 px. | R2-76 |
+| **PD-11** | ICS calendars summarized a day by different rules | One rule for every source: free blocks from 30 minutes between 09:00 and 18:00, a conflict marked on both meetings (approved 2026-12-11). | R2-77 |
+| **PD-14** (editor) | The per-project editor choice was read but nothing wrote it | Deleted; the Settings default applies (approved 2026-12-11). The gateway half of PD-14 stays open. | R2-78 |
+| **PD-15** | A workbench pane could not be dragged by its title | Pressing the title and moving drags the pane; a click still opens the switcher (approved 2026-12-11). | R2-79 |
 | **PD-10** | CI Workflow Branch Triggers (`.github/workflows/ci.yml`, `secret-scan.yml`) | Added `master` alongside `main` in `on.push.branches: [main, master]` while preserving all 40-char SHA action pins. | Wave 1 (PR `#208`, `b63b8fb`) |

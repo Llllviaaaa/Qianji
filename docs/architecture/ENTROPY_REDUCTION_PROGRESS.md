@@ -85,7 +85,7 @@ Baseline `68aa613` (10 feature commits after Wave 7). Branch `refactor/entropy-r
 | `sessionId` → `Session` resolvers | 7 | **1** (`reqSession`) | `CANONICAL_HOMES` |
 | Child-session workspace write guards | 2 (subagents, swarm) | **1** (`@qianji/subagents` `workspace-guard.ts`) | `CANONICAL_HOMES` |
 | MCP method layers (initialize, pagination, calls) | 2 (stdio, HTTP) | **1** (`McpClientBase`) | clone ratchet |
-| Gmail message / calendar digest normalizers (REST + MCP) | 2 + 2 | **1 + 1** (ICS divergence → PD-11) | `CANONICAL_HOMES` |
+| Gmail message / calendar digest normalizers (REST + MCP) | 2 + 2 | **1 + 1** (ICS uses the same digest since R2-77) | `CANONICAL_HOMES` |
 | Legacy `PID_*` env read sites | 3 files | **1** (`host-env.ts`) | `CANONICAL_HOMES` |
 | Renderer Cordis effect trackers / listener sets / snapshot publishers | 6 / 5 / 9 hand-rolled | **1 / 1 / 1** (`trackContextEffect`, `ServiceEmitter`, `publishSnapshot`; 3 closure-based handles keep local state) | `CANONICAL_HOMES` |
 | Structural casts of typed Cordis services (`ctx.get("x") as {...}`) | 41 | **1** (`tool-fs` sessions, allowlisted with reason) | `test-typed-service-access` |
@@ -139,6 +139,10 @@ Baseline `68aa613` (10 feature commits after Wave 7). Branch `refactor/entropy-r
   - Vitest: 221/221 files, 1084 passed, 1 skipped. Playwright: 32 passed, 1 skipped.
   - Desktop: a rebuilt debug app (data redirected) connected to its Host and, with the file, code changes and terminal panes open at 1200 px, kept the conversation about 360 px wide. The file tree listed, the terminal started a shell, and a message reached the scripted model, whose question card rendered. No errors in the log.
   - Still not verified: native file drag and drop, real model providers and OAuth connectors, running the installer.
+
+- **After R2-79** (Windows):
+  - `typecheck`, `lint`, `build`, `test:public-hygiene`, `test:github-config`, `test:harness-host`, `test:stress` PASS. Rust is unchanged since R2-76.
+  - Vitest: 222/222 files, 1087 passed, 1 skipped. Playwright: 32 passed, 1 skipped.
 
 ## Round 2 Area Audit (convergence)
 
@@ -221,4 +225,7 @@ The first audit table did not cover these areas.
 | Local servers | The Host could be handed a port browsers refuse, leaving the app unable to connect; three places wrote the same listen code | One `listenOnLoopback` that picks again (R2-73). |
 | Uncalled desktop commands | Twelve commands, five of them for a pull request screen removed in #137 that the README still advertised | Deleted, docs corrected (R2-74, R2-75). |
 | Layout | Three open panes squeezed the conversation to about 175 px | Fixed with a browser test (R2-76). |
+| Calendar rules | ICS subscriptions computed free time and conflicts differently from account calendars | One digest (R2-77). |
+| Half-wired editor choice | A remembered per-project editor nothing could set | Deleted (R2-78). |
+| Pane dragging | The title, the largest part of a pane header, could not start a drag | Fixed with a browser test (R2-79). |
 
