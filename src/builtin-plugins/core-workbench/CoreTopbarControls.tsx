@@ -110,10 +110,16 @@ export function CoreChromeTopbarButtons({
     contributions.rightWorkbenchTabs,
   );
 
-  // Show pills for active legacy `rightWorkbenchTabs` not already backed by a `workbench.panes` entry
-  const activeLegacyTabs = contributions.rightWorkbenchTabs.filter(
-    (tab) => activePanes.includes(tab.id) && !isPaneRegistered(registry, tab.id),
-  );
+  // A pill closes each open pane that names itself (`meta.label`, or an old `rightWorkbenchTabs` entry).
+  const pills = [
+    ...activePanes.flatMap((id) => {
+      const meta = registry?.getKeyedCandidates("workbench.panes", id)[0]?.meta;
+      return meta?.label === undefined ? [] : [{ id, label: meta.label, icon: meta.icon }];
+    }),
+    ...contributions.rightWorkbenchTabs.filter(
+      (tab) => activePanes.includes(tab.id) && !isPaneRegistered(registry, tab.id),
+    ),
+  ];
   const canvasOpen = activePanes.includes("intelligent-ui-canvas");
   const registeredBottomTabs = listRegisteredBottomTabIds(registry);
   const hasExtraBottomTabs =
@@ -141,7 +147,7 @@ export function CoreChromeTopbarButtons({
           <Layers size={14} strokeWidth={1.65} />
         </button>
       )}
-      {activeLegacyTabs.map((tab) => (
+      {pills.map((tab) => (
         <button
           key={tab.id}
           type="button"

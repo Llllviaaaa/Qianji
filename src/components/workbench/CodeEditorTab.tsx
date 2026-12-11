@@ -160,8 +160,11 @@ export function CodeEditorTab({ cwd }: CodeEditorTabProps) {
   }
 
   const customViewer = findFileViewer(contributions.fileViewers, activeFile.path, activeFile.mimeType);
-  const hasSlotFileViewer =
-    clientSlotsRegistry.getKeyedCandidates("workbench.fileViewer", activeFile.path).length > 0;
+  // A viewer claims a file by its path, or else by its MIME type (a `"audio/*"` key).
+  const slotViewerKey = [activeFile.path, activeFile.mimeType].find(
+    (key) => key !== undefined && clientSlotsRegistry.getKeyedCandidates("workbench.fileViewer", key).length > 0,
+  );
+  const hasSlotFileViewer = slotViewerKey !== undefined;
   const hasCustomViewer = hasSlotFileViewer || customViewer !== undefined;
   const isDirty = activeFile.content !== activeFile.savedContent;
   const canRenderPreview =
@@ -184,7 +187,7 @@ export function CodeEditorTab({ cwd }: CodeEditorTabProps) {
             slotKey="workbench.fileViewer"
             kind="keyed"
             scope="session-maybe"
-            routeKey={activeFile.path}
+            routeKey={slotViewerKey}
             props={{
               cwd: effectiveFileCwd,
               sessionFile,

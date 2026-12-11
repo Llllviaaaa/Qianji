@@ -245,8 +245,17 @@ export function CoreSettingsShell({
         const key = rawKey.trim();
         if (key === "" || key === "*" || knownIds.has(key)) continue;
         knownIds.add(key);
-        const label = key.startsWith("plugin:") ? key.slice("plugin:".length) : key;
-        items.push({ id: key, label, heading: label, subtitle: "", icon: <Boxes {...ICON_PROPS} />, wide: false, contributedBy: entry.pluginId });
+        const meta = entry.meta;
+        const label = meta?.label ?? (key.startsWith("plugin:") ? key.slice("plugin:".length) : key);
+        items.push({
+          id: key,
+          label,
+          heading: meta?.heading ?? label,
+          subtitle: meta?.subtitle ?? "",
+          icon: meta?.icon ?? <Boxes {...ICON_PROPS} />,
+          wide: meta?.wide === true,
+          contributedBy: entry.pluginId,
+        });
       }
     }
     return items;

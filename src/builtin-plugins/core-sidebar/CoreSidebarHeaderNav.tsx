@@ -1,5 +1,5 @@
 import { sameLocalPath } from "@qianji/protocol";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import {
   Bell,
   Boxes,
@@ -23,7 +23,6 @@ import {
   useSessionState,
   useThemeState,
   useWorkspaceState,
-  type ClientPageContribution,
   type NavigationHubView,
 } from "@qianji/client";
 import type {
@@ -319,12 +318,20 @@ export function CoreSidebarHeader(props: SlotComponentProps<SidebarHeaderSlotPro
   );
 }
 
+/** A plugin page listed in the sidebar. */
+interface SidebarPluginPage {
+  readonly id: string;
+  readonly pluginId?: string;
+  readonly label: string;
+  readonly icon?: ReactNode;
+}
+
 export function SidebarPluginNavItems({
   pages,
   activeHub,
   onSelectPage,
 }: {
-  readonly pages: readonly ClientPageContribution[];
+  readonly pages: readonly SidebarPluginPage[];
   readonly activeHub: NavigationHubView | null;
   readonly onSelectPage: (pageId: string) => void;
 }) {
@@ -394,6 +401,20 @@ export function CoreSidebarPrimaryNav(props: SlotComponentProps<SidebarNavSlotPr
   const workspaceSnap = useWorkspaceState(ctx);
   const themeSnap = useThemeState(ctx);
   const contributions = useClientContributions();
+  const registry = ctx?.get("slots")?.registry;
+  const subscribeSlots = useCallback(
+    (listener: () => void) => registry?.subscribe(listener) ?? (() => undefined),
+    [registry],
+  );
+  const slotsVersion = () => registry?.getVersion() ?? 0;
+  useSyncExternalStore(subscribeSlots, slotsVersion, slotsVersion);
+  // `hub.pages` entries that name themselves are listed, with the old `registerPage` ones.
+  const slotPages = (registry?.getListEntries("hub.pages") ?? []).flatMap((entry): SidebarPluginPage[] => {
+    const key = entry.keys?.[0];
+    const label = entry.meta?.label;
+    if (key === undefined || label === undefined) return [];
+    return [{ id: key.replace(/^plugin:/, ""), pluginId: entry.pluginId, label, icon: entry.meta?.icon }];
+  });
 
   const cwd = props.cwd ?? workspaceSnap?.cwd ?? "";
   const activeHub = navSnap?.hubView ?? null;
@@ -449,7 +470,7 @@ export function CoreSidebarPrimaryNav(props: SlotComponentProps<SidebarNavSlotPr
       </button>
 
       <SidebarPluginNavItems
-        pages={contributions.pages}
+        pages={[...slotPages, ...contributions.pages]}
         activeHub={activeHub}
         onSelectPage={(pageId) => {
           closeOverlays();

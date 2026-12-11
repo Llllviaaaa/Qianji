@@ -60,6 +60,7 @@ export {
   type SlotCandidateSummary,
   type SlotChainSelector,
   type SlotComponentProps,
+  type SlotEntryMeta,
   type SlotEntryRecord,
   type SlotFactoryEntryRecord,
   type SlotFactoryRegistrationInput,

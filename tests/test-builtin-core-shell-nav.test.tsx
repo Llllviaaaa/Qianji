@@ -454,6 +454,7 @@ describe("ADR 0023 Wave 2B built-in core-shell / core-sidebar / core-home / core
       pluginId: "analytics-plugin",
       tier: "user",
       key: "analytics",
+      meta: { label: "数据分析页" },
       component: ({ pageId }) => createElement("article", null, `Analytics Hub:${pageId}`),
     });
     cleanups.push(offCustomHub);
@@ -462,6 +463,8 @@ describe("ADR 0023 Wave 2B built-in core-shell / core-sidebar / core-home / core
     const keyedPageHtml = stack.renderApp();
     expect(keyedPageHtml).toContain('class="pid-plugin-page-stage"');
     expect(keyedPageHtml).toContain("Analytics Hub:analytics");
+    // A `hub.pages` entry that names itself is listed in the sidebar.
+    expect(keyedPageHtml).toContain('<span class="pid-sidebar-plugin-nav-label">数据分析页</span>');
 
     // Legacy contributions.pages resolution
     const offLegacyPage = clientContributions.registerPage({

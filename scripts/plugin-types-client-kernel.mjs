@@ -294,6 +294,16 @@ export type SlotComponentProps<
     readonly selected?: TSelected;
   };
 
+/** How a keyed entry names itself where the host lists it: pane switcher, bottom tabs, settings and page navigation. */
+export interface SlotEntryMeta {
+  readonly label?: string;
+  readonly icon?: ReactNode;
+  /** Settings pages: the title above the content (defaults to \`label\`), the line under it, and the wide column. */
+  readonly heading?: string;
+  readonly subtitle?: string;
+  readonly wide?: boolean;
+}
+
 export interface SlotRegistrationInput<
   K extends AnySlotKey = AnySlotKey,
   TStore = unknown,
@@ -307,6 +317,7 @@ export interface SlotRegistrationInput<
   readonly order?: number;
   readonly key?: string | readonly string[];
   readonly matchKey?: (routeKey: string) => boolean;
+  readonly meta?: SlotEntryMeta;
   readonly select?: SlotChainSelector<SlotPropsOf<K>, TSelected>;
   readonly overlay?: boolean;
   readonly children?: ChildrenDecl;

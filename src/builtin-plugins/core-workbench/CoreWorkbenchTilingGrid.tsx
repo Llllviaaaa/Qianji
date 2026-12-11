@@ -301,7 +301,7 @@ export function CoreWorkbenchTilingGrid({
           const isOpen = activePanes.includes(paneId);
           const visible = visibleMaximizedId !== null ? paneId === visibleMaximizedId : isOpen;
           const paneMaximized = visibleMaximizedId === paneId && fullMaximized;
-          const title = resolvePaneTitle(paneId, contributions.rightWorkbenchTabs);
+          const title = resolvePaneTitle(paneId, registry, contributions.rightWorkbenchTabs);
           const dropZone = dragState?.targetId === paneId ? dragState.zone : null;
           const isDragging = dragState?.sourceId === paneId;
           const soleDismissible = !inspectorOpen && activePanes.length === 1;

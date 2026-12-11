@@ -182,9 +182,10 @@ export function InspectorExtensionsSection({
       <div className="pid-wb-ext-tabs" role="tablist" aria-label="扩展面板">
         {registeredExtIds.map((paneId) => {
           const isOpen = openPanes.includes(paneId);
-          const label = resolvePaneTitle(paneId, contributions.rightWorkbenchTabs);
+          const label = resolvePaneTitle(paneId, registry, contributions.rightWorkbenchTabs);
           const icon =
-            paneId === "side-chat" ? <MessageSquare size={12} /> : paneId === "intelligent-ui-canvas" ? <Layers size={12} /> : <Puzzle size={12} />;
+            registry?.getKeyedCandidates("workbench.panes", paneId)[0]?.meta?.icon ??
+            (paneId === "side-chat" ? <MessageSquare size={12} /> : paneId === "intelligent-ui-canvas" ? <Layers size={12} /> : <Puzzle size={12} />);
           return (
             <button
               key={paneId}

@@ -131,6 +131,7 @@ export function CoreWorkbenchBottom({
         <div className="pid-bottom-tabs" role="tablist" aria-label="底部面板视图">
           {slotTabIds.map((tabId) => {
             const selected = activeLegacyTab === undefined && resolvedTabKey === tabId;
+            const meta = registry?.getKeyedCandidates("workbench.bottom.tabs", tabId)[0]?.meta;
             return (
               <button
                 key={tabId}
@@ -141,8 +142,8 @@ export function CoreWorkbenchBottom({
                 className={`pid-wb-tab-btn${selected ? " active" : ""}`}
                 onClick={() => workbenchService?.setActiveBottomTab(tabId)}
               >
-                {tabId === "terminal" ? <TerminalSquare size={13} /> : <Puzzle size={13} />}
-                <span>{tabId === "terminal" ? "终端" : tabId}</span>
+                {meta?.icon ?? (tabId === "terminal" ? <TerminalSquare size={13} /> : <Puzzle size={13} />)}
+                <span>{meta?.label ?? (tabId === "terminal" ? "终端" : tabId)}</span>
               </button>
             );
           })}

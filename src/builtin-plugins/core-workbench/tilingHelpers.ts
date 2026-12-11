@@ -327,11 +327,13 @@ const KNOWN_PANE_TITLES: Readonly<Record<string, string>> = {
 
 export function resolvePaneTitle(
   paneId: string,
+  registry: SlotRegistry | undefined,
   legacyTabs: readonly ClientWorkbenchTabContribution[],
 ): string {
   const known = KNOWN_PANE_TITLES[paneId];
   if (known !== undefined) return known;
-  return legacyTabs.find((tab) => tab.id === paneId)?.label ?? paneId;
+  const registered = registry?.getKeyedCandidates("workbench.panes", paneId)[0]?.meta?.label;
+  return registered ?? legacyTabs.find((tab) => tab.id === paneId)?.label ?? paneId;
 }
 
 export interface AvailableWorkbenchPaneItem {
@@ -385,5 +387,5 @@ export function listAvailableWorkbenchPanes(
     }
   }
   for (const rest of discovered) orderedIds.push(rest);
-  return orderedIds.map((id) => ({ id, label: resolvePaneTitle(id, legacyTabs) }));
+  return orderedIds.map((id) => ({ id, label: resolvePaneTitle(id, registry, legacyTabs) }));
 }
