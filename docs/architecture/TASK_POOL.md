@@ -182,3 +182,5 @@ Branch `refactor/entropy-round-2` off `68aa613`. One commit per batch; every bat
 - [x] **R2-77 — Calendar digest**: every source uses one day summary (PD-11).
 - [x] **R2-78 — Per-project editor memory**: deleted (PD-14, editor half).
 - [x] **R2-79 — Drag a pane by its title** (PD-15).
+- [x] **R2-80 — ESLint guardrail timeout**: 90 s, like the other heavy tests in that file.
+- [x] **R2-81 — Vulnerable dependencies**: `cross-spawn`, `dompurify`, `ws`, `minimatch` and `serde_json` moved to patched releases; `npm audit` and `cargo audit` pass.
