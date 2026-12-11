@@ -10,7 +10,7 @@ import { Plus, TerminalSquare, X } from "lucide-react";
 import { useSyncOnChange } from "../../hooks/useSyncOnChange";
 import { agent } from "../../lib/agent";
 import { describeError } from "../../lib/errors";
-import { normalizeLocalPath, sameLocalPath } from "../../lib/pathIdentity";
+import { localPathKey, sameLocalPath } from "@qianji/protocol";
 import { useAppStore } from "../../store";
 import { useWorkbenchStore } from "../../store/workbenchStore";
 
@@ -289,7 +289,7 @@ export function TerminalPanel({ cwd, visible = true, compactHeader = false }: Te
   const [activeIdByWorkspace, setActiveIdByWorkspace] = useState<Record<string, string | null>>({});
   const [handledCreateNonce, setHandledCreateNonce] = useState(0);
 
-  const workspaceKey = cwd ? normalizeLocalPath(cwd) : "";
+  const workspaceKey = cwd ? localPathKey(cwd) : "";
   const workspaceSessions = useMemo(
     () => (cwd ? sessions.filter((item) => sameLocalPath(item.cwd, cwd)) : []),
     [cwd, sessions],
@@ -301,7 +301,7 @@ export function TerminalPanel({ cwd, visible = true, compactHeader = false }: Te
     const id = createTerminalId();
     const label = shell.split(/[\\/]/).pop()?.replace(/\.exe$/i, "") || "终端";
     const repoLabel = workspaceShortName(cwd);
-    const key = normalizeLocalPath(cwd);
+    const key = localPathKey(cwd);
     setSessions((prev) => {
       const inWorkspaceCount = prev.filter((item) => sameLocalPath(item.cwd, cwd)).length;
       const nextIndex = inWorkspaceCount + 1;

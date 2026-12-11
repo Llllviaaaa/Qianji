@@ -1,27 +1,14 @@
+import { readPermissionEnvelope, readQuestionEnvelope } from "@qianji/protocol";
+import { parseConfirmDiffMessage } from "@qianji/protocol";
 import { useMemo, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { ArrowRight, Check, CircleHelp, ShieldCheck, X } from "lucide-react";
 import type { ExtensionUIRequest } from "../types";
-import { headlineForUiRequest, parseBatchAskEnvelope } from "../lib/batchAsk";
 import { ExtensionBatchDialog } from "./ExtensionBatchDialog";
-import {
-  diffLineClass,
-  ExtensionPermissionFallback,
-  parseConfirmDiffMessage,
-  parseFallbackPermissionEnvelope,
-} from "./ExtensionPermissionFallback";
+import { diffLineClass, handleDialogShortcut, submitOnFieldKey } from "../builtin-plugins/core-conversation/conversationHelpers";
+import { ExtensionPermissionFallback } from "./ExtensionPermissionFallback";
 
 function initialDialogValue(request: ExtensionUIRequest): string {
   return request.method === "editor" ? request.prefill ?? "" : "";
-}
-
-export function extensionRequestHeadline(request: ExtensionUIRequest): string {
-  return (
-    headlineForUiRequest(
-      request.method,
-      "title" in request ? request.title : undefined,
-      request.method === "input" ? request.placeholder : undefined,
-    ) || "需要输入"
-  );
 }
 
 export function ExtensionDialog({
@@ -45,14 +32,14 @@ export function ExtensionDialog({
   const requestPlaceholder = request.method === "input" ? request.placeholder : undefined;
 
   const permissionEnvelope = useMemo(
-    () => parseFallbackPermissionEnvelope(request),
+    () => readPermissionEnvelope(request),
     [request],
   );
 
   const batch = useMemo(
     () =>
       request.method === "input" && permissionEnvelope === null
-        ? parseBatchAskEnvelope(requestTitle, requestPlaceholder)
+        ? readQuestionEnvelope({ method: "input", title: requestTitle, placeholder: requestPlaceholder })
         : null,
     [request.method, requestTitle, requestPlaceholder, permissionEnvelope],
   );
@@ -97,32 +84,11 @@ export function ExtensionDialog({
     onAnswer({ value });
   };
 
-  const handleDialogKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      cancel();
-      return;
-    }
-    if (request.method !== "select" || event.altKey || event.ctrlKey || event.metaKey) return;
-    const optionIndex = Number(event.key) - 1;
-    if (Number.isInteger(optionIndex) && optionIndex >= 0 && optionIndex < Math.min(request.options.length, 9)) {
-      const picked = request.options[optionIndex];
-      if (picked !== undefined) {
-        event.preventDefault();
-        setSelected(picked);
-      }
-    }
-  };
+  const handleDialogKeyDown = (event: ReactKeyboardEvent<HTMLElement>) =>
+    handleDialogShortcut(request, event, cancel, setSelected);
 
-  const handleFieldKeyDown = (event: ReactKeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    const shouldSubmit =
-      request.method === "editor"
-        ? event.key === "Enter" && (event.ctrlKey || event.metaKey)
-        : event.key === "Enter" && !event.shiftKey;
-    if (!shouldSubmit || event.nativeEvent.isComposing) return;
-    event.preventDefault();
-    submit();
-  };
+  const handleFieldKeyDown = (event: ReactKeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+    submitOnFieldKey(request.method, event, submit);
 
   const isConfirm = request.method === "confirm";
   const submitDisabled = request.method === "select" && selected === null;

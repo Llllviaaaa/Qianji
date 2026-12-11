@@ -34,6 +34,16 @@ export function trackContextEffect(ctx: Context, dispose: () => void): () => voi
   }
 }
 
+/** One idempotent disposer that runs every disposer in `disposers`, in order, on its first call. */
+export function combineDisposers(disposers: ReadonlyArray<() => void>): () => void {
+  let disposed = false;
+  return () => {
+    if (disposed) return;
+    disposed = true;
+    for (const dispose of disposers) dispose();
+  };
+}
+
 /** Lightweight fan-out listener hub with per-listener error isolation. */
 export class ServiceEmitter {
   private readonly listeners = new Set<() => void>();
@@ -69,8 +79,15 @@ export class ServiceEmitter {
   }
 }
 
-export function isTauriEnvironment(): boolean {
-  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+/**
+ * Replace `state.snapshot` with `next` and notify `state.emitter` subscribers,
+ * unless `next` is shallowly equal to the current snapshot. Returns whether it published.
+ */
+export function publishSnapshot<T extends object>(state: { snapshot: T; readonly emitter: ServiceEmitter }, next: T): boolean {
+  if (shallowEqualObject(state.snapshot, next)) return false;
+  state.snapshot = next;
+  state.emitter.emit();
+  return true;
 }
 
 export function shallowEqualArray<T>(left: readonly T[], right: readonly T[]): boolean {

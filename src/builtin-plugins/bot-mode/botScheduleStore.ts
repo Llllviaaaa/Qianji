@@ -7,6 +7,7 @@ import type { Context } from "@deepseek-ai/cordis";
 import { useBotRpcService, useFrontendService } from "@qianji/client";
 import { createReactiveStore, useStoreValue } from "@qianji/client-store";
 import type {
+  Frequency,
   BotSnapshotResult,
   ScheduleListResult,
   ScheduleRunsResult,
@@ -14,8 +15,9 @@ import type {
   ScheduledTaskInfo,
 } from "@qianji/protocol";
 import { botDataStore, botUiStore, patchBotUi, useBotSnapshot, useBotUiState, type BotScheduledSummary } from "./botUiAtoms";
+import { formatClock } from "@qianji/protocol";
 
-export type BotScheduleFrequency = "interval" | "hourly" | "daily" | "weekdays" | "weekly" | "once";
+export type BotScheduleFrequency = Frequency;
 
 export interface NaturalScheduleParseResult {
   readonly matched: boolean;
@@ -130,7 +132,7 @@ export function formatRelativeNextRun(nextRunAt?: number | null, nowMs: number =
   const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const startTarget = new Date(target.getFullYear(), target.getMonth(), target.getDate()).getTime();
   const dayDiff = Math.round((startTarget - startToday) / 86_400_000);
-  const hm = `${pad2(target.getHours())}:${pad2(target.getMinutes())}`;
+  const hm = formatClock(nextRunAt);
   if (dayDiff === 0) return `今天 ${hm}`;
   if (dayDiff === 1) return `明天 ${hm}`;
   return `${target.getMonth() + 1}月${target.getDate()}日 ${hm}`;

@@ -18,7 +18,7 @@ import * as openaiCompat from "@qianji/llm-openai-compat";
 import * as openaiResponses from "@qianji/llm-openai-responses";
 import "@qianji/pricing";
 import { ErrorCode, type ModelListResult, type ProviderListResult } from "@qianji/protocol";
-import { RpcError } from "./rpc.ts";
+import { RpcError } from "@qianji/rpc";
 
 export const name = "qianji-providers";
 export const inject = ["llm", "credentials"];

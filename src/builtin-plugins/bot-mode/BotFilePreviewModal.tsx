@@ -5,6 +5,7 @@
  * JSON/Code/Text, and Office/Archive deliverables directly inside Bot Mode without
  * switching `shellMode` to the Agent workbench.
  */
+import { downloadBlob } from "./downloadBlob";
 import { useEffect, useMemo, useState, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import {
@@ -31,27 +32,11 @@ import {
   classifyBotDeliverablePath,
   parseCsvPreviewRows,
 } from "./botDeliverableFiles";
-import { BotFilePreviewStage, renderBotPreviewKindIcon } from "./BotFilePreviewStage";
+import { BotFilePreviewStage } from "./BotFilePreviewStage";
 import { closeActiveBotModal, type BotActiveFilePreviewTarget } from "./botUiAtoms";
-
-function formatFileBytes(bytes?: number): string {
-  if (typeof bytes !== "number" || !Number.isFinite(bytes) || bytes <= 0) return "";
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function triggerBrowserDownload(blob: Blob, fileName: string): void {
-  if (typeof document === "undefined" || typeof URL === "undefined") return;
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = fileName;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
+import { formatBotFileBytes, renderBotFileKindIcon } from "./botFileDisplay";
+import { errorMessage } from "@qianji/protocol";
+import { isDesktopShell } from "./botUiAtoms";
 
 function base64ToBlob(base64: string, mimeType: string): Blob {
   const binary = atob(base64);
@@ -102,7 +87,7 @@ function BotFilePreviewInner({
       .catch((err: unknown) => {
         if (cancelled) return;
         setLoading(false);
-        setLoadError(err instanceof Error ? err.message : String(err));
+        setLoadError(errorMessage(err));
       });
     return () => {
       cancelled = true;
@@ -136,7 +121,7 @@ function BotFilePreviewInner({
       effectiveKind === "csv") &&
     typeof textContent === "string";
 
-  const sizeLabel = formatFileBytes(loaded?.size) || target.sizeLabel || "";
+  const sizeLabel = formatBotFileBytes(loaded?.size) || target.sizeLabel || "";
   const locationLabel =
     loaded?.location === "box"
       ? "虚拟电脑 /workspace"
@@ -158,7 +143,7 @@ function BotFilePreviewInner({
     () => (effectiveKind === "csv" && typeof textContent === "string" ? parseCsvPreviewRows(textContent) : []),
     [effectiveKind, textContent],
   );
-  const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+  const inTauri = isDesktopShell();
 
   const handleCopyText = () => {
     if (typeof textContent !== "string") return;
@@ -187,17 +172,17 @@ function BotFilePreviewInner({
         return;
       }
       if (base64Data) {
-        triggerBrowserDownload(base64ToBlob(base64Data, effectiveMime), fileName);
+        downloadBlob(base64ToBlob(base64Data, effectiveMime), fileName);
       } else if (typeof textContent === "string") {
-        triggerBrowserDownload(new Blob([textContent], { type: effectiveMime }), fileName);
+        downloadBlob(new Blob([textContent], { type: effectiveMime }), fileName);
       } else if (loaded?.previewUrl) {
         const resp = await fetch(loaded.previewUrl);
-        if (resp.ok) triggerBrowserDownload(await resp.blob(), fileName);
+        if (resp.ok) downloadBlob(await resp.blob(), fileName);
       } else {
         navigationService?.showToast("当前文件暂不支持直接下载", "warning");
       }
     } catch (err) {
-      navigationService?.showToast(`保存失败：${err instanceof Error ? err.message : String(err)}`, "error");
+      navigationService?.showToast(`保存失败：${errorMessage(err)}`, "error");
     } finally {
       setActionBusy(false);
     }
@@ -217,7 +202,7 @@ function BotFilePreviewInner({
       if (localPath !== "") await agent.openFileInDefaultApp(localPath);
     } catch (err) {
       navigationService?.showToast(
-        `无法使用系统默认应用打开：${err instanceof Error ? err.message : String(err)}`,
+        `无法使用系统默认应用打开：${errorMessage(err)}`,
         "error",
       );
     } finally {
@@ -239,7 +224,7 @@ function BotFilePreviewInner({
         <header className="qj-bot-preview-head">
           <div className="qj-bot-preview-head-left">
             <span className={`qj-bot-file-card-icon kind-${effectiveKind}`} aria-hidden="true">
-              {renderBotPreviewKindIcon(effectiveKind)}
+              {renderBotFileKindIcon(effectiveKind)}
             </span>
             <div className="qj-bot-preview-head-copy">
               <div className="qj-bot-preview-title" title={target.path}>

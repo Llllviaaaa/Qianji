@@ -2,7 +2,8 @@ import { useId, useMemo, useState } from "react";
 import { ChevronUp } from "lucide-react";
 import { currentPlanStepIndex, deriveLiveTaskPlan } from "../lib/envSources";
 import { useAppStore } from "../store";
-import { PlanProgressRing, PlanSteps } from "./ConversationPlan";
+import { PlanProgressRing } from "../builtin-plugins/core-conversation/PlanProgressRing";
+import { PlanSteps } from "./ConversationPlan";
 
 /** The running turn's active plan (including an unfinished session plan continued from an interrupted/earlier turn), pinned above the composer while streaming. */
 export function LivePlanBar() {

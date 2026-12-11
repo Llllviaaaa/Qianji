@@ -1,12 +1,11 @@
 /**
- * `/swarm` slash command, dynamic `swarm-protocol` system prompt registration,
- * and shared swarm actor lookup helpers (`@qianji/swarm`).
+ * `/swarm` slash command and dynamic `swarm-protocol` system prompt registration
+ * (`@qianji/swarm`).
  */
 import type { Context } from "@deepseek-ai/cordis";
 import type { CommandDefinition } from "@qianji/commands";
 import type { SwarmSnapshotResult } from "@qianji/protocol";
 import { SectionOrder } from "@qianji/system-prompt";
-import type { ToolEnv } from "@qianji/tools";
 import { buildCoordinatorKickoffPrompt, buildSwarmProtocolSection } from "./prompts.ts";
 import type { SwarmService } from "./service.ts";
 import { createSwarmTools } from "./tools.ts";
@@ -35,35 +34,6 @@ export function formatSnapshotMarkdown(snap: SwarmSnapshotResult): string {
     lines.push("", "**未解决告警**：", ...unresolved.map((a) => `- [${a.kind}] ${a.message}`));
   }
   return lines.join("\n");
-}
-
-export function resolveSwarmAndActor(
-  service: SwarmService,
-  env: ToolEnv,
-  explicitSwarmId?: string,
-): { snap: SwarmSnapshotResult; actorName: string } | { error: string } {
-  if (explicitSwarmId !== undefined && explicitSwarmId.trim() !== "") {
-    try {
-      const id = explicitSwarmId.trim();
-      const snap = service.adoptCoordinatorSessionById(env.sessionId, id) ?? service.getSnapshot(id);
-      const member = snap.members.find((m) => m.sessionId === env.sessionId);
-      return { snap, actorName: member?.name ?? "coordinator" };
-    } catch (err) {
-      return { error: (err as Error).message };
-    }
-  }
-  const bySession = service.getActiveSwarmForSession(env.sessionId);
-  if (bySession !== undefined) {
-    const member = bySession.members.find((m) => m.sessionId === env.sessionId);
-    return { snap: bySession, actorName: member?.name ?? "coordinator" };
-  }
-  const byCwd = service.listSwarms({ cwd: env.cwd }).swarms[0];
-  if (byCwd !== undefined) {
-    const snap = service.adoptCoordinatorSessionById(env.sessionId, byCwd.run.id) ?? service.getSnapshot(byCwd.run.id);
-    const member = snap.members.find((m) => m.sessionId === env.sessionId);
-    return { snap, actorName: member?.name ?? "coordinator" };
-  }
-  return { error: "No active swarm found for this session. Call swarm(action:\"create\", goal:\"...\") or use /swarm <goal>." };
 }
 
 export function createSwarmCommand(ctx: Context, service: SwarmService): CommandDefinition {

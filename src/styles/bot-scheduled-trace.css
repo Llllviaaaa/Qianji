@@ -1321,13 +1321,6 @@ button.qj-sheet-activity-row {
   color: var(--qj-text-secondary);
 }
 
-.qj-trace-meta-line {
-  font-family: var(--qj-font-mono);
-  font-size: 11.5px;
-  color: var(--qj-text-muted);
-  font-variant-numeric: tabular-nums;
-}
-
 .qj-trace-foot {
   padding: 12px 20px;
   border-top: 1px solid var(--qj-border-default);

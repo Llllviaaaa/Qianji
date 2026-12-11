@@ -15,6 +15,7 @@ import {
 } from "../../lib/pluginKeybindings";
 import { useAppStore } from "../../store";
 import { ServiceEmitter, trackContextEffect } from "./shared";
+import { EDITABLE_SELECTOR } from "../../lib/pluginKeybindings";
 
 declare module "@deepseek-ai/cordis" {
   interface Context {
@@ -26,7 +27,6 @@ declare module "@deepseek-ai/cordis" {
 export const RESERVED_SAFE_MODE_CHORD = "ctrl+alt+shift+r";
 
 const RESERVED_SHORTCUT_CHORDS: ReadonlySet<string> = new Set([RESERVED_SAFE_MODE_CHORD]);
-const EDITABLE_SELECTOR = 'input, textarea, select, [contenteditable="true"], [contenteditable=""], .cm-editor, .xterm';
 const TERMINAL_SELECTOR = ".xterm";
 const RECORDER_SELECTOR = '[data-shortcut-recorder="true"]';
 

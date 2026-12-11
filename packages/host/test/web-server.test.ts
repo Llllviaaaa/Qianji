@@ -1,5 +1,7 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { createServer } from "node:http";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { WebServer, createHost, type Host } from "../src/index.ts";
+import { listenOnLoopback } from "../src/loopback-port.ts";
 import { parseOptions } from "../src/main.ts";
 
 const pageOrigin = "http://tauri.localhost";
@@ -62,6 +64,17 @@ describe("webServer", () => {
     await host?.stop();
     host = undefined;
     await expect(fetch(`${base}/files/exact`)).rejects.toThrow();
+  });
+});
+
+describe("listenOnLoopback", () => {
+  it("takes another port when the system hands out one browsers refuse", async () => {
+    const server = createServer();
+    vi.spyOn(server, "address").mockReturnValueOnce({ address: "127.0.0.1", family: "IPv4", port: 10080 });
+    const port = await listenOnLoopback(server, 0);
+    expect(port).not.toBe(10080);
+    expect(server.listening).toBe(true);
+    await new Promise((resolve) => server.close(resolve));
   });
 });
 

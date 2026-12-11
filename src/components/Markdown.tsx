@@ -8,7 +8,7 @@ import { Check, Copy, FileText } from "lucide-react";
 import { useAppStore } from "../store";
 import { showToast } from "../notifications";
 import { agent } from "../lib/agent";
-import { stripCodeReviewDirectives } from "../lib/codeReview";
+import { stripCodeReviewDirectives } from "@qianji/protocol";
 import { matchCodeBlockRenderer, useClientContributions } from "../lib/clientContributions";
 import { describeError } from "../lib/errors";
 import { FILE_SCHEME, INLINE_FILE_RE, fileHref, linkifyFilePaths, normalizeMarkdownUrl, parseFileHref } from "../lib/markdownFileLinks";
@@ -24,6 +24,7 @@ import { DiagramBlock, diagramKindForLanguage } from "./DiagramBlock";
 import { IntelligentUiCard } from "./IntelligentUiCard";
 import { RichContent } from "./RichContent";
 import { useFileActions } from "./WorkspaceOpeners";
+import { isTauriDesktop } from "../lib/tauriRuntime";
 
 /** When provided, file links open in the in-app document pane instead of the OS. */
 export type OpenWorkspaceFile = (path: string, line?: number) => void;
@@ -39,7 +40,7 @@ function openFileRef(event: MouseEvent, href: string) {
     const reason = error !== undefined ? `（${describeError(error)}）` : "";
     showToast(`无法直接打开${reason}，已复制路径：${absolute}`, "info");
   };
-  if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) {
+  if (!isTauriDesktop()) {
     fallback();
     return;
   }

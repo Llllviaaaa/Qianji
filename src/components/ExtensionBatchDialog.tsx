@@ -8,34 +8,22 @@
 import { useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { ArrowRight, Check, CircleHelp, X } from "lucide-react";
 import {
-  batchAskHeadline,
-  isBatchAskComplete,
-  isBatchAskQuestionAnswered,
-  serializeBatchAskResponse,
-  type BatchAskAnswer,
-  type BatchAskEnvelope,
-  type BatchAskQuestion,
-} from "../lib/batchAsk";
+  answerForCustomText,
+  answerForOption,
+  buildInitialQuestionAnswers,
+  isAllQuestionsAnswered,
+  isQuestionAnswered,
+  serializeQuestionResponse,
+  toggleMultiOptionAnswer,
+  type QuestionAnswerItem,
+  type QuestionEnvelope,
+  type QuestionItem,
+} from "@qianji/protocol";
+import { batchAskHeadline } from "../lib/batchAsk";
 
 const OTHER_VALUE = "__other__";
 
-function buildInitialAnswers(envelope: BatchAskEnvelope): Record<string, BatchAskAnswer> {
-  const seeded: Record<string, BatchAskAnswer> = {};
-  for (const item of envelope.questions) {
-    if ((item.type === "input" || item.type === "editor") && typeof item.prefill === "string" && item.prefill.trim() !== "") {
-      seeded[item.id] = {
-        id: item.id,
-        question: item.question,
-        type: item.type,
-        value: item.prefill,
-        label: item.prefill,
-      };
-    }
-  }
-  return seeded;
-}
-
-function formatBatchAnswer(answer: BatchAskAnswer | undefined): string {
+function formatBatchAnswer(answer: QuestionAnswerItem | undefined): string {
   if (!answer) return "未回答";
   if (Array.isArray(answer.labels) && answer.labels.length > 0) return answer.labels.join("、");
   if (answer.label) return answer.label;
@@ -50,12 +38,12 @@ export function ExtensionBatchDialog({
   onAnswer,
 }: {
   requestId: string;
-  envelope: BatchAskEnvelope;
+  envelope: QuestionEnvelope;
   onAnswer: (response: { value?: string; cancelled?: true }) => void;
 }) {
   const [shownRequestId, setShownRequestId] = useState(requestId);
   const [index, setIndex] = useState(0);
-  const [answers, setAnswers] = useState<Record<string, BatchAskAnswer>>(() => buildInitialAnswers(envelope));
+  const [answers, setAnswers] = useState<Record<string, QuestionAnswerItem>>(() => buildInitialQuestionAnswers(envelope));
   const [otherDraft, setOtherDraft] = useState("");
   const [otherOpen, setOtherOpen] = useState(false);
   const [reviewing, setReviewing] = useState(false);
@@ -64,7 +52,7 @@ export function ExtensionBatchDialog({
   if (shownRequestId !== requestId) {
     setShownRequestId(requestId);
     setIndex(0);
-    setAnswers(buildInitialAnswers(envelope));
+    setAnswers(buildInitialQuestionAnswers(envelope));
     setOtherDraft("");
     setOtherOpen(false);
     setReviewing(false);
@@ -75,12 +63,12 @@ export function ExtensionBatchDialog({
   if (!question) return null;
 
   const isSubmitting = submittedId === requestId && requestId !== "";
-  const complete = isBatchAskComplete(envelope, answers);
+  const complete = isAllQuestionsAnswered(envelope, answers);
   const many = envelope.questions.length > 1;
   const current = answers[question.id];
-  const currentDone = isBatchAskQuestionAnswered(question, current);
+  const currentDone = isQuestionAnswered(question, current);
 
-  const setAnswer = (next: BatchAskAnswer) => {
+  const setAnswer = (next: QuestionAnswerItem) => {
     setAnswers((prev) => ({ ...prev, [next.id]: next }));
   };
 
@@ -94,8 +82,8 @@ export function ExtensionBatchDialog({
     if (!complete) return;
     const ordered = envelope.questions
       .map((item) => answers[item.id])
-      .filter((item): item is BatchAskAnswer => item !== undefined);
-    emitOnce({ value: serializeBatchAskResponse(ordered) });
+      .filter((item): item is QuestionAnswerItem => item !== undefined);
+    emitOnce({ value: serializeQuestionResponse(ordered) });
   };
 
   const goNext = () => {
@@ -113,50 +101,21 @@ export function ExtensionBatchDialog({
     submit();
   };
 
-  const toggleMulti = (target: BatchAskQuestion, value: string, label: string) => {
-    const existing = answers[target.id];
-    const prevValues = Array.isArray(existing?.value) ? [...existing.value] : [];
-    const prevLabels = Array.isArray(existing?.labels) ? [...existing.labels] : [...prevValues];
-    const pos = prevValues.indexOf(value);
-    if (pos >= 0) {
-      prevValues.splice(pos, 1);
-      prevLabels.splice(pos, 1);
-    } else {
-      prevValues.push(value);
-      prevLabels.push(label);
-    }
-    setAnswer({
-      id: target.id,
-      question: target.question,
-      type: target.type,
-      value: prevValues,
-      values: prevValues,
-      labels: prevLabels,
-      label: prevLabels.join("、"),
-    });
+  const toggleMulti = (target: QuestionItem, value: string, label: string) => {
+    setAnswer(toggleMultiOptionAnswer(target, answers[target.id], value, label));
   };
 
-  const pickOption = (target: BatchAskQuestion, value: string, label: string) => {
+  const pickOption = (target: QuestionItem, value: string, label: string) => {
     if (value === OTHER_VALUE) {
       setOtherOpen(true);
       return;
     }
     setOtherOpen(false);
-    if (target.type === "confirm") {
-      setAnswer({
-        id: target.id,
-        question: target.question,
-        type: target.type,
-        value: value === "yes" || value === "是",
-        label,
-      });
-      return;
-    }
     if (target.multiple) {
       toggleMulti(target, value, label);
       return;
     }
-    setAnswer({ id: target.id, question: target.question, type: target.type, value, label, wasCustom: false });
+    setAnswer(answerForOption(target, value, label));
   };
 
   const commitOther = () => {
@@ -168,14 +127,7 @@ export function ExtensionBatchDialog({
       setOtherOpen(false);
       return;
     }
-    setAnswer({
-      id: question.id,
-      question: question.question,
-      type: question.type,
-      value: text,
-      label: text,
-      wasCustom: true,
-    });
+    setAnswer(answerForCustomText(question, text));
     setOtherOpen(false);
   };
 
@@ -254,7 +206,7 @@ export function ExtensionBatchDialog({
               type="button"
               role="tab"
               aria-selected={tabIndex === index && !reviewing}
-              className={`question-tab${tabIndex === index && !reviewing ? " active" : ""}${isBatchAskQuestionAnswered(item, answers[item.id]) ? " is-done" : ""}`}
+              className={`question-tab${tabIndex === index && !reviewing ? " active" : ""}${isQuestionAnswered(item, answers[item.id]) ? " is-done" : ""}`}
               onClick={() => {
                 setReviewing(false);
                 setIndex(tabIndex);

@@ -9,6 +9,7 @@
  * Designed to survive `overlay: true` chain takeover under `display: none`
  * without unmounting or losing typed draft state.
  */
+import { parseSlashCommandText } from "@qianji/protocol";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ArrowUp,
@@ -34,12 +35,12 @@ import type {
 } from "@qianji/client-slots";
 import {
   buildComposerPlaceholder,
-  formatSendShortcutHint,
-  parseSubmittedSlashCommand,
   resolveComposerSessionKey,
   STREAMING_BEHAVIOR_OPTIONS,
 } from "./composerHelpers";
+import { formatSendShortcutHint } from "./composerKeys";
 import { CoreComposerBreadcrumb, CoreComposerModelPicker } from "./CoreComposerControls";
+import { useDismissComposerMenu } from "./useDismissComposerMenu";
 
 const EMPTY_ATTACHMENTS: readonly AttachmentPayload[] = [];
 
@@ -106,28 +107,7 @@ export function CoreComposerMain({
     setStreamingMenuOpen(false);
   }
 
-  useEffect(() => {
-    if (!streamingMenuOpen || typeof document === "undefined") return undefined;
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Node | null;
-      if (target !== null && streamingWrapRef.current !== null && streamingWrapRef.current.contains(target)) {
-        return;
-      }
-      setStreamingMenuOpen(false);
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setStreamingMenuOpen(false);
-        event.stopPropagation();
-      }
-    };
-    document.addEventListener("pointerdown", onPointerDown, true);
-    document.addEventListener("keydown", onKeyDown, true);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown, true);
-      document.removeEventListener("keydown", onKeyDown, true);
-    };
-  }, [streamingMenuOpen]);
+  useDismissComposerMenu(streamingMenuOpen, streamingWrapRef, setStreamingMenuOpen);
 
   // Apply external prefill requests cleanly via composerService (no setState in effect)
   useEffect(() => {
@@ -145,9 +125,9 @@ export function CoreComposerMain({
       return;
     }
 
-    const slash = parseSubmittedSlashCommand(currentDraft);
+    const slash = parseSlashCommandText(currentDraft);
     if (slash !== null && composerService !== undefined) {
-      const intercepted = await composerService.tryHandleSlashCommand(slash.name, slash.rawArgs, {
+      const intercepted = await composerService.tryHandleSlashCommand(slash.command, slash.args, {
         cwd: resolvedCwd,
         sessionFile: resolvedSessionFile,
         variant,

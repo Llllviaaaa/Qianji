@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { groupTranscriptMessages, mergeAssistantTurn } from "../src/lib/transcriptTurns";
+import { mergeAssistantTurn } from "@qianji/protocol";
+import { groupTranscriptMessages } from "../src/lib/transcriptTurns";
 import type { UiMessage } from "../src/types";
 import { test } from "vitest";
 

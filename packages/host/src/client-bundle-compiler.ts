@@ -2,13 +2,15 @@
  * Bun/esbuild client bundler and plugin-root import boundary enforcement for
  * dynamic plugin client entries (ADR 0016).
  */
+import { leavesDirectory } from "@qianji/kernel";
 import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
-import { CLIENT_SHARED_EXTERNALS } from "@qianji/protocol";
+import { errorMessage, CLIENT_SHARED_EXTERNALS } from "@qianji/protocol";
 import { buildCssModuleSnippet, isGlobalCssPath } from "./client-bundle-css.ts";
-import { canonicalPath, pathComparisonKey, resolveBundlerMetafileInput } from "./plugin-manifest.ts";
+import { resolveBundlerMetafileInput } from "./plugin-manifest.ts";
+import { canonicalPath, pathComparisonKey } from "./plugin-paths.ts";
 
 interface BundlerOnResolveArgs {
   path: string;
@@ -114,7 +116,7 @@ function loadNodeEsbuild(): EsbuildModule {
 function isPathInsidePluginRoot(pluginRootCanonical: string, pluginRootKey: string, candidatePath: string): boolean {
   const canonicalTarget = canonicalPath(candidatePath);
   const lexicalRel = relative(pluginRootCanonical, canonicalTarget);
-  if (lexicalRel.startsWith("..") || isAbsolute(lexicalRel)) {
+  if (leavesDirectory(lexicalRel)) {
     return false;
   }
   const realKey = pathComparisonKey(canonicalTarget);
@@ -133,7 +135,7 @@ function assertImportInsidePluginRoot(
     ? canonicalPath(specifier)
     : resolve(baseCanonical, specifier);
   const lexicalRel = relative(pluginRootCanonical, rawCandidate);
-  if (lexicalRel.startsWith("..") || isAbsolute(lexicalRel)) {
+  if (leavesDirectory(lexicalRel)) {
     throw new Error(`Client import "${specifier}" escapes plugin directory "${pluginDir}"`);
   }
   const rawKey = pathComparisonKey(rawCandidate);
@@ -292,7 +294,7 @@ export async function bundleClientEntryToCjs(
       logLevel: "silent",
     });
   } catch (error) {
-    const msg = error instanceof Error ? error.message : String(error);
+    const msg = errorMessage(error);
     throw new Error(`Failed to bundle client plugin ${entryFile}: ${msg}`, { cause: error });
   }
   const first = built.outputFiles[0];

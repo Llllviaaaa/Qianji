@@ -1,6 +1,6 @@
-# Architecture Entropy Reduction Task Pool (Waves 0–7 — Completed)
+# Architecture Entropy Reduction Task Pool (Waves 0–7 Completed · Round 2 Active)
 
-> **Governance Basis**: [ADR 0025](../adr/0025-architecture-entropy-governance.md) · [ARCHITECTURE_MAP.md](ARCHITECTURE_MAP.md)
+> **Governance Basis**: [ADR 0025](../adr/0025-architecture-entropy-governance.md) · [ADR 0026](../adr/0026-canonical-implementation-ledger.md) · [ARCHITECTURE_MAP.md](ARCHITECTURE_MAP.md)
 > **Final Scoreboard**: [ENTROPY_REDUCTION_PROGRESS.md](ENTROPY_REDUCTION_PROGRESS.md)
 > **Deferred / Product Decisions**: [PENDING_DECISIONS.md](PENDING_DECISIONS.md)
 
@@ -88,4 +88,99 @@ Every code/doc/CI wave was executed on a dedicated `refactor/wave-*` feature bra
 
 1. **Pre-existing Midnight-Boundary Test Flake (`tests/test-bot-proactive-harness.test.ts:212-216`)**: Discovered during Wave 5B verification at `23:30–23:59` local time — `cStart = now + 30min` rolls past midnight onto the next calendar day, causing `todayEvents` / `conflictCount` assertions to read `0` during that 30-minute window. Pinning a fixed midday clock or anchor timestamp in that test will make it 100% deterministic at all hours.
 2. **Windows Concurrent `plugin-types` Test Fixture Sharing**: 7 Vitest suites independently call `generatePluginTypes` + `tsc --noEmit` in parallel, which can hit the 60s timeout under default full-core workers on Windows (`--maxWorkers=2..4` passes cleanly). Caching a shared temp `plugin-types` build via Vitest `globalSetup` would cut wall-clock test time and eliminate Windows worker sensitivity.
-3. **Deferred Product Decisions**: Review [PENDING_DECISIONS.md](PENDING_DECISIONS.md) (PD-01 through PD-09) as product priorities evolve.
+3. **Deferred Product Decisions**: Review [PENDING_DECISIONS.md](PENDING_DECISIONS.md) (PD-01 through PD-12) as product priorities evolve.
+
+---
+
+## Round 2 — Canonical Implementation Ledger ([ADR 0026](../adr/0026-canonical-implementation-ledger.md))
+
+Branch `refactor/entropy-round-2` off `68aa613`. One commit per batch; every batch migrates all callers, deletes the replaced code, and extends [`tests/test-canonical-implementations.test.ts`](../../tests/test-canonical-implementations.test.ts) (`CANONICAL_HOMES` + the `KNOWN_CLONES` burn-down list).
+
+- [x] **R2-1 — Host-side contract sinking & clone ratchet**:
+  - `@qianji/rpc` owns parameter validation (`packages/host/src/rpc-params.ts` → `packages/rpc/src/params.ts`), plus `optCwd` / `reqExistingCwd` / `optScope` / `reqSession`. Local copies in `memory`, `prompt-context`, `mcp`, `tool-bash`, `llm-rpc`, `checkpoints`, `permissions`, `plan`, `intelligent-ui`, `host/sessions-rpc`, `plugins/question`, and `plugins/smart-rewind` were removed.
+  - `@qianji/session` `finalAssistantText` replaces 3 copies (subagents ×2, schedule).
+  - `@qianji/subagents` `confineSessionWritesToWorkspace` replaces the swarm/subagent write-guard twins.
+  - `McpClientBase` is shared by the stdio and HTTP MCP clients.
+  - `WebServer.boundPort()` replaces 4 `server.address()` readers.
+  - `host-env.ts` centralizes the PD-03 `PID_*` env fallbacks.
+  - Bot Gmail/Calendar normalizers were unified (`gmail-message.ts`, `summarizeCalendarDay`).
+  - Browser `delay` copies were replaced by `node:timers/promises`.
+  - Bundled plugins use `@qianji/protocol` `isRecord`.
+  - Added the canonical-implementation guardrail (40 pre-existing clone groups recorded in `KNOWN_CLONES`).
+- [x] **R2-2 — Renderer helper & service-plumbing canonicalization** (also closes the former R2-4):
+  - `src/lib/toolArgs.ts` (`normalizedToolName`, `firstStringArg`) replaces copies in `activeGoal` / `toolPresentation` / `envSources`. `webAccess`'s different slug normalizer is renamed `webToolSlug` instead of sharing the name.
+  - `recordValue` copies are replaced by `@qianji/protocol` `isRecord`.
+  - `src/kernel/services/shared.ts` is now the single home of renderer service plumbing:
+    - `trackContextEffect` replaces 5 hand-rolled `ctx.effect(() => once)` trackers (`slots/service`, `clientContributions` ×2, `betterSidebarCompat` ×2).
+    - `ServiceEmitter` replaces 4 hand-rolled listener sets (`safeMode`, `slotOverrides`, `builtinCorePlugins`, `clientContributions`).
+    - `publishSnapshot` replaces the shallow-compare/assign/emit idiom in 6 services.
+    - `combineDisposers` replaces 2 copies in the primitives.
+  - `useTextareaAutoGrow` is shared by `Composer` and the `host.composer` factory.
+  - Clone groups 40 → 32 (30 burn-down + 2 justified cross-plane twins moved to `ALLOWED_CLONES`).
+- [x] **R2-3 — Typed service contracts**:
+  - `@qianji/agent` now owns `PermissionsService` / `SessionModes` / the confirm-handler types and the `ctx.permissions` augmentation; `Permissions` implements it, and `registerConfirmHandler` uses `bindCallerEffect`.
+  - `sessionEffectiveMode` replaces 3 copies (browser, computer, mcp). The plugin-local mode unions are replaced by `@qianji/protocol` names.
+  - Typed-service casts went from 41 to 1 (`tool-fs` sessions, allowlisted with a reason). Guarded by `tests/test-typed-service-access.test.ts`.
+- [x] **R2-10 — Cloud API base URLs**: `cloudApiBase` (`packages/host/src/bot/connectors/api-base.ts`) replaces 11 inline resolutions and 2 normalizers; it is now the only reader of `QIANJI_*_API_BASE`. Behavior change: blank Gmail/Calendar/Drive overrides now fall back to the public endpoint instead of producing an empty base URL.
+- [x] **R2-5 — Host entry-point clones**: `requireFlagValue` (`argv.ts`) and `loggedPluginSync` (`plugin-sync.ts`). Clone burn-down list 23 → 21.
+- [x] **R2-6 — In-plugin clones**: `bot-mode` file display (`botFileDisplay.tsx`) and shared UI actions (`botUiActions.ts`: voice toggle, connector back-navigation, Escape-to-close), and `core-settings` `resolveSlotRegistry` (3 copies). Clone burn-down list 29 → 23.
+- [x] **R2-11 — Error message extraction**: 87 inline `x instanceof Error ? x.message : String(x)` in 43 files now call `errorMessage` from `@qianji/protocol`. Guarded by `tests/test-error-message.test.ts`.
+- [x] **R2-12 — Lockfile drift**: `package-lock.json` workspace entries were stale for dependencies declared earlier in this branch. Resynced, and guarded by `tests/test-lockfile-sync.test.ts`.
+- [x] **R2-23 — Task plan**: one reader replaces three parsers.
+- [x] **R2-24 — Permission envelope**: one reader and answer writer.
+- [x] **R2-25 — File-edit rules**: one definition of edit tools and path arguments.
+- [x] **R2-26 — Git diff parser**: one file-level parser in `@qianji/protocol`. The swarm member view (`parseUnifiedDiffRows`) and tool cards (`parseDiffLines`) stay separate: they render raw lines, including fragments without a `diff --git` header and `apply_patch` markers.
+- [x] **R2-27 — Connector shapes**: GitHub OAuth status and Google connector ids declared once.
+- [x] **R2-28 — Shared pure rules**: slash command parsing, local path identity, review path matching and the preview URL filter each have one implementation.
+- [x] **R2-29 — Assistant turn merging**: one implementation shared by the host transcript and the built-in view.
+- [x] **R2-30 — Question envelope**: one set of types, one reader and one reply writer.
+- [x] **R2-31 — Remaining shared rules**: user directive classification, widget sandbox CSP, context usage metrics, review comment ids, diff totals, dev server port.
+- [x] **R2-32 — Host twins**: ZIP writer, bot feed payload parsers, disposer binding.
+- [x] **R2-33 — Path containment**: one helper in `@qianji/kernel`, guarded.
+- [x] **R2-34 — Structural twins**: CSS sanitizer, draft comment prompt, question answers, effort list, formatters, process renderer.
+- [x] **R2-35 — Twins inside one plugin**: GitHub credential actions, resize drag.
+- [x] **R2-36 — Explain parallel names**: guard in `tests/test-canonical-implementations.test.ts`; PD-13 corrected.
+- [x] **R2-37 — Last same-boundary twins**: git process wrapper, ancestor walk, uptime text, blob download, pointer drag.
+- [x] **R2-38 — Rewind rule**: one `currentBranch`; dead next-run calculator and plan formatter removed.
+- [x] **R2-39 — Unreferenced code**: deleted, including the superseded gws CLI bridge.
+- [x] **R2-40 — Exports only tests reached**: superseded helpers deleted; their assertions moved to the live implementations.
+- [x] **R2-41 — Computer studio column**: deleted the mode nothing could open.
+- [x] **R2-42 — Dead export guard**: added; half-wired features moved to PD-14.
+- [x] **R2-43 — Dead values**: removed `ReloadablePlugins` and unused constants; guard extended to them.
+- [x] **R2-44 — Review findings of a transcript**: one derivation for both review views.
+- [x] **R2-45 — Contribution matching**: one tool-name matcher and one file viewer lookup.
+- [x] **R2-46 — Question answers**: built in the protocol.
+- [x] **R2-47 — OAuth credential storage**: one helper for both providers.
+- [x] **R2-48 — Slot registry subscription**: one hook in the shell plugin.
+- [x] **R2-49 / R2-52 — Labels**: one formatter per label.
+- [x] **R2-50 — Path folding, shell detection, JSON object files**: one rule each.
+- [x] **R2-51 — Escaping**: one HTML and one regex escaper.
+- [x] **R2-53 — Behaviour check**: differential run against `68aa613`; two regressions fixed.
+- [x] **R2-54 — Similarity review**: every remaining pair has a verdict ([SIMILARITY_REVIEW.md](SIMILARITY_REVIEW.md)).
+- [x] **R2-55 — Blank diff lines**: the unified diff parser reads context lines git writes without a leading space.
+- [x] **R2-56 — Child process input**: stream errors handled everywhere input is written; guarded.
+- [x] **R2-57 — Atomic state files**: memory and observability state; direct writes need a listed reason.
+- [x] **R2-58 — Lists that must agree**: primitives exports, file-writing tools, capability kinds, model ID normalization.
+- [x] **R2-59 / R2-60 — Cross-process names**: RPC methods and Tauri commands checked against their registrations.
+- [x] **R2-61 — Reasoning blocks**: one stripper and one leading-block splitter.
+- [x] **R2-62 — Events**: every event a client listens for is one that gets sent.
+- [x] **R2-63 — Composer menus**: one dismissal hook for two menus.
+- [x] **R2-64 — Host UI uses plugin helpers**: diagram engine, Enter key rules, plan ring, approval helpers, file tree entries, canvas chrome; the import direction is guarded.
+- [x] **R2-65 — Widget sandbox**: one sandbox document, widget export and approval dialog shortcut handler.
+- [x] **R2-66 — Dialog baselines**: browser tests for the question card, unit tests for the approval dialog keys.
+- [x] **R2-67 — Tauri command contract**: argument names and result fields checked against the Rust declarations.
+- [x] **R2-68 — Unused dependencies**: `diff`, `highlight.js`, `typebox` removed; every runtime dependency must be imported.
+- [x] **R2-69 — Dead styles**: rules for classes nothing renders deleted; a test keeps them from coming back.
+- [x] **R2-70 — Dead assets**: unreachable character sprites and a template leftover deleted.
+- [x] **R2-71 — Bundled directory lookups**: one filter for existing, unrepeated directories.
+- [x] **R2-72 — Repeated declarations**: 41 CSS declarations that a later identical rule always overrode.
+- [x] **R2-13 to R2-22**: shared domain types, permission and frequency lists, import cycles, token comparison, design tokens, message formats, menu dismissal, wire vocabularies and the Intelligent UI parser (plus the `render_ui` field-name fix). See the second audit table in [`ENTROPY_REDUCTION_PROGRESS.md`](ENTROPY_REDUCTION_PROGRESS.md).
+- [x] **R2-73 — Refused ports**: random loopback ports that browsers refuse are picked again; one listen function for the Host, VNC and OAuth servers.
+- [x] **R2-74 / R2-75 — Uncalled desktop commands**: twelve deleted with their helpers (PD-05).
+- [x] **R2-76 — Conversation width**: 360 px kept beside the workbench; narrow workbenches stack their panes (PD-16).
+- [x] **R2-7, R2-8, R2-9 — Remaining renderer duplicates, the approval focus check, menu dismissal**: closed without merging. PD-13 decided against new SDK exports; what is left is listed in `tests/test-canonical-implementations.test.ts` and waits for PD-04 to remove one side.
+- [x] **R2-77 — Calendar digest**: every source uses one day summary (PD-11).
+- [x] **R2-78 — Per-project editor memory**: deleted (PD-14, editor half).
+- [x] **R2-79 — Drag a pane by its title** (PD-15).
+- [x] **R2-80 — ESLint guardrail timeout**: 90 s, like the other heavy tests in that file.
+- [x] **R2-81 — Vulnerable dependencies**: `cross-spawn`, `dompurify`, `ws`, `minimatch` and `serde_json` moved to patched releases; `npm audit` and `cargo audit` pass.

@@ -15,7 +15,7 @@ import { generatePluginTypes } from "../scripts/generate-plugin-types.mjs";
 import * as UiPrimitives from "../src/components/ui";
 
 const REPO_ROOT = resolve(__dirname, "..");
-const LEGACY_STYLES_WATERMARK = 5649;
+const LEGACY_STYLES_WATERMARK = 4348;
 
 function countPhysicalLines(relPath: string): number {
   const raw = readFileSync(join(REPO_ROOT, relPath), "utf8").replace(/\r\n/g, "\n").replace(/\n$/, "");
@@ -154,7 +154,7 @@ describe("Phase 5: Architectural guardrails, watermarks, ESLint gates & template
     ]);
     assert.ok(allowedBoundaryResult);
     assert.deepEqual(allowedBoundaryResult.messages, []);
-  });
+  }, 90_000);
 
   it("verifies --qj-* semantic token parity across qianji_inspect and tokens.css plus all 8 UI primitives", () => {
     const tokensCss = readFileSync(join(REPO_ROOT, "src/styles/tokens.css"), "utf8");

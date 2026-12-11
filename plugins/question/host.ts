@@ -1,7 +1,7 @@
 import type { Context } from "@deepseek-ai/cordis";
 import "@qianji/commands";
-import { ErrorCode } from "@qianji/protocol";
-import { RpcError } from "@qianji/rpc";
+import { isRecord } from "@qianji/protocol";
+import { asObject, reqSession } from "@qianji/rpc";
 import { currentBranch, type Session } from "@qianji/session";
 import { SectionOrder } from "@qianji/system-prompt";
 import { textOutput, type ToolDefinition } from "@qianji/tools";
@@ -10,7 +10,6 @@ import {
   QUESTION_NAMESPACE,
   QUESTION_PLACEHOLDER,
   formatAnswerDisplay,
-  isRecord,
   normalizeQuestionnaireInput,
   parseQuestionResponse,
   serializeQuestionEnvelope,
@@ -307,14 +306,7 @@ export function apply(ctx: Context, config: QuestionPluginConfig = {}): void {
   ctx.effect(
     () =>
       ctx.rpc.method("question.history", async (params) => {
-        const p = isRecord(params) ? params : {};
-        if (typeof p.sessionId !== "string" || p.sessionId.trim() === "") {
-          throw new RpcError(ErrorCode.InvalidParams, "sessionId must be a non-empty string");
-        }
-        const session = await ctx.sessions.get(p.sessionId);
-        if (!session) {
-          throw new RpcError(ErrorCode.SessionNotFound, `No session ${p.sessionId}`);
-        }
+        const session = await reqSession(asObject(params), ctx.sessions);
         return { records: reconstructQuestionHistory(session) };
       }),
     `${name}: question.history`,

@@ -3,31 +3,14 @@
  * and transparent `401 Unauthorized` token refresh retry (`packages/mcp/src/http-client.ts`).
  */
 import { errorMessage } from "@qianji/protocol";
-import {
-  parseSse,
-  PROTOCOL_VERSION,
-  SUPPORTED_PROTOCOL_VERSIONS,
-  type JsonRpcMessage,
-  type McpCapabilities,
-  type McpClient,
-  type McpConnectResult,
-  type McpHttpAuthProvider,
-  type McpNotificationHandler,
-  type McpPrompt,
-  type McpPromptResult,
-  type McpResource,
-  type McpResourceContents,
-  type McpServerConfig,
-  type McpTool,
-  type McpToolResult,
-} from "./client.ts";
+import { McpClientBase, type McpRequestOptions } from "./client-base.ts";
+import type { McpServerConfig } from "@qianji/protocol";
+import { parseSse, type JsonRpcMessage, type McpConnectResult, type McpHttpAuthProvider } from "./wire.ts";
 
-export class HttpMcpClient implements McpClient {
+export class HttpMcpClient extends McpClientBase {
   private nextId = 1;
   private sessionId: string | undefined;
   private negotiatedVersion: string | undefined;
-  private notificationHandler: McpNotificationHandler | undefined;
-  private disconnectHandler: ((error: Error) => void) | undefined;
   private eventStreamAbort: AbortController | undefined;
   private eventStreamTask: Promise<void> | undefined;
   private reconnectTimer: ReturnType<typeof setTimeout> | undefined;
@@ -37,70 +20,18 @@ export class HttpMcpClient implements McpClient {
   constructor(
     private readonly config: McpServerConfig,
     private readonly authProvider?: McpHttpAuthProvider,
-  ) {}
+  ) {
+    super();
+  }
 
   async connect(): Promise<McpConnectResult> {
-    const result = await this.request("initialize", {
-      protocolVersion: PROTOCOL_VERSION,
-      capabilities: {},
-      clientInfo: { name: "Qianji", version: "0.4.0" },
-    }) as { protocolVersion?: string; capabilities?: McpCapabilities };
-    this.negotiatedVersion = result.protocolVersion || PROTOCOL_VERSION;
-    if (!SUPPORTED_PROTOCOL_VERSIONS.has(this.negotiatedVersion)) {
-      throw new Error(`MCP server selected unsupported protocol version ${this.negotiatedVersion}`);
-    }
-    await this.notification("notifications/initialized");
+    const result = await this.handshake();
     this.startEventStream();
-    return { protocolVersion: this.negotiatedVersion, capabilities: result.capabilities || {} };
+    return result;
   }
 
-  setNotificationHandler(handler: McpNotificationHandler): void {
-    this.notificationHandler = handler;
-  }
-
-  setDisconnectHandler(handler: (error: Error) => void): void {
-    this.disconnectHandler = handler;
-    void this.disconnectHandler;
-  }
-
-  async listTools(): Promise<McpTool[]> {
-    const tools: McpTool[] = [];
-    let cursor: string | undefined;
-    for (let page = 0; page < 50; page += 1) {
-      const result = await this.request("tools/list", cursor ? { cursor } : {}) as { tools?: McpTool[]; nextCursor?: string };
-      tools.push(...(result.tools || []));
-      cursor = result.nextCursor;
-      if (!cursor) return tools;
-    }
-    throw new Error("MCP tools/list exceeded 50 pages");
-  }
-
-  async callTool(name: string, args: Record<string, unknown>, signal?: AbortSignal): Promise<McpToolResult> {
-    return this.request("tools/call", { name, arguments: args }, signal, 120_000) as Promise<McpToolResult>;
-  }
-
-  async listResources(): Promise<McpResource[]> {
-    return this.listPaginated<McpResource>("resources/list", "resources");
-  }
-
-  async readResource(uri: string): Promise<{ contents?: McpResourceContents[] }> {
-    return this.request("resources/read", { uri }) as Promise<{ contents?: McpResourceContents[] }>;
-  }
-
-  async subscribeResource(uri: string): Promise<void> {
-    await this.request("resources/subscribe", { uri });
-  }
-
-  async unsubscribeResource(uri: string): Promise<void> {
-    await this.request("resources/unsubscribe", { uri });
-  }
-
-  async listPrompts(): Promise<McpPrompt[]> {
-    return this.listPaginated<McpPrompt>("prompts/list", "prompts");
-  }
-
-  async getPrompt(name: string, args: Record<string, string>): Promise<McpPromptResult> {
-    return this.request("prompts/get", { name, arguments: args }) as Promise<McpPromptResult>;
+  protected override onNegotiated(protocolVersion: string): void {
+    this.negotiatedVersion = protocolVersion;
   }
 
   close(): void {
@@ -125,7 +56,8 @@ export class HttpMcpClient implements McpClient {
     })();
   }
 
-  private async request(method: string, params: Record<string, unknown>, signal?: AbortSignal, timeoutMs = 20_000): Promise<unknown> {
+  protected async request(method: string, params: Record<string, unknown>, options: McpRequestOptions = {}): Promise<unknown> {
+    const { timeoutMs = 20_000, signal } = options;
     const id = this.nextId++;
     const message: JsonRpcMessage = { jsonrpc: "2.0", id, method, params };
     const response = await this.post(message, signal, timeoutMs);
@@ -138,20 +70,7 @@ export class HttpMcpClient implements McpClient {
     return matched.result;
   }
 
-  private async listPaginated<T>(method: string, field: string): Promise<T[]> {
-    const items: T[] = [];
-    let cursor: string | undefined;
-    for (let page = 0; page < 50; page += 1) {
-      const result = await this.request(method, cursor ? { cursor } : {}) as Record<string, unknown> & { nextCursor?: string };
-      const pageItems = result[field];
-      if (Array.isArray(pageItems)) items.push(...pageItems as T[]);
-      cursor = result.nextCursor;
-      if (!cursor) return items;
-    }
-    throw new Error(`${method} exceeded 50 pages`);
-  }
-
-  private async notification(method: string, params?: Record<string, unknown>): Promise<void> {
+  protected async notify(method: string, params?: Record<string, unknown>): Promise<void> {
     await this.post({ jsonrpc: "2.0", method, ...(params ? { params } : {}) }, undefined, 20_000);
   }
 
@@ -210,12 +129,6 @@ export class HttpMcpClient implements McpClient {
       clearTimeout(timeout);
       signal?.removeEventListener("abort", abort);
     }
-  }
-
-  private dispatchNotification(message: JsonRpcMessage): void {
-    void Promise.resolve(this.notificationHandler?.(message)).catch((error) => {
-      console.error(`MCP notification handler failed: ${errorMessage(error)}`);
-    });
   }
 
   private startEventStream(): void {

@@ -18,6 +18,7 @@ import {
 import { dirname, join } from "node:path";
 import { writeFileAtomic } from "@qianji/kernel";
 import { migrateWorkspaceArtifacts } from "./bot/storage-paths.ts";
+import { errorMessage } from "@qianji/protocol";
 
 const MIGRATION_MARKER = ".migrated-v1";
 
@@ -185,7 +186,7 @@ export function migrateLegacyBotHarnessData(rootDataDir: string, botDataDir: str
         }
       }
     } catch (error) {
-      notes.push(`skipped legacy Bot state migration: ${error instanceof Error ? error.message : String(error)}`);
+      notes.push(`skipped legacy Bot state migration: ${errorMessage(error)}`);
     }
   }
 
@@ -196,7 +197,7 @@ export function migrateLegacyBotHarnessData(rootDataDir: string, botDataDir: str
       notes.push(`moved ${moved.tasks} Bot scheduled task(s) and ${moved.runs} run(s) into ${botDataDir}`);
     }
   } catch (error) {
-    notes.push(`skipped legacy Bot schedule migration: ${error instanceof Error ? error.message : String(error)}`);
+    notes.push(`skipped legacy Bot schedule migration: ${errorMessage(error)}`);
   }
 
   // 3. Copy legacy default `<rootDataDir>/bot-workspace` artifacts into `<botDataDir>/bot-workspace`.
@@ -207,7 +208,7 @@ export function migrateLegacyBotHarnessData(rootDataDir: string, botDataDir: str
       migrateWorkspaceArtifacts(legacyWorkspace, targetWorkspace);
       notes.push(`copied legacy bot-workspace artifacts into ${targetWorkspace}`);
     } catch (error) {
-      notes.push(`skipped legacy bot-workspace migration: ${error instanceof Error ? error.message : String(error)}`);
+      notes.push(`skipped legacy bot-workspace migration: ${errorMessage(error)}`);
     }
   }
 

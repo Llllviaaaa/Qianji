@@ -6,6 +6,7 @@
  * - `primitives`: frozen `@qianji/client-primitives` UI component & `SlotFactoryMap` manifest
  */
 import {
+  CLIENT_PRIMITIVES_EXPORTS,
   CLIENT_SLOT_CATALOG,
   CORE_SLOT_CATALOG,
   FRONTEND_SERVICE_CATALOG,
@@ -144,26 +145,6 @@ const FRONTEND_SHARED_HOOKS = [
   "useResourcesState(explicitCtx?)",
   "useSafeMode()",
   "useSlotOverrides()",
-] as const;
-
-export const CLIENT_PRIMITIVES_EXPORTS_MANIFEST = [
-  "Badge",
-  "Button",
-  "Card",
-  "Dialog",
-  "DialogSection",
-  "IconButton",
-  "Input",
-  "Markdown",
-  "Popover",
-  "ScrollArea",
-  "Select",
-  "Switch",
-  "Tabs",
-  "TabsContent",
-  "TabsList",
-  "TabsTrigger",
-  "Tooltip",
 ] as const;
 
 export const CLIENT_PRIMITIVES_CATALOG: readonly ClientPrimitiveEntry[] = [
@@ -350,8 +331,8 @@ export function buildSlotOwnersInspection(
 export function buildPrimitivesInspection(): Record<string, unknown> {
   return {
     module: "@qianji/client-primitives",
-    exportCount: CLIENT_PRIMITIVES_EXPORTS_MANIFEST.length,
-    exports: [...CLIENT_PRIMITIVES_EXPORTS_MANIFEST],
+    exportCount: CLIENT_PRIMITIVES_EXPORTS.length,
+    exports: [...CLIENT_PRIMITIVES_EXPORTS],
     components: CLIENT_PRIMITIVES_CATALOG,
     slotFactoryCount: CORE_PRIMITIVE_FACTORIES_CATALOG.length,
     slotFactories: CORE_PRIMITIVE_FACTORIES_CATALOG,
@@ -384,7 +365,7 @@ export function buildCoreTopicsSummary(
     },
     primitives: {
       module: "@qianji/client-primitives",
-      exports: [...CLIENT_PRIMITIVES_EXPORTS_MANIFEST],
+      exports: [...CLIENT_PRIMITIVES_EXPORTS],
       slotFactories: CORE_PRIMITIVE_FACTORIES_CATALOG.map((factory) => factory.key),
       detailTopic: "primitives",
     },

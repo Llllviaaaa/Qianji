@@ -11,49 +11,14 @@ import { errorMessage } from "@qianji/protocol";
 import "@qianji/session";
 import "@qianji/tools";
 import "@qianji/ui";
-import {
-  createClient,
-  promptResultMarkdown,
-  resourceContent,
-  type ConnectedServer,
-  type McpHttpAuthProvider,
-  type McpPrompt,
-  type McpResource,
-  type McpTool,
-  type McpToolResult,
-  type ServerStatus,
-} from "./client.ts";
+import { createClient, promptResultMarkdown, resourceContent, type ConnectedServer, type ServerStatus } from "./client.ts";
+import { type McpHttpAuthProvider, type McpPrompt, type McpResource, type McpTool, type McpToolResult } from "./wire.ts";
 import { registerMcpRpcMethods } from "./rpc-methods.ts";
 import { registerMcpSlashCommands } from "./slash-commands.ts";
 import { registerAllMcpTools, resolveMcpServer, type McpServerConfig } from "./tool-defs.ts";
 
-export {
-  createClient,
-  parseSse,
-  promptListMarkdown,
-  promptResultMarkdown,
-  PROTOCOL_VERSION,
-  resourceContent,
-  resourceListMarkdown,
-  resultContent,
-  safeEnvironment,
-  SUPPORTED_PROTOCOL_VERSIONS,
-  toolName,
-  type ConnectedServer,
-  type JsonRpcMessage,
-  type McpCapabilities,
-  type McpClient,
-  type McpConnectResult,
-  type McpHttpAuthProvider,
-  type McpNotificationHandler,
-  type McpPrompt,
-  type McpPromptResult,
-  type McpResource,
-  type McpResourceContents,
-  type McpTool,
-  type McpToolResult,
-  type ServerStatus,
-} from "./client.ts";
+export { createClient, promptListMarkdown, promptResultMarkdown, resourceContent, resourceListMarkdown, resultContent, safeEnvironment, toolName, type ConnectedServer, type ServerStatus } from "./client.ts";
+export { parseSse, PROTOCOL_VERSION, SUPPORTED_PROTOCOL_VERSIONS, type JsonRpcMessage, type McpCapabilities, type McpClient, type McpConnectResult, type McpHttpAuthProvider, type McpNotificationHandler, type McpPrompt, type McpPromptResult, type McpResource, type McpResourceContents, type McpTool, type McpToolResult } from "./wire.ts";
 export { AUTO_DEFER_TOOL_THRESHOLD, type McpServerConfig } from "./tool-defs.ts";
 
 declare module "@deepseek-ai/cordis" {

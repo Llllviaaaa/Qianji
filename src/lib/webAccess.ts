@@ -1,10 +1,3 @@
-export type WebAccessKind = "web-search" | "agent-browser";
-
-export const WEB_ACCESS_LABELS: Record<WebAccessKind, string> = {
-  "web-search": "网页搜索",
-  "agent-browser": "Agent 浏览器",
-};
-
 export interface WebSearchSource {
   title: string;
   url: string;
@@ -22,26 +15,15 @@ const WEB_SEARCH_TOOL_NAMES = new Set([
   "web_search",
 ]);
 
-function normalizedToolName(toolName: string): string {
+function webToolSlug(toolName: string): string {
   return toolName.trim().toLowerCase().replace(/[.\-\s]+/g, "_");
 }
 
 export function isWebSearchTool(toolName: string): boolean {
-  const name = normalizedToolName(toolName);
+  const name = webToolSlug(toolName);
   return WEB_SEARCH_TOOL_NAMES.has(name)
     || name.includes("web_search")
     || name.includes("search_web");
-}
-
-export function webAccessKindForTool(toolName: string): WebAccessKind | null {
-  const name = normalizedToolName(toolName);
-  if (isWebSearchTool(name) || name.includes("web_fetch") || name.includes("fetch_url")) {
-    return "web-search";
-  }
-  if (name === "browser" || name.startsWith("browser_")) {
-    return "agent-browser";
-  }
-  return null;
 }
 
 function firstNonEmptyString(value: unknown): string | undefined {
@@ -118,29 +100,4 @@ export function webSearchSources(
     if (sources.length >= limit) break;
   }
   return sources;
-}
-
-export function resolveWorkspaceBrowserAddress(value: string): string {
-  const input = value.trim();
-  if (!input) return "";
-  if (/^https?:\/\//i.test(input)) return input;
-  if (/^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:\/|$)/i.test(input)) return `http://${input}`;
-  if (/^[\w.-]+\.[a-z]{2,}(?::\d+)?(?:\/|$)/i.test(input)) return `https://${input}`;
-  return "";
-}
-
-/** Pages served from this machine (dev servers), which open in the built-in browser. */
-export function isLocalWebAddress(value: string): boolean {
-  try {
-    const url = new URL(value);
-    if (url.protocol !== "http:" && url.protocol !== "https:") return false;
-    const host = url.hostname.replace(/^\[|\]$/g, "").toLowerCase();
-    return host === "localhost"
-      || host.endsWith(".localhost")
-      || host === "0.0.0.0"
-      || host === "::1"
-      || /^127(?:\.\d{1,3}){3}$/.test(host);
-  } catch {
-    return false;
-  }
 }

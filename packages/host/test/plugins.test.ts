@@ -33,9 +33,11 @@ import { applyDesktopMessage } from "../src/control.ts";
 import { readHarnessConfig } from "../src/harness-config.ts";
 import { createHost, type Host } from "../src/host.ts";
 import { validateArchiveEntries } from "../src/plugin-installer.ts";
+import { tarCommand } from "../src/system-tar.ts";
 import { PluginManager } from "../src/plugin-manager.ts";
 import * as pluginsRpc from "../src/plugins-rpc.ts";
-import { RpcError, RpcGateway } from "../src/rpc.ts";
+import { RpcError } from "@qianji/rpc";
+import { RpcGateway } from "../src/rpc.ts";
 import { WebServer } from "../src/web-server.ts";
 
 const pageOrigin = "http://tauri.localhost";
@@ -397,7 +399,7 @@ describe("dynamic plugin kernel (ADR 0016)", () => {
     writeFileSync(join(pkgSrc, "package.json"), JSON.stringify({ name: "archived-plug", version: "1.0.0", main: "./index.js" }));
     writeFileSync(join(pkgSrc, "index.js"), `export function apply() {}`);
     const tgzFile = join(tempRoot, "archived-plug.tgz");
-    expect(spawnSync("tar", ["-czf", tgzFile, "-C", join(tempRoot, "archive-src"), "package"], { windowsHide: true }).status).toBe(0);
+    expect(spawnSync(tarCommand(), ["-czf", tgzFile, "-C", join(tempRoot, "archive-src"), "package"], { windowsHide: true }).status).toBe(0);
 
     const fromArchive = await env.callRpc<{ plugin: { id: string; status: string; origin?: { channel: string } } }>(
       "plugin.install",
@@ -439,7 +441,7 @@ describe("dynamic plugin kernel (ADR 0016)", () => {
     writeFileSync(join(npmSrc, "package.json"), JSON.stringify({ name: "npm-tarball-plug", version: "3.1.0", main: "./index.js" }));
     writeFileSync(join(npmSrc, "index.js"), `export function apply() {}`);
     const npmTgz = join(tempRoot, "npm-tarball-plug-3.1.0.tgz");
-    expect(spawnSync("tar", ["-czf", npmTgz, "-C", join(tempRoot, "npm-src"), "package"], { windowsHide: true }).status).toBe(0);
+    expect(spawnSync(tarCommand(), ["-czf", npmTgz, "-C", join(tempRoot, "npm-src"), "package"], { windowsHide: true }).status).toBe(0);
 
     const fromNpm = await env.callRpc<{ plugin: { id: string; version: string; status: string; origin?: { channel: string } } }>(
       "plugin.install",

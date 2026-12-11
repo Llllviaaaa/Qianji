@@ -1,4 +1,4 @@
-import { isRecord } from "@qianji/protocol";
+import { isQuotaOrBillingText, errorMessage, isRecord } from "@qianji/protocol";
 import type { LlmErrorInfo, LlmErrorKind } from "./types.ts";
 
 const MAX_RAW_JSON_CHARS = 4_000;
@@ -14,9 +14,6 @@ const REQUEST_ID_HEADERS = [
   "trace-id",
   "cf-ray",
 ] as const;
-
-const QUOTA_OR_BILLING_RE =
-  /\b(?:insufficient_quota|credit_balance_exhausted|billing_hard_limit_reached|quota_exceeded|account_deactivated|insufficient_balance|balance_insufficient)\b|quota\s+exceeded|exceeded\s+your\s+current\s+quota|credit\s+balance\s+is\s+too\s+low|余额不足|额度不足|配额不足|已欠费|账户欠费/i;
 
 const CONTEXT_LENGTH_RE =
   /\b(?:context_length_exceeded|max_tokens_exceeded)\b|context.{0,20}(?:length|window)|too many tokens|prompt is too long|maximum context length|input is too long/i;
@@ -259,7 +256,7 @@ function classifyError(
   if (status === 413 || CONTEXT_LENGTH_RE.test(signalText)) {
     return { kind: "context-length", retryable: false };
   }
-  if (QUOTA_OR_BILLING_RE.test(signalText)) {
+  if (isQuotaOrBillingText(signalText)) {
     // Codex pattern: exhausted quota / balance is terminal even on HTTP 429 — never loop retries.
     return { kind: "rate-limit", retryable: false };
   }
@@ -371,7 +368,7 @@ export function toLlmError(error: unknown, signal?: AbortSignal): LlmError {
   if (signal?.aborted || (error instanceof Error && error.name === "AbortError")) {
     return new LlmError({ kind: "aborted", message: "Request aborted", retryable: false });
   }
-  const rawMessage = error instanceof Error ? error.message : String(error);
+  const rawMessage = errorMessage(error);
   const message = redactErrorText(cleanFetchMessage(rawMessage) || rawMessage);
   const code = errorCodeOf(error);
   // fetch rejects with a TypeError in Node/Bun, or an Error carrying a socket/transport code or stream-drop message.

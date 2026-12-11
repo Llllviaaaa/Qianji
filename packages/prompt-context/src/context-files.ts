@@ -3,9 +3,10 @@
  * project boundary detection, nested subdirectory discovery, and bounded
  * `@path` import expansion.
  */
+import { leavesDirectory } from "@qianji/kernel";
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, dirname, extname, isAbsolute, join, parse, relative, resolve } from "node:path";
+import { basename, dirname, extname, join, parse, relative, resolve } from "node:path";
 
 export const SHARED_CONTEXT_FILES = ["AGENTS.md", "CLAUDE.md"] as const;
 export const LOCAL_CONTEXT_FILES = ["AGENTS.local.md", "CLAUDE.local.md"] as const;
@@ -64,7 +65,7 @@ export function isPathInside(childPath: string, parentDir: string): boolean {
   const comparableChild = process.platform === "win32" ? child.toLowerCase() : child;
   const comparableParent = process.platform === "win32" ? parent.toLowerCase() : parent;
   const rel = relative(comparableParent, comparableChild);
-  return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
+  return !leavesDirectory(rel);
 }
 
 /**
@@ -113,6 +114,21 @@ function collectDirContextFiles(
   pushFirst(LOCAL_CONTEXT_FILES);
 }
 
+/** `cwd` and every directory above it, nearest first. */
+export function listAncestorDirs(cwd: string): string[] {
+  const dirs: string[] = [];
+  let dir = resolve(cwd);
+  const root = parse(dir).root;
+  for (;;) {
+    dirs.push(dir);
+    if (dir === root) break;
+    const parent = dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return dirs;
+}
+
 /**
  * The context files that apply in `cwd`: global (`dataDir`) first, then from
  * the filesystem root down to `cwd`. In each directory, `AGENTS.md` wins over
@@ -124,18 +140,7 @@ export function contextFiles(dataDir: string, cwd: string): string[] {
 
   collectDirContextFiles(dataDir, files, seen);
 
-  const dirs: string[] = [];
-  let dir = resolve(cwd);
-  const root = parse(dir).root;
-  for (;;) {
-    dirs.unshift(dir);
-    if (dir === root) break;
-    const parent = dirname(dir);
-    if (parent === dir) break;
-    dir = parent;
-  }
-
-  for (const each of dirs) {
+  for (const each of listAncestorDirs(cwd).reverse()) {
     collectDirContextFiles(each, files, seen);
   }
 

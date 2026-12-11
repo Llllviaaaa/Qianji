@@ -1,3 +1,4 @@
+import { knownSkillNames } from "@qianji/protocol";
 import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { ArrowUp, ChevronDown, ChevronUp, LoaderCircle, Pencil, RotateCcw } from "lucide-react";
@@ -6,7 +7,7 @@ import {
   formatSendShortcutHint,
   insertNewlineAtSelection,
   resolveChatEnterAction,
-} from "../../lib/composerKeys";
+} from "../../builtin-plugins/core-composer/composerKeys";
 import { useAppStore } from "../../store";
 import type { UiMessage } from "../../types";
 import { PluginSlot } from "../common/PluginSlot";
@@ -22,7 +23,6 @@ import {
 } from "./messageHelpers";
 import {
   AttachedFileChips,
-  buildKnownSkillSet,
   parseStructuredUserMessage,
   renderStructuredUserBubbleBody,
 } from "./userBubbleContent";
@@ -58,7 +58,7 @@ export function UserMessageRow({
 }: UserMessageRowProps) {
   const openInApp = useContext(WorkspaceFileOpenContext);
   const commands = useAppStore((store) => store.commands);
-  const knownSkills = useMemo(() => buildKnownSkillSet(commands), [commands]);
+  const knownSkills = useMemo(() => knownSkillNames(commands), [commands]);
   const structured = useMemo(
     () => parseStructuredUserMessage(message.content, knownSkills),
     [knownSkills, message.content],

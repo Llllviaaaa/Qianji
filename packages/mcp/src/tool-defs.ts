@@ -3,7 +3,7 @@
  * and server resolution helpers for `@qianji/mcp`.
  */
 import type { Context } from "@deepseek-ai/cordis";
-import type { Session } from "@qianji/session";
+import { sessionEffectiveMode } from "@qianji/agent";
 import type { ToolDecision, ToolDefinition, ToolEnv } from "@qianji/tools";
 import {
   promptListMarkdown,
@@ -57,12 +57,6 @@ export function resolveMcpServer(
   throw new Error(`请指定 serverId。可用：${candidates.map((server) => server.config.id).join(", ")}`);
 }
 
-async function getEffectiveMode(ctx: Context, sessionId: string): Promise<string> {
-  const permissions = ctx.get("permissions") as { modes(session: Session): { effective: string } } | undefined;
-  const session = await ctx.sessions.get(sessionId);
-  return session === undefined || permissions === undefined ? "ask" : permissions.modes(session).effective;
-}
-
 interface GateOptions {
   trusted: boolean;
   confirmTools: boolean | undefined;
@@ -74,7 +68,7 @@ interface GateOptions {
 }
 
 async function gateMcpPreExecute(ctx: Context, env: ToolEnv, options: GateOptions): Promise<ToolDecision | undefined> {
-  const mode = await getEffectiveMode(ctx, env.sessionId);
+  const mode = await sessionEffectiveMode(ctx, env.sessionId);
   if (mode === "read-only" && !options.trusted) {
     return { deny: true, reason: options.readOnlyMessage };
   }
@@ -133,17 +127,6 @@ function buildRemoteToolEntry(
     });
 
   return { definition: definition as unknown as ToolDefinition<never>, gate };
-}
-
-/** Builds a Qianji `ToolDefinition` wrapping a remote server's MCP tool. */
-export function buildRemoteToolDefinition(
-  ctx: Context,
-  server: ConnectedServer,
-  remote: ConnectedServer["tools"][number],
-  name: string,
-  options: { confirmTools?: boolean; defaultDeferTools?: boolean },
-): ToolDefinition {
-  return buildRemoteToolEntry(ctx, server, remote, name, options).definition as unknown as ToolDefinition;
 }
 
 function buildResourceAndPromptEntries(options: BuildMcpToolsOptions): GateEntry[] {
@@ -316,11 +299,6 @@ function buildResourceAndPromptEntries(options: BuildMcpToolsOptions): GateEntry
   return entries;
 }
 
-/** Builds built-in MCP resource and prompt tool definitions for connected servers. */
-export function buildResourceAndPromptToolDefinitions(options: BuildMcpToolsOptions): Array<ToolDefinition<never>> {
-  return buildResourceAndPromptEntries(options).map((entry) => entry.definition);
-}
-
 function buildAllMcpEntries(options: BuildMcpToolsOptions): GateEntry[] {
   const used = new Set<string>();
   const entries: GateEntry[] = [];
@@ -336,11 +314,6 @@ function buildAllMcpEntries(options: BuildMcpToolsOptions): GateEntry[] {
   }
   entries.push(...buildResourceAndPromptEntries(options));
   return entries;
-}
-
-/** Collects all remote server tools plus capability-gated resource and prompt tools. */
-export function buildAllMcpToolDefinitions(options: BuildMcpToolsOptions): Array<ToolDefinition<never>> {
-  return buildAllMcpEntries(options).map((entry) => entry.definition);
 }
 
 /** Registers MCP tool definitions alongside their `tools/pre-execute` approval listener, returning disposers. */

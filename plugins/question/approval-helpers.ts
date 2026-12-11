@@ -1,13 +1,8 @@
-import type { QuestionAnswerItem, QuestionEnvelope, QuestionItem } from "./shared.ts";
+import type { QuestionAnswerItem, QuestionItem, QuestionOption } from "./shared.ts";
 
 export const OTHER_OPTION_VALUE = "__qianji_other__";
 
-export interface QuestionOptionRow {
-  readonly label: string;
-  readonly value: string;
-  readonly description?: string;
-  readonly recommended?: boolean;
-}
+export type QuestionOptionRow = Readonly<QuestionOption>;
 
 export function isTypingInExternalEditable(cardEl: HTMLElement | null): boolean {
   if (typeof document === "undefined") return false;
@@ -23,25 +18,6 @@ export function isTypingInExternalEditable(cardEl: HTMLElement | null): boolean 
   return false;
 }
 
-export function buildInitialQuestionAnswers(
-  envelope: QuestionEnvelope | null,
-): Record<string, QuestionAnswerItem> {
-  if (!envelope) return {};
-  const seeded: Record<string, QuestionAnswerItem> = {};
-  for (const item of envelope.questions) {
-    if ((item.type === "input" || item.type === "editor") && typeof item.prefill === "string" && item.prefill.trim() !== "") {
-      seeded[item.id] = {
-        id: item.id,
-        question: item.question,
-        type: item.type,
-        value: item.prefill,
-        label: item.prefill,
-      };
-    }
-  }
-  return seeded;
-}
-
 export function buildQuestionOptionRows(question: QuestionItem): QuestionOptionRow[] {
   if (question.type === "confirm") {
     return [
@@ -55,33 +31,6 @@ export function buildQuestionOptionRows(question: QuestionItem): QuestionOptionR
       ? [{ label: "其他 / 自行补充…", value: OTHER_OPTION_VALUE, description: "输入自定义答案", recommended: false }]
       : []),
   ];
-}
-
-export function toggleMultiOptionAnswer(
-  target: QuestionItem,
-  existing: QuestionAnswerItem | undefined,
-  optValue: string,
-  optLabel: string,
-): QuestionAnswerItem {
-  const prevValues = Array.isArray(existing?.value) ? [...existing.value] : [];
-  const prevLabels = Array.isArray(existing?.labels) ? [...existing.labels] : [...prevValues];
-  const pos = prevValues.indexOf(optValue);
-  if (pos >= 0) {
-    prevValues.splice(pos, 1);
-    prevLabels.splice(pos, 1);
-  } else {
-    prevValues.push(optValue);
-    prevLabels.push(optLabel);
-  }
-  return {
-    id: target.id,
-    question: target.question,
-    type: target.type,
-    value: prevValues,
-    values: prevValues,
-    labels: prevLabels,
-    label: prevLabels.join("、"),
-  };
 }
 
 export function isQuestionOptionActive(

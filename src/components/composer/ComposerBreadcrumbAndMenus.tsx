@@ -217,5 +217,3 @@ export function ComposerQueuedDrawer(_props: {
 }) {
   return null;
 }
-
-export const ComposerQueue = ComposerQueuedDrawer;

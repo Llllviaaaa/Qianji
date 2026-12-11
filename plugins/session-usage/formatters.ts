@@ -1,6 +1,10 @@
 import type { SessionStats } from "@qianji/client";
+import type { UsageCurrency } from "./currency.ts";
 
-export type UsageCurrency = "CNY" | "USD";
+export { formatDuration } from "./duration.ts";
+
+export { formatCurrencyAmount } from "./currency.ts";
+export type { UsageCurrency };
 
 export interface SessionUsageClientConfig {
   currency?: UsageCurrency;
@@ -88,23 +92,6 @@ export function formatContextCapacity(tokens: number): string {
   return `${Math.round(tokens / 1_000)}K`;
 }
 
-export function formatDuration(ms: number, liveTicking: boolean): string {
-  if (!Number.isFinite(ms) || ms <= 0) return "—";
-  const totalSec = ms / 1_000;
-  if (totalSec < 60) {
-    if (liveTicking) {
-      return `${Math.max(1, Math.floor(totalSec))}秒`;
-    }
-    return totalSec < 10 ? `${totalSec.toFixed(1)}秒` : `${Math.round(totalSec)}秒`;
-  }
-  const mins = Math.floor(totalSec / 60);
-  const secs = liveTicking ? Math.floor(totalSec % 60) : Math.round(totalSec % 60);
-  if (secs === 60) {
-    return `${mins + 1}分0秒`;
-  }
-  return `${mins}分${secs}秒`;
-}
-
 export function formatTtft(ms: number | null): string {
   if (ms === null || !Number.isFinite(ms) || ms <= 0) return "—";
   if (ms < 100) return `${Math.max(1, Math.round(ms))}ms`;
@@ -114,16 +101,6 @@ export function formatTtft(ms: number | null): string {
 export function formatTps(tps: number | null): string {
   if (tps === null || !Number.isFinite(tps) || tps <= 0) return "—";
   return tps >= 10 ? `${Math.round(tps)} tok/s` : `${tps.toFixed(1)} tok/s`;
-}
-
-export function formatCurrencyAmount(costUsd: number, currency: UsageCurrency, usdToCnyRate: number): string {
-  const symbol = currency === "CNY" ? "¥" : "$";
-  const amount = currency === "CNY" ? costUsd * usdToCnyRate : costUsd;
-  if (!Number.isFinite(amount) || amount <= 0) return `${symbol}0.00`;
-  if (amount >= 10) return `${symbol}${amount.toFixed(1)}`;
-  if (amount >= 0.1) return `${symbol}${amount.toFixed(2)}`;
-  if (amount >= 0.001) return `${symbol}${amount.toFixed(3)}`;
-  return `<${symbol}0.001`;
 }
 
 export function resolveDisplayData(

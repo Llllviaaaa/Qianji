@@ -1,4 +1,8 @@
+import { isRecord } from "@qianji/protocol";
 import { currentBranch, type Session, type SessionEvent } from "@qianji/session";
+import type { GoalPhase } from "./phase.ts";
+
+export type { GoalPhase };
 
 export const GOAL_NAMESPACE = "qianji-goal";
 export const GOAL_DRIFT_EVENT_THRESHOLD = 10;
@@ -7,7 +11,6 @@ export const DEFAULT_BLOCKED_AFTER_ROUNDS = 3;
 export const DEFAULT_ROUND_DELAY_MS = 25;
 export const PENDING_GOAL_TTL_MS = 60_000;
 
-export type GoalPhase = "active" | "paused" | "blocked" | "complete";
 export type GoalStatus = GoalPhase;
 export type GoalAction = "complete" | "blocked" | "pause" | "resume" | "edit" | "progress";
 
@@ -61,10 +64,6 @@ export interface GoalPersistedPayload extends GoalRecord {
   justCompleted?: boolean;
 }
 
-export function isObjectRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 export function sessionKeyOf(sessionId?: string): string {
   const trimmed = sessionId?.trim();
   return trimmed !== undefined && trimmed.length > 0 ? trimmed : "default";
@@ -93,11 +92,11 @@ export function normalizeRoundDelayMs(value: unknown): number {
 }
 
 function isClearedPayload(raw: unknown): raw is GoalClearedPayload {
-  return isObjectRecord(raw) && raw.cleared === true;
+  return isRecord(raw) && raw.cleared === true;
 }
 
 function parseBlockReason(raw: unknown): GoalBlockReason | undefined {
-  if (!isObjectRecord(raw) || typeof raw.message !== "string") return undefined;
+  if (!isRecord(raw) || typeof raw.message !== "string") return undefined;
   const message = raw.message.trim();
   if (message === "") return undefined;
   const code = typeof raw.code === "string" && raw.code.trim() !== "" ? raw.code.trim() : "blocked";
@@ -109,7 +108,7 @@ export function parseGoalRecord(
   sessionId: string,
   defaultMaxRounds: number,
 ): GoalRecord | undefined {
-  if (!isObjectRecord(raw) || raw.cleared === true) return undefined;
+  if (!isRecord(raw) || raw.cleared === true) return undefined;
   const phase = normalizePhase(raw.phase) ?? normalizePhase(raw.status);
   const objective = typeof raw.objective === "string" ? raw.objective.trim() : "";
   if (phase === undefined || objective === "") return undefined;

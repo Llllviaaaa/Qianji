@@ -1,6 +1,6 @@
+import { buildSandboxedWidgetHtml } from "../src/builtin-plugins/intelligent-ui/widgetSandbox";
 import { describe, expect, it } from "vitest";
 import {
-  buildSandboxedWidgetHtml,
   deriveSessionIntelligentUis,
   evaluateFormula,
   formatStatValue,

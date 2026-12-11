@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { act, createRef, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -267,6 +268,12 @@ describe("@qianji/client-primitives export manifest & parity", () => {
     }
     expect("WorkspaceFileOpenContext" in Primitives).toBe(false);
     expect("useAppStore" in Primitives).toBe(false);
+  });
+
+  it("is declared with the same names in the offline plugin types", () => {
+    const script = readFileSync(new URL("../scripts/plugin-types-client-kernel.mjs", import.meta.url), "utf8");
+    const declared = /CLIENT_PRIMITIVES_EXPORTS: readonly \[([^\]]*)\]/.exec(script)?.[1] ?? "";
+    expect([...declared.matchAll(/"(\w+)"/g)].map((match) => match[1])).toEqual([...CLIENT_PRIMITIVES_EXPORTS]);
   });
 });
 

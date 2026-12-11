@@ -2,7 +2,7 @@ import { memo, useState, type ReactNode } from "react";
 import { goalToolKind } from "../lib/activeGoal";
 import type { TaskPlanSummary } from "../lib/envSources";
 import type { IntelligentUiVersionGroup, TurnWidgetRef } from "../lib/intelligentUi";
-import { extractInlineThinking, foldThinking } from "../lib/thinkingDisplay";
+import { extractInlineThinking, foldThinking } from "@qianji/protocol";
 import { normalizeTranscriptDensity, type TranscriptDensity } from "../lib/transcriptDensity";
 import { useAppStore } from "../store";
 import type { UiMessage, WorkStep } from "../types";
@@ -18,10 +18,8 @@ import {
 import {
   buildProcessSummary,
   computeMergedFileTools,
-  foldWorkingLabel,
   formatMessageClock,
   formatRunDuration,
-  isLiveAssistantWork,
   isUserMessageOverLineLimit,
   liveActivityLabel,
   processSegments,
@@ -33,17 +31,15 @@ import {
   type DurationPart,
   type ProcessSegment,
 } from "./message/messageHelpers";
-import { ProcessGroup, ReasoningRow, RunningRow } from "./message/MessageProcessBlocks";
+import { ReasoningRow, RunningRow, ProcessSegments } from "./message/MessageProcessBlocks";
 import { TurnErrorCard, TurnIncompleteBanner } from "./message/TurnErrorCard";
 import { UserMessageRow } from "./message/UserMessageRow";
 import { ToolCall } from "./ToolCall";
 
 export {
   buildProcessSummary,
-  foldWorkingLabel,
   formatMessageClock,
   formatRunDuration,
-  isLiveAssistantWork,
   isUserMessageOverLineLimit,
   processSegments,
   summarizeProcessGroup,
@@ -202,31 +198,16 @@ export const Message = memo(function Message({
     );
   };
 
-  const renderProcess = (grouped: boolean) => segments.map((segment, position) => {
-    if (segment.kind === "text") {
-      return (
-        <div key={segment.key} className="dshc-process-text dshc-md dshc-md-prose" data-chat-group-part="response">
-          <Markdown content={segment.text} isStreaming={working && position === segments.length - 1 && !hasContent} />
-        </div>
-      );
-    }
-    const active = working && position === segments.length - 1 && (!hasContent || hasRunningTool);
-    return (
-      <ProcessGroup
-        key={segment.key}
-        grouped={grouped}
-        live={active}
-        autoOpen={active}
-        summary={summarizeProcessGroup(
-          segment.thinking,
-          segment.members.flatMap(({ step }) => (step.kind === "tool" ? [step.call] : [])),
-        )}
-        activity={segment.activity}
-      >
-        {segment.members.map(({ step, index }) => renderStep(step, index))}
-      </ProcessGroup>
-    );
-  });
+  const renderProcess = (grouped: boolean) => (
+    <ProcessSegments
+      segments={segments}
+      grouped={grouped}
+      working={working}
+      hasContent={hasContent}
+      hasRunningTool={hasRunningTool}
+      renderStep={renderStep}
+    />
+  );
 
   const canCollapse = hasProcess;
   const settledProcessVisible = hasProcess && effectiveProcessOpen;

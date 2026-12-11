@@ -5,10 +5,10 @@
  * Isolates forked side-session startup/binding, transcript event dispatching,
  * and slash-command execution from React state orchestration.
  */
+import { parseSlashCommandText, sameLocalPath } from "@qianji/protocol";
 import type { Dispatch, MutableRefObject, SetStateAction } from "react";
 import { agent } from "../../lib/agent";
-import { harnessRuntimes, parseLeadingSlashCommand } from "../../lib/harnessRuntime";
-import { sameLocalPath } from "../../lib/pathIdentity";
+import { harnessRuntimes } from "../../lib/harnessRuntime";
 import {
   completeAssistant,
   endToolCall,
@@ -225,10 +225,10 @@ export async function tryRunSideChatSlashCommand(
     reportError: (reason: unknown) => string;
   },
 ): Promise<SideChatSlashResult> {
-  const slash = parseLeadingSlashCommand(message);
+  const slash = parseSlashCommandText(message);
   if (slash === null) return { kind: "passthrough" };
   try {
-    const commandResult = await harnessRuntimes.runCommand(runtimeId, slash.name, slash.rawArgs);
+    const commandResult = await harnessRuntimes.runCommand(runtimeId, slash.command, slash.args);
     if (!commandResult.handled) return { kind: "passthrough" };
     if (commandResult.clientAction === "clear") {
       deps.restart();
@@ -259,7 +259,7 @@ export async function tryRunSideChatSlashCommand(
     }
     const now = Date.now();
     const nonce = `${now}-${Math.random().toString(36).slice(2, 7)}`;
-    const outputText = commandResult.output ?? `已执行 \`/${slash.name}\`。`;
+    const outputText = commandResult.output ?? `已执行 \`/${slash.command}\`。`;
     deps.setMessages((current) => [
       ...current,
       { id: `side-slash-user-${nonce}`, role: "user", content: message, timestamp: now },

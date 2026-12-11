@@ -4,7 +4,6 @@ import { CoreSidebarHeader, CoreSidebarPrimaryNav, SidebarPluginNavItems } from 
 import { CoreSidebarFooter, CoreSidebarRoot } from "./CoreSidebarPlugin";
 import {
   computeMenuPlacement,
-  computeMenuTop,
   CoreSidebarSessionRow,
   CoreSidebarThreads,
   openSidebarProjectMenu,
@@ -21,7 +20,6 @@ export const CORE_SIDEBAR_PLUGIN_ID = "core-sidebar";
 export {
   clampPopoverTop,
   computeMenuPlacement,
-  computeMenuTop,
   CoreSidebarFooter,
   CoreSidebarHeader,
   CoreSidebarPrimaryNav,

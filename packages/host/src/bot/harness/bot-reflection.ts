@@ -22,12 +22,8 @@ import { stripMarkdownFormatting } from "../store-activity-helpers.ts";
 import { appendActivityRecord, createRichGoalRecord, createSpaceRecord, updateGoalRecord } from "../store-discovery.ts";
 import { upsertPersonalizedIdeas } from "../store-ideas.ts";
 import { rememberPreferenceEntry } from "../store-proactive.ts";
-import {
-  isTrivialGreetingText,
-  isUntitledSideChatTitle,
-  stripThinkAndConnectorNoise,
-  truncateCodepoints,
-} from "../store-turn-namer.ts";
+import { isTrivialGreetingText, isUntitledSideChatTitle, stripThinkAndConnectorNoise } from "../store-turn-namer.ts";
+import { truncateCodepoints } from "../store-text.ts";
 
 interface ReflectionGoalDraft {
   title: string;

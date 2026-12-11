@@ -3,10 +3,10 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
   DiagramBlock,
-  clampDiagramZoom,
   diagramKindForLanguage,
   diagramZoomFromWheel,
 } from "../src/components/DiagramBlock";
+import { clampDiagramZoom } from "../src/builtin-plugins/diagram-viewer/diagramEngine";
 import { Markdown } from "../src/components/Markdown";
 import { test } from "vitest";
 import { withQueryClient } from "./support/withQueryClient";

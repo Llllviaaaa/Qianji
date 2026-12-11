@@ -14,7 +14,7 @@ import type { BuiltinPluginDefinition } from "./agent-plugins.ts";
 import type { ClientBundleRegistry } from "./client-bundles.ts";
 import { importExternalModule, installHostModuleBridge } from "./plugin-bridge.ts";
 import { resolveCandidates, type ResolvedCandidate } from "./plugin-candidates.ts";
-import { pathComparisonKey } from "./plugin-manifest.ts";
+import { pathComparisonKey } from "./plugin-paths.ts";
 import type { MountedFiber, PluginRuntimeState } from "./plugin-runtime-state.ts";
 import { runWithPluginId } from "./plugin-scopes.ts";
 import { errorDetailWithStack, flushImmediate, resolveCordisPluginExport, signatureOf } from "./plugin-util.ts";

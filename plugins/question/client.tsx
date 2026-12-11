@@ -3,16 +3,15 @@ import type { Context } from "@deepseek-ai/cordis";
 import type { SlotComponentProps, SlotPropsOf } from "@qianji/client-slots";
 import { ChevronDown, ChevronRight, CircleHelp, LoaderCircle } from "lucide-react";
 import { QuestionApprovalCard } from "./approval-card.tsx";
-import { buildInitialQuestionAnswers } from "./approval-helpers.ts";
 import {
   normalizeQuestionnaireInput,
-  parseQuestionEnvelopeFromRequest,
+  readQuestionEnvelope,
   parseQuestionResultPayload,
   type QuestionEnvelope,
 } from "./shared.ts";
 import { QUESTION_SCOPED_CSS } from "./styles.ts";
 
-export { QuestionApprovalCard, buildInitialQuestionAnswers };
+export { QuestionApprovalCard };
 
 export const name = "question";
 export const inject = ["slots", "styles"];
@@ -90,7 +89,7 @@ export function apply(ctx: Context): void {
     {
       id: "question:approval-dialog",
       priority: 30,
-      select: (props) => parseQuestionEnvelopeFromRequest(props.request) ?? false,
+      select: (props) => readQuestionEnvelope(props.request) ?? false,
       component: QuestionApprovalCard,
     },
   );

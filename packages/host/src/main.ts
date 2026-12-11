@@ -14,6 +14,8 @@ import { randomBytes } from "node:crypto";
 import { createInterface } from "node:readline";
 import { join } from "node:path";
 import { Logger, type Exporter } from "@deepseek-ai/cordis";
+import { requireFlagValue } from "./argv.ts";
+import { loggedPluginSync } from "./plugin-sync.ts";
 import { builtinPluginDefinitions, corePlugins } from "./agent-plugins.ts";
 import {
   startBotCompanionHost,
@@ -36,6 +38,7 @@ import { createHost } from "./host.ts";
 import { logFileExporter } from "./log-file.ts";
 import { PluginManager } from "./plugin-manager.ts";
 import * as pluginsRpc from "./plugins-rpc.ts";
+import { computerHelperPathFromEnv, harnessTokenFromEnv } from "./host-env.ts";
 import { readDefaultModel } from "./providers.ts";
 import { dpapiCodec, fileSecretStore } from "./secrets.ts";
 import { watchEventLoopStalls } from "./stall-watch.ts";
@@ -55,12 +58,7 @@ export function parseOptions(argv: readonly string[]): MainOptions {
   const options: MainOptions = { dataDir: "", port: 0, pageOrigins: [], exitWithStdin: false };
   for (let index = 0; index < argv.length; index += 1) {
     const flag = argv[index];
-    const value = (): string => {
-      const next = argv[index + 1];
-      if (next === undefined) throw new Error(`${flag} needs a value`);
-      index += 1;
-      return next;
-    };
+    const value = (): string => requireFlagValue(argv, index++, flag);
     if (flag === "--port") options.port = Number(value());
     else if (flag === "--data-dir") options.dataDir = value();
     else if (flag === "--page-origin") options.pageOrigins.push(value());
@@ -124,7 +122,7 @@ export async function main(argv: readonly string[]): Promise<void> {
   const { dataDir } = options;
   activeLogsDir = join(dataDir, "logs");
 
-  let token = process.env.QIANJI_HARNESS_TOKEN || process.env.PID_HARNESS_TOKEN;
+  let token = harnessTokenFromEnv();
   if (token === undefined || token === "") {
     token = randomBytes(32).toString("base64url");
     process.stderr.write(`[harness] QIANJI_HARNESS_TOKEN not set; generated ${token}\n`);
@@ -174,7 +172,7 @@ export async function main(argv: readonly string[]): Promise<void> {
         logger.info("%s", note);
       }
     }
-    const computerHelper = process.env.QIANJI_COMPUTER_HELPER || process.env.PID_COMPUTER_HELPER;
+    const computerHelper = computerHelperPathFromEnv();
     let latestDesktopExe: string | undefined;
     const pluginManager = new PluginManager(host.ctx, {
       dataDir,
@@ -207,13 +205,9 @@ export async function main(argv: readonly string[]): Promise<void> {
     managerRef.current = pluginManager;
     await host.ctx.plugin(pluginsRpc, { manager: pluginManager });
 
-    reload = async () => {
-      const changed = await pluginManager.sync({ reason: "reloaded" });
-      if (changed.length > 0) logger.info("loaded %s", changed.join(", "));
-      return changed;
-    };
-    const initialChanged = await pluginManager.sync();
-    if (initialChanged.length > 0) logger.info("loaded %s", initialChanged.join(", "));
+    const sync = loggedPluginSync(pluginManager, logger);
+    reload = () => sync({ reason: "reloaded" });
+    await sync();
 
     const webServer = host.ctx.get("webServer");
     if (webServer === undefined) {

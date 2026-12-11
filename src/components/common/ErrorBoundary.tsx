@@ -461,5 +461,4 @@ export class RegionErrorBoundary extends Component<RegionErrorBoundaryProps, Reg
   }
 }
 
-export { PluginSlot, type PluginSlotContextMap, type PluginSlotName, type PluginSlotProps } from "./PluginSlot";
 

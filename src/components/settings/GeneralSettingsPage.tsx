@@ -5,9 +5,10 @@ import { agent } from "../../lib/agent";
 import { queryKeys } from "../../lib/queries";
 import type { AppSettings } from "../../types";
 import { NAV_SPRING, Row, Section, SettingsSelect, SettingsSwitch, type Update } from "./settingsPrimitives";
+import { isTauriDesktop } from "../../lib/tauriRuntime";
 
 export function GeneralPage({ form, update }: { form: AppSettings; update: Update }) {
-  const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+  const inTauri = isTauriDesktop();
   const editorsQuery = useQuery({
     queryKey: queryKeys.workspaceEditors(),
     queryFn: () => agent.listWorkspaceEditors(),

@@ -2,6 +2,7 @@
  * Rich-media clipboard paste extraction, file staging (`bot.files.stageUpload`),
  * and thumbnail / media-chip preview strip for `BotChatComposer`.
  */
+import { formatBotFileBytes } from "./botFileDisplay";
 import type { ReactElement } from "react";
 import {
   AudioLines,
@@ -297,13 +298,6 @@ export async function convertDataUrlsToBotAttachments(
   return loaded;
 }
 
-export function formatAttachmentBytes(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes <= 0) return "";
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
 function renderMediaChipIcon(att: AttachmentPayload): ReactElement {
   const name = att.fileName;
   if (att.mimeType.startsWith("video/") || VIDEO_EXT_RE.test(name)) return <Film size={15} strokeWidth={1.85} />;
@@ -344,7 +338,7 @@ export function BotComposerAttachmentStrip(props: {
                     title: att.fileName,
                     inlineDataBase64: att.data,
                     inlineMimeType: att.mimeType,
-                    sizeLabel: formatAttachmentBytes(att.size),
+                    sizeLabel: formatBotFileBytes(att.size),
                   })
                 }
               >
@@ -364,7 +358,7 @@ export function BotComposerAttachmentStrip(props: {
 
         const dot = att.fileName.lastIndexOf(".");
         const ext = dot > 0 ? att.fileName.slice(dot + 1).toUpperCase().slice(0, 6) : "FILE";
-        const sizeStr = formatAttachmentBytes(att.size);
+        const sizeStr = formatBotFileBytes(att.size);
         const subMeta = [ext, sizeStr].filter(Boolean).join(" · ");
 
         return (

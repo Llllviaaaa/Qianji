@@ -28,15 +28,10 @@ import {
   liveActivityLabel,
   processSegments,
   settledEmptyTurnHint,
-  summarizeProcessGroup,
   TRANSCRIPT_POLICIES,
   workDurationMs,
 } from "../../components/message/messageHelpers";
-import {
-  ProcessGroup,
-  ReasoningRow,
-  RunningRow,
-} from "../../components/message/MessageProcessBlocks";
+import { ReasoningRow, RunningRow, ProcessSegments } from "../../components/message/MessageProcessBlocks";
 import {
   DEFAULT_TURN_CONTINUE_PROMPT,
   DEFAULT_TURN_RETRY_PROMPT,
@@ -46,7 +41,7 @@ import {
 import { ToolCall } from "../../components/ToolCall";
 import { goalToolKind } from "../../lib/activeGoal";
 import { deriveTurnPlanState } from "../../lib/envSources";
-import { extractInlineThinking, foldThinking } from "../../lib/thinkingDisplay";
+import { extractInlineThinking, foldThinking } from "@qianji/protocol";
 import { normalizeTranscriptDensity } from "../../lib/transcriptDensity";
 import { groupTranscriptMessages } from "../../lib/transcriptTurns";
 import { useAppStore } from "../../store";
@@ -286,39 +281,16 @@ export function HostAssistantMessageFactory({
     );
   };
 
-  const renderProcess = (grouped: boolean): ReactNode =>
-    segments.map((segment, position) => {
-      if (segment.kind === "text") {
-        return (
-          <div
-            key={segment.key}
-            className="dshc-process-text dshc-md dshc-md-prose"
-            data-chat-group-part="response"
-          >
-            <Markdown
-              content={segment.text}
-              isStreaming={working && position === segments.length - 1 && !hasContent}
-            />
-          </div>
-        );
-      }
-      const active = working && position === segments.length - 1 && (!hasContent || hasRunningTool);
-      return (
-        <ProcessGroup
-          key={segment.key}
-          grouped={grouped}
-          live={active}
-          autoOpen={active}
-          summary={summarizeProcessGroup(
-            segment.thinking,
-            segment.members.flatMap(({ step }) => (step.kind === "tool" ? [step.call] : [])),
-          )}
-          activity={segment.activity}
-        >
-          {segment.members.map(({ step, index }) => renderStep(step, index))}
-        </ProcessGroup>
-      );
-    });
+  const renderProcess = (grouped: boolean): ReactNode => (
+    <ProcessSegments
+      segments={segments}
+      grouped={grouped}
+      working={working}
+      hasContent={hasContent}
+      hasRunningTool={hasRunningTool}
+      renderStep={renderStep}
+    />
+  );
 
   const canCollapse = hasProcess;
   const settledProcessVisible = hasProcess && effectiveProcessOpen;

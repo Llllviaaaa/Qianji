@@ -124,6 +124,38 @@ test("primary sidebar stays pinned across split-screen/narrow resizes, previews 
   await expect(sidebarPanel).toHaveAttribute("data-sidebar-panel-state", "pinned");
 });
 
+test("several open panes leave the conversation 360px, and stack when they no longer fit side by side", async ({
+  app,
+}) => {
+  await app.setViewportSize({ width: 1360, height: 860 });
+  for (const tab of ["files", "preview", "review"]) {
+    await app.locator(`.pid-wb-topbar-controls [data-wb-tab="${tab}"]`).click();
+  }
+
+  const workbench = app.getByRole("complementary", { name: "右侧工作台" });
+  const grid = workbench.locator(".pid-wb-panes-grid");
+  const conversationWidth = async () => (await app.locator(".stage-canvas").boundingBox())?.width ?? 0;
+  const paneColumns = async () => {
+    const boxes = await Promise.all(
+      ["files", "preview", "review"].map((id) => workbench.locator(`[data-pane-id="${id}"]`).boundingBox()),
+    );
+    return new Set(boxes.map((box) => Math.round(box?.x ?? -1))).size;
+  };
+  await expect(grid).toHaveAttribute("data-has-horizontal-split", "true");
+  await expect.poll(conversationWidth).toBeGreaterThanOrEqual(359);
+  expect(await paneColumns()).toBe(2);
+
+  // Too narrow for two columns beside a 360px conversation.
+  await app.setViewportSize({ width: 1000, height: 860 });
+  await expect(grid).toHaveAttribute("data-has-horizontal-split", "false");
+  await expect.poll(conversationWidth).toBeGreaterThanOrEqual(359);
+  expect(await paneColumns()).toBe(1);
+
+  // The saved layout comes back with the room.
+  await app.setViewportSize({ width: 1360, height: 860 });
+  await expect(grid).toHaveAttribute("data-has-horizontal-split", "true");
+});
+
 test("right workbench prioritizes top-and-bottom stacking and supports pointer dragging into side-by-side or vertical splits", async ({
   app,
 }) => {
@@ -148,11 +180,16 @@ test("right workbench prioritizes top-and-bottom stacking and supports pointer d
   expect(filesVertBox.y + filesVertBox.height).toBeLessThanOrEqual(previewVertBox.y + 3);
 
   // 2. Pointer-drag Files header onto the right edge of Browser Preview -> arranges side-by-side (Preview left, Files right).
-  const filesHeader = filesPane.locator(".pid-wb-pane-header");
-  const hdrBox = await filesHeader.boundingBox();
-  if (!hdrBox) throw new Error("Missing files header bounding box");
-  await app.mouse.move(hdrBox.x + 40, hdrBox.y + hdrBox.height / 2);
-  await app.mouse.down();
+  const switcher = filesPane.locator(".pid-wb-pane-switcher-btn");
+  const switcherMenu = filesPane.getByRole("menu", { name: "切换右侧面板" });
+  const grabFilesHeader = async () => {
+    const header = await filesPane.locator(".pid-wb-pane-header").boundingBox();
+    const title = await filesPane.locator(".pid-wb-pane-title-anchor").boundingBox();
+    if (!header || !title) throw new Error("Missing files header bounding box");
+    await app.mouse.move(title.x + title.width + 6, header.y + header.height / 2);
+    await app.mouse.down();
+  };
+  await grabFilesHeader();
   await app.mouse.move(previewVertBox.x + previewVertBox.width - 18, previewVertBox.y + previewVertBox.height / 2, {
     steps: 10,
   });
@@ -167,10 +204,10 @@ test("right workbench prioritizes top-and-bottom stacking and supports pointer d
   expect(Math.abs(filesHorizBox.y - previewHorizBox.y)).toBeLessThanOrEqual(3);
   expect(previewHorizBox.x + previewHorizBox.width).toBeLessThanOrEqual(filesHorizBox.x + 3);
 
-  // 3. Pointer-drag Files header onto the top edge of Browser Preview -> returns to top-and-bottom (Files on top).
-  const hdrHorizBox = await filesHeader.boundingBox();
-  if (!hdrHorizBox) throw new Error("Missing horizontal files header box");
-  await app.mouse.move(hdrHorizBox.x + 40, hdrHorizBox.y + hdrHorizBox.height / 2);
+  // 3. Drag Files by its title onto the top edge of Browser Preview -> returns to top-and-bottom (Files on top).
+  const titleBox = await switcher.boundingBox();
+  if (!titleBox) throw new Error("Missing files title bounding box");
+  await app.mouse.move(titleBox.x + titleBox.width / 2, titleBox.y + titleBox.height / 2);
   await app.mouse.down();
   await app.mouse.move(previewHorizBox.x + previewHorizBox.width / 2, previewHorizBox.y + 18, { steps: 10 });
   await expect(previewPane.locator(".pid-wb-drop-indicator.zone-top")).toBeVisible();
@@ -183,4 +220,19 @@ test("right workbench prioritizes top-and-bottom stacking and supports pointer d
   if (!filesFinalBox || !previewFinalBox) throw new Error("Missing final vertical pane boxes");
   expect(Math.abs(filesFinalBox.x - previewFinalBox.x)).toBeLessThanOrEqual(3);
   expect(filesFinalBox.y + filesFinalBox.height).toBeLessThanOrEqual(previewFinalBox.y + 3);
+
+  // 4. A drag that ends back on the title does not open the switcher; a plain click does.
+  await expect(switcherMenu).toBeHidden();
+  const restingBox = await switcher.boundingBox();
+  if (!restingBox) throw new Error("Missing files title bounding box");
+  const centerX = restingBox.x + restingBox.width / 2;
+  const centerY = restingBox.y + restingBox.height / 2;
+  await app.mouse.move(centerX, centerY);
+  await app.mouse.down();
+  await app.mouse.move(centerX + 20, centerY, { steps: 4 });
+  await app.mouse.move(centerX, centerY, { steps: 4 });
+  await app.mouse.up();
+  await expect(switcherMenu).toBeHidden();
+  await switcher.click();
+  await expect(switcherMenu).toBeVisible();
 });

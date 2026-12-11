@@ -6,7 +6,7 @@ import type {
   WorkspaceTrustEntry,
   WorkspaceTrustListResult,
 } from "@qianji/protocol";
-import { normalizeLocalPath, sameLocalPath } from "../../lib/pathIdentity";
+import { localPathKey, sameLocalPath } from "@qianji/protocol";
 import { STORAGE_KEYS } from "../../lib/storageKeys";
 import type {
   GitSnapshot,
@@ -59,7 +59,7 @@ export function dedupeWorkspaces(paths: readonly string[]): string[] {
   for (const raw of paths) {
     const trimmed = raw.trim();
     if (trimmed === "") continue;
-    const key = normalizeLocalPath(trimmed);
+    const key = localPathKey(trimmed);
     if (key === "" || seen.has(key)) continue;
     seen.add(key);
     out.push(trimmed);

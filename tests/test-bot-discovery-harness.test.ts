@@ -20,8 +20,8 @@ import { Tools } from "@qianji/tools";
 import { Ui } from "@qianji/ui";
 import { BotCompanionHarness, BotStateStore, DEFAULT_FEED_INSTRUCTIONS, ProactivePulseEngine } from "../packages/host/src/bot/index";
 import { registerBotRpcMethods } from "../packages/host/src/bot/bot-rpc";
-import { formatRelativeFeedTime } from "../packages/host/src/bot/store-discovery";
 import { createBotHarnessHost } from "../packages/host/src/bot/harness/bot-tools-host";
+import { formatFeedRelativeTime } from "@qianji/protocol";
 
 class MockRpc extends Service implements RpcService {
   static provide = "rpc";
@@ -232,8 +232,8 @@ describe("Bot V2 Discovery Backend, Edition Engine, Idea Blueprints & Companion 
     });
 
     const now = Date.now();
-    expect(formatRelativeFeedTime(now - 10_000, now)).toBe("刚刚");
-    expect(formatRelativeFeedTime(now - 18 * 60_000, now)).toBe("18分钟前");
+    expect(formatFeedRelativeTime(now - 10_000, undefined, now)).toBe("刚刚");
+    expect(formatFeedRelativeTime(now - 18 * 60_000, undefined, now)).toBe("18分钟前");
 
     await store.createGoal({
       title: "核对云算力月度账单异常", category: "金融",

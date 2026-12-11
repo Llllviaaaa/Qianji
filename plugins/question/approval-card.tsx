@@ -1,19 +1,18 @@
+import { answerForCustomText, answerForOption, buildInitialQuestionAnswers, toggleMultiOptionAnswer } from "@qianji/protocol";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { SlotComponentProps, SlotPropsOf } from "@qianji/client-slots";
 import { ArrowLeft, ArrowRight, Check, CircleHelp, X } from "lucide-react";
 import {
   OTHER_OPTION_VALUE,
-  buildInitialQuestionAnswers,
   buildQuestionOptionRows,
   isQuestionOptionActive,
   isTypingInExternalEditable,
-  toggleMultiOptionAnswer,
 } from "./approval-helpers.ts";
 import {
   formatAnswerDisplay,
   isAllQuestionsAnswered,
   isQuestionAnswered,
-  parseQuestionEnvelopeFromRequest,
+  readQuestionEnvelope,
   serializeQuestionResponse,
   type QuestionAnswerItem,
   type QuestionEnvelope,
@@ -28,7 +27,7 @@ type ApprovalProps = SlotComponentProps<
 >;
 
 export function QuestionApprovalCard({ request, onAnswer, selected }: ApprovalProps) {
-  const envelope = selected ?? parseQuestionEnvelopeFromRequest(request);
+  const envelope = selected ?? readQuestionEnvelope(request);
   const requestId = typeof request.id === "string" ? request.id : "";
 
   const [trackedRequestId, setTrackedRequestId] = useState(requestId);
@@ -115,28 +114,11 @@ export function QuestionApprovalCard({ request, onAnswer, selected }: ApprovalPr
       return;
     }
     setOtherOpen(false);
-    if (target.type === "confirm") {
-      updateAnswer({
-        id: target.id,
-        question: target.question,
-        type: "confirm",
-        value: optValue === "yes",
-        label: optLabel,
-      });
-      return;
-    }
     if (target.multiple) {
       toggleMultiOption(target, optValue, optLabel);
       return;
     }
-    updateAnswer({
-      id: target.id,
-      question: target.question,
-      type: target.type,
-      value: optValue,
-      label: optLabel,
-      wasCustom: false,
-    });
+    updateAnswer(answerForOption(target, optValue, optLabel));
   };
 
   const commitCustomOther = () => {
@@ -148,14 +130,7 @@ export function QuestionApprovalCard({ request, onAnswer, selected }: ApprovalPr
       setOtherOpen(false);
       return;
     }
-    updateAnswer({
-      id: question.id,
-      question: question.question,
-      type: question.type,
-      value: trimmed,
-      label: trimmed,
-      wasCustom: true,
-    });
+    updateAnswer(answerForCustomText(question, trimmed));
     setOtherOpen(false);
   };
 
@@ -324,13 +299,7 @@ export function QuestionApprovalCard({ request, onAnswer, selected }: ApprovalPr
                     onClick={() => selectSingleOption(question, opt.value, opt.label)}
                     onDoubleClick={() => {
                       if (!question.multiple && opt.value !== OTHER_OPTION_VALUE && !many) {
-                        const directAns: QuestionAnswerItem = {
-                          id: question.id,
-                          question: question.question,
-                          type: question.type,
-                          value: question.type === "confirm" ? opt.value === "yes" : opt.value,
-                          label: opt.label,
-                        };
+                        const directAns = answerForOption(question, opt.value, opt.label);
                         submitAnswerPayload({ value: serializeQuestionResponse([directAns], false) });
                       }
                     }}

@@ -1,3 +1,4 @@
+import { sanitizePreviewUrl, formatDraftCommentsPrompt, type CodeReviewComment } from "@qianji/protocol";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -8,7 +9,7 @@ import { Context } from "@deepseek-ai/cordis";
 import { codeReviewPlugin } from "../src/builtin-plugins/code-review";
 import { CoreTopbarControls, coreWorkbenchPlugin } from "../src/builtin-plugins/core-workbench";
 import { webPreviewPlugin } from "../src/builtin-plugins/web-preview";
-import { BrowserPreviewTab, sanitizePreviewUrl } from "../src/components/workbench/BrowserPreviewTab";
+import { BrowserPreviewTab } from "../src/components/workbench/BrowserPreviewTab";
 import { CodeWorkspacePane } from "../src/components/workbench/CodeWorkspacePane";
 import { partitionAiCommentsForFile } from "../src/components/workbench/DiffInlineComments";
 import { ReviewDiffTab } from "../src/components/workbench/ReviewDiffTab";
@@ -21,17 +22,8 @@ import {
   SlotKernelProvider,
   SlotRegistry,
 } from "../src/kernel/slots";
-import type { CodeReviewComment } from "../src/lib/codeReview";
 import { useAppStore } from "../src/store";
-import {
-  clampSplitRatio,
-  computeGridColumns,
-  computeTileLayout,
-  detectPaneDropZone,
-  formatDraftDiffCommentsPrompt,
-  selectDraftCommentsForCwd,
-  useWorkbenchLayoutStore,
-} from "../src/store/workbenchLayoutStore";
+import { clampSplitRatio, computeTileLayout, detectPaneDropZone, selectDraftCommentsForCwd, useWorkbenchLayoutStore } from "../src/store/workbenchLayoutStore";
 import { useWorkbenchStore } from "../src/store/workbenchStore";
 import type { GitSnapshot, UiMessage } from "../src/types";
 
@@ -140,11 +132,6 @@ describe("Claude Desktop 2D Multi-Pane Right Workbench & Hairline Inspector", ()
     expect(twoLayout.hasHorizontalSplit).toBe(false);
     expect(twoLayout.panes.review).toEqual({ left: 0, top: 0, width: 1, height: 0.5 });
     expect(twoLayout.panes.preview).toEqual({ left: 0, top: 0.5, width: 1, height: 0.5 });
-    expect(computeGridColumns(["review", "preview"], "vertical", null)).toEqual({
-      col1: ["review", "preview"],
-      col2: [],
-      hasCol2: false,
-    });
 
     // Opening 3rd & 4th panes expands to 2x2 balanced binary split tree.
     layout.togglePane("files");
@@ -361,7 +348,7 @@ describe("Claude Desktop 2D Multi-Pane Right Workbench & Hairline Inspector", ()
 
     const commentsA = selectDraftCommentsForCwd(useWorkbenchLayoutStore.getState(), repoA);
     expect(commentsA).toHaveLength(1);
-    expect(formatDraftDiffCommentsPrompt(commentsA)).toContain("src/App.tsx:42");
+    expect(formatDraftCommentsPrompt(commentsA)).toContain("src/App.tsx:42");
 
     const aiComments: CodeReviewComment[] = [
       {

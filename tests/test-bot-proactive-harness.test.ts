@@ -8,7 +8,7 @@ import { createServer as createHttpServer } from "node:http";
 import { createServer as createNetServer, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Service, type Context } from "@deepseek-ai/cordis";
 import { AgentLoop } from "@qianji/agent-loop";
 import { Credentials, LlmService, type LlmRequest, type StreamChunk } from "@qianji/llm";
@@ -209,6 +209,11 @@ describe("Independent Proactive Bot Harness & 4 Real Connectors", () => {
     const imap = await startMockImapServer(() => mailList);
     const smtp = await startMockSmtpServer();
 
+    // Both meetings must fall on "today", so run at noon whatever the wall clock says.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date().setHours(12, 0, 0, 0) });
+    cleanups.push(() => {
+      vi.useRealTimers();
+    });
     const now = Date.now();
     const mStart = new Date(now + 10 * 60_000);
     const mEnd = new Date(now + 70 * 60_000);

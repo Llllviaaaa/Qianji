@@ -398,46 +398,6 @@
 
 /* ── 4. Settings `声音和虚拟形象` Frameless Live2D Cards & Importer ──────── */
 
-.qj-settings-voice-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.qj-settings-voice-sub {
-  margin-top: 3px;
-  font-size: 12.5px;
-  color: var(--qj-text-secondary);
-}
-
-.qj-portal-studio-launch-btn {
-  height: 34px;
-  padding: 0 14px;
-  border-radius: 9999px;
-  border: 1px solid var(--qj-border-default);
-  background: var(--qj-bg-surface);
-  color: var(--qj-text-primary);
-  font-size: 12.5px;
-  font-weight: 540;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  cursor: pointer;
-  flex-shrink: 0;
-  box-shadow: var(--pi-shadow-card);
-  transition: transform 140ms ease-out, background-color 140ms ease-out;
-}
-
-.qj-portal-studio-launch-btn svg {
-  color: var(--qj-brand-primary);
-}
-
-.qj-portal-studio-launch-btn:hover {
-  background: var(--qj-bg-elevated);
-}
-
 .qj-settings-char-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

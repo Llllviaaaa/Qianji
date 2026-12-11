@@ -155,16 +155,6 @@ export function clampUnit(v: number, min = -1, max = 1): number {
   return Math.max(min, Math.min(max, v));
 }
 
-export function resolveStageStyleMetrics(variant: Live2DStageVariant): {
-  readonly bleedFactor: number;
-  readonly borderRadiusPx: number;
-} {
-  if (variant === "card-preview") return { bleedFactor: 1, borderRadiusPx: 12 };
-  if (variant === "companion") return { bleedFactor: 1, borderRadiusPx: 22 };
-  if (variant === "hero") return { bleedFactor: 1, borderRadiusPx: 24 };
-  return { bleedFactor: 1, borderRadiusPx: 0 };
-}
-
 export function measureModelIntrinsicBounds(loaded: LoadedLive2DInstance): IntrinsicBounds {
   const model = loaded.model;
   model.scale.set(1);

@@ -89,31 +89,7 @@ export function Tooltip(props: TooltipProps): ReactElement {
 
 export { Card, IconButton, Markdown, Popover, ScrollArea };
 
-/**
- * Frozen runtime export manifest for `@qianji/client-primitives`.
- * Used by guardrail tests, `qianji_inspect`, and plugin declaration generation.
- */
-export const CLIENT_PRIMITIVES_EXPORTS = [
-  "Badge",
-  "Button",
-  "Card",
-  "Dialog",
-  "DialogSection",
-  "IconButton",
-  "Input",
-  "Markdown",
-  "Popover",
-  "ScrollArea",
-  "Select",
-  "Switch",
-  "Tabs",
-  "TabsContent",
-  "TabsList",
-  "TabsTrigger",
-  "Tooltip",
-] as const;
-
-export type ClientPrimitiveExportName = (typeof CLIENT_PRIMITIVES_EXPORTS)[number];
+export { CLIENT_PRIMITIVES_EXPORTS, type ClientPrimitiveExportName } from "@qianji/protocol";
 
 export type { CorePrimitiveFactoryKey } from "./factories";
 

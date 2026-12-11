@@ -6,14 +6,14 @@
  * - SessionService multi-runtime `runningSessionFiles` / `approvalSessionFiles`
  * - diagram-viewer `isStreaming` guard preventing per-token Mermaid/PlantUML flicker
  * - CoreSettingsShell native `settings.pages` routing (no `plugin:` prefix mismatch)
- * - inspectorHelpers `derivePlanSteps` parsing `update_plan` `items` schema
+ * - `latestTaskPlan` parsing `update_plan` `items` schema
  */
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Context } from "@deepseek-ai/cordis";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { coreSettingsPlugin } from "../src/builtin-plugins/core-settings";
-import { derivePlanSteps } from "../src/builtin-plugins/core-workbench/inspectorHelpers";
+import { latestTaskPlan } from "@qianji/protocol";
 import { diagramViewerPlugin } from "../src/builtin-plugins/diagram-viewer";
 import { registerFrontendServices } from "../src/kernel/services";
 import { ClientSlotsService, SlotHost, SlotKernelProvider, SlotRegistry } from "../src/kernel/slots";
@@ -256,7 +256,7 @@ describe("Frontend microkernel parity regressions", () => {
     }
   });
 
-  it("parses update_plan items schema in inspectorHelpers.derivePlanSteps", () => {
+  it("parses the update_plan items schema", () => {
     const messages: UiMessage[] = [
       {
         id: "m-1",
@@ -278,7 +278,7 @@ describe("Frontend microkernel parity regressions", () => {
         ],
       },
     ];
-    const steps = derivePlanSteps(messages);
+    const steps = latestTaskPlan(messages)?.steps ?? [];
     expect(steps).toHaveLength(2);
     expect(steps[0]?.text).toBe("Audit regressions");
     expect(steps[0]?.status).toBe("completed");

@@ -1,12 +1,13 @@
 /**
  * 1:1 Meta Muse Outbound Approval Queue tab (`批准`).
  */
+import type { BotActionKind } from "@qianji/protocol";
 import type { ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { ShieldCheck } from "lucide-react";
 import { useBotController, useBotSnapshot } from "./botStore";
 
-const KIND_LABELS: Record<string, string> = {
+const KIND_LABELS: Record<BotActionKind, string> = {
   "send-email": "邮件回复草稿（待发出）",
   "send-telegram": "Telegram 外发草稿",
   "send-feishu": "飞书推送草稿",

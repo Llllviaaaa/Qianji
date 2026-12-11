@@ -2,13 +2,28 @@
  * Proactive companion tools exclusively exposed inside `BotCompanionHarness`
  * (`packages/host/src/bot/harness/bot-tools.ts`).
  */
+import { parseFeedAttachment, parseFeedMetricsCard, parseFeedSourceLinks } from "../feed-payload.ts";
+import {
+  BOT_ACTION_KINDS,
+  BOT_IDEA_CAPABILITY_KINDS,
+  FREQUENCIES,
+  UNATTENDED_PERMISSIONS,
+  type UnattendedPermission,
+} from "@qianji/protocol";
 import type { LlmAdapter, ToolSchema } from "@qianji/llm";
 import type { ModelRef } from "@qianji/session";
 import { textOutput, type ToolEnv, type ToolOutput } from "@qianji/tools";
 import type {
-  BotFeedActionKind, BotFeedAttachment, BotFeedCreateParams, BotFeedEditionKind,
-  BotFeedMetricRow, BotFeedMetricsCard, BotFeedOrigin, BotFeedSourceLink,
-  BotGoalMomentumStatus, BotGoalSource, BotIdeaCapabilityItem, BotIdeaCapabilityKind, PendingBotApproval,
+  Frequency,
+  BotFeedActionKind,
+  BotFeedCreateParams,
+  BotFeedEditionKind,
+  BotFeedOrigin,
+  BotGoalMomentumStatus,
+  BotGoalSource,
+  BotIdeaCapabilityItem,
+  BotIdeaCapabilityKind,
+  PendingBotApproval,
 } from "@qianji/protocol";
 import {
   BOT_COMPUTER_NATIVE_TOOL_NAMES,
@@ -21,10 +36,10 @@ import {
 export interface BotManageScheduleInput {
   action: "list" | "create" | "update" | "toggle" | "delete" | "run_now";
   id?: string; name?: string; prompt?: string;
-  frequency?: "interval" | "hourly" | "daily" | "weekdays" | "weekly" | "once";
+  frequency?: Frequency;
   intervalMinutes?: number; hour?: number; minute?: number; weekday?: number;
   runAtIso?: string; delayMinutes?: number; enabled?: boolean;
-  permissionMode?: "read-only" | "ask" | "workspace-write";
+  permissionMode?: UnattendedPermission;
 }
 
 export interface BotManageGoalInput {
@@ -71,7 +86,7 @@ export const BOT_NATIVE_TOOL_SCHEMAS: readonly ToolSchema[] = [
     parameters: {
       type: "object",
       properties: {
-        kind: { type: "string", enum: ["send-email", "send-telegram", "send-feishu", "send-slack", "github-comment", "notion-page", "trigger-webhook", "shell"] },
+        kind: { type: "string", enum: [...BOT_ACTION_KINDS] },
         title: { type: "string" }, summary: { type: "string" },
         recipient: { type: "string" }, subject: { type: "string" }, draftBody: { type: "string" }, command: { type: "string" },
       },
@@ -86,10 +101,10 @@ export const BOT_NATIVE_TOOL_SCHEMAS: readonly ToolSchema[] = [
       properties: {
         action: { type: "string", enum: ["list", "create", "update", "toggle", "delete", "run_now"] },
         id: { type: "string" }, name: { type: "string" }, prompt: { type: "string" },
-        frequency: { type: "string", enum: ["interval", "hourly", "daily", "weekdays", "weekly", "once"] },
+        frequency: { type: "string", enum: [...FREQUENCIES] },
         intervalMinutes: { type: "integer" }, hour: { type: "integer" }, minute: { type: "integer" }, weekday: { type: "integer" },
         runAtIso: { type: "string" }, delayMinutes: { type: "number" }, enabled: { type: "boolean" },
-        permissionMode: { type: "string", enum: ["read-only", "ask", "workspace-write"] },
+        permissionMode: { type: "string", enum: [...UNATTENDED_PERMISSIONS] },
       },
       required: ["action"],
     },
@@ -176,7 +191,7 @@ export const BOT_NATIVE_TOOL_SCHEMAS: readonly ToolSchema[] = [
           items: {
             type: "object",
             properties: {
-              kind: { type: "string", enum: ["space", "schedule", "doc", "goal", "workbench", "reminder"] },
+              kind: { type: "string", enum: [...BOT_IDEA_CAPABILITY_KINDS] },
               title: { type: "string" }, subtitle: { type: "string" }, ready: { type: "boolean" },
             },
             required: ["kind", "title", "subtitle"],
@@ -231,56 +246,7 @@ export function getBotNativeToolSchemas(
     return true;
   });
 }
-const VALID_IDEA_CAP_KINDS = new Set<BotIdeaCapabilityKind>(["space", "schedule", "doc", "goal", "workbench", "reminder"]);
-
-function extractSourceLinks(raw: unknown): BotFeedSourceLink[] | undefined {
-  if (!Array.isArray(raw)) return undefined;
-  const links = raw.flatMap((it) => {
-    if (!it || typeof it !== "object" || Array.isArray(it)) return [];
-    const rec = it as Record<string, unknown>;
-    return typeof rec.label === "string" && typeof rec.url === "string" && rec.url.trim() !== "" ? [{ label: rec.label, url: rec.url }] : [];
-  });
-  return links.length > 0 ? links : undefined;
-}
-
-function extractMetricsCard(raw: unknown): BotFeedMetricsCard | undefined {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
-  const rec = raw as Record<string, unknown>;
-  if (typeof rec.title !== "string" || !Array.isArray(rec.rows)) return undefined;
-  const rows: BotFeedMetricRow[] = rec.rows.flatMap((r) => {
-    if (!r || typeof r !== "object" || Array.isArray(r)) return [];
-    const row = r as Record<string, unknown>;
-    if (typeof row.label !== "string" || typeof row.value !== "string") return [];
-    return [{
-      label: row.label, value: row.value,
-      ...(typeof row.sublabel === "string" ? { sublabel: row.sublabel } : {}),
-      ...(typeof row.badge === "string" ? { badge: row.badge } : {}),
-      ...(typeof row.highlight === "boolean" ? { highlight: row.highlight } : {}),
-    }];
-  });
-  return rows.length > 0 ? { title: rec.title, rows } : undefined;
-}
-
-function extractAttachment(raw: unknown): BotFeedAttachment | undefined {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
-  const rec = raw as Record<string, unknown>;
-  if (rec.kind === "none") return { kind: "none" };
-  if (rec.kind === "hero_image" && typeof rec.heroImageUrl === "string" && rec.heroImageUrl.trim() !== "") {
-    return {
-      kind: "hero_image", heroImageUrl: rec.heroImageUrl,
-      ...(typeof rec.imageAlt === "string" ? { imageAlt: rec.imageAlt } : {}),
-      ...(typeof rec.aspectRatio === "number" ? { aspectRatio: rec.aspectRatio } : {}),
-    };
-  }
-  if (rec.kind === "carousel" && Array.isArray(rec.imageUrls)) {
-    const imageUrls = rec.imageUrls.filter((u): u is string => typeof u === "string" && u.trim() !== "");
-    return imageUrls.length > 0 ? { kind: "carousel", imageUrls } : undefined;
-  }
-  if (rec.kind === "widget" && typeof rec.widgetHtml === "string" && rec.widgetHtml.trim() !== "") {
-    return { kind: "widget", ...(typeof rec.widgetTitle === "string" ? { widgetTitle: rec.widgetTitle } : {}), widgetHtml: rec.widgetHtml };
-  }
-  return undefined;
-}
+const VALID_IDEA_CAP_KINDS = new Set<BotIdeaCapabilityKind>(BOT_IDEA_CAPABILITY_KINDS);
 
 function extractCapabilities(raw: unknown): BotIdeaCapabilityItem[] | undefined {
   if (!Array.isArray(raw)) return undefined;
@@ -309,7 +275,7 @@ export async function executeBotNativeTool(
 
   if (name === "bot_stage_outbound_approval") {
     const kRaw = String(args.kind ?? "send-email");
-    const kind = kRaw === "send-telegram" || kRaw === "send-feishu" || kRaw === "send-slack" || kRaw === "github-comment" || kRaw === "notion-page" || kRaw === "trigger-webhook" || kRaw === "shell" ? kRaw : "send-email";
+    const kind = BOT_ACTION_KINDS.find((candidate) => candidate === kRaw) ?? "send-email";
     const staged = await host.stageOutboundApproval({
       kind, title: String(args.title ?? "外发确认"), summary: String(args.summary ?? "分身已为您备好外发内容草稿，确认后立即发送。"),
       ...(typeof args.recipient === "string" ? { recipient: args.recipient } : {}),
@@ -324,9 +290,9 @@ export async function executeBotNativeTool(
     const aRaw = String(args.action ?? "list");
     const action: BotManageScheduleInput["action"] = aRaw === "create" || aRaw === "update" || aRaw === "toggle" || aRaw === "delete" || aRaw === "run_now" ? aRaw : "list";
     const fRaw = args.frequency;
-    const frequency: BotManageScheduleInput["frequency"] = fRaw === "interval" || fRaw === "hourly" || fRaw === "daily" || fRaw === "weekdays" || fRaw === "weekly" || fRaw === "once" ? fRaw : undefined;
+    const frequency = FREQUENCIES.find((value) => value === fRaw);
     const pRaw = args.permissionMode;
-    const permissionMode: BotManageScheduleInput["permissionMode"] = pRaw === "read-only" || pRaw === "ask" || pRaw === "workspace-write" ? pRaw : undefined;
+    const permissionMode = UNATTENDED_PERMISSIONS.find((value) => value === pRaw);
     return textOutput(
       await host.manageSchedule({
         action,
@@ -384,9 +350,9 @@ export async function executeBotNativeTool(
     const actionKind: BotFeedActionKind | undefined = args.actionKind === "start" || args.actionKind === "discuss" ? args.actionKind : undefined;
     const origin: BotFeedOrigin | undefined = args.origin === "generated" || args.origin === "idea" ? args.origin : undefined;
     const editionKind: BotFeedEditionKind | undefined = args.editionKind === "morning" || args.editionKind === "midday" || args.editionKind === "evening" || args.editionKind === "adhoc" ? args.editionKind : undefined;
-    const attachment = extractAttachment(args.attachment);
-    const sourceLinks = extractSourceLinks(args.sourceLinks);
-    const metricsCard = extractMetricsCard(args.metricsCard);
+    const attachment = parseFeedAttachment(args.attachment);
+    const sourceLinks = parseFeedSourceLinks(args.sourceLinks);
+    const metricsCard = parseFeedMetricsCard(args.metricsCard);
     return textOutput(
       await host.publishBriefing({
         title: String(args.title ?? "主动简报"), body: String(args.body ?? ""),

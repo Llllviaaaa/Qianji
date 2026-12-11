@@ -3,7 +3,6 @@
  * filtering for the built-in `core-composer` plugin (ADR 0023 Wave 2B).
  */
 import type { AppSettings } from "@qianji/protocol";
-import type { SessionStats } from "@qianji/client";
 
 export const PERMISSION_OPTIONS: ReadonlyArray<{
   readonly value: AppSettings["permissionMode"];
@@ -36,39 +35,6 @@ export const AGENT_MODE_OPTIONS: ReadonlyArray<{
   { value: "ask", label: "问答", description: "只读回答问题，不改文件" },
 ];
 
-export interface ContextUsageMetrics {
-  readonly normalizedContextPercent: number | null;
-  readonly contextUsedThousands: number | null;
-  readonly contextWindowThousands: number | null;
-  readonly remainingContextPercent: number | null;
-}
-
-export function computeContextUsageMetrics(
-  contextUsage: SessionStats["contextUsage"] | undefined,
-): ContextUsageMetrics {
-  const normalizedContextPercent =
-    typeof contextUsage?.percent === "number" && Number.isFinite(contextUsage.percent)
-      ? Math.min(100, Math.max(0, Math.round(contextUsage.percent)))
-      : null;
-  const contextUsedTokens =
-    typeof contextUsage?.tokens === "number" && Number.isFinite(contextUsage.tokens)
-      ? Math.max(0, contextUsage.tokens)
-      : null;
-  const contextWindow =
-    typeof contextUsage?.contextWindow === "number" &&
-    Number.isFinite(contextUsage.contextWindow) &&
-    contextUsage.contextWindow > 0
-      ? contextUsage.contextWindow
-      : null;
-  return {
-    normalizedContextPercent,
-    contextUsedThousands: contextUsedTokens === null ? null : Math.round(contextUsedTokens / 1_000),
-    contextWindowThousands: contextWindow === null ? null : Math.round(contextWindow / 1_000),
-    remainingContextPercent:
-      normalizedContextPercent === null ? null : Math.max(0, 100 - normalizedContextPercent),
-  };
-}
-
 export function buildComposerPlaceholder(options: {
   readonly disabled?: boolean;
   readonly isStreaming: boolean;
@@ -90,82 +56,9 @@ export function buildComposerPlaceholder(options: {
     : `继续对话，用 / 调用命令${idleTail}`;
 }
 
-export function formatSendShortcutHint(requireCtrlEnter: boolean): string {
-  return requireCtrlEnter ? "Ctrl+Enter" : "Enter";
-}
-
-export function resolveChatEnterAction(
-  event: {
-    readonly key: string;
-    readonly ctrlKey: boolean;
-    readonly metaKey: boolean;
-    readonly shiftKey: boolean;
-    readonly altKey: boolean;
-    readonly isComposing?: boolean;
-    readonly keyCode?: number;
-    readonly defaultPrevented?: boolean;
-  },
-  options: {
-    readonly requireCtrlEnter: boolean;
-    readonly hasActiveSuggestion?: boolean;
-  },
-): "none" | "submit" | "insert-newline" | "accept-suggestion" {
-  if (event.defaultPrevented === true || event.isComposing === true || event.keyCode === 229) {
-    return "none";
-  }
-  const mod = event.ctrlKey || event.metaKey;
-  if (options.hasActiveSuggestion === true) {
-    if (event.key === "Tab" && !mod && !event.altKey) {
-      return "accept-suggestion";
-    }
-    if (event.key === "Enter" && !mod && !event.shiftKey && !event.altKey) {
-      return "accept-suggestion";
-    }
-  }
-  const isEnterKey = event.key === "Enter" || (mod && event.key === "\n");
-  if (!isEnterKey) return "none";
-  if (options.requireCtrlEnter) {
-    if (mod && !event.shiftKey && !event.altKey) {
-      return "submit";
-    }
-    if (event.altKey && !mod && !event.shiftKey) {
-      return "insert-newline";
-    }
-    return "none";
-  }
-  if (!mod && !event.shiftKey && !event.altKey) {
-    return "submit";
-  }
-  if ((mod || event.altKey) && !event.shiftKey) {
-    return "insert-newline";
-  }
-  return "none";
-}
-
-export function insertNewlineAtSelection(
-  value: string,
-  selectionStart: number | null,
-  selectionEnd: number | null,
-): { readonly value: string; readonly caret: number } {
-  const start = selectionStart ?? value.length;
-  const end = selectionEnd ?? start;
-  const nextValue = `${value.slice(0, start)}\n${value.slice(end)}`;
-  return { value: nextValue, caret: start + 1 };
-}
-
 export function extractLeadingSlashQuery(text: string): string | null {
   const match = /^\/([a-zA-Z0-9:_-]*)$/.exec(text);
   return match !== null ? (match[1] ?? "") : null;
-}
-
-export function parseSubmittedSlashCommand(text: string): { readonly name: string; readonly rawArgs: string } | null {
-  const trimmed = text.trim();
-  const match = /^\/([a-zA-Z0-9][a-zA-Z0-9:_-]*)(?:\s+([\s\S]*))?$/.exec(trimmed);
-  if (match === null || match[1] === undefined) return null;
-  return {
-    name: match[1],
-    rawArgs: (match[2] ?? "").trim(),
-  };
 }
 
 export function formatWorkspaceName(workspace: string): string {

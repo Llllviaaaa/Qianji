@@ -224,29 +224,6 @@ export function preferredThinkingLevelForModel(
   return fallbackThinkingLevel("medium", available) ?? "medium";
 }
 
-export function withModelThinkingLevel(
-  settings: AppSettings,
-  provider: string,
-  modelId: string,
-  level: string,
-  alsoSetDefaultModel = false,
-): AppSettings {
-  const p = provider.trim();
-  const m = modelId.trim();
-  if (!p || !m) {
-    return { ...settings, thinkingLevel: level };
-  }
-  const key = modelThinkingKey(p, m);
-  const nextMap = { ...(settings.modelThinkingLevels ?? {}), [key]: level };
-  const isDefaultModel = alsoSetDefaultModel || (settings.provider === p && settings.model === m);
-  return {
-    ...settings,
-    ...(alsoSetDefaultModel ? { provider: p, model: m } : {}),
-    ...(isDefaultModel ? { thinkingLevel: level } : {}),
-    modelThinkingLevels: nextMap,
-  };
-}
-
 export function withModelCustomThinkingLevels(
   settings: AppSettings,
   provider: string,

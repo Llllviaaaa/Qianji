@@ -1,10 +1,5 @@
 /**
- * Sizing rules for the resizable panels in the desktop shell.
- *
- * App.tsx carried three near-identical copies of this: read a width from
- * localStorage, clamp it, step it with the arrow keys, write it back. The
- * arithmetic lives here so it can be tested without a pointer, and so the
- * bounds are stated once instead of once per panel.
+ * Stored sidebar size and pin state, and the global UI zoom.
  */
 
 import { STORAGE_KEYS } from "./storageKeys";
@@ -17,14 +12,9 @@ export interface SizeBounds {
 }
 
 export const SIDEBAR_BOUNDS: SizeBounds = { min: 200, max: 380, fallback: 240 };
-export const WORKSPACE_PANEL_BOUNDS: SizeBounds = { min: 260, max: 1260, fallback: 480 };
-export const BOTTOM_PANEL_BOUNDS: SizeBounds = { min: 180, max: 520, fallback: 280 };
 
 export const SIDEBAR_WIDTH_KEY = STORAGE_KEYS.sidebarWidth;
 export const SIDEBAR_PINNED_KEY = STORAGE_KEYS.sidebarPinned;
-export const SIDEBAR_NARROW_BREAKPOINT = 760;
-export const WORKSPACE_PANEL_WIDTH_KEY = STORAGE_KEYS.legacyWorkspacePanelWidthV8;
-export const BOTTOM_PANEL_HEIGHT_KEY = STORAGE_KEYS.legacyBottomPanelHeightV1;
 
 export function readStoredSidebarPinned(
   storage: Pick<Storage, "getItem"> | null | undefined = typeof window !== "undefined" ? window.localStorage : null,
@@ -48,23 +38,6 @@ export function writeStoredSidebarPinned(
   } catch {
     // Ignore storage errors when site data is blocked.
   }
-}
-
-/**
- * Returns true only for genuinely narrow viewports (`0 < width / scale <= 760` and `height > 0`).
- * Zero-sized surfaces emitted when Windows minimizes a Tauri WebView2 window (`0x0`)
- * are ignored so minimizing never unpins or collapses the primary sidebar.
- */
-export function isCollapsibleNarrowViewport(width: number, height: number, scale = 1): boolean {
-  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
-    return false;
-  }
-  const safeScale = Number.isFinite(scale) && scale > 0 ? scale : 1;
-  return width / safeScale <= SIDEBAR_NARROW_BREAKPOINT;
-}
-
-export function resolveEffectiveSidebarVisible(sidebarPinned: boolean, isNarrowViewport: boolean): boolean {
-  return sidebarPinned && !isNarrowViewport;
 }
 
 export function clampSize(value: number, bounds: SizeBounds): number {
@@ -96,85 +69,6 @@ export function writeStoredSize(storageKey: string, value: number): void {
   } catch {
     // A viewer with site data blocked keeps the size for this session only.
   }
-}
-
-export interface KeyboardResize {
-  /** Key that makes the panel smaller. */
-  decreaseKey: string;
-  /** Key that makes the panel larger. */
-  increaseKey: string;
-  step: number;
-  /** Step used while Shift is held. */
-  largeStep: number;
-}
-
-export const SIDEBAR_KEYS: KeyboardResize = {
-  decreaseKey: "ArrowLeft",
-  increaseKey: "ArrowRight",
-  step: 8,
-  largeStep: 24,
-};
-
-/** The workspace panel is docked right, so ArrowLeft grows it. */
-export const WORKSPACE_PANEL_KEYS: KeyboardResize = {
-  decreaseKey: "ArrowRight",
-  increaseKey: "ArrowLeft",
-  step: 10,
-  largeStep: 32,
-};
-
-/** The bottom panel grows upwards. */
-export const BOTTOM_PANEL_KEYS: KeyboardResize = {
-  decreaseKey: "ArrowDown",
-  increaseKey: "ArrowUp",
-  step: 10,
-  largeStep: 32,
-};
-
-/**
- * The size a resize key should produce, or null when the key does nothing —
- * in which case the caller must not preventDefault.
- *
- * `max` is passed separately because the workspace and bottom panels cap
- * against the current window size, not their static bound.
- */
-export function nextSizeFromKey(
-  key: string,
-  shiftKey: boolean,
-  current: number,
-  keys: KeyboardResize,
-  bounds: { min: number; max: number },
-): number | null {
-  const increment = shiftKey ? keys.largeStep : keys.step;
-  if (key === keys.decreaseKey) return Math.max(bounds.min, current - increment);
-  if (key === keys.increaseKey) return Math.min(bounds.max, current + increment);
-  if (key === "Home") return bounds.min;
-  if (key === "End") return bounds.max;
-  return null;
-}
-
-/**
- * How wide the workspace panel may get before the conversation is squeezed
- * below a usable width.
- */
-export function workspacePanelMaxWidth(
-  windowWidth: number,
-  layoutScale: number,
-  sidebarWidth: number,
-): number {
-  const mainStageMinWidth = 360;
-  const available = windowWidth / layoutScale - sidebarWidth - mainStageMinWidth;
-  return Math.max(
-    WORKSPACE_PANEL_BOUNDS.min,
-    Math.min(WORKSPACE_PANEL_BOUNDS.max, available),
-  );
-}
-
-export function bottomPanelMaxHeight(windowHeight: number, layoutScale: number): number {
-  return Math.max(
-    BOTTOM_PANEL_BOUNDS.min,
-    Math.min(BOTTOM_PANEL_BOUNDS.max, windowHeight / layoutScale - 240),
-  );
 }
 
 export function resolveUiScale(uiScale: number | undefined): number {

@@ -28,8 +28,7 @@ import { useAppStore } from "../../store";
 import { useWorkbenchStore } from "../../store/workbenchStore";
 import type { ExtensionUIRequest } from "../../types";
 import { useWorkbenchPaneAvailable } from "../runtime/featureSlotQueries";
-
-const HOST_FACTORIES_PLUGIN_ID = "core-host-factories";
+import { HOST_FACTORIES_PLUGIN_ID } from "./hostFactoriesId";
 
 export interface HostGitActionFactoryProps {
   readonly cwd?: string;

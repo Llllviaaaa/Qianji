@@ -5,6 +5,7 @@
  * pills (`≡ 聊天`, model selector, `通话`, `🖥️` Computer toggle), avatar-free `22px`
  * bubbles with `[[options: ...]]` quick-choice buttons, and the bottom docked composer.
  */
+import { knownSkillNames } from "@qianji/protocol";
 import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { ArrowDown } from "lucide-react";
@@ -24,6 +25,7 @@ import {
   isRemoteDesktopMode, patchComputerStudioUi, useComputerStudioSnapshot, useComputerStudioUi,
 } from "./computer-studio/computerStudioStore";
 import { resolveEffectiveBotModel, resolvePendingAutoSend, useBotChatScroll } from "./useBotChatScroll";
+import { toggleBotVoiceCall } from "./botUiActions";
 
 export { resolvePendingAutoSend };
 
@@ -137,14 +139,7 @@ export function BotChatColumn(props: {
     () => retained.snapshot?.commands ?? [],
     [retained.snapshot?.commands],
   );
-  const knownSkills = useMemo(() => {
-    const set = new Set<string>();
-    for (const cmd of availableCommands) {
-      if (cmd.name.startsWith("skill:")) set.add(cmd.name.slice(6).toLowerCase());
-      else if (cmd.source === "skill") set.add(cmd.name.toLowerCase());
-    }
-    return set;
-  }, [availableCommands]);
+  const knownSkills = useMemo(() => knownSkillNames(availableCommands), [availableCommands]);
   const isStreaming = retained.snapshot?.isStreaming === true;
   const runtimeError = retained.snapshot?.error ?? null;
   const visibleMessages = filterVisibleBotMessages(messages, isStreaming);
@@ -337,11 +332,7 @@ export function BotChatColumn(props: {
           onOpenApprovals={() => {
             patchBotUi({ activeView: "chat", rightPanelOpen: true, rightTab: "approvals" });
           }}
-          onToggleVoice={() => {
-            const next = !ui.voiceCallActive;
-            patchBotUi({ voiceCallActive: next });
-            navigationService?.showToast(next ? "实时语音模式已开启" : "已结束语音模式", "info");
-          }}
+          onToggleVoice={() => toggleBotVoiceCall(ui.voiceCallActive, navigationService)}
           onToggleComputer={
             showRemoteComputerToggle
               ? () => patchComputerStudioUi({ expandedDesktop: !studioUi.expandedDesktop })

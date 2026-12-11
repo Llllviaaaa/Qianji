@@ -17,7 +17,7 @@ import { isRecord, type PluginInstallOrigin } from "@qianji/protocol";
 import { harnessFromDesktop, type DesktopMessage } from "./desktop-settings.ts";
 import { HARNESS_TOGGLED_PLUGIN_IDS, pluginEnabledInHarness, readHarnessConfig } from "./harness-config.ts";
 import { managedPluginDirName, managedPluginsRoot } from "./plugin-installer.ts";
-import { canonicalPath, pathComparisonKey } from "./plugin-manifest.ts";
+import { canonicalPath, pathComparisonKey } from "./plugin-paths.ts";
 import { pluginsStorePath, readPluginsStore, updatePluginsStore } from "./plugin-store.ts";
 
 /** The fields a desktop scheduled task shares with the host's (`@qianji/schedule`). */
@@ -54,7 +54,8 @@ export function parseControlLine(line: string): ControlCommand | undefined {
   throw new Error("unknown control command");
 }
 
-function readJson(file: string): Record<string, unknown> | undefined {
+/** The object in a JSON file, or `undefined` when it is missing, unreadable or not an object. */
+export function readJsonRecord(file: string): Record<string, unknown> | undefined {
   if (!existsSync(file)) return undefined;
   try {
     const value: unknown = JSON.parse(readFileSync(file, "utf8"));
@@ -131,6 +132,21 @@ function isUnmodifiedSeededCopy(
   return maxFileMtimeMs(installedDir) <= installedAtMs + 5_000;
 }
 
+/** The candidates that exist, canonicalised, without repeats, in the order given. */
+function existingDirectories(candidates: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const resolved: string[] = [];
+  for (const candidate of candidates) {
+    if (!existsSync(candidate)) continue;
+    const canonical = canonicalPath(candidate);
+    const key = pathComparisonKey(canonical);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    resolved.push(canonical);
+  }
+  return resolved;
+}
+
 /** Resolve read-only `bundled-plugins` directories from environment, host binary, and desktop binary paths. */
 export function resolveDesktopBundledPluginRoots(desktopExe?: string): string[] {
   const candidates: string[] = [];
@@ -153,18 +169,7 @@ export function resolveDesktopBundledPluginRoots(desktopExe?: string): string[] 
     }
   }
   candidates.push(join(dirname(process.execPath), "bundled-plugins"));
-
-  const seen = new Set<string>();
-  const resolved: string[] = [];
-  for (const candidate of candidates) {
-    if (!existsSync(candidate)) continue;
-    const canonical = canonicalPath(candidate);
-    const key = pathComparisonKey(canonical);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    resolved.push(canonical);
-  }
-  return resolved;
+  return existingDirectories(candidates);
 }
 
 /** Resolve read-only `bundled-skills` directories from environment, host binary, desktop binary, and dev checkout. */
@@ -190,18 +195,7 @@ export function resolveDesktopBundledSkillRoots(desktopExe?: string): string[] {
       candidates.push(devCheckoutSkills);
     }
   }
-
-  const seen = new Set<string>();
-  const resolved: string[] = [];
-  for (const candidate of candidates) {
-    if (!existsSync(candidate)) continue;
-    const canonical = canonicalPath(candidate);
-    const key = pathComparisonKey(canonical);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    resolved.push(canonical);
-  }
-  return resolved;
+  return existingDirectories(candidates);
 }
 
 /** Resolve the offline TypeScript declaration directory (`plugin-types`) for scaffolded external plugins. */
@@ -347,13 +341,13 @@ export function applyDesktopMessage(dataDir: string, message: DesktopMessage): s
   }
 
   const providersFile = join(dataDir, "providers.json");
-  const providers = readJson(providersFile) ?? { providers: [] };
+  const providers = readJsonRecord(providersFile) ?? { providers: [] };
 
   const current = providers.defaultModel as { provider?: unknown; model?: unknown } | undefined;
   if (defaultModel !== undefined && (current?.provider !== defaultModel.provider || current?.model !== defaultModel.model)) {
     providers.defaultModel = defaultModel;
   }
-  if (!existsSync(providersFile) || JSON.stringify(readJson(providersFile)) !== JSON.stringify(providers)) writeJsonAtomic(providersFile, providers);
+  if (!existsSync(providersFile) || JSON.stringify(readJsonRecord(providersFile)) !== JSON.stringify(providers)) writeJsonAtomic(providersFile, providers);
 
   // The first time the desktop runs on the harness, its scheduled tasks move here once.
   const schedulesFile = join(dataDir, "schedules.json");

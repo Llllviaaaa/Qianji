@@ -3,7 +3,7 @@
  * (`src/kernel/services/navigationTypes.ts`).
  */
 import type { BotTaskHandoffPayload, UiShellMode } from "@qianji/protocol";
-import { normalizeLocalPath } from "../../lib/pathIdentity";
+import { localPathKey } from "@qianji/protocol";
 import type { SettingsPageId } from "../../lib/shellBridge";
 import type {
   AppNotification,
@@ -84,9 +84,9 @@ export interface NavigationServiceOptions {
 export function routeKey(route: NavigationRoute): string {
   switch (route.kind) {
     case "home":
-      return `home:${normalizeLocalPath(route.workspace)}`;
+      return `home:${localPathKey(route.workspace)}`;
     case "session":
-      return `session:${normalizeLocalPath(route.file)}`;
+      return `session:${localPathKey(route.file)}`;
     case "hub":
       return `hub:${route.view}`;
     case "plugin-page":

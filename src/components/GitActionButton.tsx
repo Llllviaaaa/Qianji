@@ -3,10 +3,11 @@
  * 提交 while there are changes, then 推送 or 发布分支. The menu names the
  * branch and where it stands against its remote.
  */
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { ArrowUp, ChevronDown, CloudUpload, GitBranch, GitCommitHorizontal, LoaderCircle } from "lucide-react";
 import { gitActionsFor, type GitPrimaryAction } from "../lib/gitActions";
 import type { GitSnapshot } from "../types";
+import { useDismissOnOutside } from "../hooks/useDismissOnOutside";
 
 interface GitActionButtonProps {
   git: GitSnapshot | null;
@@ -27,21 +28,7 @@ export function GitActionButton({ git, pushing, onCommit, onPush }: GitActionBut
   const wrapRef = useRef<HTMLDivElement>(null);
   const state = gitActionsFor(git);
 
-  useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (event: PointerEvent) => {
-      if (!wrapRef.current?.contains(event.target as Node)) setOpen(false);
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open]);
+  useDismissOnOutside(wrapRef, open, setOpen);
 
   if (!state?.primary) return null;
   const primary = state.primary;

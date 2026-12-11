@@ -1,23 +1,6 @@
 import assert from "node:assert/strict";
-import {
-  buildModelCatalog,
-  canDisconnect,
-  credentialSourceText,
-  DEFAULT_CONTEXT_WINDOW,
-  endpointPreview,
-  enrichModel,
-  filterHiddenModels,
-  formatCost,
-  formatTokenCount,
-  groupProviders,
-  guessCapabilities,
-  isCustomProvider,
-  matchCatalogModel,
-  modelKey,
-  normalizeModelId,
-  providerMonogram,
-  slugifyProviderId,
-} from "../src/lib/modelProviders";
+import { buildModelCatalog, canDisconnect, credentialSourceText, DEFAULT_CONTEXT_WINDOW, endpointPreview, enrichModel, filterHiddenModels, formatTokenCount, groupProviders, isCustomProvider, matchCatalogModel, modelKey, slugifyProviderId } from "../src/lib/modelProviders";
+import { normalizeModelId } from "../packages/protocol/src/index.ts";
 import type { ProviderSummary } from "../src/lib/harnessProviders";
 import type { ModelInfo } from "../src/types";
 import { test } from "vitest";
@@ -54,8 +37,6 @@ test("model providers ui", async () => {
   assert.equal(formatTokenCount(1_048_576), "1M");
   assert.equal(formatTokenCount(200_000), "200K");
   assert.equal(formatTokenCount(null), "");
-  assert.equal(formatCost({ input: 3, output: 15 }), "$3 / $15");
-  assert.equal(formatCost({ input: 0, output: 0 }), "");
 
   assert.equal(endpointPreview("openai-completions", "https://api.example.com/v1/"), "https://api.example.com/v1/chat/completions");
   assert.equal(endpointPreview("anthropic-messages", "https://proxy.example.com"), "https://proxy.example.com/v1/messages");
@@ -75,10 +56,6 @@ test("model providers ui", async () => {
   assert.deepEqual(filterHiddenModels(models, undefined, null).map((model) => model.id), ["a", "b", "c"]);
   assert.deepEqual(filterHiddenModels(models, [modelKey("p", "b"), modelKey("q", "c")], null).map((model) => model.id), ["a"]);
   assert.deepEqual(filterHiddenModels(models, [modelKey("p", "b"), modelKey("q", "c")], models[1]).map((model) => model.id), ["a", "b"], "the selected model stays visible");
-
-  assert.equal(providerMonogram("OpenAI Codex"), "O");
-  assert.equal(providerMonogram("llama.cpp"), "L");
-  assert.equal(providerMonogram("智谱"), "智");
 
 
   // Capability enrichment for models fetched from custom endpoints.
@@ -118,11 +95,6 @@ test("model providers ui", async () => {
   assert.deepEqual([guessed.source, guessed.model.input, guessed.model.contextWindow], ["guess", ["text", "image"], DEFAULT_CONTEXT_WINDOW]);
   const plain = enrichModel({ id: "my-private-model", name: "my-private-model", reasoning: false, input: ["text"] }, catalog);
   assert.deepEqual([plain.source, plain.model.reasoning, plain.model.input, plain.model.contextWindow], ["default", false, ["text"], DEFAULT_CONTEXT_WINDOW]);
-
-  assert.deepEqual(guessCapabilities("deepseek-r1-distill-qwen-32b"), { reasoning: true, image: false });
-  assert.deepEqual(guessCapabilities("gpt-4o-2024-11-20"), { reasoning: false, image: true });
-  assert.deepEqual(guessCapabilities("o3-mini"), { reasoning: true, image: false });
-  assert.deepEqual(guessCapabilities("llama-3.1-8b-instruct"), { reasoning: false, image: false });
 
   const emptyCatalog = buildModelCatalog([]);
   const geminiPro = enrichModel({ id: "gemini-2.5-pro", name: "gemini-2.5-pro", reasoning: false, input: ["text"] }, emptyCatalog);

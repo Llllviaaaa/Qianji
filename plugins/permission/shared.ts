@@ -1,13 +1,14 @@
-export const PERMISSION_ENVELOPE_KEY = "__qianjiPermission";
-export const PERMISSION_PLACEHOLDER = "__qianjiPermission__";
+import { foldPathForMatch, isFileWriteTool, PERMISSION_ENVELOPE_KEY, PERMISSION_PLACEHOLDER } from "@qianji/protocol";
+import type { PermissionDecisionKind, PermissionRiskLevel } from "@qianji/protocol";
+import { type AgentModeName, isRecord, type PermissionModeName } from "@qianji/protocol";
+
+export { PERMISSION_ENVELOPE_KEY, PERMISSION_PLACEHOLDER };
 export const PERMISSION_GRANTS_NAMESPACE = "qianji-permission-grants";
 export const CORE_PERMISSIONS_NAMESPACE = "qianji-permissions";
 export const LEGACY_PERMISSIONS_NAMESPACE = "pid-permissions";
 
-export type RiskLevel = "low" | "medium" | "high";
-export type PermissionDecisionKind = "allow_once" | "allow_session" | "allow_always" | "deny";
-export type PermissionModeValue = "read-only" | "ask" | "workspace-write" | "full-access";
-export type AgentModeValue = "agent" | "plan" | "ask";
+export type RiskLevel = PermissionRiskLevel;
+export type { PermissionDecisionKind };
 
 export interface PermissionGrantSpec {
   toolPattern: string;
@@ -31,8 +32,8 @@ export interface PermissionPromptEnvelope {
   targetPath?: string;
   cwd?: string;
   reason?: string;
-  requestedPermission?: PermissionModeValue;
-  requestedAgentMode?: AgentModeValue;
+  requestedPermission?: PermissionModeName;
+  requestedAgentMode?: AgentModeName;
   riskLevel: RiskLevel;
   riskLabel: string;
   showRiskBadge: boolean;
@@ -52,8 +53,8 @@ export interface RequestPermissionResultPayload {
   scope: "mode" | "tool";
   decision?: PermissionDecisionKind;
   reason: string;
-  requestedPermission?: PermissionModeValue;
-  requestedAgentMode?: AgentModeValue;
+  requestedPermission?: PermissionModeName;
+  requestedAgentMode?: AgentModeName;
   grantLabel?: string;
   feedback?: string;
   message: string;
@@ -61,20 +62,15 @@ export interface RequestPermissionResultPayload {
 
 export interface PermissionInspectResult {
   modes: {
-    permission: PermissionModeValue;
-    agentMode: AgentModeValue;
-    effective: PermissionModeValue;
+    permission: PermissionModeName;
+    agentMode: AgentModeName;
+    effective: PermissionModeName;
   };
   sessionGrants: PermissionGrantRule[];
   alwaysRules: PermissionGrantRule[];
 }
 
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 const SHELL_TOOLS = new Set(["bash", "powershell", "shell", "exec"]);
-const WRITE_TOOLS = new Set(["write", "edit", "apply_patch"]);
 const SUBCOMMAND_BINS = new Set([
   "git",
   "npm",
@@ -100,14 +96,6 @@ const SCRIPT_RUNNERS = new Set(["npm", "pnpm", "yarn", "bun"]);
 
 export function isShellToolName(toolName: string): boolean {
   return SHELL_TOOLS.has(toolName.trim().toLowerCase());
-}
-
-export function isWriteToolName(toolName: string): boolean {
-  return WRITE_TOOLS.has(toolName.trim().toLowerCase());
-}
-
-export function normalizeSlashPath(raw: string): string {
-  return raw.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
 }
 
 export function extractPrimaryPath(args: Record<string, unknown>): string | undefined {
@@ -184,7 +172,7 @@ export function assessPermissionRisk(options: {
   toolName?: string;
   command?: string;
   message?: string;
-  requestedPermission?: PermissionModeValue;
+  requestedPermission?: PermissionModeName;
 }): { riskLevel: RiskLevel; riskLabel: string } {
   if (options.requestedPermission === "full-access") {
     return { riskLevel: "high", riskLabel: "高风险 · 完全访问" };
@@ -208,7 +196,7 @@ export function assessPermissionRisk(options: {
     }
     return { riskLevel: "medium", riskLabel: "中风险 · 终端命令" };
   }
-  if (isWriteToolName(tool)) {
+  if (isFileWriteTool(tool)) {
     return { riskLevel: "medium", riskLabel: "常规变更 · 文件写入" };
   }
   return { riskLevel: "medium", riskLabel: "常规权限确认" };
@@ -245,12 +233,12 @@ export function deriveSuggestedGrant(
     };
   }
 
-  if (isWriteToolName(lowerTool)) {
+  if (isFileWriteTool(lowerTool)) {
     const targetPath = extractPrimaryPath(args);
-    const normRoot = normalizeSlashPath(cwd);
+    const normRoot = foldPathForMatch(cwd);
     let dirScope = "*";
     if (targetPath) {
-      const normTarget = normalizeSlashPath(targetPath);
+      const normTarget = foldPathForMatch(targetPath);
       const rel =
         normRoot !== "" && normTarget.startsWith(`${normRoot}/`)
           ? normTarget.slice(normRoot.length + 1)
@@ -303,23 +291,23 @@ function singleSegmentMatchesPrefix(segment: string, prefix: string): boolean {
 function pathMatchesScope(targetPath: string | undefined, pathPrefix: string, cwd: string): boolean {
   if (pathPrefix === "*") {
     if (!targetPath) return true;
-    const normTarget = normalizeSlashPath(targetPath);
+    const normTarget = foldPathForMatch(targetPath);
     if (!/^[a-z]:\//i.test(normTarget) && !normTarget.startsWith("/")) {
       return !normTarget.startsWith("..");
     }
-    const normRoot = normalizeSlashPath(cwd);
+    const normRoot = foldPathForMatch(cwd);
     return normRoot !== "" && (normTarget === normRoot || normTarget.startsWith(`${normRoot}/`));
   }
   if (!targetPath) return false;
-  const normRoot = normalizeSlashPath(cwd);
+  const normRoot = foldPathForMatch(cwd);
   const resolvedTarget =
-    /^[a-z]:\//i.test(normalizeSlashPath(targetPath)) || targetPath.startsWith("/")
-      ? normalizeSlashPath(targetPath)
-      : normalizeSlashPath(`${normRoot}/${targetPath}`);
+    /^[a-z]:\//i.test(foldPathForMatch(targetPath)) || targetPath.startsWith("/")
+      ? foldPathForMatch(targetPath)
+      : foldPathForMatch(`${normRoot}/${targetPath}`);
   const resolvedPrefix =
-    /^[a-z]:\//i.test(normalizeSlashPath(pathPrefix)) || pathPrefix.startsWith("/")
-      ? normalizeSlashPath(pathPrefix)
-      : normalizeSlashPath(`${normRoot}/${pathPrefix}`);
+    /^[a-z]:\//i.test(foldPathForMatch(pathPrefix)) || pathPrefix.startsWith("/")
+      ? foldPathForMatch(pathPrefix)
+      : foldPathForMatch(`${normRoot}/${pathPrefix}`);
   return resolvedTarget === resolvedPrefix || resolvedTarget.startsWith(`${resolvedPrefix}/`);
 }
 
@@ -430,25 +418,6 @@ export function parsePermissionResponse(raw: unknown): PermissionPromptResponse 
     }
   }
   return { decision: "deny" };
-}
-
-export function parseConfirmDiffSegments(message: string): {
-  before: string;
-  diffLines: string[] | null;
-  after: string;
-} {
-  const lfStart = message.indexOf("```diff\n");
-  const crlfStart = lfStart < 0 ? message.indexOf("```diff\r\n") : -1;
-  const start = lfStart >= 0 ? lfStart : crlfStart;
-  if (start < 0) return { before: message, diffLines: null, after: "" };
-  const bodyStart = start + (lfStart >= 0 ? "```diff\n".length : "```diff\r\n".length);
-  const fenceEnd = message.indexOf("\n```", bodyStart);
-  if (fenceEnd < 0) return { before: message, diffLines: null, after: "" };
-  return {
-    before: message.slice(0, start).trim(),
-    diffLines: message.slice(bodyStart, fenceEnd).replace(/\r\n/g, "\n").split("\n"),
-    after: message.slice(fenceEnd + "\n```".length).trim(),
-  };
 }
 
 export function parseRequestPermissionResult(rawResult: unknown): RequestPermissionResultPayload | null {

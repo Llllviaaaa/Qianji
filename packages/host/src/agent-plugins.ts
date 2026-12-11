@@ -34,7 +34,6 @@ import type { HarnessConfig } from "./harness-config.ts";
 import { secretStore } from "./host-plugins.ts";
 import type { PluginEntry } from "./host.ts";
 import type { PluginManager } from "./plugin-manager.ts";
-import type { ReloadableEntry } from "./reloadable.ts";
 import { RpcGateway } from "./rpc.ts";
 import type { SecretCodec } from "./secrets.ts";
 import * as swarmRpcPlugin from "./swarm-rpc.ts";
@@ -291,8 +290,8 @@ export function builtinPluginDefinitions(
   return baseDefinitions.filter((entry): entry is BuiltinPluginDefinition => entry !== false);
 }
 
-/** The configured feature plugins, keyed so a reload only touches what changed. */
-export function featureEntries(dataDir: string, config: HarnessConfig, options: FeatureOptions = {}): ReloadableEntry[] {
+/** The enabled feature plugins with their configuration, keyed by id. */
+export function featureEntries(dataDir: string, config: HarnessConfig, options: FeatureOptions = {}): { key: string; plugin: Plugin; config?: unknown }[] {
   return builtinFeatureDefinitions(dataDir, config, options)
     .filter((entry) => entry.enabled)
     .map((entry) => ({ key: entry.id, plugin: entry.plugin, ...(entry.config === undefined ? {} : { config: entry.config }) }));

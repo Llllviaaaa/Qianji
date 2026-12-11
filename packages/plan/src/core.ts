@@ -1,13 +1,10 @@
 /**
  * Taken from the Pi engine's pidesktop-plan-core.ts, which went with Pi in P6c (ADR 0009).
  */
-export type PlanItemStatus = "pending" | "in_progress" | "completed";
+import type { PlanItemStatus, TaskPlanStep } from "@qianji/protocol";
+export type { PlanItemStatus };
 
-export interface PlanItem {
-  id: string;
-  text: string;
-  status: PlanItemStatus;
-}
+export type PlanItem = TaskPlanStep;
 
 export interface PlanState {
   explanation: string;
@@ -35,14 +32,3 @@ export function validatePlanState(input: PlanState): PlanState {
   return { explanation: input.explanation.trim(), items };
 }
 
-export function planWidgetLines(state: PlanState): string[] {
-  if (state.items.length === 0) return [];
-  const completed = state.items.filter((item) => item.status === "completed").length;
-  return [
-    `计划 ${completed}/${state.items.length}`,
-    ...state.items.map((item) => {
-      const marker = item.status === "completed" ? "[x]" : item.status === "in_progress" ? "[>]" : "[ ]";
-      return `${marker} ${item.text}`;
-    }),
-  ];
-}

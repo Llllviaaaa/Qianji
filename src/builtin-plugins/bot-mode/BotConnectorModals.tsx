@@ -3,11 +3,12 @@
  * (QQ / 163 / Custom IMAP, Zapier Webhook, and optional GitHub / Calendar sync).
  * Keeps the main Connector Detail page 100% free of inline input clutter.
  */
-import { useEffect, useState, type FormEvent, type ReactElement } from "react";
+import { useState, type FormEvent, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { X } from "lucide-react";
 import type { BotEmailPreset } from "@qianji/protocol";
 import { useBotController, useBotSnapshot, useBotUiState } from "./botStore";
+import { useEscapeToClose } from "./botUiActions";
 
 export type ConnectorModalKind = "imap" | "webhook" | "github-sync" | "calendar-sync" | null;
 
@@ -48,17 +49,7 @@ export function BotConnectorModal({
   const [ghToken, setGhToken] = useState("");
   const [icsUrl, setIcsUrl] = useState(cfgs.calendar.icsUrl);
 
-  useEffect(() => {
-    if (!kind || typeof window === "undefined") return undefined;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.stopPropagation();
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown, true);
-    return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [kind, onClose]);
+  useEscapeToClose(onClose, Boolean(kind));
 
   if (!kind) return null;
 

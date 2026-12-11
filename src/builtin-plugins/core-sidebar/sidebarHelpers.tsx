@@ -1,11 +1,16 @@
+import {
+  localPathKey,
+  sameLocalPath,
+  parseSlashCommandText,
+  splitAttachedFiles,
+  splitMessageHeaders,
+} from "@qianji/protocol";
 import type {
-  NavigationSnapshot,
   SessionServiceSnapshot,
   WorkspaceServiceSnapshot,
 } from "@qianji/client";
 
 export type SidebarSessionItem = SessionServiceSnapshot["sessions"][number];
-export type SidebarNotificationItem = NavigationSnapshot["notifications"][number];
 export type SidebarProjectItem = WorkspaceServiceSnapshot["projects"][number];
 export type SidebarGroupMode = "project" | "recent";
 
@@ -56,17 +61,6 @@ export interface TimeBucketGroup {
   readonly sessions: SidebarSessionItem[];
 }
 
-export function normalizeLocalPath(path: string | null | undefined): string {
-  if (!path) return "";
-  return path.trim().replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
-}
-
-export function sameLocalPath(left: string | null | undefined, right: string | null | undefined): boolean {
-  const a = normalizeLocalPath(left);
-  const b = normalizeLocalPath(right);
-  return a !== "" && a === b;
-}
-
 export function repoName(path: string): string {
   if (!path) return "未知项目";
   if (path.toLowerCase().endsWith("quick-chat")) return "快速对话";
@@ -81,10 +75,6 @@ export function repoName(path: string): string {
   return path.split(/[\\/]/).filter(Boolean).pop() || path;
 }
 
-const ATTACHED_FILES_TAIL_RE = /(?:^|\r?\n\r?\n)附加的本地文件：\r?\n((?:- .+(?:\r?\n|$))+)\s*$/;
-const LEADING_QUOTE_RE = /^(?:>[ \t]?.*(?:\r?\n|$))+\r?\n/;
-const LEADING_CONN_RE = /^\[已关联连接器上下文:\s*[^\]]+\]\r?\n?/;
-const LEADING_SLASH_RE = /^\/([a-zA-Z0-9][a-zA-Z0-9:_-]*)(?:\s+([\s\S]*))?$/;
 
 function looksLikeBareFilesystemPath(raw: string): boolean {
   if (/\s/.test(raw)) return false;
@@ -100,31 +90,11 @@ export function formatSessionTitle(session: SidebarSessionItem): string {
   if (!raw) {
     let working = (session.firstMessage ?? "").trim();
     if (working) {
-      let fallbackFileName = "";
-      const attachMatch = ATTACHED_FILES_TAIL_RE.exec(working);
-      if (attachMatch?.[1] !== undefined) {
-        const firstFileLine = attachMatch[1]
-          .split(/\r?\n/)
-          .map((line) => line.trim())
-          .find((line) => line.startsWith("- "));
-        if (firstFileLine !== undefined) {
-          const sep = firstFileLine.indexOf(": ");
-          if (sep > 2) fallbackFileName = firstFileLine.slice(2, sep).trim();
-        }
-        working = working.slice(0, attachMatch.index).trim();
-      }
-      working = working.replace(LEADING_QUOTE_RE, "").trim();
-      working = working.replace(LEADING_CONN_RE, "").trim();
-      const slash = LEADING_SLASH_RE.exec(working);
-      if (slash?.[1] !== undefined) {
-        const args = (slash[2] ?? "").trim();
-        working =
-          args !== ""
-            ? args
-            : slash[1].toLowerCase().startsWith("skill:") && slash[1].length > 6
-              ? slash[1].slice(6)
-              : `/${slash[1]}`;
-      }
+      const attachments = splitAttachedFiles(working);
+      const fallbackFileName = attachments.files[0]?.fileName ?? "";
+      working = splitMessageHeaders(attachments.text.trim()).text.trim();
+      const slash = parseSlashCommandText(working);
+      if (slash !== null) working = slash.args || slash.skillName || `/${slash.command}`;
       raw = working.replace(/\s+/g, " ").trim() || fallbackFileName;
     }
   }
@@ -203,10 +173,10 @@ export function sortSidebarSessions(
   sessions: readonly SidebarSessionItem[],
   pinnedFiles: readonly string[],
 ): SidebarSessionItem[] {
-  const pinnedSet = new Set(pinnedFiles.map((file) => normalizeLocalPath(file)));
+  const pinnedSet = new Set(pinnedFiles.map((file) => localPathKey(file)));
   return [...sessions].sort((left, right) => {
-    const leftPinned = pinnedSet.has(normalizeLocalPath(left.file)) ? 1 : 0;
-    const rightPinned = pinnedSet.has(normalizeLocalPath(right.file)) ? 1 : 0;
+    const leftPinned = pinnedSet.has(localPathKey(left.file)) ? 1 : 0;
+    const rightPinned = pinnedSet.has(localPathKey(right.file)) ? 1 : 0;
     if (leftPinned !== rightPinned) return rightPinned - leftPinned;
     return sessionTimestamp(right) - sessionTimestamp(left);
   });
@@ -217,7 +187,7 @@ export function groupSessionsByTimeBucket(
   pinnedFiles: readonly string[],
   now = Date.now(),
 ): TimeBucketGroup[] {
-  const pinnedSet = new Set(pinnedFiles.map((file) => normalizeLocalPath(file)));
+  const pinnedSet = new Set(pinnedFiles.map((file) => localPathKey(file)));
   const nowDate = new Date(now);
   const y = nowDate.getFullYear();
   const m = nowDate.getMonth();
@@ -237,7 +207,7 @@ export function groupSessionsByTimeBucket(
   ];
 
   for (const session of sortSidebarSessions(sessions, pinnedFiles)) {
-    if (pinnedSet.has(normalizeLocalPath(session.file))) {
+    if (pinnedSet.has(localPathKey(session.file))) {
       buckets[0]?.sessions.push(session);
       continue;
     }
@@ -299,7 +269,7 @@ export function buildSidebarProjectGroups(options: {
 
   const orderIndex = new Map<string, number>();
   (options.workspaceOrder ?? []).forEach((ws, idx) => {
-    const key = normalizeLocalPath(ws);
+    const key = localPathKey(ws);
     if (key !== "" && !orderIndex.has(key)) orderIndex.set(key, idx);
   });
 
@@ -307,8 +277,8 @@ export function buildSidebarProjectGroups(options: {
     const leftPinned = options.projects.find((p) => sameLocalPath(p.path, leftPath))?.pinned === true ? 1 : 0;
     const rightPinned = options.projects.find((p) => sameLocalPath(p.path, rightPath))?.pinned === true ? 1 : 0;
     if (leftPinned !== rightPinned) return rightPinned - leftPinned;
-    const leftIdx = orderIndex.get(normalizeLocalPath(leftPath));
-    const rightIdx = orderIndex.get(normalizeLocalPath(rightPath));
+    const leftIdx = orderIndex.get(localPathKey(leftPath));
+    const rightIdx = orderIndex.get(localPathKey(rightPath));
     if (leftIdx !== undefined && rightIdx !== undefined && leftIdx !== rightIdx) {
       return leftIdx - rightIdx;
     }

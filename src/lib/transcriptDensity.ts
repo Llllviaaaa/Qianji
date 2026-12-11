@@ -1,4 +1,6 @@
-export type TranscriptDensity = "summary" | "normal" | "verbose";
+import type { TranscriptDensity } from "@qianji/protocol";
+
+export type { TranscriptDensity };
 
 export const TRANSCRIPT_DENSITY_ORDER: TranscriptDensity[] = ["summary", "normal", "verbose"];
 

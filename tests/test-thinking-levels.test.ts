@@ -1,15 +1,5 @@
 import assert from "node:assert/strict";
-import {
-  customThinkingLevelsForModel,
-  effectiveThinkingLevel,
-  fallbackThinkingLevel,
-  normalizeThinkingLevelId,
-  preferredThinkingLevelForModel,
-  resolveThinkingLevels,
-  thinkingLabel,
-  withModelCustomThinkingLevels,
-  withModelThinkingLevel,
-} from "../src/lib/thinkingLevels";
+import { customThinkingLevelsForModel, effectiveThinkingLevel, fallbackThinkingLevel, modelThinkingKey, normalizeThinkingLevelId, preferredThinkingLevelForModel, resolveThinkingLevels, thinkingLabel, withModelCustomThinkingLevels } from "../src/lib/thinkingLevels";
 import { inferModelThinkingLevels } from "../src/lib/modelProviders";
 import type { AppSettings, ModelInfo } from "../src/types";
 import { test } from "vitest";
@@ -84,39 +74,15 @@ test("thinking levels and custom tiers stay isolated per provider/model", () => 
   assert.deepEqual(customThinkingLevelsForModel(withGrokCustom, "openai", "o4-mini"), []);
   assert.deepEqual(withGrokCustom.customThinkingLevels, []);
 
-  const withLevels = withModelThinkingLevel(
-    withModelThinkingLevel(withGrokCustom, "sub2api", "grok-4.7", "ultra"),
-    "openai",
-    "o4-mini",
-    "low",
-  );
-  // Default model's thinkingLevel stays synced with sub2api/grok-4.7, while openai/o4-mini keeps its own "low".
-  assert.equal(withLevels.thinkingLevel, "ultra");
-  assert.equal(
-    preferredThinkingLevelForModel(
-      { id: "grok-4.7", reasoning: true },
-      withLevels,
-      "sub2api",
-      inferModelThinkingLevels("grok-4.7", true),
-    ),
-    "ultra",
-  );
-  assert.equal(
-    preferredThinkingLevelForModel(
-      { id: "o4-mini", reasoning: true },
-      withLevels,
-      "openai",
-      inferModelThinkingLevels("o4-mini", true),
-    ),
-    "low",
-  );
-  assert.equal(
-    preferredThinkingLevelForModel(
-      { id: "gpt-4.1", reasoning: false },
-      withLevels,
-      "openai",
-      inferModelThinkingLevels("gpt-4.1", false),
-    ),
-    "off",
-  );
+  // A level remembered for one model wins for that model only.
+  const withLevels: AppSettings = {
+    ...withGrokCustom,
+    thinkingLevel: "ultra",
+    modelThinkingLevels: { [modelThinkingKey("sub2api", "grok-4.7")]: "ultra", [modelThinkingKey("openai", "o4-mini")]: "low" },
+  };
+  const preferred = (id: string, reasoning: boolean, provider: string) =>
+    preferredThinkingLevelForModel({ id, reasoning }, withLevels, provider, inferModelThinkingLevels(id, reasoning));
+  assert.equal(preferred("grok-4.7", true, "sub2api"), "ultra");
+  assert.equal(preferred("o4-mini", true, "openai"), "low");
+  assert.equal(preferred("gpt-4.1", false, "openai"), "off");
 });

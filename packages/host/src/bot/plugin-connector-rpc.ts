@@ -5,16 +5,16 @@
  */
 import type { Context } from "@deepseek-ai/cordis";
 import {
+  errorMessage,
   ErrorCode,
   type BotMcpDiscoveredTool,
   type BotPluginConnectorCatalogItem,
   type PluginConnectorManifest,
 } from "@qianji/protocol";
-import { RpcError } from "@qianji/rpc";
+import { asObject, reqString, rethrowRpcError, RpcError } from "@qianji/rpc";
 import type { ToolDefinition } from "@qianji/tools";
 import type { HostConnectorsService } from "../plugin-connectors.ts";
 import type { PluginManager } from "../plugin-manager.ts";
-import { asObject, reqString, rethrowRpcError } from "../rpc-params.ts";
 import type { BotStateStore } from "./store.ts";
 
 function hasMissingRequiredConfig(
@@ -77,7 +77,7 @@ export function registerBotPluginConnectorRpc(
   notifyUpdated: (reason: string) => void,
 ): void {
   const getConnectorsSvc = (): HostConnectorsService | undefined =>
-    rpcCtx.get("connectors") as HostConnectorsService | undefined;
+    rpcCtx.get("connectors");
 
   const listPluginTools = (pluginId: string, connectorId: string): BotMcpDiscoveredTool[] => {
     const all = rpcCtx.get("tools")?.listDefinitions() ?? [];
@@ -109,7 +109,7 @@ export function registerBotPluginConnectorRpc(
           try {
             runtimeStatus = await reg.status();
           } catch (err) {
-            runtimeStatus = { connected: false, error: err instanceof Error ? err.message : String(err) };
+            runtimeStatus = { connected: false, error: errorMessage(err) };
           }
         }
         items.push({

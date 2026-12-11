@@ -8,7 +8,6 @@ import { mkdir, open, rename, unlink } from "node:fs/promises";
 import { dirname } from "node:path";
 
 export const DEFAULT_TRANSFER_CHUNK_BYTES = 2 * 1024 * 1024; // 2 MiB
-const HASH_READ_BUFFER_BYTES = 1024 * 1024;
 
 export interface StreamTransferBox {
   openDownloadStream(path: string, opts?: { maxBytes?: number; signal?: AbortSignal }): AsyncIterable<Uint8Array>;
@@ -17,26 +16,6 @@ export interface StreamTransferBox {
     chunks: AsyncIterable<Uint8Array>,
     opts?: { expectedBytes?: number; signal?: AbortSignal },
   ): Promise<{ bytes: number; sha256: string }>;
-}
-
-export async function streamFileSha256(filePath: string): Promise<{ bytes: number; sha256: string }> {
-  const handle = await open(filePath, "r");
-  try {
-    const st = await handle.stat();
-    if (!st.isFile()) throw new Error(`Not a regular file: ${filePath}`);
-    const hash = createHash("sha256");
-    const buf = Buffer.allocUnsafe(Math.min(HASH_READ_BUFFER_BYTES, Math.max(1, st.size)));
-    let total = 0;
-    for (;;) {
-      const { bytesRead } = await handle.read(buf, 0, buf.length, null);
-      if (bytesRead === 0) break;
-      hash.update(buf.subarray(0, bytesRead));
-      total += bytesRead;
-    }
-    return { bytes: total, sha256: hash.digest("hex") };
-  } finally {
-    await handle.close();
-  }
 }
 
 /**

@@ -6,7 +6,7 @@
 import { fileURLToPath } from "node:url";
 import type { Plugin } from "@deepseek-ai/cordis";
 import { isRecord, redactSensitiveText } from "@qianji/protocol";
-import { pathComparisonKey } from "./plugin-manifest.ts";
+import { pathComparisonKey } from "./plugin-paths.ts";
 
 export function signatureOf(value: unknown): string {
   return JSON.stringify(value ?? null, (_key, item: unknown) => (typeof item === "function" ? "[function]" : item));

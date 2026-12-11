@@ -16,6 +16,7 @@
  * working directory go through, shell commands need `full-access` or an
  * allow-listed prefix.
  */
+import { PERMISSION_MODES, isEffortId } from "@qianji/protocol";
 import { cpSync, existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
@@ -23,9 +24,11 @@ import { Logger, type Exporter } from "@deepseek-ai/cordis";
 import type { AgentDelta, RunOutcome } from "@qianji/agent";
 import type { Effort } from "@qianji/llm";
 import type { PermissionMode } from "@qianji/permissions";
+import { requireFlagValue } from "./argv.ts";
 import { builtinPluginDefinitions, corePlugins } from "./agent-plugins.ts";
 import { readEffectiveHarnessConfig } from "./harness-config.ts";
 import { createHost } from "./host.ts";
+import { computerHelperPathFromEnv } from "./host-env.ts";
 import { PluginManager } from "./plugin-manager.ts";
 import { readDefaultModel } from "./providers.ts";
 import { dpapiCodec } from "./secrets.ts";
@@ -41,8 +44,6 @@ export interface HeadlessOptions {
   prompt: string;
 }
 
-const EFFORT_ID_RE = /^[a-zA-Z0-9._:-]{1,64}$/;
-const PERMISSIONS = ["read-only", "ask", "workspace-write", "full-access"];
 
 function defaultHeadlessDataDir(): string {
   const home = homedir();
@@ -63,12 +64,7 @@ export function parseHeadlessOptions(argv: readonly string[], cwd = process.cwd(
   const words: string[] = [];
   for (let index = 0; index < argv.length; index += 1) {
     const flag = argv[index] as string;
-    const value = (): string => {
-      const next = argv[index + 1];
-      if (next === undefined) throw new Error(`${flag} needs a value`);
-      index += 1;
-      return next;
-    };
+    const value = (): string => requireFlagValue(argv, index++, flag);
     if (flag === "--data-dir") options.dataDir = resolve(value());
     else if (flag === "--cwd") options.cwd = resolve(value());
     else if (flag === "--session") options.sessionId = value();
@@ -80,11 +76,11 @@ export function parseHeadlessOptions(argv: readonly string[], cwd = process.cwd(
       options.model = { provider: spec.slice(0, slash), model: spec.slice(slash + 1) };
     } else if (flag === "--effort") {
       const effort = value().trim();
-      if (!EFFORT_ID_RE.test(effort)) throw new Error("--effort must be a valid effort identifier (e.g. off, minimal, low, medium, high, xhigh, max)");
+      if (!isEffortId(effort)) throw new Error("--effort must be a valid effort identifier (e.g. off, minimal, low, medium, high, xhigh, max)");
       options.effort = effort;
     } else if (flag === "--permission") {
       const permission = value();
-      if (!PERMISSIONS.includes(permission)) throw new Error(`--permission must be one of ${PERMISSIONS.join(", ")}`);
+      if (!PERMISSION_MODES.some((mode) => mode === permission)) throw new Error(`--permission must be one of ${PERMISSION_MODES.join(", ")}`);
       options.permission = permission as PermissionMode;
     } else if (flag === "--") {
       words.push(...argv.slice(index + 1));
@@ -143,7 +139,7 @@ export async function runHeadless(argv: readonly string[], out: NodeJS.WritableS
         }
       }
       const permission = options.permission ?? config.permissions.defaultPermission ?? "workspace-write";
-      const computerHelper = process.env.QIANJI_COMPUTER_HELPER || process.env.PID_COMPUTER_HELPER;
+      const computerHelper = computerHelperPathFromEnv();
       return builtinPluginDefinitions(options.dataDir, config, {
         permission,
         pluginManager: () => managerRef.current,

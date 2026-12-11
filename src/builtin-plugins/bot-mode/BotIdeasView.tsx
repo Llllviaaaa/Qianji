@@ -4,7 +4,7 @@
  * Clicking any Idea row opens `<BotIdeaDetailModal>` (`包含哪些内容` + `如何运作` + `立即开始`),
  * keeping sibling buttons (zero nested `<button>`s) and a floating Undo bar on dismiss.
  */
-import { useEffect, useState, type ReactElement } from "react";
+import { useState, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import {
   CheckCircle2,
@@ -33,6 +33,7 @@ import {
   useBotSnapshot,
   useBotUiState,
 } from "./botStore";
+import { useDismissMenu } from "./useDismissMenu";
 
 function renderIdeaGlyph(item: BotIdeaItem): ReactElement {
   const key = item.icon?.trim().toLowerCase() ?? "";
@@ -72,25 +73,7 @@ export function BotIdeasView(props: {
   const [openMenuId, setOpenMenuId] = useState<string | null>(initialOpenMenuId);
   const [refreshing, setRefreshing] = useState(false);
 
-  useEffect(() => {
-    if (openMenuId === null) return undefined;
-    if (typeof document === "undefined" || typeof window === "undefined") return undefined;
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target instanceof Element ? event.target : null;
-      if (target !== null && !target.closest(".qj-muse-idea-menu-anchor")) {
-        setOpenMenuId(null);
-      }
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpenMenuId(null);
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [openMenuId]);
+  useDismissMenu(openMenuId !== null, ".qj-muse-idea-menu-anchor", () => setOpenMenuId(null));
 
   const handleRefresh = async () => {
     setRefreshing(true);

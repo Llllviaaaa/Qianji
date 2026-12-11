@@ -1,3 +1,4 @@
+import type { LogVerbosity } from "@qianji/protocol";
 import { useMemo, useState } from "react";
 import {
   AlertTriangle,
@@ -16,6 +17,7 @@ import type {
   LogPlane,
   ObservabilityQueryLogsResult,
 } from "./types";
+import { errorMessage } from "@qianji/protocol";
 
 export interface LogsTabProps {
   defaultTailLines: number;
@@ -26,7 +28,7 @@ export interface LogsTabProps {
 }
 
 type PlaneFilter = "all" | LogPlane;
-type MinLevelFilter = "debug" | "info" | "warn" | "error";
+type MinLevelFilter = LogVerbosity;
 
 function formatClockMs(timestamp: string, epochMs: number): string {
   const ms = Number.isFinite(epochMs) && epochMs > 0 ? epochMs : Date.parse(timestamp);
@@ -55,7 +57,7 @@ async function copyLogEntry(entry: LogEntry): Promise<void> {
       showToast("当前环境不支持剪贴板写入", "warning");
     }
   } catch (err) {
-    showToast(`复制失败：${err instanceof Error ? err.message : String(err)}`, "error");
+    showToast(`复制失败：${errorMessage(err)}`, "error");
   }
 }
 

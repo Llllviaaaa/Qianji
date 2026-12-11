@@ -8,6 +8,7 @@ import type { PluginClearClientErrorParams, PluginReportClientErrorParams } from
 import { bindDefaultAbdicationHost } from "../kernel/slots/abdication";
 import { reportFrontendError, type CrashLogLimiter, type FrontendLogSink } from "./crashLogger";
 import type { ClientPluginActivationError, ClientPluginRenderError, ClientPluginRuntimeMeta } from "./clientPluginLoader";
+import { errorMessage } from "@qianji/protocol";
 
 let activationErrorsSnapshot: Readonly<Record<string, string>> = {};
 let activationErrorDetailsSnapshot: Readonly<Record<string, ClientPluginActivationError>> = {};
@@ -192,7 +193,7 @@ export function clearMissingClientPluginErrors(validIds: ReadonlySet<string>): v
 /** Record a UI slot or handler error for `pluginId` without triggering a Fiber remount loop. */
 export function recordClientRenderError(pluginId: string | undefined, slotId: string, error: unknown): void {
   if (pluginId === undefined || pluginId === "") return;
-  const message = error instanceof Error ? error.message : String(error);
+  const message = errorMessage(error);
   const stack = error instanceof Error ? error.stack : undefined;
   const meta = runtimeMetaSnapshot[pluginId];
   const failedEtag = meta?.etag ?? "";

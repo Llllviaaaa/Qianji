@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { useFrontendService, useSessionState, useWorkspaceState } from "@qianji/client";
 import {
+  type NotifyLevel,
   SWARM_RPC_METHODS,
   type SwarmBoardPostResult, type SwarmBoardReadResult, type SwarmConfigGetResult,
   type SwarmConfigUpdateParams, type SwarmConfigUpdateResult, type SwarmCreateParams,
@@ -21,9 +22,9 @@ import {
 } from "./swarmStore";
 
 function notifyToast(
-  nav: { showToast(message: string, kind?: "info" | "warning" | "error"): void } | undefined,
+  nav: { showToast(message: string, kind?: NotifyLevel): void } | undefined,
   message: string,
-  kind: "info" | "warning" | "error" = "info",
+  kind: NotifyLevel = "info",
 ): void {
   if (typeof window !== "undefined") nav?.showToast(message, kind);
 }

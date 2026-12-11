@@ -17,7 +17,12 @@ import type {
 import { ComposerDirectiveBar } from "../../components/composer/ComposerDirectiveBar";
 import { ComposerSuggestionMenus } from "../../components/composer/ComposerSuggestionMenus";
 import { useComposerSuggestionsAndDrop } from "../../components/composer/useComposerSuggestionsAndDrop";
-import { insertNewlineAtSelection, resolveChatEnterAction } from "../../lib/composerKeys";
+import { useTextareaAutoGrow } from "../../components/composer/useTextareaAutoGrow";
+import {
+  insertNewlineAtSelection,
+  resolveChatEnterAction,
+  restoreCaret,
+} from "../../builtin-plugins/core-composer/composerKeys";
 import { findMentionCandidates } from "../../lib/workspaceSearch";
 import { useAppStore } from "../../store";
 import type { AttachmentPayload, SlashCommand } from "../../types";
@@ -28,8 +33,7 @@ import {
   useSessionState,
   useThemeState,
 } from "../../sdk/index";
-
-const HOST_FACTORIES_PLUGIN_ID = "core-host-factories";
+import { HOST_FACTORIES_PLUGIN_ID } from "./hostFactoriesId";
 
 export interface HostComposerInputFactoryProps {
   readonly cwd?: string;
@@ -78,7 +82,6 @@ function HostComposerInputFactory({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const suggestionMenuRef = useRef<HTMLDivElement>(null);
   const textRef = useRef(text);
-  const resizeFrameRef = useRef<number | null>(null);
 
   if (syncedServiceDraft !== serviceDraft) {
     setSyncedServiceDraft(serviceDraft);
@@ -142,30 +145,7 @@ function HostComposerInputFactory({
     });
   }, [composerService, disabled, isolated, sessionKey]);
 
-  // Auto-grow `<textarea>` up to 160px on text changes.
-  useEffect(() => {
-    const element = textareaRef.current;
-    if (element === null || typeof window === "undefined" || typeof window.requestAnimationFrame !== "function") {
-      return;
-    }
-    if (resizeFrameRef.current !== null) {
-      window.cancelAnimationFrame(resizeFrameRef.current);
-    }
-    resizeFrameRef.current = window.requestAnimationFrame(() => {
-      resizeFrameRef.current = null;
-      element.style.height = "auto";
-      element.style.height = `${Math.min(element.scrollHeight, 160)}px`;
-    });
-  }, [text]);
-
-  useEffect(
-    () => () => {
-      if (resizeFrameRef.current !== null && typeof window !== "undefined") {
-        window.cancelAnimationFrame(resizeFrameRef.current);
-      }
-    },
-    [],
-  );
+  useTextareaAutoGrow(textareaRef, text);
 
   const commands = useMemo<SlashCommand[]>(() => {
     const raw = composerSnap?.commands ?? sessionState?.commands ?? useAppStore.getState().commands;
@@ -383,14 +363,7 @@ function HostComposerInputFactory({
               );
               updateDraft(next.value);
               setCaret(next.caret);
-              if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
-                window.requestAnimationFrame(() => {
-                  const el = textareaRef.current;
-                  if (el !== null) {
-                    el.setSelectionRange(next.caret, next.caret);
-                  }
-                });
-              }
+              restoreCaret(textareaRef, next.caret);
             }
           }}
         />

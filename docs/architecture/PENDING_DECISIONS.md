@@ -17,7 +17,7 @@
 - **Decision Needed**: Confirm whether to keep the mirror indefinitely as a stable compatibility layer or schedule migration of all bundled plugins (`plugins/*`) to `ctx.slots` followed by a formal deprecation timeline.
 
 ### PD-03: Legacy Environment Variable & Workspace Path Fallbacks (`PID_*`, `<workspace>/.pid/`)
-- **Location**: `PID_HARNESS_TOKEN`, `PID_COMPUTER_HELPER` (3 files), `PID_SECRET_` (`packages/tool-bash/src/sandbox.ts`), `PIDESKTOP_*` constants, `<workspace>/.pid/` directory reading.
+- **Location**: `PID_HARNESS_TOKEN`, `PID_COMPUTER_HELPER` (read only in [`packages/host/src/host-env.ts`](../../packages/host/src/host-env.ts) since round 2, [ADR 0026](../adr/0026-canonical-implementation-ledger.md)), `PID_SECRET_` (`packages/tool-bash/src/sandbox.ts`), `PIDESKTOP_*` constants, `<workspace>/.pid/` directory reading.
 - **Why Deferred**: Documented as active fallbacks in [`docs/adr/README.md`](../adr/README.md); silent removal could break existing user scripts, workspaces, and CI setups.
 - **Decision Needed**: Approve sunset release version and one-time startup deprecation logging before removal.
 
@@ -34,14 +34,6 @@
 - **Options**:
   - **Option A**: Port the 4 missing session/UI features into `sessionHandle.ts` & `src/builtin-plugins/*` standalone UIs to reach 100% parity, then retire `host*Factories`, `SideChatPanel`, `Composer.tsx`, and legacy `src/components/*` views.
   - **Option B**: Strip dormant standalone fallback re-implementations down to minimal lightweight fallbacks until full plugin parity migration is funded.
-
-### PD-05: 11 Uninvoked Rust `#[tauri::command]` Handlers
-- **Location**:
-  - `src-tauri/src/commands/pull_request.rs` (5 commands): `list_pull_requests`, `checkout_pull_request`, `pull_request_draft_prompt`, `create_pull_request`, `get_pull_request_detail`
-  - `src-tauri/src/commands/memory.rs` (4 commands): `get_local_memory` (stub-only), `set_local_memory`, `export_local_memory`, `delete_local_memory`
-  - `src-tauri/src/commands/packages.rs` (2 commands): `open_appearance_directory`, `install_appearance_extension`
-- **Why Deferred**: Unknown whether desktop PR management, local-memory Tauri commands, or appearance extension installation are upcoming roadmap features, external plugin IPC targets, or retired capabilities. Wave 6 (PR `#209`) preserved all 63/63 command wire names and registration order identically.
-- **Decision Needed**: Confirm keep (roadmap/API contract) vs retire for each of the three command groups.
 
 ### PD-06: `packages/host/src/bot/` (60+ Files, ~19.6k LOC) & `BotCompanionHarness` Extraction
 - **Location**: `packages/host/src/bot/` (~58% of `packages/host` LOC) and `packages/host/src/bot/harness/bot-harness.ts` (425L).
@@ -63,10 +55,26 @@
 - **Why Deferred**: Converting built-in feature plugins to `React.lazy` async chunks changes startup/chunk loading semantics and test mocking behavior, though it could significantly shrink initial renderer bundle parse time.
 - **Decision Needed**: Confirm whether to lazy-load heavy disableable built-in plugins (`bot-mode`, `swarm`) via dynamic `import()` chunks in Vite.
 
+### PD-12: Typed JSON-RPC Method Map (`@qianji/protocol`)
+- **Location**: ~117 `ctx.rpc.method("<name>", (params: unknown) => ...)` registrations across `packages/*` and `plugins/*`, consumed by string name from `src/lib/*` clients.
+- **Why Deferred**: A `RpcMethodMap { [method]: { params; result } }` with typed `ctx.rpc.method` / client `call` would make request/response drift a compile error, but it touches every Host plugin and the public plugin SDK (`plugin-types/`), so it needs its own ADR and a staged migration (declaration merging per package).
+- **Decision Needed**: Approve the typed method map as a contract change and its staged rollout order.
+
+### PD-14: The Execution Node Gateway Has No Entry Point
+Listed as `UNWIRED` in `tests/test-dead-exports.test.ts`.
+- **Location**: `createExecutionGateway` (`packages/host/src/bot/computer/execution-gateway.ts`) is the server side of `rokbot-execution/v1`. The Host only uses the client side (`testExecutionNodeHealth`, `validateExecutionNode`); no command or script starts the gateway, only tests do.
+- **Decide**: ship it as something a user can run on the remote machine, or delete it. It handles authentication and proxying, so it should not stay as unexercised code indefinitely.
+
 ---
 
 ## Resolved Decisions
 
 | ID | Topic | Resolution | Wave / Reference |
 |---|---|---|---|
+| **PD-05** | 12 Rust commands nothing called | Deleted (approved 2026-12-11). Five of them were the backend of the desktop pull request feature whose screen #137 removed; reverting R2-75 brings it back. The `pullRequestInstructions` setting is kept so saved settings keep loading, and nothing reads it now. | R2-74, R2-75 |
+| **PD-13** | Publishing duplicated UI helpers in the client SDK | Not published (approved 2026-12-11): third-party plugins would then depend on them. The copies stay, listed in `KNOWN_CLONES` and `PARALLEL_NAMES` in `tests/test-canonical-implementations.test.ts` and in [SIMILARITY_REVIEW.md](SIMILARITY_REVIEW.md), until PD-04 removes one side. | R2-7, R2-8, R2-9 closed |
+| **PD-16** | Several workbench panes squeezed the conversation to about 175 px | The conversation keeps 360 px and a workbench too narrow for two columns stacks its panes (approved 2026-12-11). Below about 870 px with the sidebar pinned both minimums cannot fit; the workbench keeps its 268 px. | R2-76 |
+| **PD-11** | ICS calendars summarized a day by different rules | One rule for every source: free blocks from 30 minutes between 09:00 and 18:00, a conflict marked on both meetings (approved 2026-12-11). | R2-77 |
+| **PD-14** (editor) | The per-project editor choice was read but nothing wrote it | Deleted; the Settings default applies (approved 2026-12-11). The gateway half of PD-14 stays open. | R2-78 |
+| **PD-15** | A workbench pane could not be dragged by its title | Pressing the title and moving drags the pane; a click still opens the switcher (approved 2026-12-11). | R2-79 |
 | **PD-10** | CI Workflow Branch Triggers (`.github/workflows/ci.yml`, `secret-scan.yml`) | Added `master` alongside `main` in `on.push.branches: [main, master]` while preserving all 40-char SHA action pins. | Wave 1 (PR `#208`, `b63b8fb`) |

@@ -5,30 +5,6 @@ export interface DockIconProps {
   size?: number;
 }
 
-export function DockLeftIcon({ open = false, size = 15 }: DockIconProps) {
-  const clipId = useId();
-  return (
-    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <defs>
-        <clipPath id={clipId}>
-          <rect x="1.75" y="2.25" width="12.5" height="11.5" rx="2.5" />
-        </clipPath>
-      </defs>
-      <rect
-        x="1.75"
-        y="2.25"
-        width="4.5"
-        height="11.5"
-        fill="currentColor"
-        fillOpacity={open ? 0.78 : 0.14}
-        clipPath={`url(#${clipId})`}
-      />
-      <path d="M6.25 2.5V13.5" stroke="currentColor" strokeWidth="1.25" />
-      <rect x="1.75" y="2.25" width="12.5" height="11.5" rx="2.5" stroke="currentColor" strokeWidth="1.3" />
-    </svg>
-  );
-}
-
 export function DockBottomIcon({ open = false, size = 15 }: DockIconProps) {
   const clipId = useId();
   return (
@@ -73,64 +49,6 @@ export function DockRightIcon({ open = false, size = 15 }: DockIconProps) {
       />
       <path d="M9.75 2.5V13.5" stroke="currentColor" strokeWidth="1.25" />
       <rect x="1.75" y="2.25" width="12.5" height="11.5" rx="2.5" stroke="currentColor" strokeWidth="1.3" />
-    </svg>
-  );
-}
-
-export function ChromeSearchIcon({ size = 15 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <circle cx="7" cy="7" r="4.35" stroke="currentColor" strokeWidth="1.35" />
-      <path d="M10.2 10.2L13.3 13.3" stroke="currentColor" strokeWidth="1.45" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-export function ChromeInboxIcon({ active = false, size = 15 }: { active?: boolean; size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path
-        d="M2.5 9.25H5.55L6.45 10.75H9.55L10.45 9.25H13.5V11.3C13.5 12.35 12.65 13.2 11.6 13.2H4.4C3.35 13.2 2.5 12.35 2.5 11.3V9.25Z"
-        fill="currentColor"
-        fillOpacity={active ? 0.22 : 0.1}
-      />
-      <path
-        d="M2.5 9.25H5.55L6.45 10.75H9.55L10.45 9.25H13.5"
-        stroke="currentColor"
-        strokeWidth="1.25"
-        strokeLinejoin="round"
-      />
-      <rect x="2.25" y="2.5" width="11.5" height="11" rx="2.4" stroke="currentColor" strokeWidth="1.3" />
-    </svg>
-  );
-}
-
-export function ChromePinIcon({ size = 15 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path
-        d="M9.7 2.5L13.5 6.3L12 7.2L10.2 5.4L7.9 8.7L8.6 10.7L7.7 11.6L5.9 9.8L2.7 13.3L6.2 10.1L4.4 8.3L5.3 7.4L7.3 8.1L10.6 5.8L8.8 4L9.7 2.5Z"
-        fill="currentColor"
-        fillOpacity="0.14"
-        stroke="currentColor"
-        strokeWidth="1.2"
-        strokeLinejoin="round"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
-export function ChromeChevronDownIcon({ size = 11 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 12 12" fill="none" aria-hidden="true">
-      <path
-        d="M3 4.5L6 7.5L9 4.5"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
     </svg>
   );
 }

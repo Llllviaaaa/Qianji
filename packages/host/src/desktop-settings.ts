@@ -9,7 +9,7 @@
  * tested field by field.
  */
 import { join } from "node:path";
-import { DEFAULT_APP_SETTINGS } from "@qianji/protocol";
+import { isEffortId, DEFAULT_APP_SETTINGS } from "@qianji/protocol";
 import type { Effort } from "@qianji/llm";
 import type { DesktopHookConfig } from "@qianji/hooks";
 import type { McpServerConfig } from "@qianji/mcp";
@@ -31,12 +31,11 @@ const bool = (value: unknown, fallback: boolean): boolean => (typeof value === "
 const num = (value: unknown, fallback: number): number => (typeof value === "number" && Number.isFinite(value) ? value : fallback);
 const list = <T>(value: unknown): T[] => (Array.isArray(value) ? (value as T[]) : []);
 
-const EFFORT_ID_RE = /^[a-zA-Z0-9._:-]{1,64}$/;
 
 /** Desktop thinking levels as harness reasoning efforts (preserving extended & custom tiers). */
 export function effortFromThinking(level: string): Effort | undefined {
   const trimmed = level.trim();
-  if (trimmed === "" || !EFFORT_ID_RE.test(trimmed)) return undefined;
+  if (trimmed === "" || !isEffortId(trimmed)) return undefined;
   return trimmed;
 }
 

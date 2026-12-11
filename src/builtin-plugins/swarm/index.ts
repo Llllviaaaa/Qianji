@@ -16,7 +16,7 @@ import {
   type SwarmAlertNotification, type SwarmBoardNotification, type SwarmConfigUpdatedNotification,
   type SwarmCreateResult, type SwarmMemberDeltaNotification, type SwarmOpenNotification, type SwarmUpdatedNotification,
 } from "@qianji/protocol";
-import { SwarmLiveCapsule, SwarmToolCallCard, SwarmTurnFooterCard } from "./SwarmConversationCards";
+import { SwarmLiveCapsule, SwarmToolCallCard } from "./SwarmConversationCards";
 import { SwarmHoneycombHexCanvas, SwarmMentionsChordCanvas } from "./SwarmHiveCanvases";
 import { SwarmHiveGraphTab } from "./SwarmHiveGraphTab";
 import { SwarmInspectorSummarySection } from "./SwarmInspectorSummarySection";
@@ -51,7 +51,7 @@ export {
   SwarmInspectorSummarySection, SwarmLiveCapsule, SwarmMemberDetailView, SwarmMembersTab,
   SwarmMentionsChordCanvas, SwarmMessageBoard, SwarmOverviewTab,
   SwarmPixelBee, SwarmPixelBeeSvgNode, SwarmRoleModelsConfigurator, SwarmRoleModelsModal,
-  SwarmSettingsModelsSection, SwarmToolCallCard, SwarmTurnFooterCard,
+  SwarmSettingsModelsSection, SwarmToolCallCard,
   swarmUiStore, SwarmWorkbenchPane, syncSwarmsFromRpc, useSwarmController, useSwarmData, useSwarmUi,
 };
 

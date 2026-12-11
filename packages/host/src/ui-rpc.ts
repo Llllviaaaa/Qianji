@@ -7,20 +7,20 @@
  * Because a desktop client is there, this plugin also tells the model about
  * the rich-content block the desktop renders.
  */
-import { createHash, randomBytes } from "node:crypto";
-import type { IncomingMessage, ServerResponse } from "node:http";
-import type { Context } from "@deepseek-ai/cordis";
 import {
+  WIDGET_SANDBOX_CSP,
   ErrorCode,
   type UiPendingResult,
   type UiRequestNotification,
   type UiSandboxUrlParams,
   type UiSandboxUrlResult,
 } from "@qianji/protocol";
+import { createHash, randomBytes } from "node:crypto";
+import type { IncomingMessage, ServerResponse } from "node:http";
+import type { Context } from "@deepseek-ai/cordis";
 import { SectionOrder } from "@qianji/system-prompt";
 import "@qianji/ui";
-import { RpcError } from "./rpc.ts";
-import type { WebServer } from "./web-server.ts";
+import { RpcError } from "@qianji/rpc";
 
 export const name = "qianji-ui-rpc";
 export const inject = ["rpc", "ui", "systemPrompt"];
@@ -33,16 +33,7 @@ export interface UiRpcConfig {
 const UI_SANDBOX_PREFIX = "/ui-sandbox";
 const MAX_SANDBOX_HTML_BYTES = 2 * 1024 * 1024;
 const MAX_SANDBOX_ENTRIES = 128;
-const UI_SANDBOX_CSP =
-  "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: https:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none';";
-
-function boundPort(webServer: WebServer | undefined): number | null {
-  if (webServer === undefined) return null;
-  const addr = webServer.server.address();
-  return typeof addr === "object" && addr !== null && typeof addr.port === "number" && addr.port > 0
-    ? addr.port
-    : null;
-}
+const UI_SANDBOX_CSP = `${WIDGET_SANDBOX_CSP} form-action 'none'; base-uri 'none';`;
 
 export const RICH_CONTENT_INSTRUCTIONS = `Qianji can render one optional structured visual in a completed assistant reply. Use it only when metrics, comparisons, steps, progress, grouped status, or curated links are materially easier to scan than ordinary prose. Otherwise use normal Markdown. Emit at most one fenced block with the exact language qianji-rich and valid JSON in this schema:
 {"version":1,"title"?:string,"summary"?:string,"blocks":[...]}
@@ -141,7 +132,7 @@ export function apply(ctx: Context, config: UiRpcConfig = {}): void {
     if (htmlBytes.byteLength > MAX_SANDBOX_HTML_BYTES) {
       throw new RpcError(ErrorCode.InvalidParams, "ui.sandboxUrl html exceeds 2 MiB limit");
     }
-    const port = boundPort(ctx.get("webServer"));
+    const port = ctx.get("webServer")?.boundPort() ?? null;
     if (port === null) {
       return { url: null };
     }

@@ -1,3 +1,5 @@
+import { formatCurrencyAmount } from "./currency.ts";
+import { formatDuration } from "./duration.ts";
 import type { Context } from "@deepseek-ai/cordis";
 import type { Message, ModelPricing, StreamChunk, ToolSchema } from "@qianji/llm";
 import { estimateUsageCost, normalizePricingModelId } from "@qianji/pricing";
@@ -268,27 +270,6 @@ function formatWindowTokensMarkdown(tokens: number): string {
   return `${Math.round(tokens / 1_000)}K`;
 }
 
-function formatDurationChinese(ms: number): string {
-  if (ms <= 0) return "—";
-  const totalSec = ms / 1_000;
-  if (totalSec < 60) {
-    return totalSec < 10 ? `${totalSec.toFixed(1)}秒` : `${Math.round(totalSec)}秒`;
-  }
-  const mins = Math.floor(totalSec / 60);
-  const secs = Math.round(totalSec % 60);
-  return `${mins}分${secs}秒`;
-}
-
-function formatCostValue(costUsd: number, currency: "CNY" | "USD", rate: number): string {
-  const symbol = currency === "CNY" ? "¥" : "$";
-  const val = currency === "CNY" ? costUsd * rate : costUsd;
-  if (val <= 0) return `${symbol}0.00`;
-  if (val >= 10) return `${symbol}${val.toFixed(1)}`;
-  if (val >= 0.1) return `${symbol}${val.toFixed(2)}`;
-  if (val >= 0.001) return `${symbol}${val.toFixed(3)}`;
-  return `<${symbol}0.001`;
-}
-
 export function formatUsageMarkdown(
   snap: SessionUsageInspectResult,
   currency: "CNY" | "USD",
@@ -297,15 +278,15 @@ export function formatUsageMarkdown(
   const liveExtra = snap.telemetry.activeTurnStartedAt !== null
     ? Math.max(0, Date.now() - snap.telemetry.activeTurnStartedAt)
     : 0;
-  const durationStr = formatDurationChinese(snap.telemetry.activeDurationMs + liveExtra);
+  const durationStr = formatDuration(snap.telemetry.activeDurationMs + liveExtra, false);
   const ttftStr = snap.telemetry.avgTtftMs !== null
     ? `${(snap.telemetry.avgTtftMs / 1_000).toFixed(1)}秒`
     : "—";
   const tpsStr = snap.telemetry.outputTps !== null
     ? `${snap.telemetry.outputTps >= 10 ? Math.round(snap.telemetry.outputTps) : snap.telemetry.outputTps.toFixed(1)} tok/s`
     : "—";
-  const costStr = formatCostValue(snap.telemetry.costUsd, currency, rate);
-  const totalCostStr = formatCostValue(snap.telemetry.totalCostUsd, currency, rate);
+  const costStr = formatCurrencyAmount(snap.telemetry.costUsd, currency, rate);
+  const totalCostStr = formatCurrencyAmount(snap.telemetry.totalCostUsd, currency, rate);
   const cacheStr = snap.telemetry.cacheHitPercent !== null ? `${snap.telemetry.cacheHitPercent}%` : "—";
 
   const lines = [

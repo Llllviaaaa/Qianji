@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { clientContributions } from "../lib/clientContributions";
-import { normalizeLocalPath } from "../lib/pathIdentity";
+import { localPathKey } from "@qianji/protocol";
 import {
   clampSplitRatio,
   collectTreePanes,
@@ -106,19 +106,11 @@ export function pickSecondaryTab(primaryTab: string): string {
   return "summary";
 }
 
-export function filterAllowedPanes(panes: readonly string[]): string[] {
-  const pluginIds = new Set(clientContributions.getSnapshot().rightWorkbenchTabs.map((t) => t.id));
-  return panes.filter((id) => {
-    if (id === "files" || id === "terminal") return true;
-    return isWorkbenchPaneAvailable(id) || pluginIds.has(id);
-  });
-}
-
 export function selectDraftCommentsForCwd(
   state: Pick<WorkbenchLayoutState, "draftCommentsByCwd">,
   cwd: string,
 ): readonly DraftDiffComment[] {
-  const key = cwd ? normalizeLocalPath(cwd) : "";
+  const key = cwd ? localPathKey(cwd) : "";
   if (!key) return EMPTY_DRAFT_COMMENTS;
   return state.draftCommentsByCwd[key] ?? EMPTY_DRAFT_COMMENTS;
 }
@@ -394,7 +386,7 @@ export const useWorkbenchLayoutStore = create<WorkbenchLayoutState>((set, get) =
   }),
 
   upsertDraftComment: (cwd, input) => set((state) => {
-    const key = cwd ? normalizeLocalPath(cwd) : "";
+    const key = cwd ? localPathKey(cwd) : "";
     const trimmedBody = input.body.trim();
     if (!key || !trimmedBody) return state;
     const current = state.draftCommentsByCwd[key] ?? [];
@@ -419,14 +411,14 @@ export const useWorkbenchLayoutStore = create<WorkbenchLayoutState>((set, get) =
   }),
 
   removeDraftComment: (cwd, id) => set((state) => {
-    const key = cwd ? normalizeLocalPath(cwd) : "";
+    const key = cwd ? localPathKey(cwd) : "";
     const current = key ? state.draftCommentsByCwd[key] : undefined;
     if (!key || !current || current.length === 0) return state;
     return { draftCommentsByCwd: { ...state.draftCommentsByCwd, [key]: current.filter((item) => item.id !== id) } };
   }),
 
   clearDraftComments: (cwd) => set((state) => {
-    const key = cwd ? normalizeLocalPath(cwd) : "";
+    const key = cwd ? localPathKey(cwd) : "";
     if (!key || !(key in state.draftCommentsByCwd)) return state;
     const next = { ...state.draftCommentsByCwd };
     delete next[key];

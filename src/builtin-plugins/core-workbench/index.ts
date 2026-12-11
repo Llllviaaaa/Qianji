@@ -4,7 +4,6 @@
 export { CORE_WORKBENCH_PLUGIN_ID, coreWorkbenchPlugin, default } from "./CoreWorkbenchPlugin";
 export { CoreCodeWorkspacePane } from "./CoreCodeWorkspacePane";
 export {
-  CoreInspectorSections,
   InspectorContextSection,
   InspectorDiagnosticsSection,
   InspectorEnvSection,

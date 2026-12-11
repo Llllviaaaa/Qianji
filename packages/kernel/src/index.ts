@@ -13,6 +13,9 @@ export {
   type WriteFileAtomicOptions,
   type WriteJsonAtomicOptions,
 } from "./atomic-fs.ts";
+export * from "./zip.ts";
+export * from "./git-process.ts";
+export * from "./path-containment.ts";
 
 /** Cordis `FiberState` numeric constants (`@deepseek-ai/cordis` enum values). */
 export const CordisFiberState = {

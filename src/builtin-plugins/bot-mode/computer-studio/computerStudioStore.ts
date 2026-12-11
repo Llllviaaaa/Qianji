@@ -16,15 +16,6 @@ import type {
 import { FALLBACK_BOT_SNAPSHOT } from "../botFallbackData";
 import { botDataStore } from "../botUiAtoms";
 
-export const MIN_STUDIO_WIDTH = 380;
-export const MAX_STUDIO_WIDTH = 680;
-export const DEFAULT_STUDIO_WIDTH = 420;
-
-export function clampStudioWidth(width: number): number {
-  if (!Number.isFinite(width)) return DEFAULT_STUDIO_WIDTH;
-  return Math.max(MIN_STUDIO_WIDTH, Math.min(MAX_STUDIO_WIDTH, Math.round(width)));
-}
-
 export function isRemoteDesktopMode(
   botSnap: Pick<BotSnapshotResult, "virtualServer">,
   studioSnap: Pick<BotComputerSnapshot, "box" | "executionNode">,
@@ -70,16 +61,12 @@ export const FALLBACK_COMPUTER_STUDIO_SNAPSHOT: BotComputerSnapshot = {
 };
 
 export interface ComputerStudioUiState {
-  readonly studioOpen: boolean;
-  readonly studioWidth: number;
   readonly expandedDesktop: boolean;
   readonly busyAction: string | null;
   readonly feedbackMessage: string | null;
 }
 
 export const INITIAL_COMPUTER_STUDIO_UI_STATE: ComputerStudioUiState = {
-  studioOpen: false,
-  studioWidth: DEFAULT_STUDIO_WIDTH,
   expandedDesktop: false,
   busyAction: null,
   feedbackMessage: null,
@@ -101,24 +88,7 @@ export function useComputerStudioUi(): ComputerStudioUiState {
 }
 
 export function patchComputerStudioUi(patch: Partial<ComputerStudioUiState>): void {
-  computerStudioUiStore.set((prev) => ({
-    ...prev,
-    ...patch,
-    ...(patch.studioWidth !== undefined ? { studioWidth: clampStudioWidth(patch.studioWidth) } : {}),
-  }));
-}
-
-export function openComputerStudio(): void {
-  patchComputerStudioUi({ studioOpen: true });
-}
-
-export function closeComputerStudio(): void {
-  patchComputerStudioUi({ studioOpen: false, expandedDesktop: false });
-}
-
-export function toggleComputerStudio(): void {
-  const cur = computerStudioUiStore.get().studioOpen;
-  patchComputerStudioUi({ studioOpen: !cur, ...(cur ? { expandedDesktop: false } : {}) });
+  computerStudioUiStore.set((prev) => ({ ...prev, ...patch }));
 }
 
 export function applyComputerStudioSnapshot(next: BotComputerSnapshot): void {

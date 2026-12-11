@@ -17,7 +17,8 @@ import {
 } from "@qianji/protocol";
 import type { BuiltinPluginDefinition } from "./agent-plugins.ts";
 import { managedPluginsRoot } from "./plugin-installer.ts";
-import { pathComparisonKey, readPluginManifest, scanPluginsDirectory, type DiscoveredPluginManifest } from "./plugin-manifest.ts";
+import { readPluginManifest, scanPluginsDirectory, type DiscoveredPluginManifest } from "./plugin-manifest.ts";
+import { pathComparisonKey } from "./plugin-paths.ts";
 import { AGENT_ONLY_BUILTIN_IDS, BOT_ONLY_BUILTIN_IDS, resolveTargetsAndScopes } from "./plugin-scopes.ts";
 import { readPluginsStore, resolveWorkspacePluginsDir, workspacePluginKey } from "./plugin-store.ts";
 

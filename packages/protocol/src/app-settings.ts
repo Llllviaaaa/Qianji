@@ -51,6 +51,10 @@ export interface ToolPermissionRule {
   pathPrefix: string;
 }
 
+export type TranscriptDensity = "summary" | "normal" | "verbose";
+/** The least severe level a log keeps or shows. */
+export type LogVerbosity = "error" | "warn" | "info" | "debug";
+
 export interface AppSettings {
   provider: string;
   model: string;
@@ -81,7 +85,7 @@ export interface AppSettings {
   defaultWorkspace?: string;
   showThinking: boolean;
   /** Conversation transcript density: summary hides work, verbose expands it. */
-  transcriptDensity: "summary" | "normal" | "verbose";
+  transcriptDensity: TranscriptDensity;
   autoConnect: boolean;
   followUpBehavior: "steer" | "followUp";
   requireCtrlEnter: boolean;
@@ -135,7 +139,7 @@ export interface AppSettings {
   allowForcePush: boolean;
   commitMessageInstructions: string;
   pullRequestInstructions?: string;
-  logLevel: "error" | "warn" | "info" | "debug";
+  logLevel: LogVerbosity;
   shortcutNewChat: string;
   shortcutSettings: string;
   shortcutTerminal: string;

@@ -23,10 +23,9 @@ import {
   HostAssistantMessageFactory,
   type HostAssistantMessageFactoryProps,
 } from "./hostAssistantMessageFactory";
+import { HOST_FACTORIES_PLUGIN_ID } from "./hostFactoriesId";
 
 export type { HostAssistantMessageFactoryProps };
-
-const HOST_FACTORIES_PLUGIN_ID = "core-host-factories";
 
 export interface HostUserMessageFactoryProps {
   readonly message: UiMessage;

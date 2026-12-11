@@ -13,6 +13,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { Duplex } from "node:stream";
 import { Context, Service } from "@deepseek-ai/cordis";
+import { listenOnLoopback } from "./loopback-port.ts";
 
 declare module "@deepseek-ai/cordis" {
   interface Context {
@@ -84,14 +85,15 @@ export class WebServer extends Service {
 
   /** Listen on loopback and resolve the bound port (`port` 0 picks a free one). */
   listen(port: number): Promise<number> {
-    return new Promise((resolve, reject) => {
-      this.server.once("error", reject);
-      this.server.listen(port, "127.0.0.1", () => {
-        this.server.off("error", reject);
-        const address = this.server.address();
-        resolve(typeof address === "object" && address !== null ? address.port : port);
-      });
-    });
+    return listenOnLoopback(this.server, port);
+  }
+
+  /** The loopback port the server listens on, or `null` before `listen()` resolves. */
+  boundPort(): number | null {
+    const addr = this.server.address();
+    return typeof addr === "object" && addr !== null && typeof addr.port === "number" && addr.port > 0
+      ? addr.port
+      : null;
   }
 
   register(route: WebRoute): () => void {

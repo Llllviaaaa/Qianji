@@ -1,3 +1,4 @@
+import { sameLocalPath, errorMessage } from "@qianji/protocol";
 import type { MouseEvent as ReactMouseEvent } from "react";
 import { useFrontendService, useMenusState } from "@qianji/client";
 import {
@@ -15,7 +16,6 @@ import { CoreSidebarSessionRow } from "./CoreSidebarSessionRow";
 import {
   formatSessionTitle,
   groupSessionsByTimeBucket,
-  sameLocalPath,
   VISIBLE_RECENT_THREADS,
   visibleProjectSessions,
   type SidebarSessionItem,
@@ -35,13 +35,6 @@ function resolveMenuAnchor(event: ReactMouseEvent<HTMLElement>): Element | null 
         ? (targetCandidate as Element)
         : null)
   );
-}
-
-export function computeMenuTop(event: ReactMouseEvent<HTMLElement>): number {
-  const anchor = resolveMenuAnchor(event);
-  const sidebar = anchor?.closest<HTMLElement>("[data-slot='sidebar']") ?? null;
-  const sidebarTop = sidebar?.getBoundingClientRect().top ?? 0;
-  return Math.max(54, event.clientY - sidebarTop - 7);
 }
 
 export function computeMenuPlacement(
@@ -271,7 +264,7 @@ export function CoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSlotP
                   state.navigationService?.showToast("已恢复对话", "info");
                 })
                 .catch((error) => {
-                  const msg = error instanceof Error ? error.message : String(error);
+                  const msg = errorMessage(error);
                   state.navigationService?.showToast(`恢复失败：${msg}`, "error");
                 });
             }}
@@ -283,7 +276,7 @@ export function CoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSlotP
                   state.navigationService?.showToast("已删除对话", "info");
                 })
                 .catch((error) => {
-                  const msg = error instanceof Error ? error.message : String(error);
+                  const msg = errorMessage(error);
                   state.navigationService?.showToast(`删除失败：${msg}`, "error");
                 });
             }}

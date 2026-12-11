@@ -1,4 +1,5 @@
-import { DEFAULT_APP_SETTINGS } from "@qianji/protocol";
+import type { ContextUsage, TurnWorkStep } from "@qianji/protocol";
+import { type ScheduledRunStatus, type NotifyLevel, type Frequency, type UnattendedPermission, DEFAULT_APP_SETTINGS } from "@qianji/protocol";
 import type { UiLlmError } from "./lib/llmError";
 export type { UiLlmError };
 export { DEFAULT_APP_SETTINGS };
@@ -102,11 +103,7 @@ export interface SessionStats {
     total: number;
   };
   cost: number;
-  contextUsage?: {
-    tokens: number | null;
-    contextWindow: number;
-    percent: number | null;
-  };
+  contextUsage?: ContextUsage;
 }
 
 export interface SlashCommand {
@@ -122,7 +119,7 @@ export type ExtensionUIRequest =
   | { type: "extension_ui_request"; id: string; method: "confirm"; title: string; message: string; timeout?: number }
   | { type: "extension_ui_request"; id: string; method: "input"; title: string; placeholder?: string; timeout?: number }
   | { type: "extension_ui_request"; id: string; method: "editor"; title: string; prefill?: string }
-  | { type: "extension_ui_request"; id: string; method: "notify"; message: string; notifyType?: "info" | "warning" | "error" }
+  | { type: "extension_ui_request"; id: string; method: "notify"; message: string; notifyType?: NotifyLevel }
   | { type: "extension_ui_request"; id: string; method: "setStatus"; statusKey: string; statusText?: string }
   | { type: "extension_ui_request"; id: string; method: "setWidget"; widgetKey: string; widgetLines?: string[]; widgetPlacement?: "aboveEditor" | "belowEditor" }
   | { type: "extension_ui_request"; id: string; method: "setTitle"; title: string }
@@ -265,8 +262,8 @@ export interface ProjectConfig {
   hidden: boolean;
 }
 
-export type ScheduledFrequency = "interval" | "hourly" | "daily" | "weekdays" | "weekly" | "once";
-export type ScheduledPermissionMode = "read-only" | "ask" | "workspace-write";
+export type ScheduledFrequency = Frequency;
+export type ScheduledPermissionMode = UnattendedPermission;
 
 export interface ScheduledTask {
   id: string;
@@ -285,7 +282,7 @@ export interface ScheduledTask {
   enabled: boolean;
   lastRunAt?: number | null;
   nextRunAt?: number | null;
-  lastStatus: "" | "running" | "success" | "error" | "interrupted" | "cancelled" | "timed-out";
+  lastStatus: "" | ScheduledRunStatus;
   lastMessage: string;
 }
 
@@ -297,7 +294,7 @@ export interface ScheduledRunRecord {
   prompt: string;
   permissionMode: ScheduledPermissionMode;
   trigger: "manual" | "scheduled";
-  status: "running" | "success" | "error" | "interrupted" | "cancelled" | "timed-out";
+  status: ScheduledRunStatus;
   startedAt: number;
   finishedAt?: number | null;
   durationMs?: number | null;
@@ -351,35 +348,6 @@ export interface PackageCatalogItem {
   homepageUrl?: string | null;
 }
 
-export interface PackageCatalogPage {
-  items: PackageCatalogItem[];
-  total: number;
-  page: number;
-  pageSize: number;
-}
-
-export interface PackageCatalogDetail {
-  name: string;
-  version: string;
-  description: string;
-  author: string;
-  license: string;
-  keywords: string[];
-  npmUrl: string;
-  repositoryUrl?: string | null;
-  homepageUrl?: string | null;
-  imageUrl?: string | null;
-  videoUrl?: string | null;
-  extensions: string[];
-  skills: string[];
-  prompts: string[];
-  themes: string[];
-  dependencyCount: number;
-  peerDependencyCount: number;
-  unpackedSize: number;
-  integrity: string;
-}
-
 export interface ForkPoint {
   entryId: string;
   text: string;
@@ -421,10 +389,7 @@ export interface UiToolCall {
 }
 
 /** One native process row inside a DeepSeek-Harness-style turn fold. */
-export type WorkStep =
-  | { kind: "thinking"; text: string }
-  | { kind: "note"; text: string }
-  | { kind: "tool"; call: UiToolCall };
+export type WorkStep = TurnWorkStep<UiToolCall>;
 
 export interface AgentBrowserState {
   url: string;
@@ -490,7 +455,7 @@ export interface UiMessage {
 export interface Toast {
   id: string;
   message: string;
-  kind: "info" | "warning" | "error";
+  kind: NotifyLevel;
 }
 
 export type ConnectionState = "disconnected" | "starting" | "running" | "exited";

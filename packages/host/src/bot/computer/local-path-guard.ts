@@ -8,6 +8,7 @@
  *   and Qianji's own `dataDir` outside the Bot workspace).
  * - Write / `copy_from_box`: strictly confined inside `botWorkspaceDir`.
  */
+import { leavesDirectory } from "@qianji/kernel";
 import { realpath } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
@@ -69,14 +70,14 @@ export const SENSITIVE_LOCAL_RULES = Object.freeze({
 const SENSITIVE_NOTE =
   "Qianji never reads or copies SSH/GPG keys, cloud or GitHub credentials, keychains, browser password/cookie stores, credential files, or Qianji's own internal data outside the workspace.";
 
-function isInsideDir(
+export function isInsideDir(
   api: typeof path.win32 | typeof path.posix,
   fold: (v: string) => string,
   base: string,
   candidate: string,
 ): boolean {
   const rel = api.relative(fold(api.resolve(base)), fold(api.resolve(candidate)));
-  return rel === "" || (!rel.startsWith(`..${api.sep}`) && rel !== ".." && !api.isAbsolute(rel));
+  return !leavesDirectory(rel);
 }
 
 export function sensitiveLocalPath(

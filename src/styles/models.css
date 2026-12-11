@@ -137,12 +137,6 @@
   background: rgba(37, 99, 235, 0.16);
 }
 
-.provider-monogram {
-  font-size: 13px;
-  font-weight: 650;
-  color: var(--text-2);
-}
-
 /* ── Section Header & Muse Pill Search/Add Bar ─────────────────────── */
 
 .models-section-head {
@@ -702,12 +696,6 @@
   display: inline-flex;
   align-items: center;
   gap: 12px;
-}
-
-.models-mini-traits {
-  color: var(--text-3);
-  font-size: 12px;
-  white-space: nowrap;
 }
 
 .models-mini-row.is-checkable {
@@ -1557,127 +1545,6 @@
 }
 
 /* ── Dynamic & Custom Thinking Levels Controls ─────────────────────── */
-
-.models-thinking-segmented {
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  max-width: 440px;
-  border-radius: 16px;
-}
-
-.models-thinking-segmented > button {
-  padding: 0 9px;
-}
-
-.models-custom-thinking-row {
-  align-items: flex-start;
-}
-
-.models-custom-thinking-controls {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 7px;
-  max-width: 440px;
-}
-
-.models-custom-thinking-chips {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 6px;
-}
-
-.models-custom-thinking-chip {
-  display: inline-flex;
-  align-items: center;
-  height: 26px;
-  padding: 0 4px 0 9px;
-  border-radius: 999px;
-  background: var(--muse-soft-fill-hover);
-  color: var(--text-2);
-  font-size: 12px;
-  gap: 3px;
-}
-
-.models-custom-thinking-chip.is-active {
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
-  color: var(--accent);
-}
-
-.models-custom-thinking-chip-select {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-weight: 540;
-  cursor: pointer;
-}
-
-.models-custom-thinking-chip-select code {
-  font-family: var(--code-font);
-  font-size: 11px;
-  opacity: 0.72;
-}
-
-.models-custom-thinking-chip-remove {
-  width: 18px;
-  height: 18px;
-  padding: 0;
-  border: 0;
-  border-radius: 999px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: transparent;
-  color: var(--text-3);
-  cursor: pointer;
-}
-
-.models-custom-thinking-chip-remove:hover {
-  background: color-mix(in srgb, var(--red) 14%, transparent);
-  color: var(--red);
-}
-
-.models-custom-thinking-form {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.models-custom-thinking-form input {
-  width: 176px;
-  height: 30px;
-  padding: 0 11px;
-  border: 1.5px solid transparent;
-  border-radius: 999px;
-  background: var(--muse-soft-fill-hover);
-  color: var(--text);
-  font-family: var(--code-font);
-  font-size: 12px;
-  outline: none;
-  transition: border-color 130ms ease, background-color 130ms ease;
-}
-
-.models-custom-thinking-form input::placeholder {
-  font-family: var(--font-ui);
-  color: var(--text-3);
-}
-
-.models-custom-thinking-form input:focus {
-  border-color: var(--accent);
-  background: var(--panel);
-}
-
-.models-custom-thinking-add {
-  height: 30px;
-  padding: 0 11px;
-  font-size: 12px;
-}
 
 .models-thinking-levels-field {
   grid-column: 1 / -1;

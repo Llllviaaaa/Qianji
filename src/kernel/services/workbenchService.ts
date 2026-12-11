@@ -21,7 +21,7 @@ import {
   type OpenFileOptions,
   type OpenWorkbenchFile,
 } from "../../store/workbenchStore";
-import { ServiceEmitter, shallowEqualObject, trackContextEffect } from "./shared";
+import { publishSnapshot, ServiceEmitter, trackContextEffect } from "./shared";
 
 export type {
   OpenFileOptions,
@@ -184,10 +184,7 @@ export class WorkbenchService extends Service {
       this.internal.workspacePanelWidth,
       this.internal.bottomPanelHeight,
     );
-    if (!shallowEqualObject(this.internal.snapshot, next)) {
-      this.internal.snapshot = next;
-      this.internal.emitter.emit();
-    }
+    publishSnapshot(this.internal, next);
   }
 
   getSnapshot(): WorkbenchServiceSnapshot {

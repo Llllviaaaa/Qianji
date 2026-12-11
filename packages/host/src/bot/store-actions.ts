@@ -9,8 +9,6 @@ import type {
   BotComputerStudioSnapshot,
   BotConnectorItem,
   BotConnectorsConfig,
-  BotFeedItem,
-  BotGoalItem,
   BotHandoffCompleteParams,
   BotSideThreadInfo,
   BotSnapshotResult,
@@ -23,15 +21,11 @@ import {
   buildDefaultGoalViewPrefs,
   buildDefaultPacingConfig,
   DEFAULT_FEED_INSTRUCTIONS,
-  formatClock,
   type PersistedBotState,
 } from "./defaults.ts";
 import {
   appendActivityRecord,
-  createRichFeedRecord,
-  createRichGoalRecord,
   createSpaceRecord,
-  formatRelativeFeedTime,
 } from "./store-discovery.ts";
 import { regroupAndSanitizeActivities } from "./store-activity-helpers.ts";
 import { reconcileBotDiscoveryState } from "./store-ideas.ts";
@@ -48,6 +42,7 @@ import {
   retireBotApprovalsRecord,
   sanitizeApprovalHistory,
 } from "./store-approvals.ts";
+import { formatClock, formatFeedRelativeTime } from "@qianji/protocol";
 
 export { resolveBotApprovalRecord, retireBotApprovalsRecord };
 
@@ -189,24 +184,6 @@ export function deleteSpaceRecord(st: PersistedBotState, botWorkspaceDir: string
   }
 }
 
-export function createGoalRecord(
-  st: PersistedBotState,
-  botWorkspaceDir: string,
-  title: string,
-  category: string,
-): BotGoalItem {
-  return createRichGoalRecord(st, botWorkspaceDir, { title, category });
-}
-
-export function createFeedRecord(
-  st: PersistedBotState,
-  title: string,
-  body: string,
-  seedPrompt?: string,
-): BotFeedItem {
-  return createRichFeedRecord(st, { title, body, seedPrompt });
-}
-
 export function ensureBotWorkspaceDefaults(cfg: BotConnectorsConfig): BotConnectorsConfig {
   const defaults = buildDefaultConnectorsConfig();
   return {
@@ -272,7 +249,7 @@ export function buildBotSnapshotResult(params: {
     recentApprovals: st.recentApprovals,
     feed: st.feed.map((item) => ({
       ...item,
-      timeLabel: formatRelativeFeedTime(item.createdAt),
+      timeLabel: formatFeedRelativeTime(item.createdAt),
     })),
     feedInstructions: st.feedInstructions ?? DEFAULT_FEED_INSTRUCTIONS,
     ideaSections: st.ideaSections,
@@ -296,8 +273,8 @@ export function buildBotSnapshotResult(params: {
   };
 }
 
-const ZERO_USAGE = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 };
-const SYNTHETIC_BOT_MODEL = { provider: "qianji", model: "bot-companion" };
+export const ZERO_USAGE = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 };
+export const SYNTHETIC_BOT_MODEL = { provider: "qianji", model: "bot-companion" };
 
 export async function syncBotSessionsModel(
   sessions: Sessions,

@@ -1,5 +1,5 @@
 import { MessageSquare } from "lucide-react";
-import { sameLocalPath } from "../lib/pathIdentity";
+import { sameLocalPath } from "@qianji/protocol";
 import { useAppStore } from "../store";
 import { SideChatPanel } from "./SideChatPanel";
 

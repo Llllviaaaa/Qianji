@@ -37,10 +37,6 @@ export function setBuiltinFeatureCoordinatorActive(active: boolean): void {
   coordinatorBooted = active;
 }
 
-export function isBuiltinFeatureCoordinatorActive(): boolean {
-  return coordinatorBooted;
-}
-
 /**
  * Determine whether a right-workbench pane ID is currently provided by a mounted
  * built-in or external plugin (`workbench.panes` slot or legacy `rightWorkbenchTabs`).
@@ -88,19 +84,6 @@ export function useWorkbenchPaneAvailable(
     [paneId, registry],
   );
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
-}
-
-/**
- * Check whether a keyed `conversation.markdown.codeBlock` slot entry is currently
- * registered for `language` (e.g., `"mermaid"` or `"plantuml"` from `diagram-viewer`).
- */
-export function hasCodeBlockSlotEntry(
-  language: string,
-  registry: SlotRegistry = clientSlotsRegistry,
-): boolean {
-  const normalized = language.trim().toLowerCase();
-  if (normalized === "") return false;
-  return registry.getKeyedCandidates("conversation.markdown.codeBlock", normalized).length > 0;
 }
 
 const DEFAULT_CODE_BLOCK_ENTRY_ID = "core-conversation:codeBlock";

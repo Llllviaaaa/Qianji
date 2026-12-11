@@ -2,90 +2,23 @@
  * JSON-RPC 2.0 V2 `bot.feed.*`, `bot.ideas.*`, & `bot.goals.*` Discovery endpoints
  * (`packages/host/src/bot/bot-discovery-rpc.ts`).
  */
+import { parseFeedAttachment, parseFeedMetricsCard, parseFeedSourceLinks } from "./feed-payload.ts";
 import type { Context } from "@deepseek-ai/cordis";
 import {
   ErrorCode,
   type BotFeedActionKind,
-  type BotFeedAttachment,
   type BotFeedEditionKind,
-  type BotFeedMetricRow,
-  type BotFeedMetricsCard,
   type BotFeedOrigin,
-  type BotFeedSourceLink,
   type BotGoalMomentumStatus,
   type BotGoalSource,
   type BotIdeaSentiment,
 } from "@qianji/protocol";
-import { RpcError } from "@qianji/rpc";
-import type { Schedule } from "@qianji/schedule";
-import { asObject, reqString } from "../rpc-params.ts";
+import { asObject, reqString, RpcError } from "@qianji/rpc";
 import type { ProactivePulseEngine } from "./harness/bot-proactive-pulse.ts";
 import type { BotStateStore } from "./store.ts";
 
 function parseEditionKind(raw: unknown): BotFeedEditionKind | undefined {
   return raw === "morning" || raw === "midday" || raw === "evening" || raw === "adhoc" ? raw : undefined;
-}
-
-function parseAttachment(raw: unknown): BotFeedAttachment | undefined {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
-  const rec = raw as Record<string, unknown>;
-  if (rec.kind === "none") return { kind: "none" };
-  if (rec.kind === "hero_image" && typeof rec.heroImageUrl === "string" && rec.heroImageUrl.trim() !== "") {
-    return {
-      kind: "hero_image",
-      heroImageUrl: rec.heroImageUrl.trim(),
-      ...(typeof rec.imageAlt === "string" ? { imageAlt: rec.imageAlt } : {}),
-      ...(typeof rec.aspectRatio === "number" ? { aspectRatio: rec.aspectRatio } : {}),
-    };
-  }
-  if (rec.kind === "carousel" && Array.isArray(rec.imageUrls)) {
-    const imageUrls = rec.imageUrls.filter((u): u is string => typeof u === "string" && u.trim() !== "");
-    return imageUrls.length > 0 ? { kind: "carousel", imageUrls } : undefined;
-  }
-  if (rec.kind === "widget" && typeof rec.widgetHtml === "string" && rec.widgetHtml.trim() !== "") {
-    return {
-      kind: "widget",
-      ...(typeof rec.widgetTitle === "string" ? { widgetTitle: rec.widgetTitle } : {}),
-      widgetHtml: rec.widgetHtml,
-    };
-  }
-  return undefined;
-}
-
-function parseSourceLinks(raw: unknown): BotFeedSourceLink[] | undefined {
-  if (!Array.isArray(raw)) return undefined;
-  const links: BotFeedSourceLink[] = [];
-  for (const item of raw) {
-    if (item && typeof item === "object" && !Array.isArray(item)) {
-      const rec = item as Record<string, unknown>;
-      if (typeof rec.label === "string" && typeof rec.url === "string" && rec.url.trim() !== "") {
-        links.push({ label: rec.label.trim() || rec.url.trim(), url: rec.url.trim() });
-      }
-    }
-  }
-  return links.length > 0 ? links : undefined;
-}
-
-function parseMetricsCard(raw: unknown): BotFeedMetricsCard | undefined {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
-  const card = raw as Record<string, unknown>;
-  if (typeof card.title !== "string" || !Array.isArray(card.rows)) return undefined;
-  const rows: BotFeedMetricRow[] = [];
-  for (const row of card.rows) {
-    if (row && typeof row === "object" && !Array.isArray(row)) {
-      const r = row as Record<string, unknown>;
-      if (typeof r.label === "string" && typeof r.value === "string") {
-        rows.push({
-          label: r.label,
-          value: r.value,
-          ...(typeof r.sublabel === "string" ? { sublabel: r.sublabel } : {}),
-          ...(typeof r.badge === "string" ? { badge: r.badge } : {}),
-          ...(typeof r.highlight === "boolean" ? { highlight: r.highlight } : {}),
-        });
-      }
-    }
-  }
-  return rows.length > 0 ? { title: card.title, rows } : undefined;
 }
 
 export function registerBotDiscoveryRpc(
@@ -101,9 +34,9 @@ export function registerBotDiscoveryRpc(
     const origin: BotFeedOrigin | undefined =
       p.origin === "generated" || p.origin === "idea" ? p.origin : undefined;
     const editionKind = parseEditionKind(p.editionKind);
-    const attachment = parseAttachment(p.attachment);
-    const sourceLinks = parseSourceLinks(p.sourceLinks);
-    const metricsCard = parseMetricsCard(p.metricsCard);
+    const attachment = parseFeedAttachment(p.attachment);
+    const sourceLinks = parseFeedSourceLinks(p.sourceLinks);
+    const metricsCard = parseFeedMetricsCard(p.metricsCard);
     const item = await store.createFeedItem({
       title: reqString(p, "title"),
       body: reqString(p, "body"),
@@ -195,7 +128,7 @@ export function registerBotDiscoveryRpc(
 
   rpcCtx.rpc.method("bot.ideas.launch", async (raw) => {
     const p = asObject(raw);
-    const scheduleSvc = rpcCtx.get("schedule") as Schedule | undefined;
+    const scheduleSvc = rpcCtx.get("schedule");
     const launched = await store.launchIdea(reqString(p, "id"), scheduleSvc);
     const snapshot = await store.snapshot();
     notifyUpdated("idea-launched");

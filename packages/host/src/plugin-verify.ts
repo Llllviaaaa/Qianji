@@ -6,7 +6,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
-import { errorMessage, FRONTEND_SERVICE_CATALOG } from "@qianji/protocol";
+import { escapeRegExp, errorMessage, FRONTEND_SERVICE_CATALOG } from "@qianji/protocol";
 import { ClientBundleRegistry } from "./client-bundles.ts";
 import { HOST_SHARED_MODULES } from "./plugin-bridge.ts";
 import { HOST_SERVICE_CATALOG } from "./plugin-dev-catalog.ts";
@@ -297,7 +297,7 @@ export function findMissingCordisInjects(
     }
   }
   const ctxAlternation = Array.from(ctxNames)
-    .map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+    .map((n) => escapeRegExp(n))
     .join("|");
   const serviceAlternation = Array.from(planeServices).join("|");
   if (serviceAlternation === "") return [];

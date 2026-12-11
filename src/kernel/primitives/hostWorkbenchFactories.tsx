@@ -17,7 +17,8 @@ import type {
   SlotFactorySpec,
   SlotRegistry,
 } from "@qianji/client-slots";
-import { DiagramBlock as HostDiagramBlock, type DiagramKind } from "../../components/DiagramBlock";
+import type { DiagramKind } from "../../builtin-plugins/diagram-viewer/diagramEngine";
+import { DiagramBlock as HostDiagramBlock } from "../../components/DiagramBlock";
 import { BrowserPreviewTab as HostBrowserPreviewTab } from "../../components/workbench/BrowserPreviewTab";
 import { ReviewDiffTab as HostReviewDiffTab } from "../../components/workbench/ReviewDiffTab";
 import { TerminalPanel as HostTerminalPanel } from "../../components/workbench/TerminalPanel";
@@ -33,8 +34,7 @@ import {
   isRpcMethodNotFound,
 } from "../../lib/harnessRuntime";
 import { useAppStore } from "../../store";
-
-const HOST_FACTORIES_PLUGIN_ID = "core-host-factories";
+import { HOST_FACTORIES_PLUGIN_ID } from "./hostFactoriesId";
 
 export interface HostTerminalFactoryProps {
   readonly cwd: string;

@@ -1,6 +1,7 @@
+import { computeContextUsageMetrics } from "@qianji/protocol";
 import { memo, useMemo, useRef, useState } from "react";
 import { useClientContributions } from "../lib/clientContributions";
-import { insertNewlineAtSelection, resolveChatEnterAction } from "../lib/composerKeys";
+import { insertNewlineAtSelection, resolveChatEnterAction } from "../builtin-plugins/core-composer/composerKeys";
 import { rewindController } from "../lib/rewindController";
 import { SlotEntryHost } from "./common/ErrorBoundary";
 import { ComposerBottomToolbar } from "./composer/ComposerBottomToolbar";
@@ -13,7 +14,6 @@ import {
 } from "./composer/ComposerBreadcrumbAndMenus";
 import {
   buildComposerPlaceholder,
-  computeContextUsageMetrics,
   type ComposerProps,
 } from "./composer/composerHelpers";
 import { useComposerLifecycleEffects } from "./composer/useComposerLifecycleEffects";

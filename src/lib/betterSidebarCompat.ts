@@ -10,6 +10,7 @@ import {
   ClientContributionRegistry,
   clientContributions,
 } from "./clientContributions";
+import { trackContextEffect } from "../kernel/services/shared";
 import { resolveContextPluginId } from "./clientPluginRuntime";
 import { HARNESS_SESSION_PREFIX, isHarnessSessionFile } from "./harnessRuntime";
 import { useAppStore } from "../store";
@@ -92,13 +93,7 @@ export class BetterSidebarCompatService extends Service {
     const rawDispose = descriptor.bottomOnly
       ? this.registry.registerBottomPanelTab(contribution)
       : this.registry.registerRightWorkbenchTab(contribution);
-    let disposed = false;
-    const once = () => {
-      if (disposed) return;
-      disposed = true;
-      rawDispose();
-    };
-    return callerCtx.effect(() => once);
+    return trackContextEffect(callerCtx, rawDispose);
   }
 
   registerFileViewer(descriptor: LegacyFileViewerDescriptor): () => void {
@@ -129,13 +124,7 @@ export class BetterSidebarCompatService extends Service {
         return null;
       },
     });
-    let disposed = false;
-    const once = () => {
-      if (disposed) return;
-      disposed = true;
-      rawDispose();
-    };
-    return callerCtx.effect(() => once);
+    return trackContextEffect(callerCtx, rawDispose);
   }
 
   registerFileIcon(_descriptor: unknown): () => void {

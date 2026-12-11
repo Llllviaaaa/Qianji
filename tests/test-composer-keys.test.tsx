@@ -9,7 +9,7 @@ import {
   insertNewlineAtSelection,
   resolveChatEnterAction,
   type ChatEnterEventLike,
-} from "../src/lib/composerKeys";
+} from "../src/builtin-plugins/core-composer/composerKeys";
 
 function keyEvent(overrides: Partial<ChatEnterEventLike> = {}): ChatEnterEventLike {
   return {

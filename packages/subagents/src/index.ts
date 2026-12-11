@@ -4,9 +4,10 @@
  * model routing, `forkContext` prefix sharing, trusted verification shell
  * access, and dirty-aware Git worktree isolation.
  */
+import type { SubagentStatus } from "@qianji/protocol";
 import type { Context } from "@deepseek-ai/cordis";
 import "@qianji/agent";
-import type { Session } from "@qianji/session";
+import { finalAssistantText, type Session } from "@qianji/session";
 import { textOutput, type ToolDefinition, type ToolEnv } from "@qianji/tools";
 import type {} from "@qianji/ui";
 import { spawnConfiguredChild, type Config } from "./child-session.ts";
@@ -32,6 +33,7 @@ export * from "./collab.ts";
 export * from "./core.ts";
 export { buildForkedContextSeed, type ForkedSubagentSeed } from "./fork-context.ts";
 export * from "./structured.ts";
+export * from "./workspace-guard.ts";
 export {
   applyOrSaveWorktreePatch,
   cleanupWorktree,
@@ -63,13 +65,7 @@ export interface RunSubagentOptions {
   forkContext?: boolean;
 }
 
-type Status = "queued" | "running" | "completed" | "failed";
-
-function finalText(session: Session, afterSeq = 0): string {
-  const last = session.events.findLast((event) => event.seq > afterSeq && event.type === "assistant");
-  if (last?.type !== "assistant") return "";
-  return last.data.content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("\n").trim();
-}
+type Status = SubagentStatus;
 
 async function mapWithConcurrency<T, R>(items: T[], concurrency: number, fn: (item: T, index: number) => Promise<R>): Promise<R[]> {
   const results = new Array<R>(items.length);
@@ -87,11 +83,6 @@ async function mapWithConcurrency<T, R>(items: T[], concurrency: number, fn: (it
 interface InternalRunOutcome {
   result: SubagentResult;
   collectedPatch?: { repoRoot: string; patch: CollectedWorktreePatch };
-}
-
-function isJsonSchemaArg(value: JsonSchema | RunSubagentOptions | undefined): value is JsonSchema {
-  if (value === undefined) return false;
-  return !("schema" in value) && !("allowShell" in value) && !("isolateWorktree" in value) && !("forkContext" in value);
 }
 
 async function runSubagentInternal(
@@ -132,7 +123,7 @@ async function runSubagentInternal(
       const baselineSeq = child.lastSeq;
       ctx.agents.prompt(child, [{ type: "text", text }]);
       await ctx.agents.idle(child.id);
-      return finalText(child, baselineSeq);
+      return finalAssistantText(child.events, baselineSeq);
     };
     let output: string;
     let structured: ReturnType<typeof readStructuredAnswer> | undefined;
@@ -170,22 +161,6 @@ async function runSubagentInternal(
       await cleanupWorktree(prepared.repoRoot, prepared.wtRoot);
     }
   }
-}
-
-export async function runSubagent(
-  ctx: Context,
-  parent: Session,
-  task: SubagentTask,
-  permission: SubagentPermission,
-  env: ToolEnv,
-  config: Config,
-  schemaOrOptions?: JsonSchema | RunSubagentOptions,
-): Promise<SubagentResult> {
-  const opts: RunSubagentOptions = isJsonSchemaArg(schemaOrOptions)
-    ? { schema: schemaOrOptions }
-    : (schemaOrOptions ?? {});
-  const { result } = await runSubagentInternal(ctx, parent, task, permission, env, config, opts);
-  return result;
 }
 
 export function delegateTool(ctx: Context, config: Config): ToolDefinition<{

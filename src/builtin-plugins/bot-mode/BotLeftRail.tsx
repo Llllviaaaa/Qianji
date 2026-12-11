@@ -28,6 +28,7 @@ import {
   useBotUiState,
   type BotRailView,
 } from "./botStore";
+import { useDismissMenu } from "./useDismissMenu";
 
 type RailNavId = BotRailView | "search";
 
@@ -55,28 +56,7 @@ export function BotLeftRail(
   const navState = useNavigationState(props.ctx);
   const isBotShellActive = props.active === true || navState?.shellMode === "bot";
 
-  useEffect(() => {
-    if (!ui.moreMenuOpen || typeof document === "undefined" || typeof window === "undefined") {
-      return undefined;
-    }
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target instanceof Element ? event.target : null;
-      if (target !== null && !target.closest(".qj-bot-rail-more-anchor")) {
-        patchBotUi({ moreMenuOpen: false });
-      }
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        patchBotUi({ moreMenuOpen: false });
-      }
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [ui.moreMenuOpen]);
+  useDismissMenu(ui.moreMenuOpen, ".qj-bot-rail-more-anchor", () => patchBotUi({ moreMenuOpen: false }));
 
   useEffect(() => {
     if (typeof window === "undefined") return undefined;

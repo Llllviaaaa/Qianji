@@ -5,6 +5,7 @@
  * addenda across 2nd+ compactions) so long-running tasks retain concrete anchors
  * without altering pure-text/non-file compactions.
  */
+import { leavesDirectory } from "@qianji/kernel";
 import { closeSync, openSync, readSync, realpathSync, statSync } from "node:fs";
 import { basename, isAbsolute, relative, resolve } from "node:path";
 import { currentBranch, type SessionEvent } from "@qianji/session";
@@ -109,7 +110,7 @@ function readCompactTextExcerpt(realCwd: string, rawPath: string, maxChars: numb
     const candidate = isAbsolute(rawPath) ? resolve(rawPath) : resolve(realCwd, rawPath);
     const realFile = realpathSync(candidate);
     const rel = relative(realCwd, realFile);
-    if (rel === "" || rel.startsWith("..") || isAbsolute(rel)) return undefined;
+    if (rel === "" || leavesDirectory(rel)) return undefined;
     if (ENV_SECRET_FILE_RE.test(basename(realFile))) return undefined;
     const stat = statSync(realFile);
     if (!stat.isFile() || stat.size === 0) return undefined;

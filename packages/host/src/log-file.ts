@@ -3,6 +3,7 @@
  * `<dir>/host-YYYY-MM-DD.log`, kept for a week. Every line is redacted, and
  * debug messages (RPC traces) are kept, which stderr leaves out.
  */
+import type { LogVerbosity } from "@qianji/protocol";
 import { createWriteStream, mkdirSync, readdirSync, rmSync, type WriteStream } from "node:fs";
 import { join } from "node:path";
 import { Logger, type Exporter } from "@deepseek-ai/cordis";
@@ -13,7 +14,7 @@ const DEBUG = 3;
 const DAY_MS = 24 * 60 * 60_000;
 
 /** Settings → 日志等级: the least severe kind of message the file keeps. */
-export type LogFileLevel = "error" | "warn" | "info" | "debug";
+export type LogFileLevel = LogVerbosity;
 
 /**
  * Severity by message type. Cordis numbers WARN (2) above INFO (1), so its own

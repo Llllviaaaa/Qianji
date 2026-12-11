@@ -24,6 +24,7 @@ import "@qianji/tools";
 import "@qianji/ui";
 import { SwarmService } from "./service.ts";
 
+export * from "./actor.ts";
 export * from "./board.ts";
 export * from "./command.ts";
 export * from "./lifecycle.ts";

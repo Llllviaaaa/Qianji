@@ -10,17 +10,12 @@ export const STORAGE_KEYS = {
   bottomPanelHeight: "qianji:bottom-panel-height",
   sidebarWidth: "qianji:sidebar-width:v2",
   sidebarPinned: "qianji:sidebar-pinned:v1",
-  legacyWorkspacePanelWidthV8: "qianji:workspace-panel-width:v8",
-  legacyBottomPanelHeightV1: "qianji:bottom-panel-height:v1",
   webSettings: "qianji:settings:v1",
-  projectEditors: "qianji:project-editors:v1",
   modelCatalog: "qianji:model-catalog:v1",
   notifications: "qianji:notifications:v1",
   safeMode: "qianji:safe-mode",
   slotOverrides: "qianji:slot-overrides",
 } as const;
-
-export type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS];
 
 /** Clear persisted active runtime & last-task pointers (e.g. after archiving or deleting the active session). */
 export function clearPersistedTaskState(): void {

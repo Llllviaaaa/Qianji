@@ -8,51 +8,14 @@
 import { useEffect, useState, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import {
-  AudioLines,
   ChevronRight,
   Eye,
-  FileArchive,
-  FileCode,
-  FileSpreadsheet,
-  FileText,
-  Film,
-  Globe,
-  Image as ImageIcon,
 } from "lucide-react";
 import { useBotRpcService } from "@qianji/client";
-import type { BotDeliverableFileCard, BotFileCardKind, BotFileReadResult } from "@qianji/protocol";
+import type { BotDeliverableFileCard, BotFileReadResult } from "@qianji/protocol";
 import { botFileKindLabel } from "./botDeliverableFiles";
 import type { BotActiveFilePreviewTarget } from "./botUiAtoms";
-
-function renderCardIcon(kind: BotFileCardKind): ReactElement {
-  switch (kind) {
-    case "image":
-    case "svg":
-      return <ImageIcon size={17} strokeWidth={1.85} />;
-    case "video":
-      return <Film size={17} strokeWidth={1.85} />;
-    case "audio":
-      return <AudioLines size={17} strokeWidth={1.85} />;
-    case "csv":
-      return <FileSpreadsheet size={17} strokeWidth={1.85} />;
-    case "html":
-      return <Globe size={17} strokeWidth={1.85} />;
-    case "code":
-    case "json":
-      return <FileCode size={17} strokeWidth={1.85} />;
-    case "archive":
-      return <FileArchive size={17} strokeWidth={1.85} />;
-    default:
-      return <FileText size={17} strokeWidth={1.85} />;
-  }
-}
-
-function formatCardBytes(bytes?: number): string {
-  if (typeof bytes !== "number" || !Number.isFinite(bytes) || bytes <= 0) return "";
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
+import { formatBotFileBytes, renderBotFileKindIcon } from "./botFileDisplay";
 
 function BotImageDeliverableCard({
   item,
@@ -84,7 +47,7 @@ function BotImageDeliverableCard({
     loaded?.previewUrl ??
     (loaded?.dataBase64 ? `data:${loaded.mimeType};base64,${loaded.dataBase64}` : null);
   const label = item.title || item.fileName;
-  const sizeStr = formatCardBytes(loaded?.size ?? item.sizeBytes);
+  const sizeStr = formatBotFileBytes(loaded?.size ?? item.sizeBytes);
   const sub = item.description || [botFileKindLabel(item.kind, item.ext), sizeStr].filter(Boolean).join(" · ");
 
   const openPreview = () =>
@@ -135,7 +98,7 @@ function BotImageDeliverableCard({
       onClick={openPreview}
     >
       <span className={`qj-bot-file-card-icon kind-${item.kind}`} aria-hidden="true">
-        {renderCardIcon(item.kind)}
+        {renderBotFileKindIcon(item.kind)}
       </span>
       <span className="qj-bot-file-card-copy">
         <span className="qj-bot-file-card-title">{label}</span>
@@ -175,7 +138,7 @@ export function BotDeliverableCardList({
           );
         }
         const label = item.title || item.fileName;
-        const sizeStr = formatCardBytes(item.sizeBytes);
+        const sizeStr = formatBotFileBytes(item.sizeBytes);
         const subtitle =
           item.description ||
           [botFileKindLabel(item.kind, item.ext), sizeStr, "点击查看"].filter(Boolean).join(" · ");
@@ -199,7 +162,7 @@ export function BotDeliverableCardList({
             }
           >
             <span className={`qj-bot-file-card-icon kind-${item.kind}`} aria-hidden="true">
-              {renderCardIcon(item.kind)}
+              {renderBotFileKindIcon(item.kind)}
             </span>
             <span className="qj-bot-file-card-copy">
               <span className="qj-bot-file-card-title">{label}</span>

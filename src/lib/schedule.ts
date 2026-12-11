@@ -7,53 +7,6 @@ export type ScheduleTaskTimingLike = Omit<ScheduledTask, "frequency"> & {
   runAt?: number | null;
 };
 
-function atConfiguredTime(source: Date, task: Pick<ScheduledTask, "hour" | "minute">): Date {
-  const result = new Date(source);
-  result.setHours(task.hour, task.minute, 0, 0);
-  return result;
-}
-
-export function nextScheduledRun(task: ScheduleTaskTimingLike, from = Date.now()): number {
-  if (task.frequency === "interval") {
-    const mins = Math.max(5, Math.min(1440, Math.round(task.intervalMinutes ?? 30)));
-    return from + mins * 60_000;
-  }
-
-  if (task.frequency === "once") {
-    if (typeof task.runAt === "number" && Number.isFinite(task.runAt) && task.runAt > from) {
-      return Math.round(task.runAt);
-    }
-    return from;
-  }
-
-  const origin = new Date(from);
-  if (task.frequency === "hourly") {
-    const next = new Date(origin);
-    next.setMinutes(task.minute, 0, 0);
-    if (next.getTime() <= from) next.setHours(next.getHours() + 1);
-    return next.getTime();
-  }
-
-  if (task.frequency === "daily") {
-    const next = atConfiguredTime(origin, task);
-    if (next.getTime() <= from) next.setDate(next.getDate() + 1);
-    return next.getTime();
-  }
-
-  if (task.frequency === "weekdays") {
-    const next = atConfiguredTime(origin, task);
-    if (next.getTime() <= from) next.setDate(next.getDate() + 1);
-    while (next.getDay() === 0 || next.getDay() === 6) next.setDate(next.getDate() + 1);
-    return next.getTime();
-  }
-
-  const next = atConfiguredTime(origin, task);
-  const daysAhead = (task.weekday - next.getDay() + 7) % 7;
-  next.setDate(next.getDate() + daysAhead);
-  if (next.getTime() <= from) next.setDate(next.getDate() + 7);
-  return next.getTime();
-}
-
 export function scheduleSummary(task: ScheduleTaskTimingLike): string {
   const pad2 = (n: number) => String(n).padStart(2, "0");
   const time = `${pad2(task.hour)}:${pad2(task.minute)}`;

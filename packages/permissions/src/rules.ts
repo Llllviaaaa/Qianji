@@ -1,13 +1,12 @@
 /**
  * Taken from the Pi engine's pidesktop-rules.ts, which went with Pi in P6c (ADR 0009).
  */
+import type { AgentModeName, PermissionModeName } from "@qianji/protocol";
 import { inspectSelfKillCommand, isSelfKillCommand } from "@qianji/protocol";
 import {
   commandMatchesAllowPrefix,
   insideWorkspace,
   matchingToolRule,
-  parseAllowPrefixes,
-  parseToolRules,
   pathsFromToolInput,
   resolveAgainstWorkspace,
   shellCommandFromInput,
@@ -18,8 +17,8 @@ import {
 export { inspectSelfKillCommand, isSelfKillCommand };
 export * from "./helpers.ts";
 
-export type PermissionMode = "read-only" | "ask" | "workspace-write" | "full-access";
-export type AgentMode = "agent" | "plan" | "ask";
+export type PermissionMode = PermissionModeName;
+export type AgentMode = AgentModeName;
 
 export function normalizeAgentMode(value: string | undefined | null): AgentMode {
   return value === "plan" || value === "ask" ? value : "agent";
@@ -27,13 +26,6 @@ export function normalizeAgentMode(value: string | undefined | null): AgentMode 
 
 export function normalizePermissionMode(value: string | undefined | null): PermissionMode {
   return value === "read-only" || value === "workspace-write" || value === "full-access" ? value : "ask";
-}
-
-export function shouldConfirmInteractiveAction(
-  permissionMode: string | undefined | null,
-  confirmActions: boolean,
-): boolean {
-  return confirmActions && normalizePermissionMode(permissionMode) !== "full-access";
 }
 
 export function permissionForAgentMode(agentMode: AgentMode, permissionMode: PermissionMode): PermissionMode {
@@ -327,22 +319,4 @@ export function evaluateToolPermission(options: {
   }
 
   return { action: "allow" };
-}
-
-export function rulesFromEnv(env: {
-  alwaysConfirmShell?: string;
-  blockWriteOutsideWorkspace?: string;
-  shellAllowPrefixes?: string;
-  toolRulesEncoded?: string;
-}): PermissionRules {
-  const always = env.alwaysConfirmShell;
-  const block = env.blockWriteOutsideWorkspace;
-  return {
-    // Default on: always confirm shell unless explicitly disabled
-    alwaysConfirmShell: always !== "0" && always !== "false",
-    // Default on: block outside-workspace writes unless explicitly disabled
-    blockWriteOutsideWorkspace: block !== "0" && block !== "false",
-    shellAllowPrefixes: parseAllowPrefixes(env.shellAllowPrefixes),
-    toolRules: parseToolRules(env.toolRulesEncoded),
-  };
 }

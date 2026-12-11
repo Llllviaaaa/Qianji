@@ -1,9 +1,11 @@
 /**
  * Reactive UI & Snapshot state atoms for `bot-mode` (`src/builtin-plugins/bot-mode/botUiAtoms.ts`).
  */
+import type { UnattendedPermission } from "@qianji/protocol";
 import type { SessionServiceSnapshot } from "@qianji/client";
 import { createReactiveStore, useStoreValue } from "@qianji/client-store";
 import type {
+  Frequency,
   BotActivityEntry,
   BotDocumentItem,
   BotPluginConnectorCatalogItem,
@@ -72,13 +74,13 @@ export interface BotScheduledSummary {
   readonly name: string;
   readonly prompt?: string;
   readonly cwd?: string;
-  readonly frequency?: "interval" | "hourly" | "daily" | "weekdays" | "weekly" | "once";
+  readonly frequency?: Frequency;
   readonly intervalMinutes?: number;
   readonly hour?: number;
   readonly minute?: number;
   readonly weekday?: number;
   readonly runAt?: number;
-  readonly permissionMode?: "read-only" | "ask" | "workspace-write";
+  readonly permissionMode?: UnattendedPermission;
   readonly timeoutMinutes?: number;
   readonly cronOrInterval: string;
   readonly enabled: boolean;
@@ -97,6 +99,17 @@ export const DEFAULT_SPLIT_CHAT_WIDTH = 440;
 export function clampSplitChatWidth(width: number): number {
   if (!Number.isFinite(width)) return DEFAULT_SPLIT_CHAT_WIDTH;
   return Math.max(MIN_SPLIT_CHAT_WIDTH, Math.min(MAX_SPLIT_CHAT_WIDTH, Math.round(width)));
+}
+
+/** True inside the desktop shell, where Tauri commands and native file drops exist. */
+export function isDesktopShell(): boolean {
+  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+}
+
+/** `850ms` / `1.4s`, or "" when there is no duration to show. */
+export function formatStepDuration(durationMs?: number): string {
+  if (typeof durationMs !== "number" || !Number.isFinite(durationMs) || durationMs <= 0) return "";
+  return durationMs < 1000 ? `${Math.round(durationMs)}ms` : `${(durationMs / 1000).toFixed(1)}s`;
 }
 
 export interface BotDismissedIdeaSummary {

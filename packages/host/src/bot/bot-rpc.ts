@@ -2,8 +2,6 @@
  * JSON-RPC 2.0 `bot.*` endpoint registration (`packages/host/src/bot/bot-rpc.ts`).
  */
 import type { Context } from "@deepseek-ai/cordis";
-import type { Credentials } from "@qianji/llm";
-import type { Mcp } from "@qianji/mcp";
 import {
   ErrorCode,
   type BotAvatarPresetId,
@@ -13,10 +11,9 @@ import {
   type BotServerMode,
   type McpServerConfig,
 } from "@qianji/protocol";
-import { RpcError } from "@qianji/rpc";
+import { asObject, reqString, rethrowRpcError, RpcError } from "@qianji/rpc";
 import { McpOAuthTokenStore } from "../mcp-oauth-store.ts";
 import type { PluginManager } from "../plugin-manager.ts";
-import { asObject, reqString, rethrowRpcError } from "../rpc-params.ts";
 import { registerBotConnectorRpcMethods } from "./bot-connector-rpc.ts";
 import { registerBotDiscoveryRpc } from "./bot-discovery-rpc.ts";
 import { registerBotFilesRpc } from "./bot-files-rpc.ts";
@@ -43,7 +40,7 @@ export function registerBotRpcMethods(
   pulse: ProactivePulseEngine,
   getPluginManager: () => PluginManager | undefined = () => undefined,
   mcpOAuthStore: McpOAuthTokenStore = new McpOAuthTokenStore(
-    () => rpcCtx.get("credentials") as Credentials | undefined,
+    () => rpcCtx.get("credentials"),
   ),
 ): void {
   const notifyUpdated = (reason: string) => {
@@ -124,7 +121,7 @@ export function registerBotRpcMethods(
     const existing = st.connectorConfigs?.mcpServers ?? [];
     const nextServers = [...existing.filter((s) => s.id !== server.id), server];
     const snapshot = await store.configureProactive({ mcpServers: nextServers });
-    const mcp = rpcCtx.get("mcp") as Mcp | undefined;
+    const mcp = rpcCtx.get("mcp");
     await mcp?.reconnect(server.id).catch(() => undefined);
     notifyUpdated("bot-mcp-saved");
     return { snapshot };
@@ -137,7 +134,7 @@ export function registerBotRpcMethods(
     const existing = st.connectorConfigs?.mcpServers ?? [];
     const nextServers = existing.filter((s) => s.id !== serverId);
     const snapshot = await store.configureProactive({ mcpServers: nextServers });
-    const mcp = rpcCtx.get("mcp") as Mcp | undefined;
+    const mcp = rpcCtx.get("mcp");
     await mcp?.reconnect().catch(() => undefined);
     notifyUpdated("bot-mcp-removed");
     return { snapshot };

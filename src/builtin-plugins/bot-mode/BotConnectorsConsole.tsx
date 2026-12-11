@@ -16,6 +16,7 @@ import { BotConnectorDetailView } from "./BotConnectorDetailView";
 import { ConnectorBrandIcon } from "./BotConnectorLogos";
 import { BotCustomMcpSheet } from "./BotCustomMcpSheet";
 import { patchBotUi, useBotSnapshot, useBotUiState } from "./botStore";
+import { closeBotConnectorDrilldown } from "./botUiActions";
 
 type FilterCat = "all" | ConnectorCategoryId;
 
@@ -50,18 +51,7 @@ export function BotConnectorsConsole({ ctx }: { readonly ctx?: Context }): React
   const mcpStatus = ui.mcpStatus;
   const allCatalog = getMergedConnectorCatalog(ui.pluginConnectors);
 
-  const handleConnectorBack = () => {
-    if (ui.connectorOriginTab !== null && ui.connectorOriginTab !== "connectors") {
-      patchBotUi({
-        settingsTab: ui.connectorOriginTab,
-        activeConnectorId: null,
-        connectorOriginTab: null,
-        serverFeedback: null,
-      });
-      return;
-    }
-    patchBotUi({ activeConnectorId: null, connectorOriginTab: null, serverFeedback: null });
-  };
+  const handleConnectorBack = () => closeBotConnectorDrilldown(ui.connectorOriginTab);
 
   if (ui.activeConnectorId === "custom-mcp") {
     return <BotCustomMcpSheet ctx={ctx} onBack={handleConnectorBack} />;

@@ -9,7 +9,8 @@ import { extname, resolve } from "node:path";
 import type { Context } from "@deepseek-ai/cordis";
 import { CLIENT_SHARED_EXTERNALS } from "@qianji/protocol";
 import { bundleClientEntryToCjs, looksLikeEsmSource, wrapInModuleLoader } from "./client-bundle-compiler.ts";
-import { canonicalPath, pathComparisonKey, resolveInsideDir } from "./plugin-manifest.ts";
+import { resolveInsideDir } from "./plugin-manifest.ts";
+import { canonicalPath, pathComparisonKey } from "./plugin-paths.ts";
 import "./web-server.ts";
 
 export { CLIENT_SHARED_EXTERNALS };

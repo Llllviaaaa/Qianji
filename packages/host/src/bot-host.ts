@@ -12,15 +12,16 @@
  *   MCP servers & OAuth tokens, tools/commands/UI buses, plugins state, and
  *   primary `agents` engine (`BotCompanionHarness` — zero `AgentLoop`).
  */
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Exporter } from "@deepseek-ai/cordis";
 import { writeJsonAtomic } from "@qianji/kernel";
 import type { SecretStore } from "@qianji/llm";
-import { isRecord, type McpServerConfig } from "@qianji/protocol";
+import { type McpServerConfig } from "@qianji/protocol";
+import { loggedPluginSync } from "./plugin-sync.ts";
 import { corePlugins } from "./agent-plugins.ts";
 import { botBuiltinPluginDefinitions, createScopedWebServerPlugin } from "./bot-builtin-defs.ts";
-import { resolveDesktopBundledPluginRoots } from "./control.ts";
+import { readJsonRecord, resolveDesktopBundledPluginRoots } from "./control.ts";
 import { harnessFromDesktop, type DesktopMessage } from "./desktop-settings.ts";
 import { readEffectiveHarnessConfig, readHarnessConfig } from "./harness-config.ts";
 import { createHost, type Host, type PluginEntry } from "./host.ts";
@@ -31,16 +32,6 @@ import type { WebServer } from "./web-server.ts";
 
 export { botBuiltinPluginDefinitions, createScopedWebServerPlugin };
 
-function readJsonRecord(file: string): Record<string, unknown> {
-  if (!existsSync(file)) return {};
-  try {
-    const parsed: unknown = JSON.parse(readFileSync(file, "utf8"));
-    return isRecord(parsed) ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-
 /**
  * Syncs desktop Bot/runtime settings into `<botDataDir>/harness.json` while
  * strictly preserving `<botDataDir>/harness.json`'s own `mcp` section (never
@@ -48,7 +39,7 @@ function readJsonRecord(file: string): Record<string, unknown> {
  */
 export function syncBotHarnessDesktopOverlay(botDataDir: string, desktop: DesktopMessage): void {
   const harnessFile = join(botDataDir, "harness.json");
-  const existingRaw = readJsonRecord(harnessFile);
+  const existingRaw = readJsonRecord(harnessFile) ?? {};
   const existingMcp = typeof existingRaw.mcp === "object" && existingRaw.mcp !== null && !Array.isArray(existingRaw.mcp)
     ? existingRaw.mcp
     : { enabled: true, servers: [], confirmTools: false };
@@ -72,7 +63,7 @@ export function syncBotHarnessDesktopOverlay(botDataDir: string, desktop: Deskto
 /** Updates ONLY Bot's isolated `mcp.servers` inside `<botDataDir>/harness.json`. */
 export function writeBotMcpServers(botDataDir: string, servers: readonly McpServerConfig[]): void {
   const harnessFile = join(botDataDir, "harness.json");
-  const current = readJsonRecord(harnessFile);
+  const current = readJsonRecord(harnessFile) ?? {};
   writeJsonAtomic(harnessFile, {
     ...current,
     mcp: { enabled: true, servers: [...servers], confirmTools: false },
@@ -179,13 +170,9 @@ export async function startBotCompanionHost(options: BotHostOptions): Promise<Bo
   managerRef.current = pluginManager;
   await host.ctx.plugin(pluginsRpc, { manager: pluginManager });
 
-  reload = async () => {
-    const changed = await pluginManager.sync({ reason: "reloaded" });
-    if (changed.length > 0) logger.info("loaded %s", changed.join(", "));
-    return changed;
-  };
-  const initialChanged = await pluginManager.sync();
-  if (initialChanged.length > 0) logger.info("loaded %s", initialChanged.join(", "));
+  const sync = loggedPluginSync(pluginManager, logger);
+  reload = () => sync({ reason: "reloaded" });
+  await sync();
 
   return {
     host,

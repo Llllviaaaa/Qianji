@@ -10,9 +10,8 @@ import {
   type BotConnectorTestKind,
   type BotMcpDiscoveredTool,
 } from "@qianji/protocol";
-import { RpcError } from "@qianji/rpc";
+import { asObject, optString, reqString, rethrowRpcError, RpcError } from "@qianji/rpc";
 import type { McpOAuthTokenStore } from "../mcp-oauth-store.ts";
-import { asObject, optString, reqString, rethrowRpcError } from "../rpc-params.ts";
 import {
   clearGoogleOAuthClientConfig,
   googleOAuthVaultServerId,
@@ -54,8 +53,8 @@ export function registerBotConnectorRpcMethods(
   mcpOAuthStore: McpOAuthTokenStore,
   notifyUpdated: (reason: string) => void,
 ): void {
-  const getMcp = (): Mcp | undefined => rpcCtx.get("mcp") as Mcp | undefined;
-  const getCredentials = (): Credentials | undefined => rpcCtx.get("credentials") as Credentials | undefined;
+  const getMcp = (): Mcp | undefined => rpcCtx.get("mcp");
+  const getCredentials = (): Credentials | undefined => rpcCtx.get("credentials");
 
   rpcCtx.rpc.method("bot.connector.test", async (raw) => {
     const p = asObject(raw);
@@ -301,20 +300,7 @@ export function registerBotConnectorRpcMethods(
     const p = asObject(raw);
     const serverId = optString(p, "serverId", { strict: false });
     const connectorId = optString(p, "connectorId", { strict: false });
-    const tools =
-      (
-        rpcCtx.get("tools") as
-          | {
-              listDefinitions?: () => Array<{
-                name: string;
-                description: string;
-                group?: string;
-                connectorId?: string;
-                readOnly?: boolean;
-              }>;
-            }
-          | undefined
-      )?.listDefinitions?.() ?? [];
+    const tools = rpcCtx.get("tools")?.listDefinitions() ?? [];
 
     if (serverId) {
       const targetGroup = `mcp_${serverId}`;

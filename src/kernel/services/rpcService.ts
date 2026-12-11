@@ -8,7 +8,7 @@ import { Context, Service } from "@deepseek-ai/cordis";
 import { harnessRuntimes, type HostStatus } from "../../lib/harnessRuntime";
 import { useAppStore } from "../../store";
 import { createBotRpcClient, type BotRpcClient } from "./botRpcClient";
-import { ServiceEmitter, shallowEqualObject, trackContextEffect } from "./shared";
+import { publishSnapshot, ServiceEmitter, trackContextEffect } from "./shared";
 
 export type { BotRpcClient, HostStatus };
 
@@ -104,10 +104,7 @@ export class RpcService extends Service {
           ? this.internal.snapshot.reconnectCount + 1
           : this.internal.snapshot.reconnectCount,
       };
-      if (!shallowEqualObject(this.internal.snapshot, next)) {
-        this.internal.snapshot = next;
-        this.internal.emitter.emit();
-      }
+      publishSnapshot(this.internal, next);
       if (reconnected) {
         this.internal.reconnectEmitter.emit();
       }

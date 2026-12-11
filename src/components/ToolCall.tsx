@@ -1,9 +1,9 @@
 import { useContext, useState, type ReactNode } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type { AppSettings, UiToolCall } from "../types";
+import { normalizedToolName } from "@qianji/protocol";
 import {
   displayPath,
-  normalizedToolName,
   presentToolCall,
   type ToolDiffLine,
   type ToolPresentation,
@@ -11,6 +11,7 @@ import {
 } from "../lib/toolPresentation";
 import { matchToolRenderer, useClientContributions } from "../lib/clientContributions";
 import { useAppStore } from "../store";
+import { clipToLine } from "../lib/toolSkillMeta";
 import { SlotEntryHost } from "./common/ErrorBoundary";
 import { WorkspaceFileOpenContext } from "./Markdown";
 import { useFileActions } from "./WorkspaceOpeners";
@@ -34,11 +35,6 @@ import {
  */
 
 type RowState = "running" | "error" | "ok";
-
-function clipLine(value: string, max = 96): string {
-  const compact = value.replace(/\s+/g, " ").trim();
-  return compact.length > max ? `${compact.slice(0, max - 1)}…` : compact;
-}
 
 function headingDetail(heading: string): string | undefined {
   if (!heading.includes("·")) return undefined;
@@ -70,21 +66,21 @@ export function toolRowCopy(presented: ToolPresentation, call: UiToolCall): { ti
       if (presented.inputKind === "script") return { title: "运行脚本", summary: detail ?? "" };
       return {
         title: "运行命令",
-        summary: presented.command ? clipLine(presented.command) : detail ?? headingLabel(presented.heading).replace(/^运行(?:了命令)?\s*/, ""),
+        summary: presented.command ? clipToLine(presented.command, 96) : detail ?? headingLabel(presented.heading).replace(/^运行(?:了命令)?\s*/, ""),
       };
     case "search": {
       const title = name === "grep" ? "搜索文件内容" : name === "glob" || name === "find" || name === "ls" ? "查找文件" : "搜索";
-      const query = presented.query ? clipLine(presented.query, 64) : "";
+      const query = presented.query ? clipToLine(presented.query, 64) : "";
       return { title, summary: query && path ? `${query} · ${path}` : query || path || "" };
     }
     case "web-search":
       return {
         title: /fetch/.test(name) ? "网页获取" : "网页搜索",
-        summary: presented.query ? clipLine(presented.query) : detail ?? "",
+        summary: presented.query ? clipToLine(presented.query, 96) : detail ?? "",
       };
     case "plan":
       if (presented.title !== undefined) {
-        return { title: presented.title, summary: presented.detail ? clipLine(presented.detail) : "" };
+        return { title: presented.title, summary: presented.detail ? clipToLine(presented.detail, 96) : "" };
       }
       return {
         title: "更新计划",
@@ -104,7 +100,7 @@ export function toolRowCopy(presented: ToolPresentation, call: UiToolCall): { ti
       if (presented.title !== undefined) {
         return {
           title: presented.title,
-          summary: presented.detail ? clipLine(presented.detail) : (path ?? ""),
+          summary: presented.detail ? clipToLine(presented.detail, 96) : (path ?? ""),
         };
       }
       return { title: "工具调用", summary: path ? `${call.name} · ${path}` : call.name };

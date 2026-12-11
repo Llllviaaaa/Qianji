@@ -3,7 +3,7 @@
  * worktree unified diff inspection, baseline-advancing patch merge, and
  * unmerged-work protection before worker `kill` (`@qianji/swarm`).
  */
-import { spawn } from "node:child_process";
+import { spawnGit } from "@qianji/kernel";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type {
@@ -40,35 +40,13 @@ export function resolveDefaultWorkspaceMode(role: SwarmMemberRole): SwarmWorkspa
   return role === "worker" ? "share" : "inherit";
 }
 
-function runGitSimple(
+async function runGitSimple(
   cwd: string,
   args: readonly string[],
-  env: NodeJS.ProcessEnv = process.env,
+  env?: NodeJS.ProcessEnv,
 ): Promise<{ ok: boolean; stdout: string; stderr: string }> {
-  return new Promise((resolvePromise) => {
-    const child = spawn("git", args, {
-      cwd,
-      env,
-      windowsHide: true,
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-    const out: Buffer[] = [];
-    const err: Buffer[] = [];
-    let settled = false;
-    const finish = (ok: boolean) => {
-      if (settled) return;
-      settled = true;
-      resolvePromise({
-        ok,
-        stdout: Buffer.concat(out).toString("utf8").trim(),
-        stderr: Buffer.concat(err).toString("utf8").trim(),
-      });
-    };
-    child.stdout.on("data", (chunk: Buffer) => out.push(chunk));
-    child.stderr.on("data", (chunk: Buffer) => err.push(chunk));
-    child.once("error", () => finish(false));
-    child.once("close", (code) => finish(code === 0));
-  });
+  const result = await spawnGit(cwd, args, { env });
+  return { ok: result.ok, stdout: result.stdout.toString("utf8").trim(), stderr: result.stderr };
 }
 
 function isNonGitFallbackError(errorMessage: string): boolean {

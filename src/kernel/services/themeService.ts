@@ -27,7 +27,7 @@ import {
 } from "../../lib/transcriptDensity";
 import { useAppStore } from "../../store";
 import type { AppSettings } from "../../types";
-import { ServiceEmitter, shallowEqualObject, trackContextEffect } from "./shared";
+import { publishSnapshot, ServiceEmitter, trackContextEffect } from "./shared";
 
 export type {
   AppearanceCatalog,
@@ -133,10 +133,7 @@ export class ThemeService extends Service {
 
     const sync = () => {
       const next = this.computeSnapshot();
-      if (!shallowEqualObject(this.internal.snapshot, next)) {
-        this.internal.snapshot = next;
-        this.internal.emitter.emit();
-      }
+      publishSnapshot(this.internal, next);
     };
 
     const offStore = useAppStore.subscribe((state, prev) => {
@@ -232,10 +229,7 @@ export class ThemeService extends Service {
 
   private publish(): void {
     const next = this.computeSnapshot();
-    if (!shallowEqualObject(this.internal.snapshot, next)) {
-      this.internal.snapshot = next;
-      this.internal.emitter.emit();
-    }
+    publishSnapshot(this.internal, next);
   }
 
   private async persistSettingsPatch(patch: Partial<AppSettings>): Promise<void> {

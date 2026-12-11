@@ -4,6 +4,7 @@ import { LlmError, toLlmError } from "./errors.ts";
 import { FailoverRouter, formatModelTarget, isFailoverEligibleError } from "./failover.ts";
 import { markFreshConnectionSignal } from "./http.ts";
 import type { Effort, FinishReason, LlmErrorInfo, LlmRequest, ModelInfo, ProviderInfo, StreamChunk, Usage } from "./types.ts";
+import { errorMessage } from "@qianji/protocol";
 
 declare module "@deepseek-ai/cordis" {
   interface Context {
@@ -441,7 +442,7 @@ export class LlmService extends Service {
     } catch (emitError) {
       this.ctx.logger("llm").warn(
         "llm/response listener failed: %s",
-        emitError instanceof Error ? emitError.message : String(emitError),
+        errorMessage(emitError),
       );
     }
     this.ctx.logger("llm").info(

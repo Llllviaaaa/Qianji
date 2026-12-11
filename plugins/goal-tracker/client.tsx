@@ -1,3 +1,4 @@
+import type { GoalPhase } from "./phase.ts";
 import { useEffect, useRef, useState } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import {
@@ -22,7 +23,7 @@ import { GOAL_TRACKER_CSS } from "./styles.ts";
 export const name = "goal-tracker";
 export const inject = ["contributions", "styles"];
 
-export type GoalPhase = "active" | "paused" | "blocked" | "complete";
+export type { GoalPhase };
 export type GoalStatus = GoalPhase;
 
 export interface GoalBlockReason {

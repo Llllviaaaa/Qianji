@@ -3,10 +3,12 @@
  * desktop's Rust scheduler (`src-tauri/src/scheduler.rs`,
  * `commands/schedule.rs`), which keeps serving the Pi engine until P5.
  */
+import { FREQUENCIES, UNATTENDED_PERMISSIONS } from "@qianji/protocol";
+import type { UnattendedPermission, ScheduledRunStatus, Frequency } from "@qianji/protocol";
 
-export type Frequency = "interval" | "hourly" | "daily" | "weekdays" | "weekly" | "once";
+export type { Frequency };
 /** Unattended runs never get full access: nobody is there to watch. */
-export type UnattendedPermission = "read-only" | "ask" | "workspace-write";
+export type { UnattendedPermission };
 export type ScheduleScope = "agent" | "bot";
 
 export interface ScheduledTask {
@@ -37,7 +39,7 @@ export interface ScheduledTask {
   lastMessage: string;
 }
 
-export type RunStatus = "running" | "success" | "error" | "cancelled" | "timed-out" | "interrupted";
+export type RunStatus = ScheduledRunStatus;
 
 export interface ScheduledRun {
   id: string;
@@ -55,8 +57,6 @@ export interface ScheduledRun {
   output: string;
 }
 
-export const FREQUENCIES: readonly Frequency[] = ["interval", "hourly", "daily", "weekdays", "weekly", "once"];
-export const UNATTENDED_PERMISSIONS: readonly UnattendedPermission[] = ["read-only", "ask", "workspace-write"];
 export const DEFAULT_TIMEOUT_MINUTES = 30;
 export const DEFAULT_INTERVAL_MINUTES = 30;
 
@@ -199,15 +199,6 @@ export function nextRunAfter(task: ScheduleTimingInput, afterMs: number): number
     default:
       return afterMs + 24 * 60 * 60 * 1000;
   }
-}
-
-/** The first run strictly after `from` (epoch ms), in local time. */
-export function nextScheduledRun<T extends ScheduleTimingInput>(
-  task: T,
-  from: number,
-): T["frequency"] extends Exclude<Frequency, "once"> ? number : number | undefined;
-export function nextScheduledRun(task: ScheduleTimingInput, from: number): number | undefined {
-  return nextRunAfter(task, from);
 }
 
 export function truncateOutput(value: string, limit: number): string {

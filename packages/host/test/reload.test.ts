@@ -1,8 +1,8 @@
 /**
  * Reloading the plugins that hold processes and timers (MCP servers, the
- * browser, computer control) again and again leaves nothing behind: each
- * reload replaces the tools, and disposing them ends the child processes and
- * clears the timers (docs/archive/REFACTOR_V2_P7.md, 3.2).
+ * browser, computer control) again and again leaves nothing behind: disposing
+ * them removes their tools, ends the child processes and clears the timers
+ * (docs/archive/REFACTOR_V2_P7.md, 3.2).
  */
 import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -16,7 +16,6 @@ import { Mcp } from "@qianji/mcp";
 import { Sessions } from "@qianji/session";
 import { Tools } from "@qianji/tools";
 import { Ui } from "@qianji/ui";
-import { ReloadablePlugins } from "../src/reloadable.ts";
 
 const fakeServer = fileURLToPath(new URL("../../mcp/test/fake-server.mjs", import.meta.url));
 let dir = "";
@@ -49,40 +48,32 @@ describe("reloading plugins", () => {
     const names = () => ctx.tools.schemas().map((schema) => schema.name);
     const baseTools = names();
     const baseTimeouts = timeouts();
-    const reloadable = new ReloadablePlugins(ctx);
 
     const rounds = 5;
     for (let round = 0; round < rounds; round += 1) {
-      // A changed config each round, so every plugin is disposed and loaded again.
-      const changed = await reloadable.apply([
-        {
-          key: "mcp",
-          plugin: Mcp,
-          config: {
-            servers: [{
-              id: "fixture", name: "Fixture", enabled: true, transport: "stdio", command: process.execPath, args: [fakeServer],
-              cwd: "", env: { FAKE_MCP_PIDS: dir, ROUND: String(round) }, inheritEnvironment: false, url: "", headers: {}, trustedReadOnly: false,
-            }],
-          },
-        },
-        { key: "browser", plugin: browser, config: { idleMinutes: round + 1 } },
-        { key: "computer", plugin: computer, config: { confirmActions: round % 2 === 0 } },
-      ]);
-      expect(changed).toEqual(["mcp", "browser", "computer"]);
+      // Every round loads all three with a fresh config, then disposes them.
+      const fibers = [
+        ctx.plugin(Mcp, {
+          servers: [{
+            id: "fixture", name: "Fixture", enabled: true, transport: "stdio", command: process.execPath, args: [fakeServer],
+            cwd: "", env: { FAKE_MCP_PIDS: dir, ROUND: String(round) }, inheritEnvironment: false, url: "", headers: {}, trustedReadOnly: false,
+          }],
+        }),
+        ctx.plugin(browser, { idleMinutes: round + 1 }),
+        ctx.plugin(computer, { confirmActions: round % 2 === 0 }),
+      ];
+      for (const fiber of fibers) await fiber;
       await ctx.mcp.ready;
       const loaded = names();
       expect(new Set(loaded).size).toBe(loaded.length);
       expect(loaded).toContain("mcp__fixture__echo");
       expect(loaded.some((tool) => tool.startsWith("browser"))).toBe(true);
       expect(loaded.some((tool) => tool.startsWith("computer"))).toBe(true);
+      for (const fiber of fibers) await fiber.dispose();
+      expect(names()).toEqual(baseTools);
     }
     const pids = readdirSync(dir).map(Number);
     expect(pids).toHaveLength(rounds);
-    // Each reload ended the server it replaced: only the current one runs.
-    await eventually(() => pids.filter(alive).length === 1);
-
-    await reloadable.dispose();
-    expect(names()).toEqual(baseTools);
     await eventually(() => pids.every((pid) => !alive(pid)));
     await eventually(() => timeouts() <= baseTimeouts);
     await ctx.fiber.dispose();

@@ -240,11 +240,6 @@ fn set_streaming_guard(active: bool) {
 }
 
 #[tauri::command]
-fn is_safe_mode() -> bool {
-    is_safe_mode_enabled()
-}
-
-#[tauri::command]
 fn quit_app(app: AppHandle, confirmed: Option<bool>) {
     request_app_exit(app, confirmed.unwrap_or(false));
 }
@@ -358,7 +353,6 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             quit_app,
             set_streaming_guard,
-            is_safe_mode,
             desktop_log::log_frontend_error,
             commands::desktop::quick_chat_dir,
             commands::project::list_projects_cmd,
@@ -367,10 +361,6 @@ pub fn run() {
             commands::project::remove_local_project_cmd,
             commands::settings::get_settings,
             commands::settings::set_settings,
-            commands::memory::get_local_memory,
-            commands::memory::set_local_memory,
-            commands::memory::export_local_memory,
-            commands::memory::delete_local_memory,
             commands::desktop::read_attachment,
             commands::git::snapshot::git_snapshot,
             commands::git::git_repository_root,
@@ -390,8 +380,6 @@ pub fn run() {
             commands::commit::git_push,
             commands::commit::prompt::git_commit_message_prompt,
             commands::packages::list_resources,
-            commands::packages::open_appearance_directory,
-            commands::packages::install_appearance_extension,
             commands::workspace::list_workspace_dir,
             commands::workspace::search_workspace_files,
             commands::workspace::cancel_workspace_search,
@@ -412,13 +400,8 @@ pub fn run() {
             terminal::terminal_close,
             harness_host::harness_endpoint,
             harness_host::restart_harness_host,
-            commands::pull_request::list_pull_requests,
-            commands::pull_request::checkout_pull_request,
-            commands::pull_request::pull_request_draft_prompt,
-            commands::pull_request::create_pull_request,
-            commands::pull_request::get_pull_request_detail,
-            commands::pull_request::worktrees::list_worktrees,
-            commands::pull_request::worktrees::create_worktree
+            commands::worktrees::list_worktrees,
+            commands::worktrees::create_worktree
         ])
         .build(tauri::generate_context!())
         .expect("error while building Qianji");

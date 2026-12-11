@@ -1,7 +1,8 @@
 /**
  * Shared OAuth 2.0 / 2.1 primitives for Bot Connectors:
  * - RFC 7636 S256 PKCE + base64url encoding
- * - HTML escaping & loopback callback page rendering
+ * - Storing the OAuth app credentials a user typed in Settings
+ * - Loopback callback page rendering
  * - Local `.env.local` / `.env` key loader
  * - Loopback HTTP callback server lifecycle (port probing, timeout, abort)
  * - Authenticated `fetch` with single-retry `401 Unauthorized` token refresh
@@ -10,7 +11,56 @@ import { createHash, randomBytes } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { join } from "node:path";
+import type { Credentials } from "@qianji/llm";
+import { listenOnLoopback } from "../../loopback-port.ts";
 import type { McpOAuthTokenStore } from "../../mcp-oauth-store.ts";
+import { escapeHtml } from "@qianji/protocol";
+
+/** Where one provider's user-entered OAuth app credentials live in the keychain. */
+export interface OAuthClientVaultKeys {
+  readonly clientId: string;
+  readonly clientSecret: string;
+  readonly brokerUrl: string;
+  /** Names an earlier version stored the secret under; removed whenever the secret is. */
+  readonly legacySecret?: readonly string[];
+  /** Other names an earlier version used; removed when the whole override is. */
+  readonly legacyOther?: readonly string[];
+}
+
+export interface OAuthClientOverrideInput {
+  readonly clientId?: string;
+  readonly clientSecret?: string;
+  readonly brokerUrl?: string;
+  readonly clearSecret?: boolean;
+}
+
+/** Stores the fields that are filled in. A blank field keeps its stored value; `clearSecret` wins over a new secret. */
+export async function saveOAuthClientOverride(
+  credentials: Credentials | undefined,
+  keys: OAuthClientVaultKeys,
+  input: OAuthClientOverrideInput,
+): Promise<void> {
+  if (!credentials?.writable) return;
+  const set = async (key: string, value: string | undefined) => {
+    if (value?.trim()) await credentials.set(key, value.trim()).catch(() => undefined);
+  };
+  await set(keys.clientId, input.clientId);
+  if (input.clearSecret) {
+    for (const key of [keys.clientSecret, ...(keys.legacySecret ?? [])]) await credentials.delete(key).catch(() => false);
+  } else {
+    await set(keys.clientSecret, input.clientSecret);
+  }
+  await set(keys.brokerUrl, input.brokerUrl);
+}
+
+export async function clearOAuthClientOverride(
+  credentials: Credentials | undefined,
+  keys: OAuthClientVaultKeys,
+): Promise<void> {
+  if (!credentials?.writable) return;
+  const all = [keys.clientId, keys.clientSecret, keys.brokerUrl, ...(keys.legacyOther ?? []), ...(keys.legacySecret ?? [])];
+  for (const key of all) await credentials.delete(key).catch(() => false);
+}
 
 export function base64Url(buf: Buffer): string {
   return buf.toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
@@ -28,16 +78,6 @@ export function createPkceChallenge(): PkceBundle {
   const challenge = base64Url(createHash("sha256").update(verifier).digest());
   const state = base64Url(randomBytes(24));
   return { verifier, challenge, state };
-}
-
-/** Escape HTML special characters (`&`, `<`, `>`, `"`, `'`) for safe inline interpolation. */
-export function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
 }
 
 /** Read key-value pairs from `<cwd>/.env.local` (higher precedence) and `<cwd>/.env`. */
@@ -78,21 +118,7 @@ export async function listenLoopbackPort(
   let lastErr: unknown;
   for (const candidate of ports) {
     try {
-      await new Promise<void>((res, rej) => {
-        const onError = (err: Error) => {
-          server.off("listening", onListening);
-          rej(err);
-        };
-        const onListening = () => {
-          server.off("error", onError);
-          res();
-        };
-        server.once("error", onError);
-        server.once("listening", onListening);
-        server.listen(candidate, "127.0.0.1");
-      });
-      const addr = server.address();
-      return typeof addr === "object" && addr ? addr.port : candidate;
+      return await listenOnLoopback(server, candidate);
     } catch (err) {
       lastErr = err;
     }

@@ -1,7 +1,9 @@
 /**
  * Taken from the Pi engine's pidesktop-subagents-core.ts, which went with Pi in P6c (ADR 0010).
  */
-export type SubagentRole = "explorer" | "planner" | "reviewer" | "worker";
+import type { SubagentRole } from "@qianji/protocol";
+
+export type { SubagentRole };
 export type SubagentPermission = "read-only" | "workspace-write";
 
 export const SHELL_VERIFICATION_TOOLS = ["bash", "powershell", "diagnostics"] as const;

@@ -26,7 +26,7 @@ import { builtinPluginDefinitions, corePlugins } from "../src/agent-plugins.ts";
 import { bundleClientEntryToCjs } from "../src/client-bundle-compiler.ts";
 import { readEffectiveHarnessConfig } from "../src/harness-config.ts";
 import { createHost, type Host } from "../src/host.ts";
-import { canonicalPath } from "../src/plugin-manifest.ts";
+import { canonicalPath } from "../src/plugin-paths.ts";
 import { PluginManager } from "../src/plugin-manager.ts";
 import { verifyPluginDirectory } from "../src/plugin-verify.ts";
 import * as pluginsRpc from "../src/plugins-rpc.ts";

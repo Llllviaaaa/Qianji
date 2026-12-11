@@ -16,8 +16,8 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve as resolvePath, win32 } from "node:path";
 import { Service, type Context } from "@deepseek-ai/cordis";
 import "@qianji/agent";
-import { ErrorCode, type SandboxConfigKind, type SandboxGenerateConfigResult, type SwarmMemberDeltaNotification, type SwarmUpdatedNotification } from "@qianji/protocol";
-import { RpcError } from "@qianji/rpc";
+import { errorMessage, ErrorCode, type SandboxConfigKind, type SandboxGenerateConfigResult, type SwarmMemberDeltaNotification, type SwarmUpdatedNotification } from "@qianji/protocol";
+import { asObject, reqString, RpcError } from "@qianji/rpc";
 import "@qianji/session";
 import { textOutput, type ToolDefinition } from "@qianji/tools";
 import { BackgroundProcessManager, bgProcessTool, bindAsyncJobObjectDisposer, type AsyncJobObjectBinding, type BgProcessArgs, type BgProcessSnapshot, type BgStartOptions, type BgWaitResult } from "./background.ts";
@@ -345,7 +345,7 @@ export function shellTool(
             sandbox,
           });
         } catch (error) {
-          return textOutput(error instanceof Error ? error.message : String(error), true);
+          return textOutput(errorMessage(error), true);
         }
         const settled = await bgManager.wait(env.sessionId, started.id, initialWaitMs, env.signal, { tailLines: 200 });
         if (env.signal.aborted) {
@@ -441,19 +441,11 @@ export function apply(ctx: Context, config: Config = {}): void {
 
   ctx.inject(["rpc"], (rpcCtx) => {
     rpcCtx.effect(() => rpcCtx.rpc.method("sandbox.generateConfig", (params): SandboxGenerateConfigResult => {
-      if (params !== undefined && params !== null && (typeof params !== "object" || Array.isArray(params))) {
-        throw new RpcError(ErrorCode.InvalidParams, "params must be an object");
-      }
-      const p = (params ?? {}) as Record<string, unknown>;
-      const requiredStr = (key: string): string => {
-        const raw = p[key];
-        if (typeof raw !== "string" || raw.trim() === "") throw new RpcError(ErrorCode.InvalidParams, `${key} must be a non-empty string`);
-        return raw.trim();
-      };
-      const kindRaw = requiredStr("kind");
+      const p = asObject(params);
+      const kindRaw = reqString(p, "kind");
       if (kindRaw !== "wsb" && kindRaw !== "devcontainer") throw new RpcError(ErrorCode.InvalidParams, "kind must be 'wsb' or 'devcontainer'");
       const kind: SandboxConfigKind = kindRaw;
-      const cwd = resolvePath(requiredStr("cwd"));
+      const cwd = resolvePath(reqString(p, "cwd"));
       const overwrite = p.overwrite === true;
       const primaryTarget = kind === "wsb" ? join(cwd, ".qianji", "sandbox.wsb") : join(cwd, ".devcontainer", "devcontainer.json");
       const target = kind === "devcontainer" && !overwrite && existsSync(primaryTarget)

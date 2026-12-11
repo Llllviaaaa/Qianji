@@ -18,6 +18,7 @@ import type {
 } from "@qianji/protocol";
 import type { VirtualComputerManager } from "./computer/manager.ts";
 import type { PersistedBotState } from "./defaults.ts";
+import { errorMessage } from "@qianji/protocol";
 
 export interface VirtualServerPatch {
   mode?: BotServerMode;
@@ -203,7 +204,7 @@ export async function runVirtualServerAction(
       await refreshLiveLocalMetrics(st, deps, true);
       return {
         ok: false,
-        message: err instanceof Error ? err.message : String(err),
+        message: errorMessage(err),
         virtualServer: st.virtualServer,
       };
     }

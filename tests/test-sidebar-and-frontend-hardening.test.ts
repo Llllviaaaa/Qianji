@@ -1,3 +1,4 @@
+import { sanitizePreviewUrl } from "@qianji/protocol";
 import { readFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo, Socket } from "node:net";
@@ -6,7 +7,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { RpcGateway, WebServer, createHost, type Host } from "@qianji/host";
 import { openWorkbenchTab } from "../src/sdk";
 import { formatShortcutChord } from "../src/components/settings/settingsPrimitives";
-import { sanitizePreviewUrl } from "../src/components/workbench/BrowserPreviewTab";
 import { agent } from "../src/lib/agent";
 import { clientContributions } from "../src/lib/clientContributions";
 import { ensureClientPluginRuntime } from "../src/lib/clientPluginBootstrap";
@@ -17,14 +17,8 @@ import {
   deriveSessionIntelligentUis,
   messageMayContainIntelligentUi,
 } from "../src/lib/intelligentUi";
-import {
-  SIDEBAR_NARROW_BREAKPOINT,
-  SIDEBAR_PINNED_KEY,
-  isCollapsibleNarrowViewport,
-  readStoredSidebarPinned,
-  resolveEffectiveSidebarVisible,
-  writeStoredSidebarPinned,
-} from "../src/lib/panelLayout";
+import { isCollapsibleNarrowViewport, SIDEBAR_NARROW_BREAKPOINT } from "../src/builtin-plugins/core-shell/narrowViewport";
+import { SIDEBAR_PINNED_KEY, readStoredSidebarPinned, writeStoredSidebarPinned } from "../src/lib/panelLayout";
 import { sessionEditedPaths } from "../src/lib/sessionEdits";
 import { groupTranscriptMessages } from "../src/lib/transcriptTurns";
 import { useAppStore } from "../src/store";
@@ -123,17 +117,6 @@ describe("Sidebar Persistence, Minimize Guard & Reversible Narrow Viewport", () 
     expect(settingsSource).toContain("shortcutToggleSidebar");
     expect(shortcutServiceSource).toContain('[data-shortcut-recorder="true"]');
     expect(modelPickerMenuSource).toContain('if (customInputOpen || levelsOpen === "keyboard") return;');
-  });
-
-  it("reversibly restores effective visibility when returning from narrow to wide viewport", () => {
-    // Pinned user preference: narrow -> temporarily hidden; wide again -> automatically visible.
-    expect(resolveEffectiveSidebarVisible(true, false)).toBe(true);
-    expect(resolveEffectiveSidebarVisible(true, true)).toBe(false);
-    expect(resolveEffectiveSidebarVisible(true, false)).toBe(true);
-
-    // Explicitly unpinned by user: stays hidden even on wide viewports.
-    expect(resolveEffectiveSidebarVisible(false, true)).toBe(false);
-    expect(resolveEffectiveSidebarVisible(false, false)).toBe(false);
   });
 
   it("persists sidebarPinned in storage and falls back to true when unset, malformed, or blocked", () => {

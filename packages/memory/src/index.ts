@@ -3,14 +3,14 @@
  * for global user preferences + `<cwd>/.qianji/memory.md` for project conventions),
  * independent injection switches, and unified-diff confirmation before Agent writes.
  */
-import { existsSync, rmSync, statSync } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, isAbsolute, join, resolve } from "node:path";
+import { existsSync, rmSync } from "node:fs";
+import { readFile, realpath } from "node:fs/promises";
+import { isAbsolute, join, resolve } from "node:path";
 import type { Context } from "@deepseek-ai/cordis";
 import { writeFileAtomic } from "@qianji/kernel";
 import "@qianji/permissions";
 import { ErrorCode, type MemoryExportResult, type MemoryGetResult } from "@qianji/protocol";
-import { RpcError } from "@qianji/rpc";
+import { asObject, optCwd, optScope, reqExistingCwd, RpcError } from "@qianji/rpc";
 import "@qianji/session";
 import { SectionOrder } from "@qianji/system-prompt";
 import { textOutput, type ToolDefinition, type ToolEnv } from "@qianji/tools";
@@ -61,8 +61,9 @@ export async function readMemory(path: string): Promise<string> {
 
 export async function saveMemory(path: string, content: string): Promise<void> {
   if (Buffer.byteLength(content, "utf8") > MAX_MEMORY_BYTES) throw new Error("Local memory cannot exceed 256 KB");
-  await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, content, { encoding: "utf8", mode: 0o600 });
+  // Replace the file a link points to, not the link itself.
+  const target = await realpath(path).catch(() => path);
+  writeFileAtomic(target, content, { mode: 0o600 });
 }
 
 export interface MemoryToolOptions {
@@ -211,39 +212,6 @@ export function memoryTool(
   };
 }
 
-type RpcParams = Record<string, unknown>;
-
-function recordOf(raw: unknown): RpcParams {
-  if (raw === undefined || raw === null) return {};
-  if (typeof raw !== "object" || Array.isArray(raw)) {
-    throw new RpcError(ErrorCode.InvalidParams, "params must be an object");
-  }
-  return raw as RpcParams;
-}
-
-function optionalCwd(p: RpcParams): string | undefined {
-  if (p.cwd === undefined || p.cwd === "") return undefined;
-  if (typeof p.cwd !== "string") throw new RpcError(ErrorCode.InvalidParams, "cwd must be a string");
-  const trimmed = p.cwd.trim();
-  if (trimmed === "") return undefined;
-  if (!isAbsolute(trimmed)) throw new RpcError(ErrorCode.InvalidParams, "cwd must be an absolute path");
-  return resolve(trimmed);
-}
-
-function requiredExistingCwd(p: RpcParams): string {
-  const cwd = optionalCwd(p);
-  if (cwd === undefined || !existsSync(cwd) || !statSync(cwd).isDirectory()) {
-    throw new RpcError(ErrorCode.InvalidParams, "需要打开有效的工作区目录才能操作当前项目配置");
-  }
-  return cwd;
-}
-
-function scopeOf(p: RpcParams): MemoryScope {
-  if (p.scope === undefined || p.scope === "user") return "user";
-  if (p.scope === "project") return "project";
-  throw new RpcError(ErrorCode.InvalidParams, "scope must be 'user' or 'project'");
-}
-
 export function apply(ctx: Context, config: Config): void {
   if (config.userEnabled !== false || config.projectEnabled !== false) {
     ctx.effect(
@@ -304,10 +272,10 @@ export function apply(ctx: Context, config: Config): void {
     const globalMemoryPath = () => resolve(config.file);
     const methods: Record<string, (raw: unknown) => unknown> = {
       "memory.get": async (raw): Promise<MemoryGetResult> => {
-        const p = recordOf(raw);
-        const scope = scopeOf(p);
+        const p = asObject(raw);
+        const scope = optScope(p);
         if (scope === "project") {
-          const cwd = optionalCwd(p);
+          const cwd = optCwd(p);
           if (cwd === undefined) {
             return { scope: "project", path: "", content: "", trusted: false };
           }
@@ -320,15 +288,15 @@ export function apply(ctx: Context, config: Config): void {
       },
 
       "memory.set": async (raw): Promise<MemoryGetResult> => {
-        const p = recordOf(raw);
-        const scope = scopeOf(p);
+        const p = asObject(raw);
+        const scope = optScope(p);
         if (typeof p.content !== "string") {
           throw new RpcError(ErrorCode.InvalidParams, "content must be a string");
         }
         if (Buffer.byteLength(p.content, "utf8") > MAX_MEMORY_BYTES) {
           throw new RpcError(ErrorCode.InvalidParams, "记忆内容不能超过 256 KB");
         }
-        const projectCwd = scope === "project" ? requiredExistingCwd(p) : undefined;
+        const projectCwd = scope === "project" ? reqExistingCwd(p) : undefined;
         const path = projectCwd !== undefined
           ? resolve(projectMemoryPath(projectCwd))
           : globalMemoryPath();
@@ -338,24 +306,24 @@ export function apply(ctx: Context, config: Config): void {
       },
 
       "memory.delete": async (raw): Promise<{ ok: true }> => {
-        const p = recordOf(raw);
-        const scope = scopeOf(p);
+        const p = asObject(raw);
+        const scope = optScope(p);
         const path = scope === "project"
-          ? resolve(projectMemoryPath(requiredExistingCwd(p)))
+          ? resolve(projectMemoryPath(reqExistingCwd(p)))
           : globalMemoryPath();
         rmSync(path, { force: true });
         return { ok: true };
       },
 
       "memory.export": async (raw): Promise<MemoryExportResult> => {
-        const p = recordOf(raw);
-        const scope = scopeOf(p);
+        const p = asObject(raw);
+        const scope = optScope(p);
         if (typeof p.destination !== "string" || p.destination.trim() === "" || !isAbsolute(p.destination.trim())) {
           throw new RpcError(ErrorCode.InvalidParams, "destination must be an absolute path");
         }
         const destination = resolve(p.destination.trim());
         const sourcePath = scope === "project"
-          ? resolve(projectMemoryPath(requiredExistingCwd(p)))
+          ? resolve(projectMemoryPath(reqExistingCwd(p)))
           : globalMemoryPath();
         const content = await readMemory(sourcePath);
         writeFileAtomic(destination, content);

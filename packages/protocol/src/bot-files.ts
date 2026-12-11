@@ -87,3 +87,32 @@ export interface BotFilesRpcMethodMap {
   "bot.files.stageUpload": { params: BotFileStageUploadParams; result: BotFileStageUploadResult };
   "bot.files.exportLocal": { params: BotFileExportLocalParams; result: BotFileExportLocalResult };
 }
+
+const BOT_FILE_EXTENSIONS: ReadonlyArray<readonly [BotFileCardKind, readonly string[]]> = [
+  ["markdown", ["md", "markdown", "mdx"]],
+  ["html", ["html", "htm"]],
+  ["svg", ["svg"]],
+  ["csv", ["csv", "tsv"]],
+  ["json", ["json", "jsonc"]],
+  ["pdf", ["pdf"]],
+  ["image", ["png", "jpg", "jpeg", "gif", "webp", "bmp", "avif", "ico"]],
+  ["audio", ["mp3", "wav", "m4a", "ogg", "flac", "aac"]],
+  ["video", ["mp4", "webm", "mov", "mkv"]],
+  ["archive", ["zip", "tar", "gz", "tgz", "7z", "rar"]],
+  ["office", ["doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp"]],
+  ["code", [
+    "ts", "tsx", "js", "jsx", "mjs", "cjs", "py", "rs", "go", "java", "kt", "c", "cpp", "h", "hpp",
+    "cs", "rb", "php", "swift", "css", "scss", "less", "sql", "sh", "bash", "zsh", "ps1", "bat",
+    "yaml", "yml", "toml", "xml", "ini", "cfg", "conf", "env", "vue", "svelte", "dockerfile",
+  ]],
+  ["text", ["txt", "log", "rtf", "srt", "vtt"]],
+];
+
+const BOT_FILE_KIND_BY_EXTENSION = new Map(
+  BOT_FILE_EXTENSIONS.flatMap(([kind, extensions]) => extensions.map((ext) => [ext, kind] as const)),
+);
+
+/** Card kind for a lower-case file extension without its dot; the Host and the renderer must agree on it. */
+export function botFileKind(ext: string): BotFileCardKind {
+  return BOT_FILE_KIND_BY_EXTENSION.get(ext) ?? "binary";
+}

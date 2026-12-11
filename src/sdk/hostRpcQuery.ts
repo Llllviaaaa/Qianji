@@ -4,6 +4,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { harnessRuntimes as internalHarnessRuntimes } from "../lib/harnessRuntime";
+import { errorMessage } from "@qianji/protocol";
 
 export interface HostRpcQueryOptions {
   enabled?: boolean;
@@ -96,7 +97,7 @@ export function useHostRpcQuery<T = unknown>(
       if (seq !== seqRef.current) return;
       setState((prev) => ({
         data: prev.data,
-        error: err instanceof Error ? err.message : String(err),
+        error: errorMessage(err),
         loading: false,
       }));
     }
@@ -119,7 +120,7 @@ export function useHostRpcQuery<T = unknown>(
         if (cancelled || seq !== seqRef.current) return;
         setState((prev) => ({
           data: prev.data,
-          error: err instanceof Error ? err.message : String(err),
+          error: errorMessage(err),
           loading: false,
         }));
       }

@@ -3,6 +3,7 @@
  * every adapter speak this; adapters translate a provider's wire format to
  * and from it and nothing provider-specific leaks past them.
  */
+import type { ModelPricingInfo, TokenUsage } from "@qianji/protocol";
 
 export interface TextBlock {
   type: "text";
@@ -99,14 +100,7 @@ export interface LlmRequest {
 }
 
 /** Token counts as every adapter reports them: `inputTokens` excludes cached input. */
-export interface Usage {
-  inputTokens: number;
-  outputTokens: number;
-  cacheReadTokens: number;
-  cacheWriteTokens: number;
-  /** Subset of `outputTokens` spent on model thinking/reasoning when reported by the provider. */
-  reasoningTokens?: number;
-}
+export type Usage = TokenUsage;
 
 export type FinishReason = "stop" | "length" | "tool-use" | "refusal" | "error" | "aborted";
 
@@ -155,12 +149,7 @@ export interface LlmErrorInfo {
 }
 
 /** Per-million-token USD pricing for a model (`@qianji/pricing`). */
-export interface ModelPricing {
-  input: number;
-  output: number;
-  cacheRead?: number;
-  cacheWrite?: number;
-}
+export type ModelPricing = ModelPricingInfo;
 
 export type ModelThinkingLevel = Effort;
 

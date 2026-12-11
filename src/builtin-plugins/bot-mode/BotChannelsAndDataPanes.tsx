@@ -2,6 +2,7 @@
  * Channels (`消息渠道`) and Data Control (`数据控制`) panes for Bot Settings
  * (`src/builtin-plugins/bot-mode/BotChannelsAndDataPanes.tsx`).
  */
+import { downloadBlob } from "./downloadBlob";
 import { useState, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { ArrowRight, ChevronRight, Download, FilePenLine, Trash2 } from "lucide-react";
@@ -16,16 +17,7 @@ import {
 } from "./botStore";
 
 function downloadMarkdownFile(filename: string, content: string): void {
-  if (typeof document === "undefined") return;
-  const blob = new Blob([content], { type: "text/markdown;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
+  downloadBlob(new Blob([content], { type: "text/markdown;charset=utf-8" }), filename);
 }
 
 export function BotChannelsSettingsPane({ ctx }: { readonly ctx?: Context }): ReactElement {

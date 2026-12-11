@@ -2,9 +2,11 @@
  * DOM snapshot serialization, element evaluation, keyboard mapping, URL/path
  * guards, and download-completion helpers for `@qianji/browser`.
  */
+import { leavesDirectory } from "@qianji/kernel";
 import { readdir } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve } from "node:path";
-import { delay, type CdpClient } from "./cdp-client.ts";
+import { setTimeout as delay } from "node:timers/promises";
+import type { CdpClient } from "./cdp-client.ts";
 
 export interface PageSnapshot {
   url: string;
@@ -44,7 +46,7 @@ export function resolveWorkspacePath(value: string, workspaceRoot?: string): str
   const root = resolve(workspace);
   const target = isAbsolute(value) ? resolve(value) : resolve(root, value);
   const pathFromRoot = relative(root, target);
-  if (pathFromRoot.startsWith("..") || isAbsolute(pathFromRoot)) {
+  if (leavesDirectory(pathFromRoot)) {
     throw new Error(`Browser file action is outside the workspace: ${value}`);
   }
   return target;

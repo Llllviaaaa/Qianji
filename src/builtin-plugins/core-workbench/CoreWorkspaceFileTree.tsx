@@ -6,45 +6,19 @@ import {
   ChevronDown,
   ChevronRight,
   ChevronsDownUp,
-  FileCode2,
-  FileText,
   Folder,
   FolderOpen,
-  Globe,
   RefreshCw,
   Search,
   X,
 } from "lucide-react";
 import type { WorkbenchService, WorkspaceService } from "@qianji/client";
+import { renderFileGlyph, sortEntries } from "./fileTreeEntries";
 
 interface DirEntry {
   readonly name: string;
   readonly path: string;
   readonly isDir: boolean;
-}
-
-const CODE_EXTS = new Set([
-  "ts", "tsx", "js", "jsx", "mjs", "cjs", "py", "rs", "go", "java", "c", "cpp",
-  "h", "hpp", "css", "scss", "json", "toml", "yaml", "yml", "sh", "ps1", "sql",
-]);
-
-function renderFileGlyph(fileName: string): ReactElement {
-  const dot = fileName.lastIndexOf(".");
-  const ext = dot >= 0 ? fileName.slice(dot + 1).toLowerCase() : "";
-  if (ext === "html" || ext === "htm" || ext === "svg") {
-    return <Globe size={14} className="pid-wb-icon-file is-web" />;
-  }
-  if (CODE_EXTS.has(ext)) {
-    return <FileCode2 size={14} className="pid-wb-icon-file is-code" />;
-  }
-  return <FileText size={14} className="pid-wb-icon-file" />;
-}
-
-function sortEntries(entries: readonly DirEntry[]): DirEntry[] {
-  return [...entries].sort((a, b) => {
-    if (a.isDir !== b.isDir) return a.isDir ? -1 : 1;
-    return a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" });
-  });
 }
 
 export function CoreWorkspaceFileTree({

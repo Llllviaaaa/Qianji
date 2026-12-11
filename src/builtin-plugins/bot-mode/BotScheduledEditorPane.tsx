@@ -2,6 +2,7 @@
  * Natural-Language Quick Creator, Structured Cadence Editor, and Single-Task
  * Detail + `运行记录` Inspector (`src/builtin-plugins/bot-mode/BotScheduledEditorPane.tsx`).
  */
+import type { UnattendedPermission } from "@qianji/protocol";
 import { useEffect, useState, type FormEvent, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import {
@@ -14,7 +15,8 @@ import {
   useBotScheduleManager, type BotScheduleFrequency, type BotScheduleSaveDraft,
   type NaturalScheduleParseResult,
 } from "./botScheduleStore";
-import { openBotModal, patchBotUi, useBotSnapshot, useBotUiState, type BotScheduledSummary } from "./botStore";
+import { formatStepDuration, openBotModal, patchBotUi, useBotSnapshot, useBotUiState, type BotScheduledSummary } from "./botStore";
+import { formatClock } from "@qianji/protocol";
 
 const FREQUENCY_OPTIONS: ReadonlyArray<{ readonly id: BotScheduleFrequency; readonly label: string }> = [
   { id: "interval", label: "每N分钟" }, { id: "hourly", label: "每小时" }, { id: "daily", label: "每天" },
@@ -26,7 +28,7 @@ const WEEKDAY_BTNS: ReadonlyArray<{ readonly day: number; readonly short: string
   { day: 4, short: "四" }, { day: 5, short: "五" }, { day: 6, short: "六" }, { day: 0, short: "日" },
 ];
 
-const PERM_OPTIONS: ReadonlyArray<{ readonly id: "read-only" | "ask" | "workspace-write"; readonly label: string }> = [
+const PERM_OPTIONS: ReadonlyArray<{ readonly id: UnattendedPermission; readonly label: string }> = [
   { id: "read-only", label: "只读巡检" },
   { id: "ask", label: "敏感操作进批准栏" },
   { id: "workspace-write", label: "工作区写入" },
@@ -43,13 +45,8 @@ function formatRunTime(epochMs: number): string {
   const dt = new Date(epochMs);
   const now = new Date();
   const sameDay = dt.getFullYear() === now.getFullYear() && dt.getMonth() === now.getMonth() && dt.getDate() === now.getDate();
-  const hm = `${pad2(dt.getHours())}:${pad2(dt.getMinutes())}`;
+  const hm = formatClock(epochMs);
   return sameDay ? hm : `${pad2(dt.getMonth() + 1)}/${pad2(dt.getDate())} ${hm}`;
-}
-
-function formatDurationSec(durationMs?: number): string {
-  if (typeof durationMs !== "number" || !Number.isFinite(durationMs) || durationMs <= 0) return "";
-  return durationMs < 1000 ? `${Math.round(durationMs)}ms` : `${(durationMs / 1000).toFixed(1)}s`;
 }
 
 export function BotScheduledNlQuickBar(props: {
@@ -114,7 +111,7 @@ export function BotScheduledEditorForm(props: {
   const [minute, setMinute] = useState<number>(() => initialTask?.minute ?? seed?.minute ?? 0);
   const [weekday, setWeekday] = useState<number>(() => initialTask?.weekday ?? seed?.weekday ?? 1);
   const [onceVal, setOnceVal] = useState<string>(() => toDatetimeLocalValue(initialTask?.runAt ?? seed?.runAt));
-  const [permissionMode, setPermissionMode] = useState<"read-only" | "ask" | "workspace-write">(() => initialTask?.permissionMode ?? "ask");
+  const [permissionMode, setPermissionMode] = useState<UnattendedPermission>(() => initialTask?.permissionMode ?? "ask");
 
   const applyAssistParse = (rawText: string) => {
     setAssistInput(rawText);
@@ -291,7 +288,7 @@ export function BotScheduledTaskDetailPane(props: {
   const displayRuns: readonly UnifiedRunItem[] = [
     ...fetchedRuns.map((r) => ({
       id: r.id, status: r.status, trigger: r.trigger,
-      timeLabel: formatRunTime(r.startedAt), durationLabel: formatDurationSec(r.durationMs),
+      timeLabel: formatRunTime(r.startedAt), durationLabel: formatStepDuration(r.durationMs),
       output: r.output || (r.status === "running" ? "正在执行预定任务…" : "执行完毕，无额外文本输出。"),
       sessionId: r.sessionId,
     })),

@@ -4,10 +4,8 @@
  */
 import type { BadgeVariant, SelectOption } from "@qianji/client-primitives";
 import type {
-  SwarmAlertKind,
   SwarmBoardMessage,
   SwarmMemberRole,
-  SwarmMemberState,
   SwarmRunStatus,
   SwarmWorkspaceMode,
 } from "@qianji/protocol";
@@ -17,13 +15,6 @@ export const RUN_STATUS_LABELS: Readonly<Record<SwarmRunStatus, string>> = {
   paused: "已暂停",
   completed: "已完成",
   stopped: "已停止",
-};
-
-export const RUN_STATUS_VARIANTS: Readonly<Record<SwarmRunStatus, BadgeVariant>> = {
-  running: "brand",
-  paused: "warning",
-  completed: "success",
-  stopped: "neutral",
 };
 
 export const MEMBER_ROLE_LABELS: Readonly<Record<SwarmMemberRole, string>> = {
@@ -95,36 +86,11 @@ export const SWARM_EFFORT_OPTIONS: readonly SelectOption[] = [
   { value: "high", label: "高 (high)" },
 ];
 
-export const MEMBER_STATE_LABELS: Readonly<Record<SwarmMemberState, string>> = {
-  working: "推进中",
-  waiting: "待命休眠",
-  stalled: "响应超时",
-  blocked: "等待确认",
-  stopped: "已停止",
-  killed: "已退役",
-};
-
 export const WORKSPACE_MODE_LABELS: Readonly<Record<SwarmWorkspaceMode, string>> = {
   inherit: "共享工作区",
   share: "独立 Worktree",
   branch: "独立分支",
 };
-
-export const ALERT_KIND_LABELS: Readonly<Record<SwarmAlertKind, string>> = {
-  stall: "超时未响应",
-  "worktree-conflict": "文件冲突",
-  "member-error": "成员异常",
-  "approval-needed": "等待审批",
-};
-
-export type BoardTextSegment =
-  | { readonly kind: "text"; readonly value: string }
-  | { readonly kind: "seq"; readonly value: string; readonly seq: number }
-  | { readonly kind: "mention"; readonly value: string; readonly target: string }
-  | { readonly kind: "tag"; readonly value: string; readonly tagKind: "done" | "stall" }
-  | { readonly kind: "code"; readonly value: string };
-
-const BOARD_TOKEN_REGEX = /(`[^`\n]+`|\[done\]|\[stall\]|#[1-9]\d*\b|@(?:all|#[a-zA-Z0-9_-]+|[a-zA-Z0-9][a-zA-Z0-9_-]*)(?![a-zA-Z0-9_/-]))/gi;
 
 /**
  * Strip duplicate leading `@recipient` mentions from a board message body when
@@ -211,44 +177,6 @@ export function extractBoardSeqRefs(text: string, selfSeq?: number): number[] {
     if (refs.length >= 6) break;
   }
   return refs;
-}
-
-export function tokenizeBoardMessageText(text: string): BoardTextSegment[] {
-  if (text === "") return [];
-  const segments: BoardTextSegment[] = [];
-  let lastIndex = 0;
-  for (const match of text.matchAll(BOARD_TOKEN_REGEX)) {
-    const raw = match[0];
-    const index = match.index ?? 0;
-    if (raw === undefined) continue;
-    if (index > lastIndex) {
-      segments.push({ kind: "text", value: text.slice(lastIndex, index) });
-    }
-    const lower = raw.toLowerCase();
-    if (raw.startsWith("`") && raw.endsWith("`")) {
-      segments.push({ kind: "code", value: raw });
-    } else if (lower === "[done]") {
-      segments.push({ kind: "tag", value: raw, tagKind: "done" });
-    } else if (lower === "[stall]") {
-      segments.push({ kind: "tag", value: raw, tagKind: "stall" });
-    } else if (raw.startsWith("#")) {
-      const seqNum = Number.parseInt(raw.slice(1), 10);
-      if (Number.isFinite(seqNum) && seqNum > 0) {
-        segments.push({ kind: "seq", value: raw, seq: seqNum });
-      } else {
-        segments.push({ kind: "text", value: raw });
-      }
-    } else if (raw.startsWith("@")) {
-      segments.push({ kind: "mention", value: raw, target: raw.slice(1) });
-    } else {
-      segments.push({ kind: "text", value: raw });
-    }
-    lastIndex = index + raw.length;
-  }
-  if (lastIndex < text.length) {
-    segments.push({ kind: "text", value: text.slice(lastIndex) });
-  }
-  return segments;
 }
 
 export type DiffRowKind = "add" | "del" | "hunk" | "meta" | "ctx";

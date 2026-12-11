@@ -3,107 +3,11 @@
  * dynamic `permission` client plugin bundle has not mounted yet (cold start,
  * Safe Mode, disabled/errored client bundle, or legacy surfaces).
  */
+import { permissionAnswer, type PermissionDecisionKind, type PermissionEnvelopeView } from "@qianji/protocol";
 import { useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Check, Lock, MessageSquareReply, Shield, ShieldAlert, ShieldCheck, Terminal, X } from "lucide-react";
-import { isRecord } from "@qianji/protocol";
-import type { ExtensionUIRequest } from "../types";
-import { QIANJI_PERMISSION_ENVELOPE_KEY, QIANJI_PERMISSION_PLACEHOLDER } from "../lib/batchAsk";
-
-export type FallbackPermissionDecision = "allow_once" | "allow_session" | "allow_always" | "deny";
-
-export interface FallbackPermissionEnvelope {
-  readonly source: "tool_guard" | "agent_request";
-  readonly title: string;
-  readonly message: string;
-  readonly riskLevel: "low" | "medium" | "high";
-  readonly riskLabel: string;
-  readonly showRiskBadge: boolean;
-  readonly toolName?: string;
-  readonly targetPath?: string;
-  readonly reason?: string;
-  readonly requestedAgentMode?: string;
-  readonly requestedPermission?: string;
-  readonly suggestedGrantLabel?: string;
-  readonly allowSessionOption: boolean;
-  readonly allowAlwaysOption: boolean;
-  readonly allowDenyFeedback: boolean;
-}
-
-export function parseConfirmDiffMessage(message: string): { before: string; diffLines: string[] | null; after: string } {
-  const lfStart = message.indexOf("```diff\n");
-  const crlfStart = lfStart < 0 ? message.indexOf("```diff\r\n") : -1;
-  const start = lfStart >= 0 ? lfStart : crlfStart;
-  if (start < 0) return { before: message, diffLines: null, after: "" };
-  const bodyStart = start + (lfStart >= 0 ? "```diff\n".length : "```diff\r\n".length);
-  const fenceEnd = message.indexOf("\n```", bodyStart);
-  if (fenceEnd < 0) return { before: message, diffLines: null, after: "" };
-  return {
-    before: message.slice(0, start).trim(),
-    diffLines: message.slice(bodyStart, fenceEnd).replace(/\r\n/g, "\n").split("\n"),
-    after: message.slice(fenceEnd + "\n```".length).trim(),
-  };
-}
-
-export function diffLineClass(line: string): string {
-  if (line.startsWith("--- ") || line.startsWith("+++ ") || line.startsWith("@@")) {
-    return "diff-line diff-meta";
-  }
-  if (line.startsWith("+")) return "diff-line diff-add";
-  if (line.startsWith("-")) return "diff-line diff-del";
-  return "diff-line";
-}
-
-export function parseFallbackPermissionEnvelope(request: ExtensionUIRequest): FallbackPermissionEnvelope | null {
-  if (request.method !== "input") return null;
-  const looksLike =
-    request.placeholder === QIANJI_PERMISSION_PLACEHOLDER ||
-    request.title.includes(QIANJI_PERMISSION_ENVELOPE_KEY);
-  if (!looksLike) return null;
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(request.title);
-  } catch {
-    return null;
-  }
-  if (!isRecord(parsed) || parsed[QIANJI_PERMISSION_ENVELOPE_KEY] !== 1) return null;
-  const riskLevel =
-    parsed.riskLevel === "high" || parsed.riskLevel === "low" || parsed.riskLevel === "medium"
-      ? parsed.riskLevel
-      : "medium";
-  const suggestedGrant = isRecord(parsed.suggestedGrant) ? parsed.suggestedGrant : null;
-  const suggestedGrantLabel =
-    suggestedGrant !== null && typeof suggestedGrant.label === "string" && suggestedGrant.label.trim() !== ""
-      ? suggestedGrant.label.trim()
-      : undefined;
-  return {
-    source: parsed.source === "agent_request" ? "agent_request" : "tool_guard",
-    title: typeof parsed.title === "string" && parsed.title.trim() !== "" ? parsed.title.trim() : "需要权限确认",
-    message: typeof parsed.message === "string" ? parsed.message : "",
-    riskLevel,
-    riskLabel:
-      typeof parsed.riskLabel === "string" && parsed.riskLabel.trim() !== ""
-        ? parsed.riskLabel.trim()
-        : riskLevel === "high"
-          ? "高风险"
-          : riskLevel === "low"
-            ? "低风险"
-            : "中风险",
-    showRiskBadge: parsed.showRiskBadge !== false,
-    ...(typeof parsed.toolName === "string" && parsed.toolName !== "" ? { toolName: parsed.toolName } : {}),
-    ...(typeof parsed.targetPath === "string" && parsed.targetPath !== "" ? { targetPath: parsed.targetPath } : {}),
-    ...(typeof parsed.reason === "string" && parsed.reason !== "" ? { reason: parsed.reason } : {}),
-    ...(typeof parsed.requestedAgentMode === "string" && parsed.requestedAgentMode !== ""
-      ? { requestedAgentMode: parsed.requestedAgentMode }
-      : {}),
-    ...(typeof parsed.requestedPermission === "string" && parsed.requestedPermission !== ""
-      ? { requestedPermission: parsed.requestedPermission }
-      : {}),
-    ...(suggestedGrantLabel !== undefined ? { suggestedGrantLabel } : {}),
-    allowSessionOption: parsed.allowSessionOption === true,
-    allowAlwaysOption: parsed.allowAlwaysOption === true,
-    allowDenyFeedback: parsed.allowDenyFeedback !== false,
-  };
-}
+import { parseConfirmDiffMessage } from "@qianji/protocol";
+import { diffLineClass } from "../builtin-plugins/core-conversation/conversationHelpers";
 
 export function ExtensionPermissionFallback({
   requestId,
@@ -111,7 +15,7 @@ export function ExtensionPermissionFallback({
   onAnswer,
 }: {
   requestId: string;
-  envelope: FallbackPermissionEnvelope;
+  envelope: PermissionEnvelopeView;
   onAnswer: (response: { value?: string; confirmed?: boolean; cancelled?: true }) => void;
 }) {
   const [trackedId, setTrackedId] = useState(requestId);
@@ -128,16 +32,11 @@ export function ExtensionPermissionFallback({
 
   const isSubmitting = submittedId === requestId && requestId !== "";
 
-  const respond = (decision: FallbackPermissionDecision) => {
+  const respond = (decision: PermissionDecisionKind) => {
     if (isSubmitting) return;
     if (requestId !== "") setSubmittedId(requestId);
     const trimmed = feedbackDraft.trim();
-    onAnswer({
-      value: JSON.stringify({
-        decision,
-        ...(decision === "deny" && trimmed !== "" ? { feedback: trimmed } : {}),
-      }),
-    });
+    onAnswer({ value: permissionAnswer(decision, decision === "deny" ? trimmed : undefined) });
   };
 
   const handleKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {

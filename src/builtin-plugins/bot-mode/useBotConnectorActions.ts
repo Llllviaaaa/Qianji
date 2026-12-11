@@ -14,7 +14,7 @@ import type {
 } from "@qianji/protocol";
 import type { ConnectorCatalogEntry, ResolvedConnectorState } from "./botConnectorCatalog";
 import type { ConnectorModalKind } from "./BotConnectorModals";
-import type { GitHubDeviceFlowState } from "./BotGitHubOAuthModal";
+import type { GitHubDeviceFlowStartResult } from "@qianji/protocol";
 import { botDataStore, useBotController } from "./botStore";
 
 const nowMs = (): number => Date.now();
@@ -37,7 +37,7 @@ export function useBotConnectorActions({
 
   const [oauthBusy, setOauthBusy] = useState(false);
   const [githubModalOpen, setGithubModalOpen] = useState(false);
-  const [githubDeviceFlow, setGithubDeviceFlow] = useState<GitHubDeviceFlowState | null>(null);
+  const [githubDeviceFlow, setGithubDeviceFlow] = useState<GitHubDeviceFlowStartResult | null>(null);
   const [pluginConfigOpen, setPluginConfigOpen] = useState(false);
   const [pluginConfigHint, setPluginConfigHint] = useState<string | undefined>(undefined);
   const [modalKind, setModalKind] = useState<ConnectorModalKind>(null);
@@ -68,7 +68,7 @@ export function useBotConnectorActions({
     setOauthBusy(false);
   };
 
-  const startGitHubDeviceFlowPolling = (flow: GitHubDeviceFlowState) => {
+  const startGitHubDeviceFlowPolling = (flow: GitHubDeviceFlowStartResult) => {
     if (!rpcService) return;
     deviceFlowSessionRef.current += 1;
     const sessionToken = deviceFlowSessionRef.current;

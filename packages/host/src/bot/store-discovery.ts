@@ -29,7 +29,6 @@ import type {
 import {
   buildDefaultGoalViewPrefs,
   DEFAULT_FEED_INSTRUCTIONS,
-  formatClock,
   type PersistedBotState,
 } from "./defaults.ts";
 import { rememberPreferenceEntry } from "./store-proactive.ts";
@@ -38,6 +37,7 @@ import {
   stripMarkdownFormatting,
   upsertActivityEntry,
 } from "./store-activity-helpers.ts";
+import { formatClock, formatFeedRelativeTime } from "@qianji/protocol";
 
 const MAX_GOAL_TIMELINE = 30;
 
@@ -100,18 +100,6 @@ export function createSpaceRecord(
     appendActivityRecord(st, { title: `创建常驻空间：${cleanTitle}`, description: desc, kind: "space" });
   }
   return created;
-}
-
-export function formatRelativeFeedTime(createdAt: number, nowMs = Date.now()): string {
-  if (!Number.isFinite(createdAt)) return "刚刚";
-  const diffMs = Math.max(0, nowMs - createdAt);
-  if (diffMs < 60_000) return "刚刚";
-  const mins = Math.floor(diffMs / 60_000);
-  if (mins < 60) return `${mins}分钟前`;
-  const hours = Math.floor(diffMs / 3_600_000);
-  if (hours < 24) return `${hours}小时前`;
-  const days = Math.floor(diffMs / 86_400_000);
-  return days <= 1 ? "昨天" : `${days}天前`;
 }
 
 export function reconcileFeedAndGoalsState(st: PersistedBotState): void {
@@ -189,7 +177,7 @@ export function createRichFeedRecord(st: PersistedBotState, params: BotFeedCreat
     ...(params.category?.trim() ? { category: params.category.trim() } : {}),
     ...(params.editionKind ? { editionKind: params.editionKind } : {}),
     origin,
-    timeLabel: formatRelativeFeedTime(now, now),
+    timeLabel: formatFeedRelativeTime(now, undefined, now),
     body: params.body.trim(),
     actionLabel: params.actionLabel?.trim() || (actionKind === "start" ? "立即开始" : "讨论"),
     actionKind,
@@ -216,7 +204,7 @@ export function toggleFeedLikeRecord(
   if (item === undefined) return null;
   item.liked = typeof params.liked === "boolean" ? params.liked : !item.liked;
   if (item.liked) rememberPreferenceEntry(st, memoryFile, `关注动态主题：${item.title.slice(0, 32)}`);
-  return { ...item, timeLabel: formatRelativeFeedTime(item.createdAt) };
+  return { ...item, timeLabel: formatFeedRelativeTime(item.createdAt) };
 }
 
 export function deleteFeedRecord(st: PersistedBotState, id: string): boolean {

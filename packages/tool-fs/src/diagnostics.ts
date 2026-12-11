@@ -8,6 +8,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { textOutput, type ToolDefinition, type ToolEnv } from "@qianji/tools";
 import { displayPath, resolvePath } from "./shared.ts";
+import { errorMessage } from "@qianji/protocol";
 
 const DEFAULT_DIAGNOSTICS_LIMIT = 50;
 const TSC_TIMEOUT_MS = 45_000;
@@ -57,7 +58,7 @@ function checkJsonFile(cwd: string, filePath: string): DiagnosticEntry | undefin
     JSON.parse(raw);
     return undefined;
   } catch (error) {
-    const msg = error instanceof Error ? error.message : String(error);
+    const msg = errorMessage(error);
     const pos = jsonPosition(raw, msg);
     return {
       file: displayPath(cwd, filePath),

@@ -6,7 +6,7 @@ import type { WorkbenchPreviewUrlResult } from "@qianji/protocol";
 import { agent } from "../lib/agent";
 import { describeError } from "../lib/errors";
 import { harnessRuntimes, isRpcMethodNotFound } from "../lib/harnessRuntime";
-import { normalizeLocalPath, sameLocalPath } from "../lib/pathIdentity";
+import { localPathKey, sameLocalPath } from "@qianji/protocol";
 
 export type WorkbenchFileViewMode = "preview" | "split" | "code";
 export type WorkbenchPreviewKind = "html" | "svg" | "markdown" | null;
@@ -83,7 +83,7 @@ export function resolveWorkspaceActiveFilePath(
 ): string | null {
   const workspaceFiles = state.openFiles.filter((item) => matchesWorkbenchFileCwd(item.cwd, cwd));
   if (workspaceFiles.length === 0) return null;
-  const workspaceKey = cwd ? normalizeLocalPath(cwd) : "";
+  const workspaceKey = cwd ? localPathKey(cwd) : "";
   const preferred = (workspaceKey ? state.activeFilePathByWorkspace[workspaceKey] : undefined)
     ?? (matchesWorkbenchFileCwd(state.activeFileCwd ?? undefined, cwd) ? state.activeFilePath : null);
   return preferred && workspaceFiles.some((item) => item.path === preferred)
@@ -163,7 +163,7 @@ export function createWorkbenchFileActions<T extends WorkbenchFileSliceState>(
         return;
       }
       const { path, parsedLine } = normalizeRelativeWorkspacePath(cwd, rawPath);
-      const workspaceKey = normalizeLocalPath(cwd);
+      const workspaceKey = localPathKey(cwd);
       const line = options?.line ?? parsedLine;
       const endLine = options?.endLine;
       const kind = previewKindForPath(path);
@@ -308,7 +308,7 @@ export function createWorkbenchFileActions<T extends WorkbenchFileSliceState>(
 
     selectFile: (path, cwd) => set((state) => {
       const resolvedCwd = cwd ?? state.activeFileCwd ?? undefined;
-      const workspaceKey = resolvedCwd ? normalizeLocalPath(resolvedCwd) : "";
+      const workspaceKey = resolvedCwd ? localPathKey(resolvedCwd) : "";
       return {
         rightOpen: true,
         activeTab: "editor",
@@ -392,7 +392,7 @@ export function createWorkbenchFileActions<T extends WorkbenchFileSliceState>(
       const replacementPath = scopedRemaining[closedScopedIndex]?.path
         ?? scopedRemaining[closedScopedIndex - 1]?.path
         ?? null;
-      const workspaceKey = effectiveCwd ? normalizeLocalPath(effectiveCwd) : "";
+      const workspaceKey = effectiveCwd ? localPathKey(effectiveCwd) : "";
       const currentWorkspaceActive = workspaceKey
         ? state.activeFilePathByWorkspace[workspaceKey]
         : undefined;

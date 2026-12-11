@@ -9,16 +9,15 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { basename, join } from "node:path";
 import type { Context } from "@deepseek-ai/cordis";
 import {
+  errorMessage,
   ErrorCode,
   type BotFileExportLocalResult,
   type BotFileLocation,
   type BotFileReadResult,
   type BotFileStageUploadResult,
 } from "@qianji/protocol";
-import { RpcError } from "@qianji/rpc";
-import { asObject, optString, reqString, rethrowRpcError } from "../rpc-params.ts";
+import { asObject, optString, reqString, rethrowRpcError, RpcError } from "@qianji/rpc";
 import {
-  boundWebServerPort,
   classifyBotFile,
   isBoxAbsolutePath,
   isWindowsOrUncPath,
@@ -83,7 +82,7 @@ export function registerBotFilesRpc(rpcCtx: Context, store: BotStateStore): void
   };
 
   const mintPreviewUrl = (entry: Omit<PreviewTicketEntry, "expiresAt">): string | null => {
-    const port = boundWebServerPort(rpcCtx.get("webServer"));
+    const port = rpcCtx.get("webServer")?.boundPort() ?? null;
     if (port === null) return null;
     pruneTickets();
     const ticket = randomBytes(18).toString("base64url");
@@ -201,7 +200,7 @@ export function registerBotFilesRpc(rpcCtx: Context, store: BotStateStore): void
           size = buf.length;
           dataBase64 = buf.toString("base64");
         } catch (err) {
-          const msg = err instanceof Error ? err.message : String(err);
+          const msg = errorMessage(err);
           const isOverLimit = /exceeds (?:transfer|preview byte) limit/i.test(msg);
           if (!isOverLimit || previewUrl === null) throw err;
         }

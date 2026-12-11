@@ -3,23 +3,18 @@
  * (`extractBotQuickOptions`), and per-turn consecutive assistant message
  * collapser (`filterVisibleBotMessages`) for Bot Companion Chat.
  */
-import type { BotDeliverableFileCard } from "@qianji/protocol";
+import { stripThinkBlocks, type BotDeliverableFileCard } from "@qianji/protocol";
 import { extractBotTurnDeliverables } from "./botDeliverableFiles";
 
 const ORPHAN_BOT_THINK_PREFIX_RE =
   /^(?:(?!(?:<(?:think(?:ing)?|thought)(?:\s|>)))[\s\S])*?<\/(?:think(?:ing)?|thought)\s*>\s*/i;
-const CLOSED_BOT_THINK_RE = /<(think(?:ing)?|thought)(?:\s[^>]*)?>[\s\S]*?<\/\1\s*>/gi;
-const UNCLOSED_BOT_THINK_RE = /<(?:think(?:ing)?|thought)(?:\s[^>]*)?>[\s\S]*$/i;
 const STRAY_BOT_THINK_CLOSE_RE = /<\/(?:think(?:ing)?|thought)\s*>/gi;
 const PARTIAL_BOT_THINK_EOF_RE =
   /<\/?(?:(?:think(?:ing)?|thought)\s[^>]*|t(?:h(?:i(?:n(?:k(?:i(?:n(?:g)?)?)?)?)?|o(?:u(?:g(?:h(?:t)?)?)?)?)?)?)$/i;
 
 export function stripBotThinking(raw: string): string {
   if (!raw.includes("<")) return raw;
-  return raw
-    .replace(ORPHAN_BOT_THINK_PREFIX_RE, "")
-    .replace(CLOSED_BOT_THINK_RE, "")
-    .replace(UNCLOSED_BOT_THINK_RE, "")
+  return stripThinkBlocks(raw.replace(ORPHAN_BOT_THINK_PREFIX_RE, ""))
     .replace(STRAY_BOT_THINK_CLOSE_RE, "")
     .replace(PARTIAL_BOT_THINK_EOF_RE, "")
     .trimStart();

@@ -5,7 +5,7 @@
  * pane into `workbench.panes` and its topbar toggle into `workbench.topbarControls`.
  */
 import type { Context, Plugin } from "@deepseek-ai/cordis";
-import { BrowserPreviewTab, sanitizePreviewUrl, WebPreviewTopbarButton } from "./BrowserPreviewTab";
+import { BrowserPreviewTab, WebPreviewTopbarButton } from "./BrowserPreviewTab";
 
 export const WEB_PREVIEW_PLUGIN_ID = "web-preview";
 
@@ -28,5 +28,5 @@ export const webPreviewPlugin: Plugin = {
   },
 };
 
-export { BrowserPreviewTab, sanitizePreviewUrl, WebPreviewTopbarButton };
+export { BrowserPreviewTab, WebPreviewTopbarButton };
 export default webPreviewPlugin;

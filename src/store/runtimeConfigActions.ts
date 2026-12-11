@@ -16,10 +16,7 @@ import {
 import type { AppSettings } from "../types";
 import type { GetState, SetState, StoreContext } from "./context";
 import type { RuntimeSlice } from "./types";
-
-function isTauriRuntime(): boolean {
-  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
-}
+import { isTauriDesktop } from "../lib/tauriRuntime";
 
 function readWebSettings(): AppSettings | null {
   try {
@@ -236,7 +233,7 @@ export function createRuntimeConfigActions(
           void get().setThinkingLevel(normalized).catch(() => undefined);
         }
       };
-      if (!isTauriRuntime()) {
+      if (!isTauriDesktop()) {
         applyLoadedSettings(readWebSettings());
         return;
       }
@@ -280,7 +277,7 @@ export function createRuntimeConfigActions(
         }
       }
 
-      if (!isTauriRuntime()) {
+      if (!isTauriDesktop()) {
         window.localStorage.setItem(STORAGE_KEYS.webSettings, JSON.stringify(settings));
         return;
       }

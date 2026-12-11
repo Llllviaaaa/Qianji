@@ -15,6 +15,7 @@ import { syncGmailMessages, syncGoogleCalendarToday } from "./google-workspace-a
 import { syncCalendarViaMcp, syncGmailViaMcp } from "./mcp-sync.ts";
 import { pollTelegramUpdates, scanMeetingNotes } from "./meetings-and-im.ts";
 import type { ProcessSensor } from "./process-sensor.ts";
+import { errorMessage } from "@qianji/protocol";
 
 export interface ConnectorTestRunnerDeps {
   getMcp?: () => Mcp | undefined;
@@ -44,7 +45,7 @@ export async function runConnectorDiagnosticTest(
         await deps.collectDelta(st, secrets);
         return { ok: true, message: `Gmail 同步成功，同步到最近 ${fetched.length} 封邮件` };
       } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
+        const msg = errorMessage(err);
         if (cfg.appPolicies?.gmail) cfg.appPolicies.gmail.lastError = msg;
         return { ok: false, message: msg };
       }
@@ -56,7 +57,7 @@ export async function runConnectorDiagnosticTest(
         await deps.collectDelta(st, secrets);
         return { ok: true, message: `Gmail MCP 同步成功，同步到最近 ${fetched.length} 封邮件` };
       } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
+        const msg = errorMessage(err);
         if (cfg.appPolicies?.gmail) cfg.appPolicies.gmail.lastError = msg;
         return { ok: false, message: msg };
       }
@@ -68,7 +69,7 @@ export async function runConnectorDiagnosticTest(
       await deps.collectDelta(st, secrets);
       return { ok: true, message: `IMAP 邮箱连接成功，同步到最近 ${fetched.length} 封邮件` };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = errorMessage(err);
       cfg.email.lastError = msg;
       return { ok: false, message: msg };
     }
@@ -87,7 +88,7 @@ export async function runConnectorDiagnosticTest(
           message: `Google 日历同步成功：今日共 ${res.todayEvents.length} 项日程，检测到 ${res.conflicts.length} 处冲突`,
         };
       } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
+        const msg = errorMessage(err);
         if (cfg.appPolicies?.calendar) cfg.appPolicies.calendar.lastError = msg;
         return { ok: false, message: msg };
       }
@@ -102,7 +103,7 @@ export async function runConnectorDiagnosticTest(
           message: `Google 日历 MCP 同步成功：今日共 ${res.todayEvents.length} 项日程，检测到 ${res.conflicts.length} 处冲突`,
         };
       } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
+        const msg = errorMessage(err);
         if (cfg.appPolicies?.calendar) cfg.appPolicies.calendar.lastError = msg;
         return { ok: false, message: msg };
       }
@@ -117,7 +118,7 @@ export async function runConnectorDiagnosticTest(
         message: `日历同步成功：今日共 ${res.todayEvents.length} 项日程，检测到 ${res.conflicts.length} 处冲突`,
       };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = errorMessage(err);
       cfg.calendar.lastError = msg;
       return { ok: false, message: msg };
     }
@@ -150,7 +151,7 @@ export async function runConnectorDiagnosticTest(
       await deps.collectDelta(st, secrets);
       return { ok: true, message: `GitHub 连接成功：同步到 ${res.totalCount} 条开放 Issue/PR` };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = errorMessage(err);
       gh.lastError = msg;
       return { ok: false, message: msg };
     }
@@ -166,7 +167,7 @@ export async function runConnectorDiagnosticTest(
       await deps.collectDelta(st, secrets);
       return { ok: true, message: `Notion 连接成功：检索到 ${pages.length} 个最近页面` };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = errorMessage(err);
       notion.lastError = msg;
       return { ok: false, message: msg };
     }
@@ -213,7 +214,7 @@ export async function runConnectorDiagnosticTest(
       cfg.meetingsIm.lastError = undefined;
       return { ok: true, message: `Telegram 连接成功，收到 ${tg.messages.length} 条新消息` };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = errorMessage(err);
       cfg.meetingsIm.lastError = msg;
       return { ok: false, message: msg };
     }

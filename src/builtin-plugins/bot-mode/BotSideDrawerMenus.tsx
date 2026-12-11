@@ -16,14 +16,14 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import type { BotSideThreadInfo } from "@qianji/protocol";
+import type { BotSideThreadSource, BotSideThreadStatus, BotSideThreadInfo } from "@qianji/protocol";
 import { stripBotThinking } from "./BotChatThreadWidgets";
 
 export interface ExtendedSideThread extends BotSideThreadInfo {
   readonly pinned?: boolean;
   readonly archived?: boolean;
-  readonly status?: "idle" | "running" | "awaiting-approval" | "error";
-  readonly source?: "chat" | "scheduled" | "space" | "handoff";
+  readonly status?: BotSideThreadStatus;
+  readonly source?: BotSideThreadSource;
   readonly scheduledTaskId?: string;
 }
 

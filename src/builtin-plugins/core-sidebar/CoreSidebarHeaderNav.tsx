@@ -1,3 +1,4 @@
+import { sameLocalPath } from "@qianji/protocol";
 import { useEffect, useRef, useState } from "react";
 import {
   Bell,
@@ -32,7 +33,6 @@ import type {
 } from "@qianji/client-slots";
 import {
   compactTimestamp,
-  sameLocalPath,
 } from "./sidebarHelpers";
 
 const COLLAPSED_PLUGIN_PAGE_LIMIT = 3;

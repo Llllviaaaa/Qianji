@@ -5,7 +5,7 @@
  * Owns child slot `workbench.bottom.tabs` (`keyed`) and supports both typed
  * slot tabs and legacy `contributions.bottomPanelTabs`.
  */
-import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactElement } from "react";
+import { useCallback, useState, type PointerEvent as ReactPointerEvent, type ReactElement } from "react";
 import { Plus, Puzzle, TerminalSquare, X } from "lucide-react";
 import {
   useClientContributions,
@@ -24,6 +24,7 @@ import {
   listRegisteredBottomTabIds,
   useSlotRegistryVersion,
 } from "./tilingHelpers";
+import { usePointerDrag } from "./usePointerDrag";
 
 const DEFAULT_BOTTOM_HEIGHT = 240;
 const MIN_BOTTOM_HEIGHT = 140;
@@ -74,49 +75,16 @@ export function CoreWorkbenchBottom({
     },
     [height, workbenchService],
   );
-  const resizeCleanupRef = useRef<(() => void) | null>(null);
-
-  useEffect(
-    () => () => {
-      resizeCleanupRef.current?.();
-    },
-    [],
-  );
+  const startDrag = usePointerDrag();
 
   const beginResize = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    resizeCleanupRef.current?.();
-    const handleEl = event.currentTarget;
-    const pointerId = event.pointerId;
-    try {
-      handleEl.setPointerCapture?.(pointerId);
-    } catch {
-      // Synthetic pointer events may not support capture.
-    }
     const startY = event.clientY;
     const startHeight = height;
     const scale = layoutScale > 0 ? layoutScale : 1;
-    document.body.classList.add("bottom-panel-is-resizing");
-    const onMove = (moveEvent: PointerEvent) => {
+    startDrag(event, "bottom-panel-is-resizing", (moveEvent) => {
       setHeight(clampHeight(startHeight + (startY - moveEvent.clientY) / scale));
-    };
-    const cleanup = () => {
-      document.body.classList.remove("bottom-panel-is-resizing");
-      try {
-        handleEl.releasePointerCapture?.(pointerId);
-      } catch {
-        // Ignore release errors.
-      }
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", cleanup);
-      window.removeEventListener("pointercancel", cleanup);
-      resizeCleanupRef.current = null;
-    };
-    resizeCleanupRef.current = cleanup;
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", cleanup);
-    window.addEventListener("pointercancel", cleanup);
-  }, [height, layoutScale, setHeight]);
+    });
+  }, [height, layoutScale, setHeight, startDrag]);
 
   if (!everOpened) return null;
 

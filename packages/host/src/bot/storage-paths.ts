@@ -7,8 +7,9 @@
  * `vm-cache/`, `shared-copies/`, `browser-profile/`) and primary `/workspace`
  * (`botWorkspaceDir`) can move cleanly off the system drive.
  */
+import { leavesDirectory } from "@qianji/kernel";
 import { cpSync, existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
-import { isAbsolute, join, relative, resolve } from "node:path";
+import { join, relative, resolve } from "node:path";
 import type { Session, SessionEvent, Sessions } from "@qianji/session";
 import type { PersistedBotState } from "./defaults.ts";
 
@@ -23,8 +24,8 @@ function normCmp(p: string): string {
 function isNestedPath(a: string, b: string): boolean {
   const relAB = relative(resolve(a), resolve(b));
   const relBA = relative(resolve(b), resolve(a));
-  const insideAB = relAB === "" || (!relAB.startsWith("..") && !isAbsolute(relAB));
-  const insideBA = relBA === "" || (!relBA.startsWith("..") && !isAbsolute(relBA));
+  const insideAB = !leavesDirectory(relAB);
+  const insideBA = !leavesDirectory(relBA);
   return insideAB || insideBA;
 }
 

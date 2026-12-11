@@ -10,13 +10,12 @@ import * as browser from "@qianji/browser";
 import * as computer from "@qianji/computer";
 import * as hooks from "@qianji/hooks";
 import * as intelligentUi from "@qianji/intelligent-ui";
-import type { Credentials } from "@qianji/llm";
 import { Mcp, type Config as McpPluginConfig, type McpServerConfig } from "@qianji/mcp";
 import * as memory from "@qianji/memory";
 import { Permissions } from "@qianji/permissions";
 import * as plan from "@qianji/plan";
 import * as promptContext from "@qianji/prompt-context";
-import type { PluginTargetMode } from "@qianji/protocol";
+import type { SkillScope, PluginTargetMode } from "@qianji/protocol";
 import { Schedule } from "@qianji/schedule";
 import * as subagents from "@qianji/subagents";
 import * as swarm from "@qianji/swarm";
@@ -38,7 +37,7 @@ export function createMcpHostPlugin(pluginName: string): Plugin {
     name: pluginName,
     inject: ["sessions", "tools", "ui"],
     apply(ctx: Context, cfg: McpPluginConfig) {
-      const authProvider = new McpOAuthTokenStore(() => ctx.get("credentials") as Credentials | undefined);
+      const authProvider = new McpOAuthTokenStore(() => ctx.get("credentials"));
       ctx.plugin(Mcp, { ...cfg, authProvider });
     },
   };
@@ -66,7 +65,7 @@ export function fileRevision(file: string): string {
 export function createPluginSkillsResolver(
   getManager: (() => PluginManager | undefined) | undefined,
   mode: PluginTargetMode,
-): (cwd?: string) => Array<{ pluginId: string; dir: string; scope: "project" | "builtin" | "user" }> {
+): (cwd?: string) => Array<{ pluginId: string; dir: string; scope: SkillScope }> {
   return (cwd?: string) => {
     const manager = getManager?.();
     if (!manager) return [];

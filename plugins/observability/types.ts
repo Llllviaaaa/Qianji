@@ -1,3 +1,4 @@
+import type { LogVerbosity } from "@qianji/protocol";
 export type LogPlane = "desktop" | "host" | "renderer" | "webview";
 export type LogLevel = "debug" | "info" | "warn" | "error" | "fatal";
 
@@ -85,7 +86,7 @@ export interface ObservabilityOverviewResult {
 export interface ObservabilityQueryLogsParams {
   date?: string;
   plane?: "all" | LogPlane;
-  minLevel?: "debug" | "info" | "warn" | "error";
+  minLevel?: LogVerbosity;
   search?: string;
   pluginId?: string;
   dedupeMirroredStderr?: boolean;

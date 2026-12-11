@@ -37,10 +37,6 @@ export function setHoveredHeroTaskPreview(preview: HoveredHeroTaskPreview | null
   hoveredHeroTaskStore.set(preview);
 }
 
-export function getHoveredHeroTaskPreview(): HoveredHeroTaskPreview | null {
-  return hoveredHeroTaskStore.get();
-}
-
 export function useHoveredHeroTaskPreview(): HoveredHeroTaskPreview | null {
   return useStoreValue(hoveredHeroTaskStore);
 }

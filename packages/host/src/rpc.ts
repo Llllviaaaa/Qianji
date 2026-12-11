@@ -6,10 +6,10 @@
  * handed this process. Every connection then has to `initialize` before any
  * other method is answered.
  */
-import { timingSafeEqual } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 import type { Duplex } from "node:stream";
 import { Context, Service } from "@deepseek-ai/cordis";
+import { timingSafeTokenEqual } from "./token.ts";
 import { readFiberPluginId } from "./plugin-util.ts";
 import {
   ErrorCode,
@@ -25,12 +25,10 @@ import {
   type InitializeResult,
   type JsonRpcMessage,
 } from "@qianji/protocol";
-import { RpcError, type RpcCall, type RpcHandler, type RpcService } from "@qianji/rpc";
+import { RpcError, type RpcHandler, type RpcService } from "@qianji/rpc";
 import { WebSocket, WebSocketServer } from "ws";
 import "./web-server.ts";
 import "./host-info.ts";
-
-export { RpcError, type RpcCall, type RpcHandler, type RpcService };
 
 export const RPC_PATH = "/rpc";
 
@@ -48,12 +46,6 @@ interface Connection {
 
 function notification(method: string, params?: unknown): unknown {
   return params === undefined ? { jsonrpc: "2.0", method } : { jsonrpc: "2.0", method, params };
-}
-
-function sameToken(offered: string, expected: string): boolean {
-  const a = Buffer.from(offered);
-  const b = Buffer.from(expected);
-  return a.length === b.length && timingSafeEqual(a, b);
 }
 
 function isInitializeParams(value: unknown): value is InitializeParams {
@@ -142,7 +134,7 @@ export class RpcGateway extends Service implements RpcService {
 
   private upgrade(req: IncomingMessage, socket: Duplex, head: Buffer): void {
     const offered = readOfferedSubprotocols(req.headers["sec-websocket-protocol"]);
-    if (!offered.speaksProtocol || offered.token === undefined || !sameToken(offered.token, this.config.token)) {
+    if (!offered.speaksProtocol || offered.token === undefined || !timingSafeTokenEqual(offered.token, this.config.token)) {
       // Close both directions once the response is out, as ws does when it
       // refuses a handshake: after a bare end() Node 22's built-in WebSocket
       // kept waiting and never reported the failure.

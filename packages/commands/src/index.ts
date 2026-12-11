@@ -7,6 +7,7 @@
  * or disabling a plugin removes its commands cleanly and emits
  * `commands/changed`.
  */
+import { parseSlashCommandText, type CommandInfo, errorMessage } from "@qianji/protocol";
 import { Context, Service } from "@deepseek-ai/cordis";
 import { bindCallerEffect } from "@qianji/kernel";
 
@@ -36,12 +37,7 @@ export interface CommandResult {
   isError?: boolean;
 }
 
-export interface CommandDescriptor {
-  name: string;
-  description: string;
-  argsHint?: string;
-  source: string;
-}
+export type CommandDescriptor = CommandInfo;
 
 export interface CommandDefinition {
   name: string;
@@ -65,11 +61,8 @@ export function normalizeCommandName(raw: string): string {
 
 /** Parse a leading `/command [args]` line, or undefined when the input is not a slash command. */
 export function parseSlashCommand(text: string): { name: string; rawArgs: string } | undefined {
-  const trimmed = text.trim();
-  if (!trimmed.startsWith("/")) return undefined;
-  const match = /^\/([a-zA-Z0-9][a-zA-Z0-9:_-]*)(?:\s+([\s\S]*))?$/.exec(trimmed);
-  if (match?.[1] === undefined) return undefined;
-  return { name: match[1], rawArgs: (match[2] ?? "").trim() };
+  const parsed = parseSlashCommandText(text);
+  return parsed === null ? undefined : { name: parsed.command, rawArgs: parsed.args };
 }
 
 export class Commands extends Service {
@@ -131,7 +124,7 @@ export class Commands extends Service {
           merged.set(name, { ...item, name });
         }
       } catch (error) {
-        this.ctx.logger("commands").warn("command provider failed: %s", error instanceof Error ? error.message : String(error));
+        this.ctx.logger("commands").warn("command provider failed: %s", errorMessage(error));
       }
     }
     for (const [name, definition] of this.definitions) {
@@ -188,7 +181,7 @@ export class Commands extends Service {
       return {
         handled: true,
         isError: true,
-        output: `命令 \`/${resolved.key}\` 执行失败：${error instanceof Error ? error.message : String(error)}`,
+        output: `命令 \`/${resolved.key}\` 执行失败：${errorMessage(error)}`,
       };
     }
   }

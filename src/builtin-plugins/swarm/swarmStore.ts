@@ -25,17 +25,14 @@ import {
   deriveOutcomeOverview,
   deriveSummaryFromSnapshot,
   encodeRoleModelValue,
-  filterSwarmMembers,
   findSwarmSummaryForSession,
   formatTokenCompact,
-  formatUsdCost,
   isSwarmEnabledForSession,
   normalizeBareSessionId,
   resolveActiveSwarmSnapshot,
   resolveMemberItemStatus,
   resolveMemberTaskLabel,
   resolveSessionSwarmSummary,
-  sameWorkspacePath,
 } from "./swarmSelectors";
 
 export {
@@ -45,17 +42,14 @@ export {
   deriveOutcomeOverview,
   deriveSummaryFromSnapshot,
   encodeRoleModelValue,
-  filterSwarmMembers,
   findSwarmSummaryForSession,
   formatTokenCompact,
-  formatUsdCost,
   isSwarmEnabledForSession,
   normalizeBareSessionId,
   resolveActiveSwarmSnapshot,
   resolveMemberItemStatus,
   resolveMemberTaskLabel,
   resolveSessionSwarmSummary,
-  sameWorkspacePath,
 };
 
 export type SwarmMemberFilter = "all" | "working" | "waiting" | "attention";

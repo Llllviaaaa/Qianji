@@ -4,6 +4,7 @@
  */
 import { Context, Service } from "@deepseek-ai/cordis";
 import type { SlotOverridesStore } from "../runtime/slotOverrides";
+import { trackContextEffect } from "../services/shared";
 import type { SlotStoreRegistry } from "../store";
 import type { AbdicationListener, AbdicationTracker } from "./abdication";
 import { clientSlotsRegistry, type SlotRegistry } from "./registry";
@@ -47,27 +48,7 @@ export class ClientSlotsService extends Service {
   }
 
   private track(dispose: () => void): () => void {
-    let disposed = false;
-    const once = () => {
-      if (disposed) return;
-      disposed = true;
-      dispose();
-    };
-    const fiber = (this.ctx as { fiber?: { uid?: unknown; state?: unknown } }).fiber;
-    if (fiber !== undefined && (fiber.uid === null || fiber.state === 4 || fiber.state === 5)) {
-      once();
-      return () => undefined;
-    }
-    try {
-      const detach = this.ctx.effect(() => once);
-      return () => {
-        once();
-        void detach();
-      };
-    } catch {
-      once();
-      return () => undefined;
-    }
+    return trackContextEffect(this.ctx, dispose);
   }
 
   defineSlot(slotKey: string, spec: ChildSlotDecl): () => void {

@@ -3,10 +3,12 @@
  * folders) under `<dataDir>/plugins/*` and trusted `<workspace>/.qianji/plugins/*`
  * (ADR 0016).
  */
-import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
-import { basename, dirname, isAbsolute, join, parse, relative, resolve } from "node:path";
-import { isRecord, type PluginConnectorManifest, type PluginTargetMode, type PluginTier } from "@qianji/protocol";
-import { parseManifestConnectors, parseManifestTargets } from "./plugin-scopes.ts";
+import { leavesDirectory } from "@qianji/kernel";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { basename, isAbsolute, join, parse, relative, resolve } from "node:path";
+import { errorMessage, isRecord, type PluginConnectorManifest, type PluginTargetMode, type PluginTier } from "@qianji/protocol";
+import { parseManifestConnectors, parseManifestTargets } from "./plugin-scope-parse.ts";
+import { canonicalPath, pathComparisonKey } from "./plugin-paths.ts";
 
 export interface DiscoveredPluginManifest {
   id: string;
@@ -69,40 +71,6 @@ function hasAnySkillMarkdown(dir: string): boolean {
   return false;
 }
 
-/**
- * Normalize a filesystem path on disk so Windows casing, 8.3 short names
- * (e.g. `RUNNER~1` -> `runneradmin`), and junctions compare consistently even
- * when leaf segments do not exist yet.
- */
-export function canonicalPath(input: string): string {
-  const resolved = resolve(input);
-  try {
-    return realpathSync.native(resolved);
-  } catch {
-    const tail: string[] = [];
-    let current = resolved;
-    while (true) {
-      const parent = dirname(current);
-      if (parent === current) {
-        return resolved;
-      }
-      tail.unshift(basename(current));
-      current = parent;
-      try {
-        const realParent = realpathSync.native(current);
-        return join(realParent, ...tail);
-      } catch {
-        // Keep walking up until an existing ancestor resolves.
-      }
-    }
-  }
-}
-
-export function pathComparisonKey(input: string): string {
-  const canonical = canonicalPath(input).replace(/\\/g, "/").replace(/\/+$/, "");
-  return process.platform === "win32" ? canonical.toLowerCase() : canonical;
-}
-
 /** Resolve `subpath` inside `rootDir`, refusing anything that escapes `rootDir`. */
 export function resolveInsideDir(rootDir: string, subpath: string): string | undefined {
   if (subpath.trim() === "") return undefined;
@@ -112,7 +80,7 @@ export function resolveInsideDir(rootDir: string, subpath: string): string | und
     ? canonicalPath(subpath)
     : resolve(normalizedRoot, subpath);
   const rel = relative(normalizedRoot, rawCandidate);
-  if (rel.startsWith("..") || isAbsolute(rel)) return undefined;
+  if (leavesDirectory(rel)) return undefined;
   if (!existsSync(rawCandidate)) return undefined;
   const realCandidate = canonicalPath(rawCandidate);
   const realKey = pathComparisonKey(realCandidate);
@@ -136,7 +104,7 @@ export function resolveBundlerMetafileInput(
   const pluginRootKey = pathComparisonKey(pluginRootCanonical);
   const insideRoot = (candidate: string): boolean => {
     const rel = relative(pluginRootCanonical, candidate);
-    if (rel.startsWith("..") || isAbsolute(rel)) return false;
+    if (leavesDirectory(rel)) return false;
     const key = pathComparisonKey(candidate);
     return key === pluginRootKey || key.startsWith(`${pluginRootKey}/`);
   };
@@ -404,7 +372,7 @@ export function scanPluginsDirectory(pluginsRoot: string, tier: PluginTier, work
         try {
           manifests.push(readPluginManifest(scopedDir, tier, workspace));
         } catch (error) {
-          errors.push({ dir: scopedDir, error: error instanceof Error ? error.message : String(error) });
+          errors.push({ dir: scopedDir, error: errorMessage(error) });
         }
       }
       continue;
@@ -413,7 +381,7 @@ export function scanPluginsDirectory(pluginsRoot: string, tier: PluginTier, work
     try {
       manifests.push(readPluginManifest(fullDir, tier, workspace));
     } catch (error) {
-      errors.push({ dir: fullDir, error: error instanceof Error ? error.message : String(error) });
+      errors.push({ dir: fullDir, error: errorMessage(error) });
     }
   }
   return { manifests, errors };

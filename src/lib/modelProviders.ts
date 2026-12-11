@@ -1,3 +1,4 @@
+import { MODEL_DATE_SUFFIX, normalizeModelId } from "@qianji/protocol";
 import type { ProviderModelSummary, ProviderSummary } from "./harnessProviders";
 import type { ModelInfo, ModelProviderModel, ModelThinkingLevel } from "../types";
 
@@ -82,12 +83,6 @@ export function formatTokenCount(value: number | null | undefined): string {
   return String(value);
 }
 
-export function formatCost(cost: { input: number; output: number } | null): string {
-  if (!cost || (!cost.input && !cost.output)) return "";
-  const price = (value: number) => `$${Number(value.toFixed(2))}`;
-  return `${price(cost.input)} / ${price(cost.output)}`;
-}
-
 /** Full request URL Pi will call for a base URL, so users can catch a missing or doubled /v1. */
 export function endpointPreview(api: string, baseUrl: string): string {
   const base = baseUrl.trim().replace(/\/+$/, "");
@@ -127,18 +122,6 @@ export function filterHiddenModels(models: readonly ModelInfo[], hidden: readonl
     || (current !== null && current.provider === model.provider && current.id === model.id));
 }
 
-/** Stable hue per provider for the monogram avatar. */
-export function providerHue(providerId: string): number {
-  let hash = 0;
-  for (const character of providerId) hash = (hash * 31 + character.charCodeAt(0)) >>> 0;
-  return hash % 360;
-}
-
-export function providerMonogram(name: string): string {
-  const letters = name.replace(/[^A-Za-z0-9一-鿿]/g, "");
-  return (letters[0] ?? "?").toUpperCase();
-}
-
 /** Where a custom model's capabilities came from, shown so users know what to double-check. */
 export type CapabilitySource = "api" | "catalog" | "guess" | "default";
 
@@ -162,21 +145,6 @@ export const DEFAULT_MAX_TOKENS = 16_384;
 // Providers that publish their own models; their catalog entries win ties over resellers.
 const FIRST_PARTY = new Set(["anthropic", "openai", "google", "xai", "deepseek", "mistral", "moonshotai", "zai", "minimax", "xiaomi", "qwen-token-plan"]);
 const VARIANT_SUFFIX = /-(latest|preview|exp|experimental|xhigh|high|medium|low|minimal|max|thinking|non-thinking|nothinking|think|instruct|chat|fast|turbo)$/;
-const DATE_SUFFIX = /-(\d{8}|\d{4}-\d{2}-\d{2}|\d{4})$/;
-
-/** Canonical form for comparing model IDs across providers and relays. */
-export function normalizeModelId(id: string): string {
-  return id
-    .trim()
-    .toLowerCase()
-    .replace(/^models\//, "")
-    // keep the last path segment: "vendor/model" and "models/vendor/model" become "model"
-    .replace(/^.*\//, "")
-    .replace(/:[^:]*$/, "")
-    .replace(/[._\s]+/g, "-")
-    .replace(/-+/g, "-")
-    .replace(/^-|-$/g, "");
-}
 
 function catalogScore(entry: CatalogMatch): number {
   return (entry.model.contextWindow ? 2 : 0) + (entry.model.maxTokens ? 1 : 0) + (FIRST_PARTY.has(entry.providerId) ? 1 : 0);
@@ -204,7 +172,7 @@ export function matchCatalogModel(catalog: ModelCatalog, modelId: string): Catal
   for (let attempt = 0; attempt < 4; attempt++) {
     const found = catalog.get(key);
     if (found) return found;
-    const shorter = key.replace(DATE_SUFFIX, "").replace(VARIANT_SUFFIX, "");
+    const shorter = key.replace(MODEL_DATE_SUFFIX, "").replace(VARIANT_SUFFIX, "");
     if (shorter === key) break;
     key = shorter;
   }
@@ -331,12 +299,6 @@ export function guessModelProfile(modelId: string): GuessedModelProfile {
   }
 
   return { reasoning, image, contextWindow, maxTokens, thinkingLevel };
-}
-
-/** Name-based guesses in the spirit of other clients; only used when the catalog has no match. */
-export function guessCapabilities(modelId: string): { reasoning: boolean; image: boolean } {
-  const { reasoning, image } = guessModelProfile(modelId);
-  return { reasoning, image };
 }
 
 /**

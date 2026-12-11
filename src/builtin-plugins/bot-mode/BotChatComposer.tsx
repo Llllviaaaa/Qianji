@@ -6,7 +6,6 @@
  * (HTML5 + Tauri webview drop), `+` file/connector popover, and inline `@App` chips.
  */
 import {
-  useEffect,
   useId,
   useLayoutEffect,
   useMemo,
@@ -30,6 +29,7 @@ import {
 } from "./BotSlashPopover";
 import { openBotFilePreview, type BotActiveFilePreviewTarget } from "./botUiAtoms";
 import { useBotComposerMedia } from "./useBotComposerMedia";
+import { useDismissMenu } from "./useDismissMenu";
 
 export interface ComposerAppItem {
   readonly id: string;
@@ -123,25 +123,7 @@ export function BotChatComposer({
     el.style.height = `${Math.max(24, Math.min(el.scrollHeight, 140))}px`;
   }, [draft]);
 
-  useEffect(() => {
-    if (!plusMenuOpen || typeof document === "undefined" || typeof window === "undefined") {
-      return undefined;
-    }
-    const onPointerDown = (event: PointerEvent) => {
-      if (plusAnchorRef.current && !plusAnchorRef.current.contains(event.target as Node)) {
-        setPlusMenuOpen(false);
-      }
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setPlusMenuOpen(false);
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    window.addEventListener("keydown", onKeyDown as unknown as EventListener);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      window.removeEventListener("keydown", onKeyDown as unknown as EventListener);
-    };
-  }, [plusMenuOpen]);
+  useDismissMenu(plusMenuOpen, plusAnchorRef, () => setPlusMenuOpen(false));
 
   const submitCurrent = async (event?: FormEvent) => {
     event?.preventDefault();

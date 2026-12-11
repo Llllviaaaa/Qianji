@@ -11,8 +11,7 @@
  */
 import type { Context } from "@deepseek-ai/cordis";
 import "@qianji/commands";
-import { ErrorCode } from "@qianji/protocol";
-import { RpcError } from "@qianji/rpc";
+import { asObject, reqSession } from "@qianji/rpc";
 import { currentBranch, type Session } from "@qianji/session";
 import { SectionOrder } from "@qianji/system-prompt";
 import { textOutput, type ToolDefinition } from "@qianji/tools";
@@ -96,7 +95,7 @@ export function renderUiTool(ctx: Context): ToolDefinition<Record<string, unknow
         },
         spec: {
           type: "object",
-          description: "For 'declarative': {state?:{...}, blocks:[...]}. Blocks: controls {type:'controls',title?,items:[{key,label,kind:'slider'|'number'|'text'|'select'|'toggle',min?,max?,step?,unit?,options?:[{label,value}]}]}; stats {type:'stats',title?,items:[{label,value?,formula?,unit?,prefix?,suffix?,decimals?,tone?}]} (formulas use state keys & Math.*); chart {type:'chart',chartType:'bar'|'line'|'area'|'donut',title?,unit?,items:[{label,value?,formula?,color?}]}; table {type:'table',title?,searchable?,columns,rows}; tabs {type:'tabs',tabs:[{id,label,blocks}]}; form {type:'form',title?,submitLabel?,promptTemplate}; callout {type:'callout',tone?,title?,body}; checklist {type:'checklist',title?,items:[{id,label,checked?}]}.",
+          description: "For 'declarative': {state?:{...}, blocks:[...]}. Blocks: controls {type:'controls',title?,items:[{key,label,kind:'slider'|'number'|'text'|'select'|'toggle',min?,max?,step?,unit?,options?:[{label,value}]}]}; stats {type:'stats',title?,items:[{label,value?,formula?,prefix?,suffix?,decimals?,caption?,tone?}]} (formulas use state keys & Math.*); chart {type:'chart',kind:'bar'|'line'|'area'|'donut',title?,unit?,series:[{label,value?,formula?,tone?}]}; table {type:'table',title?,searchable?,columns,rows}; tabs {type:'tabs',items:[{id,label,blocks}]}; form {type:'form',title?,submitLabel?,promptTemplate}; callout {type:'callout',tone?,title?,body}; checklist {type:'checklist',title?,items:[{id,label,checked?}]}.",
         },
         html: {
           type: "string",
@@ -221,14 +220,7 @@ export function apply(ctx: Context): void {
   ctx.inject(["rpc"], (rpcCtx) => {
     rpcCtx.effect(
       () => rpcCtx.rpc.method("intelligentUi.list", async (params) => {
-        const p = (typeof params === "object" && params !== null ? params : {}) as Record<string, unknown>;
-        if (typeof p.sessionId !== "string") {
-          throw new RpcError(ErrorCode.InvalidParams, "sessionId must be a string");
-        }
-        const target = await rpcCtx.sessions.get(p.sessionId);
-        if (target === undefined) {
-          throw new RpcError(ErrorCode.SessionNotFound, `No session ${p.sessionId}`);
-        }
+        const target = await reqSession(asObject(params), rpcCtx.sessions);
         const map = widgetsOf(target);
         const widgets = [...map.entries()].map(([id, versions]) => ({
           id,

@@ -4,6 +4,7 @@
  * Wired purely via `@qianji/client` Frontend Cordis Services with strict
  * `sanitizePreviewUrl` SSRF/same-origin/IPC-host protection.
  */
+import { inferDevServerPort, normalizePreviewUrl, sanitizePreviewUrl } from "@qianji/protocol";
 import { useEffect, useState, type FormEvent, type ReactElement } from "react";
 import {
   ChevronLeft,
@@ -33,14 +34,10 @@ import type {
   WorkbenchSlotBaseProps,
 } from "@qianji/client-slots";
 import {
-  inferDevServerPort,
-  normalizePreviewUrl,
   PreviewFeedbackBar,
-  sanitizePreviewUrl,
   type PreviewViewportMode,
 } from "./previewHelpers";
 
-export { sanitizePreviewUrl };
 
 /** Topbar toggle button registered onto `workbench.topbarControls` by `web-preview`. */
 export function WebPreviewTopbarButton({

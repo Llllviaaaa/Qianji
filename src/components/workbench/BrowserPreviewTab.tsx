@@ -1,3 +1,4 @@
+import { inferDevServerPort, normalizePreviewUrl, sanitizePreviewUrl } from "@qianji/protocol";
 import { useEffect, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
@@ -27,69 +28,6 @@ function looksLikeWorkspaceHtmlPath(raw: string): boolean {
   if (/^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:\/|$)/i.test(trimmed)) return false;
   if (trimmed.startsWith("./") || trimmed.startsWith("../")) return true;
   return /\.(?:html?|svg)(?:[?#].*)?$/i.test(trimmed);
-}
-
-function normalizePreviewUrl(raw: string): string {
-  const trimmed = raw.trim();
-  if (!trimmed) return "";
-  if (/^https?:\/\//i.test(trimmed)) return trimmed;
-  if (/^[a-zA-Z][a-zA-Z\d+.-]*:/.test(trimmed)) return trimmed;
-  if (/^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:\/|$)/i.test(trimmed)) {
-    return `http://${trimmed}`;
-  }
-  return `https://${trimmed}`;
-}
-
-/**
- * Validate a candidate preview URL before embedding in a `sandbox="allow-scripts allow-same-origin"` iframe.
- * Allows only `http:` / `https:`, blocks internal Tauri/WebView2 IPC pseudo-hosts, and blocks same-origin with
- * the Qianji renderer shell so untrusted pages cannot access `window.parent`.
- */
-export function sanitizePreviewUrl(raw: string, hostOrigin?: string): string | null {
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  let parsed: URL;
-  try {
-    parsed = new URL(trimmed);
-  } catch {
-    return null;
-  }
-  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
-  const hostname = parsed.hostname.toLowerCase();
-  if (
-    !hostname
-    || hostname === "tauri.localhost"
-    || hostname === "ipc.localhost"
-    || hostname === "asset.localhost"
-    || hostname.endsWith(".tauri.localhost")
-    || hostname.endsWith(".ipc.localhost")
-    || hostname.endsWith(".asset.localhost")
-  ) {
-    return null;
-  }
-  const effectiveHostOrigin = hostOrigin ?? (
-    typeof window !== "undefined" && window.location ? window.location.origin : undefined
-  );
-  if (
-    effectiveHostOrigin
-    && effectiveHostOrigin !== "null"
-    && parsed.origin.toLowerCase() === effectiveHostOrigin.toLowerCase()
-  ) {
-    return null;
-  }
-  return trimmed;
-}
-
-function inferDevServerPort(pkgRaw: string): number {
-  const portFlag = /--port(?:=|\s+)(\d{2,5})/.exec(pkgRaw) || /-p\s+(\d{2,5})/.exec(pkgRaw);
-  if (portFlag?.[1]) {
-    const parsed = Number.parseInt(portFlag[1], 10);
-    if (Number.isFinite(parsed) && parsed > 0 && parsed < 65536) return parsed;
-  }
-  if (/astro/i.test(pkgRaw)) return 4321;
-  if (/next\b|nuxt|react-scripts/i.test(pkgRaw)) return 3000;
-  if (/webpack-dev-server/i.test(pkgRaw)) return 8080;
-  return 5173;
 }
 
 type PreviewViewportMode = "responsive" | "mobile" | "desktop";

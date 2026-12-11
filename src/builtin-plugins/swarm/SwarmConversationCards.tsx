@@ -124,8 +124,6 @@ export function SwarmLiveCapsule({
   );
 }
 
-export const SwarmTurnFooterCard = SwarmLiveCapsule;
-
 /* ── 2. Native-Blended Swarm Tool Call Row (`conversation.toolCall`) ── */
 
 const SWARM_ACTION_LABELS: Readonly<Record<string, string>> = {

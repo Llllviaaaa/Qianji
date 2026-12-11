@@ -1,6 +1,7 @@
 /**
  * Built-in default `conversation.message` slot component (ADR 0023 `core-conversation`).
  */
+import { extractInlineThinking } from "@qianji/protocol";
 import type { ReactNode } from "react";
 import { Check, Info, LoaderCircle, RotateCcw, Terminal } from "lucide-react";
 import { useFrontendService, useThemeState, type UiToolCall } from "@qianji/client";
@@ -10,7 +11,6 @@ import type {
   SlotComponentProps,
 } from "@qianji/client-slots";
 import {
-  extractInlineThinking,
   formatMessageClock,
   formatRunDuration,
 } from "./conversationHelpers";
@@ -206,7 +206,7 @@ export function CoreMessageItem({
 
   const extracted = extractInlineThinking(message.content, message.thinking);
   const assistantContent = extracted.content;
-  const thinkingText = extracted.thinking;
+  const thinkingText = extracted.thinking ?? "";
   const toolCalls = message.toolCalls ?? [];
   const hasContent = assistantContent.trim() !== "";
   const workSteps = message.workSteps;

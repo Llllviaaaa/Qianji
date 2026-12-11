@@ -19,6 +19,7 @@ import {
   convertFilesToBotAttachments,
   extractRichPastePayload,
 } from "./botComposerAttachments";
+import { isDesktopShell } from "./botUiAtoms";
 
 export function useBotComposerMedia(options: {
   readonly ctx?: Context;
@@ -99,7 +100,7 @@ export function useBotComposerMedia(options: {
   }, [ingestLocalPaths]);
 
   useEffect(() => {
-    if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) return undefined;
+    if (!isDesktopShell()) return undefined;
     const isOverComposer = (position: { x: number; y: number }) => {
       const rect = formRef.current?.getBoundingClientRect();
       if (!rect) return false;

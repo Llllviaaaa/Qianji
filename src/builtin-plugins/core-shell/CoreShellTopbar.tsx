@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { aggregateDiffStats, errorMessage } from "@qianji/protocol";
+import { useMemo, useState } from "react";
 import { ChevronDown, Menu } from "lucide-react";
 import {
   useClientContributions,
@@ -11,9 +12,9 @@ import {
 } from "@qianji/client";
 import { LegacyContributionHost, type CoreShellTopbarProps, type SlotComponentProps } from "@qianji/client-slots";
 import { BotHandoffReturnChip } from "./CoreShellModeSwitch";
-import { aggregateDiffStats, resolveActiveSessionTitle } from "./shellHelpers";
-
-const NOOP_UNSUB = (): void => undefined;
+import { resolveActiveSessionTitle } from "./shellHelpers";
+import { useDismissMenu } from "./useDismissMenu";
+import { useSlotRegistryVersion } from "./useSlotRegistryVersion";
 
 export function CoreShellTopbar(props: SlotComponentProps<CoreShellTopbarProps, "root">) {
   const { ctx, renderFactory } = props;
@@ -31,15 +32,7 @@ export function CoreShellTopbar(props: SlotComponentProps<CoreShellTopbarProps, 
   const contributions = useClientContributions();
 
   const slotsRegistry = ctx?.slots?.registry;
-  const subscribeSlots = useCallback(
-    (listener: () => void) => (slotsRegistry === undefined ? NOOP_UNSUB : slotsRegistry.subscribe(listener)),
-    [slotsRegistry],
-  );
-  const getSlotsVersion = useCallback(
-    () => (slotsRegistry === undefined ? 0 : slotsRegistry.getVersion()),
-    [slotsRegistry],
-  );
-  useSyncExternalStore(subscribeSlots, getSlotsVersion, getSlotsVersion);
+  useSlotRegistryVersion(slotsRegistry);
   const codeReviewAvailable =
     slotsRegistry === undefined ||
     slotsRegistry.getKeyedCandidates("workbench.panes", "review").length > 0;
@@ -48,28 +41,7 @@ export function CoreShellTopbar(props: SlotComponentProps<CoreShellTopbarProps, 
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState("");
 
-  useEffect(() => {
-    if (!moreOpen || typeof document === "undefined" || typeof window === "undefined") {
-      return undefined;
-    }
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target instanceof Element ? event.target : null;
-      if (target !== null && !target.closest(".title-actions")) {
-        setMoreOpen(false);
-      }
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !event.defaultPrevented) {
-        setMoreOpen(false);
-      }
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [moreOpen]);
+  useDismissMenu(moreOpen, ".title-actions", () => setMoreOpen(false));
 
   const sidebarVisible = navSnap?.sidebarVisible ?? true;
   const newTask = navSnap?.newTask ?? true;
@@ -214,7 +186,7 @@ export function CoreShellTopbar(props: SlotComponentProps<CoreShellTopbarProps, 
                         ?.createWorktree(cwd)
                         .then((worktreePath) => sessionService?.connect(worktreePath))
                         .catch((error) => {
-                          const msg = error instanceof Error ? error.message : String(error);
+                          const msg = errorMessage(error);
                           navigationService?.showToast(`创建 Worktree 失败：${msg}`, "error");
                         });
                     }}
@@ -276,7 +248,7 @@ export function CoreShellTopbar(props: SlotComponentProps<CoreShellTopbarProps, 
                           navigationService?.showToast("已归档对话", "info");
                         })
                         .catch((error) => {
-                          const msg = error instanceof Error ? error.message : String(error);
+                          const msg = errorMessage(error);
                           navigationService?.showToast(`归档失败：${msg}`, "error");
                         });
                     }}
@@ -342,9 +314,9 @@ export function CoreShellTopbar(props: SlotComponentProps<CoreShellTopbarProps, 
                     workbenchService?.openReview();
                   }}
                 >
-                  {gitDiffStats.additions > 0 && <em>+{gitDiffStats.additions.toLocaleString()}</em>}
-                  {gitDiffStats.deletions > 0 && <b>−{gitDiffStats.deletions.toLocaleString()}</b>}
-                  {gitDiffStats.additions === 0 && gitDiffStats.deletions === 0 && <span>{reviewFileCount} 个文件</span>}
+                  {gitDiffStats.add > 0 && <em>+{gitDiffStats.add.toLocaleString()}</em>}
+                  {gitDiffStats.del > 0 && <b>−{gitDiffStats.del.toLocaleString()}</b>}
+                  {gitDiffStats.add === 0 && gitDiffStats.del === 0 && <span>{reviewFileCount} 个文件</span>}
                 </button>
               </div>
             )}

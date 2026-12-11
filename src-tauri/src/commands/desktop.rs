@@ -16,8 +16,6 @@ use crate::config::app_config_dir;
 use crate::error::AppError;
 use crate::AppState;
 
-pub(crate) use launchers::open_workspace_in_file_manager;
-
 #[tauri::command(async)]
 pub(crate) fn quick_chat_dir(state: State<'_, AppState>) -> Result<String, AppError> {
     let configured = state

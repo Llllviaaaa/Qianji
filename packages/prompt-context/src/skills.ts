@@ -1,20 +1,19 @@
 /**
  * Skill discovery, enablement state, and Settings RPC handlers for `@qianji/prompt-context`.
  */
-import { existsSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import type { Context } from "@deepseek-ai/cordis";
 import { writeFileAtomic, writeJsonAtomic } from "@qianji/kernel";
 import {
   ErrorCode,
-  type MemoryScope,
   type SkillCreateResult,
   type SkillInfo,
   type SkillListResult,
   type SkillReadResult,
   type SkillScope,
 } from "@qianji/protocol";
-import { RpcError } from "@qianji/rpc";
+import { asObject, optCwd, optScope, reqExistingCwd, RpcError } from "@qianji/rpc";
 import { canonicalSkillPath, getCachedScannedSkills } from "./cache.ts";
 
 const MAX_SKILL_BYTES = 256 * 1024;
@@ -257,39 +256,6 @@ export function skillDirs(
   ];
 }
 
-type RpcParams = Record<string, unknown>;
-
-function recordOf(raw: unknown): RpcParams {
-  if (raw === undefined || raw === null) return {};
-  if (typeof raw !== "object" || Array.isArray(raw)) {
-    throw new RpcError(ErrorCode.InvalidParams, "params must be an object");
-  }
-  return raw as RpcParams;
-}
-
-function optionalCwd(p: RpcParams): string | undefined {
-  if (p.cwd === undefined || p.cwd === "") return undefined;
-  if (typeof p.cwd !== "string") throw new RpcError(ErrorCode.InvalidParams, "cwd must be a string");
-  const trimmed = p.cwd.trim();
-  if (trimmed === "") return undefined;
-  if (!isAbsolute(trimmed)) throw new RpcError(ErrorCode.InvalidParams, "cwd must be an absolute path");
-  return resolve(trimmed);
-}
-
-function requiredExistingCwd(p: RpcParams): string {
-  const cwd = optionalCwd(p);
-  if (cwd === undefined || !existsSync(cwd) || !statSync(cwd).isDirectory()) {
-    throw new RpcError(ErrorCode.InvalidParams, "需要打开有效的工作区目录才能操作当前项目配置");
-  }
-  return cwd;
-}
-
-function scopeOf(p: RpcParams): MemoryScope {
-  if (p.scope === undefined || p.scope === "user") return "user";
-  if (p.scope === "project") return "project";
-  throw new RpcError(ErrorCode.InvalidParams, "scope must be 'user' or 'project'");
-}
-
 function allowedSkillRoots(
   dataDir: string,
   cwd: string | undefined,
@@ -393,12 +359,12 @@ export function registerSkillRpc(rpcCtx: Context, pluginName: string, config: Sk
   };
   const methods: Record<string, (raw: unknown) => unknown> = {
     "skill.list": (raw): SkillListResult => {
-      const p = recordOf(raw);
-      return { skills: listSkills(dataDir, optionalCwd(p), config.bundledSkillsDirs, config.pluginSkills) };
+      const p = asObject(raw);
+      return { skills: listSkills(dataDir, optCwd(p), config.bundledSkillsDirs, config.pluginSkills) };
     },
     "skill.read": (raw): SkillReadResult => {
-      const p = recordOf(raw);
-      const cwd = optionalCwd(p);
+      const p = asObject(raw);
+      const cwd = optCwd(p);
       const file = resolveAllowedSkillFile(dataDir, cwd, p.path, getReadOnlyRoots(cwd));
       if (!existsSync(file)) throw new RpcError(ErrorCode.InvalidParams, `找不到技能文件：${file}`);
       const content = readFileSync(file, "utf8");
@@ -406,8 +372,8 @@ export function registerSkillRpc(rpcCtx: Context, pluginName: string, config: Sk
       return { path: file, content, name: fields.name || basename(dirname(file)), description: fields.description ?? "" };
     },
     "skill.create": (raw): SkillCreateResult => {
-      const p = recordOf(raw);
-      const scope = scopeOf(p);
+      const p = asObject(raw);
+      const scope = optScope(p);
       const rawName = typeof p.name === "string" ? p.name.trim() : "";
       const rawDesc = typeof p.description === "string" ? p.description.trim() : "";
       if (rawName === "") throw new RpcError(ErrorCode.InvalidParams, "请填写技能标识名称（如 fix-ci）");
@@ -416,7 +382,7 @@ export function registerSkillRpc(rpcCtx: Context, pluginName: string, config: Sk
         throw new RpcError(ErrorCode.InvalidParams, "技能标识只能包含英文字母、数字、点、下划线和连字符");
       }
       if (rawDesc === "") throw new RpcError(ErrorCode.InvalidParams, "请填写技能触发描述（description）");
-      const cwd = scope === "project" ? requiredExistingCwd(p) : optionalCwd(p);
+      const cwd = scope === "project" ? reqExistingCwd(p) : optCwd(p);
       const rootDir = scope === "project" && cwd !== undefined ? join(cwd, ".qianji", "skills") : join(dataDir, "skills");
       const skillFile = resolve(join(rootDir, slug, "SKILL.md"));
       if (existsSync(skillFile)) throw new RpcError(ErrorCode.InvalidParams, `技能 ${slug} 已存在`);
@@ -430,8 +396,8 @@ export function registerSkillRpc(rpcCtx: Context, pluginName: string, config: Sk
       };
     },
     "skill.save": (raw): SkillListResult => {
-      const p = recordOf(raw);
-      const cwd = optionalCwd(p);
+      const p = asObject(raw);
+      const cwd = optCwd(p);
       const file = resolveAllowedSkillFile(dataDir, cwd, p.path, getReadOnlyRoots(cwd), { requireWritable: true });
       if (typeof p.content !== "string") throw new RpcError(ErrorCode.InvalidParams, "content must be a string");
       if (Buffer.byteLength(p.content, "utf8") > MAX_SKILL_BYTES) {
@@ -446,8 +412,8 @@ export function registerSkillRpc(rpcCtx: Context, pluginName: string, config: Sk
       return { skills: listSkills(dataDir, cwd, config.bundledSkillsDirs, config.pluginSkills) };
     },
     "skill.toggle": (raw): SkillListResult => {
-      const p = recordOf(raw);
-      const cwd = optionalCwd(p);
+      const p = asObject(raw);
+      const cwd = optCwd(p);
       const file = resolveAllowedSkillFile(dataDir, cwd, p.path, getReadOnlyRoots(cwd));
       if (typeof p.enabled !== "boolean") throw new RpcError(ErrorCode.InvalidParams, "enabled must be a boolean");
       setSkillEnabledState(dataDir, file, p.enabled);
@@ -455,8 +421,8 @@ export function registerSkillRpc(rpcCtx: Context, pluginName: string, config: Sk
       return { skills: listSkills(dataDir, cwd, config.bundledSkillsDirs, config.pluginSkills) };
     },
     "skill.delete": (raw): SkillListResult => {
-      const p = recordOf(raw);
-      const cwd = optionalCwd(p);
+      const p = asObject(raw);
+      const cwd = optCwd(p);
       const file = resolveAllowedSkillFile(dataDir, cwd, p.path, getReadOnlyRoots(cwd), { requireWritable: true });
       rmSync(dirname(file), { recursive: true, force: true });
       setSkillEnabledState(dataDir, file, true);

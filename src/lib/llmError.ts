@@ -1,3 +1,5 @@
+import { isQuotaOrBillingText } from "@qianji/protocol";
+
 export interface UiLlmError {
   kind?: string;
   message: string;
@@ -9,9 +11,6 @@ export interface UiLlmError {
   requestId?: string;
   rawBody?: string;
 }
-
-const QUOTA_OR_BILLING_RE =
-  /\b(?:insufficient_quota|credit_balance_exhausted|billing_hard_limit_reached|quota_exceeded|account_deactivated|insufficient_balance|balance_insufficient)\b|quota\s+exceeded|exceeded\s+your\s+current\s+quota|credit\s+balance\s+is\s+too\s+low|余额不足|额度不足|配额不足|已欠费|账户欠费/i;
 
 function str(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined;
@@ -51,7 +50,7 @@ export function parseUiLlmError(raw: unknown, fallbackProvider?: string): UiLlmE
 
 export function isQuotaOrBillingError(error: UiLlmError): boolean {
   const combined = [error.code ?? "", error.errorType ?? "", error.message].join(" ");
-  return QUOTA_OR_BILLING_RE.test(combined);
+  return isQuotaOrBillingText(combined);
 }
 
 /** Infer structured metadata even for older persisted error messages that stored only a string. */

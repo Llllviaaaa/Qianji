@@ -9,17 +9,15 @@ import type { Context } from "@deepseek-ai/cordis";
 import { AlertTriangle, Check, Hand, Loader2, Maximize2, Settings, X } from "lucide-react";
 import { openBotModal, useBotSnapshot } from "../botStore";
 import { BotVncCanvas } from "./BotVncCanvas";
-import { closeComputerStudio, patchComputerStudioUi } from "./computerStudioStore";
+import { patchComputerStudioUi } from "./computerStudioStore";
 import { useComputerStudio } from "./useComputerStudio";
 
 export function BotComputerStudioPane({
   ctx,
   onClose,
-  inModal = false,
 }: {
   readonly ctx?: Context;
-  readonly onClose?: () => void;
-  readonly inModal?: boolean;
+  readonly onClose: () => void;
 }): ReactElement {
   const botSnap = useBotSnapshot();
   const studio = useComputerStudio(ctx);
@@ -29,16 +27,8 @@ export function BotComputerStudioPane({
   const isHandoffRequested = snap.handoff.status === "requested";
   const showLiveVnc = snap.box.desktopReady && snap.box.vncUrl !== null;
 
-  const handleClose = () => {
-    if (onClose) {
-      onClose();
-      return;
-    }
-    closeComputerStudio();
-  };
-
   const openComputerSettings = () => {
-    openBotModal("settings", "server", { returnToCurrent: inModal });
+    openBotModal("settings", "server", { returnToCurrent: true });
   };
 
   const posterSrc = snap.latestScreenshotBase64
@@ -51,7 +41,7 @@ export function BotComputerStudioPane({
       data-testid="bot-computer-studio-pane"
       data-box-source={snap.box.source}
       data-box-state={snap.box.state}
-      className={`qj-cs-pane${inModal ? " is-modal" : ""}`}
+      className="qj-cs-pane is-modal"
       aria-label={`${botSnap.profile.displayName} 的电脑`}
     >
       <header className="qj-cs-minimal-header">
@@ -77,7 +67,7 @@ export function BotComputerStudioPane({
           className="qj-cs-header-icon-btn right"
           title="关闭电脑面板"
           aria-label="关闭电脑面板"
-          onClick={handleClose}
+          onClick={onClose}
         >
           <X size={16.5} strokeWidth={1.85} />
         </button>

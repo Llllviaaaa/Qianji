@@ -1,3 +1,4 @@
+import { answerForCustomText, answerForOption, buildInitialQuestionAnswers } from "@qianji/protocol";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -14,8 +15,6 @@ import { corePlugins } from "../packages/host/src/agent-plugins.ts";
 import { createHost } from "../packages/host/src/host.ts";
 import { PluginManager } from "../packages/host/src/plugin-manager.ts";
 import {
-  QIANJI_PERMISSION_PLACEHOLDER,
-  QIANJI_QUESTION_PLACEHOLDER,
   headlineForUiRequest,
 } from "../src/lib/batchAsk.ts";
 import { ClientStylesService } from "../src/lib/clientContributions.ts";
@@ -25,12 +24,11 @@ import { ExtensionDialog } from "../src/components/ExtensionDialog.tsx";
 import questionClient, {
   QuestionApprovalCard,
   QuestionToolCallCard,
-  buildInitialQuestionAnswers,
 } from "../plugins/question/client.tsx";
 import {
   QUESTION_PLACEHOLDER,
   normalizeQuestionnaireInput,
-  parseQuestionEnvelopeFromRequest,
+  readQuestionEnvelope,
   serializeQuestionEnvelope,
   serializeQuestionResponse,
 } from "../plugins/question/shared.ts";
@@ -191,7 +189,7 @@ describe("Built-in question & permission full-stack plugins", () => {
       request: ({ requestId, request }) => {
         if (request.kind === "input" && request.placeholder === QUESTION_PLACEHOLDER) {
           capturedEnvelopeRaw = request.title;
-          const parsed = parseQuestionEnvelopeFromRequest({
+          const parsed = readQuestionEnvelope({
             method: "input",
             title: request.title,
             placeholder: request.placeholder,
@@ -463,10 +461,10 @@ describe("Built-in question & permission full-stack plugins", () => {
     expect(qEnv).not.toBeNull();
     if (qEnv) {
       const qSerialized = serializeQuestionEnvelope(qEnv);
-      expect(headlineForUiRequest("input", qSerialized, QIANJI_QUESTION_PLACEHOLDER)).toBe("选择目标环境？");
+      expect(headlineForUiRequest("input", qSerialized, QUESTION_PLACEHOLDER)).toBe("选择目标环境？");
       const qPlan = uiRequestNotification(
         "rt-1",
-        { type: "extension_ui_request", id: "r1", method: "input", title: qSerialized, placeholder: QIANJI_QUESTION_PLACEHOLDER },
+        { type: "extension_ui_request", id: "r1", method: "input", title: qSerialized, placeholder: QUESTION_PLACEHOLDER },
         { cwd: "/repo", sessionFile: "harness:s1" },
         false,
       );
@@ -485,10 +483,10 @@ describe("Built-in question & permission full-stack plugins", () => {
       allowAlwaysOption: true,
       allowDenyFeedback: true,
     });
-    expect(headlineForUiRequest("input", pSerialized, QIANJI_PERMISSION_PLACEHOLDER)).toBe("允许执行命令？");
+    expect(headlineForUiRequest("input", pSerialized, PERMISSION_PLACEHOLDER)).toBe("允许执行命令？");
     const pPlan = uiRequestNotification(
       "rt-1",
-      { type: "extension_ui_request", id: "r2", method: "input", title: pSerialized, placeholder: QIANJI_PERMISSION_PLACEHOLDER },
+      { type: "extension_ui_request", id: "r2", method: "input", title: pSerialized, placeholder: PERMISSION_PLACEHOLDER },
       { cwd: "/repo", sessionFile: "harness:s1" },
       true,
     );
@@ -1071,7 +1069,7 @@ describe("Built-in question & permission full-stack plugins", () => {
     expect(JSON.parse((permAnswers[0]?.value as { value: string }).value)).toMatchObject({ decision: "allow_once" });
 
     // 2. QuestionApprovalCard: prefill enables submit immediately & 1+Enter works on select
-    const prefillEnv = parseQuestionEnvelopeFromRequest({
+    const prefillEnv = readQuestionEnvelope({
       method: "input",
       title: serializeQuestionEnvelope({
         questions: [
@@ -1148,7 +1146,7 @@ describe("Built-in question & permission full-stack plugins", () => {
         scope: { scope: "session" as const, sessionId: "s1", scopeKey: "session:s1" },
         sessionId: "s1",
         store: undefined,
-        selected: parseQuestionEnvelopeFromRequest(qSelectReq) as never,
+        selected: readQuestionEnvelope(qSelectReq) as never,
         renderSlot: () => null,
         renderSlotChain: () => null,
         renderFactory: () => null,
@@ -1229,5 +1227,38 @@ describe("Built-in question & permission full-stack plugins", () => {
       answers: Array<{ id: string; value: string[] }>;
     };
     expect(parsedMulti.answers[0]).toMatchObject({ id: "os", value: ["win", "mac"] });
+  });
+});
+
+describe("question answers", () => {
+  it("answers a yes/no question with a boolean and a choice with its value", () => {
+    expect(answerForOption({ id: "a", question: "继续？", type: "confirm" }, "yes", "是")).toEqual({
+      id: "a", question: "继续？", type: "confirm", value: true, label: "是",
+    });
+    expect(answerForOption({ id: "a", question: "继续？", type: "confirm" }, "no", "否").value).toBe(false);
+    expect(answerForOption({ id: "b", question: "选哪个", type: "select" }, "x", "X")).toEqual({
+      id: "b", question: "选哪个", type: "select", value: "x", label: "X", wasCustom: false,
+    });
+    expect(answerForCustomText({ id: "b", question: "选哪个", type: "select" }, "自定义")).toEqual({
+      id: "b", question: "选哪个", type: "select", value: "自定义", label: "自定义", wasCustom: true,
+    });
+  });
+});
+
+describe("hand-written question envelopes", () => {
+  it("keeps numeric ids, questions, labels and values", () => {
+    const title = JSON.stringify({
+      __piDeckBatchAsk: 1,
+      questions: [{ id: 7, question: 42, type: "select", options: [{ label: "A", value: 1 }, { label: 5 }] }],
+    });
+    expect(readQuestionEnvelope({ method: "input", title, placeholder: "__piDeckBatchAsk__" })?.questions).toEqual([
+      {
+        id: "7",
+        question: "42",
+        type: "select",
+        options: [{ label: "A", value: "1" }, { label: "5", value: "5" }],
+        allowOther: true,
+      },
+    ]);
   });
 });

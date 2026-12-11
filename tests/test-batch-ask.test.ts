@@ -3,18 +3,19 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ExtensionDialog } from "../src/components/ExtensionDialog";
 import {
-  BATCH_ASK_ENVELOPE_KEY,
-  BATCH_ASK_PLACEHOLDER,
-  headlineForUiRequest,
-  isBatchAskComplete,
-  parseBatchAskEnvelope,
-  serializeBatchAskResponse,
-} from "../src/lib/batchAsk";
+  LEGACY_BATCH_ASK_KEY,
+  LEGACY_BATCH_ASK_PLACEHOLDER,
+  isAllQuestionsAnswered,
+  readQuestionEnvelope,
+  serializeQuestionResponse,
+  type QuestionAnswerItem,
+} from "@qianji/protocol";
+import { headlineForUiRequest } from "../src/lib/batchAsk";
 import { test } from "vitest";
 
 test("batch ask", async () => {
   const leaked = {
-    [BATCH_ASK_ENVELOPE_KEY]: 1,
+    [LEGACY_BATCH_ASK_KEY]: 1,
     review: false,
     questions: [{
       id: "grok_login",
@@ -30,7 +31,7 @@ test("batch ask", async () => {
   };
 
   const title = JSON.stringify(leaked);
-  const parsed = parseBatchAskEnvelope(title, BATCH_ASK_PLACEHOLDER);
+  const parsed = readQuestionEnvelope({ method: "input", title, placeholder: LEGACY_BATCH_ASK_PLACEHOLDER });
   assert.ok(parsed);
   assert.equal(parsed.questions.length, 1);
   assert.equal(parsed.questions[0].id, "grok_login");
@@ -39,17 +40,17 @@ test("batch ask", async () => {
   assert.equal(parsed.questions[0].allowOther, true);
   assert.equal(parsed.review, false);
   assert.equal(
-    headlineForUiRequest("input", title, BATCH_ASK_PLACEHOLDER),
+    headlineForUiRequest("input", title, LEGACY_BATCH_ASK_PLACEHOLDER),
     leaked.questions[0].question,
   );
   assert.equal(headlineForUiRequest("input", "请选择分支"), "请选择分支");
-  assert.equal(parseBatchAskEnvelope("请选择分支"), null);
+  assert.equal(readQuestionEnvelope({ method: "input", title: "请选择分支" }), null);
 
-  const answers = {
+  const answers: Record<string, QuestionAnswerItem> = {
     grok_login: { id: "grok_login", type: "select", value: "fallback", label: leaked.questions[0].options[1].label },
   };
-  assert.equal(isBatchAskComplete(parsed, answers), true);
-  const payload = JSON.parse(serializeBatchAskResponse([answers.grok_login])) as { answers: Array<{ value: string }> };
+  assert.equal(isAllQuestionsAnswered(parsed, answers), true);
+  const payload = JSON.parse(serializeQuestionResponse([answers.grok_login])) as { answers: Array<{ value: string }> };
   assert.equal(payload.answers[0].value, "fallback");
 
   const rendered = renderToStaticMarkup(createElement(ExtensionDialog, {
@@ -58,7 +59,7 @@ test("batch ask", async () => {
       id: "batch-1",
       method: "input",
       title,
-      placeholder: BATCH_ASK_PLACEHOLDER,
+      placeholder: LEGACY_BATCH_ASK_PLACEHOLDER,
     },
     onAnswer: () => undefined,
   }));

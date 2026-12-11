@@ -5,7 +5,7 @@
 import type { Context } from "@deepseek-ai/cordis";
 import type { SwarmMemberRole, SwarmWorkspaceMode } from "@qianji/protocol";
 import { textOutput, type ToolDefinition } from "@qianji/tools";
-import { resolveSwarmAndActor } from "./command.ts";
+import { resolveSwarmAndActor } from "./actor.ts";
 import type { SwarmPlanThreadInput } from "./outcomes.ts";
 import type { SwarmService } from "./service.ts";
 import { SWARM_GROUP_DESCRIPTION, SWARM_TOOL_GROUP } from "./worker-session.ts";

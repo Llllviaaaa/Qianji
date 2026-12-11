@@ -25,6 +25,7 @@ import {
   useBotUiState,
   type BotLibrarySection,
 } from "./botStore";
+import { formatByteSize } from "@qianji/protocol";
 
 const FILE_NAV: ReadonlyArray<{ readonly id: BotLibrarySection; readonly name: string; readonly Icon: typeof Globe }> = [
   { id: "spaces", name: "空间", Icon: Globe },
@@ -38,11 +39,6 @@ const MEDIA_NAV: ReadonlyArray<{ readonly id: BotLibrarySection; readonly name: 
 ];
 
 const SYSTEM_DIRS: ReadonlyArray<string> = ["docs", "memory", "side-chats", "workspace"];
-
-function formatBytes(len: number): string {
-  if (len >= 1024) return `${(len / 1024).toFixed(1)} KB`;
-  return `${len} B`;
-}
 
 export function BotLibraryView({ ctx }: { readonly ctx?: Context }): ReactElement {
   const ui = useBotUiState();
@@ -165,7 +161,7 @@ export function BotLibraryView({ ctx }: { readonly ctx?: Context }): ReactElemen
                 </span>
                 <span className="qj-muse-table-cell">Text</span>
                 <span className="qj-muse-table-cell">{snapshot.soulUpdatedAt}</span>
-                <span className="qj-muse-table-cell">{formatBytes(snapshot.soulContent.length)}</span>
+                <span className="qj-muse-table-cell">{formatByteSize(snapshot.soulContent.length)}</span>
               </button>
             )}
 
@@ -178,7 +174,7 @@ export function BotLibraryView({ ctx }: { readonly ctx?: Context }): ReactElemen
                 <span className="qj-muse-table-cell">Text</span>
                 <span className="qj-muse-table-cell">{snapshot.memoryUpdatedAt}</span>
                 <span className="qj-muse-table-cell">
-                  {formatBytes(ui.memoryContent.length || 256)}
+                  {formatByteSize(ui.memoryContent.length || 256)}
                 </span>
               </button>
             )}

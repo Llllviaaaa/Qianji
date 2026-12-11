@@ -44,6 +44,7 @@ import {
   setClientRuntimeMeta,
   unbindClientErrorReporting,
 } from "./clientPluginState";
+import { errorMessage } from "@qianji/protocol";
 
 export { injectPluginScopedStyle, removeAllPluginScopedStyles, wrapPluginScopedCss } from "../kernel/runtime/pluginStyles";
 export { resolveContextPluginId, tagFiberPluginId };
@@ -176,7 +177,7 @@ export function createClientPluginRuntime<P = unknown>(
               if (mounted.get(sourceKey)?.fiber === asyncFiber) {
                 mounted.delete(sourceKey);
               }
-              const msg = err instanceof Error ? err.message : String(err);
+              const msg = errorMessage(err);
               const stack = err instanceof Error ? err.stack : undefined;
               setClientActivationError(item.id, {
                 message: msg,
@@ -229,7 +230,7 @@ export function createClientPluginRuntime<P = unknown>(
       }
     } catch (error) {
       rollbackBundleScopedStyles(item.id, bundleStyleSnap, seqBefore);
-      const message = error instanceof Error ? error.message : String(error);
+      const message = errorMessage(error);
       const stack = error instanceof Error ? error.stack : undefined;
       setClientActivationError(item.id, {
         message,

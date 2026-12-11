@@ -10,7 +10,7 @@
  */
 import { spawn } from "node:child_process";
 import type { Context } from "@deepseek-ai/cordis";
-import type { Session } from "@qianji/session";
+import { sessionEffectiveMode } from "@qianji/agent";
 import { textOutput, type ToolDefinition, type ToolEnv, type ToolOutput } from "@qianji/tools";
 import "@qianji/ui";
 import {
@@ -165,11 +165,6 @@ export function computerTools(ctx: Context, config: Config, run: HelperRunner = 
     content: [{ type: "text", text }, { type: "image", data: shot.data, mimeType: shot.mimeType }],
     details: details(state, shot, extra),
   });
-  const effective = async (env: ToolEnv): Promise<string> => {
-    const permissions = ctx.get("permissions") as { modes(session: Session): { effective: string } } | undefined;
-    const session = await ctx.sessions.get(env.sessionId);
-    return session === undefined || permissions === undefined ? "ask" : permissions.modes(session).effective;
-  };
   const COMPUTER_GROUP_DESC = "Windows desktop screen/window observation, screenshot, and mouse/keyboard control";
   const tool = <A extends Record<string, unknown>>(
     toolName: string,
@@ -211,7 +206,7 @@ export function computerTools(ctx: Context, config: Config, run: HelperRunner = 
         if (mode === "control" && source.kind !== "screen") {
           return textOutput("Interactive control only supports screen sources so coordinates have an unambiguous desktop origin", true);
         }
-        const permission = await effective(env);
+        const permission = await sessionEffectiveMode(ctx, env.sessionId);
         if (mode === "control" && permission === "read-only") return textOutput("Interactive computer control is disabled in read-only mode", true);
         if (mode === "control" && config.confirmActions !== false && permission !== "full-access") {
           const allowed = await ctx.ui.confirm(env.sessionId, "允许操控电脑？", `操控 ${source.title}。千机会发送鼠标和键盘输入，调用 computer_stop 结束操控。不会输入密码、恢复码或支付信息。`, env.signal);

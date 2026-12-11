@@ -3,7 +3,7 @@
  * `rokbot-execution/v1` authenticated HTTP/WebSocket gateway
  * (`packages/host/src/bot/computer/execution-gateway.ts`).
  */
-import { timingSafeEqual } from "node:crypto";
+import { timingSafeTokenEqual } from "../../token.ts";
 import http, { type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import https, { type ServerOptions as HttpsOptions } from "node:https";
 import net, { type AddressInfo, type Socket } from "node:net";
@@ -40,14 +40,6 @@ export interface ValidatedExecutionNodeConfig {
   url: string;
   privateNetwork: boolean;
   token: string;
-}
-
-export function timingSafeTokenEqual(actual: string | undefined, expected: string): boolean {
-  if (typeof actual !== "string" || actual.length === 0 || expected.length === 0) return false;
-  const bufA = Buffer.from(actual, "utf8");
-  const bufB = Buffer.from(expected, "utf8");
-  if (bufA.length !== bufB.length) return false;
-  return timingSafeEqual(bufA, bufB);
 }
 
 export function validateExecutionNode(

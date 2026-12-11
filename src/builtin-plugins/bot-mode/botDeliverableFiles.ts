@@ -2,19 +2,8 @@
  * Deliverable file extraction, path classification, local-image Markdown cleanup,
  * and CSV preview parsing for Bot Mode (`botDeliverableFiles.ts`).
  */
+import { botFileKind } from "@qianji/protocol";
 import type { BotDeliverableFileCard, BotFileCardKind } from "@qianji/protocol";
-
-const IMAGE_EXTS = new Set(["png", "jpg", "jpeg", "gif", "webp", "bmp", "avif", "ico"]);
-const AUDIO_EXTS = new Set(["mp3", "wav", "m4a", "ogg", "flac", "aac"]);
-const VIDEO_EXTS = new Set(["mp4", "webm", "mov", "mkv"]);
-const ARCHIVE_EXTS = new Set(["zip", "tar", "gz", "tgz", "7z", "rar"]);
-const OFFICE_EXTS = new Set(["doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp"]);
-const CODE_EXTS = new Set([
-  "ts", "tsx", "js", "jsx", "mjs", "cjs", "py", "rs", "go", "java", "kt", "c", "cpp", "h", "hpp",
-  "cs", "rb", "php", "swift", "css", "scss", "less", "sql", "sh", "bash", "zsh", "ps1", "bat",
-  "yaml", "yml", "toml", "xml", "ini", "cfg", "conf", "vue", "svelte",
-]);
-const TEXT_EXTS = new Set(["txt", "log", "rtf", "srt", "vtt"]);
 
 const SKIPPED_BASENAMES = new Set(["skill.md", "soul.md", "memory.md"]);
 const EXTERNAL_URL_RE = /^(?:https?:|mailto:|tel:|data:|blob:|javascript:|#)/i;
@@ -66,20 +55,7 @@ export function classifyBotDeliverablePath(
   const dot = fileName.lastIndexOf(".");
   const ext = dot > 0 && dot < fileName.length - 1 ? fileName.slice(dot + 1).toLowerCase() : "";
 
-  let kind: BotFileCardKind = "binary";
-  if (ext === "md" || ext === "markdown" || ext === "mdx") kind = "markdown";
-  else if (ext === "html" || ext === "htm") kind = "html";
-  else if (ext === "svg") kind = "svg";
-  else if (ext === "csv" || ext === "tsv") kind = "csv";
-  else if (ext === "json" || ext === "jsonc") kind = "json";
-  else if (ext === "pdf") kind = "pdf";
-  else if (IMAGE_EXTS.has(ext)) kind = "image";
-  else if (AUDIO_EXTS.has(ext)) kind = "audio";
-  else if (VIDEO_EXTS.has(ext)) kind = "video";
-  else if (ARCHIVE_EXTS.has(ext)) kind = "archive";
-  else if (OFFICE_EXTS.has(ext)) kind = "office";
-  else if (CODE_EXTS.has(ext)) kind = "code";
-  else if (TEXT_EXTS.has(ext)) kind = "text";
+  const kind = botFileKind(ext);
 
   const cleanTitle = title?.trim();
   const cleanDesc = description?.trim();

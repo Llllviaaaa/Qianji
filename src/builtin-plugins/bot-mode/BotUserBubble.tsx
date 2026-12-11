@@ -5,6 +5,7 @@
  * (`> ...`), trailing local file attachment manifests (`附加的本地文件：`), leading `/skill:*`
  * and `/command` directives, and inline `@file` mentions into tactile Muse tokens.
  */
+import { readUserDirective, type UserDirective, splitAttachedFiles, splitMessageHeaders } from "@qianji/protocol";
 import { useMemo, useState, type ReactElement, type ReactNode } from "react";
 import { Check, Copy, FileText, Folder, Reply, Sparkles } from "lucide-react";
 import { CONNECTOR_CATALOG } from "./botConnectorCatalog";
@@ -22,25 +23,15 @@ interface BotParsedFile {
   readonly ext: string;
 }
 
-interface BotParsedDirective {
-  readonly kind: "goal" | "skill" | "command";
-  readonly displayName: string;
-  readonly args: string;
-}
-
 interface BotStructuredUserPayload {
   readonly quotedText: string | null;
   readonly connectors: ReadonlyArray<{ readonly id: string | null; readonly label: string }>;
   readonly attachedFiles: readonly BotParsedFile[];
-  readonly directive: BotParsedDirective | null;
+  readonly directive: UserDirective | null;
   readonly bodyText: string;
   readonly cleanCopyText: string;
 }
 
-const TRAILING_FILES_RE = /(?:^|\r?\n\r?\n)附加的本地文件：\r?\n((?:- .+(?:\r?\n|$))+)\s*$/;
-const LEADING_QUOTE_RE = /^((?:>[ \t]?.*(?:\r?\n|$))+)\r?\n([\s\S]*)$/;
-const LEADING_CONN_RE = /^\[已关联连接器上下文:\s*([^\]]+)\]\r?\n?([\s\S]*)$/;
-const LEADING_SLASH_RE = /^\/([a-zA-Z0-9][a-zA-Z0-9:_-]*)(?:\s+([\s\S]*))?$/;
 const INLINE_FILE_MENTION_RE =
   /(^|[\s(（[【])(?:@"([^"\r\n]+)"|@([A-Za-z0-9_.\u4e00-\u9fa5~-]+(?:[\\/][A-Za-z0-9_.\u4e00-\u9fa5~-]*)+|[A-Za-z0-9_\u4e00-\u9fa5-]+\.[A-Za-z0-9]{1,8}))/g;
 
@@ -62,80 +53,20 @@ export function parseBotUserMessage(
   rawContent: string,
   knownSkills?: ReadonlySet<string>,
 ): BotStructuredUserPayload {
-  let working = rawContent;
-  const attachedFiles: BotParsedFile[] = [];
+  const attachments = splitAttachedFiles(rawContent);
+  const attachedFiles = attachments.files.map((file) => ({ ...file, ext: fileExtOf(file.fileName) }));
+  const headers = splitMessageHeaders(attachments.text);
+  const connectors = headers.connectors.map((label) => ({ id: resolveConnectorBrandId(label), label }));
+  const cleanCopyText = headers.text.trim() || rawContent.trim();
 
-  const fileMatch = TRAILING_FILES_RE.exec(working);
-  if (fileMatch?.[1] !== undefined) {
-    for (const rawLine of fileMatch[1].split(/\r?\n/)) {
-      const line = rawLine.trim();
-      if (!line.startsWith("- ")) continue;
-      const sep = line.indexOf(": ");
-      if (sep > 2) {
-        const fileName = line.slice(2, sep).trim();
-        const path = line.slice(sep + 2).trim();
-        if (fileName && path) {
-          attachedFiles.push({ fileName, path, ext: fileExtOf(fileName) });
-        }
-      }
-    }
-    if (attachedFiles.length > 0) {
-      working = working.slice(0, fileMatch.index).trimEnd();
-    }
-  }
-
-  let quotedText: string | null = null;
-  const quoteMatch = LEADING_QUOTE_RE.exec(working);
-  if (quoteMatch?.[1] !== undefined && quoteMatch[2] !== undefined) {
-    const stripped = quoteMatch[1]
-      .split(/\r?\n/)
-      .map((l) => l.replace(/^>[ \t]?/, "").trimEnd())
-      .filter((l, i, arr) => !(i === arr.length - 1 && l === ""))
-      .join("\n")
-      .trim();
-    if (stripped !== "") {
-      quotedText = stripped;
-      working = quoteMatch[2];
-    }
-  }
-
-  let connectors: Array<{ id: string | null; label: string }> = [];
-  const connMatch = LEADING_CONN_RE.exec(working);
-  if (connMatch?.[1] !== undefined && connMatch[2] !== undefined) {
-    connectors = connMatch[1]
-      .split(/[、,，]/)
-      .map((s) => s.trim())
-      .filter(Boolean)
-      .map((label) => ({ id: resolveConnectorBrandId(label), label }));
-    working = connMatch[2];
-  }
-
-  const cleanCopyText = working.trim() || rawContent.trim();
-
-  let directive: BotParsedDirective | null = null;
-  const trimmed = working.trim();
-  const slashMatch = LEADING_SLASH_RE.exec(trimmed);
-  if (slashMatch?.[1] !== undefined) {
-    const cmdName = slashMatch[1];
-    const args = (slashMatch[2] ?? "").trim();
-    const lower = cmdName.toLowerCase();
-    if (cmdName === "goal" && args !== "") {
-      directive = { kind: "goal", displayName: "goal", args };
-    } else if (lower.startsWith("skill:") && cmdName.length > 6) {
-      directive = { kind: "skill", displayName: cmdName.slice(6), args };
-    } else if (knownSkills?.has(lower)) {
-      directive = { kind: "skill", displayName: cmdName, args };
-    } else {
-      directive = { kind: "command", displayName: cmdName, args };
-    }
-  }
+  const directive = readUserDirective(headers.text, knownSkills);
 
   return {
-    quotedText,
+    quotedText: headers.quotedText,
     connectors,
     attachedFiles,
     directive,
-    bodyText: directive !== null ? directive.args : working,
+    bodyText: directive !== null ? directive.args : headers.text,
     cleanCopyText,
   };
 }

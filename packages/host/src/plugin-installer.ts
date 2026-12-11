@@ -2,6 +2,7 @@
  * Multi-channel plugin installer and updater (`local`, `archive`, `git`, `npm`)
  * for `<dataDir>/plugins` (ADR 0016).
  */
+import { leavesDirectory } from "@qianji/kernel";
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import {
@@ -15,10 +16,12 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import type { PluginInstallOrigin, PluginInstallParams } from "@qianji/protocol";
 import { HOST_SHARED_MODULES } from "./plugin-bridge.ts";
-import { canonicalPath, readPluginManifest, type DiscoveredPluginManifest } from "./plugin-manifest.ts";
+import { readPluginManifest, type DiscoveredPluginManifest } from "./plugin-manifest.ts";
+import { tarCommand } from "./system-tar.ts";
+import { canonicalPath } from "./plugin-paths.ts";
 import { readPluginsStore, updatePluginsStore } from "./plugin-store.ts";
 
 export interface InstalledPluginRecord {
@@ -83,7 +86,7 @@ function assertNoEscapingLinks(rootDir: string, currentDir: string = rootDir): v
     if (stat.isSymbolicLink()) {
       const target = canonicalPath(full);
       const rel = relative(canonicalRoot, target);
-      if (rel.startsWith("..") || isAbsolute(rel)) {
+      if (leavesDirectory(rel)) {
         throw new Error(`Archive contains a symbolic link escaping the plugin root: ${item}`);
       }
       continue;
@@ -249,9 +252,9 @@ async function installFromArchive(dataDir: string, spec: string, watchFlag?: boo
   try {
     const extractRoot = join(staging, "extracted");
     mkdirSync(extractRoot, { recursive: true });
-    const listing = await runChecked("tar", ["-tf", archivePath], { label: "tar list" });
+    const listing = await runChecked(tarCommand(), ["-tf", archivePath], { label: "tar list" });
     validateArchiveEntries(listing);
-    await runChecked("tar", ["-xf", archivePath, "-C", extractRoot], { label: "tar extract" });
+    await runChecked(tarCommand(), ["-xf", archivePath, "-C", extractRoot], { label: "tar extract" });
     assertNoEscapingLinks(extractRoot);
 
     const unwrapped = unwrapSingleTopDirectory(extractRoot);
@@ -479,7 +482,7 @@ export function removeUserPluginFiles(dataDir: string, pluginId: string, discove
     if (!existsSync(dir)) continue;
     const real = canonicalPath(dir);
     const rel = relative(managedRoot, real);
-    if (!rel.startsWith("..") && !isAbsolute(rel) && rel !== "") {
+    if (!leavesDirectory(rel) && rel !== "") {
       rmSync(real, { recursive: true, force: true });
     }
   }

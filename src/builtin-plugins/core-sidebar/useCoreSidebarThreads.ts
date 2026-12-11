@@ -1,3 +1,4 @@
+import { sameLocalPath, errorMessage } from "@qianji/protocol";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   useFrontendService,
@@ -14,7 +15,6 @@ import {
   readGroupMode,
   readStringList,
   repoName,
-  sameLocalPath,
   sessionTimestamp,
   SIDEBAR_PROJECT_ORDER_KEY,
   sortSidebarSessions,
@@ -297,7 +297,7 @@ export function useCoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSl
           navigationService?.showToast("已归档对话", "info");
         })
         .catch((error) => {
-          const msg = error instanceof Error ? error.message : String(error);
+          const msg = errorMessage(error);
           navigationService?.showToast(`归档失败：${msg}`, "error");
         });
     },
@@ -314,7 +314,7 @@ export function useCoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSl
           navigationService?.showToast("已删除对话", "info");
         })
         .catch((error) => {
-          const msg = error instanceof Error ? error.message : String(error);
+          const msg = errorMessage(error);
           navigationService?.showToast(`删除失败：${msg}`, "error");
         });
     },
@@ -326,7 +326,7 @@ export function useCoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSl
       if (workspaceService === undefined) return;
       const cfg = projectConfigFor(workspace);
       void workspaceService.saveProject({ ...cfg, path: workspace, pinned: !cfg.pinned }).catch((error) => {
-        const msg = error instanceof Error ? error.message : String(error);
+        const msg = errorMessage(error);
         navigationService?.showToast(`更新项目置顶失败：${msg}`, "error");
       });
     },
@@ -344,7 +344,7 @@ export function useCoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSl
           navigationService?.showToast("已创建永久工作树", "info");
         })
         .catch((error) => {
-          const msg = error instanceof Error ? error.message : String(error);
+          const msg = errorMessage(error);
           navigationService?.showToast(`创建工作树失败：${msg}`, "error");
         });
     },
@@ -363,7 +363,7 @@ export function useCoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSl
     void workspaceService
       .saveProject({ ...cfg, path: target, name: alias === repoName(target) ? "" : alias })
       .catch((error) => {
-        const msg = error instanceof Error ? error.message : String(error);
+        const msg = errorMessage(error);
         navigationService?.showToast(`重命名项目失败：${msg}`, "error");
       });
   }, [aliasDraft, editingProject, navigationService, projectConfigFor, workspaceService]);
@@ -379,7 +379,7 @@ export function useCoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSl
           navigationService?.showToast(`已归档 ${chats.length} 个会话`, "info");
         })
         .catch((error) => {
-          const msg = error instanceof Error ? error.message : String(error);
+          const msg = errorMessage(error);
           navigationService?.showToast(`批量归档失败：${msg}`, "error");
         });
     },
@@ -395,7 +395,7 @@ export function useCoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSl
         return next;
       });
       void workspaceService.removeLocalProject(workspace).catch((error) => {
-        const msg = error instanceof Error ? error.message : String(error);
+        const msg = errorMessage(error);
         navigationService?.showToast(`移除本地项目失败：${msg}`, "error");
       });
     },
@@ -409,7 +409,7 @@ export function useCoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSl
     setEditingSessionFile(null);
     if (target === undefined || nextTitle === "" || nextTitle === formatSessionTitle(target)) return;
     void sessionService?.renameSession(nextTitle, target.file).catch((error) => {
-      const msg = error instanceof Error ? error.message : String(error);
+      const msg = errorMessage(error);
       navigationService?.showToast(`重命名对话失败：${msg}`, "error");
     });
   }, [editingSessionFile, navigationService, sessionService, sessionTitleDraft, sessions]);

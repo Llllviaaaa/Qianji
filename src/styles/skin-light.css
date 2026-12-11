@@ -20,7 +20,6 @@
 }
 
 :root[data-theme="light"] .codex-shot .live-plan,
-:root[data-theme="light"] .codex-shot .active-goal-card,
 :root[data-theme="light"] .codex-shot .conversation-change-card {
   box-shadow: var(--muse-elevation-pill);
 }

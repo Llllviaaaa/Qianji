@@ -10,6 +10,7 @@ import type { AgentDelta } from "@qianji/agent";
 import type { ToolCallBlock } from "@qianji/llm";
 import type { Session } from "@qianji/session";
 import { ACTIVATE_TOOLS_NAME, textOutput, type ToolEnv, type ToolOutput, type Tools } from "@qianji/tools";
+import { errorMessage } from "@qianji/protocol";
 
 export const DEFAULT_MAX_PARALLEL_TOOLS = 8;
 export const STEER_SKIPPED_MESSAGE = "Skipped due to queued user steering message.";
@@ -94,7 +95,7 @@ export async function runToolBatches(options: RunToolBatchesOptions): Promise<vo
     try {
       outputs[index] = await tools.execute({ id: call.id, name: call.name, args: { ...call.arguments } }, env);
     } catch (error) {
-      const msg = signal.aborted ? "Aborted." : `${call.name} failed: ${error instanceof Error ? error.message : String(error)}`;
+      const msg = signal.aborted ? "Aborted." : `${call.name} failed: ${errorMessage(error)}`;
       outputs[index] = textOutput(msg, true);
     } finally {
       settled = true;

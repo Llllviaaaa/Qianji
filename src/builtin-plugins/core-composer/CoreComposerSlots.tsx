@@ -3,6 +3,7 @@
  * `composer.attachments`, `composer.toolbar`, and `composer.status`
  * (ADR 0023 `core-composer`).
  */
+import { computeContextUsageMetrics } from "@qianji/protocol";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
   Bot,
@@ -33,7 +34,6 @@ import {
 } from "@qianji/client-slots";
 import {
   AGENT_MODE_OPTIONS,
-  computeContextUsageMetrics,
   PERMISSION_OPTIONS,
   resolveComposerSessionKey,
 } from "./composerHelpers";

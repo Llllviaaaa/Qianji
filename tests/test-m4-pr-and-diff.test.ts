@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  OVERSIZED_DIFF_THRESHOLD,
-  diffStats,
-  displayPath,
-  parseUnifiedDiff,
-  unifiedSegments,
-} from "../src/lib/diffView";
+import { displayPath, parseUnifiedDiff } from "@qianji/protocol";
+import { OVERSIZED_DIFF_THRESHOLD, diffStats, unifiedSegments } from "../src/lib/diffView";
 
 describe("Review unified diff special file detection", () => {
   it("classifies binary, pure-rename, and oversized unified diff entries", () => {

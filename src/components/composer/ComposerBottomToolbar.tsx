@@ -1,3 +1,4 @@
+import type { ContextUsageMetrics } from "@qianji/protocol";
 import type { CSSProperties } from "react";
 import {
   ArrowUp,
@@ -14,14 +15,13 @@ import {
   Square,
 } from "lucide-react";
 import type { ClientContributionsSnapshot } from "../../lib/clientContributions";
-import { formatSendShortcutHint } from "../../lib/composerKeys";
+import { formatSendShortcutHint } from "../../builtin-plugins/core-composer/composerKeys";
 import type { AppSettings, ModelInfo, SessionStats } from "../../types";
 import { SlotEntryHost } from "../common/ErrorBoundary";
 import { ModelPicker } from "../ModelPicker";
 import {
   PERMISSION_OPTIONS,
   STREAMING_BEHAVIOR_OPTIONS,
-  type ContextUsageMetrics,
 } from "./composerHelpers";
 
 export interface ComposerBottomToolbarProps {

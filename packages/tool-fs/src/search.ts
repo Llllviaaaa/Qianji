@@ -4,7 +4,7 @@
  * deterministic fallback to in-process recursive scanning (`walkFiles`).
  */
 import { spawn, spawnSync } from "node:child_process";
-import { readFileSync, statSync } from "node:fs";
+import { statSync } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import { basename, dirname } from "node:path";
 import { textOutput, type ToolDefinition, type ToolEnv } from "@qianji/tools";
@@ -16,6 +16,7 @@ import {
   resolvePath,
   walkFiles,
 } from "./shared.ts";
+import { escapeRegExp } from "@qianji/protocol";
 
 export const MAX_FIND_RESULTS = 1000;
 export const MAX_GREP_MATCHES = 100;
@@ -116,7 +117,7 @@ export interface GrepRunResult {
 function compileGrepRegex(params: GrepParams): RegExp | { error: string } {
   try {
     return new RegExp(
-      params.literal ? params.pattern.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") : params.pattern,
+      params.literal ? escapeRegExp(params.pattern) : params.pattern,
       params.ignoreCase ? "i" : "",
     );
   } catch (error) {
@@ -142,53 +143,6 @@ function collectBufferMatches(
     matches.push(`${rel}:${index + 1}: ${clipLine(line)}`);
   }
   return false;
-}
-
-/** Pure-Node synchronous grep implementation retained for direct unit tests. */
-export function grepWithNode(
-  params: GrepParams,
-  env: Pick<ToolEnv, "cwd" | "signal">,
-  limits?: GrepScanLimits,
-): GrepRunResult {
-  const compiled = compileGrepRegex(params);
-  if ("error" in compiled) return { matches: [], more: false, error: compiled.error };
-  const target = resolvePath(env.cwd, params.path ?? ".");
-  if (isWindowsDeviceBaseName(basename(target))) {
-    return { matches: [], more: false, error: `Cannot search Windows reserved device name: ${basename(target)}` };
-  }
-  const single = statSync(target).isFile();
-  const base = single ? dirname(target) : target;
-  const files = single ? [target] : walkFiles(target, env.signal);
-  const max = Math.max(1, params.limit ?? MAX_GREP_MATCHES);
-  const maxFiles = limits?.maxFiles ?? MAX_SCAN_FILES;
-  const maxDurationMs = limits?.maxDurationMs ?? MAX_SCAN_DURATION_MS;
-  const startedAt = performance.now();
-  const matches: string[] = [];
-  let more = false;
-  let capped = false;
-  let scanned = 0;
-  for (const file of files) {
-    if (env.signal.aborted) break;
-    scanned += 1;
-    if (scanned > maxFiles || performance.now() - startedAt > maxDurationMs) {
-      capped = true;
-      break;
-    }
-    const rel = displayPath(base, file);
-    if (params.glob !== undefined && !matchesGlob(params.glob, rel)) continue;
-    let buffer: Buffer;
-    try {
-      if (statSync(file).size > MAX_GREP_FILE_BYTES) continue;
-      buffer = readFileSync(file);
-    } catch {
-      continue;
-    }
-    if (collectBufferMatches(buffer, rel, compiled, max, matches)) {
-      more = true;
-      break;
-    }
-  }
-  return { matches, more, ...(capped ? { capped: true } : {}) };
 }
 
 /**
@@ -262,7 +216,7 @@ interface RgMatchData {
   line_number?: number;
 }
 
-/** Run ripgrep and format output identically to `grepWithNode`; returns undefined to fall back to Node. */
+/** Run ripgrep and format output identically to `grepWithNodeAsync`; returns undefined to fall back to Node. */
 export function grepWithRipgrep(
   rgBinary: string,
   params: GrepParams,

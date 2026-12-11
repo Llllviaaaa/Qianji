@@ -29,20 +29,8 @@ import {
 } from "lucide-react";
 import { useBotRpcService } from "@qianji/client";
 import { Markdown } from "@qianji/client-primitives";
-import type { BotActivityEntry, BotActivityTraceStep } from "@qianji/protocol";
-import { openBotFilePreview, patchBotUi, useBotController, useBotSnapshot, useBotUiState } from "./botStore";
-
-interface ActivityTraceRpcResponse {
-  readonly entry: BotActivityEntry | null;
-  readonly steps: readonly BotActivityTraceStep[];
-  readonly summary: string;
-  readonly sessionId?: string;
-}
-
-function formatTraceDuration(durationMs?: number): string {
-  if (typeof durationMs !== "number" || !Number.isFinite(durationMs) || durationMs <= 0) return "";
-  return durationMs < 1000 ? `${Math.round(durationMs)}ms` : `${(durationMs / 1000).toFixed(1)}s`;
-}
+import type { BotActivityGetTraceResult, BotActivityEntry, BotActivityTraceStep } from "@qianji/protocol";
+import { formatStepDuration, openBotFilePreview, patchBotUi, useBotController, useBotSnapshot, useBotUiState } from "./botStore";
 
 function buildHonestFallbackSteps(entry: BotActivityEntry): readonly BotActivityTraceStep[] {
   if (Array.isArray(entry.steps) && entry.steps.length > 0) {
@@ -150,7 +138,7 @@ export function BotActivityDetailModal({ ctx }: { readonly ctx?: Context }): Rea
   const rpcService = useBotRpcService(ctx);
 
   const rawEntry = ui.activeActivityEntry;
-  const [traceRes, setTraceRes] = useState<ActivityTraceRpcResponse | null>(null);
+  const [traceRes, setTraceRes] = useState<BotActivityGetTraceResult | null>(null);
   const [selectedStepId, setSelectedStepId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -161,7 +149,7 @@ export function BotActivityDetailModal({ ctx }: { readonly ctx?: Context }): Rea
     if (!rpcService || entryId === "") return undefined;
     let cancelled = false;
     rpcService
-      .call<ActivityTraceRpcResponse>("bot.activity.getTrace", {
+      .call<BotActivityGetTraceResult>("bot.activity.getTrace", {
         activityId: entryId,
         ...(entrySessionId ? { sessionId: entrySessionId } : {}),
       })
@@ -272,7 +260,7 @@ export function BotActivityDetailModal({ ctx }: { readonly ctx?: Context }): Rea
           >
             {steps.map((step, idx) => {
               const active = activeStep?.id === step.id;
-              const dur = formatTraceDuration(step.durationMs);
+              const dur = formatStepDuration(step.durationMs);
               const prevGroup = idx > 0 ? steps[idx - 1]?.groupLabel : undefined;
               const showGroupDivider = Boolean(step.groupLabel && step.groupLabel !== prevGroup);
               return (
@@ -331,7 +319,7 @@ export function BotActivityDetailModal({ ctx }: { readonly ctx?: Context }): Rea
                   <div className="qj-trace-inspector-head">
                     <h3 className="qj-trace-inspector-h">{activeStep.title}</h3>
                     <span className="qj-trace-inspector-time">
-                      {formatTraceDuration(activeStep.durationMs) || mergedEntry.timeLabel}
+                      {formatStepDuration(activeStep.durationMs) || mergedEntry.timeLabel}
                     </span>
                   </div>
 
@@ -377,8 +365,8 @@ export function BotActivityDetailModal({ ctx }: { readonly ctx?: Context }): Rea
                     <span className="qj-trace-meta-chip">
                       状态 · {activeStep.status === "error" ? "受阻" : activeStep.status === "running" ? "执行中" : "已完成"}
                     </span>
-                    {activeStep.durationMs !== undefined && formatTraceDuration(activeStep.durationMs) !== "" && (
-                      <span className="qj-trace-meta-chip">耗时 · {formatTraceDuration(activeStep.durationMs)}</span>
+                    {activeStep.durationMs !== undefined && formatStepDuration(activeStep.durationMs) !== "" && (
+                      <span className="qj-trace-meta-chip">耗时 · {formatStepDuration(activeStep.durationMs)}</span>
                     )}
                     {activeStep.exitCode !== undefined && (
                       <span className="qj-trace-meta-chip">退出码 · {activeStep.exitCode}</span>

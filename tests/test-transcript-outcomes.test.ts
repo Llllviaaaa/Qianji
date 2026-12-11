@@ -3,7 +3,8 @@ import type { LiveDelta, PersistedEvent } from "@qianji/protocol";
 import { describe, test } from "vitest";
 import { settledEmptyTurnHint } from "../src/components/message/messageHelpers";
 import { assistantMessageOf, historyToUi, settleStoppedTurn, startAssistant, TranscriptTranslator } from "../src/lib/transcript";
-import { groupTranscriptMessages, mergeAssistantTurn } from "../src/lib/transcriptTurns";
+import { mergeAssistantTurn } from "@qianji/protocol";
+import { groupTranscriptMessages } from "../src/lib/transcriptTurns";
 import type { UiMessage } from "../src/types";
 
 describe("transcript outcome propagation & settled hints", () => {

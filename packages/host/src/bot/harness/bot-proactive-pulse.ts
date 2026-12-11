@@ -2,6 +2,8 @@
  * Proactive Heartbeat Patrol, Edition Fallback & Tiered Caring Delivery Engine
  * (`packages/host/src/bot/harness/bot-proactive-pulse.ts`).
  */
+import type { BotActionKind } from "@qianji/protocol";
+import { SYNTHETIC_BOT_MODEL, ZERO_USAGE } from "../store-actions.ts";
 import { randomUUID } from "node:crypto";
 import type { Context } from "@deepseek-ai/cordis";
 import { BlockAssembler } from "@qianji/llm";
@@ -17,15 +19,13 @@ import type { ConnectorDelta } from "../connectors/connector-hub.ts";
 import {
   buildDefaultPacingConfig,
   DEFAULT_FEED_INSTRUCTIONS,
-  formatClock,
   type PersistedBotState,
 } from "../defaults.ts";
 import { appendActivityRecord, createRichFeedRecord, createRichGoalRecord } from "../store-discovery.ts";
 import { upsertPersonalizedIdeas, type PersonalizedIdeaDraft } from "../store-ideas.ts";
 import { generateFeedEditionForState } from "./bot-feed-edition.ts";
+import { formatClock } from "@qianji/protocol";
 
-const SYNTHETIC_BOT_MODEL = { provider: "qianji", model: "bot-companion" };
-const ZERO_USAGE = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 };
 
 function parseHmMinutes(hhmm: string, fallbackMins: number): number {
   const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm.trim());
@@ -59,7 +59,7 @@ export interface ProactivePulseHost {
   readMemory?(): string;
   fetchFn?: typeof fetch;
   stageOutboundDraft(input: {
-    kind: "send-email" | "send-telegram" | "send-feishu" | "send-slack" | "github-comment" | "notion-page" | "trigger-webhook" | "shell";
+    kind: BotActionKind;
     title: string;
     summary: string;
     recipient?: string;

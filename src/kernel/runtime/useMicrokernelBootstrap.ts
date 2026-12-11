@@ -34,6 +34,7 @@ import type { WorkspaceEditorInfo } from "../../types";
 import { clientSlotsRegistry } from "../slots/registry";
 import { isWorkbenchPaneAvailable } from "./featureSlotQueries";
 import { useSafeMode, type SafeModeSnapshot } from "./safeMode";
+import { isTauriDesktop } from "../../lib/tauriRuntime";
 
 const DEV_CONVERSATION_FIXTURES = new Set([
   "thread",
@@ -80,7 +81,7 @@ function activeComposerKey(): string {
 export function useMicrokernelBootstrap(): MicrokernelBootstrapResult {
   const root = useMemo(() => getBootedRootContext(), []);
   const safeMode = useSafeMode();
-  const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+  const isTauri = isTauriDesktop();
 
   const navSnap = useSyncExternalStore(
     useCallback(
@@ -351,8 +352,8 @@ export function useMicrokernelBootstrap(): MicrokernelBootstrapResult {
   }, [root, workspaceEditors]);
 
   const preferredEditor = useMemo(
-    () => preferredEditorFor(effectiveWorkspace, workspaceEditors, settings?.defaultFileOpener),
-    [effectiveWorkspace, settings?.defaultFileOpener, workspaceEditors],
+    () => preferredEditorFor(workspaceEditors, settings?.defaultFileOpener),
+    [settings?.defaultFileOpener, workspaceEditors],
   );
 
   // Typed desktop shell action bridges for `core-shell` menubar/topbar (quit guard & Markdown export).

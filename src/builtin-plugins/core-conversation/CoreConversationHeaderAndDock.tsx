@@ -2,6 +2,7 @@
  * Built-in default slot components for `conversation.header` and
  * `conversation.composerDock` (including `LivePlanBar`, ADR 0023 `core-conversation`).
  */
+import { currentPlanStepIndex, latestTaskPlan, type TaskPlanStep } from "@qianji/protocol";
 import { useId, useMemo, useState, type ReactNode } from "react";
 import {
   Check,
@@ -26,10 +27,9 @@ import type {
   SlotComponentProps,
 } from "@qianji/client-slots";
 import {
-  currentPlanStepIndex,
-  deriveLivePlan,
-  type LivePlanStep,
 } from "./conversationHelpers";
+import { PlanProgressRing } from "./PlanProgressRing";
+import { errorMessage } from "@qianji/protocol";
 
 /* ── conversation.header: WorkspaceTrustBanner ── */
 
@@ -66,7 +66,7 @@ export function CoreWorkspaceTrustBanner({
       await workspaceService.setWorkspaceTrust(workspace, true);
       navigationService?.showToast("已信任工作区并启用项目级插件", "info");
     } catch (error) {
-      const msg = error instanceof Error ? error.message : String(error);
+      const msg = errorMessage(error);
       navigationService?.showToast(`信任工作区失败：${msg}`, "error");
     } finally {
       setEnabling(false);
@@ -110,32 +110,10 @@ export function CoreWorkspaceTrustBanner({
 
 /* ── LivePlanBar (pinned above composer inside conversation.composerDock) ── */
 
-function PlanStepIcon({ status }: { readonly status: LivePlanStep["status"] }): ReactNode {
+function PlanStepIcon({ status }: { readonly status: TaskPlanStep["status"] }): ReactNode {
   if (status === "completed") return <Check size={13} strokeWidth={2} />;
   if (status === "in_progress") return <LoaderCircle className="spin" size={13} strokeWidth={2} />;
   return <Circle size={13} strokeWidth={1.8} />;
-}
-
-function PlanProgressRing({ completed, total }: { readonly completed: number; readonly total: number }): ReactNode {
-  const radius = 5.5;
-  const circumference = 2 * Math.PI * radius;
-  const done = total > 0 ? Math.min(1, completed / total) : 0;
-  return (
-    <svg className="plan-progress-ring" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
-      <circle cx="7" cy="7" r={radius} fill="none" strokeWidth="2" className="plan-progress-track" />
-      <circle
-        cx="7"
-        cy="7"
-        r={radius}
-        fill="none"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeDasharray={`${circumference * done} ${circumference}`}
-        transform="rotate(-90 7 7)"
-        className="plan-progress-value"
-      />
-    </svg>
-  );
 }
 
 const EMPTY_MESSAGES: readonly UiMessage[] = [];
@@ -165,7 +143,7 @@ function CoreLivePlanBar({
   const messages = handleSnap !== null ? handleSnap.messages : matchesMain ? sessionState.messages : EMPTY_MESSAGES;
   const isStreaming = handleSnap !== null ? handleSnap.isStreaming : matchesMain ? sessionState.isStreaming : false;
 
-  const plan = useMemo(() => (isStreaming ? deriveLivePlan(messages) : null), [isStreaming, messages]);
+  const plan = useMemo(() => (isStreaming ? latestTaskPlan(messages) : null), [isStreaming, messages]);
   if (plan === null) return null;
 
   const total = plan.steps.length;

@@ -11,6 +11,7 @@ import { AgentBusyError, NoModelError } from "@qianji/agent";
 import { BlockAssembler, type Effort, type LlmRequest, type UserContent } from "@qianji/llm";
 import "@qianji/pricing";
 import {
+  isEffortId,
   ErrorCode,
   type AgentStatusInfo,
   type AppendResult,
@@ -29,8 +30,7 @@ import {
   type UsageSummaryResult,
 } from "@qianji/protocol";
 import { currentBranch, sessionMarkdown, settledSeq, type Session, type SessionEvent, type SessionSummary } from "@qianji/session";
-import { asObject, optNumber, reqString, type RpcParams } from "./rpc-params.ts";
-import { RpcError, type RpcCall } from "./rpc.ts";
+import { asObject, optNumber, reqSession, reqString, type RpcCall, RpcError, type RpcParams } from "@qianji/rpc";
 
 export const name = "qianji-sessions-rpc";
 export const inject = ["rpc", "sessions", "agents", "llm"];
@@ -40,7 +40,6 @@ export interface Config {
   defaultModel?: ModelChoice | (() => ModelChoice | undefined);
 }
 
-const EFFORT_ID_RE = /^[a-zA-Z0-9._:-]{1,64}$/;
 const BRANCH_SUMMARY_EVENT_CHARS = 4_000;
 const BRANCH_SUMMARY_MAX_CHARS = 48_000;
 const BRANCH_SUMMARY_SYSTEM =
@@ -133,7 +132,7 @@ function effortOf(value: unknown): Effort {
     throw new RpcError(ErrorCode.InvalidParams, "effort must be a non-empty effort identifier");
   }
   const trimmed = value.trim();
-  if (!EFFORT_ID_RE.test(trimmed)) {
+  if (!isEffortId(trimmed)) {
     throw new RpcError(ErrorCode.InvalidParams, "effort must be a valid effort identifier (e.g. off, minimal, low, medium, high, xhigh, max)");
   }
   return trimmed;
@@ -191,16 +190,10 @@ export function apply(ctx: Context, config: Config = {}): void {
     if (forSession?.size === 0) subscribers.delete(sessionId);
   };
 
-  const session = async (p: RpcParams): Promise<Session> => {
-    const id = reqString(p, "sessionId", { trim: false, allowWhitespace: true });
-    const found = await ctx.sessions.get(id);
-    if (found === undefined) throw new RpcError(ErrorCode.SessionNotFound, `No session ${id}`);
-    return found;
-  };
 
   const runnerFor = (sessionId: string): Agents => {
-    const bot = ctx.get("botHarness") as (Agents & { ownsSession?: (id: string) => boolean }) | undefined;
-    if (bot?.ownsSession?.(sessionId) === true) return bot;
+    const bot = ctx.get("botHarness");
+    if (bot?.ownsSession(sessionId) === true) return bot;
     return ctx.agents;
   };
 
@@ -265,7 +258,7 @@ export function apply(ctx: Context, config: Config = {}): void {
     },
 
     "session.get": async (p): Promise<SessionGetResult> => {
-      const target = await session(p);
+      const target = await reqSession(p, ctx.sessions);
       const state = target.state();
       return {
         session: toSessionInfo(target.summary()),
@@ -276,7 +269,7 @@ export function apply(ctx: Context, config: Config = {}): void {
     },
 
     "session.subscribe": async (p, call): Promise<SessionSubscribeResult> => {
-      const target = await session(p);
+      const target = await reqSession(p, ctx.sessions);
       const afterSeq = optNumber(p, "afterSeq", { integer: true, min: 0 }) ?? 0;
       let forSession = subscribers.get(target.id);
       if (forSession === undefined) {
@@ -309,33 +302,33 @@ export function apply(ctx: Context, config: Config = {}): void {
     },
 
     "session.prompt": async (p): Promise<SessionPromptResult> => {
-      const target = await session(p);
+      const target = await reqSession(p, ctx.sessions);
       const content = toUserContent(p.content);
       return { seq: (await guarded(() => runnerFor(target.id).prompt(target, content))).seq };
     },
 
     "session.steer": async (p): Promise<SessionPromptResult> => {
-      const target = await session(p);
+      const target = await reqSession(p, ctx.sessions);
       const content = toUserContent(p.content);
       const event = await guarded(() => runnerFor(target.id).steer(target, content));
       return event === undefined ? {} : { seq: event.seq };
     },
 
     "session.followUp": async (p): Promise<SessionPromptResult> => {
-      const target = await session(p);
+      const target = await reqSession(p, ctx.sessions);
       const content = toUserContent(p.content);
       const event = await guarded(() => runnerFor(target.id).followUp(target, content));
       return event === undefined ? {} : { seq: event.seq };
     },
 
     "session.abort": async (p) => {
-      const target = await session(p);
+      const target = await reqSession(p, ctx.sessions);
       await runnerFor(target.id).abort(target.id);
       return {};
     },
 
     "session.fork": async (p): Promise<SessionResult> => {
-      const source = await session(p);
+      const source = await reqSession(p, ctx.sessions);
       const seq = optNumber(p, "seq", { integer: true, min: 0 }) ?? source.lastSeq;
       if (seq > source.lastSeq) throw new RpcError(ErrorCode.InvalidParams, `seq ${seq} is past the end (${source.lastSeq})`);
       // A side chat may start while its source runs: it copies up to the last settled point.
@@ -344,7 +337,7 @@ export function apply(ctx: Context, config: Config = {}): void {
     },
 
     "session.rewind": async (p, call): Promise<AppendResult> => {
-      const target = await session(p);
+      const target = await reqSession(p, ctx.sessions);
       idle(target);
       const toSeq = optNumber(p, "toSeq", { integer: true, min: 0 });
       if (toSeq === undefined || toSeq > target.lastSeq) throw new RpcError(ErrorCode.InvalidParams, "toSeq must be a seq of this session");
@@ -371,23 +364,23 @@ export function apply(ctx: Context, config: Config = {}): void {
     },
 
     "session.compact": async (p, call): Promise<Partial<AppendResult>> => {
-      const target = await session(p);
+      const target = await reqSession(p, ctx.sessions);
       const event = await guarded(() => runnerFor(target.id).compact(target, call.signal));
       return event === undefined ? {} : { seq: event.seq };
     },
 
     "session.rename": async (p): Promise<AppendResult> => {
-      const target = await session(p);
+      const target = await reqSession(p, ctx.sessions);
       return { seq: target.append("label", { title: reqString(p, "title", { trim: false, allowWhitespace: true }) }).seq };
     },
 
     "session.archive": async (p): Promise<AppendResult> => {
-      const target = await session(p);
+      const target = await reqSession(p, ctx.sessions);
       return { seq: target.append("label", { archived: p.archived !== false }).seq };
     },
 
     "session.delete": async (p) => {
-      const target = await session(p);
+      const target = await reqSession(p, ctx.sessions);
       idle(target);
       for (const subscriber of subscribers.get(target.id)?.values() ?? []) subscriber.release();
       subscribers.delete(target.id);
@@ -396,7 +389,7 @@ export function apply(ctx: Context, config: Config = {}): void {
     },
 
     "session.export": async (p): Promise<SessionExportResult> => {
-      const target = await session(p);
+      const target = await reqSession(p, ctx.sessions);
       const destination = reqString(p, "destination", { trim: false, allowWhitespace: true });
       if (!isAbsolute(destination)) throw new RpcError(ErrorCode.InvalidParams, "destination must be an absolute path");
       mkdirSync(dirname(destination), { recursive: true });
@@ -405,12 +398,12 @@ export function apply(ctx: Context, config: Config = {}): void {
     },
 
     "model.set": async (p): Promise<AppendResult> => {
-      const target = await session(p);
+      const target = await reqSession(p, ctx.sessions);
       return { seq: target.setModel(model(p)).seq };
     },
 
     "model.setEffort": async (p): Promise<AppendResult> => {
-      const target = await session(p);
+      const target = await reqSession(p, ctx.sessions);
       return { seq: target.setEffort(effortOf(p.effort)).seq };
     },
 

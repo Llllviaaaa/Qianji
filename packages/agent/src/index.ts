@@ -6,6 +6,8 @@
 import type { FinishReason, StreamChunk, UserContent } from "@qianji/llm";
 import type { EventOf, Session } from "@qianji/session";
 
+export * from "./permissions.ts";
+
 export interface BeforeStopContext {
   turn: number;
   stop: FinishReason;

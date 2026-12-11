@@ -28,6 +28,7 @@ import { SideChatTab as HostSideChatTab } from "../../components/SideChatTab";
 import { CodeWorkspacePane } from "../../components/workbench/CodeWorkspacePane";
 import { IntelligentUiCanvasTab as HostIntelligentUiCanvasTab } from "../../components/workbench/IntelligentUiCanvasTab";
 import { useSyncOnChange } from "../../hooks/useSyncOnChange";
+import { combineDisposers } from "../services/shared";
 import { agent } from "../../lib/agent";
 import { mergeAppearanceCatalog } from "../../lib/appearanceCatalog";
 import { useClientContributions } from "../../lib/clientContributions";
@@ -52,6 +53,7 @@ import { useLiveAppSettingsForm } from "./hostSettingsForm";
 import { registerHostComposerFactories } from "./hostComposerFactories";
 import { registerHostShellFactories } from "./hostShellFactories";
 import { registerHostWorkbenchFactories } from "./hostWorkbenchFactories";
+import { HOST_FACTORIES_PLUGIN_ID } from "./hostFactoriesId";
 
 export type {
   HostAssistantMessageFactoryProps,
@@ -114,8 +116,6 @@ declare module "@qianji/client-slots" {
     "host.intelligentUi.canvas": SlotFactorySpec<Record<string, never>, "root">;
   }
 }
-
-const HOST_FACTORIES_PLUGIN_ID = "core-host-factories";
 
 function HostGeneralSettingsFactory(): ReactElement {
   const { form, update } = useLiveAppSettingsForm();
@@ -463,10 +463,5 @@ export function registerHostComponentFactories(
     ...registerHostWorkbenchFactories(target),
   ];
 
-  let disposed = false;
-  return () => {
-    if (disposed) return;
-    disposed = true;
-    for (const dispose of disposers) dispose();
-  };
+  return combineDisposers(disposers);
 }

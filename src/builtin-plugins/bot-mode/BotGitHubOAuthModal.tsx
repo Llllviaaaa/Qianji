@@ -6,6 +6,8 @@
  * 2. One-time GitHub OAuth App credential setup (`open === true`) when no built-in
  *    `QIANJI_GITHUB_OAUTH_CLIENT_ID` is baked into a local source build yet.
  */
+import type { GitHubOAuthConfigStatus } from "@qianji/protocol";
+import type { GitHubDeviceFlowStartResult } from "@qianji/protocol";
 import { useEffect, useState, type FormEvent, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { Check, Copy, ExternalLink, Eye, EyeOff, Trash2, X } from "lucide-react";
@@ -14,17 +16,9 @@ import type { BotSnapshotResult, McpServerConfig } from "@qianji/protocol";
 import { ConnectorBrandIcon } from "./BotConnectorLogos";
 import {
   GitHubCredentialSetupGuide,
-  type GitHubOAuthStatusPayload,
 } from "./BotGitHubOAuthConfigCard";
+import { clearGitHubCredentials, saveGitHubCredentials } from "./githubOAuthCredentials";
 import { botDataStore } from "./botStore";
-
-export interface GitHubDeviceFlowState {
-  readonly flowId: string;
-  readonly userCode: string;
-  readonly verificationUri: string;
-  readonly expiresIn: number;
-  readonly interval: number;
-}
 
 export function BotGitHubOAuthModal({
   open,
@@ -36,17 +30,17 @@ export function BotGitHubOAuthModal({
   onClose,
 }: {
   readonly open: boolean;
-  readonly deviceFlow: GitHubDeviceFlowState | null;
+  readonly deviceFlow: GitHubDeviceFlowStartResult | null;
   readonly ctx?: Context;
   readonly onConnected?: (serverConfig?: McpServerConfig) => Promise<void> | void;
-  readonly onDeviceFlowStarted?: (flow: GitHubDeviceFlowState) => void;
+  readonly onDeviceFlowStarted?: (flow: GitHubDeviceFlowStartResult) => void;
   readonly onCancelDeviceFlow?: () => void;
   readonly onClose: () => void;
 }): ReactElement | null {
   const rpcService = useBotRpcService(ctx);
   const navigationService = useFrontendService("navigationService", ctx);
 
-  const [status, setStatus] = useState<GitHubOAuthStatusPayload | null>(null);
+  const [status, setStatus] = useState<GitHubOAuthConfigStatus | null>(null);
   const [clientId, setClientId] = useState("");
   const [clientSecret, setClientSecret] = useState("");
   const [showSecret, setShowSecret] = useState(false);
@@ -60,7 +54,7 @@ export function BotGitHubOAuthModal({
     if (!open || !rpcService) return undefined;
     let cancelled = false;
     rpcService
-      .call<GitHubOAuthStatusPayload>("bot.connector.githubOAuthStatus", {})
+      .call<GitHubOAuthConfigStatus>("bot.connector.githubOAuthStatus", {})
       .then((res) => {
         if (cancelled || !res) return;
         setStatus(res);
@@ -185,29 +179,13 @@ export function BotGitHubOAuthModal({
 
   const handleSaveOnly = async () => {
     if (!rpcService) return;
-    const cleanId = clientId.trim();
-    if (!cleanId) {
-      navigationService?.showToast("请填写 GitHub OAuth Client ID", "warning");
-      return;
-    }
     setBusyMode("save");
-    try {
-      const next = await rpcService.call<GitHubOAuthStatusPayload & { ok: boolean }>(
-        "bot.connector.githubOAuthConfigSave",
-        {
-          clientId: cleanId,
-          ...(clientSecret.trim() ? { clientSecret: clientSecret.trim() } : {}),
-        },
-      );
-      setStatus(next);
-      setClientSecret("");
-      navigationService?.showToast("GitHub OAuth 应用凭据已保存", "info");
-      onClose();
-    } catch (err) {
-      navigationService?.showToast(err instanceof Error ? err.message : "保存 GitHub 凭据失败", "warning");
-    } finally {
-      setBusyMode(null);
-    }
+    const next = await saveGitHubCredentials(rpcService, navigationService, clientId, clientSecret);
+    setBusyMode(null);
+    if (!next) return;
+    setStatus(next);
+    setClientSecret("");
+    onClose();
   };
 
   const handleSaveAndConnect = async (e: FormEvent) => {
@@ -263,20 +241,12 @@ export function BotGitHubOAuthModal({
   const handleClear = async () => {
     if (!rpcService) return;
     setBusyMode("clear");
-    try {
-      const next = await rpcService.call<GitHubOAuthStatusPayload & { ok: boolean }>(
-        "bot.connector.githubOAuthConfigClear",
-        {},
-      );
-      setStatus(next);
-      setClientId(next.clientId || "");
-      setClientSecret("");
-      navigationService?.showToast("已清除本地保存的 GitHub OAuth 凭据", "info");
-    } catch (err) {
-      navigationService?.showToast(err instanceof Error ? err.message : "清除凭据失败", "warning");
-    } finally {
-      setBusyMode(null);
-    }
+    const next = await clearGitHubCredentials(rpcService, navigationService);
+    setBusyMode(null);
+    if (!next) return;
+    setStatus(next);
+    setClientId(next.clientId || "");
+    setClientSecret("");
   };
 
   return (

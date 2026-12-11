@@ -56,17 +56,3 @@ export function describeError(error: unknown): string {
   if (error instanceof Error) return error.message;
   return String(error);
 }
-
-/**
- * The error's kind, or null when it did not come from a migrated command.
- * Null means "unknown", never "fine" — do not treat it as a success path.
- */
-export function errorKind(error: unknown): AppErrorKind | null {
-  return asAppError(error)?.kind ?? null;
-}
-
-/** Transient failures worth offering a retry for. */
-export function isRetryable(error: unknown): boolean {
-  const kind = errorKind(error);
-  return kind === "network" || kind === "process";
-}

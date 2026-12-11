@@ -1,5 +1,7 @@
 import type { UiToolCall } from "../types";
 import { goalMilestoneCopy } from "./activeGoal";
+import { normalizedToolName } from "@qianji/protocol";
+import { firstStringArg } from "./toolArgs";
 import { planFromToolCall, type TaskPlanSummary } from "./envSources";
 import { extractSkillSlugFromPath, presentBuiltinMetaTool } from "./toolSkillMeta";
 import { isWebSearchTool, webSearchQuery, webSearchSources, type WebSearchSource } from "./webAccess";
@@ -63,25 +65,8 @@ const QUERY_KEYS = ["query", "pattern", "q", "search", "search_query", "glob", "
 const OLD_TEXT_KEYS = ["old_string", "oldString", "old_text", "oldText"];
 const NEW_TEXT_KEYS = ["new_string", "newString", "new_text", "newText"];
 
-export function normalizedToolName(name: string): string {
-  const snakeCase = name
-    .trim()
-    .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
-    .toLowerCase();
-  const segments = snakeCase.split(/__|[.:/]/).filter(Boolean);
-  return segments[segments.length - 1] ?? snakeCase;
-}
-
-function stringArg(args: Record<string, unknown>, keys: string[]): string | undefined {
-  for (const key of keys) {
-    const value = args[key];
-    if (typeof value === "string" && value.trim()) return value.trim();
-  }
-  return undefined;
-}
-
 function commandArg(args: Record<string, unknown>): string | undefined {
-  const direct = stringArg(args, COMMAND_KEYS);
+  const direct = firstStringArg(args, COMMAND_KEYS);
   if (direct) return direct;
   for (const key of COMMAND_KEYS) {
     const value = args[key];
@@ -94,7 +79,7 @@ function commandArg(args: Record<string, unknown>): string | undefined {
 }
 
 function queryArg(args: Record<string, unknown>): string | undefined {
-  const direct = stringArg(args, QUERY_KEYS);
+  const direct = firstStringArg(args, QUERY_KEYS);
   if (direct) return direct;
   const queries = args.queries;
   if (Array.isArray(queries)) {
@@ -175,7 +160,7 @@ function diffCounts(diff: ToolDiffLine[]): { added: number; removed: number } {
 }
 
 export function toolPathFromArgs(args: Record<string, unknown>): string | undefined {
-  const direct = stringArg(args, PATH_KEYS);
+  const direct = firstStringArg(args, PATH_KEYS);
   if (direct) return direct;
   const patch = typeof args.patch === "string" ? args.patch : "";
   return patch.match(/^\*\*\* (?:Add|Update|Delete) File:\s*(.+)$/m)?.[1]?.trim();
@@ -347,11 +332,11 @@ function looksLikeScript(command: string, language?: string): boolean {
 }
 
 function shellInputKind(command: string | undefined, args: Record<string, unknown>): "command" | "script" {
-  return command && looksLikeScript(command, stringArg(args, ["language"])) ? "script" : "command";
+  return command && looksLikeScript(command, firstStringArg(args, ["language"])) ? "script" : "command";
 }
 
 function shellHeading(command: string | undefined, args: Record<string, unknown>): string {
-  const intent = stringArg(args, ["intent", "description"]);
+  const intent = firstStringArg(args, ["intent", "description"]);
   if (shellInputKind(command, args) === "script") {
     return intent ? `运行脚本 · ${clipHeading(intent, 48)}` : "运行脚本";
   }
@@ -386,10 +371,10 @@ export function presentToolCall(call: UiToolCall): ToolPresentation {
   const query = kind === "web-search"
     ? webSearchQuery(call.args)
     : queryArg(call.args);
-  const url = stringArg(call.args, ["url", "href"]);
+  const url = firstStringArg(call.args, ["url", "href"]);
   const sources = kind === "web-search" ? webSearchSources(call.details, call.result) : [];
-  const oldText = stringArg(call.args, OLD_TEXT_KEYS);
-  const newText = stringArg(call.args, NEW_TEXT_KEYS);
+  const oldText = firstStringArg(call.args, OLD_TEXT_KEYS);
+  const newText = firstStringArg(call.args, NEW_TEXT_KEYS);
   const patch = typeof call.args.patch === "string" ? call.args.patch : undefined;
   const content = typeof call.args.content === "string" ? call.args.content : undefined;
 
@@ -421,7 +406,7 @@ export function presentToolCall(call: UiToolCall): ToolPresentation {
   const normName = normalizedToolName(call.name);
   const goalCopy = goalMilestoneCopy(normName, call.args);
   const metaCopy = kind === "other" ? presentBuiltinMetaTool(normName, call.args) : null;
-  const uiTitle = kind === "ui" ? stringArg(call.args, ["title", "id"]) : undefined;
+  const uiTitle = kind === "ui" ? firstStringArg(call.args, ["title", "id"]) : undefined;
 
   let heading: string;
   if (kind === "skill" && skillSlug !== null) {

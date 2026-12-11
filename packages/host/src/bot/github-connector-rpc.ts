@@ -7,9 +7,8 @@ import type { Context } from "@deepseek-ai/cordis";
 import type { Credentials } from "@qianji/llm";
 import type { Mcp, McpServerConfig } from "@qianji/mcp";
 import { ErrorCode } from "@qianji/protocol";
-import { RpcError } from "@qianji/rpc";
+import { asObject, optString, reqString, rethrowRpcError, RpcError } from "@qianji/rpc";
 import type { McpOAuthTokenStore } from "../mcp-oauth-store.ts";
-import { asObject, optString, reqString, rethrowRpcError } from "../rpc-params.ts";
 import { fetchGitHubViewerLogin } from "./connectors/cloud-connectors.ts";
 import {
   clearGitHubOAuthClientConfig,
@@ -22,7 +21,7 @@ import {
   startGitHubDeviceFlow,
 } from "./connectors/github-oauth.ts";
 import type { McpOAuthTokenRecord } from "./connectors/mcp-oauth.ts";
-import { detectGitCredentialToken, detectGitHubCliToken } from "./connectors/standard-cli-mcp.ts";
+import { detectGitCredentialToken, detectGitHubCliToken } from "./connectors/github-cli-token.ts";
 import type { BotStateStore } from "./store.ts";
 
 function buildGitHubMcpConfig(): McpServerConfig {
@@ -48,8 +47,8 @@ export function registerGitHubConnectorRpcMethods(
   mcpOAuthStore: McpOAuthTokenStore,
   notifyUpdated: (reason: string) => void,
 ): void {
-  const getMcp = (): Mcp | undefined => rpcCtx.get("mcp") as Mcp | undefined;
-  const getCredentials = (): Credentials | undefined => rpcCtx.get("credentials") as Credentials | undefined;
+  const getMcp = (): Mcp | undefined => rpcCtx.get("mcp");
+  const getCredentials = (): Credentials | undefined => rpcCtx.get("credentials");
 
   const finalizeGitHubConnection = async (
     tokenRecord: McpOAuthTokenRecord,

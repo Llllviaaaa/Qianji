@@ -65,22 +65,6 @@ export function formatIdeaCapabilitiesBadge(capabilities?: readonly BotIdeaCapab
   return unique.slice(0, 2).join(" + ");
 }
 
-export function formatFeedRelativeTime(createdAt: number, fallbackLabel?: string, nowMs = Date.now()): string {
-  if (!Number.isFinite(createdAt) || createdAt <= 0) {
-    return fallbackLabel && fallbackLabel.trim() !== "" ? fallbackLabel : "刚刚";
-  }
-  const diffMin = Math.floor(Math.max(0, nowMs - createdAt) / 60_000);
-  if (diffMin < 1) return "刚刚";
-  if (diffMin < 60) return `${diffMin}分钟前`;
-  const diffHours = Math.floor(diffMin / 60);
-  if (diffHours < 24) return `${diffHours}小时前`;
-  const diffDays = Math.floor(diffHours / 24);
-  if (diffDays === 1) return "昨天";
-  if (diffDays < 7) return `${diffDays}天前`;
-  const d = new Date(createdAt);
-  return `${d.getMonth() + 1}月${d.getDate()}日`;
-}
-
 export function formatFeedExactTimestamp(createdAt: number, fallbackLabel?: string): string {
   if (!Number.isFinite(createdAt) || createdAt <= 0) {
     return fallbackLabel && fallbackLabel.trim() !== "" ? fallbackLabel : "刚刚生成";

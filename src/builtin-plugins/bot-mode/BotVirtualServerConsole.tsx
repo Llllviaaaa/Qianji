@@ -18,7 +18,7 @@ import type {
   LocalToolPermission,
 } from "@qianji/protocol";
 import { useBotController, useBotSnapshot, useBotUiState } from "./botStore";
-import { closeComputerStudio } from "./computer-studio/computerStudioStore";
+import { patchComputerStudioUi } from "./computer-studio/computerStudioStore";
 import { useComputerStudio } from "./computer-studio/useComputerStudio";
 
 const LOCAL_SANDBOX_OPTIONS: ReadonlyArray<{
@@ -81,7 +81,7 @@ export function VirtualServerConsole({ ctx }: { readonly ctx?: Context }): React
       void ctrl.configureServer({ mode });
     }
     if (mode === "local") {
-      closeComputerStudio();
+      patchComputerStudioUi({ expandedDesktop: false });
       if (executionNode.enabled) {
         void studio.saveExecutionNode({ enabled: false });
       }

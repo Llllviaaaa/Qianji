@@ -2,26 +2,13 @@
  * Branch filtering, session list summarization, custom-event queries, and
  * Markdown export over append-only session event logs (ADR 0004).
  */
+import { currentBranch as branchOf } from "@qianji/protocol";
 import type { SessionEvent, SessionHeader, SessionModelUsage, SessionSummary } from "./types.ts";
 
-const FIRST_MESSAGE_CHARS = 200;
+/** The session events still in effect after every rewind. */
+export const currentBranch: (events: readonly SessionEvent[]) => SessionEvent[] = branchOf;
 
-/**
- * The events on the current branch, in order: each `rewind` drops the
- * branch's events after its `toSeq`. `rewind` events themselves are left out.
- */
-export function currentBranch(events: readonly SessionEvent[]): SessionEvent[] {
-  let branch: SessionEvent[] = [];
-  for (const event of events) {
-    if (event.type === "rewind") {
-      const { toSeq } = event.data;
-      branch = branch.filter((kept) => kept.seq <= toSeq);
-    } else {
-      branch.push(event);
-    }
-  }
-  return branch;
-}
+const FIRST_MESSAGE_CHARS = 200;
 
 function isActivityEvent(event: SessionEvent): boolean {
   return event.type !== "label" && event.type !== "model" && event.type !== "effort";

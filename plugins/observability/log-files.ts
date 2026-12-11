@@ -1,3 +1,4 @@
+import type { LogVerbosity } from "@qianji/protocol";
 import { closeSync, existsSync, fstatSync, openSync, readSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { LogFileSummary, LogLevel } from "./types.ts";
@@ -22,7 +23,7 @@ export function localDayString(date = new Date()): string {
 
 export function levelMeetsMinimum(
   level: LogLevel,
-  minLevel: "debug" | "info" | "warn" | "error",
+  minLevel: LogVerbosity,
 ): boolean {
   return LEVEL_RANK[level] >= LEVEL_RANK[minLevel];
 }

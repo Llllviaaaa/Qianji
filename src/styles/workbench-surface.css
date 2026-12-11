@@ -167,7 +167,6 @@ body.workspace-is-resizing .pid-right-resizer::after { background: var(--qj-bran
 
 .pid-wb-switcher-item:hover { background: var(--qj-bg-hover); }
 .pid-wb-switcher-item.active { background: var(--qj-bg-active); font-weight: 560; }
-.pid-wb-switcher-item-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pid-wb-switcher-hint { margin-left: auto; font-size: 10.5px; color: var(--qj-text-muted); flex-shrink: 0; }
 
 .pid-wb-switcher-split-btn {

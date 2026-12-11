@@ -2,8 +2,10 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, parse, relative, resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { leavesDirectory } from "@qianji/kernel";
 import type { UiPendingResult } from "@qianji/protocol";
-import { canonicalPath, resolveBundlerMetafileInput } from "../packages/host/src/plugin-manifest.ts";
+import { resolveBundlerMetafileInput } from "../packages/host/src/plugin-manifest.ts";
+import { canonicalPath } from "../packages/host/src/plugin-paths.ts";
 import { ClientBundleRegistry } from "../packages/host/src/client-bundles.ts";
 import { fetchPendingUiEvents, routePendingUiEvents } from "../src/lib/harnessPendingUi";
 import type { HarnessRuntimes } from "../src/lib/harnessRuntime";
@@ -62,7 +64,8 @@ describe("Permission & Question approval pipeline regressions", () => {
     const outsideRelFromDrive = relative(driveRoot, outsideCanonical).replace(/\\/g, "/");
     const escapedKey = `../../${outsideRelFromDrive}`;
     const resolvedEscaped = resolveBundlerMetafileInput(escapedKey, pluginCanonical);
-    expect(relative(pluginCanonical, resolvedEscaped).startsWith("..")).toBe(true);
+    // On another drive than the cwd the relative path is absolute rather than `..`-prefixed.
+    expect(leavesDirectory(relative(pluginCanonical, resolvedEscaped))).toBe(true);
 
     // End-to-end compile through ClientBundleRegistry succeeds for valid pluginDir
     const registry = new ClientBundleRegistry();

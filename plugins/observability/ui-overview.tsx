@@ -1,7 +1,9 @@
+import { formatBytesMb, formatUptime } from "./format.ts";
 import { useState } from "react";
 import { AlertTriangle, Check, ChevronDown, ChevronRight, Copy, FileText, Sparkles, Wrench } from "lucide-react";
 import { callHostRpc, sendChatPrompt, showToast } from "@qianji/client";
 import type { CrashRecord, ObservabilityAckResult, ObservabilityExportResult, ObservabilityOverviewResult } from "./types";
+import { errorMessage } from "@qianji/protocol";
 
 export interface OverviewTabProps {
   overview: ObservabilityOverviewResult | undefined;
@@ -30,21 +32,6 @@ const PLANE_LABELS: Record<CrashRecord["plane"], string> = {
   webview: "WebView",
 };
 
-function formatUptime(ms: number): string {
-  if (!Number.isFinite(ms) || ms <= 0) return "0s";
-  const sec = Math.floor(ms / 1000);
-  if (sec < 60) return `${sec}s`;
-  const min = Math.floor(sec / 60);
-  if (min < 60) return `${min}m ${sec % 60}s`;
-  const hr = Math.floor(min / 60);
-  return `${hr}h ${min % 60}m`;
-}
-
-function formatMb(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes <= 0) return "0 MB";
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
 function formatTime(iso: string): string {
   const parsed = Date.parse(iso);
   if (Number.isNaN(parsed)) return iso;
@@ -62,7 +49,7 @@ async function copyText(text: string, label: string): Promise<void> {
       showToast("当前环境不支持剪贴板写入", "warning");
     }
   } catch (err) {
-    showToast(`复制失败：${err instanceof Error ? err.message : String(err)}`, "error");
+    showToast(`复制失败：${errorMessage(err)}`, "error");
   }
 }
 
@@ -107,7 +94,7 @@ export function OverviewTab({
       setExportedPack(res);
       showToast(`已导出脱敏诊断包（${res.files.length} 个文件）`, "info");
     } catch (err) {
-      showToast(`导出诊断包失败：${err instanceof Error ? err.message : String(err)}`, "error");
+      showToast(`导出诊断包失败：${errorMessage(err)}`, "error");
     } finally {
       setExporting(false);
     }
@@ -121,7 +108,7 @@ export function OverviewTab({
       await onRefresh();
       showToast("已将异常告警标为已读", "info");
     } catch (err) {
-      showToast(`操作失败：${err instanceof Error ? err.message : String(err)}`, "error");
+      showToast(`操作失败：${errorMessage(err)}`, "error");
     } finally {
       setAcking(false);
     }
@@ -161,8 +148,8 @@ export function OverviewTab({
         </div>
         <div className="obs-metric-card">
           <span className="obs-metric-label">内存占用 (RSS / Heap)</span>
-          <span className="obs-metric-val">{host ? formatMb(host.memoryRssBytes) : "—"}</span>
-          <span className="obs-metric-sub">{host ? `Heap ${formatMb(host.heapUsedBytes)}` : "—"}</span>
+          <span className="obs-metric-val">{host ? formatBytesMb(host.memoryRssBytes) : "—"}</span>
+          <span className="obs-metric-sub">{host ? `Heap ${formatBytesMb(host.heapUsedBytes)}` : "—"}</span>
         </div>
         <div className="obs-metric-card">
           <span className="obs-metric-label">今日日志错误 / 告警</span>
@@ -208,7 +195,7 @@ export function OverviewTab({
         </div>
         {exportedPack && (
           <div className="obs-mono-path" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px" }}>
-            <span>已导出: {exportedPack.path} ({formatMb(exportedPack.sizeBytes)})</span>
+            <span>已导出: {exportedPack.path} ({formatBytesMb(exportedPack.sizeBytes)})</span>
             <button type="button" className="obs-btn ghost" onClick={() => void copyText(exportedPack.path, "诊断包路径")}>
               <Copy size={11} />
             </button>

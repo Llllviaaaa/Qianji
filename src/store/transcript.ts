@@ -1,7 +1,8 @@
 /** The conversation: the Host's transcript events, sending, queued messages, aborting, compacting. */
+import { parseSlashCommandText } from "@qianji/protocol";
 import { describeError } from "../lib/errors";
 import { clientContributions } from "../lib/clientContributions";
-import { buildPromptPayload, harnessRuntimes, parseLeadingSlashCommand } from "../lib/harnessRuntime";
+import { buildPromptPayload, harnessRuntimes } from "../lib/harnessRuntime";
 import { requestOpenSettings } from "../lib/shellBridge";
 import { appendManagedQueue, insertManagedQueueItem, moveManagedQueueItem, removeManagedQueueItem } from "../lib/managedQueue";
 import { completionNotification, isSilentUiRequest, uiRequestNotification } from "../lib/eventNotifications";
@@ -221,8 +222,8 @@ export function createTranscriptSlice(set: SetState, get: GetState, ctx: StoreCo
         return false;
       }
       const wasStreaming = get().isStreaming;
-      const slash = payload.images.length === 0 ? parseLeadingSlashCommand(payload.message) : null;
-      if (wasStreaming && behavior === "followUp" && slash?.name !== "goal") {
+      const slash = payload.images.length === 0 ? parseSlashCommandText(payload.message) : null;
+      if (wasStreaming && behavior === "followUp" && slash?.command !== "goal") {
         const item: ManagedQueuedMessage = {
           id: typeof crypto.randomUUID === "function"
             ? crypto.randomUUID()
@@ -236,26 +237,26 @@ export function createTranscriptSlice(set: SetState, get: GetState, ctx: StoreCo
         return true;
       }
       let effectivePayload = payload;
-      if ((!wasStreaming || slash?.name === "goal") && payload.images.length === 0) {
+      if ((!wasStreaming || slash?.command === "goal") && payload.images.length === 0) {
         if (slash !== null) {
           try {
-            if (slash.rawArgs.trim() === "" && (slash.name === "mcp" || slash.name === "skills")) {
-              if (requestOpenSettings(slash.name)) return true;
+            if (slash.args.trim() === "" && (slash.command === "mcp" || slash.command === "skills")) {
+              if (requestOpenSettings(slash.command)) return true;
             }
             const handledByClient = await clientContributions.tryHandleSlashCommand(
-              slash.name,
-              slash.rawArgs,
+              slash.command,
+              slash.args,
               { cwd: get().cwd, sessionFile: get().sessionFile },
             );
             if (handledByClient) return true;
-            const trimmedArgs = slash.rawArgs.trim();
+            const trimmedArgs = slash.args.trim();
             const isGoalCreate =
-              slash.name === "goal"
+              slash.command === "goal"
               && trimmedArgs !== ""
               && !/^(status|pause|resume|clear|reset|done|complete)(?:\s|$)/i.test(trimmedArgs)
               && !/^edit(?:\s|$)/i.test(trimmedArgs);
             const needsSession = isGoalCreate && !wasStreaming;
-            const commandResult = await harnessRuntimes.runCommand(runtimeId, slash.name, slash.rawArgs, { ensureSession: needsSession });
+            const commandResult = await harnessRuntimes.runCommand(runtimeId, slash.command, slash.args, { ensureSession: needsSession });
             if (needsSession) {
               ctx.recordStartedSession(runtimeId);
               const stateInfo = await harnessRuntimes.state(runtimeId).catch(() => null);
@@ -280,14 +281,14 @@ export function createTranscriptSlice(set: SetState, get: GetState, ctx: StoreCo
               } else {
                 const now = Date.now();
                 const nonce = `${now}-${Math.random().toString(36).slice(2, 7)}`;
-                const outputText = commandResult.output ?? `已执行 \`/${slash.name}\`。`;
+                const outputText = commandResult.output ?? `已执行 \`/${slash.command}\`。`;
                 set((state) => {
                   const widgets = { ...state.extensionWidgets };
-                  if (slash.name === "plan" && trimmedArgs.toLowerCase() === "clear") {
+                  if (slash.command === "plan" && trimmedArgs.toLowerCase() === "clear") {
                     delete widgets["qianji-plan"];
                     delete widgets["pidesktop-plan"];
                   }
-                  if (slash.name === "goal") {
+                  if (slash.command === "goal") {
                     return {
                       extensionWidgets: widgets,
                       messages: appendNotice(state.messages, {

@@ -2,6 +2,7 @@
  * Secretless GitHub OAuth Device Flow (RFC 8628) engine
  * (`packages/host/src/bot/connectors/github-device-flow.ts`).
  */
+import type { GitHubDeviceFlowStartResult } from "@qianji/protocol";
 import { randomBytes } from "node:crypto";
 import { fetchGitHubViewerLogin } from "./cloud-connectors.ts";
 import { defaultOpenSystemBrowser, type BrowserOpener, type McpOAuthResult } from "./mcp-oauth.ts";
@@ -14,14 +15,6 @@ export interface GitHubOAuthEndpoints {
   readonly tokenEndpoint?: string;
   readonly deviceCodeEndpoint?: string;
   readonly apiBase?: string;
-}
-
-export interface GitHubDeviceFlowStartResult {
-  readonly flowId: string;
-  readonly userCode: string;
-  readonly verificationUri: string;
-  readonly expiresIn: number;
-  readonly interval: number;
 }
 
 interface PendingGitHubDeviceFlow {

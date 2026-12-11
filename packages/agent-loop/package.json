@@ -10,7 +10,9 @@
   "dependencies": {
     "@deepseek-ai/cordis": "^4.0.5",
     "@qianji/agent": "*",
+    "@qianji/kernel": "*",
     "@qianji/llm": "*",
+    "@qianji/protocol": "*",
     "@qianji/session": "*",
     "@qianji/system-prompt": "*",
     "@qianji/tools": "*"

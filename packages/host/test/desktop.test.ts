@@ -1,7 +1,7 @@
 /**
  * P5a: the desktop's settings as harness configuration,
- * secrets at rest, the control channel, and plugins that reload
- * with their configuration.
+ * secrets at rest, the control channel, and feature plugins built
+ * from their configuration.
  */
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -24,7 +24,6 @@ import { effortFromThinking, harnessFromDesktop, personalInstructions } from "..
 import { defaultHarnessConfig, readEffectiveHarnessConfig, readHarnessConfig } from "../src/harness-config.ts";
 import { readPluginsStore, updatePluginsStore } from "../src/plugin-store.ts";
 import { readDefaultModel } from "../src/providers.ts";
-import { ReloadablePlugins } from "../src/reloadable.ts";
 import { fileSecretResolver, readSecretFile, writeSecretFile, type SecretCodec } from "../src/secrets.ts";
 import { formatDroppedEvent, toUserContent } from "../src/sessions-rpc.ts";
 
@@ -189,44 +188,25 @@ describe("control channel", () => {
   });
 });
 
-describe("reloadable plugins", () => {
-  it("reload only what changed and drop what is no longer wanted", async () => {
-    const ctx = new Context();
-    const events: string[] = [];
-    const plugin = (name: string) => ({
-      name,
-      apply(inner: Context, config: { value?: number }) {
-        events.push(`start ${name} ${config?.value ?? ""}`.trim());
-        inner.effect(() => () => void events.push(`stop ${name}`), name);
-      },
-    });
-    const a = plugin("a");
-    const b = plugin("b");
-    const reloadable = new ReloadablePlugins(ctx);
-    expect(await reloadable.apply([{ key: "a", plugin: a, config: { value: 1 } }, { key: "b", plugin: b }])).toEqual(["a", "b"]);
-    expect(await reloadable.apply([{ key: "a", plugin: a, config: { value: 1 } }, { key: "b", plugin: b }])).toEqual([]);
-    expect(await reloadable.apply([{ key: "a", plugin: a, config: { value: 2 } }])).toEqual(["b", "a"]);
-    expect(events).toEqual(["start a 1", "start b", "stop b", "stop a", "start a 2"]);
-    await reloadable.dispose();
-    expect(events.at(-1)).toBe("stop a");
-  });
-
-  it("apply a changed harness.json to running services", async () => {
-    dir = mkdtempSync(join(tmpdir(), "pid-reload-"));
-    const ctx = new Context();
-    for (const service of [Credentials, LlmService, Sessions, Ui, Tools, SystemPrompt]) await ctx.plugin(service);
-    ctx.tools.register({ name: "bash", description: "", parameters: { type: "object" }, execute: () => textOutput("ran") });
-    const reloadable = new ReloadablePlugins(ctx);
-    const session = ctx.sessions.create({ cwd: dir });
-    const config = defaultHarnessConfig();
-    const run = () => ctx.tools.execute({ id: "1", name: "bash", args: { command: "ls" } }, { sessionId: session.id, cwd: dir, signal: new AbortController().signal });
-
-    await reloadable.apply(featureEntries(dir, { ...config, permissions: { defaultPermission: "read-only" } }));
-    expect(await run()).toEqual(textOutput("Denied: Qianji is in read-only mode", true));
-    const changed = await reloadable.apply(featureEntries(dir, { ...config, permissions: { defaultPermission: "full-access" } }));
-    expect(changed).toEqual(["permissions"]);
-    expect(await run()).toEqual(textOutput("ran"));
-    await ctx.fiber.dispose();
+describe("feature plugins", () => {
+  it("apply harness.json permissions to the running tools", async () => {
+    dir = mkdtempSync(join(tmpdir(), "pid-features-"));
+    const runBash = async (defaultPermission: "read-only" | "full-access") => {
+      const ctx = new Context();
+      for (const service of [Credentials, LlmService, Sessions, Ui, Tools, SystemPrompt]) await ctx.plugin(service);
+      ctx.tools.register({ name: "bash", description: "", parameters: { type: "object" }, execute: () => textOutput("ran") });
+      const config = { ...defaultHarnessConfig(), permissions: { defaultPermission } };
+      for (const entry of featureEntries(dir, config)) await ctx.plugin(entry.plugin, entry.config);
+      const session = ctx.sessions.create({ cwd: dir });
+      const result = await ctx.tools.execute(
+        { id: "1", name: "bash", args: { command: "ls" } },
+        { sessionId: session.id, cwd: dir, signal: new AbortController().signal },
+      );
+      await ctx.fiber.dispose();
+      return result;
+    };
+    expect(await runBash("read-only")).toEqual(textOutput("Denied: Qianji is in read-only mode", true));
+    expect(await runBash("full-access")).toEqual(textOutput("ran"));
   });
 });
 

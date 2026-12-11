@@ -26,7 +26,7 @@ import {
   Terminal,
   Workflow,
 } from "lucide-react";
-import { sameLocalPath } from "../../lib/pathIdentity";
+import { escapeRegExp, sameLocalPath } from "@qianji/protocol";
 import type { AppSettings, DesktopHookConfig } from "../../types";
 
 export type PluginFilter = "all" | "bundled" | "builtin" | "user" | "workspace";
@@ -164,7 +164,7 @@ export const PLUGIN_TO_APP_SETTING: Partial<Record<string, keyof AppSettings>> =
 };
 
 export function cleanDisplayName(plugin: PluginInfo): string {
-  const escapedId = plugin.id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const escapedId = escapeRegExp(plugin.id);
   const stripped = plugin.name.replace(new RegExp(`\\s*[\\(（]${escapedId}[\\)）]\\s*$`, "i"), "").trim();
   return stripped || plugin.name;
 }

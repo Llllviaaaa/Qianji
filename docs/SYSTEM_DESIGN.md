@@ -25,7 +25,7 @@
 **千机（Qianji，v0.3 之前原名 Pi Desktop）** 是一款面向 Windows 平台的 **本地优先（Local-Only）** 桌面级智能创造环境，深度融合了三大核心形态：
 1. **Agent 工作台（Agent Workbench）**：支持多工作区、跨仓库会话管理、Execute/Plan/Ask 多模式切换、子代理并发委派、MCP 工具桥接、内置自动化浏览器（CDP）、Windows 桌面级键鼠视觉控制（Computer Use）与生成式交互界面（Intelligent UI）。
 2. **自主运行 Bot（Autonomous Bot）**：支持本地周期性无人值守定时任务（Scheduled Tasks）、安全权限快照、生命周期钩子（Hooks）与双层持久化长期记忆（Memory 2.0）。
-3. **轻量集成开发环境（IDE）**：内置基于 CodeMirror 6 的多语言代码编辑器、Codex 风格 Git Hunk 级代码审查（Review）与 PR 闭环工作流、受管 Git Worktree 隔离开发以及多标签真实 PTY 终端。
+3. **轻量集成开发环境（IDE）**：内置基于 CodeMirror 6 的多语言代码编辑器、Codex 风格 Git Hunk 级代码审查（Review）、受管 Git Worktree 隔离开发以及多标签真实 PTY 终端。
 
 ### 1.2 核心设计原则
 - **零外部 CLI 运行时依赖**：完全自研本地引擎 **Harness Host**（[`scripts/prepare-harness-host.mjs`](../scripts/prepare-harness-host.mjs)），通过 `esbuild` 与 `bun build --compile` 编译为独立单文件可执行程序 `qianji-harness.exe` 随安装包分发，用户机器无需预装 Node.js、Bun 或 Python。
@@ -56,7 +56,7 @@ flowchart TB
     subgraph Rust["Tauri 2 桌面原生壳层 (src-tauri / Rust)"]
         HostMgr["harness_host.rs (进程托管 / Stdin 控制 / 指数退避重启)"]
         WinShell["lib.rs (单实例锁 / 托盘 / 防休眠 / WebView 管理)"]
-        GitEngine["commands/git.rs & commit.rs & pull_request.rs"]
+        GitEngine["commands/git.rs & commit.rs & worktrees.rs"]
         PtyEngine["terminal.rs (多标签 ConPTY 终端管理)"]
         FsEngine["workspace_files.rs (目录树 / 流式全文搜索 / 外部 IDE)"]
         CompHelper["computer.rs (--computer-helper 原生键鼠与截图桥)"]
@@ -316,10 +316,9 @@ Rust 层在 V2 架构重构后实现了大幅瘦身（移除了 HTTP 客户端 `
    - **单实例锁 (`tauri_plugin_single_instance`)**：重复启动应用时自动唤醒并置顶已有主窗口，防止多开冲突。
    - **托盘常驻与防休眠**：点击关闭按钮最小化至系统托盘；开启“防止系统休眠”时后台线程每 30 秒调用 Win32 `SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_AWAYMODE_REQUIRED)` 保障长任务与定时任务不中断。
    - **DevTools 权限收敛**：Release 构建下显式禁用应用窗口 WebView2 的开发者工具（`F12` 及默认右键菜单检查），仅在调试构建下开放。
-2. **原生 Git 引擎与 PR 闭环 ([`commands/git.rs`](../src-tauri/src/commands/git.rs), [`commit.rs`](../src-tauri/src/commands/commit.rs), [`pull_request.rs`](../src-tauri/src/commands/pull_request.rs))**：
+2. **原生 Git 引擎 ([`commands/git.rs`](../src-tauri/src/commands/git.rs), [`commit.rs`](../src-tauri/src/commands/commit.rs), [`worktrees.rs`](../src-tauri/src/commands/worktrees.rs))**：
    - 全异步执行 Git 状态快照、分支对比、提交历史、受管 Worktree 创建与枚举（`list_worktrees` / `create_worktree`）。
    - 支持 `git apply --cached / --reverse` 实现 **Hunk 级与行级暂存/取消暂存/丢弃**。
-   - 集成 GitHub CLI (`gh`)，支持拉取 PR 列表、检出 PR 分支、AI 生成 PR 标题与正文创建 PR，以及一键读取 PR 审查评论与 CI 失败日志回灌至对话修复。
 3. **多标签真实 PTY 终端 ([`src-tauri/src/terminal.rs`](../src-tauri/src/terminal.rs))**：
    - 基于 Windows ConPTY (`portable-pty`) 管理多标签真实终端会话，支持自动探测 PowerShell 7、Windows PowerShell、CMD、Git Bash 与 WSL。
    - 采用增量 UTF-8 字节边界缓冲解码器，彻底解决中文（CJK）多字节字符跨读取块截断乱码问题。

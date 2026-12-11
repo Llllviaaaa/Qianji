@@ -3,7 +3,6 @@ import {
   useEffect,
   useMemo,
   useState,
-  useSyncExternalStore,
 } from "react";
 import {
   useFrontendService,
@@ -15,6 +14,7 @@ import {
 } from "@qianji/client";
 import type { CoreRootSlotProps, SlotComponentProps } from "@qianji/client-slots";
 import { CoreShellGlobalChrome, CoreShellStatusbar } from "./CoreShellModeSwitch";
+import { isCollapsibleNarrowViewport } from "./narrowViewport";
 import {
   clampPanelSize,
   resolveActiveSessionTitle,
@@ -22,8 +22,8 @@ import {
   WORKSPACE_PANEL_BOUNDS,
 } from "./shellHelpers";
 import { useCorePanelResize } from "./useCorePanelResize";
-
-const NOOP_UNSUB = (): void => undefined;
+import { useDismissMenu } from "./useDismissMenu";
+import { useSlotRegistryVersion } from "./useSlotRegistryVersion";
 
 export function CoreShellRoot(props: SlotComponentProps<CoreRootSlotProps, "root">) {
   const { renderSlot, renderSlotChain, renderFactory, ctx } = props;
@@ -39,15 +39,7 @@ export function CoreShellRoot(props: SlotComponentProps<CoreRootSlotProps, "root
   const themeSnap = useThemeState(ctx);
 
   const slotsRegistry = ctx?.slots?.registry;
-  const subscribeSlots = useCallback(
-    (listener: () => void) => (slotsRegistry === undefined ? NOOP_UNSUB : slotsRegistry.subscribe(listener)),
-    [slotsRegistry],
-  );
-  const getSlotsVersion = useCallback(
-    () => (slotsRegistry === undefined ? 0 : slotsRegistry.getVersion()),
-    [slotsRegistry],
-  );
-  useSyncExternalStore(subscribeSlots, getSlotsVersion, getSlotsVersion);
+  useSlotRegistryVersion(slotsRegistry);
 
   const [sidebarHoverPreview, setSidebarHoverPreview] = useState(false);
   const [hoverCloseScheduled, setHoverCloseScheduled] = useState(false);
@@ -70,14 +62,14 @@ export function CoreShellRoot(props: SlotComponentProps<CoreRootSlotProps, "root
 
   const [isNarrowViewport, setIsNarrowViewport] = useState(() => {
     if (typeof window === "undefined") return false;
-    return window.innerWidth > 0 && window.innerHeight > 0 && window.innerWidth / layoutScale <= 760;
+    return isCollapsibleNarrowViewport(window.innerWidth, window.innerHeight, layoutScale);
   });
 
   useEffect(() => {
     if (typeof window === "undefined") return undefined;
     const syncViewport = () => {
       if (window.innerWidth <= 0 || window.innerHeight <= 0) return;
-      setIsNarrowViewport(window.innerWidth / layoutScale <= 760);
+      setIsNarrowViewport(isCollapsibleNarrowViewport(window.innerWidth, window.innerHeight, layoutScale));
     };
     const raf = typeof window.requestAnimationFrame === "function"
       ? window.requestAnimationFrame(syncViewport)
@@ -208,31 +200,10 @@ export function CoreShellRoot(props: SlotComponentProps<CoreRootSlotProps, "root
   }, [handleToggleSidebar, navigationService, sidebarVisible]);
 
   // Dismiss hover-preview sidebar on outside pointerdown or Escape.
-  useEffect(() => {
-    if (!sidebarHoverPreview || sidebarVisible || typeof document === "undefined" || typeof window === "undefined") {
-      return undefined;
-    }
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target instanceof Element ? event.target : null;
-      if (target !== null && target.closest(".primary-sidebar-panel, [data-sidebar-toggle], .sidebar-hover-zone")) {
-        return;
-      }
-      setHoverCloseScheduled(false);
-      setSidebarHoverPreview(false);
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !event.defaultPrevented) {
-        setHoverCloseScheduled(false);
-        setSidebarHoverPreview(false);
-      }
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [sidebarHoverPreview, sidebarVisible]);
+  useDismissMenu(sidebarHoverPreview && !sidebarVisible, ".primary-sidebar-panel, [data-sidebar-toggle], .sidebar-hover-zone", () => {
+    setHoverCloseScheduled(false);
+    setSidebarHoverPreview(false);
+  });
 
   const handleSidebarWidthChange = useCallback(
     (nextWidth: number) => {

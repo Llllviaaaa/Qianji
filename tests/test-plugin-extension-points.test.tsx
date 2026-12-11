@@ -17,7 +17,7 @@ import { CLIENT_SLOT_CATALOG, type PluginInfo } from "@qianji/protocol";
 import { coreSettingsPlugin } from "../src/builtin-plugins/core-settings";
 import { coreSidebarPlugin } from "../src/builtin-plugins/core-sidebar";
 import { SidebarContextMenus } from "../src/builtin-plugins/core-sidebar/CoreSidebarMenus";
-import { PluginMenuItems, hasMenuItems, visibleMenuItems } from "../src/components/common/PluginMenuItems";
+import { PluginMenuItems, visibleMenuItems } from "../src/components/common/PluginMenuItems";
 import { Markdown } from "../src/components/Markdown";
 import { PluginsSettingsPanel } from "../src/components/PluginsSettingsPanel";
 import { registerHostComponentFactories } from "../src/kernel/primitives/hostComponentFactories";
@@ -215,8 +215,6 @@ describe("menus", () => {
     const items = clientContributions.getSnapshot().menuItems;
     expect(visibleMenuItems(items, "file.context", { ...FILE_CONTEXT, path: "README.md" }).map((item) => item.id))
       .toContain("only-md");
-    expect(hasMenuItems(items, "menubar.tools")).toBe(false);
-    expect(hasMenuItems(items, "thread.more")).toBe(true);
   });
 
   it("renders CoreSidebarMenus thread context menu with built-in actions and sidebar.thread plugin items", async () => {

@@ -9,11 +9,12 @@
  * - Registers `workbench.open` so external plugins or scripts can focus panels
  *   over the standard RPC bus (`"workbench/open"` notification).
  */
+import { leavesDirectory } from "@qianji/kernel";
 import { randomBytes } from "node:crypto";
 import { realpathSync } from "node:fs";
 import { readFile, realpath, stat } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { extname, isAbsolute, relative, resolve } from "node:path";
+import { extname, relative, resolve } from "node:path";
 import type { Context } from "@deepseek-ai/cordis";
 import {
   ErrorCode,
@@ -23,7 +24,6 @@ import {
 } from "@qianji/protocol";
 import { RpcError } from "@qianji/rpc";
 import { textOutput, type ToolOutput } from "@qianji/tools";
-import type { WebServer } from "./web-server.ts";
 
 export const name = "qianji-workbench";
 export const inject = ["rpc", "tools", "sessions"];
@@ -85,7 +85,7 @@ function isInsideRoot(root: string, target: string): boolean {
   const normalizedRoot = process.platform === "win32" ? root.toLowerCase() : root;
   const normalizedTarget = process.platform === "win32" ? target.toLowerCase() : target;
   const rel = relative(normalizedRoot, normalizedTarget);
-  return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
+  return !leavesDirectory(rel);
 }
 
 function canonicalizeRoot(cwd: string): string {
@@ -108,7 +108,7 @@ function normalizeWorkspacePath(cwd: string, rawPath: string): string {
   const root = resolve(cwd);
   const full = resolve(root, trimmed);
   const rel = relative(root, full);
-  if (rel === "" || rel.startsWith("..") || isAbsolute(rel)) {
+  if (rel === "" || leavesDirectory(rel)) {
     throw new Error(`path is outside the workspace: ${rawPath}`);
   }
   return rel.replaceAll("\\", "/");
@@ -122,21 +122,13 @@ function validateUrl(rawUrl: string): string {
   return parsed.toString();
 }
 
-function boundPort(webServer: WebServer | undefined): number | null {
-  if (webServer === undefined) return null;
-  const addr = webServer.server.address();
-  return typeof addr === "object" && addr !== null && typeof addr.port === "number" && addr.port > 0
-    ? addr.port
-    : null;
-}
-
 export function apply(ctx: Context): void {
   const capabilityToRoot = new Map<string, string>();
   const rootToCapability = new Map<string, string>();
 
   const mintPreviewUrl = (cwd: string, normalizedPath: string): string | null => {
     const webServer = ctx.get("webServer");
-    const port = boundPort(webServer);
+    const port = webServer?.boundPort() ?? null;
     if (port === null) return null;
     const canonicalRoot = canonicalizeRoot(cwd);
     const rootKey = rootLookupKey(canonicalRoot);

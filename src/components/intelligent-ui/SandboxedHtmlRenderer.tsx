@@ -4,8 +4,8 @@ import { harnessRuntimes } from "../../lib/harnessRuntime";
 import {
   buildSandboxedWidgetHtml,
   INTELLIGENT_UI_POSTMESSAGE_SOURCE,
-  type IntelligentUiArtifact,
-} from "../../lib/intelligentUi";
+} from "../../builtin-plugins/intelligent-ui/widgetSandbox";
+import type { IntelligentUiArtifact } from "../../lib/intelligentUi";
 
 export type HtmlSandboxHeightPreset = "compact" | "auto" | "full";
 

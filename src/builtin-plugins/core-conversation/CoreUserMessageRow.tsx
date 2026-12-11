@@ -2,67 +2,48 @@
  * Built-in user message row and copy action button for `conversation.message`
  * (ADR 0023 `core-conversation`).
  */
+import { knownSkillNames, readUserDirective, splitAttachedFiles } from "@qianji/protocol";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowUp, Check, Copy, FileText, LoaderCircle, Pencil, RotateCcw, Sparkles } from "lucide-react";
 import { useFrontendService, useSessionState, useThemeState, type UiMessage } from "@qianji/client";
 import type { BoundRenderSlotFn } from "@qianji/client-slots";
 
-const CORE_SLASH_RE = /^\/([a-zA-Z0-9][a-zA-Z0-9:_-]*)(?:\s+([\s\S]*))?$/;
-const CORE_ATTACHED_FILES_RE = /(?:^|\r?\n\r?\n)附加的本地文件：\r?\n((?:- .+(?:\r?\n|$))+)\s*$/;
 
 function renderCoreUserContent(rawContent: string, skillSlugs: ReadonlySet<string>): {
   body: ReactNode;
   files: Array<{ fileName: string; path: string }>;
   hasBubble: boolean;
 } {
-  let text = rawContent;
-  const files: Array<{ fileName: string; path: string }> = [];
-  const attachMatch = CORE_ATTACHED_FILES_RE.exec(text);
-  if (attachMatch?.[1] !== undefined) {
-    for (const rawLine of attachMatch[1].split(/\r?\n/)) {
-      const line = rawLine.trim();
-      if (!line.startsWith("- ")) continue;
-      const idx = line.indexOf(": ");
-      if (idx > 2) {
-        files.push({ fileName: line.slice(2, idx).trim(), path: line.slice(idx + 2).trim() });
-      }
-    }
-    if (files.length > 0) text = text.slice(0, attachMatch.index).trimEnd();
-  }
+  const { text, files } = splitAttachedFiles(rawContent);
+  if (text.trim() === "") return { body: null, files, hasBubble: false };
+  const directive = readUserDirective(text, skillSlugs);
+  if (directive === null) return { body: text, files, hasBubble: true };
 
-  const trimmed = text.trim();
-  if (trimmed === "") return { body: null, files, hasBubble: false };
-  const match = CORE_SLASH_RE.exec(trimmed);
-  if (match?.[1] === undefined) return { body: text, files, hasBubble: true };
-
-  const cmdName = match[1];
-  const cmdArgs = (match[2] ?? "").trim();
-  const lower = cmdName.toLowerCase();
-  if (cmdName === "goal" && cmdArgs !== "") {
+  const { kind, rawCommand, displayName, args } = directive;
+  if (kind === "goal") {
     return {
       files,
       hasBubble: true,
       body: (
         <>
           <span className="qj-cmd-pill is-goal">🎯 /goal</span>{" "}
-          <span className="qj-cmd-objective">{cmdArgs}</span>
+          <span className="qj-cmd-objective">{args}</span>
         </>
       ),
     };
   }
-  if ((lower.startsWith("skill:") && cmdName.length > 6) || skillSlugs.has(lower)) {
-    const slug = lower.startsWith("skill:") ? cmdName.slice(6) : cmdName;
+  if (kind === "skill") {
     return {
       files,
       hasBubble: true,
       body: (
         <>
-          <span className="qj-cmd-pill is-skill" data-skill={slug}>
+          <span className="qj-cmd-pill is-skill" data-skill={displayName}>
             <Sparkles size={11} strokeWidth={2.1} className="qj-cmd-pill-icon" aria-hidden="true" />
             <span className="qj-cmd-skill-badge">技能</span>
-            <span className="qj-cmd-skill-name">{slug}</span>
+            <span className="qj-cmd-skill-name">{displayName}</span>
           </span>
-          {cmdArgs !== "" ? <>{" "}<span className="qj-cmd-args">{cmdArgs}</span></> : null}
+          {args !== "" ? <>{" "}<span className="qj-cmd-args">{args}</span></> : null}
         </>
       ),
     };
@@ -72,8 +53,8 @@ function renderCoreUserContent(rawContent: string, skillSlugs: ReadonlySet<strin
     hasBubble: true,
     body: (
       <>
-        <span className="qj-cmd-pill">/{cmdName}</span>
-        {cmdArgs !== "" ? <>{" "}<span className="qj-cmd-args">{cmdArgs}</span></> : null}
+        <span className="qj-cmd-pill">/{rawCommand}</span>
+        {args !== "" ? <>{" "}<span className="qj-cmd-args">{args}</span></> : null}
       </>
     ),
   };
@@ -137,14 +118,7 @@ export function CoreUserMessageRow({
   const sessionState = useSessionState();
   const workbenchService = useFrontendService("workbenchService");
   const requireCtrlEnter = themeState?.requireCtrlEnter === true;
-  const skillSlugs = useMemo(() => {
-    const slugs = new Set<string>();
-    for (const cmd of sessionState?.commands ?? []) {
-      if (cmd.name.startsWith("skill:")) slugs.add(cmd.name.slice(6).toLowerCase());
-      else if (cmd.source === "skill") slugs.add(cmd.name.toLowerCase());
-    }
-    return slugs;
-  }, [sessionState?.commands]);
+  const skillSlugs = useMemo(() => knownSkillNames(sessionState?.commands), [sessionState?.commands]);
   const parsedContent = useMemo(
     () => renderCoreUserContent(message.content, skillSlugs),
     [message.content, skillSlugs],

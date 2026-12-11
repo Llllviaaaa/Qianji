@@ -16,7 +16,7 @@ import {
   writeStoredSidebarPinned,
   writeStoredSize,
 } from "../../lib/panelLayout";
-import { normalizeLocalPath } from "../../lib/pathIdentity";
+import { localPathKey } from "@qianji/protocol";
 import {
   requestOpenHubPage,
   requestOpenSettings,
@@ -39,7 +39,7 @@ import {
   type SidebarUiCommand,
   type UiShellMode,
 } from "./navigationTypes";
-import { ServiceEmitter, shallowEqualObject, trackContextEffect } from "./shared";
+import { publishSnapshot, ServiceEmitter, trackContextEffect } from "./shared";
 
 export type {
   BotTaskHandoffPayload,
@@ -155,10 +155,7 @@ export class NavigationService extends Service {
 
   private publish(): void {
     const next = this.computeSnapshot();
-    if (!shallowEqualObject(this.internal.snapshot, next)) {
-      this.internal.snapshot = next;
-      this.internal.emitter.emit();
-    }
+    publishSnapshot(this.internal, next);
   }
 
   private syncDraftWorkspace(workspace: string): void {
@@ -266,9 +263,9 @@ export class NavigationService extends Service {
 
   forgetSessions(sessionFiles: readonly string[]): void {
     if (sessionFiles.length === 0) return;
-    const dropped = new Set(sessionFiles.map(normalizeLocalPath));
+    const dropped = new Set(sessionFiles.map(localPathKey));
     const keep = (route: NavigationRoute) =>
-      route.kind !== "session" || !dropped.has(normalizeLocalPath(route.file));
+      route.kind !== "session" || !dropped.has(localPathKey(route.file));
     this.internal.backStack = this.internal.backStack.filter(keep);
     this.internal.forwardStack = this.internal.forwardStack.filter(keep);
     this.publish();

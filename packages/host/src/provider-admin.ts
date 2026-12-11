@@ -7,13 +7,14 @@
  * `{ env }`. Nothing here writes a key into providers.json. After a change
  * the host reloads, so the adapters pick it up at once.
  */
+import type { ProviderKeySource } from "@qianji/protocol";
 import { existsSync, readFileSync } from "node:fs";
 import type { Context } from "@deepseek-ai/cordis";
 import { writeJsonAtomic } from "@qianji/kernel";
 import { LlmError, type ModelInfo, type SecretRef } from "@qianji/llm";
 import { ErrorCode, isRecord } from "@qianji/protocol";
 import { entryProblem, resolveActiveProtocolMap, type Api, type ProviderEntry } from "./providers.ts";
-import { RpcError } from "./rpc.ts";
+import { RpcError } from "@qianji/rpc";
 import { readSecretFile, writeSecretFile, type SecretCodec } from "./secrets.ts";
 
 export const name = "qianji-provider-admin";
@@ -43,7 +44,7 @@ export interface ProviderDraft {
 
 /** A configured provider for the form: everything but the key, and where the key comes from. */
 export interface ProviderConfigInfo extends Omit<ProviderEntry, "apiKey"> {
-  keySource: "none" | "stored" | "environment";
+  keySource: ProviderKeySource;
 }
 
 const secretId = (provider: string) => `provider/${provider}`;

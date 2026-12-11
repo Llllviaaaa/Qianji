@@ -39,10 +39,13 @@ import {
   hitTestPaneTarget,
   isPaneRegistered,
   listAvailableWorkbenchPanes,
+  MIN_SIDE_BY_SIDE_WIDTH,
   resolvePaneTitle,
+  stackTree,
   useSlotRegistryVersion,
   type WorkbenchTileSash,
 } from "./tilingHelpers";
+import { useElementWidth } from "./useElementWidth";
 import { WorkbenchPaneHeader } from "./WorkbenchPaneHeader";
 
 interface ActivePaneDrag {
@@ -61,6 +64,16 @@ const DROP_ZONE_LABELS: Readonly<Record<PaneDropZone, string>> = {
   right: "右侧并排",
   swap: "互换位置",
 };
+
+/** A drag released where it began ends in a click; keep it from also activating the button there. */
+function swallowNextClick(): void {
+  const swallow = (event: MouseEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  window.addEventListener("click", swallow, { capture: true, once: true });
+  window.setTimeout(() => window.removeEventListener("click", swallow, true), 0);
+}
 
 /** Dynamic tiling grid registered on `workbench.tilingGrid`, owning child slot `workbench.panes`. */
 export function CoreWorkbenchTilingGrid({
@@ -96,7 +109,13 @@ export function CoreWorkbenchTilingGrid({
   const [sideChatVisited, setSideChatVisited] = useState(false);
   const [prevSessionFile, setPrevSessionFile] = useState<string | null>(sessionFile);
   const [dragState, setDragState] = useState<ActivePaneDrag | null>(null);
-  const gridRef = useRef<HTMLDivElement>(null);
+  const gridRef = useRef<HTMLDivElement | null>(null);
+  const [gridElement, setGridElement] = useState<HTMLDivElement | null>(null);
+  const attachGrid = useCallback((node: HTMLDivElement | null) => {
+    gridRef.current = node;
+    setGridElement(node);
+  }, []);
+  const gridWidth = useElementWidth(gridElement);
   const dragCleanupRef = useRef<(() => void) | null>(null);
 
   if (activePanes.includes("terminal") && !terminalVisited) setTerminalVisited(true);
@@ -113,7 +132,9 @@ export function CoreWorkbenchTilingGrid({
   }, []);
 
   const effectiveTree = buildEffectiveTree(workbench?.layoutTree ?? null, activePanes);
-  const tileLayout = computeTileLayout(effectiveTree);
+  // Only the display stacks; the saved layout returns side by side once there is room.
+  const tooNarrow = gridWidth > 0 && gridWidth < MIN_SIDE_BY_SIDE_WIDTH;
+  const tileLayout = computeTileLayout(tooNarrow && effectiveTree !== null ? stackTree(effectiveTree) : effectiveTree);
   const isPaneMaximized = maximizedPaneId !== null && activePanes.includes(maximizedPaneId);
   const fullMaximized = rightMaximized || isPaneMaximized;
   const visibleMaximizedId = isPaneMaximized
@@ -158,7 +179,9 @@ export function CoreWorkbenchTilingGrid({
   ) => {
     if (event.button !== 0 || activePanes.length < 2 || fullMaximized || workbenchService === undefined) return;
     const originEl = event.target instanceof Element ? event.target : null;
-    if (originEl !== null && originEl.closest("button, input, a, select, textarea, [role='button']") !== null) return;
+    const control = originEl?.closest("button, input, a, select, textarea, [role='button']") ?? null;
+    // The title is the pane switcher button: dragging it moves the pane, clicking it still opens the switcher.
+    if (control !== null && !control.classList.contains("pid-wb-pane-switcher-btn")) return;
 
     dragCleanupRef.current?.();
     const startX = event.clientX;
@@ -197,6 +220,7 @@ export function CoreWorkbenchTilingGrid({
       const drop = latestTarget;
       const shouldCommit = activated && drop.targetId !== null && drop.targetId !== paneId && drop.zone !== null;
       cleanup();
+      if (activated) swallowNextClick();
       if (shouldCommit && drop.targetId !== null && drop.zone !== null) {
         workbenchService.swapOrDockPanes(paneId, drop.targetId, drop.zone);
       }
@@ -246,7 +270,7 @@ export function CoreWorkbenchTilingGrid({
   return (
     <>
       <div
-        ref={gridRef}
+        ref={attachGrid}
         className="pid-wb-panes-grid"
         hidden={activePanes.length === 0}
         data-pane-count={activePanes.length}

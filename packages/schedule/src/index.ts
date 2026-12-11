@@ -10,13 +10,14 @@
  * Rust scheduler keeps its own tasks for the Pi engine until P5, so the two
  * never fire the same task.
  */
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { randomUUID } from "node:crypto";
 import { Context, Service } from "@deepseek-ai/cordis";
 import type { RunOutcome } from "@qianji/agent";
-import { writeJsonAtomic } from "@qianji/kernel";
+import { writeFileAtomic, writeJsonAtomic } from "@qianji/kernel";
 import {
+  errorMessage,
   ErrorCode,
   type ScheduleListResult,
   type ScheduleRunsResult,
@@ -25,7 +26,7 @@ import {
   type ScheduledTaskInfo,
 } from "@qianji/protocol";
 import { RpcError } from "@qianji/rpc";
-import type { Session } from "@qianji/session";
+import { finalAssistantText, type Session } from "@qianji/session";
 import "@qianji/ui";
 import {
   clampIntervalMinutes,
@@ -116,7 +117,7 @@ export class Schedule extends Service {
         try {
           return fn();
         } catch (error) {
-          throw new RpcError(ErrorCode.InvalidParams, error instanceof Error ? error.message : String(error));
+          throw new RpcError(ErrorCode.InvalidParams, errorMessage(error));
         }
       };
 
@@ -139,7 +140,7 @@ export class Schedule extends Service {
           try {
             return { run: await this.run(taskId, "manual") };
           } catch (error) {
-            throw new RpcError(ErrorCode.InvalidParams, error instanceof Error ? error.message : String(error));
+            throw new RpcError(ErrorCode.InvalidParams, errorMessage(error));
           }
         },
         "schedule.cancel": (params) => {
@@ -297,7 +298,7 @@ export class Schedule extends Service {
       if (sessionId !== undefined) run.sessionId = sessionId;
     } catch (error) {
       run.status = "error";
-      run.output = error instanceof Error ? error.message : String(error);
+      run.output = errorMessage(error);
     } finally {
       this.running.delete(id);
     }
@@ -327,8 +328,7 @@ export class Schedule extends Service {
     handle.sessionId = session.id;
     session.append("model", model);
     session.append("label", { title: `${task.name}（定时）` });
-    const permissions = this.ctx.get("permissions") as { set(session: Session, change: { permission: string; agentMode: string }): number } | undefined;
-    permissions?.set(session, { permission: task.permissionMode, agentMode: "agent" });
+    this.ctx.get("permissions")?.set(session, { permission: task.permissionMode, agentMode: "agent" });
     const unattended = this.ctx.ui.markUnattended(session.id);
 
     let outcome: RunOutcome | undefined;
@@ -350,9 +350,7 @@ export class Schedule extends Service {
       unattended();
     }
     const reply = session.events.findLast((event) => event.type === "assistant");
-    const text = reply?.type === "assistant"
-      ? reply.data.content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("\n").trim()
-      : "";
+    const text = finalAssistantText(session.events);
     const error = reply?.type === "assistant" ? reply.data.error?.message : undefined;
     if (handle.cancelled) return { status: "cancelled", output: "Qianji cancelled this scheduled task.", sessionId: session.id };
     if (timedOut) return { status: "timed-out", output: `Scheduled task exceeded its ${timeoutMinutes(task)} minute timeout.`, sessionId: session.id };
@@ -404,7 +402,7 @@ export class Schedule extends Service {
     // ends); keep it to the latest runs once it has grown well past that.
     if (existsSync(this.config.runsFile) && readFileSync(this.config.runsFile, "utf8").split("\n").length > RUN_HISTORY_LIMIT * 4) {
       const kept = this.runs(undefined, RUN_HISTORY_LIMIT).reverse();
-      writeFileSync(this.config.runsFile, kept.map((run) => `${JSON.stringify(run)}\n`).join(""));
+      writeFileAtomic(this.config.runsFile, kept.map((run) => `${JSON.stringify(run)}\n`).join(""));
     }
     if (this.tasks.length > 0) this.persist();
   }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { extractInlineThinking, foldThinking } from "../src/lib/thinkingDisplay";
-import { mergeAssistantTurn } from "../src/lib/transcriptTurns";
+import { extractInlineThinking, foldThinking, mergeAssistantTurn } from "@qianji/protocol";
 import { test } from "vitest";
+import type { UiMessage } from "../src/types";
 
 test("thinking display", async () => {
   const raw = [
@@ -58,9 +58,9 @@ test("extractInlineThinking strips <think> and <thinking> tags for showThinking 
     { content: "某些开源模型会输出 `<think>` 或 `<thinking>` 标签。", thinking: undefined },
   );
 
-  const inlineMsg = {
+  const inlineMsg: UiMessage = {
     id: "m1",
-    role: "assistant" as const,
+    role: "assistant",
     content: "<thinking>内部推理步骤</thinking>\n对外可见结论",
     timestamp: 1_000,
   };

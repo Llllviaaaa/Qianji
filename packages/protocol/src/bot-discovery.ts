@@ -4,6 +4,8 @@
  */
 import type { BotSnapshotResult, BotTaskHandoffPayload } from "./bot-methods.ts";
 
+import type { Frequency } from "./methods.ts";
+
 export interface BotFeedSourceLink {
   label: string;
   url: string;
@@ -57,12 +59,13 @@ export interface BotFeedItem {
 export type BotIdeaSource = "ai" | "starter";
 export type BotIdeaSentiment = "more_like_this" | "not_interested";
 export type BotIdeaBuildStatus = "not_started" | "building" | "installed";
-export type BotIdeaCapabilityKind = "space" | "schedule" | "doc" | "goal" | "workbench" | "reminder";
+export const BOT_IDEA_CAPABILITY_KINDS = ["space", "schedule", "doc", "goal", "workbench", "reminder"] as const;
+export type BotIdeaCapabilityKind = (typeof BOT_IDEA_CAPABILITY_KINDS)[number];
 
 export interface BotIdeaSchedulePreset {
   name: string;
   prompt: string;
-  frequency: "interval" | "hourly" | "daily" | "weekdays" | "weekly" | "once";
+  frequency: Frequency;
   hour?: number;
   minute?: number;
   weekday?: number;

@@ -14,12 +14,12 @@ import {
   PluginConfigSchemaForm,
 } from "../src/components/plugins/PluginConfigSchemaForm";
 import { ToolCall } from "../src/components/ToolCall";
+import { findFileViewer } from "@qianji/protocol";
 import { CodeEditorTab } from "../src/components/workbench/CodeEditorTab";
 import {
   ClientContributionService,
   ClientStylesService,
   clientContributions,
-  matchFileViewer,
   matchToolRenderer,
 } from "../src/lib/clientContributions";
 import { BetterSidebarCompatService } from "../src/lib/clientPluginBootstrap";
@@ -471,7 +471,7 @@ describe("Phase 2: @qianji/client SDK, CSS @scope sandbox, PluginSlot & 6 busine
     });
 
     expect(
-      matchFileViewer(clientContributions.getSnapshot().fileViewers, { path: "data/app.sqlite" })?.id,
+      findFileViewer(clientContributions.getSnapshot().fileViewers, "data/app.sqlite")?.id,
     ).toBe("sqlite-viewer");
 
     useWorkbenchStore.setState({
@@ -506,7 +506,7 @@ describe("Phase 2: @qianji/client SDK, CSS @scope sandbox, PluginSlot & 6 busine
     expect(editorHtml).toContain('data-qj-plugin="sqlite-viewer-plugin"');
 
     await viewerFiber.dispose();
-    expect(matchFileViewer(clientContributions.getSnapshot().fileViewers, { path: "data/app.sqlite" })).toBeUndefined();
+    expect(findFileViewer(clientContributions.getSnapshot().fileViewers, "data/app.sqlite")).toBeUndefined();
   });
 
   it("generates zero-dependency offline plugin-types that pass tsc --noEmit in an isolated external directory", () => {

@@ -1,3 +1,4 @@
+import { sameLocalPath } from "@qianji/protocol";
 import { useEffect, useRef } from "react";
 import {
   Archive,
@@ -19,7 +20,6 @@ import {
   compactRelativeTime,
   formatSessionTitle,
   repoName,
-  sameLocalPath,
   type SidebarGroupMode,
   type SidebarSessionItem,
 } from "./sidebarHelpers";

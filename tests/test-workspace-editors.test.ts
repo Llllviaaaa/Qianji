@@ -2,19 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import {
   preferredEditorFor,
-  projectEditorChoice,
   relativeWorkspacePath,
-  rememberProjectEditor,
   resolveWorkspacePath,
 } from "../src/lib/workspaceEditors.ts";
-
-function memoryStorage() {
-  const values = new Map<string, string>();
-  return {
-    getItem: (key: string) => values.get(key) ?? null,
-    setItem: (key: string, value: string) => void values.set(key, value),
-  };
-}
 
 const EDITORS = [
   { id: "vscode", name: "Visual Studio Code", supportsLine: true },
@@ -22,21 +12,12 @@ const EDITORS = [
   { id: "visualstudio", name: "Visual Studio", supportsLine: false },
 ];
 
-test("remembers the editor per project and falls back in order", () => {
-  const storage = memoryStorage();
-  assert.equal(preferredEditorFor("D:\\Game", EDITORS, "system", storage)?.id, "vscode");
-  assert.equal(preferredEditorFor("D:\\Game", EDITORS, "visualstudio", storage)?.id, "visualstudio");
-
-  rememberProjectEditor("D:\\Game\\", "rider", storage);
-  // Separators, case and trailing slashes do not make a different project.
-  assert.equal(projectEditorChoice("d:/game", storage), "rider");
-  assert.equal(preferredEditorFor("D:/game", EDITORS, "visualstudio", storage)?.id, "rider");
-  assert.equal(preferredEditorFor("D:\\Web", EDITORS, "visualstudio", storage)?.id, "visualstudio");
-
+test("opens in the Settings default, else the first installed editor", () => {
+  assert.equal(preferredEditorFor(EDITORS, "visualstudio")?.id, "visualstudio");
+  assert.equal(preferredEditorFor(EDITORS, "system")?.id, "vscode");
   // An editor that is no longer installed is skipped.
-  rememberProjectEditor("D:\\Web", "cursor", storage);
-  assert.equal(preferredEditorFor("D:\\Web", EDITORS, "system", storage)?.id, "vscode");
-  assert.equal(preferredEditorFor("D:\\Web", [], "system", storage), null);
+  assert.equal(preferredEditorFor(EDITORS, "cursor")?.id, "vscode");
+  assert.equal(preferredEditorFor([], "system"), null);
 });
 
 test("resolves workspace-relative paths", () => {

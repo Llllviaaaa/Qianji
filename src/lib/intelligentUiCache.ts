@@ -1,8 +1,5 @@
+import { INTELLIGENT_UI_FENCE_LANGUAGE, normalizedToolName, type SessionIntelligentUiSummary } from "@qianji/protocol";
 import type { UiMessage } from "../types";
-import type { SessionIntelligentUiSummary } from "./intelligentUiSpec";
-import { normalizedToolName } from "./toolPresentation";
-
-export const INTELLIGENT_UI_FENCE_LANGUAGE = "intelligent-ui";
 
 interface IntelligentUiPrefixEntry {
   messages: readonly UiMessage[];

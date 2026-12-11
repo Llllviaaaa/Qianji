@@ -6,6 +6,7 @@
  * editor preview stage, with fallback to legacy `contributions.fileViewers` and
  * built-in text/markdown/image preview.
  */
+import { findFileViewer, localPathKey } from "@qianji/protocol";
 import { useCallback, useMemo, useState, type ReactElement } from "react";
 import { Code2, Columns2, ExternalLink, Eye, Folder, Save, X } from "lucide-react";
 import {
@@ -15,7 +16,6 @@ import {
   useSessionState,
   useWorkbenchState,
   useWorkspaceState,
-  type ClientFileViewerContribution,
   type OpenWorkbenchFile,
 } from "@qianji/client";
 import { Markdown } from "@qianji/client-primitives";
@@ -30,43 +30,16 @@ import { useSlotRegistryVersion } from "./tilingHelpers";
 
 const EMPTY_OPEN_FILES: readonly OpenWorkbenchFile[] = [];
 
-function normalizePathKey(p: string): string {
-  return p.trim().replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
-}
-
 function sameWorkspaceCwd(fileCwd: string | undefined, cwd: string): boolean {
   if (fileCwd === undefined || fileCwd === "" || cwd === "") return true;
-  return normalizePathKey(fileCwd) === normalizePathKey(cwd);
+  return localPathKey(fileCwd) === localPathKey(cwd);
 }
 
+/** The key a `workbench.fileViewer` slot entry registers for a file: its extension, dot included. */
 function extractExtension(filePath: string): string {
   const clean = filePath.trim().toLowerCase();
   const dot = clean.lastIndexOf(".");
   return dot >= 0 ? clean.slice(dot) : "";
-}
-
-function matchLegacyViewer(
-  viewers: readonly ClientFileViewerContribution[],
-  path: string,
-  mimeType?: string,
-): ClientFileViewerContribution | undefined {
-  const ext = extractExtension(path).replace(/^\./, "");
-  const lowerMime = mimeType?.trim().toLowerCase() ?? "";
-  for (const viewer of viewers) {
-    if (viewer.extensions !== undefined && ext !== "") {
-      for (const raw of viewer.extensions) {
-        if (raw.trim().toLowerCase().replace(/^\./, "") === ext) return viewer;
-      }
-    }
-    if (viewer.mimeTypes !== undefined && lowerMime !== "") {
-      for (const raw of viewer.mimeTypes) {
-        const pattern = raw.trim().toLowerCase();
-        if (pattern.endsWith("/*") && lowerMime.startsWith(pattern.slice(0, -1))) return viewer;
-        if (lowerMime === pattern) return viewer;
-      }
-    }
-  }
-  return undefined;
 }
 
 /** Core `"files"` / `"editor"` / `"code"` workbench pane. */
@@ -131,7 +104,7 @@ export function CoreCodeWorkspacePane({
   const slotViewerKey = activeFile === null ? "" : hasExtSlotViewer ? fileExt : activeFile.path;
   const legacyViewer =
     activeFile !== null && !hasSlotViewer
-      ? matchLegacyViewer(contributions.fileViewers, activeFile.path, activeFile.mimeType)
+      ? findFileViewer(contributions.fileViewers, activeFile.path, activeFile.mimeType)
       : undefined;
   const isMarkdown = fileExt === ".md" || fileExt === ".markdown";
   const isImage = activeFile?.isBinary === true && activeFile.mimeType?.startsWith("image/") === true;

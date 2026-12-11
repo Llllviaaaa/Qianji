@@ -2,13 +2,13 @@
  * Shared `SessionHandle` types, active-session pool adapter, and Fiber-bound
  * handle wrapper for `SessionService.retain()`.
  */
+import { parseSlashCommandText, errorMessage } from "@qianji/protocol";
 import type { Context } from "@deepseek-ai/cordis";
 import { describeError } from "../../lib/errors";
 import { clientContributions } from "../../lib/clientContributions";
 import {
   buildPromptPayload,
   harnessRuntimes,
-  parseLeadingSlashCommand,
   type HarnessRuntimes,
   type PromptInput,
   type RewindExecutionResult,
@@ -128,7 +128,7 @@ export interface SessionPoolEntry {
 }
 
 function describeSessionActionError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  return errorMessage(error);
 }
 
 export type IsolatedSlashOutcome =
@@ -155,20 +155,20 @@ export async function resolveIsolatedSlashCommand(options: {
   if (payload.images.length > 0) {
     return { kind: "passthrough", payload };
   }
-  const slash = parseLeadingSlashCommand(payload.message);
-  if (slash === null || (wasStreaming && slash.name !== "goal")) {
+  const slash = parseSlashCommandText(payload.message);
+  if (slash === null || (wasStreaming && slash.command !== "goal")) {
     return { kind: "passthrough", payload };
   }
-  if (slash.rawArgs.trim() === "" && (slash.name === "mcp" || slash.name === "skills")) {
-    if (requestOpenSettings(slash.name)) return { kind: "handled-silent" };
+  if (slash.args.trim() === "" && (slash.command === "mcp" || slash.command === "skills")) {
+    if (requestOpenSettings(slash.command)) return { kind: "handled-silent" };
   }
-  const handledByClient = await clientContributions.tryHandleSlashCommand(slash.name, slash.rawArgs, {
+  const handledByClient = await clientContributions.tryHandleSlashCommand(slash.command, slash.args, {
     cwd,
     sessionFile,
   });
   if (handledByClient) return { kind: "handled-silent" };
 
-  const commandResult = await runtimes.runCommand(runtimeId, slash.name, slash.rawArgs);
+  const commandResult = await runtimes.runCommand(runtimeId, slash.command, slash.args);
   if (!commandResult.handled) {
     return { kind: "passthrough", payload };
   }
@@ -186,8 +186,8 @@ export async function resolveIsolatedSlashCommand(options: {
   }
   const now = Date.now();
   const nonce = `${now}-${Math.random().toString(36).slice(2, 7)}`;
-  const outputText = commandResult.output ?? `已执行 \`/${slash.name}\`。`;
-  if (slash.name === "goal") {
+  const outputText = commandResult.output ?? `已执行 \`/${slash.command}\`。`;
+  if (slash.command === "goal") {
     return {
       kind: "direct-reply",
       userMessage: { id: `iso-slash-u-${nonce}`, role: "user", content: payload.message, timestamp: now },

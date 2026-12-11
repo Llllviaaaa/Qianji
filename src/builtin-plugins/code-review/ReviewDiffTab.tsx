@@ -4,6 +4,13 @@
  * Wired strictly via `@qianji/client` Frontend Cordis Services — zero internal
  * store imports or host component traversals.
  */
+import {
+  reviewCommentsOfMessages,
+  formatDraftCommentsPrompt,
+  type DraftReviewComment,
+  matchesReviewPath,
+  normalizeReviewPath,
+} from "@qianji/protocol";
 import { useMemo, useState, type ReactElement } from "react";
 import { GitBranch, RefreshCw, RotateCcw, Send, Sparkles } from "lucide-react";
 import {
@@ -22,14 +29,9 @@ import type {
 } from "@qianji/client-slots";
 import { DiffFileItemCard, type ComposeTarget } from "./DiffFileItemCard";
 import {
-  deriveAiReviewComments,
   deriveSessionEditedPaths,
-  formatDraftCommentsPrompt,
-  matchesReviewPath,
-  normalizeReviewPath,
   OVERSIZED_DIFF_THRESHOLD,
-  parseUnifiedDiff,
-  type LocalDraftComment,
+  reviewDiffFiles,
 } from "./diffUtils";
 
 type DiffFilter = "uncommitted" | "session" | "staged" | "unstaged";
@@ -100,14 +102,14 @@ function ReviewDiffTabFallback({
   const [filter, setFilter] = useState<DiffFilter>("uncommitted");
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [expandedOversized, setExpandedOversized] = useState<Record<string, boolean>>({});
-  const [draftComments, setDraftComments] = useState<readonly LocalDraftComment[]>([]);
+  const [draftComments, setDraftComments] = useState<readonly DraftReviewComment[]>([]);
   const [composing, setComposing] = useState<ComposeTarget | null>(null);
   const [composeText, setComposeText] = useState("");
   const [sending, setSending] = useState(false);
 
   const sessionPaths = useMemo(() => deriveSessionEditedPaths(messages), [messages]);
-  const aiComments = useMemo(() => deriveAiReviewComments(messages), [messages]);
-  const parsedFiles = useMemo(() => parseUnifiedDiff(git?.diff ?? ""), [git?.diff]);
+  const aiComments = useMemo(() => reviewCommentsOfMessages(messages), [messages]);
+  const parsedFiles = useMemo(() => reviewDiffFiles(git?.diff ?? ""), [git?.diff]);
 
   const handleRequestAiReview = () => {
     const prompt = "请审查当前未提交的代码更改，重点检查潜在缺陷、边界条件与回归风险，并使用 ::code-comment 标出具体位置。";
@@ -117,7 +119,7 @@ function ReviewDiffTabFallback({
 
   const handleSaveComment = () => {
     if (composing === null || composeText.trim() === "") return;
-    const created: LocalDraftComment = {
+    const created: DraftReviewComment = {
       id: `cr-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       file: composing.file,
       line: composing.line,
