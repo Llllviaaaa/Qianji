@@ -3,7 +3,7 @@ import { sendChatPrompt, showToast, usePluginConfig } from "@qianji/client";
 import { Link2, Quote, Share2 } from "lucide-react";
 
 export const name = "message-actions";
-export const inject = ["contributions"];
+export const inject = ["slots"];
 
 export interface MessageActionsConfig {
   enableShare?: boolean;
@@ -90,13 +90,11 @@ function AssistantMessageTools({
 }
 
 export function apply(ctx: Context): void {
-  ctx.contributions.registerMessageAction({
+  ctx.slots.register("conversation.message.actions", {
     id: "message-actions:assistant",
-    role: "assistant",
     order: 20,
-    render: ({ message, contentText }) => (
-      <AssistantMessageTools messageId={message.id} contentText={contentText} />
-    ),
+    component: ({ message, contentText }) =>
+      message.role === "assistant" ? <AssistantMessageTools messageId={message.id} contentText={contentText} /> : null,
   });
 }
 

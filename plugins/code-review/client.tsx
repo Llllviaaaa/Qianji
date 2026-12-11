@@ -3,10 +3,10 @@ import { openWorkbenchTab, sendChatPrompt } from "@qianji/client";
 import { GitCompare, Sparkles } from "lucide-react";
 
 export const name = "code-review";
-export const inject = ["contributions"];
+export const inject = ["menuService"];
 
 export function apply(ctx: Context): void {
-  ctx.contributions.registerMenuItem({
+  ctx.menuService.register({
     id: "code-review:open-panel-tools",
     location: "menubar.tools",
     label: "打开代码审查面板",
@@ -17,7 +17,7 @@ export function apply(ctx: Context): void {
     },
   });
 
-  ctx.contributions.registerMenuItem({
+  ctx.menuService.register({
     id: "code-review:run-ai-review-tools",
     location: "menubar.tools",
     label: "AI 审查未提交变更",
@@ -28,7 +28,7 @@ export function apply(ctx: Context): void {
     },
   });
 
-  ctx.contributions.registerMenuItem({
+  ctx.menuService.register({
     id: "code-review:thread-open-review",
     location: "thread.more",
     label: "打开代码审查面板",
@@ -38,7 +38,7 @@ export function apply(ctx: Context): void {
     },
   });
 
-  ctx.contributions.registerMenuItem({
+  ctx.menuService.register({
     id: "code-review:file-context-review",
     location: "file.context",
     label: "请 AI 审查此文件",

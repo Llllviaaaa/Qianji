@@ -27,7 +27,7 @@ import { SessionUsageUiStore } from "./store.ts";
 import { SESSION_USAGE_CSS } from "./styles.ts";
 
 export const name = "session-usage-client";
-export const inject = ["contributions", "styles"];
+export const inject = ["slots", "composerService", "styles"];
 
 export {
   formatApproxTokens,
@@ -63,21 +63,25 @@ export function apply(ctx: Context, rawConfig: SessionUsageClientConfig = {}): v
     };
   });
 
-  ctx.contributions.registerComposerStatus({
+  ctx.slots.register("composer.status", {
     id: "session-usage:cost",
-    position: "before-model",
     order: 20,
-    render: (slotContext) => <CostToolbarPill store={uiStore} slotContext={slotContext} />,
+    component: ({ position, isolated, cwd = "", sessionFile = null, variant }) =>
+      position === "before-model" && !isolated ? (
+        <CostToolbarPill store={uiStore} slotContext={{ cwd, sessionFile, variant }} />
+      ) : null,
   });
 
-  ctx.contributions.registerComposerStatus({
+  ctx.slots.register("composer.status", {
     id: "session-usage:ring",
-    position: "after-model",
     order: 20,
-    render: (slotContext) => <RingAndPopoverStatus store={uiStore} slotContext={slotContext} />,
+    component: ({ position, isolated, cwd = "", sessionFile = null, variant }) =>
+      position !== "before-model" && !isolated ? (
+        <RingAndPopoverStatus store={uiStore} slotContext={{ cwd, sessionFile, variant }} />
+      ) : null,
   });
 
-  ctx.contributions.registerSlashInterceptor({
+  ctx.composerService.registerSlashInterceptor({
     id: "session-usage:slash",
     order: 20,
     onSlashCommand: (cmdName, rawArgs) => {

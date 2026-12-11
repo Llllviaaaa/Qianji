@@ -16,10 +16,9 @@ import { createHost, type PluginEntry } from "../packages/host/src/host.ts";
 import { verifyPluginDirectory } from "../packages/host/src/plugin-verify.ts";
 import { generatePluginTypes } from "../scripts/generate-plugin-types.mjs";
 import {
-  ClientContributionRegistry,
-  ClientContributionService,
   ClientStylesService,
 } from "../src/lib/clientContributions.ts";
+import { ClientSlotsService, SlotRegistry } from "../src/kernel/slots/index.ts";
 
 interface MockClientHarness {
   session: ActiveSessionSnapshot;
@@ -976,18 +975,18 @@ describe("goal-tracker client GoalBar UX & SSR safety", () => {
     const dom = installMockDom();
     disposers.push(() => dom.restore());
 
-    const registry = new ClientContributionRegistry();
+    const slots = new SlotRegistry();
     const root = new Context();
-    await root.plugin(ClientContributionService, registry);
+    await root.plugin(ClientSlotsService, slots);
     await root.plugin(ClientStylesService);
     disposers.push(() => {
       void root.fiber.dispose();
+      slots.dispose();
     });
 
     await root.plugin(goalTrackerClient);
-    const snap = registry.getSnapshot();
-    const banner = snap.composerBanners.find((b) => b.id === "goal-tracker:banner");
-    expect(banner).toBeDefined();
+    const banner = slots.getListEntries("composer.banners").find((entry) => entry.id === "goal-tracker:banner");
+    if (banner === undefined) throw new Error("goal-tracker:banner is not registered");
 
     const injectedCss = dom.headChildren.map((n) => n.textContent).join("\n");
     expect(injectedCss).toContain("var(--qj-bg-surface)");
@@ -1022,7 +1021,7 @@ describe("goal-tracker client GoalBar UX & SSR safety", () => {
         } satisfies GoalRecord & { armed: boolean },
       } satisfies GoalSnapshot;
       const ssrHtml = renderToStaticMarkup(
-        createElement(() => banner?.render({ cwd: "/demo", sessionFile: "harness:sess-ssr", variant: "follow-up" }) ?? null),
+        createElement(banner.component, { cwd: "/demo", sessionFile: "harness:sess-ssr", variant: "follow-up" }),
       );
       expect(ssrHtml).toContain("SSR render check");
       expect(ssrHtml).toContain("第 1/256 轮");

@@ -28,7 +28,7 @@ import { OverviewTab } from "./ui-overview";
 import { PluginsHealthTab } from "./ui-plugins";
 
 export const name = "observability-client";
-export const inject = ["contributions", "styles"];
+export const inject = ["slots", "composerService", "styles"];
 
 type PanelViewId = "overview" | "logs" | "plugins";
 
@@ -243,22 +243,22 @@ function ObservabilityWorkbenchPanel({ slotContext }: { slotContext: WorkbenchSl
 export function apply(ctx: Context): void {
   ctx.styles.inject(OBSERVABILITY_CSS, "observability-styles");
 
-  ctx.contributions.registerStatusBarItem({
+  ctx.slots.register("shell.statusbar", {
     id: "observability-status-pill",
-    align: "right",
     order: 20,
-    render: (slotContext) => <ObservabilityStatusPill slotContext={slotContext} />,
+    component: ({ align, cwd = "", sessionFile = null }) =>
+      align === "right" ? <ObservabilityStatusPill slotContext={{ cwd, sessionFile }} /> : null,
   });
 
-  ctx.contributions.registerRightWorkbenchTab({
+  ctx.slots.register("workbench.panes", {
     id: "observability-panel",
-    label: "可观测",
-    icon: <Activity size={13} />,
+    key: "observability-panel",
     order: 25,
-    render: (slotContext) => <ObservabilityWorkbenchPanel slotContext={slotContext} />,
+    meta: { label: "可观测", icon: <Activity size={13} /> },
+    component: ({ cwd = "", sessionFile = null }) => <ObservabilityWorkbenchPanel slotContext={{ cwd, sessionFile }} />,
   });
 
-  ctx.contributions.registerSlashInterceptor({
+  ctx.composerService.registerSlashInterceptor({
     id: "observability-slash",
     order: 20,
     onSlashCommand: (cmdName, rawArgs) => {

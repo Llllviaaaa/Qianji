@@ -327,6 +327,7 @@ export function CoreComposerStatus({
   position = "after-model",
   isolated = false,
   sessionId,
+  ctx,
 }: SlotComponentProps<ComposerStatusSlotProps, "session-maybe">): ReactNode {
   const sessionState = useSessionState();
   const { snapshot: handleSnap } = useSessionHandle(sessionId);
@@ -341,8 +342,11 @@ export function CoreComposerStatus({
 
   const stats = variant === "follow-up" ? (handleSnap?.stats ?? sessionState?.stats ?? null) : null;
   const metrics = computeContextUsageMetrics(stats?.contextUsage);
-  const showBuiltInTelemetry =
-    position === "before-model" && (isolated || contributions.composerStatus.length === 0);
+  const registry = ctx?.get("slots")?.registry;
+  const hasPluginStatus =
+    contributions.composerStatus.length > 0 ||
+    (registry?.getListEntries("composer.status").some((entry) => (entry.component as unknown) !== CoreComposerStatus) ?? false);
+  const showBuiltInTelemetry = position === "before-model" && (isolated || !hasPluginStatus);
   const tokens = stats?.tokens;
   const costTitle =
     tokens !== undefined

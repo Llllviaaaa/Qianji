@@ -11,8 +11,8 @@ import { IconChevronDown } from "./DshIcons";
 import { IntelligentUiCard } from "./IntelligentUiCard";
 import { Markdown } from "./Markdown";
 import {
-  AssistantExtraActions,
   MessageIconActions,
+  PluginMessageActions,
   TerminalOrNoticeMessageRow,
 } from "./message/MessageActionToolbar";
 import {
@@ -304,11 +304,11 @@ export const Message = memo(function Message({
           copyTitle={copyTitle}
           className="dshc-turn-actions"
           extraActions={(
-            <AssistantExtraActions
+            <PluginMessageActions
               message={message}
-              assistantContent={assistantContent}
-              slotCwd={slotCwd}
-              slotSessionFile={slotSessionFile}
+              contentText={assistantContent}
+              cwd={slotCwd}
+              sessionFile={slotSessionFile}
             />
           )}
         />

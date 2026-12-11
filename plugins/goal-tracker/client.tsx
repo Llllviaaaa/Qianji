@@ -21,7 +21,7 @@ import {
 import { GOAL_TRACKER_CSS } from "./styles.ts";
 
 export const name = "goal-tracker";
-export const inject = ["contributions", "styles"];
+export const inject = ["slots", "styles"];
 
 export type { GoalPhase };
 export type GoalStatus = GoalPhase;
@@ -393,10 +393,15 @@ export { GoalBar as GoalBannerView };
 
 export function apply(ctx: Context): void {
   ctx.styles.inject(GOAL_TRACKER_CSS, "goal-tracker:styles");
-  ctx.contributions.registerComposerBanner({
+  ctx.slots.register("composer.banners", {
     id: "goal-tracker:banner",
     order: 20,
-    render: (context) => <GoalBar variant={context.variant} />,
+    component: ({ variant, isolated }) =>
+      isolated ? null : (
+        <div className="composer-plugin-banner">
+          <GoalBar variant={variant} />
+        </div>
+      ),
   });
 }
 

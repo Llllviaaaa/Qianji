@@ -10,9 +10,8 @@ import {
 } from "../../builtin-plugins/core-composer/composerKeys";
 import { useAppStore } from "../../store";
 import type { UiMessage } from "../../types";
-import { PluginSlot } from "../common/PluginSlot";
 import { WorkspaceFileOpenContext } from "../Markdown";
-import { MessageIconActions } from "./MessageActionToolbar";
+import { MessageIconActions, PluginMessageActions } from "./MessageActionToolbar";
 import {
   isUserMessageOverLineLimit,
   USER_BUBBLE_HIDDEN,
@@ -351,15 +350,11 @@ export function UserMessageRow({
               {extraSlotActions !== undefined ? (
                 extraSlotActions
               ) : (
-                <PluginSlot
-                  name="message.actions"
-                  messageRole="user"
-                  context={{
-                    cwd: slotCwd,
-                    sessionFile: slotSessionFile,
-                    message,
-                    contentText: message.content,
-                  }}
+                <PluginMessageActions
+                  message={message}
+                  contentText={message.content}
+                  cwd={slotCwd}
+                  sessionFile={slotSessionFile}
                 />
               )}
             </>

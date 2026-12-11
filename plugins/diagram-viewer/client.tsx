@@ -4,7 +4,7 @@ import { usePluginConfig } from "@qianji/client";
 import { Code2, Eye, Workflow } from "lucide-react";
 
 export const name = "diagram-viewer";
-export const inject = ["contributions", "styles"];
+export const inject = ["slots", "styles"];
 
 export interface DiagramViewerConfig {
   enableMermaid?: boolean;
@@ -133,12 +133,12 @@ const SCOPED_CSS = `
 
 export function apply(ctx: Context): void {
   ctx.styles.inject(SCOPED_CSS);
-  ctx.contributions.registerFileViewer({
+  // Below the built-in viewers, which claim the same files while their renderers are switched on.
+  ctx.slots.register("workbench.fileViewer", {
     id: "diagram-viewer:file",
-    label: "图表预览",
-    extensions: [".mmd", ".mermaid", ".puml", ".plantuml", ".wsd"],
-    order: 10,
-    render: ({ path, content }) => <DiagramFileViewer path={path} content={content} />,
+    matchKey: (path) => /\.(mmd|mermaid|puml|plantuml|wsd)$/i.test(path),
+    priority: -1,
+    component: ({ path, content }) => <DiagramFileViewer path={path} content={content} />,
   });
 }
 

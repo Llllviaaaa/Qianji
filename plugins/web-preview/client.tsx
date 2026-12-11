@@ -2,10 +2,10 @@ import type { Context } from "@deepseek-ai/cordis";
 import { openWorkbenchTab } from "@qianji/client";
 
 export const name = "web-preview";
-export const inject = ["contributions"];
+export const inject = ["composerService"];
 
 export function apply(ctx: Context): void {
-  ctx.contributions.registerSlashInterceptor({
+  ctx.composerService.registerSlashInterceptor({
     id: "web-preview:slash",
     order: 20,
     onSlashCommand: (cmd, rawArgs) => {

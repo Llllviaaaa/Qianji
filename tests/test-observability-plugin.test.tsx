@@ -37,13 +37,9 @@ import type {
 import { LogsTab } from "../plugins/observability/ui-logs.tsx";
 import { OverviewTab } from "../plugins/observability/ui-overview.tsx";
 import { PluginsHealthTab } from "../plugins/observability/ui-plugins.tsx";
-import { SlotEntryHost } from "../src/components/common/ErrorBoundary.tsx";
-import { PluginSlot } from "../src/components/common/PluginSlot.tsx";
-import {
-  ClientContributionService,
-  ClientStylesService,
-  clientContributions,
-} from "../src/lib/clientContributions.ts";
+import { registerFrontendServices } from "../src/kernel/services/index.ts";
+import { ClientSlotsService, SlotHost, SlotRegistry } from "../src/kernel/slots/index.ts";
+import { ClientStylesService, clientContributions } from "../src/lib/clientContributions.ts";
 import { tagFiberPluginId } from "../src/lib/clientPluginRuntime.ts";
 import { connectHarness } from "../src/lib/harnessClient.ts";
 import { HarnessRuntimes } from "../src/lib/harnessRuntime.ts";
@@ -621,12 +617,14 @@ describe("observability bundled official plugin", () => {
     }
   });
 
-  it("mounts observability-client in <PluginSlot> and <SlotEntryHost> without Hook/ErrorBoundary errors and cleans up on fiber.dispose()", async () => {
+  it("mounts observability-client into its slots without Hook/ErrorBoundary errors and cleans up on fiber.dispose()", async () => {
     const env = installMockStyleDom();
     try {
+      const slots = new SlotRegistry();
       const root = new Context();
-      await root.plugin(ClientContributionService, clientContributions);
+      await root.plugin(ClientSlotsService, slots);
       await root.plugin(ClientStylesService);
+      await registerFrontendServices(root, { shortcutTarget: null });
 
       root.on("internal/plugin", (createdFiber: object) => {
         tagFiberPluginId(createdFiber, "observability");
@@ -640,35 +638,33 @@ describe("observability bundled official plugin", () => {
       expect(styleNode?.textContent).toContain("@layer plugin-ui");
       expect(styleNode?.textContent).toContain('@scope ([data-qj-plugin="observability"])');
 
-      // 2. Render `status.bar` pill through `<PluginSlot>`
+      // 2. Render the `shell.statusbar` pill
       const statusBarHtml = renderToStaticMarkup(
-        createElement(PluginSlot, {
-          name: "status.bar",
-          align: "right",
-          context: { cwd: "/workspace/demo", sessionFile: null },
-        }),
+        <SlotHost
+          registry={slots}
+          rootCtx={root}
+          slotKey="shell.statusbar"
+          kind="list"
+          scope="root"
+          props={{ align: "right", cwd: "/workspace/demo", sessionFile: null }}
+        />,
       );
       expect(statusBarHtml).toContain('data-qj-plugin="observability"');
       expect(statusBarHtml).toContain('data-testid="observability-status-pill"');
       expect(statusBarHtml).toContain("观测");
-      expect(statusBarHtml).not.toContain("plugin-slot-fallback-");
 
-      // 3. Render `rightWorkbenchTabs` `"observability-panel"` through `<SlotEntryHost>`
-      const snap = clientContributions.getSnapshot();
-      const panelTab = snap.rightWorkbenchTabs.find((tab) => tab.id === "observability-panel");
-      expect(panelTab).toBeDefined();
-      expect(panelTab?.label).toBe("可观测");
-      if (panelTab === undefined) {
-        throw new Error("Expected observability-panel rightWorkbenchTab to be registered");
-      }
-
-      const slotContext = { cwd: "/workspace/demo", sessionFile: null };
+      // 3. Render the `"observability-panel"` workbench pane
+      expect(slots.getKeyedCandidates("workbench.panes", "observability-panel")[0]?.meta?.label).toBe("可观测");
 
       const panelHtml = renderToStaticMarkup(
-        <SlotEntryHost
-          entry={panelTab}
-          context={slotContext}
-          slotName="rightWorkbenchTabs"
+        <SlotHost
+          registry={slots}
+          rootCtx={root}
+          slotKey="workbench.panes"
+          kind="keyed"
+          scope="root"
+          routeKey="observability-panel"
+          props={{ cwd: "/workspace/demo", sessionFile: null }}
         />,
       );
       expect(panelHtml).toContain('data-qj-plugin="observability"');
@@ -783,7 +779,8 @@ describe("observability bundled official plugin", () => {
       expect(populatedPluginsHtml).toContain("AI 修复诊断");
 
       // 5. Verify `/logs` and `/obs` bare slash interceptor opens `observability-panel`
-      const slash = snap.slashInterceptors.find((item) => item.id === "observability-slash");
+      const slash = clientContributions.getSnapshot().slashInterceptors.find((item) => item.id === "observability-slash");
+      const slotContext = { cwd: "/workspace/demo", sessionFile: null };
       expect(slash).toBeDefined();
       expect(slash?.onSlashCommand("logs", "crash", slotContext)).toBe(false);
       expect(slash?.onSlashCommand("unknown", "", slotContext)).toBe(false);
@@ -797,10 +794,9 @@ describe("observability bundled official plugin", () => {
 
       // 6. Disposing the plugin fiber removes all slot entries and scoped <style> cleanly
       await fiber.dispose();
-      const afterDispose = clientContributions.getSnapshot();
-      expect(afterDispose.statusBarItems.find((i) => i.id === "observability-status-pill")).toBeUndefined();
-      expect(afterDispose.rightWorkbenchTabs.find((i) => i.id === "observability-panel")).toBeUndefined();
-      expect(afterDispose.slashInterceptors.find((i) => i.id === "observability-slash")).toBeUndefined();
+      expect(slots.getListEntries("shell.statusbar")).toEqual([]);
+      expect(slots.getKeyedCandidates("workbench.panes", "observability-panel")).toEqual([]);
+      expect(clientContributions.getSnapshot().slashInterceptors.find((i) => i.id === "observability-slash")).toBeUndefined();
       expect(env.head.querySelector('style[data-qj-plugin-style="observability"]')).toBeNull();
     } finally {
       env.restore();

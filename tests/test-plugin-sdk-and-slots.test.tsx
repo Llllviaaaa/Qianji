@@ -8,7 +8,8 @@ import ts from "typescript";
 import { afterEach, describe, expect, it } from "vitest";
 import { Context } from "@deepseek-ai/cordis";
 import * as qianjiClient from "@qianji/client";
-import { PluginSlot } from "../src/components/common/PluginSlot";
+import { PluginMessageActions } from "../src/components/message/MessageActionToolbar";
+import { clientSlotsRegistry } from "../src/kernel/slots";
 import {
   hasRenderableConfigSchema,
   PluginConfigSchemaForm,
@@ -373,58 +374,24 @@ describe("Phase 2: @qianji/client SDK, CSS @scope sandbox, PluginSlot & 6 busine
     expect(updates.at(-1)).toEqual({ mode: "accurate", endpoint: "https://api.qianji.dev" });
   });
 
-  it("mounts message.actions, status.bar, message.toolRenderer, and file.viewer (including BetterSidebarCompatService)", async () => {
-    // 1. message.actions & status.bar via <PluginSlot>
-    clientContributions.registerMessageAction({
+  it("mounts message.actions, message.toolRenderer, and file.viewer (including BetterSidebarCompatService)", async () => {
+    // 1. Buttons under a side chat message come from the `conversation.message.actions` slot
+    const removeAction = clientSlotsRegistry.register("conversation.message.actions", {
       id: "export-note",
       pluginId: "notes-plugin",
-      role: "assistant",
-      render: ({ contentText }) => createElement("span", { "data-testid": "note-action" }, `导出:${contentText}`),
+      component: ({ contentText }) => createElement("span", null, `导出:${contentText}`),
     });
-    clientContributions.registerStatusBarItem({
-      id: "branch-health",
-      pluginId: "health-plugin",
-      align: "right",
-      render: ({ cwd }) => createElement("span", null, `状态:${cwd}`),
-    });
-
-    const assistantActionsHtml = renderToStaticMarkup(
-      createElement(PluginSlot, {
-        name: "message.actions",
-        messageRole: "assistant",
-        context: {
-          cwd: "/repo",
-          sessionFile: null,
-          message: { id: "m1", role: "assistant", content: "答案正文", timestamp: 1 },
-          contentText: "答案正文",
-        },
+    const actionsHtml = renderToStaticMarkup(
+      createElement(PluginMessageActions, {
+        message: { id: "m1", role: "assistant", content: "答案正文", timestamp: 1 },
+        contentText: "答案正文",
+        cwd: "/repo",
+        sessionFile: null,
       }),
     );
-    expect(assistantActionsHtml).toContain("导出:答案正文");
-    expect(assistantActionsHtml).toContain('data-qj-plugin="notes-plugin"');
-
-    const userActionsHtml = renderToStaticMarkup(
-      createElement(PluginSlot, {
-        name: "message.actions",
-        messageRole: "user",
-        context: {
-          cwd: "/repo",
-          sessionFile: null,
-          message: { id: "m0", role: "user", content: "提问", timestamp: 0 },
-          contentText: "提问",
-        },
-      }),
-    );
-    expect(userActionsHtml).toBe("");
-
-    const statusBarHtml = renderToStaticMarkup(
-      createElement(PluginSlot, {
-        name: "status.bar",
-        align: "right",
-        context: { cwd: "/workspace/demo", sessionFile: null },
-      }),
-    );
-    expect(statusBarHtml).toContain("状态:/workspace/demo");
+    expect(actionsHtml).toContain("导出:答案正文");
+    expect(actionsHtml).toContain('data-qj-plugin="notes-plugin"');
+    removeAction();
 
     // 2. message.toolRenderer via <ToolCall>
     clientContributions.registerToolRenderer({

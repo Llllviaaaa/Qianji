@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Info, Terminal } from "lucide-react";
+import { SlotHost } from "@qianji/client-slots";
 import type { TranscriptDensity } from "../../lib/transcriptDensity";
 import type { UiMessage } from "../../types";
-import { PluginSlot } from "../common/PluginSlot";
 import { IconCheck, IconCopy } from "../DshIcons";
 import { Markdown } from "../Markdown";
 import { formatMessageClock } from "./messageHelpers";
@@ -121,22 +121,25 @@ export function TerminalOrNoticeMessageRow({
   );
 }
 
-export function AssistantExtraActions({
+/** Plugin buttons under a message, for transcripts the conversation plugin does not draw (side chat). */
+export function PluginMessageActions({
   message,
-  assistantContent,
-  slotCwd,
-  slotSessionFile,
+  contentText,
+  cwd,
+  sessionFile,
 }: {
   message: UiMessage;
-  assistantContent: string;
-  slotCwd: string;
-  slotSessionFile: string | null;
+  contentText: string;
+  cwd: string;
+  sessionFile: string | null;
 }) {
   return (
-    <PluginSlot
-      name="message.actions"
-      messageRole="assistant"
-      context={{ cwd: slotCwd, sessionFile: slotSessionFile, message, contentText: assistantContent }}
+    <SlotHost
+      slotKey="conversation.message.actions"
+      kind="list"
+      scope="session-maybe"
+      compact
+      props={{ cwd, sessionFile, message, contentText }}
     />
   );
 }
