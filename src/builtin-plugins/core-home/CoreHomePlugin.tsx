@@ -1,19 +1,17 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { ShieldAlert, ShieldCheck, Sparkles } from "lucide-react";
+import { ShieldAlert, ShieldCheck } from "lucide-react";
 import {
-  useClientContributions,
   useFrontendService,
   useNavigationState,
   useSessionState,
   useWorkspaceState,
   type AttachmentPayload,
-  type HomeQuickActionSlotContext,
 } from "@qianji/client";
 import {
-  LegacyContributionHost,
   SlotHost,
   type CoreShellStageProps,
   type HomeHeroSlotProps,
+  type HomeQuickActionSlotProps,
   type SlotComponentProps,
 } from "@qianji/client-slots";
 import { errorMessage } from "@qianji/protocol";
@@ -150,7 +148,6 @@ export function CoreHomeStage(props: SlotComponentProps<CoreShellStageProps, "se
   useNavigationState(ctx);
   const sessionSnap = useSessionState(ctx);
   const workspaceSnap = useWorkspaceState(ctx);
-  const contributions = useClientContributions();
 
   const slotsRegistry = ctx?.slots?.registry;
   const subscribeSlots = useCallback(
@@ -172,8 +169,7 @@ export function CoreHomeStage(props: SlotComponentProps<CoreShellStageProps, "se
   const sessionFile = props.sessionFile !== undefined ? props.sessionFile : (sessionSnap?.sessionFile ?? null);
   const workspaceOptions = workspaceSnap?.workspaceOptions ?? [];
   const trust = workspaceSnap?.trust;
-  const hasQuickActionsSlot = (slotsRegistry?.getEntries("home.quickActions").length ?? 0) > 0;
-  const showQuickActions = hasQuickActionsSlot || contributions.homeQuickActions.length > 0;
+  const showQuickActions = (slotsRegistry?.getEntries("home.quickActions").length ?? 0) > 0;
 
   // Keep Home preview session synced when user switches draftWorkspace (models, commands, git branch).
   useEffect(() => {
@@ -242,7 +238,7 @@ export function CoreHomeStage(props: SlotComponentProps<CoreShellStageProps, "se
     [effectiveCwd, environment, isQuickChat, navigationService, sessionService, workspaceService],
   );
 
-  const quickCtx: HomeQuickActionSlotContext = {
+  const quickCtx: HomeQuickActionSlotProps = {
     cwd: effectiveCwd,
     sessionFile,
     prefillComposer: (prompt: string) => {
@@ -311,45 +307,6 @@ export function CoreHomeStage(props: SlotComponentProps<CoreShellStageProps, "se
               {showQuickActions && (
                 <div className="dsh-home-starters" aria-label="快捷指令建议">
                   {renderSlot("home.quickActions", quickCtx)}
-                  {contributions.homeQuickActions.map((item) => {
-                    if (typeof item.render === "function") {
-                      return (
-                        <LegacyContributionHost
-                          key={item.id}
-                          pluginId={item.pluginId}
-                          entryId={item.id}
-                          boundaryEntryId={`legacy:home.quickActions:${item.id}`}
-                          slotKey="home.quickActions"
-                          legacySlot="home.quickActions"
-                          renderFn={item.render}
-                          context={quickCtx}
-                          compact
-                        />
-                      );
-                    }
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        className="dsh-home-starter-pill"
-                        data-qj-plugin={item.pluginId ?? "builtin"}
-                        onClick={() => {
-                          try {
-                            if (typeof item.onSelect === "function") {
-                              item.onSelect(quickCtx);
-                            } else if (typeof item.prompt === "string" && item.prompt.trim() !== "") {
-                              quickCtx.prefillComposer(item.prompt);
-                            }
-                          } catch (error) {
-                            console.error(`[core-home] homeQuickAction "${item.id}" failed:`, error);
-                          }
-                        }}
-                      >
-                        {item.icon ?? <Sparkles size={13} strokeWidth={1.8} />}
-                        <span>{item.label ?? item.id}</span>
-                      </button>
-                    );
-                  })}
                 </div>
               )}
 

@@ -2,7 +2,6 @@ import { aggregateDiffStats, errorMessage } from "@qianji/protocol";
 import { useMemo, useState } from "react";
 import { ChevronDown, Menu } from "lucide-react";
 import {
-  useClientContributions,
   useFrontendService,
   useMenusState,
   useNavigationState,
@@ -10,7 +9,7 @@ import {
   useThemeState,
   useWorkspaceState,
 } from "@qianji/client";
-import { LegacyContributionHost, type CoreShellTopbarProps, type SlotComponentProps } from "@qianji/client-slots";
+import type { CoreShellTopbarProps, SlotComponentProps } from "@qianji/client-slots";
 import { BotHandoffReturnChip } from "./CoreShellModeSwitch";
 import { resolveActiveSessionTitle } from "./shellHelpers";
 import { useDismissMenu } from "./useDismissMenu";
@@ -29,7 +28,6 @@ export function CoreShellTopbar(props: SlotComponentProps<CoreShellTopbarProps, 
   const workspaceSnap = useWorkspaceState(ctx);
   const themeSnap = useThemeState(ctx);
   useMenusState(ctx);
-  const contributions = useClientContributions();
 
   const slotsRegistry = ctx?.slots?.registry;
   useSlotRegistryVersion(slotsRegistry);
@@ -68,7 +66,7 @@ export function CoreShellTopbar(props: SlotComponentProps<CoreShellTopbarProps, 
   const threadMoreItems = menuService?.getItems("thread.more", { cwd, sessionFile }) ?? [];
 
   const hasActiveBotHandoff = (navSnap?.activeBotHandoff ?? null) !== null;
-  const hasHomeChrome = !sidebarVisible || contributions.topbarActions.length > 0 || hasActiveBotHandoff;
+  const hasHomeChrome = !sidebarVisible || hasActiveBotHandoff;
   if (newTask && hubView === null && !hasHomeChrome) {
     return null;
   }
@@ -322,25 +320,6 @@ export function CoreShellTopbar(props: SlotComponentProps<CoreShellTopbarProps, 
             )}
 
             {!newTask && cwd !== "" && git !== null && renderFactory("host.shell.gitAction", { cwd })}
-
-            {contributions.topbarActions.length > 0 && (
-              <div className="workspace-pane-controls">
-                {contributions.topbarActions.map((action) => (
-                  <span key={action.id} className="pid-wb-plugin-action">
-                    <LegacyContributionHost
-                      entryId={action.id}
-                      pluginId={action.pluginId}
-                      slotKey="topbarActions"
-                      legacySlot="topbarActions"
-                      boundaryEntryId={`legacy:topbarActions:${action.id}`}
-                      renderFn={action.render}
-                      context={{ cwd, sessionFile }}
-                      compact
-                    />
-                  </span>
-                ))}
-              </div>
-            )}
           </div>
         )}
       </div>

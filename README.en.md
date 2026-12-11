@@ -220,7 +220,7 @@ Every layer of Qianji is hot-pluggable (`builtin` < `user` < `workspace`) with m
 
 Also ships out of the box with a **full MCP host** (STDIO + Streamable HTTP, auto-deferral for large servers, `list_changed` live refresh, Resources/Prompts & DPAPI secrets), **CDP Browser Automation** (per-session isolated Edge/Chrome instances), and **Windows Computer Use** (read-only observation + approval-gated input).
 
-> Building a plugin? Extend the UI across **22 fault-isolated `<PluginSlot>` points** (native sidebar, settings pages, workbench tabs, menus, shortcuts, Markdown fences, file viewers, overlays) via `@qianji/client` with `@layer plugin-ui` + `@scope` CSS isolation. See the **[Plugin Development Guide](skills/qianji-plugin-development/SKILL.md)**.
+> Building a plugin? Extend the UI across **46 typed, fault-isolated slots (`ctx.slots`)** (native sidebar, settings pages, workbench tabs, menus, shortcuts, Markdown fences, file viewers, overlays) via `@qianji/client` with `@layer plugin-ui` + `@scope` CSS isolation. See the **[Plugin Development Guide](skills/qianji-plugin-development/SKILL.md)**.
 
 ---
 
@@ -283,7 +283,7 @@ Pop-Location
   <img src="docs/assets/architecture-diagram.svg" alt="Qianji Three-Plane Microkernel Architecture" width="100%" />
 </div>
 
-- **React 19 Renderer (`src/`)**: 4-slice Zustand store, pure transcript reducer, `@qianji/client` SDK, and 22 fault-isolated `<PluginSlot>` boundaries connected over loopback WebSocket JSON-RPC 2.0 with lossless `seq`/`liveSeq` resume.
+- **React 19 Renderer (`src/`)**: 4-slice Zustand store, pure transcript reducer, `@qianji/client` SDK, and 46 fault-isolated slots connected over loopback WebSocket JSON-RPC 2.0 with lossless `seq`/`liveSeq` resume.
 - **Tauri 2 Rust Shell (`src-tauri/`)**: Native window, single-instance lock, tray & prevent-sleep, Git/Hunk/PR engine, ConPTY terminals, streaming file search, Win32 computer helper, and Harness Host crash-backoff supervision.
 - **Harness Host (`packages/host`)**: Single compiled executable (`qianji-harness.exe`) powered by `@deepseek-ai/cordis`, orchestrating all LLM adapters, tools, sessions, MCP, schedules, and dynamic plugins in one process.
 

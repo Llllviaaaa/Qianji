@@ -1,10 +1,8 @@
 /**
- * Pure tiling layout math, slot-registry pane discovery, and fault-isolated
- * legacy contribution wrapper for `core-workbench` (ADR 0023).
+ * Pure tiling layout math and slot-registry pane discovery for `core-workbench` (ADR 0023).
  */
 import { useSyncExternalStore } from "react";
 import type {
-  ClientWorkbenchTabContribution,
   PaneDropZone,
   WorkbenchSplitDirection,
   WorkbenchTileNode,
@@ -244,19 +242,17 @@ export function isPaneRegistered(registry: SlotRegistry | undefined, paneId: str
   return candidates.some((entry) => !registry.abdication.isAbdicated("workbench.panes", entry.id, entry.pluginId));
 }
 
-/** Filter requested open panes strictly against live `workbench.panes` entries + legacy `rightWorkbenchTabs`. */
+/** Filter requested open panes strictly against live `workbench.panes` entries. */
 export function filterRegisteredPanes(
   openPanes: readonly string[],
   registry: SlotRegistry | undefined,
-  legacyTabs: readonly ClientWorkbenchTabContribution[],
 ): string[] {
-  const legacyIds = new Set(legacyTabs.map((tab) => tab.id));
   const out: string[] = [];
   const seen = new Set<string>();
   for (const raw of openPanes) {
     const id = raw.trim();
     if (id === "" || seen.has(id)) continue;
-    if (isPaneRegistered(registry, id) || legacyIds.has(id)) {
+    if (isPaneRegistered(registry, id)) {
       seen.add(id);
       out.push(id);
     }
@@ -325,15 +321,8 @@ const KNOWN_PANE_TITLES: Readonly<Record<string, string>> = {
   swarm: "蜂群",
 };
 
-export function resolvePaneTitle(
-  paneId: string,
-  registry: SlotRegistry | undefined,
-  legacyTabs: readonly ClientWorkbenchTabContribution[],
-): string {
-  const known = KNOWN_PANE_TITLES[paneId];
-  if (known !== undefined) return known;
-  const registered = registry?.getKeyedCandidates("workbench.panes", paneId)[0]?.meta?.label;
-  return registered ?? legacyTabs.find((tab) => tab.id === paneId)?.label ?? paneId;
+export function resolvePaneTitle(paneId: string, registry: SlotRegistry | undefined): string {
+  return KNOWN_PANE_TITLES[paneId] ?? registry?.getKeyedCandidates("workbench.panes", paneId)[0]?.meta?.label ?? paneId;
 }
 
 export interface AvailableWorkbenchPaneItem {
@@ -357,10 +346,9 @@ function canonicalSwitcherPaneId(rawKey: string): string {
   return trimmed;
 }
 
-/** Discover all registered non-abdicated right-workbench panes + legacy tabs for the header switcher. */
+/** Discover all registered non-abdicated right-workbench panes for the header switcher. */
 export function listAvailableWorkbenchPanes(
   registry: SlotRegistry | undefined,
-  legacyTabs: readonly ClientWorkbenchTabContribution[],
   activePanes: readonly string[] = [],
 ): AvailableWorkbenchPaneItem[] {
   const discovered = new Set<string>();
@@ -375,10 +363,6 @@ export function listAvailableWorkbenchPanes(
       }
     }
   }
-  for (const tab of legacyTabs) {
-    const key = canonicalSwitcherPaneId(tab.id);
-    if (key !== "") discovered.add(key);
-  }
   const orderedIds: string[] = [];
   for (const known of ORDERED_KNOWN_PANES) {
     if (discovered.has(known)) {
@@ -387,5 +371,5 @@ export function listAvailableWorkbenchPanes(
     }
   }
   for (const rest of discovered) orderedIds.push(rest);
-  return orderedIds.map((id) => ({ id, label: resolvePaneTitle(id, registry, legacyTabs) }));
+  return orderedIds.map((id) => ({ id, label: resolvePaneTitle(id, registry) }));
 }

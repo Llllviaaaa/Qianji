@@ -325,7 +325,7 @@ function mountMiniDom(node: ReactNode): { container: MiniEl; rerender: (next: Re
 async function createWorkbenchHarness(initialPlugins?: PluginInfo[]) {
   const root = new Context();
   const registry = new SlotRegistry();
-  const contributions = new ClientContributionRegistry(registry);
+  const contributions = new ClientContributionRegistry();
   await root.plugin(ClientSlotsService, registry);
   await registerFrontendServices(root, { contributionRegistry: contributions, shortcutTarget: null });
   const disposeScope = installSessionScopeAdapter(root);

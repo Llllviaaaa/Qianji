@@ -76,7 +76,7 @@ Verified cycle-free and boundary-clean by [`tests/test-package-boundaries.test.t
 | **Harness Host (Bot)** | `<dataDir>/bot/state.json`, `bot/harness.json` | `packages/host/src/bot/store*.ts`, `bot-host.ts`, `bot/connectors/oauth-shared.ts` | Isolated Bot Cordis runtime; OAuth connectors share canonical PKCE/loopback/HTML/retry primitives in `oauth-shared.ts`. (`BotCompanionHarness` extraction tracked in [PENDING_DECISIONS.md](PENDING_DECISIONS.md) PD-06.) |
 | **Renderer Core Store** | Unified `src/store/` (12 files, all `<= 449L`; `src/stores/` removed) | `src/store/index.ts` (`useAppStore`), `runtime.ts` + `runtimeConfigActions.ts`, `workbenchStore.ts` + `workbenchFileBuffers.ts`, `workbenchLayoutStore.ts`, `intelligentUiStore.ts`, `context.ts`, `sessions.ts`, `transcript.ts`, `ui.ts`, `types.ts` | Zero split store directories; `src/store/selectors.ts` dead file removed; all files within 500L budget. |
 | **Renderer Plugin Stores** | 5 plugin-local stores | `botStore.ts`, `botScheduleStore.ts`, `computerStudioStore.ts`, `live2dDirectorStore.ts`, `swarmStore.ts` | Scoped inside `src/builtin-plugins/{bot-mode,swarm}` (lazy chunking tracked in PD-09). |
-| **Renderer Service Mesh** | 11 Cordis frontend services + `@qianji/client-slots` (`LegacyContributionHost`) | `src/kernel/services/*` (`navigationService` + `navigationTypes`, `workspaceService` + `workspaceHelpers`, `workbenchService`, `composerService`, `sessionService`, etc.), `src/lib/storageKeys.ts` | **Zero `new CustomEvent(...)` in `src/`** (16 intra-frontend channels replaced with typed Cordis service bridges; only the 1 native Rust tray listener `qianji:set-shell-mode` remains in `navigationTypes.ts:160`); single `rewindController.bindTextBridge`; centralized `STORAGE_KEYS`. |
+| **Renderer Service Mesh** | 11 Cordis frontend services + `@qianji/client-slots` | `src/kernel/services/*` (`navigationService` + `navigationTypes`, `workspaceService` + `workspaceHelpers`, `workbenchService`, `composerService`, `sessionService`, etc.), `src/lib/storageKeys.ts` | **Zero `new CustomEvent(...)` in `src/`** (16 intra-frontend channels replaced with typed Cordis service bridges; only the 1 native Rust tray listener `qianji:set-shell-mode` remains in `navigationTypes.ts:160`); single `rewindController.bindTextBridge`; centralized `STORAGE_KEYS`. |
 | **Renderer Query Cache** | TanStack Query (`src/lib/queries.ts`) | **11** strictly live query keys (pruned from 24) | `workspaceEditors` routed through `queryKeys.workspaceEditors()` -> `workspaceService`. |
 
 ---
@@ -130,6 +130,6 @@ Verified cycle-free and boundary-clean by [`tests/test-package-boundaries.test.t
 
 ### Preserved External Plugin & Desktop Contracts (Verified Intact)
 All public compatibility guarantees remain 100% preserved and tracked in [PENDING_DECISIONS.md](PENDING_DECISIONS.md):
-- Legacy `ctx.contributions` & `dsh-better-sidebar` shim (PD-02)
+- `dsh-better-sidebar` shim, mapped onto the `workbench.*` slots (`ctx.contributions` was removed, ADR 0027)
 - Safe Mode (`Ctrl+Shift+Alt+R` / `--safe-mode`), slot Abdication, and overridable backend `agent-loop`
 - All `.pid-*` legacy CSS selectors (PD-07)

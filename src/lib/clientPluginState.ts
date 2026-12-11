@@ -332,10 +332,6 @@ export function getClientSlotLockout(
   return { locked: false };
 }
 
-export function getClientPluginRuntimeMetaSnapshot(): Readonly<Record<string, ClientPluginRuntimeMeta>> {
-  return runtimeMetaSnapshot;
-}
-
 export function getClientPluginRuntimeMeta(pluginId: string): ClientPluginRuntimeMeta | undefined {
   return runtimeMetaSnapshot[pluginId];
 }

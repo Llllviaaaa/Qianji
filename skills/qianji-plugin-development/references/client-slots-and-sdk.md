@@ -1,20 +1,19 @@
 # Frontend Microkernel (`ctx.slots`), Services, Primitives & `@qianji/client` SDK
 
-> **Before choosing a slot**, read [ui-placement-guide.md](ui-placement-guide.md) to pick **one** appropriate surface and avoid cluttering global chrome (`topbarActions`, `status.bar`, `leftSidebar`, `composerToolbar`, `overlays`).
+> **Before choosing a slot**, read [ui-placement-guide.md](ui-placement-guide.md) to pick **one** appropriate surface and avoid cluttering global chrome (`workbench.topbarControls`, `shell.statusbar`, `sidebar.sections`, `composer.toolbar`, `shell.overlays`).
 
 Qianji's React 19 renderer runs on a typed frontend microkernel (**ADR 0023**): every core UI region is implemented by Vite-bundled built-in plugins (`src/builtin-plugins/*`) bound to the same public contracts available to dynamic user/workspace plugins:
 
 - **`@qianji/client-slots`** — Typed slot tree (`SlotMap`, `ChildrenDecl`, `SlotScope`, `SlotKind`, `wrap`, `SlotFactoryMap`, `<SessionArea>`, `useResource`).
 - **`@qianji/client-store`** — Managed per-slot / per-factory-occurrence Store seats (`StoreDecl`, `createReactiveStore`, `useStoreValue`).
 - **`@qianji/client-primitives`** — 17 frozen, `--qj-*` token-driven UI primitives + 5 replaceable `SlotFactoryMap` primitive factories.
-- **`@qianji/client`** — Reactive hooks for the Frontend Cordis Service Mesh, Safe Mode / Slot Override hooks, and all backward-compatible SDK hooks & controlled host actions.
-- **Full Backward Compatibility** — All **22 `ctx.contributions` APIs**, existing `@qianji/client` exports, and `ctx.betterSidebar` remain 100% supported (mirrored internally onto `ctx.slots`) with zero breaking changes for existing plugins.
+- **`@qianji/client`** — Reactive hooks for the Frontend Cordis Service Mesh, Safe Mode / Slot Override hooks, SDK hooks & controlled host actions.
 
 ---
 
 ## 1. Typed `ctx.slots` Microkernel API (`@qianji/client-slots` & `@qianji/client-store`)
 
-Client plugins inject `["slots", "styles"]` (plus any frontend Cordis services they need) and run inside isolated child Fibers guarded by `<SlotKernelErrorBoundary>` / `<SlotEntryHost>`. Uncaught synchronous throws or Hook violations isolate cleanly to that slot entry, report `clientError` (`phase: "load" | "render"`) to Host (`qianji_inspect(topic: "plugins")`), and trigger automatic **abdication fallback** on replaceable core slots.
+Client plugins inject `["slots", "styles"]` (plus any frontend Cordis services they need) and run inside isolated child Fibers guarded by `<SlotKernelErrorBoundary>`. Uncaught synchronous throws or Hook violations isolate cleanly to that slot entry, report `clientError` (`phase: "load" | "render"`) to Host (`qianji_inspect(topic: "plugins")`), and trigger automatic **abdication fallback** on replaceable core slots.
 
 ### 1.1 `SlotMap` Declaration Merging & the 46 Canonical Core Slots
 
@@ -34,7 +33,7 @@ declare module "@qianji/client-slots" {
 }
 ```
 
-Qianji ships **46 canonical core slots** (`CoreSlotMap` & `CORE_SLOT_SPECS` in `src/kernel/slots/coreSlotMap.ts`). Query the live hierarchical tree and legacy mappings anytime via `qianji_inspect(topic: "slot_tree")`:
+Qianji ships **46 canonical core slots** (`CoreSlotMap` & `CORE_SLOT_SPECS` in `src/kernel/slots/coreSlotMap.ts`). Query the live hierarchical tree anytime via `qianji_inspect(topic: "slot_tree")`:
 
 | Area (Count) | Slot Keys (`kind` / `scope`) |
 | :--- | :--- |
@@ -104,7 +103,7 @@ function CustomComposer({ sessionId, sessionKey, store, selected, renderSlot }: 
       <Badge variant="brand">overlay: true</Badge>
       <textarea value={value} onChange={(e) => store.set(e.target.value)} />
       <div>
-        <span>保留底层草稿：{underlying?.draft.length ?? 0} 字</span>
+        <span>保留底层草稿：{typeof underlying?.draft === "string" ? underlying.draft.length : 0} 字</span>
         {renderSlot("demo.composerFooter", { sessionId })}
         <Button size="sm" variant="primary" onClick={() => void sendChatPrompt(value)}>发送</Button>
       </div>
@@ -207,10 +206,10 @@ Qianji's CSS cascade order in `src/styles/index.css` is:
 
 - `tool-only` — Pure Host tool plugin (`index.ts`, zero UI chrome).
 - `ui-slot-widget` — Quiet Client-only widget mounted in `workbench.inspector.sections` (zero global chrome clutter).
-- `fullstack-panel` — Host RPC/tool + Right Workbench panel (`registerRightWorkbenchTab`) paired with a `menubar.tools` command (auto-discovered in Right Workbench switcher & Inspector; no topbar clutter).
+- `fullstack-panel` — Host RPC/tool + Right Workbench panel (`workbench.panes`) paired with a `menubar.tools` command (auto-discovered in Right Workbench switcher & Inspector; no topbar clutter).
 - `connector` (`packages/host/src/plugin-templates-connector.ts`) — Bot Mode Connector plugin with `qianji.{targets,connectors}` and `ctx.connectors.register(...)`.
 - **`core-override`** (`packages/host/src/plugin-templates-core.ts`) — Generates `package.json`, `tsconfig.json`, and `client.tsx` implementing a typed `composer.main` `overlay: true` override with `SlotMap` declaration merging, a nested child `list` slot, `useComposerState` draft preservation, and `@qianji/client-primitives`.
-- **`global-skin`** (`packages/host/src/plugin-templates-core.ts`) — Generates `package.json`, `tsconfig.json`, `env.d.ts`, `skin.global.css`, and `client.tsx` combining static `*.global.css` import, `configSchema`-driven `ctx.styles.injectGlobal()`, and `ctx.contributions.registerTheme()`.
+- **`global-skin`** (`packages/host/src/plugin-templates-core.ts`) — Generates `package.json`, `tsconfig.json`, `env.d.ts`, `skin.global.css`, and `client.tsx` combining static `*.global.css` import, `configSchema`-driven `ctx.styles.injectGlobal()`, and `ctx.themeService.registerTheme()`.
 
 ---
 
@@ -258,18 +257,16 @@ A user or trusted workspace plugin can replace Qianji's entire Agent loop by shi
 
 ---
 
-## 8. Backward-Compatible `ctx.contributions` (All 22 APIs) & Legacy SDK
+## 8. Recipes, SDK Actions & `dsh-better-sidebar`
 
-All 22 `ctx.contributions` methods (inject `["contributions"]`) remain **100% backward-compatible** and auto-dispose on reload or disable. Existing plugins need zero migration; Qianji mirrors every contribution into `ctx.slots` automatically.
+Everything a client plugin adds goes through `ctx.slots` (UI) or a frontend service (commands, menus, themes). All registrations are removed automatically when the plugin reloads or is disabled.
 
-### 8.1 Quick `ctx.contributions` Client Entry Example
-
-> **Note**: The snippet below demonstrates each individual chrome API in isolation — pick **only** the single surface your plugin actually needs (see [ui-placement-guide.md](ui-placement-guide.md)); do not register all of them in one plugin.
+### 8.1 A Workbench Panel with a Menu Entry
 
 ```tsx
 import type { Context } from "@deepseek-ai/cordis";
 import { Database } from "lucide-react";
-import { useActiveSession, useHostRpcQuery, openWorkbenchTab } from "@qianji/client";
+import { openWorkbenchTab, useActiveSession, useHostRpcQuery } from "@qianji/client";
 
 function SqliteWorkbenchPanel() {
   const { cwd } = useActiveSession();
@@ -288,19 +285,19 @@ function SqliteWorkbenchPanel() {
 }
 
 export const name = "sqlite-explorer-client";
-export const inject = ["contributions", "styles"];
+export const inject = ["slots", "menuService"];
 
 export function apply(ctx: Context): void {
-  ctx.contributions.registerRightWorkbenchTab({
+  ctx.slots.register("workbench.panes", {
     id: "sqlite-explorer-tab",
-    label: "SQLite",
-    icon: <Database size={13} />,
-    render: () => <SqliteWorkbenchPanel />,
+    key: "sqlite-explorer-tab",
+    meta: { label: "SQLite", icon: <Database size={13} /> },
+    component: () => <SqliteWorkbenchPanel />,
   });
 
-  // Right Workbench auto-discovers extension tabs in its switcher & Inspector.
-  // Pair with a quiet Tools menu entry instead of adding a persistent topbar button.
-  ctx.contributions.registerMenuItem({
+  // The right workbench lists named panes in its switcher & Inspector.
+  // Pair it with a quiet Tools menu entry instead of a persistent topbar button.
+  ctx.menuService.register({
     id: "sqlite-explorer-open",
     location: "menubar.tools",
     label: "SQLite Explorer",
@@ -311,76 +308,75 @@ export function apply(ctx: Context): void {
 }
 ```
 
-### 8.2 Complete 22 `ctx.contributions` Reference
+### 8.2 Where Each Kind of UI Goes
 
-| Slot Name | Registration Method | Key Options | `render(ctx)` / Callback Arguments |
+| You want | Register into | Entry fields | Props your component receives |
 | :--- | :--- | :--- | :--- |
-| `pages` | `ctx.contributions.registerPage` | `{ id, label, icon?, order?, render }` | `{ cwd, sessionFile }` |
-| `leftSidebar` | `ctx.contributions.registerLeftSidebar` | `{ id, order?, render }` | `{ cwd, sessionFile }` |
-| `rightWorkbenchTabs` | `ctx.contributions.registerRightWorkbenchTab` | `{ id, label, icon?, order?, render }` | `{ cwd, sessionFile }` |
-| `bottomPanelTabs` | `ctx.contributions.registerBottomPanelTab` | `{ id, label, icon?, order?, render }` | `{ cwd, sessionFile }` |
-| `topbarActions` | `ctx.contributions.registerTopbarAction` | `{ id, order?, render }` | `{ cwd, sessionFile }` |
-| `composerToolbar` | `ctx.contributions.registerComposerToolbar` | `{ id, order?, render }` | `{ cwd, sessionFile, variant }` |
-| `composerStatus` | `ctx.contributions.registerComposerStatus` | `{ id, position?: "before-model" \| "after-model", order?, render }` | `{ cwd, sessionFile, variant }` |
-| `composerBanners` | `ctx.contributions.registerComposerBanner` | `{ id, order?, render }` | `{ cwd, sessionFile, variant }` |
-| `overlays` | `ctx.contributions.registerOverlay` | `{ id, order?, render }` | `{ cwd, sessionFile }` |
-| `message.actions` | `ctx.contributions.registerMessageAction` | `{ id, role?: "user" \| "assistant" \| "both", order?, render }` | `{ cwd, sessionFile, message, contentText }` |
-| `message.toolRenderer` | `ctx.contributions.registerToolRenderer` | `{ id, toolNames: string[], order?, render }` | `{ cwd, sessionFile, call, state }` |
-| `file.viewer` | `ctx.contributions.registerFileViewer` | `{ id, label?, extensions?: string[], mimeTypes?: string[], order?, render }` | `{ cwd, sessionFile, path, content, isBinary, mimeType, dataBase64, size }` |
-| `status.bar` | `ctx.contributions.registerStatusBarItem` | `{ id, align?: "left" \| "right", order?, render }` | `{ cwd, sessionFile }` |
-| `home.quickActions` | `ctx.contributions.registerHomeQuickAction` | `{ id, label?, icon?, prompt?, order?, onSelect?, render? }` | `{ cwd, sessionFile, prefillComposer, sendPrompt }` |
-| `slashInterceptors` | `ctx.contributions.registerSlashInterceptor` | `{ id, order?, onSlashCommand }` | `(name, rawArgs, { cwd, sessionFile }) => boolean \| Promise<boolean>` |
-| `rewindHandlers` | `ctx.contributions.registerRewindHandler` | `{ id, order?, onRewindMessage, onOpenTimeline? }` | `(message: UiMessage) => boolean \| Promise<boolean>` |
-| `settings.pages` | `ctx.contributions.registerSettingsPage` | `{ id, label, icon?, heading?, subtitle?, order?, wide?, render }` | `{ cwd, sessionFile, page, closeSettings }` |
-| `settings.sections` | `ctx.contributions.registerSettingsSection` | `{ id, page, title?, order?, render }` | `{ cwd, sessionFile, page, closeSettings }` |
-| `menus` | `ctx.contributions.registerMenuItem` | `{ id, location, label, icon?, shortcut?, order?, danger?, when?, disabled?, onSelect }` | depends on `location` (see below) |
-| `keybindings` | `ctx.contributions.registerKeybinding` | `{ id, key, label?, order?, allowInEditable?, run }` | `{ cwd, sessionFile }` |
-| `markdown.codeBlock` | `ctx.contributions.registerCodeBlockRenderer` | `{ id, languages: string[], order?, render }` | `{ cwd, sessionFile, language, code }` |
-| `themes` | `ctx.contributions.registerTheme` | `{ id, label, mode, scope?, sourcePath?, palette? }` | Registers an `AppearanceThemeDefinition` |
+| Full page in the main stage | `hub.pages` | `key` (page id), `meta.label` (lists it in the sidebar), `meta.icon?` | `pageId`, `cwd`, `sessionFile`, `onClose` |
+| Right workbench panel | `workbench.panes` | `key` (pane id), `meta.label`, `meta.icon?` | `paneId`, `active`, `cwd`, `sessionFile`, `onClose` |
+| Bottom panel tab | `workbench.bottom.tabs` | `key` (tab id), `meta.label`, `meta.icon?` | `tabId`, `active`, `cwd`, `sessionFile` |
+| Left sidebar block | `sidebar.sections` | `order?` | `cwd`, `sessionFile` |
+| Topbar button | `workbench.topbarControls` | `order?` | `cwd`, `sessionFile` |
+| Status bar item | `shell.statusbar` | `order?`; drawn once per side, so return `null` unless `align` is yours | `cwd`, `sessionFile`, `align` |
+| Floating overlay | `shell.overlays` | `order?` | `cwd`, `sessionFile` |
+| Composer button | `composer.toolbar` | `order?` | `cwd`, `sessionFile`, `variant` |
+| Composer status pill | `composer.status` | `order?`; drawn before and after the model picker, so check `position`. Replaces the built-in cost/context readout | `position`, `cwd`, `sessionFile`, `variant` |
+| Banner above the composer | `composer.banners` | `order?` | `cwd`, `sessionFile`, `variant` |
+| Button under a message | `conversation.message.actions` | `order?` | `message`, `contentText`, `cwd`, `sessionFile` |
+| Card for a tool call | `conversation.toolCall` | `key`: tool name(s), `prefix*` allowed | `call`, `state`, `cwd`, `sessionFile` |
+| Viewer for a file type | `workbench.fileViewer` | `matchKey(key)`, called with the file path and then its MIME type | `path`, `content`, `isBinary`, `mimeType`, `dataBase64`, `size`, `truncated`, `cwd` |
+| Renderer for a code fence | `conversation.markdown.codeBlock` | `key`: fence language(s). Replaces the built-in Mermaid/PlantUML renderer if you claim those | `language`, `code`, `cwd`, `sessionFile` |
+| Starter on the New Chat screen | `home.quickActions` | `order?` | `prefillComposer`, `sendPrompt`, `cwd`, `sessionFile` |
+| Settings page | `settings.pages` | `key: "plugin:<id>"`, `meta: { label, icon?, heading?, subtitle?, wide? }` | `page`, `closeSettings`, `cwd`, `sessionFile` |
+| Section on a Settings page | `settings.sections` | `order?`; drawn on every page, so return `null` unless `page` is yours | `page`, `closeSettings`, `cwd`, `sessionFile` |
 
-### 8.3 High-Value Contribution Patterns
+Things that are not UI go to a service:
 
-- **Custom Tool Card (`message.toolRenderer`)**: Render rich UI for your plugin's tools (supports exact names or prefix wildcards like `"sqlite_*"`) without touching host message renderers:
-  ```tsx
-  import type { Context } from "@deepseek-ai/cordis";
+| You want | Call | `inject` |
+| :--- | :--- | :--- |
+| Menu item | `ctx.menuService.register({ id, location, label, icon?, shortcut?, order?, danger?, when?, disabled?, onSelect })` | `"menuService"` |
+| Keyboard shortcut | `ctx.shortcutService.register({ id, key, label?, priority?, order?, allowInEditable?, when?, run })` | `"shortcutService"` |
+| Intercept a slash command | `ctx.composerService.registerSlashInterceptor({ id, order?, onSlashCommand })` — return `true` to consume it | `"composerService"` |
+| Take over message rewind | `ctx.composerService.registerRewindHandler({ id, order?, onRewindMessage, onOpenTimeline? })` | `"composerService"` |
+| Appearance theme | `ctx.themeService.registerTheme({ id, label, mode, scope?, palette? })` | `"themeService"` |
 
-  export function registerSqliteCard(ctx: Context): void {
-    ctx.contributions.registerToolRenderer({
-      id: "sqlite-query-card",
-      toolNames: ["sqlite_query", "sqlite_*"],
-      render: ({ call, state }) => (
-        <div className="sqlite-card">
-          <strong>{call.name} ({state})</strong>
-          <pre>{typeof call.result === "string" ? call.result : JSON.stringify(call.args)}</pre>
-        </div>
-      ),
-    });
-  }
-  ```
-- **Custom File Viewer (`file.viewer`)**: Render binary or domain files (`.sqlite`, `.xlsx`, `.mermaid`, `.glb`) inside the Right Workbench editor/preview pane:
-  ```tsx
-  import type { Context } from "@deepseek-ai/cordis";
+### 8.3 Tool Cards and File Viewers
 
-  export function registerMermaidViewer(ctx: Context): void {
-    ctx.contributions.registerFileViewer({
-      id: "mermaid-viewer",
-      label: "Mermaid Diagram",
-      extensions: [".mmd", ".mermaid"],
-      render: ({ path, content, size }) => (
-        <div className="mermaid-preview">
-          <h4>{path} ({size} bytes)</h4>
-          <pre>{content}</pre>
-        </div>
-      ),
-    });
-  }
-  ```
+```tsx
+import type { Context } from "@deepseek-ai/cordis";
 
-### 8.4 Settings, Menus, Shortcuts & Markdown Fences
+export const inject = ["slots"];
 
-- **Settings pages (`settings.pages`)**: Each page gets an entry under the collapsible **扩展** group in the Settings left sidebar (`plugin:<id>`; becomes searchable automatically at 6+ extension pages). Call `openSettingsPage("<id>")` to open Settings directly on that page (`"general"`, `"appearance"`, `"providers"`, `"plugins"`, `"slots"`, or your plugin page id). Pages use the narrow column (`740px`) by default; set `wide: true` for card grids. Registering a Settings page automatically hides the duplicate inline **配置** button on the plugin's card under **扩展插件** so configuration has a single conflict-free owner (use `configSchema` alone for lightweight inline options, or `registerSettingsPage` for a full custom Settings page).
-- **Settings sections (`settings.sections`)**: Each section is a titled card appended to a page. Set `page` to a built-in page (`"general" | "appearance" | "providers" | "plugins"`) or to the `id` of a plugin settings page. Store values with your plugin's `configSchema` and `usePluginConfig`, or through your own Host RPC methods.
-- **Menu items (`menus`)**: The `location` field picks the menu and the context type:
+export function apply(ctx: Context): void {
+  ctx.slots.register("conversation.toolCall", {
+    id: "sqlite-query-card",
+    key: ["sqlite_query", "sqlite_*"],
+    component: ({ call, state }) => (
+      <div className="sqlite-card">
+        <strong>{call.name} ({state})</strong>
+        <pre>{typeof call.result === "string" ? call.result : JSON.stringify(call.args)}</pre>
+      </div>
+    ),
+  });
+
+  ctx.slots.register("workbench.fileViewer", {
+    id: "mermaid-viewer",
+    matchKey: (key) => /\.(mmd|mermaid)$/i.test(key),
+    component: ({ path, content, size }) => (
+      <div className="mermaid-preview">
+        <h4>{path} ({size} bytes)</h4>
+        <pre>{content}</pre>
+      </div>
+    ),
+  });
+}
+```
+
+### 8.4 Settings, Menus, Shortcuts, Slash Commands & Code Fences
+
+- **Settings pages**: each gets an entry under the collapsible **扩展** group in the Settings sidebar (searchable at 6+ extension pages). `openSettingsPage("<id>")` opens Settings on it. Pages use the narrow column (`740px`) unless `meta.wide` is set. A plugin with a Settings page no longer shows the inline **配置** button on its card under **扩展插件**, so configuration has one owner.
+- **Settings sections**: draw your own `<section className="settings-layered-section settings-plugin-section">` with a heading. Store values with your plugin's `configSchema` and `usePluginConfig`, or through your own Host RPC methods.
+- **Menu items**: `location` picks the menu and the context type:
 
   | `location` | Menu | Callback context |
   | :--- | :--- | :--- |
@@ -391,54 +387,67 @@ export function apply(ctx: Context): void {
   | `sidebar.thread` | Right-click menu on a session row in the left sidebar | `{ cwd, sessionFile, title }` (the row's session, not the active one) |
   | `file.context` | Right-click menu on file paths (transcript links, tool cards, workbench file tree) | `{ cwd, sessionFile, path, absolutePath, line? }` |
 
-  `when` hides an item and `disabled` greys it out. If `when`, `disabled` or `onSelect` throws, the error is reported as the plugin's `clientError`; it never breaks the host menu. `shortcut` is only a hint; pair it with `registerKeybinding`.
-- **Keybindings (`keybindings`)**: `key` takes chords such as `"Ctrl+Shift+K"`, `"Alt+F2"` or `"F6"` (`Cmd`/`Meta` count as `Ctrl`). Safe Mode (`Ctrl+Shift+Alt+R`), built-in shortcuts, and keys already handled by the composer, code editor or terminal always win. Bindings also stay quiet in text fields unless `allowInEditable: true`.
-- **Markdown fences (`markdown.codeBlock`)**: `languages` claims fence languages (case-insensitive) in chat Markdown. A plugin renderer runs before the built-in Mermaid/PlantUML diagrams, so it can replace them. `qianji-rich` and `intelligent-ui` fences stay with the host.
+  `when` hides an item and `disabled` greys it out. If `when`, `disabled` or `onSelect` throws, the error is reported as the plugin's `clientError`; it never breaks the host menu. `shortcut` is only a hint; pair it with `shortcutService`.
+- **Shortcuts**: `key` takes chords such as `"Ctrl+Shift+K"`, `"Alt+F2"` or `"F6"` (`Cmd`/`Meta` count as `Ctrl`). A matching shortcut runs before the focused element sees the key, so pick chords the app does not use. Shortcuts stay quiet in text fields, the code editor and the terminal unless `allowInEditable: true`. Safe Mode (`Ctrl+Shift+Alt+R`) cannot be taken.
+- **Code fences**: use lowercase language keys. `qianji-rich` and `intelligent-ui` fences stay with the host.
 
-> **Note**: The snippet below demonstrates each individual chrome API in isolation — pick **only** the single surface your plugin actually needs (see [ui-placement-guide.md](ui-placement-guide.md)); do not register all of them in one plugin.
+> **Note**: The snippet below shows several surfaces side by side — pick **only** the one your plugin needs (see [ui-placement-guide.md](ui-placement-guide.md)).
 
 ```tsx
 import type { Context } from "@deepseek-ai/cordis";
 import { Sparkles } from "lucide-react";
-import { openPluginPage, openSettingsPage, openWorkspaceFile } from "@qianji/client";
+import { openPluginPage, openSettingsPage, openWorkspaceFile, showToast } from "@qianji/client";
 
-export function registerChrome(ctx: Context): void {
-  ctx.contributions.registerSettingsPage({
+export const inject = ["slots", "menuService", "shortcutService", "composerService"];
+
+export function apply(ctx: Context): void {
+  ctx.slots.register("settings.pages", {
     id: "cloud-sync",
-    label: "云同步",
-    icon: <Sparkles size={15} />,
-    subtitle: "跨设备同步会话与偏好",
-    render: ({ closeSettings }) => <button type="button" onClick={closeSettings}>完成</button>,
+    key: "plugin:cloud-sync",
+    meta: { label: "云同步", icon: <Sparkles size={15} />, subtitle: "跨设备同步会话与偏好" },
+    component: ({ closeSettings }) => <button type="button" onClick={closeSettings}>完成</button>,
   });
-  ctx.contributions.registerSettingsSection({
+  ctx.slots.register("settings.sections", {
     id: "cloud-sync-shortcut",
-    page: "general",
-    title: "云同步",
-    render: () => <button type="button" onClick={() => openSettingsPage("cloud-sync")}>打开云同步设置</button>,
+    component: ({ page }) =>
+      page === "general" ? (
+        <section className="settings-layered-section settings-plugin-section">
+          <h2>云同步</h2>
+          <button type="button" onClick={() => openSettingsPage("cloud-sync")}>打开云同步设置</button>
+        </section>
+      ) : null,
   });
-  ctx.contributions.registerMenuItem({
+  ctx.menuService.register({
     id: "reveal-line",
     location: "file.context",
     label: "在编辑器中跳到该行",
     when: ({ line }) => line !== undefined,
     onSelect: ({ path, line }) => openWorkspaceFile(path, line),
   });
-  ctx.contributions.registerMenuItem({
+  ctx.menuService.register({
     id: "open-board",
     location: "menubar.tools",
     label: "任务看板",
     shortcut: "Ctrl+Alt+K",
     onSelect: () => { openPluginPage("board"); },
   });
-  ctx.contributions.registerKeybinding({
+  ctx.shortcutService.register({
     id: "open-board-key",
     key: "Ctrl+Alt+K",
     run: () => { openPluginPage("board"); },
   });
-  ctx.contributions.registerCodeBlockRenderer({
+  ctx.composerService.registerSlashInterceptor({
+    id: "cloud-sync-command",
+    onSlashCommand: (command) => {
+      if (command !== "sync") return false;
+      showToast("开始同步");
+      return true;
+    },
+  });
+  ctx.slots.register("conversation.markdown.codeBlock", {
     id: "csv-table",
-    languages: ["csv"],
-    render: ({ code }) => (
+    key: "csv",
+    component: ({ code }) => (
       <table>
         <tbody>
           {code.split("\n").map((row, index) => (
@@ -466,9 +475,9 @@ export function registerChrome(ctx: Context): void {
 - `openWorkspaceFile(path, line?)` → Open a file in Right Workbench Code Editor / Custom File Viewer (optionally jumping to 1-based `line`).
 - `sendChatPrompt(text, { prefillOnly?, attachments?, behavior? })` → Prefill Composer or send a message in the active session.
 - `showToast(message, kind?)` → Non-blocking toast (`"info" | "success" | "warning" | "error"`).
-- `openSettingsPage(pageId?)` → Open Settings on a built-in page (`"general"`, `"appearance"`, `"providers"`, `"plugins"`, `"slots"`) or a `registerSettingsPage` id. Returns `false` before the shell has mounted.
-- `openPluginPage(pageId)` → Show a `registerPage` page in the main stage (closes Settings if open).
+- `openSettingsPage(pageId?)` → Open Settings on a built-in page (`"general"`, `"appearance"`, `"providers"`, `"plugins"`, `"slots"`) or on your `settings.pages` entry. Returns `false` before the shell has mounted.
+- `openPluginPage(pageId)` → Show your `hub.pages` entry in the main stage (closes Settings if open).
 - `getActiveSessionSnapshot()` / `subscribeSessionActivity(listener)` → Synchronous read & activity subscription without touching internal stores.
 
 #### `dsh-better-sidebar` Compatibility
-Client-only plugins migrating from DSH can declare `export const inject = ["betterSidebar"]` and call `ctx.betterSidebar.registerTab({ id, title, icon, component })` or `ctx.betterSidebar.registerFileViewer(...)` — Qianji maps them directly into `rightWorkbenchTabs` / `bottomPanelTabs` / `file.viewer`.
+Client-only plugins migrating from DSH can declare `export const inject = ["betterSidebar"]` and call `ctx.betterSidebar.registerTab({ id, title, icon, component })` or `ctx.betterSidebar.registerFileViewer(...)` — Qianji maps them onto `workbench.panes` / `workbench.bottom.tabs` / `workbench.fileViewer`.

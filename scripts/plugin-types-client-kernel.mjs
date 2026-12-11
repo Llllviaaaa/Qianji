@@ -2,10 +2,23 @@
 // microkernel packages (`@qianji/client-store`, `@qianji/client-slots`,
 // `@qianji/client-primitives`) and `@qianji/client` frontend service hooks.
 
-export const CLIENT_STORE_DTS = `export interface StoreDecl<TStore = unknown, TInit = unknown> {
-  create(init: TInit, scopeKey: string): TStore;
-  dispose?(store: TStore): void;
+export const CLIENT_STORE_DTS = `export interface StoreCreateContext<TProps = unknown> {
+  readonly entryId: string;
+  readonly slotKey: string;
+  readonly scopeKey: string;
+  readonly occurrenceKey?: string;
+  readonly props: TProps;
+  onDispose(cleanup: () => void): () => void;
 }
+
+export interface StoreDeclObject<TStore = unknown, TProps = unknown> {
+  create(ctx: StoreCreateContext<TProps>): TStore;
+  dispose?(store: TStore, ctx: StoreCreateContext<TProps>): void;
+}
+
+export type StoreDecl<TStore = unknown, TProps = unknown> =
+  | StoreDeclObject<TStore, TProps>
+  | ((ctx: StoreCreateContext<TProps>) => TStore);
 
 export interface ReactiveStore<TState> {
   get(): TState;
@@ -443,22 +456,6 @@ export declare function SlotFactoryHost(props: {
   readonly fallback?: ReactNode;
 }): ReactNode;
 export declare function SlotRoot(props: { readonly fallback?: ReactNode }): ReactNode;
-export interface LegacyContributionHostProps<TCtx = unknown> {
-  readonly pluginId?: string;
-  readonly entryId: string;
-  readonly slotKey: string;
-  readonly domSlot?: string;
-  readonly legacySlot?: string;
-  readonly boundaryEntryId?: string;
-  readonly renderFn: (ctx: TCtx) => ReactNode;
-  readonly context: TCtx;
-  readonly compact?: boolean;
-  readonly className?: string;
-  readonly as?: "div" | "span";
-}
-export declare function LegacyContributionHost<TCtx = unknown>(
-  props: LegacyContributionHostProps<TCtx>,
-): ReactNode;
 `;
 
 export const CLIENT_PRIMITIVES_DTS = `import type {

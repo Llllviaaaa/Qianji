@@ -2,13 +2,11 @@
  * Built-in bottom workbench drawer registered onto `shell.workbench.bottom`
  * (`src/builtin-plugins/core-workbench/CoreWorkbenchBottom.tsx`, ADR 0023).
  *
- * Owns child slot `workbench.bottom.tabs` (`keyed`) and supports both typed
- * slot tabs and legacy `contributions.bottomPanelTabs`.
+ * Owns child slot `workbench.bottom.tabs` (`keyed`).
  */
 import { useCallback, useState, type PointerEvent as ReactPointerEvent, type ReactElement } from "react";
 import { Plus, Puzzle, TerminalSquare, X } from "lucide-react";
 import {
-  useClientContributions,
   useFrontendService,
   useSessionState,
   useThemeState,
@@ -16,7 +14,6 @@ import {
   useWorkspaceState,
 } from "@qianji/client";
 import {
-  LegacyContributionHost,
   type CoreWorkbenchBottomProps,
   type SlotComponentProps,
 } from "@qianji/client-slots";
@@ -47,7 +44,6 @@ export function CoreWorkbenchBottom({
   const session = useSessionState(ctx);
   const theme = useThemeState(ctx);
   const workbenchService = useFrontendService("workbenchService", ctx);
-  const contributions = useClientContributions();
   const registry = ctx?.get("slots")?.registry;
   useSlotRegistryVersion(registry);
 
@@ -90,14 +86,7 @@ export function CoreWorkbenchBottom({
 
   const slotTabIds = listRegisteredBottomTabIds(registry);
   const slotTabSet = new Set(slotTabIds);
-  const legacyTabs = contributions.bottomPanelTabs.filter((tab) => !slotTabSet.has(tab.id));
-  const activeLegacyTab = legacyTabs.find((tab) => tab.id === activeBottomTab);
-  const resolvedTabKey =
-    activeLegacyTab !== undefined
-      ? activeLegacyTab.id
-      : slotTabSet.has(activeBottomTab)
-        ? activeBottomTab
-        : (slotTabIds[0] ?? "terminal");
+  const resolvedTabKey = slotTabSet.has(activeBottomTab) ? activeBottomTab : (slotTabIds[0] ?? "terminal");
 
   return (
     <section
@@ -130,7 +119,7 @@ export function CoreWorkbenchBottom({
       <header className="pid-bottom-header">
         <div className="pid-bottom-tabs" role="tablist" aria-label="底部面板视图">
           {slotTabIds.map((tabId) => {
-            const selected = activeLegacyTab === undefined && resolvedTabKey === tabId;
+            const selected = resolvedTabKey === tabId;
             const meta = registry?.getKeyedCandidates("workbench.bottom.tabs", tabId)[0]?.meta;
             return (
               <button
@@ -147,26 +136,9 @@ export function CoreWorkbenchBottom({
               </button>
             );
           })}
-          {legacyTabs.map((tab) => {
-            const selected = activeLegacyTab?.id === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                data-bottom-tab={tab.id}
-                aria-selected={selected}
-                className={`pid-wb-tab-btn${selected ? " active" : ""}`}
-                onClick={() => workbenchService?.setActiveBottomTab(tab.id)}
-              >
-                {tab.icon}
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
         </div>
         <div className="pid-wb-subbar-actions">
-          {resolvedTabKey === "terminal" && activeLegacyTab === undefined && (
+          {resolvedTabKey === "terminal" && (
             <button
               type="button"
               className="pid-wb-icon-btn"
@@ -190,7 +162,7 @@ export function CoreWorkbenchBottom({
         {slotTabSet.has("terminal") && (
           <div
             className="pid-bottom-terminal-pane"
-            hidden={activeLegacyTab !== undefined || resolvedTabKey !== "terminal"}
+            hidden={resolvedTabKey !== "terminal"}
           >
             {renderSlot(
               "workbench.bottom.tabs",
@@ -198,27 +170,18 @@ export function CoreWorkbenchBottom({
                 cwd,
                 sessionFile,
                 tabId: "terminal",
-                active: bottomOpen && activeLegacyTab === undefined && resolvedTabKey === "terminal",
+                active: bottomOpen && resolvedTabKey === "terminal",
               },
               { key: "terminal" },
             )}
           </div>
         )}
-        {activeLegacyTab !== undefined ? (
-          <LegacyContributionHost
-            pluginId={activeLegacyTab.pluginId ?? activeLegacyTab.id}
-            entryId={activeLegacyTab.id}
-            slotKey="bottomPanelTabs"
-            renderFn={activeLegacyTab.render}
-            context={{ cwd, sessionFile }}
-          />
-        ) : resolvedTabKey !== "terminal" ? (
+        {resolvedTabKey !== "terminal" &&
           renderSlot(
             "workbench.bottom.tabs",
             { cwd, sessionFile, tabId: resolvedTabKey, active: bottomOpen },
             { key: resolvedTabKey },
-          )
-        ) : null}
+          )}
       </div>
     </section>
   );

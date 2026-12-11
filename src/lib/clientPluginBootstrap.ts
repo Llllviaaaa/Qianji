@@ -3,7 +3,7 @@
  *
  * Replaces `src/dsh-host/client-plugins.ts` and `src/dsh-host/boot.ts` with a
  * single lightweight Cordis root context (`pidClientRoot`) wired directly to
- * `ClientContributionService` and `createClientPluginRuntime`.
+ * `ClientStylesService` and `createClientPluginRuntime`.
  */
 import { Context, type Plugin } from "@deepseek-ai/cordis";
 import { agent } from "./agent";
@@ -14,7 +14,6 @@ import {
   type LegacySidebarTabDescriptor,
 } from "./betterSidebarCompat";
 import {
-  ClientContributionService,
   ClientStylesService,
   clientContributions,
   useClientContributions,
@@ -215,9 +214,8 @@ export function ensureClientPluginRuntime(): ClientPluginRuntimeHandle {
   bindClientRootContext(root);
   const coreFibers = [
     root.plugin(ClientSlotsService, clientSlotsRegistry),
-    root.plugin(ClientContributionService, clientContributions),
     root.plugin(ClientStylesService),
-    root.plugin(BetterSidebarCompatService, clientContributions),
+    root.plugin(BetterSidebarCompatService, clientSlotsRegistry),
   ];
   const frontendServicesReady = registerFrontendServices(root, { contributionRegistry: clientContributions });
   installSessionScopeAdapter(root);

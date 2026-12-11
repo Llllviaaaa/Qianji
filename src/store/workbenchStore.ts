@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import type { WorkbenchOpenNotification } from "@qianji/protocol";
-import { clientContributions } from "../lib/clientContributions";
 import { harnessRuntimes } from "../lib/harnessRuntime";
+import { hasPluginBottomTab } from "../kernel/runtime/featureSlotQueries";
 import {
   createWorkbenchFileActions,
   matchesWorkbenchFileCwd,
@@ -28,12 +28,7 @@ export {
 
 function normalizeWorkbenchTabId(tab: string): string {
   const trimmed = tab.trim();
-  if (
-    trimmed === "code"
-    && !clientContributions.getSnapshot().rightWorkbenchTabs.some((entry) => entry.id === "code")
-  ) {
-    return "editor";
-  }
+  if (trimmed === "code") return "editor";
   return trimmed || "files";
 }
 
@@ -138,13 +133,6 @@ export function applyWorkbenchOpenNotification(
       break;
     case "editor":
     case "code":
-      if (
-        payload.target === "code"
-        && clientContributions.getSnapshot().rightWorkbenchTabs.some((tab) => tab.id === "code")
-      ) {
-        store.openTab("code");
-        break;
-      }
       if (payload.path && targetCwd) {
         void store.openFile(targetCwd, payload.path, {
           line: payload.line,
@@ -169,10 +157,7 @@ export function applyWorkbenchOpenNotification(
     default: {
       const targetId = payload.target?.trim();
       if (targetId) {
-        const isBottomPluginTab = clientContributions
-          .getSnapshot()
-          .bottomPanelTabs.some((tab) => tab.id === targetId);
-        if (isBottomPluginTab) {
+        if (hasPluginBottomTab(targetId)) {
           store.setActiveBottomTab(targetId);
         } else {
           store.openTab(targetId);

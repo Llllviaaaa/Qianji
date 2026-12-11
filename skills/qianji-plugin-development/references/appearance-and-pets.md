@@ -6,16 +6,16 @@ Qianji supports hot-swappable color themes and interactive floating overlays (su
 
 ## 1. Registering a Custom Appearance Theme
 
-Use `ctx.contributions.registerTheme(theme)` inside `client.tsx` to add a selectable skin to **Settings → Appearance**:
+Use `ctx.themeService.registerTheme(theme)` inside `client.tsx` to add a selectable skin to **Settings → Appearance**:
 
 ```tsx
 import type { Context } from "@deepseek-ai/cordis";
 
 export const name = "nordic-aurora-theme";
-export const inject = ["contributions"];
+export const inject = ["themeService"];
 
 export function apply(ctx: Context): void {
-  ctx.contributions.registerTheme({
+  ctx.themeService.registerTheme({
     id: "nordic-aurora",
     label: "Nordic Aurora",
     mode: "dark",
@@ -53,12 +53,12 @@ Alternatively, drop a standalone `.json` theme file into `~/.qianji/themes/` or 
 
 ---
 
-## 2. Building a Desktop Pet / Floating Companion (`overlays` Slot)
+## 2. Building a Desktop Pet / Floating Companion (`shell.overlays` Slot)
 
-Floating pets and ambient widgets mount into `ctx.contributions.registerOverlay(...)`.
+Floating pets and ambient widgets register into the `shell.overlays` slot.
 
 ### Mandatory Pointer-Event Safety Rule
-The `.plugin-overlays-host` container enforces `pointer-events: none` so a broken or full-viewport overlay wrapper **can never block clicks on Qianji's chat or workbench**.
+The overlay slot container enforces `pointer-events: none` so a broken or full-viewport overlay wrapper **can never block clicks on Qianji's chat or workbench**.
 - **DO**: Keep your outer positioning container `pointer-events: none` and set `pointer-events: auto` **only** on the compact pet sprite or speech bubble (`<= 160px` footprint).
 - **NEVER**: Set `pointer-events: auto` on a `position: fixed; inset: 0` wrapper unless an active modal dialog is open with an explicit Close / `Escape` handler.
 
@@ -114,13 +114,13 @@ function CompanionPet() {
 }
 
 export const name = "companion-pet-client";
-export const inject = ["contributions", "styles"];
+export const inject = ["slots", "styles"];
 
 export function apply(ctx: Context): void {
   ctx.styles.inject(PET_CSS, "pet");
-  ctx.contributions.registerOverlay({
+  ctx.slots.register("shell.overlays", {
     id: "companion-pet-overlay",
-    render: () => <CompanionPet />,
+    component: () => <CompanionPet />,
   });
 }
 ```

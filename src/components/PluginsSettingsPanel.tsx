@@ -3,7 +3,6 @@ import { AnimatePresence, motion } from "motion/react";
 import type { PluginInfo } from "@qianji/protocol";
 import { Boxes, ChevronDown, ShieldAlert, ShieldCheck, X } from "lucide-react";
 import { clientSlotsRegistry } from "@qianji/client-slots";
-import { useClientContributions } from "../lib/clientContributions";
 import { describeError } from "../lib/errors";
 import { useAppStore } from "../store";
 import type { AppSettings } from "../types";
@@ -51,7 +50,6 @@ export function PluginsSettingsPanel({
   );
 
   const state = usePluginsPanelState(cwd, effectiveForm, initialExpandPluginId);
-  const { settingsPages } = useClientContributions();
   const slotsVersion = useSyncExternalStore(
     clientSlotsRegistry.subscribe,
     clientSlotsRegistry.getVersion,
@@ -64,12 +62,8 @@ export function PluginsSettingsPanel({
     for (const entry of clientSlotsRegistry.getEntries("settings.pages")) {
       if (entry.meta?.label !== undefined) ids.add(entry.pluginId);
     }
-    for (const page of settingsPages) {
-      if (page.pluginId) ids.add(page.pluginId);
-      ids.add(page.id);
-    }
     return ids;
-  }, [settingsPages, slotsVersion]);
+  }, [slotsVersion]);
 
   useEffect(() => {
     if (!initialExpandPluginId || state.pluginsQuery.isPending) return;

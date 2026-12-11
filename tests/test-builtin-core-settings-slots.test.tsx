@@ -11,7 +11,6 @@ import {
   SlotOwnershipPanel,
   coreSettingsPlugin,
 } from "../src/builtin-plugins/core-settings";
-import { clientContributions } from "../src/lib/clientContributions";
 import { registerStubHostViews } from "./helpers/stubHostViews";
 import {
   createSafeModeController,
@@ -479,21 +478,21 @@ describe("core-settings plugin & SlotOwnershipPanel", () => {
     expect(root.navigationService.getSnapshot().settingsOpen).toBe(false);
   });
 
-  it("wraps legacy registerSettingsPage and registerSettingsSection in data-qj-plugin scope boundaries", async () => {
+  it("wraps plugin settings pages and sections in data-qj-plugin scope boundaries", async () => {
     const { root, registry } = await createCoreSettingsHarness();
-    const disposePage = clientContributions.registerSettingsPage({
+    const disposePage = registry.register("settings.pages", {
       id: "im-demo",
       pluginId: "qianji-im",
-      label: "IM机器人",
-      wide: true,
-      render: () => <section className="dim-page" data-testid="im-settings-body">IM 面板</section>,
+      tier: "user",
+      key: "plugin:im-demo",
+      meta: { label: "IM机器人", wide: true },
+      component: () => <section className="dim-page" data-testid="im-settings-body">IM 面板</section>,
     });
-    const disposeSection = clientContributions.registerSettingsSection({
+    const disposeSection = registry.register("settings.sections", {
       id: "im-general-card",
       pluginId: "qianji-im",
-      page: "general",
-      title: "IM 概览",
-      render: () => <div className="dim-card" data-testid="im-section-body">已在线</div>,
+      tier: "user",
+      component: ({ page }) => (page === "general" ? <div className="dim-card" data-testid="im-section-body">已在线</div> : null),
     });
     cleanups.push(() => {
       disposeSection();
@@ -524,7 +523,5 @@ describe("core-settings plugin & SlotOwnershipPanel", () => {
     expect(sectionScope?.getAttribute("data-qj-plugin")).toBe("qianji-im");
     expect(sectionScope?.getAttribute("data-qj-slot")).toBe("settings.sections");
     expect(sectionScope?.getAttribute("data-qj-entry")).toBe("im-general-card");
-    expect(sectionScope?.className).toContain("settings-soft-card");
-    expect(sectionScope?.className).toContain("settings-plugin-card");
   });
 });

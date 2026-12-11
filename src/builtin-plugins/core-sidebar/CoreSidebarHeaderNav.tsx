@@ -17,7 +17,6 @@ import {
   X,
 } from "lucide-react";
 import {
-  useClientContributions,
   useFrontendService,
   useNavigationState,
   useSessionState,
@@ -400,7 +399,6 @@ export function CoreSidebarPrimaryNav(props: SlotComponentProps<SidebarNavSlotPr
   const navSnap = useNavigationState(ctx);
   const workspaceSnap = useWorkspaceState(ctx);
   const themeSnap = useThemeState(ctx);
-  const contributions = useClientContributions();
   const registry = ctx?.get("slots")?.registry;
   const subscribeSlots = useCallback(
     (listener: () => void) => registry?.subscribe(listener) ?? (() => undefined),
@@ -408,7 +406,7 @@ export function CoreSidebarPrimaryNav(props: SlotComponentProps<SidebarNavSlotPr
   );
   const slotsVersion = () => registry?.getVersion() ?? 0;
   useSyncExternalStore(subscribeSlots, slotsVersion, slotsVersion);
-  // `hub.pages` entries that name themselves are listed, with the old `registerPage` ones.
+  // `hub.pages` entries that name themselves are listed.
   const slotPages = (registry?.getListEntries("hub.pages") ?? []).flatMap((entry): SidebarPluginPage[] => {
     const key = entry.keys?.[0];
     const label = entry.meta?.label;
@@ -470,7 +468,7 @@ export function CoreSidebarPrimaryNav(props: SlotComponentProps<SidebarNavSlotPr
       </button>
 
       <SidebarPluginNavItems
-        pages={[...slotPages, ...contributions.pages]}
+        pages={slotPages}
         activeHub={activeHub}
         onSelectPage={(pageId) => {
           closeOverlays();

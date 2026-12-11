@@ -14,10 +14,8 @@ import { AbdicationTracker } from "./abdication";
 import {
   electSlotCandidates,
   matchesRouteKey,
-  mirrorContributionToSlot,
   SlotAuthorization,
   tierWeight,
-  type LegacyContributionMirrorItem,
   type RankedSlotCandidate,
 } from "./election";
 import {
@@ -44,10 +42,8 @@ import {
 export {
   electSlotCandidates,
   matchesRouteKey,
-  mirrorContributionToSlot,
   SlotAuthorization,
   tierWeight,
-  type LegacyContributionMirrorItem,
   type RankedSlotCandidate,
 };
 

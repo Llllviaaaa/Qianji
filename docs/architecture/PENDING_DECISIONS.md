@@ -6,12 +6,7 @@
 
 ## Open Decisions
 
-> **Decided 2026-12-11, being implemented ([ADR 0027](../adr/0027-retire-compatibility-layers.md))**: PD-02 (delete the compatibility layer now), PD-06 (extract `@qianji/bot`), PD-09 (lazy-load `bot-mode` and `swarm`), PD-12 (typed RPC method map), PD-14 (make the gateway a runnable command). Their entries below stay until the work lands. Only PD-07 and PD-08 still need a decision.
-
-### PD-02: Legacy `ctx.contributions` (22 Methods) & `dsh-better-sidebar` / `ctx.betterSidebar` Shim
-- **Location**: `src/sdk/contributions.ts`, `src/kernel/slots/contributionMirror.ts`, `packages/host/src/client-bundles.ts`, `plugins/*`
-- **Why Deferred**: [ADR 0023](../adr/0023-frontend-microkernel-and-core-pluginization.md) §2.6 guarantees 100% backward compatibility for plugins using `ctx.contributions` and `dsh-better-sidebar`.
-- **Decision Needed**: Confirm whether to keep the mirror indefinitely as a stable compatibility layer or schedule migration of all bundled plugins (`plugins/*`) to `ctx.slots` followed by a formal deprecation timeline.
+> **Decided 2026-12-11, being implemented ([ADR 0027](../adr/0027-retire-compatibility-layers.md))**: PD-06 (extract `@qianji/bot`), PD-09 (lazy-load `bot-mode` and `swarm`), PD-12 (typed RPC method map), PD-14 (make the gateway a runnable command). Their entries below stay until the work lands. Only PD-07 and PD-08 still need a decision.
 
 ### PD-06: `packages/host/src/bot/` (60+ Files, ~19.6k LOC) & `BotCompanionHarness` Extraction
 - **Location**: `packages/host/src/bot/` (~58% of `packages/host` LOC) and `packages/host/src/bot/harness/bot-harness.ts` (425L).
@@ -50,6 +45,7 @@ Listed as `UNWIRED` in `tests/test-dead-exports.test.ts`.
 | ID | Topic | Resolution | Wave / Reference |
 |---|---|---|---|
 | **PD-01** | `@pid/*` module aliases and the `pid` manifest key | Removed without a deprecation period (approved 2026-12-11, [ADR 0027](../adr/0027-retire-compatibility-layers.md)). A plugin declares `qianji` in `package.json` and imports `@qianji/*`. | R3-2 |
+| **PD-02** | The old `ctx.contributions` plugin API (22 methods) | Removed without a deprecation period (approved 2026-12-11, [ADR 0027](../adr/0027-retire-compatibility-layers.md)). Plugins register UI through `ctx.slots` and commands, menus, shortcuts and themes through the frontend services. The `betterSidebar` shim stays and maps onto the `workbench.*` slots. | R3-4 |
 | **PD-03** | `PID_*` environment variables and the workspace `.pid/` directory | No longer read (approved 2026-12-11, [ADR 0027](../adr/0027-retire-compatibility-layers.md)). Kept on purpose: the one-time `~/.pid` data migration, the `PID_SECRET_` sandbox filter and the `PIDESKTOP_*` hook variables. | R3-3 |
 | **PD-04** | Every host view had a second implementation inside a built-in plugin | The host view is the only one (approved 2026-12-11, [ADR 0027](../adr/0027-retire-compatibility-layers.md)). The built-in components pass their props to it; if it crashes, the slot kernel shows its error card with Retry. | R3-1 |
 | **PD-05** | 12 Rust commands nothing called | Deleted (approved 2026-12-11). Five of them were the backend of the desktop pull request feature whose screen #137 removed; reverting R2-75 brings it back. The `pullRequestInstructions` setting is kept so saved settings keep loading, and nothing reads it now. | R2-74, R2-75 |

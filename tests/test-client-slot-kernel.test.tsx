@@ -6,8 +6,6 @@ import { ESLint } from "eslint";
 import type { PluginChangedNotification, PluginClientBundleResult, PluginInfo } from "@qianji/protocol";
 import { afterEach, describe, expect, it } from "vitest";
 import {
-  ClientContributionRegistry,
-  ClientContributionService,
   ClientStylesService,
 } from "../src/lib/clientContributions";
 import { CLIENT_MODULES } from "../src/lib/clientPluginBootstrap";
@@ -48,7 +46,6 @@ import {
   ClientSlotsService,
   createBoundRenderers,
   createResourceCell,
-  LegacyContributionHost,
   resolveChainItems,
   SessionArea,
   SlotFactoryHost,
@@ -1083,7 +1080,7 @@ describe("ADR 0023 Phase 1: Typed Client Slot Kernel, Store, Runtime & Guardrail
     }
   });
 
-  it("bridges legacy ctx.contributions with SlotRegistry, registers CLIENT_MODULES, and enforces builtin-plugin ESLint boundaries", async () => {
+  it("registers CLIENT_MODULES and enforces builtin-plugin ESLint boundaries", async () => {
     // 1. CLIENT_MODULES exposes @qianji/client-slots & @qianji/client-store
     expect(typeof CLIENT_MODULES["@qianji/client-slots"]).toBe("function");
     expect(typeof CLIENT_MODULES["@qianji/client-store"]).toBe("function");
@@ -1092,29 +1089,7 @@ describe("ADR 0023 Phase 1: Typed Client Slot Kernel, Store, Runtime & Guardrail
     expect(typeof slotsMod.ClientSlotsService).toBe("function");
     expect(typeof storeMod.SlotStoreRegistry).toBe("function");
 
-    // 2. Legacy contribution mirroring into SlotRegistry
-    const slotRegistry = new SlotRegistry({ stores: new SlotStoreRegistry() });
-    const contribRegistry = new ClientContributionRegistry(slotRegistry);
-    const root = new Context();
-    await root.plugin(ClientContributionService, contribRegistry);
-
-    const fiber = await root.plugin({
-      name: "legacy-plugin",
-      inject: ["contributions"],
-      apply(ctx: Context) {
-        ctx.contributions.registerTopbarAction({
-          id: "legacy-btn",
-          render: () => createElement("button", null, "Legacy"),
-        });
-      },
-    });
-    expect(slotRegistry.getEntries("legacy.topbarActions")).toHaveLength(1);
-    expect(slotRegistry.getEntries("legacy.topbarActions")[0]?.id).toBe("legacy:topbarActions:legacy-btn");
-    await fiber.dispose();
-    expect(slotRegistry.getEntries("legacy.topbarActions")).toHaveLength(0);
-    slotRegistry.dispose();
-
-    // 3. ESLint mechanical boundary enforcement for src/ and src/builtin-plugins/**
+    // 2. ESLint mechanical boundary enforcement for src/ and src/builtin-plugins/**
     const eslint = new ESLint({ cwd: REPO_ROOT });
 
     const validBuiltinCode = [
@@ -1413,7 +1388,7 @@ describe("ADR 0023 Phase 1: Typed Client Slot Kernel, Store, Runtime & Guardrail
     }
   });
 
-  it("handles route-scoped builtin chain crashes, throwing select predicates, list crashes, Retry lockout clearing, and LegacyContributionHost HMR reset", () => {
+  it("handles route-scoped builtin chain crashes, throwing select predicates, list crashes and Retry lockout clearing", () => {
     const recordedErrors: Array<{ pluginId: string | undefined; slotId: string; error: unknown }> = [];
     const clearedSlots: Array<{ pluginId: string | undefined; slotId: string }> = [];
     const lockedSlots = new Map<string, string>();
@@ -1560,28 +1535,10 @@ describe("ADR 0023 Phase 1: Typed Client Slot Kernel, Store, Runtime & Guardrail
       expect(clearedSlots.some((c) => c.pluginId === "core-home" && c.slotId === "shell.stage:core-home:stage")).toBe(true);
       expect(boundary.state.error).toBeNull();
 
-      // 4. LegacyContributionHost renders inside SlotKernelProvider and advances cycleKey on reload epoch change
-      const renderedLegacy = renderToStaticMarkup(
-        createElement(
-          SlotKernelProvider,
-          { registry },
-          createElement(LegacyContributionHost<{ text: string }>, {
-            pluginId: "legacy-ext",
-            entryId: "btn-1",
-            boundaryEntryId: "legacy:home.quickActions:btn-1",
-            slotKey: "home.quickActions",
-            legacySlot: "home.quickActions",
-            renderFn: (ctx) => createElement("b", null, ctx.text),
-            context: { text: "legacy-v1" },
-          }),
-        ),
-      );
-      expect(renderedLegacy).toContain("legacy-v1");
-
-      // Advance plugin cycle (simulating HMR reload) and verify cycleKey advances
-      const cycleBefore = abdication.getCycleKey("legacy-ext");
+      // 4. A plugin reload advances the abdication cycle key
+      const cycleBefore = abdication.getCycleKey("reloaded-ext");
       epoch += 1;
-      expect(abdication.getCycleKey("legacy-ext")).not.toBe(cycleBefore);
+      expect(abdication.getCycleKey("reloaded-ext")).not.toBe(cycleBefore);
     } finally {
       registry.dispose();
     }

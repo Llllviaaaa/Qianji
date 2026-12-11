@@ -235,10 +235,10 @@ describe("Qianji Swarm v3 — Pure Shell Chrome, Unified Workbench Nav, Markdown
   it("removes sidebar.sessionRow sub-chips, composer.toolbar 蜂群 button, and composer-queue 条待处理 bar", async () => {
     const found = DEFAULT_BUILTIN_FEATURE_PLUGINS.find((p) => p.id === SWARM_PLUGIN_ID);
     expect(found?.defaultEnabled).toBe(true);
-    expect(resolvePaneTitle("swarm", undefined, [])).toBe("蜂群");
+    expect(resolvePaneTitle("swarm", undefined)).toBe("蜂群");
     const named = new SlotRegistry();
     named.register("workbench.panes", { id: "db:pane", pluginId: "db", key: "database", meta: { label: "数据库" }, component: () => null });
-    expect(resolvePaneTitle("database", named, [])).toBe("数据库");
+    expect(resolvePaneTitle("database", named)).toBe("数据库");
 
     // Legacy ComposerQueuedDrawer must also render nothing
     const legacyQueueHtml = renderToStaticMarkup(

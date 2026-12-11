@@ -14,11 +14,8 @@ import {
   X,
 } from "lucide-react";
 import { SlotHost, clientSlotsRegistry } from "@qianji/client-slots";
-import { SlotEntryHost } from "../common/ErrorBoundary";
 import { useFileActions } from "../WorkspaceOpeners";
 import { agent } from "../../lib/agent";
-import { findFileViewer } from "@qianji/protocol";
-import { useClientContributions } from "../../lib/clientContributions";
 import { describeError } from "../../lib/errors";
 import { resolveWorkspacePath } from "../../lib/workspaceEditors";
 import { useAppStore } from "../../store";
@@ -44,7 +41,6 @@ export function CodeEditorTab({ cwd }: CodeEditorTabProps) {
   const openFiles = useWorkbenchStore((state) => state.openFiles);
   const preferredPath = useWorkbenchStore((state) => resolveWorkspaceActiveFilePath(state, cwd));
   const sessionFile = useAppStore((state) => state.sessionFile);
-  const contributions = useClientContributions();
   const fileActions = useFileActions();
   const inTauri = isTauriDesktop();
   useSyncExternalStore(
@@ -159,13 +155,11 @@ export function CodeEditorTab({ cwd }: CodeEditorTabProps) {
     );
   }
 
-  const customViewer = findFileViewer(contributions.fileViewers, activeFile.path, activeFile.mimeType);
   // A viewer claims a file by its path, or else by its MIME type (a `"audio/*"` key).
   const slotViewerKey = [activeFile.path, activeFile.mimeType].find(
     (key) => key !== undefined && clientSlotsRegistry.getKeyedCandidates("workbench.fileViewer", key).length > 0,
   );
-  const hasSlotFileViewer = slotViewerKey !== undefined;
-  const hasCustomViewer = hasSlotFileViewer || customViewer !== undefined;
+  const hasCustomViewer = slotViewerKey !== undefined;
   const isDirty = activeFile.content !== activeFile.savedContent;
   const canRenderPreview =
     hasCustomViewer || (previewKind !== null && (!activeFile.isBinary || previewKind === "svg"));
@@ -179,35 +173,14 @@ export function CodeEditorTab({ cwd }: CodeEditorTabProps) {
   const showBrowserExternal = effectiveMode !== "code" && (previewKind === "html" || previewKind === "svg");
   const pdfSrc = previewHttpUrl ?? (activeFile.data ? `data:application/pdf;base64,${activeFile.data}` : null);
 
-  const renderCustomFileViewer = () => {
-    if (hasSlotFileViewer) {
-      return (
-        <div className="pid-wb-plugin-file-viewer" style={{ height: "100%", overflow: "auto" }}>
-          <SlotHost
-            slotKey="workbench.fileViewer"
-            kind="keyed"
-            scope="session-maybe"
-            routeKey={slotViewerKey}
-            props={{
-              cwd: effectiveFileCwd,
-              sessionFile,
-              path: activeFile.path,
-              content: activeFile.content,
-              isBinary: activeFile.isBinary,
-              mimeType: activeFile.mimeType,
-              dataBase64: activeFile.data,
-              size: activeFile.size,
-              truncated: activeFile.truncated,
-            }}
-          />
-        </div>
-      );
-    }
-    if (customViewer === undefined) return null;
-    return (
-      <SlotEntryHost
-        entry={customViewer}
-        context={{
+  const renderCustomFileViewer = () => (
+    <div className="pid-wb-plugin-file-viewer" style={{ height: "100%", overflow: "auto" }}>
+      <SlotHost
+        slotKey="workbench.fileViewer"
+        kind="keyed"
+        scope="session-maybe"
+        routeKey={slotViewerKey}
+        props={{
           cwd: effectiveFileCwd,
           sessionFile,
           path: activeFile.path,
@@ -216,13 +189,11 @@ export function CodeEditorTab({ cwd }: CodeEditorTabProps) {
           mimeType: activeFile.mimeType,
           dataBase64: activeFile.data,
           size: activeFile.size,
+          truncated: activeFile.truncated,
         }}
-        slotName="file.viewer"
-        className="pid-wb-plugin-file-viewer"
-        style={{ height: "100%", overflow: "auto" }}
       />
-    );
-  };
+    </div>
+  );
 
   const setMode = (mode: WorkbenchFileViewMode) => {
     useWorkbenchStore.getState().setFileViewMode(activeFile.path, mode, effectiveFileCwd);

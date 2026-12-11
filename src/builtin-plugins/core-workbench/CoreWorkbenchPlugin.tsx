@@ -114,7 +114,7 @@ export const coreWorkbenchPlugin: Plugin = {
       component: CoreBottomTerminalTab,
     });
 
-    // 6. Core topbar workbench toggles (`files`, `terminal`, active legacy tabs, bottom, inspector)
+    // 6. Core topbar workbench toggles (`files`, `terminal`, extension pills, bottom, inspector)
     ctx.slots.register("workbench.topbarControls", {
       id: `${CORE_WORKBENCH_PLUGIN_ID}:topbar:primary`,
       order: 30,

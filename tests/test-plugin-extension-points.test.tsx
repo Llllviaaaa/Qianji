@@ -1,6 +1,6 @@
 /**
  * Extension points that let plugins reach host chrome that used to be closed:
- * Settings pages and sections, host menus, global keybindings, Markdown code
+ * Settings pages and sections, host menus, key chords, Markdown code
  * block renderers, and the SDK actions that navigate to plugin pages.
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -13,7 +13,7 @@ import ts from "typescript";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Context } from "@deepseek-ai/cordis";
 import * as qianjiClient from "@qianji/client";
-import { CLIENT_SLOT_CATALOG, type PluginInfo } from "@qianji/protocol";
+import type { PluginInfo } from "@qianji/protocol";
 import { coreSettingsPlugin } from "../src/builtin-plugins/core-settings";
 import { coreSidebarPlugin } from "../src/builtin-plugins/core-sidebar";
 import { SidebarContextMenus } from "../src/builtin-plugins/core-sidebar/CoreSidebarMenus";
@@ -24,20 +24,15 @@ import { registerHostComponentFactories } from "../src/kernel/primitives/hostCom
 import { registerFrontendServices } from "../src/kernel/services";
 import {
   ClientSlotsService,
+  clientSlotsRegistry,
   CORE_SLOT_SPECS,
   SlotHost,
   SlotKernelProvider,
   SlotRegistry,
 } from "../src/kernel/slots";
-import {
-  ClientContributionService,
-  clientContributions,
-  matchCodeBlockRenderer,
-} from "../src/lib/clientContributions";
+import { clientContributions } from "../src/lib/clientContributions";
 import { clearClientRenderError, getClientRenderErrors, tagFiberPluginId } from "../src/lib/clientPluginRuntime";
 import {
-  findKeybinding,
-  installPluginKeybindings,
   keyChordFromEvent,
   normalizeKeyChord,
   runPluginCallback,
@@ -61,13 +56,9 @@ const FILE_CONTEXT = {
   line: 3,
 };
 
-function keydown(init: { key: string; code?: string; ctrlKey?: boolean; shiftKey?: boolean; altKey?: boolean }): Event {
-  const event = new Event("keydown", { cancelable: true });
-  Object.assign(event, { metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, isComposing: false, code: "", ...init });
-  return event;
-}
-
 const activeUiDisposers: Array<() => Promise<void>> = [];
+/** Disposers for entries put in the app-wide slot registry, which outlives each harness. */
+const globalSlotDisposers: Array<() => void> = [];
 
 async function createCoreUiHarness() {
   const root = new Context();
@@ -94,61 +85,40 @@ afterEach(async () => {
   while (activeUiDisposers.length > 0) {
     await activeUiDisposers.pop()?.();
   }
+  while (globalSlotDisposers.length > 0) globalSlotDisposers.pop()?.();
   clientContributions.clear();
   for (const id of Object.keys(getClientRenderErrors())) clearClientRenderError(id, false);
 });
 
-describe("contribution registry", () => {
-  it("registers every new kind, sorts by order, and disposes only the exact entry", () => {
-    const disposeB = clientContributions.registerSettingsPage({ id: "b", label: "B", order: 20, render: () => null });
-    clientContributions.registerSettingsPage({ id: "a", label: "A", order: 10, render: () => null });
-    clientContributions.registerSettingsSection({ id: "s", page: "general", render: () => null });
-    clientContributions.registerMenuItem({ id: "m", location: "menubar.tools", label: "M", onSelect: () => undefined });
-    clientContributions.registerKeybinding({ id: "k", key: "Ctrl+Shift+K", run: () => undefined });
-    clientContributions.registerCodeBlockRenderer({ id: "c", languages: ["PlantUML"], render: () => null });
-
-    const snapshot = clientContributions.getSnapshot();
-    expect(snapshot.settingsPages.map((page) => page.id)).toEqual(["a", "b"]);
-    expect(snapshot.settingsSections).toHaveLength(1);
-    expect(snapshot.menuItems).toHaveLength(1);
-    expect(snapshot.keybindings).toHaveLength(1);
-    expect(snapshot.codeBlockRenderers).toHaveLength(1);
+describe("menu registration", () => {
+  it("sorts by order and disposes only the exact entry", () => {
+    const item = (id: string, label: string, order?: number) =>
+      clientContributions.registerMenuItem({ id, location: "menubar.tools", label, order, onSelect: () => undefined });
+    const disposeB = item("b", "B", 20);
+    item("a", "A", 10);
+    expect(clientContributions.getSnapshot().menuItems.map((entry) => entry.id)).toEqual(["a", "b"]);
 
     // Re-registering the same id replaces it; the stale disposer must not remove the replacement.
-    clientContributions.registerSettingsPage({ id: "b", label: "B2", render: () => null });
+    item("b", "B2");
     disposeB();
-    expect(clientContributions.getSnapshot().settingsPages.map((page) => page.label)).toEqual(["A", "B2"]);
+    expect(clientContributions.getSnapshot().menuItems.map((entry) => entry.label)).toEqual(["A", "B2"]);
   });
 
-  it("documents every ClientContributionService register method in CLIENT_SLOT_CATALOG", () => {
-    const serviceMethods = Object.getOwnPropertyNames(ClientContributionService.prototype)
-      .filter((name) => name.startsWith("register"))
-      .sort();
-    const catalogMethods = CLIENT_SLOT_CATALOG.map((slot) => slot.method.replace("ctx.contributions.", "")).sort();
-    expect(catalogMethods).toEqual(serviceMethods);
-  });
-
-  it("tags contributions with the plugin id and drops them when the plugin fiber disposes", async () => {
+  it("tags menu items with the plugin id and drops them when the plugin fiber disposes", async () => {
     const root = new Context();
-    await root.plugin(ClientContributionService, clientContributions);
+    await registerFrontendServices(root, { shortcutTarget: null });
     root.on("internal/plugin", (fiber: object) => tagFiberPluginId(fiber, "ext-plugin"));
     const fiber = await root.plugin({
       name: "ext-plugin",
-      inject: ["contributions"],
+      inject: ["menuService"],
       apply(ctx: Context) {
-        ctx.contributions.registerSettingsPage({ id: "ext", label: "Ext", render: () => null });
-        ctx.contributions.registerMenuItem({ id: "ext-file", location: "file.context", label: "Ext", onSelect: () => undefined });
-        ctx.contributions.registerKeybinding({ id: "ext-key", key: "F6", run: () => undefined });
+        ctx.menuService.register({ id: "ext-file", location: "file.context", label: "Ext", onSelect: () => undefined });
       },
     });
-    const snapshot = clientContributions.getSnapshot();
-    expect(snapshot.settingsPages[0]?.pluginId).toBe("ext-plugin");
-    expect(snapshot.menuItems[0]?.pluginId).toBe("ext-plugin");
-    expect(snapshot.keybindings[0]?.pluginId).toBe("ext-plugin");
+    expect(clientContributions.getSnapshot().menuItems[0]?.pluginId).toBe("ext-plugin");
 
     await fiber.dispose();
-    const after = clientContributions.getSnapshot();
-    expect([after.settingsPages, after.menuItems, after.keybindings].every((list) => list.length === 0)).toBe(true);
+    expect(clientContributions.getSnapshot().menuItems).toEqual([]);
   });
 });
 
@@ -323,7 +293,7 @@ describe("menus", () => {
   });
 });
 
-describe("keybindings", () => {
+describe("key chords", () => {
   it("normalizes chord strings and keyboard events to the same canonical form", () => {
     expect(normalizeKeyChord("Cmd+Shift+K")).toBe("ctrl+shift+k");
     expect(normalizeKeyChord(" shift + ctrl + k ")).toBe("ctrl+shift+k");
@@ -339,78 +309,30 @@ describe("keybindings", () => {
     expect(keyChordFromEvent({ key: "Shift", code: "ShiftLeft", ctrlKey: false, metaKey: false, altKey: false, shiftKey: true })).toBeNull();
   });
 
-  it("skips bindings in editable targets unless they opt in", () => {
-    const plain = { id: "plain", key: "Ctrl+Shift+P", run: () => undefined };
-    const editable = { id: "editable", key: "Ctrl+Shift+P", allowInEditable: true, order: 200, run: () => undefined };
-    expect(findKeybinding([plain, editable], "ctrl+shift+p", false)?.id).toBe("plain");
-    expect(findKeybinding([plain, editable], "ctrl+shift+p", true)?.id).toBe("editable");
-    expect(findKeybinding([plain], "ctrl+shift+p", true)).toBeUndefined();
-  });
-
-  it("dispatches matching keys, yields to handled events, and isolates failing handlers", () => {
-    const target = new EventTarget();
-    const run = vi.fn();
-    clientContributions.registerKeybinding({ id: "go", pluginId: "keys-plugin", key: "Ctrl+Shift+G", run });
-    clientContributions.registerKeybinding({
-      id: "boom",
-      pluginId: "keys-plugin",
-      key: "F7",
-      run: () => {
-        throw new Error("key boom");
-      },
-    });
-    const dispose = installPluginKeybindings({
-      getKeybindings: () => clientContributions.getSnapshot().keybindings,
-      getContext: () => ({ cwd: "/repo", sessionFile: "s.jsonl" }),
-    }, target as unknown as Window);
-
-    const matching = keydown({ key: "G", code: "KeyG", ctrlKey: true, shiftKey: true });
-    target.dispatchEvent(matching);
-    expect(run).toHaveBeenCalledWith({ cwd: "/repo", sessionFile: "s.jsonl" });
-    expect(matching.defaultPrevented).toBe(true);
-
-    // A built-in shortcut that already handled the key wins.
-    const handled = keydown({ key: "G", code: "KeyG", ctrlKey: true, shiftKey: true });
-    handled.preventDefault();
-    target.dispatchEvent(handled);
-    expect(run).toHaveBeenCalledTimes(1);
-
-    const unrelated = keydown({ key: "x", code: "KeyX", ctrlKey: true });
-    target.dispatchEvent(unrelated);
-    expect(unrelated.defaultPrevented).toBe(false);
-
-    expect(() => target.dispatchEvent(keydown({ key: "F7" }))).not.toThrow();
-    expect(getClientRenderErrors()["keys-plugin"]?.failedSlots["keybinding:boom"]).toBe("key boom");
-
-    dispose();
-    target.dispatchEvent(keydown({ key: "G", code: "KeyG", ctrlKey: true, shiftKey: true }));
-    expect(run).toHaveBeenCalledTimes(1);
-  });
 });
 
 describe("settings pages and sections", () => {
   it("adds an 扩展 group to CoreSettingsShell sidebar, opens a plugin page, and isolates plugin section cards", async () => {
     const { root, registry } = await createCoreUiHarness();
-    clientContributions.registerSettingsPage({
+    registry.register("settings.pages", {
       id: "sync",
       pluginId: "sync-plugin",
-      label: "云同步",
-      subtitle: "跨设备同步会话",
-      render: ({ cwd }) => createElement("div", { className: "sync-body" }, `同步页@${cwd}`),
+      tier: "user",
+      key: "plugin:sync",
+      meta: { label: "云同步", subtitle: "跨设备同步会话" },
+      component: ({ cwd }) => createElement("div", { className: "sync-body" }, `同步页@${cwd}`),
     });
-    clientContributions.registerSettingsSection({
+    registry.register("settings.sections", {
       id: "sync-extra",
       pluginId: "sync-plugin",
-      page: "sync",
-      title: "高级",
-      render: ({ page }) => createElement("span", null, `高级同步选项@${page}`),
+      tier: "user",
+      component: ({ page }) => (page === "plugin:sync" ? createElement("span", null, `高级同步选项@${page}`) : null),
     });
-    clientContributions.registerSettingsSection({
+    registry.register("settings.sections", {
       id: "backup",
       pluginId: "backup-plugin",
-      page: "general",
-      title: "自动备份",
-      render: ({ page }) => createElement("p", null, `备份设置@${page}`),
+      tier: "user",
+      component: ({ page }) => (page === "general" ? createElement("p", null, `备份设置@${page}`) : null),
     });
 
     root.navigationService.openSettings("plugin:sync");
@@ -454,7 +376,6 @@ describe("settings pages and sections", () => {
         ),
       ),
     );
-    expect(generalHtml).toContain("<h2>自动备份</h2>");
     expect(generalHtml).toContain("备份设置@general");
     expect(generalHtml).toContain('data-qj-plugin="backup-plugin"');
     expect(generalHtml).toContain('data-qj-slot="settings.sections"');
@@ -463,12 +384,17 @@ describe("settings pages and sections", () => {
   it("shows an extension filter box when 6+ settings pages exist and hides duplicate card 配置 buttons", async () => {
     const { root, registry } = await createCoreUiHarness();
     for (let i = 1; i <= 6; i += 1) {
-      clientContributions.registerSettingsPage({
+      const page = {
         id: `ext-page-${i}`,
         pluginId: i === 1 ? "sync-plugin" : `ext-${i}`,
-        label: `扩展设置 ${i}`,
-        render: () => createElement("div", null, `页 ${i}`),
-      });
+        tier: "user" as const,
+        key: `plugin:ext-page-${i}`,
+        meta: { label: `扩展设置 ${i}` },
+        component: () => createElement("div", null, `页 ${i}`),
+      };
+      registry.register("settings.pages", page);
+      // The plugin card list reads the app-wide registry.
+      globalSlotDisposers.push(clientSlotsRegistry.register("settings.pages", page));
     }
     root.navigationService.openSettings("general");
     const settingsHtml = renderToStaticMarkup(
@@ -557,9 +483,9 @@ describe("settings pages and sections", () => {
       const end = panelHtml.indexOf("</article>", start);
       return panelHtml.slice(start, end);
     };
-    // Plugin with registerSettingsPage uses its left-rail Settings page instead of duplicating 配置 on the card.
+    // A plugin with its own Settings page uses the left rail instead of duplicating 配置 on the card.
     expect(cardChunk("sync-plugin")).not.toContain("<span>配置</span>");
-    // Schema-backed plugin without registerSettingsPage still exposes inline 配置.
+    // A schema-backed plugin without a Settings page still exposes inline 配置.
     expect(cardChunk("smart-rewind")).toContain("<span>配置</span>");
     // Zero-config bundled plugin does not show an empty JSON 配置 button.
     expect(cardChunk("observability")).not.toContain("<span>配置</span>");
@@ -586,16 +512,24 @@ describe("settings pages and sections", () => {
     expect(html).toContain("对话与输入");
   });
 
-  it("renders plugin pages inside CoreSidebarRoot sidebar-main-nav with overflow folding and places leftSidebar above sidebar-footer", async () => {
+  it("renders plugin pages inside CoreSidebarRoot sidebar-main-nav with overflow folding and places sidebar.sections above sidebar-footer", async () => {
     const { root, registry } = await createCoreUiHarness();
-    clientContributions.registerPage({ id: "p1", pluginId: "ext-1", label: "扩展页一", render: () => null });
-    clientContributions.registerPage({ id: "p2", pluginId: "ext-2", label: "扩展页二", render: () => null });
-    clientContributions.registerPage({ id: "p3", pluginId: "ext-3", label: "扩展页三", render: () => null });
-    clientContributions.registerPage({ id: "p4", pluginId: "ext-4", label: "扩展页四", render: () => null });
-    clientContributions.registerLeftSidebar({
+    ["一", "二", "三", "四"].forEach((numeral, index) => {
+      const id = `p${index + 1}`;
+      registry.register("hub.pages", {
+        id,
+        pluginId: `ext-${index + 1}`,
+        tier: "user",
+        key: id,
+        meta: { label: `扩展页${numeral}` },
+        component: () => null,
+      });
+    });
+    registry.register("sidebar.sections", {
       id: "sidebar-status-card",
       pluginId: "status-plugin",
-      render: ({ cwd }) => createElement("div", { className: "plugin-sidebar-card" }, `状态:${cwd}`),
+      tier: "user",
+      component: ({ cwd }) => createElement("div", { className: "plugin-sidebar-card" }, `状态:${cwd}`),
     });
     root.workspaceService.selectWorkspace("/repo");
     root.navigationService.openPluginPage("p4");
@@ -630,31 +564,26 @@ describe("settings pages and sections", () => {
     expect(slotIdx).toBeGreaterThan(-1);
     expect(footerIdx).toBeGreaterThan(slotIdx);
     expect(html).toContain("状态:/repo");
-    expect(html).toContain('data-qj-slot="leftSidebar"');
+    expect(html).toContain('data-qj-slot="sidebar.sections"');
   });
 });
 
 describe("markdown code block renderers", () => {
-  it("matches fence languages case-insensitively", () => {
-    const renderers = [{ id: "puml", languages: ["PlantUML", " puml "], render: () => null }];
-    expect(matchCodeBlockRenderer(renderers, "plantuml")?.id).toBe("puml");
-    expect(matchCodeBlockRenderer(renderers, "PUML")?.id).toBe("puml");
-    expect(matchCodeBlockRenderer(renderers, "")).toBeUndefined();
-    expect(matchCodeBlockRenderer(renderers, "mermaid")).toBeUndefined();
-  });
-
   it("hands registered fences to the plugin and leaves the rest to the built-in renderers", () => {
-    clientContributions.registerCodeBlockRenderer({
-      id: "chart-fence",
-      pluginId: "chart-plugin",
-      languages: ["chart", "plantuml"],
-      render: ({ language, code }) => createElement("figure", { className: "plugin-chart" }, `${language}:${code}`),
-    });
+    globalSlotDisposers.push(
+      clientSlotsRegistry.register("conversation.markdown.codeBlock", {
+        id: "chart-fence",
+        pluginId: "chart-plugin",
+        tier: "user",
+        key: ["chart", "plantuml"],
+        component: ({ language, code }) => createElement("figure", { className: "plugin-chart" }, `${language}:${code}`),
+      }),
+    );
     const chart = renderToStaticMarkup(withQueryClient(createElement(Markdown, {
       content: "```chart\nbar 1 2 3\n```",
     })));
     expect(chart).toContain('<figure class="plugin-chart">chart:bar 1 2 3</figure>');
-    expect(chart).toContain('data-qj-slot="markdown.codeBlock"');
+    expect(chart).toContain('data-qj-slot="conversation.markdown.codeBlock"');
     expect(chart).toContain('data-qj-plugin="chart-plugin"');
 
     // Plugins may replace a built-in diagram renderer.
@@ -731,55 +660,54 @@ import { Sparkles } from "lucide-react";
 import { openPluginPage, openSettingsPage, openWorkspaceFile, showToast } from "@qianji/client";
 
 export const name = "ext-client";
-export const inject = ["contributions"];
+export const inject = ["slots", "menuService", "shortcutService"];
 export function apply(ctx: Context) {
-  ctx.contributions.registerSettingsPage({
+  ctx.slots.register("settings.pages", {
     id: "cloud-sync",
-    label: "云同步",
-    icon: <Sparkles size={15} />,
-    render: ({ page, closeSettings }) => <button type="button" onClick={closeSettings}>{page}</button>,
+    key: "plugin:cloud-sync",
+    meta: { label: "云同步", icon: <Sparkles size={15} /> },
+    component: ({ page, closeSettings }) => <button type="button" onClick={closeSettings}>{page}</button>,
   });
-  ctx.contributions.registerSettingsSection({
+  ctx.slots.register("settings.sections", {
     id: "cloud-sync-general",
-    page: "general",
-    title: "云同步",
-    render: () => <button type="button" onClick={() => openSettingsPage("cloud-sync")}>打开</button>,
+    component: ({ page }) =>
+      page === "general" ? <button type="button" onClick={() => openSettingsPage("cloud-sync")}>打开</button> : null,
   });
-  ctx.contributions.registerMenuItem({
+  ctx.menuService.register({
     id: "open-file-line",
     location: "file.context",
     label: "跳到该行",
     when: ({ line }) => line !== undefined,
     onSelect: ({ path, line }) => openWorkspaceFile(path, line),
   });
-  ctx.contributions.registerMenuItem({
+  ctx.menuService.register({
     id: "project-count",
     location: "sidebar.project",
     label: "统计对话",
     onSelect: ({ workspace, sessionFiles }) => showToast(workspace + ":" + sessionFiles.length),
   });
-  ctx.contributions.registerMenuItem({
+  ctx.menuService.register({
     id: "session-title",
     location: "sidebar.thread",
     label: "复制标题",
     onSelect: ({ title, sessionFile }) => showToast(title + sessionFile),
   });
-  ctx.contributions.registerMenuItem({
+  ctx.menuService.register({
     id: "tools-board",
     location: "menubar.tools",
     label: "看板",
     shortcut: "Ctrl+Alt+K",
     onSelect: () => { openPluginPage("board"); },
   });
-  ctx.contributions.registerKeybinding({
+  ctx.shortcutService.register({
     id: "board-key",
     key: "Ctrl+Alt+K",
-    run: ({ cwd }) => showToast(cwd),
+    run: ({ cwd }) => showToast(String(cwd)),
   });
-  ctx.contributions.registerCodeBlockRenderer({
+  ctx.slots.register("conversation.markdown.codeBlock", {
     id: "chart",
-    languages: ["chart"],
-    render: ({ language, code }) => <pre data-lang={language}>{code}</pre>,
+    key: "chart",
+    component: ({ language, code }) => <pre data-lang={language}>{code}</pre>,
   });
 }
 `, "utf8");

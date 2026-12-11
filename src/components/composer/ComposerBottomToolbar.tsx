@@ -14,10 +14,8 @@ import {
   Plus,
   Square,
 } from "lucide-react";
-import type { ClientContributionsSnapshot } from "../../lib/clientContributions";
 import { formatSendShortcutHint } from "../../builtin-plugins/core-composer/composerKeys";
 import type { AppSettings, ModelInfo, SessionStats } from "../../types";
-import { SlotEntryHost } from "../common/ErrorBoundary";
 import { ModelPicker } from "../ModelPicker";
 import {
   PERMISSION_OPTIONS,
@@ -26,11 +24,6 @@ import {
 
 export interface ComposerBottomToolbarProps {
   disabled?: boolean;
-  scope: "main" | "side";
-  workspace: string;
-  sessionFile: string | null;
-  variant: "task-start" | "follow-up";
-  contributions: ClientContributionsSnapshot;
   agentMode: AppSettings["agentMode"];
   permissionMode: AppSettings["permissionMode"];
   actionsOpen: boolean;
@@ -68,11 +61,6 @@ export interface ComposerBottomToolbarProps {
 
 export function ComposerBottomToolbar({
   disabled,
-  scope,
-  workspace,
-  sessionFile,
-  variant,
-  contributions,
   agentMode,
   permissionMode,
   actionsOpen,
@@ -193,17 +181,6 @@ export function ComposerBottomToolbar({
           )}
         </div>
 
-        {!disabled && scope === "main" && contributions.composerToolbar.map((action) => (
-          <span key={action.id} className="composer-plugin-action">
-            <SlotEntryHost
-              entry={action}
-              context={{ cwd: workspace, sessionFile, variant }}
-              slotName="composerToolbar"
-              compact
-            />
-          </span>
-        ))}
-
         {actionsOpen && (
           <div className="composer-actions-menu" role="menu">
             <div className="composer-actions-heading">添加</div>
@@ -288,19 +265,7 @@ export function ComposerBottomToolbar({
       </div>
 
       <div className="composer-toolbar-right">
-        {!disabled && scope === "main" && contributions.composerStatus
-          .filter((item) => item.position === "before-model")
-          .map((item) => (
-            <SlotEntryHost
-              key={item.id}
-              entry={item}
-              context={{ cwd: workspace, sessionFile, variant }}
-              slotName="composerStatus"
-              className="composer-plugin-status"
-              compact
-            />
-          ))}
-        {(scope !== "main" || contributions.composerStatus.length === 0) && sessionCost !== undefined && sessionCost > 0 && (
+        {sessionCost !== undefined && sessionCost > 0 && (
           <span
             className="composer-session-cost"
             title={sessionTokens
@@ -310,7 +275,7 @@ export function ComposerBottomToolbar({
             {sessionCost < 0.01 ? `$${sessionCost.toFixed(4)}` : `$${sessionCost.toFixed(2)}`}
           </span>
         )}
-        {(scope !== "main" || contributions.composerStatus.length === 0) && normalizedContextPercent !== null && (
+        {normalizedContextPercent !== null && (
           <span className="composer-context-usage">
             <span
               className="composer-context-indicator"
@@ -352,18 +317,6 @@ export function ComposerBottomToolbar({
           onModelChange={onModelChange}
           onThinkingChange={onThinkingChange}
         />
-        {!disabled && scope === "main" && contributions.composerStatus
-          .filter((item) => item.position !== "before-model")
-          .map((item) => (
-            <SlotEntryHost
-              key={item.id}
-              entry={item}
-              context={{ cwd: workspace, sessionFile, variant }}
-              slotName="composerStatus"
-              className="composer-plugin-status"
-              compact
-            />
-          ))}
         {isStreaming ? (
           <button type="button" className="stop-button dsh-primary-send" onClick={onStop} aria-label="停止" title="停止">
             <Square size={11} fill="currentColor" />

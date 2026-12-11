@@ -103,23 +103,6 @@
   display: none;
 }
 
-.codex-shot .workspace-pane-controls {
-  gap: 2px;
-  margin-left: 0;
-  padding-left: 0;
-  border-left: 0;
-}
-
-.codex-shot .main-pane-controls:not(:empty) + .workspace-pane-controls::before {
-  content: "";
-  flex: 0 0 auto;
-  width: 1px;
-  height: 14px;
-  margin: 0 3px;
-  align-self: center;
-  background: var(--qj-border-default);
-}
-
 .codex-shot .topbar-diff-chip {
   flex: 0 0 auto;
   height: 26px;

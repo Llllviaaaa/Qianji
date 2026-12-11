@@ -377,10 +377,7 @@ import type { Session, SessionDelta, SessionEvent, Sessions } from "@qianji/sess
 import type { SystemPrompt } from "@qianji/system-prompt";
 import type { ToolCall, ToolDecision, ToolEnv, ToolOutput, Tools } from "@qianji/tools";
 import type { Ui } from "@qianji/ui";
-import type {
-  ClientContributionService,
-  ClientStylesService,
-} from "@qianji/client";
+import type { ClientStylesService } from "@qianji/client";
 
 export interface WebRouteRequestLike {
   url?: string;
@@ -582,7 +579,6 @@ export interface Context {
   pricing: Pricing;
   hostInfo: HostInfoService;
   connectors: HostConnectorsService;
-  contributions: ClientContributionService;
   styles: ClientStylesService;
   betterSidebar: BetterSidebarService;
 }
@@ -705,41 +701,7 @@ export interface SessionStats {
   };
 }
 
-export interface MessageActionSlotContext extends WorkbenchSlotContext {
-  message: UiMessage;
-  contentText: string;
-}
-
-export interface ToolRendererSlotContext extends WorkbenchSlotContext {
-  call: UiToolCall;
-  state: "running" | "error" | "ok";
-}
-
-export interface FileViewerSlotContext extends WorkbenchSlotContext {
-  path: string;
-  content: string;
-  isBinary: boolean;
-  mimeType?: string;
-  dataBase64?: string;
-  size: number;
-}
-
-export interface HomeQuickActionSlotContext extends WorkbenchSlotContext {
-  prefillComposer: (prompt: string) => void;
-  sendPrompt: (prompt: string) => void;
-}
-
 export type BuiltinSettingsPageId = "general" | "appearance" | "providers" | "mcp" | "skills" | "plugins";
-
-export interface SettingsSlotContext extends WorkbenchSlotContext {
-  page: string;
-  closeSettings: () => void;
-}
-
-export interface CodeBlockRendererSlotContext extends WorkbenchSlotContext {
-  language: string;
-  code: string;
-}
 
 export interface FileMenuContext extends WorkbenchSlotContext {
   path: string;
@@ -788,91 +750,6 @@ export interface ClientMenuItemFor<L extends ClientMenuLocation> {
 
 export type ClientMenuItemContribution = { [L in ClientMenuLocation]: ClientMenuItemFor<L> }[ClientMenuLocation];
 
-export interface ClientPageContribution {
-  id: string;
-  pluginId?: string;
-  label: string;
-  icon?: ReactNode;
-  order?: number;
-  render: (context: WorkbenchSlotContext) => ReactNode;
-}
-
-export interface ClientSidebarSectionContribution {
-  id: string;
-  pluginId?: string;
-  order?: number;
-  render: (context: WorkbenchSlotContext) => ReactNode;
-}
-
-export interface ClientWorkbenchTabContribution {
-  id: string;
-  pluginId?: string;
-  label: string;
-  icon?: ReactNode;
-  order?: number;
-  render: (context: WorkbenchSlotContext) => ReactNode;
-}
-
-export interface ClientActionContribution {
-  id: string;
-  pluginId?: string;
-  order?: number;
-  render: (context: WorkbenchSlotContext) => ReactNode;
-}
-
-export interface ClientComposerStatusContribution {
-  id: string;
-  pluginId?: string;
-  position?: "before-model" | "after-model";
-  order?: number;
-  render: (context: WorkbenchSlotContext) => ReactNode;
-}
-
-export interface ClientMessageActionContribution {
-  id: string;
-  pluginId?: string;
-  role?: "user" | "assistant" | "both";
-  order?: number;
-  render: (context: MessageActionSlotContext) => ReactNode;
-}
-
-export interface ClientToolRendererContribution {
-  id: string;
-  pluginId?: string;
-  toolNames: readonly string[];
-  order?: number;
-  render: (context: ToolRendererSlotContext) => ReactNode;
-}
-
-export interface ClientFileViewerContribution {
-  id: string;
-  pluginId?: string;
-  label?: string;
-  extensions?: readonly string[];
-  mimeTypes?: readonly string[];
-  order?: number;
-  render: (context: FileViewerSlotContext) => ReactNode;
-}
-
-export interface ClientStatusBarContribution {
-  id: string;
-  pluginId?: string;
-  align?: "left" | "right";
-  order?: number;
-  render: (context: WorkbenchSlotContext) => ReactNode;
-}
-
-export interface ClientHomeQuickActionContribution {
-  id: string;
-  pluginId?: string;
-  label?: string;
-  icon?: ReactNode;
-  prompt?: string;
-  order?: number;
-  onSelect?: (context: HomeQuickActionSlotContext) => void;
-  render?: (context: HomeQuickActionSlotContext) => ReactNode;
-}
-
 export interface ClientRewindHandlerContribution {
   id: string;
   pluginId?: string;
@@ -886,45 +763,6 @@ export interface ClientSlashInterceptorContribution {
   pluginId?: string;
   order?: number;
   onSlashCommand: (name: string, rawArgs: string, context: WorkbenchSlotContext) => Promise<boolean> | boolean;
-}
-
-export interface ClientSettingsPageContribution {
-  id: string;
-  pluginId?: string;
-  label: string;
-  icon?: ReactNode;
-  heading?: string;
-  subtitle?: string;
-  order?: number;
-  wide?: boolean;
-  render: (context: SettingsSlotContext) => ReactNode;
-}
-
-export interface ClientSettingsSectionContribution {
-  id: string;
-  pluginId?: string;
-  page: BuiltinSettingsPageId | (string & {});
-  title?: string;
-  order?: number;
-  render: (context: SettingsSlotContext) => ReactNode;
-}
-
-export interface ClientKeybindingContribution {
-  id: string;
-  pluginId?: string;
-  key: string;
-  label?: string;
-  order?: number;
-  allowInEditable?: boolean;
-  run: (context: WorkbenchSlotContext) => void | Promise<void>;
-}
-
-export interface ClientCodeBlockRendererContribution {
-  id: string;
-  pluginId?: string;
-  languages: readonly string[];
-  order?: number;
-  render: (context: CodeBlockRendererSlotContext) => ReactNode;
 }
 
 export type AppearanceScope = "builtin" | "user" | "workspace";
@@ -970,45 +808,6 @@ export interface AppearanceThemeDefinition {
 export type AppearanceThemeInput = Omit<AppearanceThemeDefinition, "scope"> & {
   scope?: AppearanceScope;
 };
-
-export interface ClientSlotMetadata {
-  readonly name: string;
-  readonly slot: string;
-  readonly method: string;
-  readonly registerMethod: string;
-  readonly summary: string;
-  readonly options: readonly string[];
-  readonly contextFields: readonly string[];
-  readonly contextProps: readonly string[];
-  readonly note?: string;
-}
-
-export declare const CLIENT_SLOT_CATALOG: readonly ClientSlotMetadata[];
-
-export interface ClientContributionService {
-  registerPage(page: ClientPageContribution): () => void;
-  registerLeftSidebar(section: ClientSidebarSectionContribution): () => void;
-  registerRightWorkbenchTab(tab: ClientWorkbenchTabContribution): () => void;
-  registerBottomPanelTab(tab: ClientWorkbenchTabContribution): () => void;
-  registerTopbarAction(action: ClientActionContribution): () => void;
-  registerComposerToolbar(item: ClientActionContribution): () => void;
-  registerComposerStatus(item: ClientComposerStatusContribution): () => void;
-  registerComposerBanner(item: ClientActionContribution): () => void;
-  registerOverlay(item: ClientActionContribution): () => void;
-  registerMessageAction(item: ClientMessageActionContribution): () => void;
-  registerToolRenderer(item: ClientToolRendererContribution): () => void;
-  registerFileViewer(item: ClientFileViewerContribution): () => void;
-  registerStatusBarItem(item: ClientStatusBarContribution): () => void;
-  registerHomeQuickAction(item: ClientHomeQuickActionContribution): () => void;
-  registerRewindHandler(handler: ClientRewindHandlerContribution): () => void;
-  registerSlashInterceptor(interceptor: ClientSlashInterceptorContribution): () => void;
-  registerSettingsPage(page: ClientSettingsPageContribution): () => void;
-  registerSettingsSection(section: ClientSettingsSectionContribution): () => void;
-  registerMenuItem(item: ClientMenuItemContribution): () => void;
-  registerKeybinding(binding: ClientKeybindingContribution): () => void;
-  registerCodeBlockRenderer(renderer: ClientCodeBlockRendererContribution): () => void;
-  registerTheme(theme: AppearanceThemeInput): () => void;
-}
 
 export interface ClientStylesService {
   inject(css: string, key?: string): () => void;
@@ -1084,8 +883,6 @@ export declare function sendChatPrompt(text: string, options?: SendChatPromptOpt
 export declare function showToast(message: string, kind?: "info" | "success" | "warning" | "error"): void;
 export declare function openSettingsPage(pageId?: string): boolean;
 export declare function openPluginPage(pageId: string): boolean;
-export declare function useClientContributions(): Record<string, readonly unknown[]>;
-export declare const clientContributions: ClientContributionService;
 
 export type RewindMode = "both" | "conversation" | "code";
 

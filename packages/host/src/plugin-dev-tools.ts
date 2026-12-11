@@ -10,8 +10,8 @@
 import type { Context } from "@deepseek-ai/cordis";
 import {
   CLIENT_SDK_EXPORTS,
+  CORE_SLOT_CATALOG,
   CLIENT_SHARED_EXTERNALS,
-  CLIENT_SLOT_CATALOG,
 } from "@qianji/protocol";
 import { textOutput } from "@qianji/tools";
 import "@qianji/permissions";
@@ -54,7 +54,7 @@ export function apply(ctx: Context, config: PluginDevToolsConfig): void {
   ctx.tools.register({
     name: "qianji_inspect",
     description:
-      "Read-only runtime introspection of Qianji's plugin architecture: active Host/Client Cordis services, events, live JSON-RPC methods, shared modules, legacy `<PluginSlot>` & hierarchical `slot_tree`, `frontend_services`, `slot_owners` & Safe Mode rules, `@qianji/client-primitives`, `--qj-*` CSS tokens, and live plugin states.",
+      "Read-only runtime introspection of Qianji's plugin architecture: active Host/Client Cordis services, events, live JSON-RPC methods, shared modules, client slots & their hierarchical `slot_tree`, `frontend_services`, `slot_owners` & Safe Mode rules, `@qianji/client-primitives`, `--qj-*` CSS tokens, and live plugin states.",
     readOnly: true,
     parameters: {
       type: "object",
@@ -108,7 +108,7 @@ export function apply(ctx: Context, config: PluginDevToolsConfig): void {
         };
       }
       if (topic === "all" || topic === "client_slots") {
-        payload.clientSlots = { slots: CLIENT_SLOT_CATALOG, sdk: CLIENT_SDK_EXPORTS };
+        payload.clientSlots = { slots: CORE_SLOT_CATALOG, sdk: CLIENT_SDK_EXPORTS };
       }
       if (topic === "slot_tree") payload.slotTree = buildSlotTreeInspection();
       if (topic === "frontend_services") payload.frontendServices = buildFrontendServicesInspection();

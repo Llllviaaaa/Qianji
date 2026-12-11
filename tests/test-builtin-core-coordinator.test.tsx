@@ -20,7 +20,6 @@ import {
   AbdicationTracker,
   ClientSlotsService,
   CORE_SLOT_SPECS,
-  LegacyContributionHost,
   SlotFactoryHost,
   SlotHost,
   SlotKernelProvider,
@@ -804,8 +803,8 @@ describe("ADR 0023 Wave 2A: CoreSlotMap, BuiltinCorePluginCoordinator & SafeMode
     }
   });
 
-  it("keeps WrapperErrorBoundary at consistent tree depth, handles list slot crashes without bogus abdications, and resets LegacyContributionHost on HMR", () => {
-    let etag = "v1";
+  it("keeps WrapperErrorBoundary at consistent tree depth, and handles list slot crashes without bogus abdications", () => {
+    const etag = "v1";
     const errorListeners = new Set<() => void>();
     const recorded: Array<{ pluginId: string | undefined; slotId: string }> = [];
     const cleared: Array<{ pluginId: string | undefined; slotId: string }> = [];
@@ -875,8 +874,6 @@ describe("ADR 0023 Wave 2A: CoreSlotMap, BuiltinCorePluginCoordinator & SafeMode
       },
     });
 
-    // 3. LegacyContributionHost reports crash, clears on Retry, and resets on HMR cycle change.
-    let shouldThrowLegacy = true;
     const consoleErrSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
     let currentMount: { container: MiniEl; unmount: () => void } | undefined;
     try {
@@ -923,51 +920,6 @@ describe("ADR 0023 Wave 2A: CoreSlotMap, BuiltinCorePluginCoordinator & SafeMode
       expect(currentMount.container.textContent).toContain("list-item-recovered");
       currentMount.unmount();
       currentMount = undefined;
-
-      currentMount = mountMiniDom(
-        createElement(
-          SlotKernelProvider,
-          { registry },
-          createElement(LegacyContributionHost<{ label: string }>, {
-            pluginId: "legacy-hmr-plugin",
-            entryId: "action-1",
-            boundaryEntryId: "legacy:home.quickActions:action-1",
-            slotKey: "home.quickActions",
-            legacySlot: "home.quickActions",
-            renderFn: (ctx) => {
-              if (shouldThrowLegacy) throw new Error("legacy crash v1");
-              return createElement("span", null, `recovered:${ctx.label}`);
-            },
-            context: { label: "ok" },
-          }),
-        ),
-      );
-      expect(currentMount.container.textContent).toContain("legacy crash v1");
-      expect(
-        recorded.some(
-          (r) => r.pluginId === "legacy-hmr-plugin" && r.slotId === "home.quickActions:legacy:home.quickActions:action-1",
-        ),
-      ).toBe(true);
-
-      // Clicking Retry invokes onRetry -> clearSlotCrash (before HMR)
-      const retryBtn = findButton(currentMount.container);
-      expect(retryBtn).not.toBeNull();
-      act(() => {
-        retryBtn?.dispatchEvent(new MiniEvent("click"));
-      });
-      expect(
-        cleared.some(
-          (c) => c.pluginId === "legacy-hmr-plugin" && c.slotId === "home.quickActions:legacy:home.quickActions:action-1",
-        ),
-      ).toBe(true);
-
-      // Simulate HMR bundle ETag advance -> LegacyContributionHost remounts its error boundary and recovers automatically.
-      shouldThrowLegacy = false;
-      etag = "v2";
-      act(() => {
-        for (const listener of errorListeners) listener();
-      });
-      expect(currentMount.container.textContent).toContain("recovered:ok");
     } finally {
       currentMount?.unmount();
       consoleErrSpy.mockRestore();

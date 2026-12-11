@@ -19,14 +19,11 @@ import {
   X,
 } from "lucide-react";
 import {
-  useClientContributions,
   useFrontendService,
   useSessionHandle,
   useSessionState,
-  type WorkbenchSlotContext,
 } from "@qianji/client";
 import {
-  LegacyContributionHost,
   type ComposerAttachmentsSlotProps,
   type ComposerSlotBaseProps,
   type ComposerStatusSlotProps,
@@ -37,36 +34,6 @@ import {
   PERMISSION_OPTIONS,
   resolveComposerSessionKey,
 } from "./composerHelpers";
-
-/* ── composer.banners (legacy ctx.contributions.composerBanners bridge) ── */
-
-export function CoreComposerBanners({
-  cwd = "",
-  sessionFile = null,
-  variant = "follow-up",
-  isolated = false,
-}: SlotComponentProps<ComposerSlotBaseProps, "session-maybe">): ReactNode {
-  const contributions = useClientContributions();
-  if (isolated || contributions.composerBanners.length === 0) return null;
-
-  const ctx: WorkbenchSlotContext = { cwd, sessionFile, variant };
-  return (
-    <>
-      {contributions.composerBanners.map((banner) => (
-        <LegacyContributionHost
-          key={banner.id}
-          entryId={banner.id}
-          pluginId={banner.pluginId}
-          slotKey="composer.banners"
-          domSlot="composerBanners"
-          renderFn={banner.render}
-          context={ctx}
-          className="composer-plugin-banner"
-        />
-      ))}
-    </>
-  );
-}
 
 /* ── composer.attachments ── */
 
@@ -111,18 +78,14 @@ export function CoreComposerAttachments({
 /* ── composer.toolbar ── */
 
 export function CoreComposerToolbar({
-  cwd = "",
   sessionFile = null,
-  variant = "follow-up",
   sessionKey,
-  isolated = false,
   sessionId,
 }: SlotComponentProps<ComposerSlotBaseProps, "session-maybe">): ReactNode {
   const composerService = useFrontendService("composerService");
   const sessionService = useFrontendService("sessionService");
   const sessionState = useSessionState();
   const { handle, snapshot: handleSnap } = useSessionHandle(sessionId);
-  const contributions = useClientContributions();
   const [actionsOpen, setActionsOpen] = useState(false);
   const [permissionOpen, setPermissionOpen] = useState(false);
   const actionsWrapRef = useRef<HTMLDivElement>(null);
@@ -169,7 +132,6 @@ export function CoreComposerToolbar({
   const permissionMode = handleSnap?.permissionMode ?? sessionState?.permissionMode ?? "ask";
   const agentMode = handleSnap?.agentMode ?? sessionState?.agentMode ?? "agent";
   const activePermission = PERMISSION_OPTIONS.find((opt) => opt.value === permissionMode) ?? PERMISSION_OPTIONS[1];
-  const contribCtx: WorkbenchSlotContext = { cwd, sessionFile, variant };
 
   const setPermission = (mode: (typeof PERMISSION_OPTIONS)[number]["value"]) => {
     setPermissionOpen(false);
@@ -299,21 +261,6 @@ export function CoreComposerToolbar({
         </div>
       )}
 
-      {!isolated &&
-        contributions.composerToolbar.map((action) => (
-          <LegacyContributionHost
-            key={action.id}
-            as="span"
-            entryId={action.id}
-            pluginId={action.pluginId}
-            slotKey="composer.toolbar"
-            domSlot="composerToolbar"
-            renderFn={action.render}
-            context={contribCtx}
-            className="composer-plugin-action"
-            compact
-          />
-        ))}
     </>
   );
 }
@@ -321,8 +268,6 @@ export function CoreComposerToolbar({
 /* ── composer.status ── */
 
 export function CoreComposerStatus({
-  cwd = "",
-  sessionFile = null,
   variant = "follow-up",
   position = "after-model",
   isolated = false,
@@ -331,21 +276,13 @@ export function CoreComposerStatus({
 }: SlotComponentProps<ComposerStatusSlotProps, "session-maybe">): ReactNode {
   const sessionState = useSessionState();
   const { snapshot: handleSnap } = useSessionHandle(sessionId);
-  const contributions = useClientContributions();
-  const contribCtx: WorkbenchSlotContext = { cwd, sessionFile, variant };
-
-  const matchedContribs = isolated
-    ? []
-    : contributions.composerStatus.filter((item) =>
-        position === "before-model" ? item.position === "before-model" : item.position !== "before-model",
-      );
 
   const stats = variant === "follow-up" ? (handleSnap?.stats ?? sessionState?.stats ?? null) : null;
   const metrics = computeContextUsageMetrics(stats?.contextUsage);
   const registry = ctx?.get("slots")?.registry;
+  // The built-in cost and context readout steps aside for a plugin's own status entry.
   const hasPluginStatus =
-    contributions.composerStatus.length > 0 ||
-    (registry?.getListEntries("composer.status").some((entry) => (entry.component as unknown) !== CoreComposerStatus) ?? false);
+    registry?.getListEntries("composer.status").some((entry) => (entry.component as unknown) !== CoreComposerStatus) ?? false;
   const showBuiltInTelemetry = position === "before-model" && (isolated || !hasPluginStatus);
   const tokens = stats?.tokens;
   const costTitle =
@@ -357,21 +294,6 @@ export function CoreComposerStatus({
 
   return (
     <>
-      {matchedContribs.map((item) => (
-        <LegacyContributionHost
-          key={item.id}
-          as="span"
-          entryId={item.id}
-          pluginId={item.pluginId}
-          slotKey="composer.status"
-          domSlot="composerStatus"
-          renderFn={item.render}
-          context={contribCtx}
-          className="composer-plugin-status"
-          compact
-        />
-      ))}
-
       {showBuiltInTelemetry && stats !== null && stats.cost > 0 && (
         <span className="composer-session-cost" title={costTitle}>
           {stats.cost < 0.01 ? `$${stats.cost.toFixed(4)}` : `$${stats.cost.toFixed(2)}`}

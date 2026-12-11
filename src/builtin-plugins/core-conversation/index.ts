@@ -34,7 +34,6 @@ import {
 import { CoreMessageItem } from "./CoreMessageItem";
 import {
   CoreCodeBlock,
-  CoreLegacyMessageActions,
   CoreThinkingBlock,
   CoreToolCallCard,
 } from "./CoreMessageSubSlots";
@@ -57,7 +56,6 @@ export {
   CoreConversationStage,
   CoreConversationTranscript,
   CoreConversationTurn,
-  CoreLegacyMessageActions,
   CoreMessageItem,
   CoreSessionChangeCard,
   CoreThinkingBlock,
@@ -188,15 +186,6 @@ export const coreConversationPlugin: Plugin.Object = {
       priority: -100,
       key: "*",
       component: CoreCodeBlock,
-    });
-
-    // 9. Legacy `conversation.message.actions` bridge
-    ctx.slots.register("conversation.message.actions", {
-      id: `${CORE_CONVERSATION_PLUGIN_ID}:messageActions:legacy`,
-      pluginId: CORE_CONVERSATION_PLUGIN_ID,
-      tier: "builtin",
-      order: 100,
-      component: CoreLegacyMessageActions,
     });
 
     // 10. Default `conversation.turnFooter` (SessionChangeCard)

@@ -17,7 +17,6 @@ import {
   Puzzle
 } from "lucide-react";
 import {
-  useClientContributions,
   useFrontendService,
   useSessionState,
   useWorkbenchState,
@@ -157,22 +156,19 @@ export function InspectorOutputsSection({
   );
 }
 
-/** 4. Extensions section (`extensions`) — dynamically lists registered extension panes + legacy tabs. */
+/** 4. Extensions section (`extensions`) — dynamically lists registered extension panes. */
 export function InspectorExtensionsSection({
   ctx,
 }: SlotComponentProps<WorkbenchSlotBaseProps, "session-maybe">): ReactElement | null {
   const workbench = useWorkbenchState(ctx);
   const workbenchService = useFrontendService("workbenchService", ctx);
-  const contributions = useClientContributions();
   const registry = ctx?.get("slots")?.registry;
   useSlotRegistryVersion(registry);
 
   const openPanes = workbench?.openPanes ?? [];
   const registeredExtIds = listRegisteredExtensionPaneIds(registry);
-  const registeredSet = new Set(registeredExtIds);
-  const legacyOnlyTabs = contributions.rightWorkbenchTabs.filter((tab) => !registeredSet.has(tab.id));
 
-  if (registeredExtIds.length === 0 && legacyOnlyTabs.length === 0) return null;
+  if (registeredExtIds.length === 0) return null;
 
   return (
     <section className="pid-wb-inspector-section" data-inspector-section="extensions">
@@ -182,7 +178,7 @@ export function InspectorExtensionsSection({
       <div className="pid-wb-ext-tabs" role="tablist" aria-label="扩展面板">
         {registeredExtIds.map((paneId) => {
           const isOpen = openPanes.includes(paneId);
-          const label = resolvePaneTitle(paneId, registry, contributions.rightWorkbenchTabs);
+          const label = resolvePaneTitle(paneId, registry);
           const icon =
             registry?.getKeyedCandidates("workbench.panes", paneId)[0]?.meta?.icon ??
             (paneId === "side-chat" ? <MessageSquare size={12} /> : paneId === "intelligent-ui-canvas" ? <Layers size={12} /> : <Puzzle size={12} />);
@@ -198,23 +194,6 @@ export function InspectorExtensionsSection({
             >
               {icon}
               <span>{label}</span>
-            </button>
-          );
-        })}
-        {legacyOnlyTabs.map((tab) => {
-          const isOpen = openPanes.includes(tab.id);
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              data-wb-tab={tab.id}
-              aria-selected={isOpen}
-              className={`pid-wb-ext-tab-btn${isOpen ? " active" : ""}`}
-              onClick={() => workbenchService?.activateExtensionPane(tab.id)}
-            >
-              {tab.icon ?? <Puzzle size={12} />}
-              <span>{tab.label}</span>
             </button>
           );
         })}

@@ -14,7 +14,6 @@ import {
 } from "react";
 import { SlidersHorizontal, X } from "lucide-react";
 import {
-  useClientContributions,
   useFrontendService,
   useSessionState,
   useThemeState,
@@ -69,7 +68,6 @@ export function CoreWorkbenchRight({
   const session = useSessionState(ctx);
   const theme = useThemeState(ctx);
   const workbenchService = useFrontendService("workbenchService", ctx);
-  const contributions = useClientContributions();
   const registry = ctx?.get("slots")?.registry;
   useSlotRegistryVersion(registry);
 
@@ -108,7 +106,6 @@ export function CoreWorkbenchRight({
   const activePanes = filterRegisteredPanes(
     workbench?.openPanes ?? [],
     registry,
-    contributions.rightWorkbenchTabs,
   );
   const effectiveTree = buildEffectiveTree(workbench?.layoutTree ?? null, activePanes);
   const tileLayout = computeTileLayout(effectiveTree);

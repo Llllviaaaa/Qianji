@@ -4,11 +4,9 @@ import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PersistedEvent } from "@qianji/protocol";
-import { Composer } from "../src/components/Composer";
 import { Message } from "../src/components/Message";
 import { toolRowCopy } from "../src/components/ToolCall";
 import { UserMessageRow } from "../src/components/message/UserMessageRow";
-import { clientContributions } from "../src/lib/clientContributions";
 import { HarnessRuntimes, harnessRuntimes, promptContent } from "../src/lib/harnessRuntime";
 import { forkPointsOf } from "../src/lib/hostSessions";
 import { classifyToolKind, presentToolCall } from "../src/lib/toolPresentation";
@@ -697,46 +695,7 @@ describe("Goal milestone tool presentation & Message visibility", () => {
   });
 });
 
-describe("Composer Dock banner elevation & @layer components CSS", () => {
-  it("mounts composerBanners inside .composer-dock-banners directly above .composer-card", () => {
-    const dispose = clientContributions.registerComposerBanner({
-      id: "test:goal-dock-banner",
-      render: () => createElement("div", { className: "mock-goal-dock" }, "GOAL_DOCK_ACTIVE"),
-    });
-    try {
-      const html = renderWithAppStore(
-        createElement(Composer, {
-          isStreaming: false,
-          disabled: false,
-          attachments: [],
-          commands: [],
-          models: [],
-          model: null,
-          thinkingLevel: "medium",
-          thinkingLevels: ["medium"],
-          prefill: null,
-          pendingCount: 0,
-          onSend: async () => true,
-          onStop: () => undefined,
-          onPickAttachments: () => undefined,
-          onAttachFiles: () => undefined,
-          onRemoveAttachment: () => undefined,
-          onModelChange: () => undefined,
-          onThinkingChange: () => undefined,
-          onPrefillConsumed: () => undefined,
-        }),
-      );
-
-      const dockIdx = html.indexOf('class="composer-dock-banners"');
-      const cardIdx = html.indexOf('data-composer-card=""');
-      expect(dockIdx).toBeGreaterThan(0);
-      expect(cardIdx).toBeGreaterThan(dockIdx);
-      expect(html).toContain("GOAL_DOCK_ACTIVE");
-    } finally {
-      dispose();
-    }
-  });
-
+describe("Composer Dock banner @layer components CSS", () => {
   it("imports goal-and-commands.css in layer(components) with semantic --qj-* rules", () => {
     const indexCss = readFileSync(resolve(REPO_ROOT, "src/styles/index.css"), "utf8");
     expect(indexCss).toContain('@import "./goal-and-commands.css" layer(components);');

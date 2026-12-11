@@ -10,11 +10,6 @@
   -webkit-app-region: no-drag;
 }
 
-.pid-wb-plugin-action {
-  display: inline-flex;
-  align-items: center;
-}
-
 .pid-right-resizer {
   width: 5px;
   flex-shrink: 0;
@@ -1115,6 +1110,3 @@ body.bottom-panel-is-resizing .pid-bottom-resizer::after {
   font-size: 12.5px;
 }
 
-.pid-sidebar-plugin-section {
-  min-width: 0;
-}

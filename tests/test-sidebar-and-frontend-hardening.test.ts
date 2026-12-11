@@ -8,7 +8,6 @@ import { RpcGateway, WebServer, createHost, type Host } from "@qianji/host";
 import { openWorkbenchTab } from "../src/sdk";
 import { formatShortcutChord } from "../src/components/settings/settingsPrimitives";
 import { agent } from "../src/lib/agent";
-import { clientContributions } from "../src/lib/clientContributions";
 import { ensureClientPluginRuntime } from "../src/lib/clientPluginBootstrap";
 import { deriveTurnPlans } from "../src/lib/envSources";
 import { connectHarness } from "../src/lib/harnessClient";
@@ -233,7 +232,7 @@ describe("Cross-Workspace Workbench Isolation, Line Nonce & Tab Normalization", 
     expect(postRefreshNonce).toBeGreaterThan(preRefreshNonce);
   });
 
-  it("normalizes 'code' tab alias to 'editor' unless a plugin explicitly registered 'code'", () => {
+  it("normalizes the 'code' tab alias to 'editor'", () => {
     openWorkbenchTab("code");
     expect(useWorkbenchStore.getState().rightOpen).toBe(true);
     expect(useWorkbenchStore.getState().activeTab).toBe("editor");
@@ -241,18 +240,6 @@ describe("Cross-Workspace Workbench Isolation, Line Nonce & Tab Normalization", 
     useWorkbenchStore.getState().openTab("files");
     applyWorkbenchOpenNotification({ target: "code" as never }, "D:\\Workspaces\\ProjectA");
     expect(useWorkbenchStore.getState().activeTab).toBe("editor");
-
-    const disposeCustom = clientContributions.registerRightWorkbenchTab({
-      id: "code",
-      label: "Custom Code",
-      render: () => null,
-    });
-    try {
-      openWorkbenchTab("code");
-      expect(useWorkbenchStore.getState().activeTab).toBe("code");
-    } finally {
-      disposeCustom();
-    }
   });
 });
 

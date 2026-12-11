@@ -1,4 +1,4 @@
-import { createElement, useState } from "react";
+import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Context } from "@deepseek-ai/cordis";
 import type {
@@ -8,18 +8,9 @@ import type {
   PluginReportClientErrorParams,
 } from "@qianji/protocol";
 import { describe, expect, it } from "vitest";
-import { Composer } from "../src/components/Composer";
-import {
-  RegionErrorBoundary,
-  SlotEntryHost,
-  SlotErrorBoundary,
-} from "../src/components/common/ErrorBoundary";
-import {
-  clientContributions,
-  ClientContributionRegistry,
-  ClientContributionService,
-  type WorkbenchSlotContext,
-} from "../src/lib/clientContributions";
+import { RegionErrorBoundary } from "../src/components/common/ErrorBoundary";
+import { ClientSlotsService, SlotRegistry } from "../src/kernel/slots";
+import { ClientContributionRegistry } from "../src/lib/clientContributions";
 import {
   clearClientRenderError,
   createClientPluginRuntime,
@@ -32,8 +23,8 @@ import {
 describe("Frontend plugin fault isolation & Fiber boundaries (Phase 1)", () => {
   it("stamps pluginId across top-level and async child Fibers, locks out crashed slots without reconcile loops, and unlocks on HMR/config/reload", async () => {
     const root = new Context();
-    const registry = new ClientContributionRegistry();
-    await root.plugin(ClientContributionService, registry);
+    const registry = new SlotRegistry();
+    await root.plugin(ClientSlotsService, registry);
 
     const targetGlobal: { __ModuleLoader__?: ModuleLoaderGlobal } = {};
     const reportedErrors: PluginReportClientErrorParams[] = [];
@@ -63,23 +54,23 @@ describe("Frontend plugin fault isolation & Fiber boundaries (Phase 1)", () => {
         id: "rogue-ui",
         factory() {
           return {
-            inject: ["contributions"],
+            inject: ["slots"],
             apply(ctx) {
               mountCountRef.count += 1;
-              ctx.contributions.registerTopbarAction({
+              ctx.slots.register("shell.statusbar", {
                 id: "rogue-btn",
-                render() {
+                component() {
                   throw new Error("boom in render");
                 },
               });
               // Async nested child plugin must also inherit pluginId via fiber ancestry
               Promise.resolve().then(() => {
                 ctx.plugin({
-                  inject: ["contributions"],
+                  inject: ["slots"],
                   apply(subCtx) {
-                    subCtx.contributions.registerLeftSidebar({
+                    subCtx.slots.register("sidebar.sections", {
                       id: "rogue-nested-section",
-                      render: () => "nested-ok",
+                      component: () => "nested-ok",
                     });
                   },
                 });
@@ -127,25 +118,12 @@ describe("Frontend plugin fault isolation & Fiber boundaries (Phase 1)", () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(mountCountRef.count).toBe(1);
 
-    const snap = registry.getSnapshot();
-    expect(snap.topbarActions[0]?.pluginId).toBe("rogue-ui");
-    expect(snap.leftSidebar[0]?.pluginId).toBe("rogue-ui");
+    expect(registry.getEntries("shell.statusbar")[0]?.pluginId).toBe("rogue-ui");
+    expect(registry.getEntries("sidebar.sections")[0]?.pluginId).toBe("rogue-ui");
+    const isLocked = (slotKey: string, entryId: string) => registry.abdication.isAbdicated(slotKey, entryId, "rogue-ui");
 
-    // Simulate SlotErrorBoundary catching synchronous render error from rogue-btn
-    const topbarEntry = snap.topbarActions[0];
-    if (!topbarEntry) throw new Error("expected topbarEntry");
-
-    const boundary = new SlotErrorBoundary({
-      pluginId: topbarEntry.pluginId,
-      entryId: topbarEntry.id,
-      slotName: "topbarActions",
-      slotKey: "topbarActions:rogue-btn",
-      compact: true,
-      children: null,
-    });
-    const renderErr = new Error("boom in render");
-    boundary.state = SlotErrorBoundary.getDerivedStateFromError(renderErr);
-    boundary.componentDidCatch(renderErr, { componentStack: "\n    at SlotRenderBody" });
+    // The slot boundary reports a synchronous render error from rogue-btn
+    registry.abdication.reportLastResortCrash("shell.statusbar", "rogue-btn", "rogue-ui", new Error("boom in render"));
 
     // Wait a tick to ensure reason: "clientError" notification did NOT trigger reconcile loops
     await new Promise((resolve) => setTimeout(resolve, 30));
@@ -157,99 +135,27 @@ describe("Frontend plugin fault isolation & Fiber boundaries (Phase 1)", () => {
       etag: "etag-1",
     });
     expect(getClientPluginErrors()["rogue-ui"]).toContain("boom in render");
-    expect(getClientSlotLockout("rogue-ui", "topbarActions:rogue-btn").locked).toBe(true);
-
-    // Remounting <SlotEntryHost> on the same (etag, configKey, reloadEpoch) stays locked out
-    // and renders fallback UI WITHOUT calling topbarEntry.render()!
-    let renderAttemptsAfterCrash = 0;
-    const lockedMarkup = renderToStaticMarkup(
-      <SlotEntryHost
-        entry={{
-          id: "rogue-btn",
-          pluginId: "rogue-ui",
-          render: () => {
-            renderAttemptsAfterCrash += 1;
-            throw new Error("should not execute while locked out");
-          },
-        }}
-        context={{ cwd: "D:/ws", sessionFile: null }}
-        slotName="topbarActions"
-        compact
-      />,
-    );
-    expect(renderAttemptsAfterCrash).toBe(0);
-    expect(lockedMarkup).toContain("data-qj-plugin=\"rogue-ui\"");
-    expect(lockedMarkup).toContain("重载插件");
-    expect(lockedMarkup).toContain("停用插件");
+    expect(getClientSlotLockout("rogue-ui", "shell.statusbar:rogue-btn").locked).toBe(true);
+    expect(isLocked("shell.statusbar", "rogue-btn")).toBe(true);
 
     // Sibling slot of the same plugin that didn't crash remains healthy
-    const healthyNestedMarkup = renderToStaticMarkup(
-      <SlotEntryHost
-        entry={snap.leftSidebar[0] ?? { id: "missing", render: () => null }}
-        context={{ cwd: "D:/ws", sessionFile: null }}
-        slotName="leftSidebar"
-      />,
-    );
-    expect(healthyNestedMarkup).toContain("nested-ok");
+    expect(isLocked("sidebar.sections", "rogue-nested-section")).toBe(false);
 
     // Manual "Reload" button (`clearClientRenderError(id, true)`) bumps reloadEpoch and unlocks slot
     clearClientRenderError("rogue-ui", true);
-    expect(getClientSlotLockout("rogue-ui", "topbarActions:rogue-btn").locked).toBe(false);
+    expect(getClientSlotLockout("rogue-ui", "shell.statusbar:rogue-btn").locked).toBe(false);
     expect(clearedIds).toContain("rogue-ui");
 
     // Re-lock and verify that an HMR ETag bump from Host automatically unlocks the slot
-    recordClientRenderError("rogue-ui", "topbarActions:rogue-btn", new Error("boom v1"));
-    expect(getClientSlotLockout("rogue-ui", "topbarActions:rogue-btn").locked).toBe(true);
+    recordClientRenderError("rogue-ui", "shell.statusbar:rogue-btn", new Error("boom v1"));
+    expect(getClientSlotLockout("rogue-ui", "shell.statusbar:rogue-btn").locked).toBe(true);
 
     plugins = plugins.map((item) => ({ ...item, clientEtag: "etag-2-fixed" }));
     await runtime.sync();
-    expect(getClientSlotLockout("rogue-ui", "topbarActions:rogue-btn").locked).toBe(false);
+    expect(getClientSlotLockout("rogue-ui", "shell.statusbar:rogue-btn").locked).toBe(false);
 
     await runtime.dispose();
-  });
-
-  it("executes dynamic React Hooks inside <SlotRenderBody> child Fiber without corrupting parent component Hooks", () => {
-    const entries = [
-      {
-        id: "hook-widget-a",
-        pluginId: "plugin-a",
-        render: (ctx: WorkbenchSlotContext) => {
-          const [count] = useState(42);
-          const [label] = useState("alpha");
-          return createElement("span", null, `${label}:${count}:${ctx.cwd}`);
-        },
-      },
-      {
-        id: "stateless-widget-b",
-        pluginId: "plugin-b",
-        render: (ctx: WorkbenchSlotContext) => createElement("em", null, `beta:${ctx.sessionFile ?? "none"}`),
-      },
-    ];
-
-    function HostToolbar({ reverse }: { reverse: boolean }) {
-      const [hostState] = useState("host-intact");
-      const ordered = reverse ? [...entries].reverse() : entries;
-      return (
-        <div data-host={hostState}>
-          {ordered.map((entry) => (
-            <SlotEntryHost
-              key={entry.id}
-              entry={entry}
-              context={{ cwd: "/repo", sessionFile: "/repo/s1.jsonl" }}
-              slotName="topbarActions"
-            />
-          ))}
-        </div>
-      );
-    }
-
-    const forwardHtml = renderToStaticMarkup(createElement(HostToolbar, { reverse: false }));
-    const reverseHtml = renderToStaticMarkup(createElement(HostToolbar, { reverse: true }));
-    expect(forwardHtml).toContain("data-host=\"host-intact\"");
-    expect(forwardHtml).toContain("alpha:42:/repo");
-    expect(forwardHtml).toContain("beta:/repo/s1.jsonl");
-    expect(reverseHtml).toContain("data-host=\"host-intact\"");
-    expect(reverseHtml).toContain("alpha:42:/repo");
+    registry.dispose();
   });
 
   it("isolates crashes in rewindHandlers and slashInterceptors so subsequent healthy plugins still execute", async () => {
@@ -313,86 +219,7 @@ describe("Frontend plugin fault isolation & Fiber boundaries (Phase 1)", () => {
     clearClientRenderError("bad-slash-plugin", false);
   });
 
-  it("passes real sessionFile to all 4 Composer plugin slots and isolates RegionErrorBoundary crashes", () => {
-    const seenContexts: Array<{ slot: string; ctx: WorkbenchSlotContext }> = [];
-    const disposes = [
-      clientContributions.registerComposerBanner({
-        id: "test-banner",
-        render: (ctx) => {
-          seenContexts.push({ slot: "banner", ctx });
-          return createElement("div", null, `banner:${ctx.sessionFile}`);
-        },
-      }),
-      clientContributions.registerComposerToolbar({
-        id: "test-toolbar",
-        render: (ctx) => {
-          seenContexts.push({ slot: "toolbar", ctx });
-          return createElement("span", null, `toolbar:${ctx.sessionFile}`);
-        },
-      }),
-      clientContributions.registerComposerStatus({
-        id: "test-status-before",
-        position: "before-model",
-        render: (ctx) => {
-          seenContexts.push({ slot: "status-before", ctx });
-          return createElement("span", null, `before:${ctx.sessionFile}`);
-        },
-      }),
-      clientContributions.registerComposerStatus({
-        id: "test-status-after",
-        position: "after-model",
-        render: (ctx) => {
-          seenContexts.push({ slot: "status-after", ctx });
-          return createElement("span", null, `after:${ctx.sessionFile}`);
-        },
-      }),
-    ];
-
-    try {
-      const targetSessionFile = "D:/sessions/active-thread.jsonl";
-      const html = renderToStaticMarkup(
-        createElement(Composer, {
-          isStreaming: false,
-          attachments: [],
-          commands: [],
-          models: [],
-          model: null,
-          thinkingLevel: "off",
-          thinkingLevels: ["off"],
-          pendingCount: 0,
-          workspace: "D:/workspace",
-          sessionFile: targetSessionFile,
-          variant: "follow-up",
-          onSend: () => undefined,
-          onStop: () => undefined,
-          onPickAttachments: () => undefined,
-          onRemoveAttachment: () => undefined,
-          onModelChange: () => undefined,
-          onThinkingChange: () => undefined,
-        }),
-      );
-
-      expect(seenContexts.map((item) => item.slot)).toEqual([
-        "banner",
-        "toolbar",
-        "status-before",
-        "status-after",
-      ]);
-      for (const item of seenContexts) {
-        expect(item.ctx).toEqual({
-          cwd: "D:/workspace",
-          sessionFile: targetSessionFile,
-          variant: "follow-up",
-        });
-      }
-      expect(html).toContain(`banner:${targetSessionFile}`);
-      expect(html).toContain(`toolbar:${targetSessionFile}`);
-      expect(html).toContain(`before:${targetSessionFile}`);
-      expect(html).toContain(`after:${targetSessionFile}`);
-    } finally {
-      for (const dispose of disposes) dispose();
-    }
-
+  it("shows the RegionErrorBoundary fallback and recovers when resetKey changes", () => {
     // Verify RegionErrorBoundary fallback and resetKey auto-recovery
     const regionBoundary = new RegionErrorBoundary({
       region: "右侧工作台",

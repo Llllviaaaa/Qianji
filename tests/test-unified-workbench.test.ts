@@ -2,10 +2,7 @@ import { Context } from "@deepseek-ai/cordis";
 import { ErrorCode } from "@qianji/protocol";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { agent } from "../src/lib/agent";
-import {
-  ClientContributionRegistry,
-  ClientContributionService,
-} from "../src/lib/clientContributions";
+import { SlotRegistry } from "../src/kernel/slots";
 import { BetterSidebarCompatService } from "../src/lib/clientPluginBootstrap";
 import { HarnessRpcError } from "../src/lib/harnessClient";
 import { HarnessRuntimes } from "../src/lib/harnessRuntime";
@@ -19,136 +16,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("Unified Client Contribution Registry & Cordis Service", () => {
-  it("orders contributions deterministically and cleans up safely across HMR overwrites and fiber disposal", async () => {
-    const registry = new ClientContributionRegistry();
-    let notifications = 0;
-    const unsubscribe = registry.subscribe(() => {
-      notifications += 1;
-    });
-
-    const disposeLatePage = registry.registerPage({
-      id: "zeta",
-      label: "Zeta",
-      order: 20,
-      render: () => null,
-    });
-    const disposeEarlyPage = registry.registerPage({
-      id: "alpha",
-      label: "Alpha",
-      order: 5,
-      render: () => null,
-    });
-    expect(registry.getSnapshot().pages.map((p) => p.id)).toEqual(["alpha", "zeta"]);
-    expect(notifications).toBe(2);
-
-    // Overwriting an id during HMR and calling the stale disposer must NOT delete the newer registration.
-    const staleDispose = registry.registerRightWorkbenchTab({
-      id: "custom-tab",
-      label: "v1",
-      render: () => "v1",
-    });
-    const freshDispose = registry.registerRightWorkbenchTab({
-      id: "custom-tab",
-      label: "v2",
-      render: () => "v2",
-    });
-    staleDispose();
-    expect(registry.getSnapshot().rightWorkbenchTabs.map((t) => t.label)).toEqual(["v2"]);
-    freshDispose();
-    expect(registry.getSnapshot().rightWorkbenchTabs).toEqual([]);
-
-    // Cordis plugin integration: disposing a child plugin fiber automatically removes its UI/theme/pet contributions,
-    // even when a plugin calls `ctx.contributions.registerRightWorkbenchTab` directly without `ctx.effect(...)`!
+describe("betterSidebar compatibility shim", () => {
+  it("maps tabs onto the right and bottom workbench slots and removes them with the plugin", async () => {
+    const slots = new SlotRegistry();
     const ctx = new Context();
-    await ctx.plugin(ClientContributionService, registry);
-    await ctx.plugin(BetterSidebarCompatService, registry);
+    await ctx.plugin(BetterSidebarCompatService, slots);
 
-    const pluginFiber = ctx.plugin({
-      name: "test-ui-plugin",
-      inject: ["contributions"],
-      apply(pluginCtx: Context) {
-        pluginCtx.contributions.registerRightWorkbenchTab({
-          id: "auto-tracked-tab",
-          label: "Auto Tracked",
-          render: () => null,
-        });
-        pluginCtx.effect(() => pluginCtx.contributions.registerBottomPanelTab({
-          id: "inspector",
-          label: "Inspector",
-          render: () => null,
-        }));
-        pluginCtx.effect(() => pluginCtx.contributions.registerTopbarAction({
-          id: "quick-btn",
-          render: () => null,
-        }));
-        pluginCtx.effect(() => pluginCtx.contributions.registerComposerToolbar({
-          id: "prompt-chip",
-          render: () => null,
-        }));
-        pluginCtx.contributions.registerComposerStatus({
-          id: "status-after",
-          position: "after-model",
-          order: 20,
-          render: () => null,
-        });
-        pluginCtx.contributions.registerComposerStatus({
-          id: "status-before",
-          position: "before-model",
-          order: 10,
-          render: () => null,
-        });
-        pluginCtx.effect(() => pluginCtx.contributions.registerLeftSidebar({
-          id: "nav-card",
-          render: () => null,
-        }));
-        pluginCtx.effect(() => pluginCtx.contributions.registerTheme({
-          id: "solar-plugin",
-          label: "Solar Plugin",
-          mode: "dark",
-          scope: "user",
-          palette: {
-            app: "#101010",
-            panel: "#181818",
-            panelStrong: "#202020",
-            panelSoft: "#141414",
-            hover: "#262626",
-            active: "#303030",
-            border: "#2c2c2c",
-            borderStrong: "#3a3a3a",
-            text: "#f5f5f5",
-            text2: "#c0c0c0",
-            text3: "#8a8a8a",
-            accent: "#6687a8",
-            accentText: "#ffffff",
-            sidebar: "#121212",
-          },
-        }));
-      },
-    });
-    await pluginFiber;
-
-    expect(registry.getSnapshot().rightWorkbenchTabs.map((t) => t.id)).toEqual(["auto-tracked-tab"]);
-    expect(registry.getSnapshot().bottomPanelTabs.map((t) => t.id)).toEqual(["inspector"]);
-    expect(registry.getSnapshot().topbarActions.map((a) => a.id)).toEqual(["quick-btn"]);
-    expect(registry.getSnapshot().composerToolbar.map((a) => a.id)).toEqual(["prompt-chip"]);
-    expect(registry.getSnapshot().composerStatus.map((s) => [s.id, s.position])).toEqual([
-      ["status-before", "before-model"],
-      ["status-after", "after-model"],
-    ]);
-    expect(registry.getSnapshot().leftSidebar.map((s) => s.id)).toEqual(["nav-card"]);
-    expect(registry.getSnapshot().themes.map((t) => t.id)).toEqual(["solar-plugin"]);
-
-    await pluginFiber.dispose();
-    expect(registry.getSnapshot().rightWorkbenchTabs).toEqual([]);
-    expect(registry.getSnapshot().bottomPanelTabs).toEqual([]);
-    expect(registry.getSnapshot().topbarActions).toEqual([]);
-    expect(registry.getSnapshot().composerToolbar).toEqual([]);
-    expect(registry.getSnapshot().composerStatus).toEqual([]);
-    expect(registry.getSnapshot().leftSidebar).toEqual([]);
-    expect(registry.getSnapshot().themes).toEqual([]);
-
-    // Legacy `betterSidebar` compatibility shim maps tabs into unified right/bottom slots and auto-disposes.
     const compatFiber = ctx.plugin({
       name: "legacy-sidebar-plugin",
       inject: ["betterSidebar"],
@@ -168,28 +41,25 @@ describe("Unified Client Contribution Registry & Cordis Service", () => {
     });
     await compatFiber;
 
-    expect(registry.getSnapshot().rightWorkbenchTabs.map((t) => [t.id, t.label])).toEqual([
-      ["office-viewer", "Office Viewer"],
-    ]);
-    expect(registry.getSnapshot().bottomPanelTabs.map((t) => [t.id, t.label])).toEqual([
-      ["bottom-log", "Bottom Log"],
-    ]);
-    expect(
-      registry.getSnapshot().rightWorkbenchTabs[0]?.render({ cwd: "D:/Demo", sessionFile: "harness:s1" }),
-    ).toBe("cwd:D:/Demo");
+    const tabs = (slotKey: string) => slots.getEntries(slotKey).map((entry) => [entry.id, entry.meta?.label]);
+    expect(tabs("workbench.panes")).toEqual([["office-viewer", "Office Viewer"]]);
+    expect(tabs("workbench.bottom.tabs")).toEqual([["bottom-log", "Bottom Log"]]);
+
+    const view = slots.getKeyedCandidates("workbench.panes", "office-viewer")[0]?.component as unknown as (
+      props: { cwd: string; sessionFile: string },
+    ) => unknown;
+    expect(view({ cwd: "D:/Demo", sessionFile: "harness:s1" })).toBe("cwd:D:/Demo");
 
     ctx.betterSidebar.activateTab("office-viewer");
     expect(useWorkbenchStore.getState().rightOpen).toBe(true);
     expect(useWorkbenchStore.getState().activeTab).toBe("office-viewer");
 
     await compatFiber.dispose();
-    expect(registry.getSnapshot().rightWorkbenchTabs).toEqual([]);
-    expect(registry.getSnapshot().bottomPanelTabs).toEqual([]);
+    expect(tabs("workbench.panes")).toEqual([]);
+    expect(tabs("workbench.bottom.tabs")).toEqual([]);
 
-    disposeEarlyPage();
-    disposeLatePage();
-    unsubscribe();
     await ctx.fiber.dispose();
+    slots.dispose();
   });
 });
 

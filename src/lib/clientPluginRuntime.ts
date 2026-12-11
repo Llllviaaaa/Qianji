@@ -68,7 +68,6 @@ export {
   clearClientRenderError,
   getClientPluginErrors,
   getClientPluginRuntimeMeta,
-  getClientPluginRuntimeMetaSnapshot,
   getClientRenderErrors,
   getClientSlotLockout,
   recordClientRenderError,

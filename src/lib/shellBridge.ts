@@ -7,7 +7,7 @@
  */
 import type { BuiltinSettingsPageId } from "./clientContributionTypes";
 
-/** A Settings category: built-in, or `plugin:<id>` for a page from `registerSettingsPage`. */
+/** A Settings category: built-in, or `plugin:<id>` for a plugin's `settings.pages` entry. */
 export type SettingsPageId = BuiltinSettingsPageId | `plugin:${string}`;
 
 export const BUILTIN_SETTINGS_PAGES: readonly BuiltinSettingsPageId[] = [
@@ -38,7 +38,7 @@ export function pluginSettingsPageId(page: string): string | undefined {
 
 export interface ShellNavigationBridge {
   openSettings: (page: SettingsPageId) => void;
-  /** Show a page registered with `ctx.contributions.registerPage` in the main stage. */
+  /** Show a plugin's `hub.pages` entry in the main stage. */
   openHubPage: (pageId: string) => void;
 }
 

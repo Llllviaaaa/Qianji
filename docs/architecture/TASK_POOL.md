@@ -192,7 +192,7 @@ Branch `refactor/entropy-round-3`, stacked on round 2. Delete first, then restru
 - [x] **R3-1 — Standalone fallbacks** (PD-04): deleted; each built-in component now only calls its `host.*` view, and the slot kernel's error card covers a crash. About 5,000 lines out of `src/`. `test-canonical-implementations` fails if a built-in plugin gives a host view a `fallback` again.
 - [x] **R3-2 — `@pid/*` and the `pid` manifest key** (PD-01): removed; `test-retired-names` keeps them out.
 - [x] **R3-3 — `PID_*` env fallbacks and `<workspace>/.pid/`** (PD-03): removed. Kept the `~/.pid` data migration, `PID_SECRET_` and the `PIDESKTOP_*` hook variables.
-- [ ] **R3-4 — `ctx.contributions`** (PD-02): move `plugins/*`, templates and docs to `ctx.slots`, then delete it.
+- [x] **R3-4 — `ctx.contributions`** (PD-02): slot entries can name themselves (`meta`), `plugins/*`, templates and docs use `ctx.slots` and the frontend services, and the old API, its slot mirror and its host rendering paths are deleted. `test-retired-names` keeps it out; the SDK reference's examples are now type-checked against the offline declarations, which caught a wrong `StoreDecl`.
 - [ ] **R3-5 — Execution node gateway command** (PD-14).
 - [ ] **R3-6 — Lazy-load `bot-mode` and `swarm`** (PD-09).
 - [ ] **R3-7 — Extract `@qianji/bot`** (PD-06).

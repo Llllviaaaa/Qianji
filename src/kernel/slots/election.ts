@@ -1,8 +1,7 @@
 /**
- * Pure conflict election, route key matching, ownership authorization,
- * and legacy `ctx.contributions` mirroring helpers for `@qianji/client-slots`.
+ * Pure conflict election, route key matching and ownership authorization
+ * helpers for `@qianji/client-slots`.
  */
-import type { ReactNode } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { matchesNamePattern } from "@qianji/protocol";
 import {
@@ -13,7 +12,6 @@ import {
   type PluginTier,
   type SlotEntryRecord,
   type SlotKind,
-  type SlotRegistrationInput,
 } from "./types";
 
 export interface RankedSlotCandidate {
@@ -127,47 +125,4 @@ export class SlotAuthorization {
     }
     return spec;
   }
-}
-
-export interface LegacyContributionMirrorItem {
-  readonly id: string;
-  readonly pluginId?: string;
-  readonly order?: number;
-  readonly toolNames?: readonly string[];
-  readonly languages?: readonly string[];
-  readonly extensions?: readonly string[];
-  readonly render?: (context: Record<string, unknown>) => ReactNode;
-}
-
-export interface SlotRegistrarLike {
-  register(slotKey: string, input: SlotRegistrationInput, callerCtx?: Context): () => void;
-}
-
-/**
- * Mirror a legacy `ctx.contributions` registration into a `SlotRegistry` under
- * `legacy.<kind>` so introspection and slot tooling see all 22 contribution kinds
- * while keeping legacy registries 100% backward compatible.
- */
-export function mirrorContributionToSlot(
-  registry: SlotRegistrarLike,
-  kind: string,
-  item: LegacyContributionMirrorItem,
-): () => void {
-  const slotKey = `legacy.${kind}`;
-  const keys =
-    item.toolNames ??
-    item.languages ??
-    item.extensions?.map((ext) => (ext.startsWith(".") ? ext.slice(1).toLowerCase() : ext.toLowerCase()));
-  const renderFn = item.render;
-  const LegacyMirroredComponent = (props: Record<string, unknown>): ReactNode => {
-    if (typeof renderFn !== "function") return null;
-    return renderFn(props);
-  };
-  return registry.register(slotKey, {
-    id: `legacy:${kind}:${item.id}`,
-    ...(item.pluginId === undefined ? {} : { pluginId: item.pluginId }),
-    order: item.order ?? 100,
-    ...(keys === undefined ? {} : { key: keys }),
-    component: LegacyMirroredComponent as SlotRegistrationInput["component"],
-  });
 }

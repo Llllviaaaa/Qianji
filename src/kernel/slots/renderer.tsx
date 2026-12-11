@@ -9,7 +9,6 @@ import { useContext, useMemo, useSyncExternalStore, type ReactNode } from "react
 import type { Context } from "@deepseek-ai/cordis";
 import {
   createResourceCell,
-  LegacyContributionHost,
   resolveTranslator,
   SessionArea,
   SessionProvider,
@@ -20,7 +19,6 @@ import {
   useResource,
   useSlotScope,
   WrapperErrorBoundary,
-  type LegacyContributionHostProps,
   type ResourceCell,
   type ResourceServiceLike,
   type SessionAreaProps,
@@ -51,7 +49,6 @@ import {
 
 export {
   createResourceCell,
-  LegacyContributionHost,
   resolveChainItems,
   SessionArea,
   SessionProvider,
@@ -61,7 +58,6 @@ export {
   useResource,
   useSlotScope,
   WrapperErrorBoundary,
-  type LegacyContributionHostProps,
   type ResolvedChainItem,
   type ResourceCell,
   type ResourceServiceLike,

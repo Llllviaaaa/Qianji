@@ -48,7 +48,7 @@ flowchart TB
         App["App.tsx 主工作台视图"]
         Store["Zustand 四分片 Store (runtime / sessions / transcript / ui)"]
         WbStore["WorkbenchStore / WorkbenchLayoutStore / IntelligentUiStore"]
-        PluginRT["ClientPluginRuntime + @qianji/client SDK (22 个 PluginSlot & HMR)"]
+        PluginRT["ClientPluginRuntime + @qianji/client SDK (46 个插槽 & HMR)"]
         Adapter["harnessRuntime.ts / harnessClient.ts"]
         TauriClient["agent.ts / gitClient.ts (Tauri IPC 客户端)"]
     end
@@ -173,7 +173,7 @@ flowchart LR
 3. **客户端 SDK、22 个故障隔离插槽与 CSS `@scope` 隔离**：
    - 前端提供 SemVer 稳定的 [`@qianji/client`](../src/sdk/index.ts) SDK（`useActiveSession`、`useActiveWorkspace`、`useAppearanceTheme`、`usePluginConfig`、`useHostRpcQuery`、`callHostRpc`、`openWorkbenchTab`、`openWorkspaceFile`、`openSettingsPage`、`openPluginPage`、`sendChatPrompt`、`showToast` 等），禁止新插件直接耦合内部 Zustand 分片。
    - Host 即时将插件的 `.tsx`/`.ts` 客户端入口打包为 `window.__ModuleLoader__.load(...)` 闭包脚本，通过 `/plugins/<id>/client.js` 配合内容哈希 `ETag` 分发，构造同源 `blob:` URL 挂载并即刻释放。
-   - 所有 UI 贡献通过 22 个声明式扩展点（`pages`、`leftSidebar`、`rightWorkbenchTabs`、`bottomPanelTabs`、`topbarActions`、`composerToolbar`、`composerStatus`、`composerBanners`、`overlays`、`message.actions`、`message.toolRenderer`、`file.viewer`、`status.bar`、`home.quickActions`、`slashInterceptors`、`rewindHandlers`、`settings.pages`、`settings.sections`、`menus`、`keybindings`、`markdown.codeBlock`、`themes`）接入，并强制经由 [`<SlotEntryHost>`](../src/components/common/ErrorBoundary.tsx) 隔离在独立 React Fiber 中渲染（支持一键 Reload/Disable 恢复）。
+   - 所有 UI 贡献通过 46 个类型化插槽（`ctx.slots`，见 [`coreSlotMap.ts`](../src/kernel/slots/coreSlotMap.ts)）接入，菜单、快捷键、斜杠命令与主题通过前端服务注册；每个插槽条目经 [`<SlotHost>`](../src/kernel/slots/renderer.tsx) 隔离在独立 React Fiber 中渲染（支持一键 Reload/Disable 恢复）。
    - 插件样式统一注入在 `@layer theme, base, plugin-ui, legacy, skin, components, utilities;` 中的 `plugin-ui` 层级下，并自动包裹 `@scope ([data-qj-plugin="<id>"])`；全局仅使用 `--qj-*` 语义令牌，确保插件 CSS 永不污染宿主界面。
 4. **运行期延迟 HMR（[`plugin-watchers.ts`](../packages/host/src/plugin-watchers.ts)）与多渠道安装器（[`plugin-installer.ts`](../packages/host/src/plugin-installer.ts)）**：
    - 支持 `local`（本地目录链接并开启 `fs.watch` 热重载）、`archive`（防 Zip Slip 路径校验解压 `.tgz`/`.zip`）、`git`（仓库克隆与快进更新）以及 `npm`（通过 `BUN_BE_BUN=1` 复用 `qianji-harness.exe` 内嵌 Bun 包管理器执行 `--ignore-scripts` 安全安装）。

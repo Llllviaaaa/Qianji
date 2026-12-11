@@ -1,32 +1,16 @@
 import { useCallback, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ShieldAlert, ShieldCheck } from "lucide-react";
 import {
-  useClientContributions,
   useFrontendService,
   useNavigationState,
   useSessionState,
   useWorkspaceState,
   type NavigationHubView,
-  type WorkbenchSlotContext,
 } from "@qianji/client";
-import {
-  SlotKernelErrorBoundary,
-  type CoreShellStageProps,
-  type SlotComponentProps,
-} from "@qianji/client-slots";
+import type { CoreShellStageProps, SlotComponentProps } from "@qianji/client-slots";
 import { errorMessage } from "@qianji/protocol";
 
 const NOOP_UNSUB = (): void => undefined;
-
-function LegacyHubPageBody({
-  renderFn,
-  context,
-}: {
-  readonly renderFn: (ctx: WorkbenchSlotContext) => ReactNode;
-  readonly context: WorkbenchSlotContext;
-}): ReactNode {
-  return renderFn(context);
-}
 
 function HubWorkspaceTrustBanner({
   workspace,
@@ -105,7 +89,6 @@ export function CoreHubsStage(
   const navSnap = useNavigationState(ctx);
   const sessionSnap = useSessionState(ctx);
   const workspaceSnap = useWorkspaceState(ctx);
-  const contributions = useClientContributions();
 
   const slotsRegistry = ctx?.slots?.registry;
   const subscribeSlots = useCallback(
@@ -162,33 +145,6 @@ export function CoreHubsStage(
               { cwd, sessionFile, pageId: targetPageId, onClose: handleClose },
               { key: routeKey },
             )}
-          </div>
-        </>
-      );
-    }
-
-    const legacyPage = contributions.pages.find((page) => page.id === targetPageId);
-    if (legacyPage !== undefined) {
-      const resolvedPluginId = legacyPage.pluginId ?? "builtin";
-      return (
-        <>
-          {trustBanner}
-          <div className="pid-plugin-page-stage" data-core-plugin="core-hubs" data-hub-page={targetPageId}>
-            <div
-              data-qj-plugin={resolvedPluginId}
-              data-qj-slot="pages"
-              data-qj-legacy-slot="pages"
-              data-qj-entry={legacyPage.id}
-              style={{ display: "contents" }}
-            >
-              <SlotKernelErrorBoundary
-                pluginId={resolvedPluginId}
-                entryId={`legacy:pages:${legacyPage.id}`}
-                slotKey="pages"
-              >
-                <LegacyHubPageBody renderFn={legacyPage.render} context={{ cwd, sessionFile }} />
-              </SlotKernelErrorBoundary>
-            </div>
           </div>
         </>
       );

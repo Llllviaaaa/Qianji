@@ -1,4 +1,5 @@
-import { useContext, useState, type ReactNode } from "react";
+import { useContext, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
+import { clientSlotsRegistry, SlotHost } from "@qianji/client-slots";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type { AppSettings, UiToolCall } from "../types";
 import { normalizedToolName } from "@qianji/protocol";
@@ -9,10 +10,9 @@ import {
   type ToolPresentation,
   type ToolSearchHit,
 } from "../lib/toolPresentation";
-import { matchToolRenderer, useClientContributions } from "../lib/clientContributions";
 import { useAppStore } from "../store";
+import { hasCustomToolSlot } from "../kernel/runtime/featureSlotQueries";
 import { clipToLine } from "../lib/toolSkillMeta";
-import { SlotEntryHost } from "./common/ErrorBoundary";
 import { WorkspaceFileOpenContext } from "./Markdown";
 import { useFileActions } from "./WorkspaceOpeners";
 import { DisclosureRow, TextShimmer } from "./TranscriptPrimitives";
@@ -340,6 +340,29 @@ function ToolBody({ presented, call, state }: { presented: ToolPresentation; cal
   );
 }
 
+/**
+ * A tool call in a transcript the conversation plugin does not draw (side chat):
+ * the plugin card that claims the tool, else the plain row.
+ */
+export function SlottedToolCall(props: ComponentProps<typeof ToolCall>) {
+  useSyncExternalStore(clientSlotsRegistry.subscribe, clientSlotsRegistry.getVersion, clientSlotsRegistry.getVersion);
+  const cwd = useAppStore((store) => store.cwd);
+  const sessionFile = useAppStore((store) => store.sessionFile);
+  const { call, mergedHidden } = props;
+  const row = <ToolCall {...props} />;
+  if (mergedHidden || !hasCustomToolSlot(call.name)) return row;
+  return (
+    <SlotHost
+      slotKey="conversation.toolCall"
+      kind="keyed"
+      scope="session-maybe"
+      routeKey={call.name}
+      props={{ cwd, sessionFile, call, state: call.running ? "running" : call.isError ? "error" : "ok" }}
+      fallback={row}
+    />
+  );
+}
+
 export function ToolCall({
   call,
   mergedAdded,
@@ -358,24 +381,9 @@ export function ToolCall({
   const [expanded, setExpanded] = useState(false);
   const fileActions = useFileActions();
   const openInApp = useContext(WorkspaceFileOpenContext);
-  const contributions = useClientContributions();
-  const cwd = useAppStore((store) => store.cwd);
-  const sessionFile = useAppStore((store) => store.sessionFile);
   if (mergedHidden) return null;
 
   const state: RowState = call.running ? "running" : call.isError ? "error" : "ok";
-  const customRenderer = matchToolRenderer(contributions.toolRenderers, call.name);
-  if (customRenderer !== undefined) {
-    return (
-      <SlotEntryHost
-        entry={customRenderer}
-        context={{ cwd, sessionFile, call, state }}
-        slotName="message.toolRenderer"
-        className="dshc-tool dshc-plugin-tool-card"
-      />
-    );
-  }
-
   const base = presentToolCall(call);
   const presented: ToolPresentation = mergedDiff && mergedDiff.length > 0
     ? { ...base, diff: mergedDiff, added: mergedAdded ?? base.added, removed: mergedRemoved ?? base.removed, expandable: true }

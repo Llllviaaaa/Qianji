@@ -41,7 +41,6 @@ import {
 } from "../src/kernel/slots";
 import {
   ClientContributionRegistry,
-  ClientContributionService,
   ClientStylesService,
 } from "../src/lib/clientContributions";
 import {
@@ -948,7 +947,6 @@ describe("ADR 0023 Wave 2C: Full microkernel cutover end-to-end", () => {
 
     const coreFibers = await Promise.all([
       root.plugin(ClientSlotsService, registry),
-      root.plugin(ClientContributionService, contributions),
       root.plugin(ClientStylesService),
     ]);
     await registerFrontendServices(root, { contributionRegistry: contributions });

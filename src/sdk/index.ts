@@ -8,11 +8,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { agent as internalAgent } from "../lib/agent";
-import {
-  CLIENT_SLOT_CATALOG,
-  clientContributions,
-  useClientContributions,
-} from "../lib/clientContributions";
 import { harnessRuntimes as internalHarnessRuntimes } from "../lib/harnessRuntime";
 import { pluginClient } from "../lib/pluginClient";
 import { requestOpenHubPage, requestOpenSettings } from "../lib/shellBridge";
@@ -309,13 +304,13 @@ export async function sendChatPrompt(text: string, options?: SendChatPromptOptio
 
 /**
  * Open Settings on a category: a built-in id (`"general"`, `"appearance"`, `"providers"`, `"plugins"`)
- * or the `id` of a page from `registerSettingsPage`. Returns `false` before the shell has mounted.
+ * or the `key` of a `settings.pages` slot entry. Returns `false` before the shell has mounted.
  */
 export function openSettingsPage(pageId?: string): boolean {
   return requestOpenSettings(pageId);
 }
 
-/** Show a page registered with `ctx.contributions.registerPage` in the main stage. */
+/** Show the `hub.pages` slot entry registered under `pageId` in the main stage. */
 export function openPluginPage(pageId: string): boolean {
   return requestOpenHubPage(pageId);
 }
@@ -326,9 +321,6 @@ export function showToast(message: string, kind: "info" | "success" | "warning" 
 }
 
 export {
-  CLIENT_SLOT_CATALOG,
-  clientContributions,
-  useClientContributions,
   rewindController,
   messageImagesToAttachments,
 };
@@ -343,37 +335,15 @@ export type {
 export type {
   AppearanceThemeInput,
   BuiltinSettingsPageId,
-  ClientActionContribution,
-  ClientCodeBlockRendererContribution,
-  ClientComposerStatusContribution,
-  ClientContributionsSnapshot,
-  ClientFileViewerContribution,
-  ClientHomeQuickActionContribution,
-  ClientKeybindingContribution,
   ClientMenuContextMap,
   ClientMenuItemContribution,
   ClientMenuItemFor,
   ClientMenuLocation,
-  ClientMessageActionContribution,
-  ClientPageContribution,
   ClientRewindHandlerContribution,
-  ClientSettingsPageContribution,
-  ClientSettingsSectionContribution,
-  ClientSidebarSectionContribution,
   ClientSlashInterceptorContribution,
-  ClientSlotMetadata,
-  ClientStatusBarContribution,
-  ClientToolRendererContribution,
-  ClientWorkbenchTabContribution,
-  CodeBlockRendererSlotContext,
   FileMenuContext,
-  FileViewerSlotContext,
-  HomeQuickActionSlotContext,
-  MessageActionSlotContext,
   ProjectMenuContext,
   SessionMenuContext,
-  SettingsSlotContext,
-  ToolRendererSlotContext,
   WorkbenchSlotContext,
 } from "../lib/clientContributions";
 export type {
@@ -414,7 +384,6 @@ export const qianjiClientSdk = {
   useAppearanceTheme,
   usePluginConfig,
   useHostRpcQuery,
-  useClientContributions,
   // Frontend Cordis Service Hooks (ADR 0023)
   useClientContext,
   useFrontendService,
@@ -444,9 +413,7 @@ export const qianjiClientSdk = {
   showToast,
   getActiveSessionSnapshot,
   subscribeSessionActivity,
-  // Contributions & Rewind
-  CLIENT_SLOT_CATALOG,
-  clientContributions,
+  // Rewind
   rewindController,
   messageImagesToAttachments,
   // Deprecated Legacy Compatibility Exports

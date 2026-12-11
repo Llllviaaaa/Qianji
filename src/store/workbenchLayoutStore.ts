@@ -1,5 +1,4 @@
 import { create } from "zustand";
-import { clientContributions } from "../lib/clientContributions";
 import { localPathKey } from "@qianji/protocol";
 import {
   clampSplitRatio,
@@ -17,7 +16,7 @@ import {
   type WorkbenchTileNode,
 } from "../lib/workbenchTiling";
 import { useAppStore } from "../store";
-import { isWorkbenchPaneAvailable } from "../kernel/runtime/featureSlotQueries";
+import { hasPluginBottomTab, isWorkbenchPaneAvailable } from "../kernel/runtime/featureSlotQueries";
 import { useWorkbenchStore } from "./workbenchStore";
 
 export * from "../lib/workbenchTiling";
@@ -73,13 +72,7 @@ const EMPTY_DRAFT_COMMENTS: DraftDiffComment[] = [];
 
 export function normalizePaneId(rawId: string): string {
   const trimmed = rawId.trim();
-  if (!trimmed || trimmed === "editor") return "files";
-  if (
-    trimmed === "code"
-    && !clientContributions.getSnapshot().rightWorkbenchTabs.some((entry) => entry.id === "code")
-  ) {
-    return "files";
-  }
+  if (!trimmed || trimmed === "editor" || trimmed === "code") return "files";
   return trimmed;
 }
 
@@ -341,7 +334,7 @@ export const useWorkbenchLayoutStore = create<WorkbenchLayoutState>((set, get) =
   setRightRowRatio: (ratio) => set({ rightRowRatio: clampSplitRatio(ratio) }),
 
   toggleTerminalShortcutPanel: () => {
-    if (clientContributions.getSnapshot().bottomPanelTabs.length > 0) {
+    if (hasPluginBottomTab()) {
       useWorkbenchStore.getState().toggleBottom();
       return;
     }

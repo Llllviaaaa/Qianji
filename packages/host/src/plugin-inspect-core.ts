@@ -1,13 +1,12 @@
 /**
  * ADR 0023 Phase 6 read-only introspection payload builders for `qianji_inspect`:
- * - `slot_tree`: recursive `CORE_SLOT_CATALOG` tree + 22 legacy `CLIENT_SLOT_CATALOG` mappings
+ * - `slot_tree`: recursive `CORE_SLOT_CATALOG` tree and placement guidance
  * - `frontend_services`: `FRONTEND_SERVICE_CATALOG` with reactive `@qianji/client` hooks
  * - `slot_owners`: conflict election precedence, abdication fallback, and Safe Mode guidance
  * - `primitives`: frozen `@qianji/client-primitives` UI component & `SlotFactoryMap` manifest
  */
 import {
   CLIENT_PRIMITIVES_EXPORTS,
-  CLIENT_SLOT_CATALOG,
   CORE_SLOT_CATALOG,
   FRONTEND_SERVICE_CATALOG,
   type CoreSlotMetadata,
@@ -26,13 +25,6 @@ export interface SlotTreeNode {
   readonly children: readonly SlotTreeNode[];
 }
 
-export interface LegacySlotMappingEntry {
-  readonly legacySlot: string;
-  readonly mirroredSlot: string;
-  readonly method: string;
-  readonly coreSlots: readonly string[];
-}
-
 export interface ClientPrimitiveEntry {
   readonly name: string;
   readonly category: "action" | "input" | "layout" | "overlay" | "display" | "navigation";
@@ -47,31 +39,6 @@ export interface CorePrimitiveFactoryEntry {
   readonly propsType: string;
   readonly replaceable: boolean;
 }
-
-const LEGACY_TO_CORE_SLOT_MAP: Readonly<Record<string, readonly string[]>> = {
-  pages: ["hub.pages", "sidebar.nav"],
-  leftSidebar: ["sidebar.sections"],
-  rightWorkbenchTabs: ["workbench.panes"],
-  bottomPanelTabs: ["workbench.bottom.tabs"],
-  topbarActions: ["shell.topbar"],
-  composerToolbar: ["composer.toolbar"],
-  composerStatus: ["composer.status"],
-  composerBanners: ["composer.banners"],
-  overlays: ["shell.overlays"],
-  "message.actions": ["conversation.message.actions"],
-  "message.toolRenderer": ["conversation.toolCall"],
-  "file.viewer": ["workbench.fileViewer"],
-  "status.bar": ["shell.statusbar"],
-  "home.quickActions": ["home.quickActions"],
-  slashInterceptors: ["composer.main"],
-  rewindHandlers: ["conversation.transcript"],
-  "settings.pages": ["settings.pages"],
-  "settings.sections": ["settings.sections"],
-  menus: ["shell.menubar"],
-  keybindings: ["root"],
-  "markdown.codeBlock": ["conversation.markdown.codeBlock"],
-  themes: ["root"],
-};
 
 const FRONTEND_SERVICE_HOOKS: Readonly<Record<string, readonly string[]>> = {
   slots: ["useSlotOverrides()", "useSlotScope()"],
@@ -217,36 +184,24 @@ export function buildSlotTreeInspection(): Record<string, unknown> {
   }
 
   const tree = roots.map((root) => buildSlotNode(root, childrenByParent, new Set<string>()));
-  const legacyMapping: LegacySlotMappingEntry[] = CLIENT_SLOT_CATALOG.map((slot) => ({
-    legacySlot: slot.name,
-    mirroredSlot: `legacy.${slot.name}`,
-    method: slot.method,
-    coreSlots: LEGACY_TO_CORE_SLOT_MAP[slot.name] ?? ["root"],
-  }));
-
   return {
     count: CORE_SLOT_CATALOG.length,
     tree,
     placementPolicy: {
       principle: "Pick ONE primary entry point per plugin; keep global chrome clean.",
       preferredByPurpose: {
-        sessionToolPanel: "workbench.panes / registerRightWorkbenchTab (auto-discovered in workbench switcher & inspector; do NOT add topbarActions)",
+        sessionToolPanel: "workbench.panes (an entry with `key` and `meta.label` is listed in the workbench switcher & inspector; do NOT add topbar buttons)",
         lightweightSessionStatus: "workbench.inspector.sections or conversation.turnFooter",
-        streamingOutputOrLogs: "workbench.bottom.tabs / registerBottomPanelTab",
-        crossSessionFullScreenHub: "hub.pages / registerPage (only when full-screen & cross-session)",
+        streamingOutputOrLogs: "workbench.bottom.tabs",
+        crossSessionFullScreenHub: "hub.pages (only when full-screen & cross-session)",
         contextualRendering: "conversation.toolCall | workbench.fileViewer | conversation.markdown.codeBlock (zero persistent chrome)",
-        commandEntry: "menus (menubar.tools / thread.more / file.context) + keybindings + /slash",
+        commandEntry: "ctx.menuService (menubar.tools / thread.more / file.context) + ctx.shortcutService + /slash",
       },
       avoidUnlessRequested: [
-        "topbarActions",
         "workbench.topbarControls",
-        "leftSidebar",
         "sidebar.sections",
-        "status.bar",
         "shell.statusbar",
-        "composerToolbar",
         "composer.toolbar",
-        "overlays",
         "shell.overlays",
       ],
     },
@@ -262,8 +217,6 @@ export function buildSlotTreeInspection(): Record<string, unknown> {
         note: "Main stage router chain slot selecting home, conversation, hub, or plugin page views.",
       },
     ],
-    legacySlotsCount: legacyMapping.length,
-    legacyMapping,
   };
 }
 
@@ -347,7 +300,6 @@ export function buildCoreTopicsSummary(
   return {
     slotTree: {
       count: CORE_SLOT_CATALOG.length,
-      legacySlotsCount: CLIENT_SLOT_CATALOG.length,
       overlaySlots: ["composer.main", "shell.stage"],
       detailTopic: "slot_tree",
     },

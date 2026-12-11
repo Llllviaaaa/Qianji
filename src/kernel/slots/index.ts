@@ -99,11 +99,9 @@ export {
   clientSlotsRegistry,
   electSlotCandidates,
   matchesRouteKey,
-  mirrorContributionToSlot,
   SlotAuthorization,
   SlotRegistry,
   tierWeight,
-  type LegacyContributionMirrorItem,
   type RankedSlotCandidate,
   type SlotRegistryOptions,
 } from "./registry";
@@ -162,7 +160,6 @@ export {
 export {
   createBoundRenderers,
   createResourceCell,
-  LegacyContributionHost,
   resolveChainItems,
   SessionArea,
   SessionProvider,
@@ -174,7 +171,6 @@ export {
   useResource,
   useSlotScope,
   WrapperErrorBoundary,
-  type LegacyContributionHostProps,
   type ResourceCell,
   type ResourceServiceLike,
   type SessionAreaProps,
