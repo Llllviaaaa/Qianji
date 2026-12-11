@@ -193,7 +193,7 @@ Branch `refactor/entropy-round-3`, stacked on round 2. Delete first, then restru
 - [x] **R3-2 — `@pid/*` and the `pid` manifest key** (PD-01): removed; `test-retired-names` keeps them out.
 - [x] **R3-3 — `PID_*` env fallbacks and `<workspace>/.pid/`** (PD-03): removed. Kept the `~/.pid` data migration, `PID_SECRET_` and the `PIDESKTOP_*` hook variables.
 - [x] **R3-4 — `ctx.contributions`** (PD-02): slot entries can name themselves (`meta`), `plugins/*`, templates and docs use `ctx.slots` and the frontend services, and the old API, its slot mirror and its host rendering paths are deleted. `test-retired-names` keeps it out; the SDK reference's examples are now type-checked against the offline declarations, which caught a wrong `StoreDecl`.
-- [ ] **R3-5 — Execution node gateway command** (PD-14).
+- [x] **R3-5 — Execution node gateway command** (PD-14): `qianji-harness gateway`, documented in [EXECUTION_NODE.md](../EXECUTION_NODE.md); smoke-tested from the bundled `host.mjs` on Windows, not on Linux.
 - [ ] **R3-6 — Lazy-load `bot-mode` and `swarm`** (PD-09).
 - [ ] **R3-7 — Extract `@qianji/bot`** (PD-06).
 - [ ] **R3-8 — Typed RPC method map** (PD-12).

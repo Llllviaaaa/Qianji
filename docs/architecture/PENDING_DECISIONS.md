@@ -6,7 +6,7 @@
 
 ## Open Decisions
 
-> **Decided 2026-12-11, being implemented ([ADR 0027](../adr/0027-retire-compatibility-layers.md))**: PD-06 (extract `@qianji/bot`), PD-09 (lazy-load `bot-mode` and `swarm`), PD-12 (typed RPC method map), PD-14 (make the gateway a runnable command). Their entries below stay until the work lands. Only PD-07 and PD-08 still need a decision.
+> **Decided 2026-12-11, being implemented ([ADR 0027](../adr/0027-retire-compatibility-layers.md))**: PD-06 (extract `@qianji/bot`), PD-09 (lazy-load `bot-mode` and `swarm`), PD-12 (typed RPC method map). Their entries below stay until the work lands. Only PD-07 and PD-08 still need a decision.
 
 ### PD-06: `packages/host/src/bot/` (60+ Files, ~19.6k LOC) & `BotCompanionHarness` Extraction
 - **Location**: `packages/host/src/bot/` (~58% of `packages/host` LOC) and `packages/host/src/bot/harness/bot-harness.ts` (425L).
@@ -33,11 +33,6 @@
 - **Why Deferred**: A `RpcMethodMap { [method]: { params; result } }` with typed `ctx.rpc.method` / client `call` would make request/response drift a compile error, but it touches every Host plugin and the public plugin SDK (`plugin-types/`), so it needs its own ADR and a staged migration (declaration merging per package).
 - **Decision Needed**: Approve the typed method map as a contract change and its staged rollout order.
 
-### PD-14: The Execution Node Gateway Has No Entry Point
-Listed as `UNWIRED` in `tests/test-dead-exports.test.ts`.
-- **Location**: `createExecutionGateway` (`packages/host/src/bot/computer/execution-gateway.ts`) is the server side of `rokbot-execution/v1`. The Host only uses the client side (`testExecutionNodeHealth`, `validateExecutionNode`); no command or script starts the gateway, only tests do.
-- **Decide**: ship it as something a user can run on the remote machine, or delete it. It handles authentication and proxying, so it should not stay as unexercised code indefinitely.
-
 ---
 
 ## Resolved Decisions
@@ -52,6 +47,7 @@ Listed as `UNWIRED` in `tests/test-dead-exports.test.ts`.
 | **PD-13** | Publishing duplicated UI helpers in the client SDK | Not published (approved 2026-12-11): third-party plugins would then depend on them. The copies stay, listed in `KNOWN_CLONES` and `PARALLEL_NAMES` in `tests/test-canonical-implementations.test.ts` and in [SIMILARITY_REVIEW.md](SIMILARITY_REVIEW.md), while both sides have callers. | R2-7, R2-8, R2-9 closed |
 | **PD-16** | Several workbench panes squeezed the conversation to about 175 px | The conversation keeps 360 px and a workbench too narrow for two columns stacks its panes (approved 2026-12-11). Below about 870 px with the sidebar pinned both minimums cannot fit; the workbench keeps its 268 px. | R2-76 |
 | **PD-11** | ICS calendars summarized a day by different rules | One rule for every source: free blocks from 30 minutes between 09:00 and 18:00, a conflict marked on both meetings (approved 2026-12-11). | R2-77 |
-| **PD-14** (editor) | The per-project editor choice was read but nothing wrote it | Deleted; the Settings default applies (approved 2026-12-11). The gateway half of PD-14 stays open. | R2-78 |
+| **PD-14** (editor) | The per-project editor choice was read but nothing wrote it | Deleted; the Settings default applies (approved 2026-12-11). The gateway half is resolved below. | R2-78 |
+| **PD-14** (gateway) | Nothing could start the execution node gateway | `qianji-harness gateway` starts it, with usage in [EXECUTION_NODE.md](../EXECUTION_NODE.md) (approved 2026-12-11, [ADR 0027](../adr/0027-retire-compatibility-layers.md)). It refuses plain HTTP except on loopback or a private network address. The services behind it are not part of this repository. | R3-5 |
 | **PD-15** | A workbench pane could not be dragged by its title | Pressing the title and moving drags the pane; a click still opens the switcher (approved 2026-12-11). | R2-79 |
 | **PD-10** | CI Workflow Branch Triggers (`.github/workflows/ci.yml`, `secret-scan.yml`) | Added `master` alongside `main` in `on.push.branches: [main, master]` while preserving all 40-char SHA action pins. | Wave 1 (PR `#208`, `b63b8fb`) |

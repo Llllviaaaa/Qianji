@@ -3,6 +3,7 @@
  *
  * Usage: qianji-harness --data-dir <dir> [--port <n>] [--page-origin <origin>]... [--exit-with-stdin]
  *        qianji-harness run [options] <prompt>   (headless, see headless.ts)
+ *        qianji-harness gateway [options]        (remote execution node, see gateway-command.ts)
  *
  * The RPC token comes from QIANJI_HARNESS_TOKEN, never the command line, so it
  * does not show in process listings. Without it (a host started by hand for
@@ -32,6 +33,7 @@ import {
   resolveDesktopPluginTypesDir,
 } from "./control.ts";
 import { extractDataDirFromArgv, installHostCrashGuards } from "./crash-guard.ts";
+import { runGatewayCommand } from "./gateway-command.ts";
 import { readEffectiveHarnessConfig } from "./harness-config.ts";
 import { runHeadless } from "./headless.ts";
 import { createHost } from "./host.ts";
@@ -106,6 +108,16 @@ export async function main(argv: readonly string[]): Promise<void> {
     started = true;
     try {
       process.exitCode = await runHeadless(argv.slice(1));
+      return;
+    } finally {
+      crashGuard.dispose();
+    }
+  }
+
+  if (argv[0] === "gateway") {
+    started = true;
+    try {
+      await runGatewayCommand(argv.slice(1));
       return;
     } finally {
       crashGuard.dispose();

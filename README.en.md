@@ -334,6 +334,7 @@ Organized as an npm workspace (`packages/*`) with strict import boundaries enfor
 | **[Engineering & Agent Guidelines (`AGENTS.md`)](AGENTS.md)** | Module boundaries, CSS `@layer` & component budgets, closed-loop plugin workflow, and `AppSettings` checklist |
 | **[Plugin Development Guide (`skills/qianji-plugin-development/SKILL.md`)](skills/qianji-plugin-development/SKILL.md)** | All 22 client slots, `@qianji/client` SDK, `--qj-*` semantic tokens, and scaffold templates |
 | **[Local Capabilities Boundary (`docs/LOCAL_CAPABILITIES.md`)](docs/LOCAL_CAPABILITIES.md)** | Local capability baseline, ongoing roadmap, and explicit non-goals |
+| **[Remote Execution Node (`docs/EXECUTION_NODE.md`)](docs/EXECUTION_NODE.md)** | Run the `gateway` command on another machine to serve Bot Mode's remote desktop (in Chinese) |
 | **[Appearance Extensions](docs/appearance-extensions.md) · [Codex UI Reference](docs/CODEX_UI_REFERENCE.md)** | Custom theme/avatar/spritesheet pet formats and visual restraint & interaction design references |
 | **[Dependency Security](docs/DEPENDENCY_SECURITY.md) · [Releasing](docs/RELEASING.md) · [Contributing](CONTRIBUTING.md)** | RustSec/npm audit baseline, release & signing checklist, and contribution workflow |
 

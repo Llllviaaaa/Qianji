@@ -334,6 +334,7 @@ Pop-Location
 | **[仓库工程与 Agent 规范 (`AGENTS.md`)](AGENTS.md)** | 模块边界、CSS `@layer` 与组件体积预算、插件闭环工作流及 `AppSettings` 三端清单 |
 | **[千机插件开发指南 (`skills/qianji-plugin-development/SKILL.md`)](skills/qianji-plugin-development/SKILL.md)** | 22 个客户端插槽、`@qianji/client` SDK、`--qj-*` 语义令牌与插件脚手架模板 |
 | **[本地能力边界 (`docs/LOCAL_CAPABILITIES.md`)](docs/LOCAL_CAPABILITIES.md)** | 本地核心能力基线、持续演进方向与明确不做的范围边界 |
+| **[远程执行节点 (`docs/EXECUTION_NODE.md`)](docs/EXECUTION_NODE.md)** | 用 `gateway` 命令在另一台机器上搭建 Bot「远程桌面」节点 |
 | **[外观扩展](docs/appearance-extensions.md) · [Codex UI 参考](docs/CODEX_UI_REFERENCE.md)** | 自定义主题与状态感知精灵图虚拟形象/桌宠格式、工作台交互参考 |
 | **[依赖安全基线](docs/DEPENDENCY_SECURITY.md) · [发布清单](docs/RELEASING.md) · [贡献指南](CONTRIBUTING.md)** | RustSec/npm 审计基线、版本发布与签名流程、PR 提交流程 |
 
