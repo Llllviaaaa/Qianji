@@ -29,26 +29,30 @@ import {
   buildEffectiveTree,
   computeTileLayout,
   filterRegisteredPanes,
+  maxRightWidth,
+  MIN_RIGHT_WIDTH,
   useSlotRegistryVersion,
 } from "./tilingHelpers";
+import { useElementWidth } from "./useElementWidth";
 import { usePointerDrag } from "./usePointerDrag";
 
 export { CoreWorkbenchTilingGrid } from "./CoreWorkbenchTilingGrid";
 
-const MIN_RIGHT_WIDTH = 268;
-const MAX_RIGHT_WIDTH = 1080;
 const DEFAULT_RIGHT_WIDTH = 460;
 const DEFAULT_SOLE_WIDTH = 284;
 const MAX_SOLE_WIDTH = 480;
 
-function maxViewportRightWidth(layoutScale = 1): number {
-  if (typeof window === "undefined" || window.innerWidth <= 0) return MAX_RIGHT_WIDTH;
-  const logicalViewport = window.innerWidth / (layoutScale > 0 ? layoutScale : 1);
-  return Math.min(MAX_RIGHT_WIDTH, Math.max(MIN_RIGHT_WIDTH, Math.round(logicalViewport - 360)));
+/** The nearest ancestor with a box of its own; slot wrappers use `display: contents`. */
+function layoutParent(node: HTMLElement): HTMLElement | null {
+  // Without a styling engine (unit tests) there is nothing to measure.
+  if (typeof getComputedStyle !== "function") return null;
+  let parent = node.parentElement;
+  while (parent !== null && getComputedStyle(parent).display === "contents") parent = parent.parentElement;
+  return parent;
 }
 
-function clampRightWidth(width: number, layoutScale = 1): number {
-  return Math.min(maxViewportRightWidth(layoutScale), Math.max(MIN_RIGHT_WIDTH, Math.round(width)));
+function clampWidth(width: number, max: number): number {
+  return Math.min(max, Math.max(MIN_RIGHT_WIDTH, Math.round(width)));
 }
 
 /** Right workbench shell registered on `shell.workbench.right`. */
@@ -86,6 +90,13 @@ export function CoreWorkbenchRight({
     [panelWidth, workbenchService],
   );
   const startDrag = usePointerDrag();
+  // The workbench shares its parent with the conversation, so that is the space to divide.
+  const [surface, setSurface] = useState<HTMLElement | null>(null);
+  const measureSurface = useCallback(
+    (node: HTMLElement | null) => setSurface(node === null ? null : layoutParent(node)),
+    [],
+  );
+  const maxAllowedWidth = maxRightWidth(useElementWidth(surface));
 
   const rightOpen = propOpen ?? workbench?.rightOpen ?? false;
   const rightMaximized = propMaximized ?? workbench?.rightMaximized ?? false;
@@ -135,12 +146,8 @@ export function CoreWorkbenchRight({
           ? "floating"
           : "docked";
 
-  const maxAllowedWidth = maxViewportRightWidth(layoutScale);
   const maxSoleAllowed = Math.min(MAX_SOLE_WIDTH, maxAllowedWidth);
-  const clampSoleWidth = useCallback(
-    (width: number) => Math.min(maxSoleAllowed, Math.max(MIN_RIGHT_WIDTH, Math.round(width))),
-    [maxSoleAllowed],
-  );
+  const clampSoleWidth = useCallback((width: number) => clampWidth(width, maxSoleAllowed), [maxSoleAllowed]);
   const effectiveWidth =
     inspectorMode === "sole"
       ? clampSoleWidth(soleWidth)
@@ -148,9 +155,9 @@ export function CoreWorkbenchRight({
         ? Math.min(maxAllowedWidth, Math.max(panelWidth, 780))
         : inspectorMode === "docked"
           ? Math.min(maxAllowedWidth, Math.max(panelWidth, 720))
-          : clampRightWidth(panelWidth, layoutScale);
+          : clampWidth(panelWidth, maxAllowedWidth);
 
-  const beginWidthResize = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+  const beginWidthResize = (event: ReactPointerEvent<HTMLDivElement>) => {
     const startX = event.clientX;
     const startWidth = effectiveWidth;
     const scale = layoutScale > 0 ? layoutScale : 1;
@@ -160,10 +167,10 @@ export function CoreWorkbenchRight({
       if (resizingSole) {
         setSoleWidth(clampSoleWidth(next));
       } else {
-        setPanelWidth(clampRightWidth(next, scale));
+        setPanelWidth(clampWidth(next, maxAllowedWidth));
       }
     });
-  }, [clampSoleWidth, effectiveWidth, inspectorMode, layoutScale, setPanelWidth, startDrag]);
+  };
 
   if (!rightOpen || (!inspectorOpen && activePanes.length === 0)) return null;
 
@@ -200,7 +207,7 @@ export function CoreWorkbenchRight({
           aria-label="调整右侧工作台宽度"
           title="拖拽调整宽度（双击恢复默认）"
           aria-valuemin={MIN_RIGHT_WIDTH}
-          aria-valuemax={inspectorMode === "sole" ? maxSoleAllowed : MAX_RIGHT_WIDTH}
+          aria-valuemax={inspectorMode === "sole" ? maxSoleAllowed : maxAllowedWidth}
           aria-valuenow={effectiveWidth}
           tabIndex={0}
           onPointerDown={beginWidthResize}
@@ -216,16 +223,17 @@ export function CoreWorkbenchRight({
             if (event.key === "ArrowLeft") {
               event.preventDefault();
               if (inspectorMode === "sole") setSoleWidth((prev) => clampSoleWidth(prev + step));
-              else setPanelWidth((prev) => clampRightWidth(prev + step, layoutScale));
+              else setPanelWidth((prev) => clampWidth(prev + step, maxAllowedWidth));
             } else if (event.key === "ArrowRight") {
               event.preventDefault();
               if (inspectorMode === "sole") setSoleWidth((prev) => clampSoleWidth(prev - step));
-              else setPanelWidth((prev) => clampRightWidth(prev - step, layoutScale));
+              else setPanelWidth((prev) => clampWidth(prev - step, maxAllowedWidth));
             }
           }}
         />
       )}
       <aside
+        ref={measureSurface}
         className={`pid-right-workbench is-mode-${inspectorMode}${fullMaximized ? " maximized" : ""}`}
         data-core-workbench="right"
         data-rightbar-col=""

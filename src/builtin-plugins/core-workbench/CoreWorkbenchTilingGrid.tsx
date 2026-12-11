@@ -39,10 +39,13 @@ import {
   hitTestPaneTarget,
   isPaneRegistered,
   listAvailableWorkbenchPanes,
+  MIN_SIDE_BY_SIDE_WIDTH,
   resolvePaneTitle,
+  stackTree,
   useSlotRegistryVersion,
   type WorkbenchTileSash,
 } from "./tilingHelpers";
+import { useElementWidth } from "./useElementWidth";
 import { WorkbenchPaneHeader } from "./WorkbenchPaneHeader";
 
 interface ActivePaneDrag {
@@ -96,7 +99,13 @@ export function CoreWorkbenchTilingGrid({
   const [sideChatVisited, setSideChatVisited] = useState(false);
   const [prevSessionFile, setPrevSessionFile] = useState<string | null>(sessionFile);
   const [dragState, setDragState] = useState<ActivePaneDrag | null>(null);
-  const gridRef = useRef<HTMLDivElement>(null);
+  const gridRef = useRef<HTMLDivElement | null>(null);
+  const [gridElement, setGridElement] = useState<HTMLDivElement | null>(null);
+  const attachGrid = useCallback((node: HTMLDivElement | null) => {
+    gridRef.current = node;
+    setGridElement(node);
+  }, []);
+  const gridWidth = useElementWidth(gridElement);
   const dragCleanupRef = useRef<(() => void) | null>(null);
 
   if (activePanes.includes("terminal") && !terminalVisited) setTerminalVisited(true);
@@ -113,7 +122,9 @@ export function CoreWorkbenchTilingGrid({
   }, []);
 
   const effectiveTree = buildEffectiveTree(workbench?.layoutTree ?? null, activePanes);
-  const tileLayout = computeTileLayout(effectiveTree);
+  // Only the display stacks; the saved layout returns side by side once there is room.
+  const tooNarrow = gridWidth > 0 && gridWidth < MIN_SIDE_BY_SIDE_WIDTH;
+  const tileLayout = computeTileLayout(tooNarrow && effectiveTree !== null ? stackTree(effectiveTree) : effectiveTree);
   const isPaneMaximized = maximizedPaneId !== null && activePanes.includes(maximizedPaneId);
   const fullMaximized = rightMaximized || isPaneMaximized;
   const visibleMaximizedId = isPaneMaximized
@@ -246,7 +257,7 @@ export function CoreWorkbenchTilingGrid({
   return (
     <>
       <div
-        ref={gridRef}
+        ref={attachGrid}
         className="pid-wb-panes-grid"
         hidden={activePanes.length === 0}
         data-pane-count={activePanes.length}

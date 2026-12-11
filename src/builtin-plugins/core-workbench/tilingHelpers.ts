@@ -33,6 +33,13 @@ export interface ComputedTileLayout {
   readonly hasHorizontalSplit: boolean;
 }
 
+export const MIN_RIGHT_WIDTH = 268;
+export const MAX_RIGHT_WIDTH = 1080;
+/** What the right workbench always leaves for the conversation beside it, window permitting. */
+const MIN_CONVERSATION_WIDTH = 360;
+/** Below this, two panes side by side would each be narrower than the workbench may be. */
+export const MIN_SIDE_BY_SIDE_WIDTH = MIN_RIGHT_WIDTH * 2;
+
 const MIN_SPLIT_RATIO = 0.22;
 const MAX_SPLIT_RATIO = 0.78;
 let syntheticSplitSeq = 0;
@@ -113,6 +120,18 @@ export function buildEffectiveTree(
     }
   }
   return tree;
+}
+
+/** The widest the right workbench may be in a work surface this wide (0: not measured yet). */
+export function maxRightWidth(surfaceWidth: number): number {
+  if (surfaceWidth <= 0) return MAX_RIGHT_WIDTH;
+  return Math.min(MAX_RIGHT_WIDTH, Math.max(MIN_RIGHT_WIDTH, Math.round(surfaceWidth - MIN_CONVERSATION_WIDTH)));
+}
+
+/** The same panes in the same order, with every side-by-side split turned into top-and-bottom. */
+export function stackTree(node: WorkbenchTileNode): WorkbenchTileNode {
+  if (node.type === "leaf") return node;
+  return { ...node, direction: "vertical", first: stackTree(node.first), second: stackTree(node.second) };
 }
 
 export function computeTileLayout(root: WorkbenchTileNode | null): ComputedTileLayout {

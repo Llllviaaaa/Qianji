@@ -124,6 +124,38 @@ test("primary sidebar stays pinned across split-screen/narrow resizes, previews 
   await expect(sidebarPanel).toHaveAttribute("data-sidebar-panel-state", "pinned");
 });
 
+test("several open panes leave the conversation 360px, and stack when they no longer fit side by side", async ({
+  app,
+}) => {
+  await app.setViewportSize({ width: 1360, height: 860 });
+  for (const tab of ["files", "preview", "review"]) {
+    await app.locator(`.pid-wb-topbar-controls [data-wb-tab="${tab}"]`).click();
+  }
+
+  const workbench = app.getByRole("complementary", { name: "右侧工作台" });
+  const grid = workbench.locator(".pid-wb-panes-grid");
+  const conversationWidth = async () => (await app.locator(".stage-canvas").boundingBox())?.width ?? 0;
+  const paneColumns = async () => {
+    const boxes = await Promise.all(
+      ["files", "preview", "review"].map((id) => workbench.locator(`[data-pane-id="${id}"]`).boundingBox()),
+    );
+    return new Set(boxes.map((box) => Math.round(box?.x ?? -1))).size;
+  };
+  await expect(grid).toHaveAttribute("data-has-horizontal-split", "true");
+  await expect.poll(conversationWidth).toBeGreaterThanOrEqual(359);
+  expect(await paneColumns()).toBe(2);
+
+  // Too narrow for two columns beside a 360px conversation.
+  await app.setViewportSize({ width: 1000, height: 860 });
+  await expect(grid).toHaveAttribute("data-has-horizontal-split", "false");
+  await expect.poll(conversationWidth).toBeGreaterThanOrEqual(359);
+  expect(await paneColumns()).toBe(1);
+
+  // The saved layout comes back with the room.
+  await app.setViewportSize({ width: 1360, height: 860 });
+  await expect(grid).toHaveAttribute("data-has-horizontal-split", "true");
+});
+
 test("right workbench prioritizes top-and-bottom stacking and supports pointer dragging into side-by-side or vertical splits", async ({
   app,
 }) => {
