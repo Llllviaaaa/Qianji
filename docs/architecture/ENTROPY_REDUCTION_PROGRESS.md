@@ -134,6 +134,11 @@ Baseline `68aa613` (10 feature commits after Wave 7). Branch `refactor/entropy-r
   - Desktop: the permission approval card (approved once, the file was written and the model got the result) and the question card (an option picked and submitted, the model got that answer) both work. No errors in the logs.
   - Still not verified: native file drag and drop (it needs the real mouse), real model providers and OAuth connectors (they need real credentials), running the installer.
 
+- **After R2-76** (Windows):
+  - `typecheck`, `lint`, `build`, `test:public-hygiene`, `test:github-config`, `test:harness-host`, `test:stress` PASS. `cargo clippy -D warnings` and `cargo test` PASS (66 tests; the three that went with the deleted commands are gone).
+  - Vitest: 221/221 files, 1084 passed, 1 skipped. Playwright: 32 passed, 1 skipped.
+  - The desktop app was not rebuilt after R2-72. Still not verified: native file drag and drop, real model providers and OAuth connectors, running the installer.
+
 ## Round 2 Area Audit (convergence)
 
 | Area | Finding | Outcome |
@@ -146,10 +151,10 @@ Baseline `68aa613` (10 feature commits after Wave 7). Branch `refactor/entropy-r
 | Config / env | `QIANJI_*_API_BASE` centralized (R2-10). Resource-directory variables are read as fallbacks at two layers | No further change. |
 | Rust shell | Same-named functions are `#[cfg]` platform variants; no `unwrap()` outside tests | No change. |
 | Build / toolchain | `package-lock.json` workspace entries had drifted | Resynced, guarded (R2-12). CI runs `test:unit`, which includes every new guard. |
-| UI / design system, shared renderer helpers | Remaining clones are between two plugins, or between a plugin and kernel code | Blocked on PD-13 (public SDK exports) and PD-04. Those shared only with the host UI are merged (R2-64, R2-65). |
-| API contracts | RPC method names and Tauri command names are plain strings | Names checked against their registrations (R2-59, R2-60). Typed parameters and results are blocked on PD-12; the 12 uncalled commands are PD-05. |
+| UI / design system, shared renderer helpers | Remaining clones are between two plugins, or between a plugin and kernel code | Kept: PD-13 decided against new SDK exports. They go when PD-04 removes one side. Those shared only with the host UI are merged (R2-64, R2-65). |
+| API contracts | RPC method names and Tauri command names are plain strings | Names checked against their registrations (R2-59, R2-60). Typed parameters and results are blocked on PD-12; the 12 uncalled commands are deleted (R2-74, R2-75). |
 
-Open tasks R2-7, R2-8 and R2-9 all wait on PD-13.
+No task is open. What remains needs the decisions in [PENDING_DECISIONS.md](PENDING_DECISIONS.md).
 
 ## Round 2 Second Audit Pass
 
@@ -212,4 +217,7 @@ The first audit table did not cover these areas.
 | Dependencies | Three runtime dependencies nothing imported, one of them duplicating a transitive copy | Removed; `tests/test-unused-dependencies.test.ts` (R2-68). |
 | Dead styles | Thousands of CSS lines for interfaces already deleted | Removed; `tests/test-css-classes-used.test.ts` fails on a class nothing can render (R2-69). |
 | Dead assets | 21 character sprites shipped in every build with no code able to load them | Deleted with a template leftover (R2-70). |
+| Local servers | The Host could be handed a port browsers refuse, leaving the app unable to connect; three places wrote the same listen code | One `listenOnLoopback` that picks again (R2-73). |
+| Uncalled desktop commands | Twelve commands, five of them for a pull request screen removed in #137 that the README still advertised | Deleted, docs corrected (R2-74, R2-75). |
+| Layout | Three open panes squeezed the conversation to about 175 px | Fixed with a browser test (R2-76). |
 

@@ -35,16 +35,6 @@
   - **Option A**: Port the 4 missing session/UI features into `sessionHandle.ts` & `src/builtin-plugins/*` standalone UIs to reach 100% parity, then retire `host*Factories`, `SideChatPanel`, `Composer.tsx`, and legacy `src/components/*` views.
   - **Option B**: Strip dormant standalone fallback re-implementations down to minimal lightweight fallbacks until full plugin parity migration is funded.
 
-### PD-05: 12 Uninvoked Rust `#[tauri::command]` Handlers
-- **Guard**: [`tests/test-rpc-contract.test.ts`](../../tests/test-rpc-contract.test.ts) lists exactly these, so the set cannot grow unnoticed.
-- **Location**:
-  - `src-tauri/src/lib.rs` (1 command): `is_safe_mode` (the renderer reads the injected `window.__QIANJI_SAFE_MODE__` instead)
-  - `src-tauri/src/commands/pull_request.rs` (5 commands): `list_pull_requests`, `checkout_pull_request`, `pull_request_draft_prompt`, `create_pull_request`, `get_pull_request_detail`
-  - `src-tauri/src/commands/memory.rs` (4 commands): `get_local_memory` (stub-only), `set_local_memory`, `export_local_memory`, `delete_local_memory`
-  - `src-tauri/src/commands/packages.rs` (2 commands): `open_appearance_directory`, `install_appearance_extension`
-- **Why Deferred**: Unknown whether desktop PR management, local-memory Tauri commands, or appearance extension installation are upcoming roadmap features, external plugin IPC targets, or retired capabilities. Wave 6 (PR `#209`) preserved all 63/63 command wire names and registration order identically.
-- **Decision Needed**: Confirm keep (roadmap/API contract) vs retire for each command group.
-
 ### PD-06: `packages/host/src/bot/` (60+ Files, ~19.6k LOC) & `BotCompanionHarness` Extraction
 - **Location**: `packages/host/src/bot/` (~58% of `packages/host` LOC) and `packages/host/src/bot/harness/bot-harness.ts` (425L).
 - **Why Deferred**: Extracting Bot into a dedicated `@qianji/bot` workspace package and unifying turn-execution primitives with `packages/agent-loop` is a significant package-topology change affecting build packaging (`prepare-harness-host.mjs`) and dual-harness isolation tests.
@@ -76,12 +66,6 @@
 - **Why Deferred**: A `RpcMethodMap { [method]: { params; result } }` with typed `ctx.rpc.method` / client `call` would make request/response drift a compile error, but it touches every Host plugin and the public plugin SDK (`plugin-types/`), so it needs its own ADR and a staged migration (declaration merging per package).
 - **Decision Needed**: Approve the typed method map as a contract change and its staged rollout order.
 
-### PD-13: Publish Shared UI Helpers in the Client SDK
-- **Location**: two lists in `tests/test-canonical-implementations.test.ts`, both enforced: the renderer entries of `KNOWN_CLONES` (identical copies: pane tiling, two components shared by sibling plugins, the approval-card focus check) and the `PD-13` entries of `PARALLEL_NAMES` (same name, bodies that differ). Also the dismiss effects of `TASK_POOL.md` R2-9. Every affected pair is listed in [SIMILARITY_REVIEW.md](SIMILARITY_REVIEW.md).
-- **Copies that already behave differently** (sharing one means picking a behaviour): `buildComposerPlaceholder` (only the host mentions `@` file references), `formatRunDuration` (the host shows hours; a two-hour run reads as `120 分` in the built-in), `formatMessageClock` (the host adds the date for earlier days), `describeSafeModeReason` (wording).
-- **Why Deferred**: what is left is shared between two plugins, which may not import each other, or between a plugin and kernel code, which must not depend on a plugin. Sharing one copy means adding it to `@qianji/client` / `@qianji/client-primitives`, a surface third-party plugins then depend on. Copies shared only with the host UI did not need this and are merged (ADR 0026 §7).
-- **Decision Needed**: which of these helpers become public SDK exports, and which stay duplicated until PD-04 removes one side.
-
 ### PD-14: Two Half-Wired Features
 Both are listed as `UNWIRED` in `tests/test-dead-exports.test.ts`.
 - **Per-project editor choice**: `preferredEditorFor` still reads a remembered choice first, but nothing writes one. The picker that called `rememberProjectEditor` was in the legacy shell removed by #210, and the built-in shell has no equivalent. **Decide**: add an "open in…" picker, or delete the per-project memory and keep only the Settings default.
@@ -98,10 +82,7 @@ Both are listed as `UNWIRED` in `tests/test-dead-exports.test.ts`.
 
 | ID | Topic | Resolution | Wave / Reference |
 |---|---|---|---|
+| **PD-05** | 12 Rust commands nothing called | Deleted (approved 2026-12-11). Five of them were the backend of the desktop pull request feature whose screen #137 removed; reverting R2-75 brings it back. The `pullRequestInstructions` setting is kept so saved settings keep loading, and nothing reads it now. | R2-74, R2-75 |
+| **PD-13** | Publishing duplicated UI helpers in the client SDK | Not published (approved 2026-12-11): third-party plugins would then depend on them. The copies stay, listed in `KNOWN_CLONES` and `PARALLEL_NAMES` in `tests/test-canonical-implementations.test.ts` and in [SIMILARITY_REVIEW.md](SIMILARITY_REVIEW.md), until PD-04 removes one side. | R2-7, R2-8, R2-9 closed |
+| **PD-16** | Several workbench panes squeezed the conversation to about 175 px | The conversation keeps 360 px and a workbench too narrow for two columns stacks its panes (approved 2026-12-11). Below about 870 px with the sidebar pinned both minimums cannot fit; the workbench keeps its 268 px. | R2-76 |
 | **PD-10** | CI Workflow Branch Triggers (`.github/workflows/ci.yml`, `secret-scan.yml`) | Added `master` alongside `main` in `on.push.branches: [main, master]` while preserving all 40-char SHA action pins. | Wave 1 (PR `#208`, `b63b8fb`) |
-
-### PD-16: Several Workbench Panes Squeeze the Conversation
-- **Found**: desktop smoke run, 1200 px window. With the file, code changes and terminal panes open, the conversation column is about 175 px wide: headings wrap one letter per line and the plugins page is cut off.
-- **Cause**: the right workbench width (`clampRightWidth` in `core-workbench/CoreWorkbenchRight.tsx`) does not reserve room for the conversation. A helper that did (360 px minimum) existed in `src/lib/panelLayout.ts` but nothing called it at the baseline either, so this is not new.
-- **Decision Needed**: the minimum conversation width, and whether panes should stack, shrink or close when it cannot be kept.
-

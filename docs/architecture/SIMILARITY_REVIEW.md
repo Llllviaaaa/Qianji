@@ -16,6 +16,8 @@ Reproduce with `node scripts/find-similar-functions.mjs` (functions of 60+ token
 | Similar shape, different meaning: keep both | 2, 4, 12, 14, 17, 20, 21, 26, 30, 34, 35, 38, 39 | 13 |
 | Boilerplate or idiom: keep | 16, 19, 23, 24, 25, 27, 28, 31, 37, 40 | 10 |
 
+PD-13 was decided on 2026-12-11: no helper is added to the SDK for this. The pairs marked as needing it stay until PD-04 removes one side.
+
 Most pairs that used to be listed as "host UI and built-in UI" are merged (R2-64, R2-65). They had been marked as blocked on a new SDK export, but only one direction is restricted: a plugin may not import host code, while the host UI may import a side-effect-free plugin module (ADR 0026 §7).
 
 ### Pane tiling (8)

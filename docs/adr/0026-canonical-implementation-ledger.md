@@ -63,7 +63,7 @@
 
 内置插件不能导入宿主代码（ADR 0023），反方向没有这个限制。所以两边都需要的界面辅助放在对应内置插件的无副作用叶子模块里（如 `diagram-viewer/diagramEngine.ts`、`core-composer/composerKeys.ts`），宿主的旧版界面导入它。这样不需要扩大公开插件 SDK，也不预设 PD-04 最终保留哪套界面。
 
-只有宿主界面（`src/components/`、`src/kernel/primitives/`）和插件注册器可以这样导入；内核服务、store 与 `src/lib/` 不得依赖任何插件，由 `tests/test-builtin-plugin-imports.test.ts` 检查。因此面板分屏算法（内核服务与 `core-workbench` 各一份）不适用，仍在 PD-13。
+只有宿主界面（`src/components/`、`src/kernel/primitives/`）和插件注册器可以这样导入；内核服务、store 与 `src/lib/` 不得依赖任何插件，由 `tests/test-builtin-plugin-imports.test.ts` 检查。因此面板分屏算法（内核服务与 `core-workbench` 各一份）不适用；PD-13 已决定不为此扩大公开 SDK，两份保留到 PD-04 去掉其中一套界面为止。
 
 ## 后果
 
