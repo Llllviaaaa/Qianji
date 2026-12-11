@@ -45,13 +45,6 @@ for (const { file, text } of sources) {
 const INVOKE = /\binvoke(?:<[^"']*?>)?\(\s*["'](\w+)["']/g;
 /** Registered but never invoked. Whether to delete them is PD-05; do not add to this list. */
 const UNUSED_COMMANDS = [
-  "is_safe_mode",
-  "get_local_memory",
-  "set_local_memory",
-  "export_local_memory",
-  "delete_local_memory",
-  "open_appearance_directory",
-  "install_appearance_extension",
   "list_pull_requests",
   "checkout_pull_request",
   "pull_request_draft_prompt",

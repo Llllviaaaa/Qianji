@@ -6,7 +6,6 @@
 pub(crate) mod commit;
 pub(crate) mod desktop;
 pub(crate) mod git;
-pub(crate) mod memory;
 pub(crate) mod packages;
 pub(crate) mod project;
 pub(crate) mod pull_request;
