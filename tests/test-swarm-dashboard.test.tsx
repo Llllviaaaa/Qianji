@@ -8,6 +8,7 @@ import { Context } from "@deepseek-ai/cordis";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SwarmConfigGetResult, SwarmSnapshotResult, SwarmWorktreeDiffResult } from "@qianji/protocol";
 import { ClientSlotsService, SessionArea, SlotHost, SlotKernelProvider, SlotRegistry, SlotRoot } from "@qianji/client-slots";
+import { loadLazyViews, SWARM_VIEW_KEYS } from "./helpers/lazyViews";
 import { coreComposerPlugin } from "../src/builtin-plugins/core-composer";
 import { coreConversationPlugin } from "../src/builtin-plugins/core-conversation";
 import { coreHubsPlugin } from "../src/builtin-plugins/core-hubs";
@@ -16,12 +17,14 @@ import { coreShellPlugin } from "../src/builtin-plugins/core-shell";
 import { coreSidebarPlugin } from "../src/builtin-plugins/core-sidebar";
 import { coreWorkbenchPlugin, listRegisteredExtensionPaneIds, resolvePaneTitle } from "../src/builtin-plugins/core-workbench";
 import { ComposerQueuedDrawer } from "../src/components/composer/ComposerBreadcrumbAndMenus";
+import { SWARM_PLUGIN_ID, swarmBuiltinPlugin } from "../src/builtin-plugins/swarm";
+import { SwarmMessageBoard } from "../src/builtin-plugins/swarm/SwarmMessageBoard";
 import {
   applySwarmAlertNotification, applySwarmBoardNotification, applySwarmConfigPayload,
   applySwarmMemberDeltaNotification, applySwarmSnapshot, applyWorktreeDiff, jumpToBoardSeq,
-  patchSwarmUi, resetSwarmStores, selectSwarmMember, SWARM_PLUGIN_ID, swarmBuiltinPlugin,
-  swarmDataStore, SwarmMessageBoard, useSwarmController,
-} from "../src/builtin-plugins/swarm";
+  patchSwarmUi, resetSwarmStores, selectSwarmMember, swarmDataStore,
+} from "../src/builtin-plugins/swarm/swarmStore";
+import { useSwarmController } from "../src/builtin-plugins/swarm/useSwarmController";
 import { extractBoardSeqRefs, isMilestoneDoneMessage, isMilestoneStallMessage, prepareBoardMarkdownBody, stripLeadingRecipientMentions } from "../src/builtin-plugins/swarm/swarmLabels";
 import { registerStubHostViews } from "./helpers/stubHostViews";
 import { DEFAULT_BUILTIN_FEATURE_PLUGINS } from "../src/kernel/runtime/registerDefaultBuiltinPlugins";
@@ -207,6 +210,7 @@ async function createSwarmTestHarness() {
     root.plugin(coreWorkbenchPlugin), root.plugin(coreConversationPlugin), root.plugin(coreComposerPlugin),
     root.plugin(coreSettingsPlugin), root.plugin(swarmBuiltinPlugin),
   ]);
+  await loadLazyViews(registry, SWARM_VIEW_KEYS);
 
   return {
     root, registry, mockRpc, snapshot,

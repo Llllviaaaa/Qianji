@@ -6,7 +6,7 @@
 
 ## Open Decisions
 
-> **Decided 2026-12-11, being implemented ([ADR 0027](../adr/0027-retire-compatibility-layers.md))**: PD-06 (extract `@qianji/bot`), PD-09 (lazy-load `bot-mode` and `swarm`), PD-12 (typed RPC method map). Their entries below stay until the work lands. Only PD-07 and PD-08 still need a decision.
+> **Decided 2026-12-11, being implemented ([ADR 0027](../adr/0027-retire-compatibility-layers.md))**: PD-06 (extract `@qianji/bot`), PD-12 (typed RPC method map). Their entries below stay until the work lands. Only PD-07 and PD-08 still need a decision.
 
 ### PD-06: `packages/host/src/bot/` (60+ Files, ~19.6k LOC) & `BotCompanionHarness` Extraction
 - **Location**: `packages/host/src/bot/` (~58% of `packages/host` LOC) and `packages/host/src/bot/harness/bot-harness.ts` (425L).
@@ -22,11 +22,6 @@
 - **Location**: `src/lib/clientPluginBootstrap.ts` -> `plugins/diagram-viewer/client.tsx`.
 - **Why Deferred**: Bundled `diagram-viewer` currently consumes this window global; external diagram plugins could also rely on it if treated as public.
 - **Decision Needed**: Confirm migrating `plugins/diagram-viewer` to a typed `@qianji/client-slots` factory/component export and whether `window.__qianjiDiagramComponent` can be deprecated afterward.
-
-### PD-09: Heavy Built-in Feature Plugins Bundle Splitting (`bot-mode` & `swarm`)
-- **Location**: `src/builtin-plugins/bot-mode/` (bundling PixiJS, Live2D, noVNC) and `src/builtin-plugins/swarm/`.
-- **Why Deferred**: Converting built-in feature plugins to `React.lazy` async chunks changes startup/chunk loading semantics and test mocking behavior, though it could significantly shrink initial renderer bundle parse time.
-- **Decision Needed**: Confirm whether to lazy-load heavy disableable built-in plugins (`bot-mode`, `swarm`) via dynamic `import()` chunks in Vite.
 
 ### PD-12: Typed JSON-RPC Method Map (`@qianji/protocol`)
 - **Location**: ~117 `ctx.rpc.method("<name>", (params: unknown) => ...)` registrations across `packages/*` and `plugins/*`, consumed by string name from `src/lib/*` clients.
@@ -50,4 +45,5 @@
 | **PD-14** (editor) | The per-project editor choice was read but nothing wrote it | Deleted; the Settings default applies (approved 2026-12-11). The gateway half is resolved below. | R2-78 |
 | **PD-14** (gateway) | Nothing could start the execution node gateway | `qianji-harness gateway` starts it, with usage in [EXECUTION_NODE.md](../EXECUTION_NODE.md) (approved 2026-12-11, [ADR 0027](../adr/0027-retire-compatibility-layers.md)). It refuses plain HTTP except on loopback or a private network address. The services behind it are not part of this repository. | R3-5 |
 | **PD-15** | A workbench pane could not be dragged by its title | Pressing the title and moving drags the pane; a click still opens the switcher (approved 2026-12-11). | R2-79 |
+| **PD-09** | `bot-mode` and `swarm` were part of the startup bundle | Their views are `React.lazy` and the slot kernel suspends one entry at a time; registrations, shortcuts and subscriptions still run at startup (approved 2026-12-11, [ADR 0027](../adr/0027-retire-compatibility-layers.md)). The startup script went from 2,356 kB to 1,193 kB. | R3-6 |
 | **PD-10** | CI Workflow Branch Triggers (`.github/workflows/ci.yml`, `secret-scan.yml`) | Added `master` alongside `main` in `on.push.branches: [main, master]` while preserving all 40-char SHA action pins. | Wave 1 (PR `#208`, `b63b8fb`) |

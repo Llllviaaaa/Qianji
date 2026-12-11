@@ -42,6 +42,7 @@ import { googleOAuthVaultServerId, runGoogleOAuthFlow } from "../packages/host/s
 import { runMcpOAuthFlow } from "../packages/host/src/bot/connectors/mcp-oauth";
 import { createHost } from "../packages/host/src/host";
 import { McpOAuthTokenStore, mcpOAuthSecretKey } from "../packages/host/src/mcp-oauth-store";
+import { BOT_VIEW_KEYS, loadLazyViews } from "./helpers/lazyViews";
 import { botModePlugin } from "../src/builtin-plugins/bot-mode";
 import { CONNECTOR_CATALOG } from "../src/builtin-plugins/bot-mode/botConnectorCatalog";
 import {
@@ -503,6 +504,7 @@ describe("Industry-Standard MCP Connectors, OAuth 2.1 Refresh & Gmail Inbox Sync
     const disposeFactories = registerHostComponentFactories(uiRoot.slots);
     const shellFiber = await uiRoot.plugin(coreShellPlugin);
     const botFiber = await uiRoot.plugin(botModePlugin);
+    await loadLazyViews(registry, BOT_VIEW_KEYS);
     cleanups.push(async () => {
       disposeFactories();
       await botFiber.dispose();

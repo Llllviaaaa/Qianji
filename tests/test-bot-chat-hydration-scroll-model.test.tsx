@@ -25,6 +25,7 @@ import { Tools } from "@qianji/tools";
 import { Ui } from "@qianji/ui";
 import { BotCompanionHarness, BotStateStore } from "../packages/host/src/bot/index";
 import { createBotHarnessHost } from "../packages/host/src/bot/harness/bot-tools-host";
+import { BOT_VIEW_KEYS, loadLazyViews } from "./helpers/lazyViews";
 import { botModePlugin } from "../src/builtin-plugins/bot-mode";
 import { BotChatMessageStream } from "../src/builtin-plugins/bot-mode/BotChatMessageStream";
 import { BotChatFloatingTopbar, filterVisibleBotMessages } from "../src/builtin-plugins/bot-mode/BotChatThreadWidgets";
@@ -271,6 +272,7 @@ describe("Bot Chat History Hydration, Model Routing Single Source of Truth & Top
     const disposeHostFactories = registerHostComponentFactories(registry);
     const shellFiber = await root.plugin(coreShellPlugin);
     const botFiber = await root.plugin(botModePlugin);
+    await loadLazyViews(registry, BOT_VIEW_KEYS);
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     cleanups.push(async () => {
       queryClient.clear();

@@ -7,12 +7,14 @@
  * external-plugin import parity.
  */
 import type { Context, Plugin } from "@deepseek-ai/cordis";
-import { BotLeftRail } from "./BotLeftRail";
-import { BotStage } from "./BotStage";
+import { lazy } from "react";
 import { botUiStore, openBotModal, patchBotUi } from "./botStore";
 
 export const BOT_MODE_PLUGIN_ID = "bot-mode";
-export { BotLeftRail, BotStage };
+
+// The Bot views and their renderer libraries load when Bot mode is first shown.
+const BotLeftRail = lazy(() => import("./BotLeftRail").then((m) => ({ default: m.BotLeftRail })));
+const BotStage = lazy(() => import("./BotStage").then((m) => ({ default: m.BotStage })));
 
 export const botModePlugin: Plugin.Object = {
   name: BOT_MODE_PLUGIN_ID,

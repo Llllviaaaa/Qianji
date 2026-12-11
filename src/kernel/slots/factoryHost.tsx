@@ -2,7 +2,7 @@
  * Per-occurrence isolated factory renderer (`<SlotFactoryHost>`) with
  * independent ErrorBoundary, Abdication fallback, and managed Store retention.
  */
-import { useContext, useEffect, useId, useMemo, useReducer, useSyncExternalStore, type ReactNode } from "react";
+import { Suspense, useContext, useEffect, useId, useMemo, useReducer, useSyncExternalStore, type ReactNode } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import {
   resolveTranslator,
@@ -210,15 +210,17 @@ export function SlotFactoryHost({
           registry.abdication.clearSlotCrash(slotKey, winner.id, winner.pluginId);
         }}
       >
-        <FactoryOccurrenceBody
-          factoryKey={factoryKey}
-          entry={winner}
-          occurrenceKey={resolvedOccurrenceKey}
-          registry={registry}
-          rootCtx={rootCtx}
-          ownerProps={ownerProps}
-          scopeTarget={scopeTarget}
-        />
+        <Suspense fallback={null}>
+          <FactoryOccurrenceBody
+            factoryKey={factoryKey}
+            entry={winner}
+            occurrenceKey={resolvedOccurrenceKey}
+            registry={registry}
+            rootCtx={rootCtx}
+            ownerProps={ownerProps}
+            scopeTarget={scopeTarget}
+          />
+        </Suspense>
       </SlotKernelErrorBoundary>
     </div>
   );

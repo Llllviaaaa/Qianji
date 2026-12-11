@@ -35,6 +35,7 @@ import {
 } from "../packages/host/src/bot/store-activity-helpers";
 import { HostConnectorsService } from "../packages/host/src/plugin-connectors";
 import { parseManifestConnectors } from "../packages/host/src/plugin-scope-parse";
+import { BOT_VIEW_KEYS, loadLazyViews } from "./helpers/lazyViews";
 import { botModePlugin } from "../src/builtin-plugins/bot-mode";
 import {
   botDataStore,
@@ -322,6 +323,7 @@ describe("Bot Mode Muse Task Summary, Native Model Settings & Plugin Connectors"
     const disposeHostFactories = registerHostComponentFactories(root.slots);
     const shellFiber = await root.plugin(coreShellPlugin);
     const botFiber = await root.plugin(botModePlugin);
+    await loadLazyViews(registry, BOT_VIEW_KEYS);
 
     // Register a dynamic Client plugin slot section for a custom plugin connector `feishu_wiki`
     const disposeCustomSlot = root.slots.register("bot.connector.sections", {

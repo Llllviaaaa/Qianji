@@ -5,7 +5,7 @@
  * onion decorators (`ctx.slots.wrap`), ownership-bound `renderSlot` / `renderSlotChain`,
  * and `<SlotRoot>`. Boundaries, chain logic, and factory hosting live in sibling modules.
  */
-import { useContext, useMemo, useSyncExternalStore, type ReactNode } from "react";
+import { Suspense, useContext, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import {
   createResourceCell,
@@ -353,14 +353,17 @@ export function SlotHost({
           registry.abdication.clearSlotCrash(slotKey, entry.id, entry.pluginId);
         }}
       >
-        <EntryInvokeBody
-          entry={entry}
-          registry={registry}
-          rootCtx={rootCtx}
-          ownerProps={ownerProps}
-          scopeTarget={scopeTarget}
-          selected={selected}
-        />
+        {/* A lazy entry loads on its own, without blanking its neighbours. */}
+        <Suspense fallback={null}>
+          <EntryInvokeBody
+            entry={entry}
+            registry={registry}
+            rootCtx={rootCtx}
+            ownerProps={ownerProps}
+            scopeTarget={scopeTarget}
+            selected={selected}
+          />
+        </Suspense>
       </SlotKernelErrorBoundary>
     </div>
   );

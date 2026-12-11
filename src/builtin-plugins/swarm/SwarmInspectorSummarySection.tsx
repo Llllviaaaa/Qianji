@@ -25,7 +25,7 @@ import {
   useSwarmData,
   useSwarmUi,
 } from "./swarmStore";
-import { openSwarmAuxPane } from "./SwarmWorkbenchPane";
+import { openSwarmAuxPane } from "./swarmPane";
 
 function formatShortModelLabel(cfg: SwarmRoleModelConfig): string {
   const shortModel = cfg.model.split("/").pop() ?? cfg.model;

@@ -33,6 +33,7 @@ import {
 import * as botPlugin from "../packages/host/src/bot/index";
 import { createHost, type Host } from "../packages/host/src/host";
 import { WebServer } from "../packages/host/src/web-server";
+import { BOT_VIEW_KEYS, loadLazyViews } from "./helpers/lazyViews";
 import { BOT_MODE_PLUGIN_ID, botModePlugin } from "../src/builtin-plugins/bot-mode";
 import { BotChatMessageStream } from "../src/builtin-plugins/bot-mode/BotChatMessageStream";
 import { filterVisibleBotMessages } from "../src/builtin-plugins/bot-mode/botChatMessageFilter";
@@ -331,6 +332,7 @@ describe("Bot Mode rich-media paste, clickable deliverable file cards & in-Bot p
     await registerFrontendServices(root, { shortcutTarget: null });
     const shellFiber = await root.plugin(coreShellPlugin);
     const botFiber = await root.plugin(botModePlugin);
+    await loadLazyViews(registry, BOT_VIEW_KEYS);
     cleanups.push(async () => { await botFiber.dispose(); await shellFiber.dispose(); });
     expect(registry.getFactoryCandidates("bot.stage")[0]?.pluginId).toBe(BOT_MODE_PLUGIN_ID);
     root.navigationService.setShellMode("bot");

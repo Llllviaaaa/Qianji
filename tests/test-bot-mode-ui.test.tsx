@@ -10,6 +10,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
 import { Context } from "@deepseek-ai/cordis";
 import { ClientSlotsService, SlotRegistry, SlotRoot } from "@qianji/client-slots";
+import { BOT_VIEW_KEYS, loadLazyViews } from "./helpers/lazyViews";
 import { BOT_MODE_PLUGIN_ID, botModePlugin } from "../src/builtin-plugins/bot-mode";
 import {
   botDataStore,
@@ -39,6 +40,7 @@ async function createBotShellHarness(options?: { enableBotPlugin?: boolean }) {
   let botFiber: Awaited<ReturnType<typeof root.plugin>> | null = null;
   if (options?.enableBotPlugin !== false) {
     botFiber = await root.plugin(botModePlugin);
+    await loadLazyViews(registry, BOT_VIEW_KEYS);
   }
 
   const renderHtml = () =>
