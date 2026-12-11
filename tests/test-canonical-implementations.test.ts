@@ -196,6 +196,7 @@ const CANONICAL_HOMES: Record<string, string | null> = {
   parseDiffRows: null,
   toolFilePath: "packages/protocol/src/tool-calls.ts",
   fileEditKind: "packages/protocol/src/tool-calls.ts",
+  toolPathFromArgs: null,
   extractToolFilePath: null,
   outputActivity: null,
   renderDiagramSvg: "src/builtin-plugins/diagram-viewer/diagramEngine.ts",

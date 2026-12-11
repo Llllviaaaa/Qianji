@@ -40,7 +40,7 @@ export function isFileWriteTool(name: string): boolean {
   return FILE_WRITE_TOOLS.has(name.trim().toLowerCase());
 }
 
-const FILE_PATH_ARGS = ["path", "file", "filename", "filePath", "target", "target_file"] as const;
+const FILE_PATH_ARGS = ["path", "file", "filename", "filePath", "file_path", "target", "target_file"] as const;
 
 /** The file a tool call names: a path argument, or the first file of an `apply_patch` body. */
 export function toolFilePath(args: Record<string, unknown>): string | undefined {
@@ -52,10 +52,12 @@ export function toolFilePath(args: Record<string, unknown>): string | undefined 
   return /^\*\*\* (?:Add|Update|Delete) File:\s*(.+)$/m.exec(patch)?.[1]?.trim();
 }
 
-/** Whether a tool writes a file or updates one; `null` for every other tool. */
+const UPDATE_TOOLS: ReadonlySet<string> = new Set(["edit", "apply_patch", "str_replace", "replace"]);
+
+/** Whether a tool writes a file or updates one, MCP tools included; `null` for every other tool. */
 export function fileEditKind(toolName: string): "written" | "updated" | null {
-  const name = toolName.toLowerCase();
-  if (name === "write" || name.includes("write_file")) return "written";
-  if (name === "edit" || name === "apply_patch" || name.includes("edit_file")) return "updated";
+  const name = normalizedToolName(toolName);
+  if (name === "write" || name === "write_text_file" || name.includes("write_file")) return "written";
+  if (UPDATE_TOOLS.has(name) || name.includes("edit_file")) return "updated";
   return null;
 }
