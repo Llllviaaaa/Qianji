@@ -137,7 +137,8 @@ Baseline `68aa613` (10 feature commits after Wave 7). Branch `refactor/entropy-r
 - **After R2-76** (Windows):
   - `typecheck`, `lint`, `build`, `test:public-hygiene`, `test:github-config`, `test:harness-host`, `test:stress` PASS. `cargo clippy -D warnings` and `cargo test` PASS (66 tests; the three that went with the deleted commands are gone).
   - Vitest: 221/221 files, 1084 passed, 1 skipped. Playwright: 32 passed, 1 skipped.
-  - The desktop app was not rebuilt after R2-72. Still not verified: native file drag and drop, real model providers and OAuth connectors, running the installer.
+  - Desktop: a rebuilt debug app (data redirected) connected to its Host and, with the file, code changes and terminal panes open at 1200 px, kept the conversation about 360 px wide. The file tree listed, the terminal started a shell, and a message reached the scripted model, whose question card rendered. No errors in the log.
+  - Still not verified: native file drag and drop, real model providers and OAuth connectors, running the installer.
 
 ## Round 2 Area Audit (convergence)
 
