@@ -12,6 +12,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { join } from "node:path";
 import type { Credentials } from "@qianji/llm";
+import { listenOnLoopback } from "../../loopback-port.ts";
 import type { McpOAuthTokenStore } from "../../mcp-oauth-store.ts";
 import { escapeHtml } from "@qianji/protocol";
 
@@ -117,21 +118,7 @@ export async function listenLoopbackPort(
   let lastErr: unknown;
   for (const candidate of ports) {
     try {
-      await new Promise<void>((res, rej) => {
-        const onError = (err: Error) => {
-          server.off("listening", onListening);
-          rej(err);
-        };
-        const onListening = () => {
-          server.off("error", onError);
-          res();
-        };
-        server.once("error", onError);
-        server.once("listening", onListening);
-        server.listen(candidate, "127.0.0.1");
-      });
-      const addr = server.address();
-      return typeof addr === "object" && addr ? addr.port : candidate;
+      return await listenOnLoopback(server, candidate);
     } catch (err) {
       lastErr = err;
     }

@@ -22,6 +22,7 @@ import { Ui } from "@qianji/ui";
 import * as botPlugin from "../packages/host/src/bot/index";
 import { discoverMcpOAuthMetadata, runMcpOAuthFlow } from "../packages/host/src/bot/connectors/mcp-oauth";
 import { createHost } from "../packages/host/src/host";
+import { listenOnLoopback } from "../packages/host/src/loopback-port";
 import { PluginManager } from "../packages/host/src/plugin-manager";
 import * as pluginsRpc from "../packages/host/src/plugins-rpc";
 import * as sessionsRpc from "../packages/host/src/sessions-rpc";
@@ -106,9 +107,7 @@ describe("Bot Connectors 2.0: OAuth 2.1 PKCE & Granular MCP Policies", () => {
       }
       res.writeHead(404).end();
     });
-    await new Promise<void>((r) => srv.listen(0, "127.0.0.1", r));
-    const addr = srv.address();
-    baseUrl = `http://127.0.0.1:${typeof addr === "object" && addr ? addr.port : 0}`;
+    baseUrl = `http://127.0.0.1:${await listenOnLoopback(srv, 0)}`;
     cleanups.push(() => new Promise<void>((r) => srv.close(() => r())));
 
     const result = await runMcpOAuthFlow(`${baseUrl}/mcp`, {
@@ -149,9 +148,7 @@ describe("Bot Connectors 2.0: OAuth 2.1 PKCE & Granular MCP Policies", () => {
       }
       res.writeHead(404).end();
     });
-    await new Promise<void>((r) => srv.listen(0, "127.0.0.1", r));
-    const addr = srv.address();
-    baseUrl = `http://127.0.0.1:${typeof addr === "object" && addr ? addr.port : 0}`;
+    baseUrl = `http://127.0.0.1:${await listenOnLoopback(srv, 0)}`;
     cleanups.push(() => new Promise<void>((r) => srv.close(() => r())));
 
     const meta = await discoverMcpOAuthMetadata(`${baseUrl}/mcp`);

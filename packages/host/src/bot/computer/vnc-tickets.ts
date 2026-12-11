@@ -8,9 +8,10 @@
  */
 import { randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type Server } from "node:http";
-import { createConnection, type AddressInfo, type Socket } from "node:net";
+import { createConnection, type Socket } from "node:net";
 import type { Duplex } from "node:stream";
 import { WebSocket, WebSocketServer, type RawData } from "ws";
+import { listenOnLoopback } from "../../loopback-port.ts";
 import type { WebServer } from "../../web-server.ts";
 
 export const VNC_DESKTOP_UPGRADE_PATH = "/vnc/desktop/websockify";
@@ -347,21 +348,10 @@ export class VncWsGateway {
       }
       void this.handleUpgrade(req, socket, head).catch(() => socket.destroy());
     });
-    await new Promise<void>((resolveListen, rejectListen) => {
-      server.once("error", rejectListen);
-      server.listen(0, "127.0.0.1", () => {
-        server.off("error", rejectListen);
-        resolveListen();
-      });
-    });
-    const addr = server.address() as AddressInfo | null;
-    if (!addr || typeof addr === "string") {
-      server.close();
-      return undefined;
-    }
+    const port = await listenOnLoopback(server, 0);
     this.fallbackServer = server;
-    this.fallbackPort = addr.port;
-    return addr.port;
+    this.fallbackPort = port;
+    return port;
   }
 
   private async handleUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer): Promise<void> {
