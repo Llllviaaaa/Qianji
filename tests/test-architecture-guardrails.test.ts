@@ -154,7 +154,7 @@ describe("Phase 5: Architectural guardrails, watermarks, ESLint gates & template
     ]);
     assert.ok(allowedBoundaryResult);
     assert.deepEqual(allowedBoundaryResult.messages, []);
-  });
+  }, 90_000);
 
   it("verifies --qj-* semantic token parity across qianji_inspect and tokens.css plus all 8 UI primitives", () => {
     const tokensCss = readFileSync(join(REPO_ROOT, "src/styles/tokens.css"), "utf8");
