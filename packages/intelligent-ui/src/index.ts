@@ -25,6 +25,7 @@ import {
   type RenderUiInput,
   type UpdateUiInput,
 } from "./core.ts";
+import { errorMessage } from "@qianji/protocol";
 
 export * from "./core.ts";
 
@@ -119,7 +120,7 @@ export function renderUiTool(ctx: Context): ToolDefinition<Record<string, unknow
           details: artifact,
         };
       } catch (error) {
-        return textOutput(`render_ui error: ${(error as Error).message}`, true);
+        return textOutput(`render_ui error: ${errorMessage(error)}`, true);
       }
     },
   };
@@ -157,7 +158,7 @@ export function updateUiTool(ctx: Context): ToolDefinition<Record<string, unknow
           details: artifact,
         };
       } catch (error) {
-        return textOutput(`update_ui error: ${(error as Error).message}`, true);
+        return textOutput(`update_ui error: ${errorMessage(error)}`, true);
       }
     },
   };

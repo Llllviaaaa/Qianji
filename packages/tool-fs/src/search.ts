@@ -16,7 +16,7 @@ import {
   resolvePath,
   walkFiles,
 } from "./shared.ts";
-import { escapeRegExp } from "@qianji/protocol";
+import { errorMessage, escapeRegExp } from "@qianji/protocol";
 
 export const MAX_FIND_RESULTS = 1000;
 export const MAX_GREP_MATCHES = 100;
@@ -121,7 +121,7 @@ function compileGrepRegex(params: GrepParams): RegExp | { error: string } {
       params.ignoreCase ? "i" : "",
     );
   } catch (error) {
-    return { error: `Invalid pattern: ${(error as Error).message}` };
+    return { error: `Invalid pattern: ${errorMessage(error)}` };
   }
 }
 
@@ -165,7 +165,7 @@ export async function grepWithNodeAsync(
   try {
     single = (await stat(target)).isFile();
   } catch (error) {
-    return { matches: [], more: false, error: (error as Error).message };
+    return { matches: [], more: false, error: errorMessage(error) };
   }
   const base = single ? dirname(target) : target;
   const files = single ? [target] : walkFiles(target, env.signal);
@@ -348,7 +348,7 @@ export const grep: ToolDefinition<GrepParams> = {
       try {
         void new RegExp(params.pattern, params.ignoreCase ? "i" : "");
       } catch (error) {
-        return textOutput(`Invalid pattern: ${(error as Error).message}`, true);
+        return textOutput(`Invalid pattern: ${errorMessage(error)}`, true);
       }
     }
     const max = Math.max(1, params.limit ?? MAX_GREP_MATCHES);

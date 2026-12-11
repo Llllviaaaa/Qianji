@@ -16,7 +16,7 @@
  * working directory go through, shell commands need `full-access` or an
  * allow-listed prefix.
  */
-import { PERMISSION_MODES, isEffortId } from "@qianji/protocol";
+import { errorMessage, PERMISSION_MODES, isEffortId } from "@qianji/protocol";
 import { cpSync, existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
@@ -107,7 +107,7 @@ export async function runHeadless(argv: readonly string[], out: NodeJS.WritableS
   try {
     options = parseHeadlessOptions(argv);
   } catch (error) {
-    err.write(`qianji-harness run: ${(error as Error).message}\n`);
+    err.write(`qianji-harness run: ${errorMessage(error)}\n`);
     return 2;
   }
 

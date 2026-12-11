@@ -474,6 +474,14 @@ describe("canonical implementations", () => {
     expect(withFallback).toEqual(["src/builtin-plugins/bot-mode/BotModelsSettingsPane.tsx host.settings.providers"]);
   });
 
+  it("reads a caught value's message through `errorMessage`", () => {
+    // A cast yields `undefined` when what was thrown is not an `Error`.
+    const casts = ROOTS.flatMap(sourceFiles)
+      .filter((path) => /\(\w+ as Error\)\.message/.test(readFileSync(path, "utf8")))
+      .map((path) => relative(REPO_ROOT, path).split(sep).join("/"));
+    expect(casts).toEqual([]);
+  });
+
   it("detects the desktop shell only through the named helpers", () => {
     // The host UI shares one; each built-in plugin that needs it has its own, since plugins may not import host modules.
     const allowed = [

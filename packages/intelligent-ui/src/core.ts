@@ -4,6 +4,7 @@
  */
 
 import {
+  errorMessage,
   isRecord,
   MAX_WIDGET_ID_LEN,
   normalizeWidgetId,
@@ -78,7 +79,7 @@ function parseSpecInput(raw: unknown): Record<string, unknown> | undefined {
     try {
       parsed = JSON.parse(raw);
     } catch (error) {
-      throw new Error(`Declarative "spec" string is not valid JSON: ${(error as Error).message}`, { cause: error });
+      throw new Error(`Declarative "spec" string is not valid JSON: ${errorMessage(error)}`, { cause: error });
     }
     if (!isRecord(parsed)) {
       throw new Error('Declarative "spec" must be a JSON object with a "blocks" array.');

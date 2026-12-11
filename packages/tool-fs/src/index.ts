@@ -13,6 +13,7 @@ import { formatHashlines, isHashlineEdit, resolveHashlineSpan, type HashlineEdit
 import { find, grep } from "./search.ts";
 import { FileObservationTracker, appendWritethroughDiagnostics } from "./observation.ts";
 import { MAX_BYTES, MAX_LINES, resolvePath, truncateHead } from "./shared.ts";
+import { errorMessage } from "@qianji/protocol";
 
 export * from "./shared.ts";
 export * from "./file-guards.ts";
@@ -261,7 +262,7 @@ export const edit: ToolDefinition<{ path: string; edits: FileEdit[] }> = {
     try {
       updated = applyEdits(original, edits, { fuzzy, relocated });
     } catch (error) {
-      return textOutput(`No changes made to ${path}: ${(error as Error).message}.`, true);
+      return textOutput(`No changes made to ${path}: ${errorMessage(error)}.`, true);
     }
     writeFileSync(file, hasBom ? `\uFEFF${updated}` : updated);
     const notes: string[] = [];

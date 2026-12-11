@@ -9,6 +9,7 @@ import { resolveSwarmAndActor } from "./actor.ts";
 import type { SwarmPlanThreadInput } from "./outcomes.ts";
 import type { SwarmService } from "./service.ts";
 import { SWARM_GROUP_DESCRIPTION, SWARM_TOOL_GROUP } from "./worker-session.ts";
+import { errorMessage } from "@qianji/protocol";
 
 function jsonResult(data: unknown, isError = false) {
   return {
@@ -176,7 +177,7 @@ export function createSwarmTools(ctx: Context, service: SwarmService): ToolDefin
             });
             return jsonResult({ swarmId, added });
           } catch (err) {
-            return textOutput((err as Error).message, true);
+            return textOutput(errorMessage(err), true);
           }
         }
         case "plan": {
@@ -264,7 +265,7 @@ export function createSwarmTools(ctx: Context, service: SwarmService): ToolDefin
             });
             return jsonResult({ channels });
           } catch (err) {
-            return textOutput((err as Error).message, true);
+            return textOutput(errorMessage(err), true);
           }
         }
         default:
