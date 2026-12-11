@@ -595,7 +595,7 @@ export function generatePluginTypes({
   rmSync(targetDir, { recursive: true, force: true });
   mkdirSync(targetDir, { recursive: true });
 
-  // 1. Emit real `.d.ts` for all shared Host `@qianji/*` packages (and `@pid/*` aliases) in topological order.
+  // 1. Emit real `.d.ts` for all shared Host `@qianji/*` packages in topological order.
   const sharedPackageOrder = [
     "protocol",
     "kernel",
@@ -625,7 +625,6 @@ export function generatePluginTypes({
       `${JSON.stringify({ name: `@qianji/${pkg}`, version: "0.0.0-qianji", types: "./index.d.ts" }, null, 2)}\n`,
       "utf8",
     );
-    writePkgDts(targetDir, `@pid/${pkg}`, `export * from "@qianji/${pkg}";\n`);
     emitPaths[`@qianji/${pkg}`] = [join(outDir, "index.d.ts")];
   }
 
@@ -1171,7 +1170,6 @@ export declare const rewindController: RewindControllerApi;
 export type ClientPluginApply<C = Record<string, unknown>> = (ctx: Context, config: C) => void;
 ${CLIENT_FRONTEND_SERVICE_HOOKS_DTS}`;
   writePkgDts(targetDir, "@qianji/client", clientSdkDts);
-  writePkgDts(targetDir, "@pid/client", 'export * from "@qianji/client";\n');
   writePkgDts(targetDir, "@qianji/client-store", CLIENT_STORE_DTS);
   writePkgDts(targetDir, "@qianji/client-slots", CLIENT_SLOTS_DTS);
   writePkgDts(targetDir, "@qianji/client-primitives", CLIENT_PRIMITIVES_DTS);

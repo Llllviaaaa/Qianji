@@ -190,10 +190,11 @@ Branch `refactor/entropy-round-2` off `68aa613`. One commit per batch; every bat
 Branch `refactor/entropy-round-3`, stacked on round 2. Delete first, then restructure.
 
 - [x] **R3-1 — Standalone fallbacks** (PD-04): deleted; each built-in component now only calls its `host.*` view, and the slot kernel's error card covers a crash. About 5,000 lines out of `src/`. `test-canonical-implementations` fails if a built-in plugin gives a host view a `fallback` again.
-- [ ] **R3-2 — `@pid/*` and the `pid` manifest key** (PD-01).
+- [x] **R3-2 — `@pid/*` and the `pid` manifest key** (PD-01): removed; `test-retired-names` keeps them out.
 - [ ] **R3-3 — `PID_*` env fallbacks and `<workspace>/.pid/`** (PD-03). Keep the `~/.pid` data migration, `PID_SECRET_` and the `PIDESKTOP_*` hook variables.
 - [ ] **R3-4 — `ctx.contributions`** (PD-02): move `plugins/*`, templates and docs to `ctx.slots`, then delete it.
 - [ ] **R3-5 — Execution node gateway command** (PD-14).
 - [ ] **R3-6 — Lazy-load `bot-mode` and `swarm`** (PD-09).
 - [ ] **R3-7 — Extract `@qianji/bot`** (PD-06).
 - [ ] **R3-8 — Typed RPC method map** (PD-12).
+- [x] **R3-9 — MCP file writes were missing from a session's changes**: the renderer had its own edit rule; it now uses the protocol's.

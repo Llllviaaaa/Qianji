@@ -141,7 +141,7 @@ describe("dynamic plugin kernel (ADR 0016)", () => {
       name: "@demo/fullstack",
       version: "1.2.0",
       description: "Full-stack TS/TSX plugin",
-      pid: {
+      qianji: {
         id: "demo-fullstack",
         name: "全栈示例插件",
         host: "./src/index.ts",
@@ -245,7 +245,7 @@ describe("dynamic plugin kernel (ADR 0016)", () => {
     writeFileSync(join(overrideDir, "package.json"), JSON.stringify({
       name: "my-custom-plan",
       version: "2.0.0",
-      pid: { id: "plan", name: "自定义计划插件", host: "./index.ts" },
+      qianji: { id: "plan", name: "自定义计划插件", host: "./index.ts" },
     }));
     writeFileSync(join(overrideDir, "index.ts"), `
       import type { Context } from "@deepseek-ai/cordis";
@@ -324,7 +324,7 @@ describe("dynamic plugin kernel (ADR 0016)", () => {
     writeFileSync(join(watchDir, "package.json"), JSON.stringify({
       name: "watched-plugin",
       version: "0.1.0",
-      pid: { id: "watched-plugin", host: "./index.ts" },
+      qianji: { id: "watched-plugin", host: "./index.ts" },
     }));
     const writePluginVersion = (body: string) => writeFileSync(join(watchDir, "index.ts"), body);
 
@@ -515,7 +515,7 @@ describe("dynamic plugin kernel (ADR 0016)", () => {
     writeFileSync(join(consumerDir, "package.json"), JSON.stringify({
       name: "a-consumer",
       version: "0.1.0",
-      pid: { id: "a-consumer", host: "./index.ts" },
+      qianji: { id: "a-consumer", host: "./index.ts" },
     }));
     writeFileSync(join(consumerDir, "index.ts"), `
       import type { Context } from "@deepseek-ai/cordis";
@@ -538,7 +538,7 @@ describe("dynamic plugin kernel (ADR 0016)", () => {
     writeFileSync(join(providerDir, "package.json"), JSON.stringify({
       name: "z-provider",
       version: "0.1.0",
-      pid: { id: "z-provider", host: "./index.ts" },
+      qianji: { id: "z-provider", host: "./index.ts" },
     }));
     writeFileSync(join(providerDir, "index.ts"), `
       import { Context, Service } from "@deepseek-ai/cordis";

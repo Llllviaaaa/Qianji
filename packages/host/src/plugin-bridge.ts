@@ -69,18 +69,6 @@ export const HOST_SHARED_MODULES: Readonly<Record<string, Record<string, unknown
   "@qianji/commands": { ...commandsNs },
   "@qianji/system-prompt": { ...systemPromptNs },
   "@qianji/ui": { ...uiNs },
-  // Legacy `@pid/*` aliases so existing external plugins migrated from `~/.pid/plugins` continue working.
-  "@pid/protocol": { ...protocolNs },
-  "@pid/kernel": { ...kernelNs },
-  "@pid/rpc": { ...rpcNs },
-  "@pid/llm": { ...llmNs },
-  "@pid/pricing": { ...pricingNs },
-  "@pid/tools": { ...toolsNs },
-  "@pid/session": { ...sessionNs },
-  "@pid/agent": { ...agentNs },
-  "@pid/commands": { ...commandsNs },
-  "@pid/system-prompt": { ...systemPromptNs },
-  "@pid/ui": { ...uiNs },
 };
 
 let bridgePromise: Promise<void> | undefined;

@@ -190,7 +190,7 @@ describe("3-plane telemetry & plugin error persistence", () => {
       JSON.stringify({
         name: "apply-crash-plugin",
         version: "1.0.0",
-        pid: {
+        qianji: {
           id: "apply-crash-plugin",
           name: "Apply Crash Plugin",
           host: "./host.ts",
@@ -223,7 +223,7 @@ describe("3-plane telemetry & plugin error persistence", () => {
       JSON.stringify({
         name: "import-crash-plugin",
         version: "1.0.0",
-        pid: {
+        qianji: {
           id: "import-crash-plugin",
           name: "Import Crash Plugin",
           host: "./host.ts",
@@ -254,7 +254,7 @@ describe("3-plane telemetry & plugin error persistence", () => {
       JSON.stringify({
         name: "broken-client-plugin",
         version: "1.0.0",
-        pid: {
+        qianji: {
           id: "broken-client-plugin",
           name: "Broken Client Plugin",
           client: "./client.tsx",
@@ -278,7 +278,7 @@ describe("3-plane telemetry & plugin error persistence", () => {
       JSON.stringify({
         name: "render-err-plugin",
         version: "1.0.0",
-        pid: {
+        qianji: {
           id: "render-err-plugin",
           name: "Render Error Plugin",
           client: "./client.tsx",

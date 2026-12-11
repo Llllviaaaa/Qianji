@@ -60,8 +60,6 @@ export const CLIENT_SHARED_EXTERNALS = [
   "@qianji/client-store",
   "@qianji/client-primitives",
   "@qianji/protocol",
-  "@pid/client",
-  "@pid/protocol",
   "dsh-better-sidebar",
   "dsh-better-sidebar/client",
   "lucide-react",

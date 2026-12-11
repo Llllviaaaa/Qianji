@@ -120,8 +120,6 @@ export const CLIENT_MODULES: Record<string, () => Promise<unknown>> = {
   "@qianji/client-store": () => import("../kernel/store"),
   "@qianji/client-primitives": () => import("../kernel/primitives"),
   "@qianji/protocol": () => import("@qianji/protocol"),
-  "@pid/client": async () => qianjiClientSdk,
-  "@pid/protocol": () => import("@qianji/protocol"),
   "dsh-better-sidebar": async () => betterSidebarCompatModule,
   "dsh-better-sidebar/client": async () => betterSidebarCompatModule,
   "lucide-react": () => import("lucide-react"),

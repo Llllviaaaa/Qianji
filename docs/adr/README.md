@@ -38,12 +38,12 @@ V2 重构（[REFACTOR_V2_PLAN.md](../archive/REFACTOR_V2_PLAN.md)）期间的架
 
 | ADR 中的旧名 | 现在 | 兼容情况 |
 |---|---|---|
-| `@pid/*` 包 | `@qianji/*` | 外部插件仍可以导入 `@pid/*`，由 `packages/host/src/plugin-bridge.ts` 映射到新包 |
+| `@pid/*` 包 | `@qianji/*` | 不再提供旧名（[0027](0027-retire-compatibility-layers.md)） |
 | `pid-harness.exe` | `qianji-harness.exe` | 构建时删除旧文件 |
 | `PID_HARNESS_TOKEN`、`PID_COMPUTER_HELPER` | `QIANJI_HARNESS_TOKEN`、`QIANJI_COMPUTER_HELPER` | 旧变量仍作为回退读取 |
 | `~/.pid/` | `~/.qianji/` | 桌面端启动时自动迁移旧目录 |
 | `<workspace>/.pid/` | `<workspace>/.qianji/` | 旧目录仍会读取 |
-| 插件清单字段 `pid` | `qianji` | `pid` 仍然兼容 |
+| 插件清单字段 `pid` | `qianji` | 不再读取 `pid`（[0027](0027-retire-compatibility-layers.md)） |
 | WebSocket 子协议 `pid.v1`、`pid.token.<token>` | `qianji.v1`、`qianji.token.<token>` | 不再接受旧名（前端与 Host 同版本发布，见 `packages/protocol/src/handshake.ts`） |
 
 包与包之间的依赖规则（[0003](0003-plugin-model-and-events.md)、[0005](0005-repository-layout.md)）由 [`tests/test-package-boundaries.test.ts`](../../tests/test-package-boundaries.test.ts) 检查。
