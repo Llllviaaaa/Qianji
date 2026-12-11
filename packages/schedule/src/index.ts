@@ -25,7 +25,7 @@ import {
   type ScheduledRunInfo,
   type ScheduledTaskInfo,
 } from "@qianji/protocol";
-import { RpcError } from "@qianji/rpc";
+import { RpcError, type RpcMethodTable } from "@qianji/rpc";
 import { finalAssistantText, type Session } from "@qianji/session";
 import "@qianji/ui";
 import {
@@ -121,7 +121,7 @@ export class Schedule extends Service {
         }
       };
 
-      const methods: Record<string, (params: unknown) => unknown> = {
+      const methods: RpcMethodTable<[params: unknown]> = {
         "schedule.list": (): ScheduleListResult => ({
           tasks: this.list().map((task) => ({ ...task, running: this.isRunning(task.id) })),
         }),

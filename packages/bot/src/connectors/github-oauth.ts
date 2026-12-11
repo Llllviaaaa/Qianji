@@ -3,6 +3,7 @@
  * & Authenticated GitHub REST API Engine
  * (`packages/host/src/bot/connectors/github-oauth.ts`).
  */
+import type { BotOAuthClientParams } from "@qianji/protocol";
 import type { GitHubDeviceFlowStartResult, GitHubOAuthConfigSource, GitHubOAuthConfigStatus } from "@qianji/protocol";
 export type { GitHubDeviceFlowStartResult, GitHubOAuthConfigSource };
 import { cloudApiBase } from "./api-base.ts";
@@ -28,7 +29,6 @@ import {
   readLocalDotEnvVars,
   saveOAuthClientOverride,
   startOAuthLoopbackServer,
-  type OAuthClientOverrideInput,
   type OAuthClientVaultKeys,
 } from "./oauth-shared.ts";
 
@@ -62,7 +62,7 @@ const GITHUB_VAULT_KEYS: OAuthClientVaultKeys = {
   brokerUrl: GITHUB_BROKER_URL_VAULT_KEY,
 };
 
-export function saveGitHubOAuthClientConfig(credentials: Credentials | undefined, input: OAuthClientOverrideInput): Promise<void> {
+export function saveGitHubOAuthClientConfig(credentials: Credentials | undefined, input: BotOAuthClientParams): Promise<void> {
   return saveOAuthClientOverride(credentials, GITHUB_VAULT_KEYS, input);
 }
 

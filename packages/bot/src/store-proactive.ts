@@ -6,20 +6,9 @@ import { existsSync, readFileSync } from "node:fs";
 import { writeFileAtomic } from "@qianji/kernel";
 import type { Credentials } from "@qianji/llm";
 import type {
-  BotCalendarConnectorConfig,
-  BotConnectedAppPolicy,
   BotConnectorsConfig,
-  BotCustomWebhookConnectorConfig,
-  BotEmailConnectorConfig,
   BotEmailPreset,
-  BotGitHubConnectorConfig,
-  BotMeetingsImConfig,
-  BotModelConfig,
-  BotNotionConnectorConfig,
-  BotPacingConfig,
-  BotProcessSensorConfig,
-  BotSlackConnectorConfig,
-  McpServerConfig,
+  BotProactivePatch,
   PendingBotApproval,
 } from "@qianji/protocol";
 import type { ConnectorSecrets } from "./connectors/connector-hub.ts";
@@ -37,25 +26,6 @@ export const GITHUB_SECRET_ID = "bot/github-token";
 export const NOTION_SECRET_ID = "bot/notion-token";
 export const SLACK_SECRET_ID = "bot/slack-webhook";
 export const WEBHOOK_SECRET_ID = "bot/custom-webhook-token";
-
-export interface BotProactivePatch {
-  workspaceDir?: string;
-  modelConfig?: {
-    primary?: BotModelConfig["primary"] | null;
-    patrol?: BotModelConfig["patrol"] | null;
-  };
-  pacing?: Partial<BotPacingConfig>;
-  email?: Partial<BotEmailConnectorConfig> & { password?: string };
-  calendar?: Partial<BotCalendarConnectorConfig>;
-  processSensor?: Partial<BotProcessSensorConfig>;
-  meetingsIm?: Partial<BotMeetingsImConfig> & { telegramToken?: string; feishuWebhook?: string };
-  github?: Partial<BotGitHubConnectorConfig> & { token?: string };
-  notion?: Partial<BotNotionConnectorConfig> & { token?: string };
-  slack?: Partial<BotSlackConnectorConfig> & { webhookUrl?: string };
-  customWebhook?: Partial<BotCustomWebhookConnectorConfig> & { bearerToken?: string };
-  appPolicies?: Record<string, Partial<BotConnectedAppPolicy> | null>;
-  mcpServers?: McpServerConfig[];
-}
 
 export class BotSecretVault {
   private readonly cache = new Map<string, string>();

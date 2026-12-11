@@ -10,7 +10,7 @@ import type { Context } from "@deepseek-ai/cordis";
 import { ArrowUpRight, Blocks, RefreshCw, Settings2, X } from "lucide-react";
 import { useBotRpcService, useFrontendService } from "@qianji/client";
 import { Switch } from "@qianji/client-primitives";
-import type { PluginInfo, PluginListResult } from "@qianji/protocol";
+import type { PluginInfo } from "@qianji/protocol";
 import { openBotConnector, openHostSettingsFromBot } from "./botStore";
 import { useEscapeToClose } from "./botUiActions";
 
@@ -194,7 +194,7 @@ export function BotPluginsSettingsPane({ ctx }: { readonly ctx?: Context }): Rea
 
   const load = useCallback(async () => {
     if (!rpcService) return;
-    const res = await rpcService.call<PluginListResult>("plugin.list", {}).catch(() => null);
+    const res = await rpcService.call("plugin.list", {}).catch(() => null);
     if (Array.isArray(res?.plugins)) setPlugins(res.plugins);
   }, [rpcService]);
 
@@ -202,7 +202,7 @@ export function BotPluginsSettingsPane({ ctx }: { readonly ctx?: Context }): Rea
     if (!rpcService) return undefined;
     let cancelled = false;
     rpcService
-      .call<PluginListResult>("plugin.list", {})
+      .call("plugin.list", {})
       .then((res) => {
         if (!cancelled && Array.isArray(res?.plugins)) setPlugins(res.plugins);
       })

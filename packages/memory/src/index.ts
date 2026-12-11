@@ -10,7 +10,7 @@ import type { Context } from "@deepseek-ai/cordis";
 import { writeFileAtomic } from "@qianji/kernel";
 import "@qianji/permissions";
 import { ErrorCode, type MemoryExportResult, type MemoryGetResult } from "@qianji/protocol";
-import { asObject, optCwd, optScope, reqExistingCwd, RpcError } from "@qianji/rpc";
+import { asObject, optCwd, optScope, reqExistingCwd, RpcError, type RpcMethodTable } from "@qianji/rpc";
 import "@qianji/session";
 import { SectionOrder } from "@qianji/system-prompt";
 import { textOutput, type ToolDefinition, type ToolEnv } from "@qianji/tools";
@@ -262,7 +262,7 @@ export function apply(ctx: Context, config: Config): void {
 
   ctx.inject(["rpc"], (rpcCtx) => {
     const globalMemoryPath = () => resolve(config.file);
-    const methods: Record<string, (raw: unknown) => unknown> = {
+    const methods: RpcMethodTable<[raw: unknown]> = {
       "memory.get": async (raw): Promise<MemoryGetResult> => {
         const p = asObject(raw);
         const scope = optScope(p);

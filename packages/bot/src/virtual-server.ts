@@ -6,36 +6,18 @@
  * This module maintains storage metrics, cache reset (`reset-snapshot`), and
  * backward-compatible `bot.server.*` patch/action handlers.
  */
+import type { BotVirtualServerPatch } from "@qianji/protocol";
 import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import { cpus } from "node:os";
 import { join } from "node:path";
 import type {
-  BotRemoteAuthMethod,
   BotServerActionKind,
   BotServerActionResult,
-  BotServerMode,
   BotVirtualServerStatus,
 } from "@qianji/protocol";
 import type { VirtualComputerManager } from "./computer/manager.ts";
 import type { PersistedBotState } from "./defaults.ts";
 import { errorMessage } from "@qianji/protocol";
-
-export interface VirtualServerPatch {
-  mode?: BotServerMode;
-  cpuCores?: number;
-  memoryLimitGb?: number;
-  diskLimitGb?: number;
-  autoSleepIdle?: boolean;
-  storageDir?: string;
-  remoteHost?: string;
-  remotePort?: number;
-  remoteUser?: string;
-  remoteWorkDir?: string;
-  remoteAuthMethod?: BotRemoteAuthMethod;
-  remotePrivateKeyPath?: string;
-  sharedFolderAdd?: { path: string; access: "read-only" | "isolated-copy" };
-  sharedFolderRemove?: string;
-}
 
 export interface ServerRuntimeDeps {
   botDir: string;
@@ -116,7 +98,7 @@ export async function refreshLiveLocalMetrics(
 
 export function applyVirtualServerPatch(
   st: PersistedBotState,
-  patch: VirtualServerPatch,
+  patch: BotVirtualServerPatch,
   botWorkspaceDir?: string,
 ): BotVirtualServerStatus {
   if (patch.mode === "local" || patch.mode === "remote") {

@@ -6,6 +6,7 @@ import {
   ErrorCode,
   type BotAvatarPresetId,
   type BotHandoffCompleteResult,
+  type BotProactivePatch,
   type BotRemoteAuthMethod,
   type BotServerActionKind,
   type BotServerMode,
@@ -21,7 +22,6 @@ import { registerBotThreadsRpc } from "./bot-threads-rpc.ts";
 import { registerBotComputerRpc } from "./computer/bot-computer-rpc.ts";
 import type { ProactivePulseEngine } from "./harness/bot-proactive-pulse.ts";
 import { registerBotPluginConnectorRpc } from "./plugin-connector-rpc.ts";
-import type { BotProactivePatch } from "./store-proactive.ts";
 import type { BotStateStore } from "./store.ts";
 import { readFileMtimeShortDate } from "./workspace-scanner.ts";
 

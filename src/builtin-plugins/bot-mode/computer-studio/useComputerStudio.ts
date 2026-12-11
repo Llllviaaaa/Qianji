@@ -77,7 +77,7 @@ export function useComputerStudioRuntimeSync(ctx?: Context): void {
   useEffect(() => {
     if (rpcService === undefined || !shouldHydrate) return;
     void rpcService
-      .call<BotComputerSnapshot>("bot.computer.getSnapshot", {})
+      .call("bot.computer.getSnapshot", {})
       .then((res) => {
         if (res && typeof res.box?.state === "string") applyComputerStudioSnapshot(res);
       })
@@ -94,7 +94,7 @@ export function useComputerStudio(ctx?: Context) {
   const refreshSnapshot = useCallback(async (): Promise<BotComputerSnapshot> => {
     if (rpcService === undefined) return computerStudioSnapshotStore.get();
     try {
-      const res = await rpcService.call<BotComputerSnapshot>("bot.computer.getSnapshot", {});
+      const res = await rpcService.call("bot.computer.getSnapshot", {});
       if (res && typeof res.box?.state === "string") {
         applyComputerStudioSnapshot(res);
         mirrorComputerSnapshotToBotStore(res);
@@ -110,7 +110,7 @@ export function useComputerStudio(ctx?: Context) {
     async (action: BotBoxActionKind): Promise<{ ok: boolean; message: string; snapshot: BotComputerSnapshot } | null> => {
       patchComputerStudioUi({ busyAction: `box:${action}`, feedbackMessage: null });
       try {
-        const res = await rpcService?.call<{ ok: boolean; message: string; snapshot: BotComputerSnapshot }>(
+        const res = await rpcService?.call(
           "bot.computer.boxAction",
           { action },
         );
@@ -141,10 +141,7 @@ export function useComputerStudio(ctx?: Context) {
     ): Promise<{ executionNode: BotExecutionNodePublicConfig; snapshot: BotComputerSnapshot } | null> => {
       patchComputerStudioUi({ busyAction: "executionNode:save", feedbackMessage: null });
       try {
-        const res = await rpcService?.call<{
-          executionNode: BotExecutionNodePublicConfig;
-          snapshot: BotComputerSnapshot;
-        }>("bot.computer.executionNode.save", { ...input });
+        const res = await rpcService?.call("bot.computer.executionNode.save", { ...input });
         if (res?.snapshot) {
           applyComputerStudioSnapshot(res.snapshot);
           if (!res.executionNode.enabled) {
@@ -181,7 +178,7 @@ export function useComputerStudio(ctx?: Context) {
     async (input: BotExecutionNodeConfigInput): Promise<BotExecutionNodeTestResult> => {
       patchComputerStudioUi({ busyAction: "executionNode:test", feedbackMessage: null });
       try {
-        const res = await rpcService?.call<BotExecutionNodeTestResult>(
+        const res = await rpcService?.call(
           "bot.computer.executionNode.test",
           { ...input },
         );
@@ -215,7 +212,7 @@ export function useComputerStudio(ctx?: Context) {
       if (rpcService === undefined) return;
       patchComputerStudioUi({ busyAction: "localPermission" });
       try {
-        const res = await rpcService.call<{ permission: LocalToolPermission; snapshot: BotComputerSnapshot }>(
+        const res = await rpcService.call(
           "bot.computer.localPermission.set",
           { permission },
         );
@@ -243,7 +240,7 @@ export function useComputerStudio(ctx?: Context) {
       if (rpcService === undefined) return;
       patchComputerStudioUi({ busyAction: "localSandbox" });
       try {
-        const res = await rpcService.call<{ sandboxMode: LocalSandboxMode; snapshot: BotComputerSnapshot }>(
+        const res = await rpcService.call(
           "bot.computer.localSandbox.set",
           { sandboxMode },
         );
@@ -280,7 +277,7 @@ export function useComputerStudio(ctx?: Context) {
       if (rpcService === undefined) return;
       patchComputerStudioUi({ busyAction: "handoff" });
       try {
-        const res = await rpcService.call<{ handoff: BotBoxHandoffState; snapshot: BotComputerSnapshot }>(
+        const res = await rpcService.call(
           "bot.computer.handoff",
           { ...params },
         );

@@ -229,3 +229,16 @@ The first audit table did not cover these areas.
 | Half-wired editor choice | A remembered per-project editor nothing could set | Deleted (R2-78). |
 | Pane dragging | The title, the largest part of a pane header, could not start a drag | Fixed with a browser test (R2-79). |
 
+## 6. Round 3 — Approved Decisions ([ADR 0027](../adr/0027-retire-compatibility-layers.md))
+
+Per-task detail is in [TASK_POOL.md](TASK_POOL.md).
+
+| Area | Before | After |
+| :--- | :--- | :--- |
+| Fallback UI | Every host view had a second implementation in a built-in plugin | One implementation; about 5,000 lines out of `src/` (R3-1). |
+| Compatibility layers | `@pid/*`, `ctx.contributions`, `PID_*` variables and `.pid/` still read | Removed, with guards (R3-2, R3-3, R3-4). |
+| Execution node gateway | No way to start it | `qianji-harness gateway` (R3-5). |
+| Startup bundle | 2,356 kB | 1,193 kB (R3-6). |
+| Bot | 58% of `@qianji/host` | Its own package, `@qianji/bot` (R3-7). |
+| RPC contract | Method names were strings; each side wrote its own types | 168 methods declared once and checked on both sides (R3-8). |
+

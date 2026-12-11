@@ -149,7 +149,7 @@ export function BotActivityDetailModal({ ctx }: { readonly ctx?: Context }): Rea
     if (!rpcService || entryId === "") return undefined;
     let cancelled = false;
     rpcService
-      .call<BotActivityGetTraceResult>("bot.activity.getTrace", {
+      .call("bot.activity.getTrace", {
         activityId: entryId,
         ...(entrySessionId ? { sessionId: entrySessionId } : {}),
       })

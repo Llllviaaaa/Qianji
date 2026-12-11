@@ -10,7 +10,7 @@ import { formatShortcutChord } from "../src/components/settings/settingsPrimitiv
 import { agent } from "../src/lib/agent";
 import { ensureClientPluginRuntime } from "../src/lib/clientPluginBootstrap";
 import { deriveTurnPlans } from "../src/lib/envSources";
-import { connectHarness } from "../src/lib/harnessClient";
+import { connectHarness, type HarnessConnection } from "../src/lib/harnessClient";
 import { HarnessRuntimes } from "../src/lib/harnessRuntime";
 import {
   deriveSessionIntelligentUis,
@@ -549,7 +549,7 @@ describe("Harness WebSocket RPC & Runtime Hardening", () => {
     const rpcCalls: Array<{ method: string; params?: Record<string, unknown> }> = [];
     const runtimes = new HarnessRuntimes(async () => ({
       host: { protocolVersion: "1.0", host: { name: "mock", version: "1.0.0" }, capabilities: { methods: [] } },
-      call: async <T>(method: string, params?: Record<string, unknown>): Promise<T> => {
+      call: (async <T>(method: string, params?: Record<string, unknown>): Promise<T> => {
         rpcCalls.push({ method, ...(params === undefined ? {} : { params }) });
         if (method === "session.subscribe") {
           return { status: { running: false }, events: [] } as unknown as T;
@@ -566,7 +566,7 @@ describe("Harness WebSocket RPC & Runtime Hardening", () => {
           } as unknown as T;
         }
         return {} as T;
-      },
+      }) as HarnessConnection["call"],
       onNotification: () => () => undefined,
       onClose: () => undefined,
       close: () => undefined,

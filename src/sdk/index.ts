@@ -272,7 +272,7 @@ export function usePluginConfig<T extends object = Record<string, unknown>>(
 
 /** Invoke a JSON-RPC method exposed by `qianji-harness` or a Host plugin (`ctx.rpc.method(...)`). */
 export async function callHostRpc<T = unknown>(method: string, params?: Record<string, unknown>): Promise<T> {
-  return await internalHarnessRuntimes.call<T>(method, params);
+  return (await internalHarnessRuntimes.call<T>(method, params)) as T;
 }
 
 /** Open and focus a right workbench tab (`"files"`, `"editor"` / `"code"`, `"review"`, `"preview"`, or any custom plugin tab ID). */

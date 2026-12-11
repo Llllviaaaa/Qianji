@@ -7,6 +7,7 @@
  * single home of method parameter validation (`asObject`, `reqString`, `optCwd`, ...).
  */
 import type {} from "@deepseek-ai/cordis";
+import type { RpcMethodMap, RpcMethodName } from "@qianji/protocol";
 
 declare module "@deepseek-ai/cordis" {
   interface Context {
@@ -26,9 +27,24 @@ export interface RpcCall {
 
 export type RpcHandler = (params: unknown, call: RpcCall) => unknown;
 
+/** A handler of a method declared in `RpcMethodMap`: it must answer with the declared result. */
+export type RpcDeclaredHandler<M extends RpcMethodName, A extends unknown[] = [params: unknown, call: RpcCall]> = (
+  ...args: A
+) => RpcMethodMap[M]["result"] | Promise<RpcMethodMap[M]["result"]>;
+
+/**
+ * Handlers registered together from one object, each declared one checked
+ * against its result. `A` is what the registering loop passes them.
+ */
+export type RpcMethodTable<A extends unknown[] = [params: unknown, call: RpcCall]> = {
+  [M in RpcMethodName]?: RpcDeclaredHandler<M, A>;
+} & Record<string, (...args: A) => unknown>;
+
 export interface RpcService {
   /** Register a JSON-RPC method; returns a disposer that unregisters it. */
-  method(name: string, handler: RpcHandler): () => void;
+  method<M extends RpcMethodName>(name: M, handler: RpcDeclaredHandler<M>): () => void;
+  /** A method that is not declared. A declared name does not match this overload. */
+  method<M extends string>(name: M extends RpcMethodName ? never : M, handler: RpcHandler): () => void;
   /** The method names this host currently answers, `initialize` included. */
   methods(): string[];
   /** Send a JSON-RPC notification to every initialized connection. */

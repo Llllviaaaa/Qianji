@@ -41,6 +41,7 @@ import {
   BotComposerAttachmentStrip,
   convertDataUrlsToBotAttachments,
   convertFilesToBotAttachments,
+  type BotRpcCaller,
   extractRichPastePayload,
   MAX_BOT_IMAGE_BYTES,
 } from "../src/builtin-plugins/bot-mode/botComposerAttachments";
@@ -236,7 +237,7 @@ describe("Bot Mode rich-media paste, clickable deliverable file cards & in-Bot p
           size: 42,
         } as T;
       },
-    };
+    } as unknown as BotRpcCaller;
     const errors: string[] = [];
     const attachments = await convertFilesToBotAttachments(
       [

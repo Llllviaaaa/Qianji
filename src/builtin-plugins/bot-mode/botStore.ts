@@ -5,21 +5,13 @@ import { useCallback, useEffect } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { useBotRpcService, useFrontendService } from "@qianji/client";
 import type {
+  BotServerConfigParams,
   BotAvatarPresetId,
   BotConnectorTestKind,
   BotDesktopNotificationPayload,
-  BotPluginConnectorCatalogItem,
-  BotRemoteAuthMethod,
   BotServerActionKind,
-  BotServerActionResult,
-  BotServerMode,
-  BotSnapshotResult,
-  BotSpaceSummary,
   BotTaskHandoffPayload,
   McpStatusResult,
-  ModelListResult,
-  ProviderListResult,
-  ScheduleListResult,
 } from "@qianji/protocol";
 import {
   applyScheduleRunNotification,
@@ -52,24 +44,6 @@ export {
   type NaturalScheduleParseResult,
 } from "./botScheduleStore";
 
-export type BotServerConfigPatch = {
-  mode?: BotServerMode;
-  cpuCores?: number;
-  memoryLimitGb?: number;
-  diskLimitGb?: number;
-  autoSleepIdle?: boolean;
-  storageDir?: string;
-  remoteHost?: string;
-  remotePort?: number;
-  remoteUser?: string;
-  remoteWorkDir?: string;
-  remoteAuthMethod?: BotRemoteAuthMethod;
-  remotePrivateKeyPath?: string;
-  remotePassword?: string;
-  sharedFolderAdd?: { path: string; access: "read-only" | "isolated-copy" };
-  sharedFolderRemove?: string;
-};
-
 export function useBotController(ctx?: Context) {
   const rpcService = useBotRpcService(ctx);
   const navigationService = useFrontendService("navigationService", ctx);
@@ -80,21 +54,21 @@ export function useBotController(ctx?: Context) {
     if (rpcService === undefined) return;
     try {
       const [snap, memRes, schedRes, pluginCatRes, mcpRes, provRes] = await Promise.all([
-        rpcService.call<BotSnapshotResult>("bot.getSnapshot", {}),
-        rpcService.call<{ content?: string }>("bot.memory.get", {}).catch(() => null),
-        rpcService.call<ScheduleListResult>("schedule.list", {}).catch(() => null),
+        rpcService.call("bot.getSnapshot", {}),
+        rpcService.call("bot.memory.get", {}).catch(() => null),
+        rpcService.call("schedule.list", {}).catch(() => null),
         rpcService
-          .call<{ items?: BotPluginConnectorCatalogItem[] }>("bot.connector.pluginCatalog", {})
+          .call("bot.connector.pluginCatalog", {})
           .catch(() => null),
-        rpcService.call<McpStatusResult>("mcp.status", {}).catch(() => null),
-        rpcService.call<ProviderListResult>("provider.list", {}).catch(() => null),
+        rpcService.call("mcp.status", {}).catch(() => null),
+        rpcService.call("provider.list", {}).catch(() => null),
       ]);
       const availableModels = Array.isArray(provRes?.providers)
         ? (
             await Promise.all(
               provRes.providers.map(async (provider) => {
                 const listRes = await rpcService
-                  .call<ModelListResult>("model.list", { provider: provider.id })
+                  .call("model.list", { provider: provider.id })
                   .catch(() => null);
                 return (listRes?.models ?? []).map((model) => ({
                   id: model.id,
@@ -182,7 +156,7 @@ export function useBotController(ctx?: Context) {
       const timeStr = new Date().toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
       const label = title?.trim() || `新旁聊 · ${timeStr}`;
       try {
-        const res = await rpcService?.call<{ thread: { sessionId: string } }>("bot.sideChat.create", {
+        const res = await rpcService?.call("bot.sideChat.create", {
           title: label,
         });
         await refresh();
@@ -291,7 +265,7 @@ export function useBotController(ctx?: Context) {
       const trimmed = title.replace(/^我想创建一个空间，关于\s*/, "").trim();
       if (trimmed === "") return null;
       try {
-        const res = await rpcService?.call<{ space: BotSpaceSummary }>("bot.spaces.create", {
+        const res = await rpcService?.call("bot.spaces.create", {
           title: trimmed,
           description,
         });
@@ -331,7 +305,7 @@ export function useBotController(ctx?: Context) {
 
   const configureBot = useCallback(
     async (patch: Record<string, unknown>) => {
-      const res = await rpcService?.call<{ snapshot: BotSnapshotResult }>("bot.configure", patch).catch(() => null);
+      const res = await rpcService?.call("bot.configure", patch).catch(() => null);
       if (res?.snapshot) {
         botDataStore.set(res.snapshot);
         syncBotScheduledTasks(null, res.snapshot.pacing);
@@ -346,7 +320,7 @@ export function useBotController(ctx?: Context) {
     async (kind: BotConnectorTestKind) => {
       patchBotUi({ serverBusy: true });
       try {
-        const res = await rpcService?.call<{ ok: boolean; message: string; snapshot: BotSnapshotResult }>(
+        const res = await rpcService?.call(
           "bot.connector.test",
           { kind },
         );
@@ -374,7 +348,7 @@ export function useBotController(ctx?: Context) {
     }
     patchBotUi({ serverBusy: true });
     try {
-      const res = await rpcService?.call<{ triggered: boolean; summary: string; snapshot: BotSnapshotResult }>(
+      const res = await rpcService?.call(
         "bot.patrol.runNow",
         { force: true },
       );
@@ -387,7 +361,7 @@ export function useBotController(ctx?: Context) {
   }, [navigationService, rpcService]);
 
   const configureServer = useCallback(
-    async (patch: BotServerConfigPatch) => {
+    async (patch: BotServerConfigParams) => {
       await rpcService?.call("bot.server.configure", patch).catch(() => undefined);
       await refresh();
     },
@@ -401,7 +375,7 @@ export function useBotController(ctx?: Context) {
         serverFeedback: null,
       });
       try {
-        const res = await rpcService?.call<BotServerActionResult>("bot.server.action", { action });
+        const res = await rpcService?.call("bot.server.action", { action });
         if (res) {
           botDataStore.set((prev) => ({ ...prev, virtualServer: res.virtualServer }));
           patchBotUi({ serverFeedback: res.message, serverBusy: false });
@@ -418,7 +392,7 @@ export function useBotController(ctx?: Context) {
   );
 
   const resetAllData = useCallback(async () => {
-    const snap = await rpcService?.call<BotSnapshotResult>("bot.data.reset", {}).catch(() => null);
+    const snap = await rpcService?.call("bot.data.reset", {}).catch(() => null);
     if (snap) {
       botDataStore.set(snap);
       patchBotUi({ activeSessionId: null, modal: null });

@@ -2,6 +2,7 @@
  * Proactive Heartbeat Patrol, Edition Fallback & Tiered Caring Delivery Engine
  * (`packages/host/src/bot/harness/bot-proactive-pulse.ts`).
  */
+import type { BotPatrolRunResult } from "@qianji/protocol";
 import type { BotActionKind } from "@qianji/protocol";
 import { SYNTHETIC_BOT_MODEL, ZERO_USAGE } from "../store-actions.ts";
 import { randomUUID } from "node:crypto";
@@ -41,13 +42,6 @@ export function isWithinQuietHours(pacing: BotPacingConfig, nowMs = Date.now()):
   const end = parseHmMinutes(pacing.quietHoursEnd, 8 * 60);
   if (start === end) return false;
   return start > end ? curMins >= start || curMins < end : curMins >= start && curMins < end;
-}
-
-export interface PatrolRunResult {
-  triggered: boolean;
-  suppressedByFocus: boolean;
-  summary: string;
-  queuedApprovals: number;
 }
 
 export interface ProactivePulseHost {
@@ -217,7 +211,7 @@ export class ProactivePulseEngine {
     await this.runPatrol({ force: false });
   }
 
-  async runPatrol(options: { force?: boolean; nowMs?: number } = {}): Promise<PatrolRunResult> {
+  async runPatrol(options: { force?: boolean; nowMs?: number } = {}): Promise<BotPatrolRunResult> {
     if (this.running) {
       return { triggered: false, suppressedByFocus: false, summary: "巡检正在运行中", queuedApprovals: 0 };
     }

@@ -7,7 +7,7 @@ import type { Context } from "@deepseek-ai/cordis";
 import { Plus, Trash2 } from "lucide-react";
 import { useBotRpcService, useFrontendService } from "@qianji/client";
 import { Switch } from "@qianji/client-primitives";
-import type { BotSnapshotResult, McpServerConfig, McpServerStatus } from "@qianji/protocol";
+import type { McpServerConfig, McpServerStatus } from "@qianji/protocol";
 import { ConnectorBrandIcon } from "./BotConnectorLogos";
 import { botDataStore, useBotController } from "./botStore";
 
@@ -113,7 +113,7 @@ export function BotCustomMcpSheet({
         trustedReadOnly,
       };
 
-      const saved = await rpcService.call<{ ok: boolean; snapshot?: BotSnapshotResult }>("bot.mcp.save", {
+      const saved = await rpcService.call("bot.mcp.save", {
         server: nextServer,
       });
       if (saved?.snapshot) botDataStore.set(saved.snapshot);
@@ -131,7 +131,7 @@ export function BotCustomMcpSheet({
   const handleDelete = async () => {
     if (!existingServer || !rpcService) return;
     await rpcService.call("bot.connector.oauthDisconnect", { serverId: existingServer.id }).catch(() => undefined);
-    const removed = await rpcService.call<{ ok: boolean; snapshot?: BotSnapshotResult }>("bot.mcp.remove", {
+    const removed = await rpcService.call("bot.mcp.remove", {
       serverId: existingServer.id,
     });
     if (removed?.snapshot) botDataStore.set(removed.snapshot);

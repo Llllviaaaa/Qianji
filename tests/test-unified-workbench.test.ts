@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { agent } from "../src/lib/agent";
 import { SlotRegistry } from "../src/kernel/slots";
 import { BetterSidebarCompatService } from "../src/lib/clientPluginBootstrap";
-import { HarnessRpcError } from "../src/lib/harnessClient";
+import { HarnessRpcError, type HarnessConnection } from "../src/lib/harnessClient";
 import { HarnessRuntimes } from "../src/lib/harnessRuntime";
 import {
   applyWorkbenchOpenNotification,
@@ -180,7 +180,7 @@ describe("Unified Workbench Store & Host Notification Routing", () => {
     const calls: Array<{ method: string; params?: Record<string, unknown> }> = [];
     const runtimes = new HarnessRuntimes(async () => ({
       host: { protocolVersion: "1.0", host: { name: "test", version: "0.5.0" }, capabilities: { methods: [] } },
-      call: async <T>(method: string, params?: Record<string, unknown>): Promise<T> => {
+      call: (async <T>(method: string, params?: Record<string, unknown>): Promise<T> => {
         calls.push({ method, ...(params === undefined ? {} : { params }) });
         if (method === "session.subscribe") {
           return { status: { running: false }, events: [] } as unknown as T;
@@ -189,7 +189,7 @@ describe("Unified Workbench Store & Host Notification Routing", () => {
           throw new HarnessRpcError({ code: ErrorCode.MethodNotFound, message: `Method not found: ${method}` });
         }
         return {} as T;
-      },
+      }) as HarnessConnection["call"],
       onNotification: () => () => undefined,
       onClose: () => undefined,
       close: () => undefined,

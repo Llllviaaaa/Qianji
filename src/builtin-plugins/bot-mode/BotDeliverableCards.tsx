@@ -33,7 +33,7 @@ function BotImageDeliverableCard({
     if (!rpcService || typeof window === "undefined") return undefined;
     let cancelled = false;
     void rpcService
-      .call<BotFileReadResult>("bot.files.read", { path: item.path })
+      .call("bot.files.read", { path: item.path })
       .then((res) => {
         if (!cancelled && res) setLoaded(res);
       })

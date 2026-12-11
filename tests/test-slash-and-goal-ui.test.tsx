@@ -7,6 +7,7 @@ import type { PersistedEvent } from "@qianji/protocol";
 import { Message } from "../src/components/Message";
 import { toolRowCopy } from "../src/components/ToolCall";
 import { UserMessageRow } from "../src/components/message/UserMessageRow";
+import type { HarnessConnection } from "../src/lib/harnessClient";
 import { HarnessRuntimes, harnessRuntimes, promptContent } from "../src/lib/harnessRuntime";
 import { forkPointsOf } from "../src/lib/hostSessions";
 import { classifyToolKind, presentToolCall } from "../src/lib/toolPresentation";
@@ -89,7 +90,7 @@ describe("Slash command meta-prompt separation & new-session /goal bootstrap", (
     const calls: Array<{ method: string; params: Record<string, unknown> | undefined }> = [];
     const runtimes = new HarnessRuntimes(async () => ({
       host: { protocolVersion: "1.0", host: { version: "0.0.0" }, capabilities: { methods: [] } },
-      call: async <T,>(method: string, params?: Record<string, unknown>): Promise<T> => {
+      call: (async <T,>(method: string, params?: Record<string, unknown>): Promise<T> => {
         calls.push({ method, params });
         if (method === "session.create") {
           return {
@@ -116,7 +117,7 @@ describe("Slash command meta-prompt separation & new-session /goal bootstrap", (
           return { handled: true, prompt: "EXPANDED_GOAL_SYSTEM_PROMPT" } as T;
         }
         return {} as T;
-      },
+      }) as HarnessConnection["call"],
       onNotification: () => () => undefined,
       onClose: () => () => undefined,
       close: () => undefined,

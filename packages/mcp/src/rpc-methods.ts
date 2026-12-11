@@ -14,7 +14,7 @@ import {
   type McpServerStatus,
   type McpStatusResult,
 } from "@qianji/protocol";
-import { asObject, optString, reqString, RpcError } from "@qianji/rpc";
+import { asObject, optString, reqString, RpcError, type RpcMethodTable } from "@qianji/rpc";
 import type { Mcp } from "./index.ts";
 
 export function registerMcpRpcMethods(ctx: Context, mcp: Mcp, isClosed: () => boolean): void {
@@ -46,7 +46,7 @@ export function registerMcpRpcMethods(ctx: Context, mcp: Mcp, isClosed: () => bo
     rpcCtx.on("mcp/changed", broadcastChanged);
     void mcp.ready.then(broadcastChanged);
 
-    const methods: Record<string, (params: unknown) => unknown> = {
+    const methods: RpcMethodTable<[params: unknown]> = {
       "mcp.status": async (): Promise<McpStatusResult> => {
         await mcp.ready;
         return { servers: formatMcpStatuses() };

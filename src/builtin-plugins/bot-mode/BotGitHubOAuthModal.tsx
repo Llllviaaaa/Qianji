@@ -12,7 +12,7 @@ import { useEffect, useState, type FormEvent, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { Check, Copy, ExternalLink, Eye, EyeOff, Trash2, X } from "lucide-react";
 import { useBotRpcService, useFrontendService } from "@qianji/client";
-import type { BotSnapshotResult, McpServerConfig } from "@qianji/protocol";
+import type { McpServerConfig } from "@qianji/protocol";
 import { ConnectorBrandIcon } from "./BotConnectorLogos";
 import {
   GitHubCredentialSetupGuide,
@@ -54,7 +54,7 @@ export function BotGitHubOAuthModal({
     if (!open || !rpcService) return undefined;
     let cancelled = false;
     rpcService
-      .call<GitHubOAuthConfigStatus>("bot.connector.githubOAuthStatus", {})
+      .call("bot.connector.githubOAuthStatus", {})
       .then((res) => {
         if (cancelled || !res) return;
         setStatus(res);
@@ -198,17 +198,7 @@ export function BotGitHubOAuthModal({
     }
     setBusyMode("connect");
     try {
-      const res = await rpcService.call<{
-        status: string;
-        accountLabel?: string;
-        serverConfig?: McpServerConfig;
-        snapshot?: BotSnapshotResult;
-        flowId?: string;
-        userCode?: string;
-        verificationUri?: string;
-        expiresIn?: number;
-        interval?: number;
-      }>("bot.connector.githubOAuthConnect", {
+      const res = await rpcService.call("bot.connector.githubOAuthConnect", {
         forceInteractive: true,
         clientId: cleanId,
         ...(clientSecret.trim() ? { clientSecret: clientSecret.trim() } : {}),

@@ -6,7 +6,7 @@
 
 ## Open Decisions
 
-> **Decided 2026-12-11, being implemented ([ADR 0027](../adr/0027-retire-compatibility-layers.md))**: PD-12 (typed RPC method map). Their entries below stay until the work lands. Only PD-07 and PD-08 still need a decision.
+> Only PD-07 and PD-08 still need a decision.
 
 ### PD-07: Legacy CSS Retirement & `.pid-*` Class Prefix Compatibility
 - **Location**: `src/styles.css` (pruned `8,433L -> 5,649L` in Wave 7B-CSS / PR `#214`, `@layer legacy`) and `src/styles/skin-*.css` (10,395L, `@layer skin`).
@@ -17,11 +17,6 @@
 - **Location**: `src/lib/clientPluginBootstrap.ts` -> `plugins/diagram-viewer/client.tsx`.
 - **Why Deferred**: Bundled `diagram-viewer` currently consumes this window global; external diagram plugins could also rely on it if treated as public.
 - **Decision Needed**: Confirm migrating `plugins/diagram-viewer` to a typed `@qianji/client-slots` factory/component export and whether `window.__qianjiDiagramComponent` can be deprecated afterward.
-
-### PD-12: Typed JSON-RPC Method Map (`@qianji/protocol`)
-- **Location**: ~117 `ctx.rpc.method("<name>", (params: unknown) => ...)` registrations across `packages/*` and `plugins/*`, consumed by string name from `src/lib/*` clients.
-- **Why Deferred**: A `RpcMethodMap { [method]: { params; result } }` with typed `ctx.rpc.method` / client `call` would make request/response drift a compile error, but it touches every Host plugin and the public plugin SDK (`plugin-types/`), so it needs its own ADR and a staged migration (declaration merging per package).
-- **Decision Needed**: Approve the typed method map as a contract change and its staged rollout order.
 
 ---
 
@@ -42,4 +37,5 @@
 | **PD-15** | A workbench pane could not be dragged by its title | Pressing the title and moving drags the pane; a click still opens the switcher (approved 2026-12-11). | R2-79 |
 | **PD-06** | Bot was 58% of `@qianji/host` | Extracted into `@qianji/bot` (approved 2026-12-11, [ADR 0027](../adr/0027-retire-compatibility-layers.md)). It states what it needs from its host in `host-ports.ts` and does not depend on `@qianji/host`. Sharing turn execution with `agent-loop` was not part of the decision. | R3-7 |
 | **PD-09** | `bot-mode` and `swarm` were part of the startup bundle | Their views are `React.lazy` and the slot kernel suspends one entry at a time; registrations, shortcuts and subscriptions still run at startup (approved 2026-12-11, [ADR 0027](../adr/0027-retire-compatibility-layers.md)). The startup script went from 2,356 kB to 1,193 kB. | R3-6 |
+| **PD-12** | Host methods and their callers agreed only by a string name | Params and results are declared in `RpcMethodMap` in `@qianji/protocol` and checked on both sides (approved 2026-12-11, [ADR 0027](../adr/0027-retire-compatibility-layers.md)). Methods that third-party plugins register stay untyped. | R3-8 |
 | **PD-10** | CI Workflow Branch Triggers (`.github/workflows/ci.yml`, `secret-scan.yml`) | Added `master` alongside `main` in `on.push.branches: [main, master]` while preserving all 40-char SHA action pins. | Wave 1 (PR `#208`, `b63b8fb`) |

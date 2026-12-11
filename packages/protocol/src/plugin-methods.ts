@@ -264,3 +264,21 @@ export interface WorkspaceTrustChangedNotification {
   trusted: boolean;
   trustedList: WorkspaceTrustEntry[];
 }
+
+/** Declared shapes of the plugin and workspace-trust methods. */
+export interface PluginRpcMethodMap {
+  "plugin.list": { params: PluginListParams; result: PluginListResult };
+  "plugin.enable": { params: PluginToggleParams; result: PluginMutationResult };
+  "plugin.disable": { params: PluginToggleParams; result: PluginMutationResult };
+  "plugin.configure": { params: PluginConfigureParams; result: PluginMutationResult };
+  "plugin.reload": { params: PluginReloadParams; result: PluginMutationResult };
+  "plugin.install": { params: PluginInstallParams; result: PluginMutationResult };
+  "plugin.update": { params: PluginUpdateParams; result: PluginMutationResult };
+  "plugin.remove": { params: PluginRemoveParams; result: PluginMutationResult };
+  "plugin.setScope": { params: PluginSetScopeParams; result: PluginMutationResult };
+  "plugin.clientBundle": { params: PluginClientBundleParams; result: PluginClientBundleResult };
+  "plugin.reportClientError": { params: PluginReportClientErrorParams; result: PluginMutationResult };
+  "plugin.clearClientError": { params: PluginClearClientErrorParams; result: PluginMutationResult };
+  "workspace.trust.list": { params: WorkspaceTrustStatusParams; result: WorkspaceTrustListResult };
+  "workspace.trust.set": { params: WorkspaceTrustSetParams; result: WorkspaceTrustListResult };
+}

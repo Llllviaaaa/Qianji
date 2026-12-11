@@ -13,9 +13,14 @@
 import type { Context, Plugin } from "@deepseek-ai/cordis";
 import { lazy } from "react";
 import {
-  SWARM_RPC_METHODS, SWARM_RPC_NOTIFICATIONS,
-  type SwarmAlertNotification, type SwarmBoardNotification, type SwarmConfigUpdatedNotification,
-  type SwarmCreateResult, type SwarmMemberDeltaNotification, type SwarmOpenNotification, type SwarmUpdatedNotification,
+  SWARM_RPC_METHODS,
+  SWARM_RPC_NOTIFICATIONS,
+  type SwarmAlertNotification,
+  type SwarmBoardNotification,
+  type SwarmConfigUpdatedNotification,
+  type SwarmMemberDeltaNotification,
+  type SwarmOpenNotification,
+  type SwarmUpdatedNotification,
 } from "@qianji/protocol";
 import {
   applySwarmAlertNotification, applySwarmBoardNotification, applySwarmConfigUpdatedNotification,
@@ -168,7 +173,7 @@ export const swarmBuiltinPlugin: Plugin.Object = {
         patchSwarmUi({ pendingAdoptingSessionId: targetId });
         if (ui.pendingDraftSwarmId === null) {
           void ctx.rpcService
-            .call<SwarmCreateResult>(SWARM_RPC_METHODS.create, {
+            .call(SWARM_RPC_METHODS.create, {
               goal: "多智能体蜂群协作会话", title: "蜂群协作",
               cwd: snap.cwd || ctx.workspaceService.getSnapshot().cwd, coordinatorSessionId: targetId,
             })

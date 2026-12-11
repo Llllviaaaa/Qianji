@@ -8,12 +8,20 @@ import { useFrontendService, useSessionState, useWorkspaceState } from "@qianji/
 import {
   type NotifyLevel,
   SWARM_RPC_METHODS,
-  type SwarmBoardPostResult, type SwarmBoardReadResult, type SwarmConfigGetResult,
-  type SwarmConfigUpdateParams, type SwarmConfigUpdateResult, type SwarmCreateParams,
-  type SwarmCreateResult, type SwarmGetResult, type SwarmListResult,
-  type SwarmMemberControlAction, type SwarmMemberControlParams, type SwarmMemberControlResult,
-  type SwarmRunControlAction, type SwarmRunControlResult, type SwarmTasksMutateParams,
-  type SwarmTasksMutateResult, type SwarmWorktreeDiffResult,
+  type SwarmBoardPostResult,
+  type SwarmConfigGetResult,
+  type SwarmConfigUpdateParams,
+  type SwarmConfigUpdateResult,
+  type SwarmCreateParams,
+  type SwarmCreateResult,
+  type SwarmMemberControlAction,
+  type SwarmMemberControlParams,
+  type SwarmMemberControlResult,
+  type SwarmRunControlAction,
+  type SwarmRunControlResult,
+  type SwarmTasksMutateParams,
+  type SwarmTasksMutateResult,
+  type SwarmWorktreeDiffResult,
 } from "@qianji/protocol";
 import {
   applySwarmBoardReadResult, applySwarmConfigPayload, applySwarmListResult,
@@ -39,7 +47,7 @@ export async function syncSwarmsFromRpc(
   const sessionId = options?.sessionId ?? ctx?.sessionService?.getSnapshot().sessionId ?? undefined;
 
   try {
-    const listRes = await rpc.call<SwarmListResult>(SWARM_RPC_METHODS.list, {
+    const listRes = await rpc.call(SWARM_RPC_METHODS.list, {
       ...(cwd !== "" ? { cwd } : {}),
       includeStopped: true,
     });
@@ -49,12 +57,12 @@ export async function syncSwarmsFromRpc(
     const bound = findSwarmSummaryForSession(swarms, sessionId);
     const activeId = options?.targetSwarmId ?? bound?.run.id ?? swarmUiStore.get().activeSwarmId;
     if (activeId !== null && activeId !== undefined) {
-      const snap = await rpc.call<SwarmGetResult>(SWARM_RPC_METHODS.get, { swarmId: activeId }).catch(() => null);
+      const snap = await rpc.call(SWARM_RPC_METHODS.get, { swarmId: activeId }).catch(() => null);
       if (snap && snap.run && typeof snap.run.id === "string") applySwarmSnapshot(snap);
     }
 
     const cfg = await rpc
-      .call<SwarmConfigGetResult>(SWARM_RPC_METHODS.configGet, activeId ? { swarmId: activeId } : {})
+      .call(SWARM_RPC_METHODS.configGet, activeId ? { swarmId: activeId } : {})
       .catch(() => null);
     if (cfg && cfg.globalConfig) {
       applySwarmConfigPayload({
@@ -81,7 +89,7 @@ export function useSwarmController(ctx?: Context) {
     async (targetSwarmId?: string) => {
       if (rpcService === undefined) return;
       try {
-        const listRes = await rpcService.call<SwarmListResult>(SWARM_RPC_METHODS.list, {
+        const listRes = await rpcService.call(SWARM_RPC_METHODS.list, {
           ...(cwd !== "" ? { cwd } : {}),
           includeStopped: true,
         });
@@ -90,7 +98,7 @@ export function useSwarmController(ctx?: Context) {
         const bound = findSwarmSummaryForSession(swarms, sessionId);
         const chosenId = targetSwarmId ?? bound?.run.id ?? swarmUiStore.get().activeSwarmId;
         if (chosenId !== null && chosenId !== undefined) {
-          const snap = await rpcService.call<SwarmGetResult>(SWARM_RPC_METHODS.get, { swarmId: chosenId }).catch(() => null);
+          const snap = await rpcService.call(SWARM_RPC_METHODS.get, { swarmId: chosenId }).catch(() => null);
           if (snap && snap.run && typeof snap.run.id === "string") applySwarmSnapshot(snap);
         }
       } catch {
@@ -110,7 +118,7 @@ export function useSwarmController(ctx?: Context) {
     async (swarmId?: string | null): Promise<SwarmConfigGetResult | null> => {
       if (rpcService === undefined) return null;
       try {
-        const res = await rpcService.call<SwarmConfigGetResult>(SWARM_RPC_METHODS.configGet, swarmId ? { swarmId } : {});
+        const res = await rpcService.call(SWARM_RPC_METHODS.configGet, swarmId ? { swarmId } : {});
         if (res && res.globalConfig) {
           applySwarmConfigPayload({
             globalConfig: res.globalConfig,
@@ -132,7 +140,7 @@ export function useSwarmController(ctx?: Context) {
       if (rpcService === undefined) return null;
       patchSwarmUi({ busyAction: "config:update" });
       try {
-        const res = await rpcService.call<SwarmConfigUpdateResult>(SWARM_RPC_METHODS.configUpdate, {
+        const res = await rpcService.call(SWARM_RPC_METHODS.configUpdate, {
           ...(params.globalConfig !== undefined ? { globalConfig: params.globalConfig } : {}),
           ...(params.swarmId !== undefined ? { swarmId: params.swarmId } : {}),
           ...(params.sessionOverrides !== undefined ? { sessionOverrides: params.sessionOverrides } : {}),
@@ -172,7 +180,7 @@ export function useSwarmController(ctx?: Context) {
       patchSwarmUi({ activeSwarmId: swarmId, selectedMemberName: null, activeChannel: "main" });
       if (rpcService === undefined) return;
       try {
-        const snap = await rpcService.call<SwarmGetResult>(SWARM_RPC_METHODS.get, { swarmId });
+        const snap = await rpcService.call(SWARM_RPC_METHODS.get, { swarmId });
         if (snap && snap.run) applySwarmSnapshot(snap);
       } catch (err) {
         notifyToast(navigationService, err instanceof Error ? err.message : "加载蜂群详情失败", "error");
@@ -191,7 +199,7 @@ export function useSwarmController(ctx?: Context) {
       }
       patchSwarmUi({ busyAction: "create" });
       try {
-        const res = await rpcService.call<SwarmCreateResult>(SWARM_RPC_METHODS.create, {
+        const res = await rpcService.call(SWARM_RPC_METHODS.create, {
           goal,
           ...(input.title !== undefined && input.title.trim() !== "" ? { title: input.title.trim() } : {}),
           cwd: input.cwd ?? cwd,
@@ -229,7 +237,7 @@ export function useSwarmController(ctx?: Context) {
       if (rpcService === undefined) return null;
       patchSwarmUi({ busyAction: `run:${action}` });
       try {
-        const res = await rpcService.call<SwarmRunControlResult>(SWARM_RPC_METHODS.runControl, {
+        const res = await rpcService.call(SWARM_RPC_METHODS.runControl, {
           swarmId,
           action,
           ...(extra?.title !== undefined ? { title: extra.title } : {}),
@@ -267,7 +275,7 @@ export function useSwarmController(ctx?: Context) {
       patchSwarmUi({ busyAction: "board:post" });
       try {
         const channel = options?.channel ?? swarmUiStore.get().activeChannel;
-        const res = await rpcService.call<SwarmBoardPostResult>(SWARM_RPC_METHODS.boardPost, {
+        const res = await rpcService.call(SWARM_RPC_METHODS.boardPost, {
           swarmId,
           text: trimmed,
           channel,
@@ -296,7 +304,7 @@ export function useSwarmController(ctx?: Context) {
       patchSwarmUi({ activeChannel: channel });
       if (rpcService === undefined) return;
       try {
-        const res = await rpcService.call<SwarmBoardReadResult>(SWARM_RPC_METHODS.boardRead, { swarmId, channel, limit: 120 });
+        const res = await rpcService.call(SWARM_RPC_METHODS.boardRead, { swarmId, channel, limit: 120 });
         if (res && Array.isArray(res.messages)) applySwarmBoardReadResult(swarmId, channel, res.messages);
       } catch {
         // Keep cached channel messages.
@@ -310,7 +318,7 @@ export function useSwarmController(ctx?: Context) {
       if (rpcService === undefined) return null;
       patchSwarmUi({ busyAction: `task:${params.action}` });
       try {
-        const res = await rpcService.call<SwarmTasksMutateResult>(SWARM_RPC_METHODS.tasksMutate, { swarmId, ...params });
+        const res = await rpcService.call(SWARM_RPC_METHODS.tasksMutate, { swarmId, ...params });
         const existing = swarmDataStore.get().snapshotsById[swarmId];
         if (res && Array.isArray(res.tasks) && existing !== undefined) {
           applySwarmSnapshot({ ...existing, tasks: res.tasks });
@@ -338,7 +346,7 @@ export function useSwarmController(ctx?: Context) {
       if (rpcService === undefined) return null;
       patchSwarmUi({ busyAction: `member:${name}:${action}` });
       try {
-        const res = await rpcService.call<SwarmMemberControlResult>(SWARM_RPC_METHODS.memberControl, { swarmId, name, action, ...extra });
+        const res = await rpcService.call(SWARM_RPC_METHODS.memberControl, { swarmId, name, action, ...extra });
         if (res?.message) {
           notifyToast(navigationService, res.message, res.ok ? "info" : "warning");
         } else if (res?.ok) {
@@ -367,7 +375,7 @@ export function useSwarmController(ctx?: Context) {
       if (rpcService === undefined) return null;
       patchSwarmUi({ busyAction: `diff:${name}` });
       try {
-        const diff = await rpcService.call<SwarmWorktreeDiffResult>(SWARM_RPC_METHODS.worktreeDiff, { swarmId, name });
+        const diff = await rpcService.call(SWARM_RPC_METHODS.worktreeDiff, { swarmId, name });
         if (diff && typeof diff.swarmId === "string") {
           applyWorktreeDiff(diff);
           return diff;

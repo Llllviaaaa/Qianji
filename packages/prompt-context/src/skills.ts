@@ -13,7 +13,7 @@ import {
   type SkillReadResult,
   type SkillScope,
 } from "@qianji/protocol";
-import { asObject, optCwd, optScope, reqExistingCwd, RpcError } from "@qianji/rpc";
+import { asObject, optCwd, optScope, reqExistingCwd, RpcError, type RpcMethodTable } from "@qianji/rpc";
 import { canonicalSkillPath, getCachedScannedSkills } from "./cache.ts";
 
 const MAX_SKILL_BYTES = 256 * 1024;
@@ -354,7 +354,7 @@ export function registerSkillRpc(rpcCtx: Context, pluginName: string, config: Sk
   const notifyCommands = () => {
     rpcCtx.get("commands")?.notifyChanged("skills");
   };
-  const methods: Record<string, (raw: unknown) => unknown> = {
+  const methods: RpcMethodTable<[raw: unknown]> = {
     "skill.list": (raw): SkillListResult => {
       const p = asObject(raw);
       return { skills: listSkills(dataDir, optCwd(p), config.bundledSkillsDirs, config.pluginSkills) };

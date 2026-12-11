@@ -3,8 +3,6 @@
  * confirmation dialog tracking for `HarnessRuntimes` (`src/lib/harnessRewind.ts`).
  */
 import type {
-  AppendResult,
-  CheckpointDiffResult,
   CheckpointListResult,
 } from "@qianji/protocol";
 import { isRpcMethodNotFound, type HarnessConnection } from "./harnessClient";
@@ -76,14 +74,14 @@ export async function inspectSessionRewind(
   const userSeq = Number(entryId);
   let checkpoints: CheckpointListResult["checkpoints"] = [];
   try {
-    ({ checkpoints } = await rpc.call<CheckpointListResult>("checkpoint.list", { sessionId }));
+    ({ checkpoints } = await rpc.call("checkpoint.list", { sessionId }));
   } catch (error) {
     if (!isRpcMethodNotFound(error)) throw error;
   }
   if (!checkpoints.some((checkpoint) => checkpoint.userSeq === userSeq)) {
     return { entryId, sessionId, userSeq, hasCheckpoint: false, changed: false, files: [] };
   }
-  const diff = await rpc.call<CheckpointDiffResult>("checkpoint.diff", { sessionId, userSeq });
+  const diff = await rpc.call("checkpoint.diff", { sessionId, userSeq });
   return {
     entryId,
     sessionId,
@@ -104,7 +102,7 @@ export async function executeSessionRewind(
   const { userSeq } = inspected;
   let restoredFiles: string[] = [];
   if ((mode === "both" || mode === "code") && inspected.hasCheckpoint && inspected.changed) {
-    const restored = await rpc.call<CheckpointDiffResult>("checkpoint.restore", { sessionId, userSeq });
+    const restored = await rpc.call("checkpoint.restore", { sessionId, userSeq });
     restoredFiles = restored.files.length > 0 ? [...restored.files] : [...inspected.files];
   }
   let rewindSeq: number | undefined;
@@ -113,7 +111,7 @@ export async function executeSessionRewind(
     const reason = mode === "conversation"
       ? "rewind conversation only"
       : "rewind to before a message";
-    const appended = await rpc.call<AppendResult>("session.rewind", { sessionId, toSeq, reason });
+    const appended = await rpc.call("session.rewind", { sessionId, toSeq, reason });
     rewindSeq = appended?.seq;
   }
   return {

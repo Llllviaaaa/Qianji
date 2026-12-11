@@ -100,7 +100,7 @@ function HostInspectorContextFactory({
     queryKey: ["workbench-plan", hostSessionId, messages.length],
     queryFn: async (): Promise<PlanGetResult> => {
       try {
-        return await harnessRuntimes.call<PlanGetResult>("plan.get", { sessionId: hostSessionId });
+        return await harnessRuntimes.call("plan.get", { sessionId: hostSessionId as string });
       } catch (error) {
         if (isRpcMethodNotFound(error)) return { plan: { explanation: "", items: [] } };
         throw error;

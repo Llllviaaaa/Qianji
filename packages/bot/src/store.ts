@@ -1,6 +1,7 @@
 /**
  * Atomic `<dataDir>/bot/` state store, WSL2/SSH VM orchestration & session coordinator.
  */
+import type { BotProactivePatch, BotVirtualServerPatch } from "@qianji/protocol";
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { Context } from "@deepseek-ai/cordis";
@@ -42,13 +43,13 @@ import {
 } from "./store-ideas.ts";
 import {
   applyBotProactivePatch, applyConnectorSecretPatch, BotSecretVault, populateConnectorSecretFlags,
-  readConnectorSecrets, readPersistedAppConnectedSync, seedPersistedBotSessionIds, type BotProactivePatch,
+  readConnectorSecrets, readPersistedAppConnectedSync, seedPersistedBotSessionIds,
 } from "./store-proactive.ts";
 import {
   bridgeScheduledRunToBotState, buildBotActivityTrace, isUntitledSideChatTitle, normalizeBotPath,
   recordSettledBotTurn, recordTurnProgressInState, updateSideChatRecord, type TurnRecordOptions,
 } from "./store-threads.ts";
-import { applyVirtualServerPatch, refreshLiveLocalMetrics, runVirtualServerAction, type ServerRuntimeDeps, type VirtualServerPatch } from "./virtual-server.ts";
+import { applyVirtualServerPatch, refreshLiveLocalMetrics, runVirtualServerAction, type ServerRuntimeDeps } from "./virtual-server.ts";
 import { applyBotConfigOverlay, readBotMemoryFile, readBotSoulFile, readFileMtimeShortDate, writeBotSoulFile, type BotStoreConfig } from "./workspace-scanner.ts";
 
 export type { BotStoreConfig };
@@ -426,7 +427,7 @@ export class BotStateStore {
     const target = st.connectors.find((item) => item.id === id);
     if (target !== undefined) { target.enabled = !target.enabled; this.persistState(); }
   }
-  async configureVirtualServer(patch: VirtualServerPatch): Promise<BotSnapshotResult["virtualServer"]> {
+  async configureVirtualServer(patch: BotVirtualServerPatch): Promise<BotSnapshotResult["virtualServer"]> {
     const st = await this.ensureLoaded();
     const prevWs = this.botWorkspaceDir;
     const prevStorage = this.botStorageDir;

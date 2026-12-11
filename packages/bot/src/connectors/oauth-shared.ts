@@ -7,6 +7,7 @@
  * - Loopback HTTP callback server lifecycle (port probing, timeout, abort)
  * - Authenticated `fetch` with single-retry `401 Unauthorized` token refresh
  */
+import type { BotOAuthClientParams } from "@qianji/protocol";
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
@@ -27,18 +28,11 @@ export interface OAuthClientVaultKeys {
   readonly legacyOther?: readonly string[];
 }
 
-export interface OAuthClientOverrideInput {
-  readonly clientId?: string;
-  readonly clientSecret?: string;
-  readonly brokerUrl?: string;
-  readonly clearSecret?: boolean;
-}
-
 /** Stores the fields that are filled in. A blank field keeps its stored value; `clearSecret` wins over a new secret. */
 export async function saveOAuthClientOverride(
   credentials: Credentials | undefined,
   keys: OAuthClientVaultKeys,
-  input: OAuthClientOverrideInput,
+  input: BotOAuthClientParams,
 ): Promise<void> {
   if (!credentials?.writable) return;
   const set = async (key: string, value: string | undefined) => {

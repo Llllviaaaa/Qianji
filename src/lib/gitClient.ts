@@ -1,5 +1,4 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { LlmCompleteResult } from "@qianji/protocol";
 import { harnessRuntimes } from "./harnessRuntime";
 import type {
   GitBranchInfo,
@@ -47,7 +46,7 @@ export const gitClient = {
   generateCommitMessage: async (cwd: string, options: { paths?: string[]; provider?: string; model?: string } = {}) => {
     const prompt = await invoke<string>("git_commit_message_prompt", { cwd, paths: options.paths ?? null });
     const model = options.provider && options.model ? { provider: options.provider, model: options.model } : {};
-    const { text } = await harnessRuntimes.call<LlmCompleteResult>("llm.complete", { prompt, ...model });
+    const { text } = await harnessRuntimes.call("llm.complete", { prompt, ...model });
     const message = cleanCommitMessage(text);
     if (!message) throw new Error("模型返回了空的提交说明");
     return message;

@@ -14,7 +14,7 @@ import {
   LoaderCircle,
   X,
 } from "lucide-react";
-import type { AttachmentPayload } from "@qianji/client";
+import type { AttachmentPayload, BotRpcClient } from "@qianji/client";
 import type { BotFileStageUploadResult } from "@qianji/protocol";
 import type { BotActiveFilePreviewTarget } from "./botUiAtoms";
 
@@ -33,9 +33,7 @@ export type RichPastePayload =
   | { readonly kind: "files"; readonly files: readonly File[] }
   | { readonly kind: "data-urls"; readonly dataUrls: readonly string[] };
 
-export interface BotRpcCaller {
-  call<T = unknown>(method: string, params?: Record<string, unknown>): Promise<T>;
-}
+export type BotRpcCaller = Pick<BotRpcClient, "call">;
 
 const INLINE_HTML_DATA_IMAGE_RE = /<img\b[^>]*\bsrc=["'](data:image\/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=\s]+)["']/gi;
 const TEXT_EXT_RE = /\.(?:md|markdown|txt|csv|tsv|json|jsonc|xml|ya?ml|toml|html?|css|scss|less|js|mjs|cjs|jsx|ts|tsx|py|rs|go|java|kt|c|cpp|h|hpp|cs|rb|php|sh|ps1|sql|log|svg)$/i;
@@ -220,7 +218,7 @@ export async function convertFilesToBotAttachments(
       let staged: BotFileStageUploadResult | null = null;
       if (rpcService) {
         staged = await rpcService
-          .call<BotFileStageUploadResult>("bot.files.stageUpload", {
+          .call("bot.files.stageUpload", {
             fileName: displayName,
             mimeType,
             dataBase64: base64,
@@ -279,7 +277,7 @@ export async function convertDataUrlsToBotAttachments(
     let staged: BotFileStageUploadResult | null = null;
     if (rpcService) {
       staged = await rpcService
-        .call<BotFileStageUploadResult>("bot.files.stageUpload", {
+        .call("bot.files.stageUpload", {
           fileName,
           mimeType,
           dataBase64: base64,

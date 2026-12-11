@@ -8,6 +8,8 @@ import {
   isResponse,
   type InitializeResult,
   type JsonRpcErrorObject,
+  type RpcCallResult,
+  type RpcParamsOf,
 } from "@qianji/protocol";
 
 /** Where the desktop app's Harness Host listens, and the token its RPC gateway expects. */
@@ -54,11 +56,11 @@ export interface ConnectHarnessOptions {
 
 export interface HarnessConnection {
   readonly host: InitializeResult;
-  call<T = unknown>(
-    method: string,
-    params?: Record<string, unknown>,
+  call<T = never, M extends string = string>(
+    method: M,
+    params?: RpcParamsOf<M>,
     options?: HarnessCallOptions,
-  ): Promise<T>;
+  ): Promise<RpcCallResult<T, M>>;
   /** Called with every notification the host sends; returns the unsubscribe. */
   onNotification(listener: (method: string, params: unknown) => void): () => void;
   /** Called once when the socket closes, whichever side closed it. */
@@ -234,7 +236,7 @@ export function connectHarness(
         .then((host) => {
           resolveHandshake({
             host,
-            call,
+            call: call as HarnessConnection["call"],
             onNotification(listener) {
               listeners.add(listener);
               return () => listeners.delete(listener);

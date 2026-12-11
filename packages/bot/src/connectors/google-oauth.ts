@@ -9,6 +9,8 @@
  *   OAuth Broker (`QIANJI_GOOGLE_OAUTH_BROKER_URL`) to open `accounts.google.com`
  *   directly in the user's browser and store refreshable tokens in OS Keychain.
  */
+import type { BotOAuthClientParams } from "@qianji/protocol";
+import type { GoogleOAuthConfigSource, GoogleOAuthConfigStatus } from "@qianji/protocol";
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -26,7 +28,6 @@ import {
   readLocalDotEnvVars,
   saveOAuthClientOverride,
   startOAuthLoopbackServer,
-  type OAuthClientOverrideInput,
   type OAuthClientVaultKeys,
 } from "./oauth-shared.ts";
 
@@ -110,17 +111,6 @@ function readInstalledGoogleSecretFile(): { clientId?: string; clientSecret?: st
   return {};
 }
 
-export type GoogleOAuthConfigSource = "keychain" | "env" | "builtin" | "local-file" | "none";
-
-export interface GoogleOAuthConfigStatus {
-  readonly configured: boolean;
-  readonly source: GoogleOAuthConfigSource;
-  readonly clientId: string;
-  readonly hasClientSecret: boolean;
-  readonly usesBroker: boolean;
-  readonly hasKeychainOverride: boolean;
-}
-
 const GOOGLE_VAULT_KEYS: OAuthClientVaultKeys = {
   clientId: GOOGLE_CLIENT_ID_VAULT_KEY,
   clientSecret: GOOGLE_CLIENT_SECRET_VAULT_KEY,
@@ -130,7 +120,7 @@ const GOOGLE_VAULT_KEYS: OAuthClientVaultKeys = {
   legacyOther: ["gws/client-id"],
 };
 
-export function saveGoogleOAuthClientConfig(credentials: Credentials | undefined, input: OAuthClientOverrideInput): Promise<void> {
+export function saveGoogleOAuthClientConfig(credentials: Credentials | undefined, input: BotOAuthClientParams): Promise<void> {
   return saveOAuthClientOverride(credentials, GOOGLE_VAULT_KEYS, input);
 }
 

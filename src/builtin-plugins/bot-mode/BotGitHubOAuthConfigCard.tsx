@@ -89,7 +89,7 @@ export function BotGitHubOAuthConfigCard({ ctx }: { readonly ctx?: Context }): R
     if (!rpcService) return undefined;
     let cancelled = false;
     rpcService
-      .call<GitHubOAuthConfigStatus>("bot.connector.githubOAuthStatus", {})
+      .call("bot.connector.githubOAuthStatus", {})
       .then((res) => {
         if (cancelled || !res) return;
         setStatus(res);

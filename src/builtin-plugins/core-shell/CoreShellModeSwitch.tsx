@@ -1,7 +1,6 @@
 import { useState, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { Terminal } from "lucide-react";
-import type { BotHandoffCompleteResult } from "@qianji/protocol";
 import {
   useBotRpcService,
   useFrontendService,
@@ -92,7 +91,7 @@ export function BotHandoffReturnChip({ ctx }: { readonly ctx?: Context }): React
     if (submitting) return;
     setSubmitting(true);
     try {
-      await rpcService?.call<BotHandoffCompleteResult>("bot.handoff.complete", {
+      await rpcService?.call("bot.handoff.complete", {
         handoffId: handoff.id,
         title: handoff.title,
         summary: handoff.summary || `已在 Agent 工作台完成深度核验与变更审查：${handoff.title}`,

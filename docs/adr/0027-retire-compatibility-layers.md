@@ -1,6 +1,6 @@
 # 0027 清除旧兼容层，并确认四项结构调整
 
-- 状态：已接受（实施中）
+- 状态：已接受（已实施）
 - 日期：2026-12-11
 - 修订：[0023](0023-frontend-microkernel-and-core-pluginization.md) §2.6（`ctx.contributions` 向后兼容的承诺）
 
@@ -39,6 +39,7 @@
 - 原先用 `registerKeybinding` 的快捷键改用 `shortcutService` 后，会先于焦点元素处理按键（旧接口排在内置快捷键之后）。输入框、代码编辑器和终端里默认仍不触发。
 - 旧接口里 ID 为 `code` 的工作台标签不再能抢占 `code` 别名；`code` 始终指向内置的代码工作区。要替换它，用 `workbench.panes` 注册 `files`、`editor`、`code` 三个 key。
 - 宿主视图渲染失败时，用户看到带“重试”的错误卡片，而不是功能较少的替代界面。
+- 新增 Host 方法要先写进 `@qianji/protocol` 的某张 `*RpcMethodMap`，否则 `tests/test-rpc-method-map.test.ts` 失败。第三方插件自己注册的方法不受影响。
 
 ## 备选方案
 

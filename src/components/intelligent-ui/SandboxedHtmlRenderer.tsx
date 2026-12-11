@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { UiSandboxUrlResult } from "@qianji/protocol";
 import { harnessRuntimes } from "../../lib/harnessRuntime";
 import {
   buildSandboxedWidgetHtml,
@@ -15,7 +14,7 @@ async function resolveSandboxFrameSrc(htmlDoc: string): Promise<string> {
   const cached = sandboxUrlCache.get(htmlDoc);
   if (cached) return cached;
   try {
-    const res = await harnessRuntimes.call<UiSandboxUrlResult>("ui.sandboxUrl", { html: htmlDoc });
+    const res = await harnessRuntimes.call("ui.sandboxUrl", { html: htmlDoc });
     if (res?.url) {
       if (sandboxUrlCache.size >= 64) {
         const oldest = sandboxUrlCache.keys().next().value;

@@ -4,8 +4,8 @@
  * onto the Host's four native adapters (`openai-compat`, `openai-responses`,
  * `anthropic`, and `gemini`).
  */
-import type { ProviderKeySource, ProviderWireApi } from "@qianji/protocol";
-import type { ModelListResult, ModelSummary } from "@qianji/protocol";
+import type { ProviderConfigInfo, ProviderDraft, ProviderWireApi } from "@qianji/protocol";
+import type { ModelSummary } from "@qianji/protocol";
 import type {
   ModelProviderCheckResult,
   ModelProviderConfig,
@@ -19,16 +19,6 @@ import { parseUiLlmError } from "./llmError";
 import { errorMessage } from "@qianji/protocol";
 
 type HostApi = ProviderWireApi;
-
-interface HostProviderConfig {
-  api: HostApi;
-  id: string;
-  name?: string;
-  baseUrl?: string;
-  headers?: Record<string, string>;
-  models?: ModelSummary[];
-  keySource: ProviderKeySource;
-}
 
 const PI_API: Record<HostApi, string> = {
   "openai-compat": "openai-completions",
@@ -80,12 +70,13 @@ function modelToHost(model: ModelProviderModel): ModelSummary {
   };
 }
 
-export function configFromHost(provider: HostProviderConfig): ModelProviderConfig {
+export function configFromHost(provider: ProviderConfigInfo): ModelProviderConfig {
   return {
     id: provider.id,
     name: provider.name ?? provider.id,
     baseUrl: provider.baseUrl ?? "",
-    api: PI_API[provider.api],
+    // A protocol a plugin registered has no Pi name; it is shown as it is.
+    api: PI_API[provider.api as HostApi] ?? provider.api,
     hasApiKey: provider.keySource !== "none",
     apiKeySource: provider.keySource,
     authHeader: false,
@@ -93,7 +84,7 @@ export function configFromHost(provider: HostProviderConfig): ModelProviderConfi
   };
 }
 
-export function draftToHost(input: ModelProviderInput): Record<string, unknown> {
+export function draftToHost(input: ModelProviderInput): ProviderDraft {
   return {
     ...(input.originalId ? { originalId: input.originalId } : {}),
     id: input.id.trim(),
@@ -106,7 +97,7 @@ export function draftToHost(input: ModelProviderInput): Record<string, unknown> 
   };
 }
 
-export function summaryFromHost(provider: HostProviderConfig, models: ModelSummary[]): ProviderSummary {
+export function summaryFromHost(provider: ProviderConfigInfo, models: ModelSummary[]): ProviderSummary {
   const byDiscovered = new Map(models.map((model) => [model.id, model]));
   const explicitModels = provider.models ?? [];
   const configured = new Map(
@@ -138,8 +129,8 @@ export function summaryFromHost(provider: HostProviderConfig, models: ModelSumma
   };
 }
 
-async function hostConfigs(): Promise<HostProviderConfig[]> {
-  return (await harnessRuntimes.call<{ providers: HostProviderConfig[] }>("provider.configs")).providers;
+async function hostConfigs(): Promise<ProviderConfigInfo[]> {
+  return (await harnessRuntimes.call("provider.configs")).providers;
 }
 
 /** A model as the settings page lists it. */
@@ -161,7 +152,7 @@ export interface ProviderSummary {
   name: string;
   configured: boolean;
   /** A key saved in secrets.dat, a `$VARIABLE` reference, or none. */
-  keySource: HostProviderConfig["keySource"];
+  keySource: ProviderConfigInfo["keySource"];
   baseUrl: string;
   models: ProviderModelSummary[];
 }
@@ -171,13 +162,13 @@ export const harnessProviders = {
   async list(): Promise<ProviderSummary[]> {
     const providers = await hostConfigs();
     return Promise.all(providers.map(async (provider) => {
-      const models = await harnessRuntimes.call<ModelListResult>("model.list", { provider: provider.id }).then((result) => result.models, () => [] as ModelSummary[]);
+      const models = await harnessRuntimes.call("model.list", { provider: provider.id }).then((result) => result.models, () => [] as ModelSummary[]);
       return summaryFromHost(provider, models);
     }));
   },
   configs: async (): Promise<ModelProviderConfig[]> => (await hostConfigs()).map(configFromHost),
   discover: async (input: ModelProviderInput): Promise<ModelProviderModel[]> => (
-    (await harnessRuntimes.call<ModelListResult>("provider.discover", { provider: draftToHost(input) })).models.map(modelFromHost)
+    (await harnessRuntimes.call("provider.discover", { provider: draftToHost(input) })).models.map(modelFromHost)
   ),
   save: async (input: ModelProviderInput): Promise<void> => {
     await harnessRuntimes.call("provider.save", { provider: draftToHost(input) });
@@ -194,8 +185,8 @@ export const harnessProviders = {
   },
   check: async (id: string): Promise<ModelProviderCheckResult> => {
     try {
-      const { models } = await harnessRuntimes.call<ModelListResult>("provider.check", { id }).catch(async (err) => {
-        if (isRpcMethodNotFound(err)) return harnessRuntimes.call<ModelListResult>("model.list", { provider: id });
+      const { models } = await harnessRuntimes.call("provider.check", { id }).catch(async (err) => {
+        if (isRpcMethodNotFound(err)) return harnessRuntimes.call("model.list", { provider: id });
         throw err;
       });
       return { ok: true, message: `连接正常，服务端响应 ${models.length} 个模型` };
