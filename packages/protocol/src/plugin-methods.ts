@@ -147,7 +147,7 @@ export interface PluginSetScopeParams {
 }
 
 export interface PluginListParams {
-  /** Optional active workspace path so `<workspace>/.pid/plugins` entries are included. */
+  /** Optional active workspace path so `<workspace>/.qianji/plugins` entries are included. */
   workspace?: string;
 }
 
@@ -243,7 +243,7 @@ export interface WorkspaceTrustStatusParams {
 
 export interface WorkspaceTrustListResult {
   trusted: WorkspaceTrustEntry[];
-  /** Present when `workspace` was passed: trust state and whether `.pid/plugins` or `.pid/harness.json` exists. */
+  /** Present when `workspace` was passed: trust state and whether `.qianji/plugins` or `.qianji/harness.json` exists. */
   current?: {
     workspace: string;
     trusted: boolean;

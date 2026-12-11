@@ -2,7 +2,7 @@
  * The slash command registry (`ctx.commands`, ADR 0002, 0003).
  *
  * Plugins register static commands with `register` or workspace-dependent
- * commands (such as skills discovered under `<cwd>/.pid/skills`) with
+ * commands (such as skills discovered under `<cwd>/.qianji/skills`) with
  * `registerProvider`. Every registration returns a disposer so hot-reloading
  * or disabling a plugin removes its commands cleanly and emits
  * `commands/changed`.

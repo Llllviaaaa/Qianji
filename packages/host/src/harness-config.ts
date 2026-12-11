@@ -246,8 +246,7 @@ export function readHarnessConfig(file: string): { config: HarnessConfig; proble
 
 /**
  * Read `<dataDir>/harness.json` and, when `trustedWorkspace` is provided and
- * contains `.qianji/harness.json` (or legacy `.pid/harness.json`), overlay
- * workspace-scoped settings cleanly.
+ * contains `.qianji/harness.json`, overlay workspace-scoped settings cleanly.
  */
 export function readEffectiveHarnessConfig(
   dataDir: string,
@@ -256,9 +255,7 @@ export function readEffectiveHarnessConfig(
   const config = defaultHarnessConfig();
   const problems = [...applyHarnessLayer(config, join(dataDir, "harness.json"))];
   if (trustedWorkspace !== undefined && trustedWorkspace.trim() !== "") {
-    const primaryFile = join(trustedWorkspace, ".qianji", "harness.json");
-    const legacyFile = join(trustedWorkspace, ".pid", "harness.json");
-    const projectFile = existsSync(primaryFile) ? primaryFile : legacyFile;
+    const projectFile = join(trustedWorkspace, ".qianji", "harness.json");
     if (existsSync(projectFile)) {
       problems.push(...applyHarnessLayer(config, projectFile));
     }

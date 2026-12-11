@@ -27,15 +27,8 @@ pub(crate) fn list_resources(cwd: String) -> Result<Vec<ResourceItem>, AppError>
     collect_resources(&user.join("pets"), "pet", "user", &mut items);
     let workspace = PathBuf::from(cwd);
     let project_qianji = workspace.join(".qianji");
-    let project_legacy = workspace.join(".pid");
     collect_resources(
         &project_qianji.join("skills"),
-        "skill",
-        "project",
-        &mut items,
-    );
-    collect_resources(
-        &project_legacy.join("skills"),
         "skill",
         "project",
         &mut items,
@@ -52,14 +45,7 @@ pub(crate) fn list_resources(cwd: String) -> Result<Vec<ResourceItem>, AppError>
         "project",
         &mut items,
     );
-    collect_resources(
-        &project_legacy.join("themes"),
-        "theme",
-        "project",
-        &mut items,
-    );
     collect_resources(&project_qianji.join("pets"), "pet", "project", &mut items);
-    collect_resources(&project_legacy.join("pets"), "pet", "project", &mut items);
     items.sort_by(|a, b| a.kind.cmp(&b.kind).then_with(|| a.name.cmp(&b.name)));
     Ok(items)
 }

@@ -131,6 +131,5 @@ Verified cycle-free and boundary-clean by [`tests/test-package-boundaries.test.t
 ### Preserved External Plugin & Desktop Contracts (Verified Intact)
 All public compatibility guarantees remain 100% preserved and tracked in [PENDING_DECISIONS.md](PENDING_DECISIONS.md):
 - Legacy `ctx.contributions` & `dsh-better-sidebar` shim (PD-02)
-- `PID_HARNESS_TOKEN` / `PID_COMPUTER_HELPER` / `<workspace>/.pid/` fallbacks (PD-03)
 - Safe Mode (`Ctrl+Shift+Alt+R` / `--safe-mode`), slot Abdication, and overridable backend `agent-loop`
 - All `.pid-*` legacy CSS selectors (PD-07)

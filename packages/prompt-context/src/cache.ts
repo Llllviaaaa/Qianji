@@ -181,7 +181,7 @@ export function pinSessionDate(
 }
 
 const CONTEXT_CANDIDATES = [...SHARED_CONTEXT_FILES, ...LOCAL_CONTEXT_FILES] as const;
-const BOUNDARY_MARKERS = [".git", ".qianji", ".pid"] as const;
+const BOUNDARY_MARKERS = [".git", ".qianji"] as const;
 
 function collectContextFileDeps(dataDir: string, resolvedCwd: string): string[] {
   const deps: string[] = [];

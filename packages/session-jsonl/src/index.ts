@@ -50,7 +50,7 @@ export const name = "qianji-session-jsonl";
 export const inject = ["sessions"];
 
 export interface Config {
-  /** The sessions directory, e.g. `~/.pid/sessions`. */
+  /** The sessions directory, e.g. `~/.qianji/sessions`. */
   dir: string;
   /**
    * Optional explicit SQLite index file path for legacy combined storage+FTS mode.

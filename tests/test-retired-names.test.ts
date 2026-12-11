@@ -10,6 +10,9 @@ const SKIPPED_DIRS = new Set(["node_modules", "test", "dist", "target", "plugin-
 const RETIRED: readonly { readonly what: string; readonly pattern: RegExp }[] = [
   { what: "`@pid/*` module aliases", pattern: /["'`]@pid\// },
   { what: "the `pid` manifest key", pattern: /\bpkg\.pid\b/ },
+  { what: "the `PID_*` environment fallbacks", pattern: /\bPID_(?:HARNESS_TOKEN|COMPUTER_HELPER)\b/ },
+  // `~/.pid` is still migrated once; nothing reads a `.pid` directory inside a workspace.
+  { what: "the workspace `.pid/` directory", pattern: /(?:cwd|workspace|ancestor|dir|Cwd|Workspace)\w*(?:, |\.join\()"\.pid"|(?:<cwd>|<workspace>)\/\.pid\b/ },
 ];
 
 function textFiles(dir: string): string[] {

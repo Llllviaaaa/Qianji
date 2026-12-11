@@ -6,7 +6,7 @@
 
 - **双层作用域（`scope: "user" | "project"`）**：
   - `user` 层：全局记忆 `<dataDir>/memory.md`（由 `file` 指定），注入系统提示词 `memory` 片段（`<memory>`）。
-  - `project` 层：项目记忆 `<cwd>/.qianji/memory.md`（读取时若不存在则回退读取旧路径 `<cwd>/.pid/memory.md`，写入统一落盘至 `<cwd>/.qianji/memory.md`），注入系统提示词 `project-memory` 片段（`<project-memory>`）。受 `isTrusted?.(cwd)` 工作区信任门禁约束，未信任工作区不注入项目记忆且拒绝 `scope: "project"` 工具操作。
+  - `project` 层：项目记忆 `<cwd>/.qianji/memory.md`，注入系统提示词 `project-memory` 片段（`<project-memory>`）。受 `isTrusted?.(cwd)` 工作区信任门禁约束，未信任工作区不注入项目记忆且拒绝 `scope: "project"` 工具操作。
 - **渐进式目录索引**：内容不超过 `inlineMaxChars`（默认 `4000`）时全文内联；超出时自动切换为目录模式（`<memory mode="indexed">` / `<project-memory mode="indexed">`），仅预加载 `#`–`###` 标题、行范围、字符数与首行摘要，引导模型按需检索或切片读取。
 
 ## 工具与 RPC

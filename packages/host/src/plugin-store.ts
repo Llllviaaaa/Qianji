@@ -170,17 +170,11 @@ export function setWorkspaceTrust(dataDir: string, workspacePath: string, truste
 }
 
 export function resolveWorkspacePluginsDir(normalizedWorkspace: string): string {
-  const primary = join(normalizedWorkspace, ".qianji", "plugins");
-  if (existsSync(primary)) return primary;
-  const legacy = join(normalizedWorkspace, ".pid", "plugins");
-  return existsSync(legacy) ? legacy : primary;
+  return join(normalizedWorkspace, ".qianji", "plugins");
 }
 
 export function resolveWorkspaceHarnessConfigPath(normalizedWorkspace: string): string {
-  const primary = join(normalizedWorkspace, ".qianji", "harness.json");
-  if (existsSync(primary)) return primary;
-  const legacy = join(normalizedWorkspace, ".pid", "harness.json");
-  return existsSync(legacy) ? legacy : primary;
+  return join(normalizedWorkspace, ".qianji", "harness.json");
 }
 
 export function inspectWorkspaceTrust(dataDir: string, workspacePath?: string): WorkspaceTrustListResult {

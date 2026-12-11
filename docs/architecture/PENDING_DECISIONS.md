@@ -6,17 +6,12 @@
 
 ## Open Decisions
 
-> **Decided 2026-12-11, being implemented ([ADR 0027](../adr/0027-retire-compatibility-layers.md))**: PD-02, PD-03 (delete the compatibility layers now), PD-06 (extract `@qianji/bot`), PD-09 (lazy-load `bot-mode` and `swarm`), PD-12 (typed RPC method map), PD-14 (make the gateway a runnable command). Their entries below stay until the work lands. Only PD-07 and PD-08 still need a decision.
+> **Decided 2026-12-11, being implemented ([ADR 0027](../adr/0027-retire-compatibility-layers.md))**: PD-02 (delete the compatibility layer now), PD-06 (extract `@qianji/bot`), PD-09 (lazy-load `bot-mode` and `swarm`), PD-12 (typed RPC method map), PD-14 (make the gateway a runnable command). Their entries below stay until the work lands. Only PD-07 and PD-08 still need a decision.
 
 ### PD-02: Legacy `ctx.contributions` (22 Methods) & `dsh-better-sidebar` / `ctx.betterSidebar` Shim
 - **Location**: `src/sdk/contributions.ts`, `src/kernel/slots/contributionMirror.ts`, `packages/host/src/client-bundles.ts`, `plugins/*`
 - **Why Deferred**: [ADR 0023](../adr/0023-frontend-microkernel-and-core-pluginization.md) §2.6 guarantees 100% backward compatibility for plugins using `ctx.contributions` and `dsh-better-sidebar`.
 - **Decision Needed**: Confirm whether to keep the mirror indefinitely as a stable compatibility layer or schedule migration of all bundled plugins (`plugins/*`) to `ctx.slots` followed by a formal deprecation timeline.
-
-### PD-03: Legacy Environment Variable & Workspace Path Fallbacks (`PID_*`, `<workspace>/.pid/`)
-- **Location**: `PID_HARNESS_TOKEN`, `PID_COMPUTER_HELPER` (read only in [`packages/host/src/host-env.ts`](../../packages/host/src/host-env.ts) since round 2, [ADR 0026](../adr/0026-canonical-implementation-ledger.md)), `PID_SECRET_` (`packages/tool-bash/src/sandbox.ts`), `PIDESKTOP_*` constants, `<workspace>/.pid/` directory reading.
-- **Why Deferred**: Documented as active fallbacks in [`docs/adr/README.md`](../adr/README.md); silent removal could break existing user scripts, workspaces, and CI setups.
-- **Decision Needed**: Approve sunset release version and one-time startup deprecation logging before removal.
 
 ### PD-06: `packages/host/src/bot/` (60+ Files, ~19.6k LOC) & `BotCompanionHarness` Extraction
 - **Location**: `packages/host/src/bot/` (~58% of `packages/host` LOC) and `packages/host/src/bot/harness/bot-harness.ts` (425L).
@@ -55,6 +50,7 @@ Listed as `UNWIRED` in `tests/test-dead-exports.test.ts`.
 | ID | Topic | Resolution | Wave / Reference |
 |---|---|---|---|
 | **PD-01** | `@pid/*` module aliases and the `pid` manifest key | Removed without a deprecation period (approved 2026-12-11, [ADR 0027](../adr/0027-retire-compatibility-layers.md)). A plugin declares `qianji` in `package.json` and imports `@qianji/*`. | R3-2 |
+| **PD-03** | `PID_*` environment variables and the workspace `.pid/` directory | No longer read (approved 2026-12-11, [ADR 0027](../adr/0027-retire-compatibility-layers.md)). Kept on purpose: the one-time `~/.pid` data migration, the `PID_SECRET_` sandbox filter and the `PIDESKTOP_*` hook variables. | R3-3 |
 | **PD-04** | Every host view had a second implementation inside a built-in plugin | The host view is the only one (approved 2026-12-11, [ADR 0027](../adr/0027-retire-compatibility-layers.md)). The built-in components pass their props to it; if it crashes, the slot kernel shows its error card with Retry. | R3-1 |
 | **PD-05** | 12 Rust commands nothing called | Deleted (approved 2026-12-11). Five of them were the backend of the desktop pull request feature whose screen #137 removed; reverting R2-75 brings it back. The `pullRequestInstructions` setting is kept so saved settings keep loading, and nothing reads it now. | R2-74, R2-75 |
 | **PD-13** | Publishing duplicated UI helpers in the client SDK | Not published (approved 2026-12-11): third-party plugins would then depend on them. The copies stay, listed in `KNOWN_CLONES` and `PARALLEL_NAMES` in `tests/test-canonical-implementations.test.ts` and in [SIMILARITY_REVIEW.md](SIMILARITY_REVIEW.md), while both sides have callers. | R2-7, R2-8, R2-9 closed |
