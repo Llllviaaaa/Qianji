@@ -26,9 +26,9 @@ export interface CalendarDayEvent {
 }
 
 /**
- * Today's digest for account-backed calendars (Google REST and MCP): pairwise
- * conflicts, meetings starting within `leadMinutes`, and >= 30 minute free
- * blocks between 09:00 and 18:00. `events` must already be limited to today.
+ * Today's digest, for every calendar source: pairwise conflicts, meetings
+ * starting within `leadMinutes`, and >= 30 minute free blocks between 09:00 and
+ * 18:00. `events` must already be limited to today and sorted by start.
  */
 export function summarizeCalendarDay(
   events: readonly CalendarDayEvent[],
@@ -120,11 +120,11 @@ function unescapeIcsText(val: string): string {
   return val.replace(/\\n/gi, "\n").replace(/\\,/g, ",").replace(/\\;/g, ";").replace(/\\\\/g, "\\").trim();
 }
 
-export function parseIcsText(rawIcs: string, nowMs = Date.now()): CalendarSyncResult {
+export function parseIcsText(rawIcs: string, nowMs = Date.now(), leadMinutes = 15): CalendarSyncResult {
   const unfolded = rawIcs.replace(/\r\n[ \t]/g, "").replace(/\n[ \t]/g, "");
   const lines = unfolded.split(/\r?\n/);
 
-  const rawEvents: Array<{ uid: string; title: string; startAt: number; endAt: number; location?: string }> = [];
+  const rawEvents: CalendarDayEvent[] = [];
   let inEvent = false;
   let cur: { uid?: string; title?: string; startAt?: number; allDay?: boolean; endAt?: number; location?: string } = {};
 
@@ -138,7 +138,7 @@ export function parseIcsText(rawIcs: string, nowMs = Date.now()): CalendarSyncRe
       if (inEvent && cur.startAt !== undefined && cur.title) {
         const endAt = cur.endAt ?? (cur.allDay ? cur.startAt + 86_400_000 : cur.startAt + 3_600_000);
         rawEvents.push({
-          uid: cur.uid || `${cur.title}-${cur.startAt}`,
+          id: cur.uid || `${cur.title}-${cur.startAt}`,
           title: cur.title,
           startAt: cur.startAt,
           endAt: Math.max(endAt, cur.startAt + 60_000),
@@ -177,60 +177,7 @@ export function parseIcsText(rawIcs: string, nowMs = Date.now()): CalendarSyncRe
     .filter((ev) => ev.endAt > dayStart && ev.startAt < dayEnd)
     .sort((a, b) => a.startAt - b.startAt);
 
-  const conflicts: Array<{ first: string; second: string; overlapLabel: string }> = [];
-  const todayEvents: BotCalendarEventSummary[] = sortedToday.map((ev) => ({
-    id: ev.uid,
-    title: ev.title,
-    startAt: ev.startAt,
-    endAt: ev.endAt,
-    timeRangeLabel: `${formatClock(ev.startAt)}–${formatClock(ev.endAt)}`,
-    ...(ev.location ? { location: ev.location } : {}),
-  }));
-
-  for (let i = 0; i < todayEvents.length; i += 1) {
-    for (let j = i + 1; j < todayEvents.length; j += 1) {
-      const a = todayEvents[i];
-      const b = todayEvents[j];
-      if (!a || !b) continue;
-      if (b.startAt < a.endAt) {
-        b.conflictWith = a.title;
-        if (!a.conflictWith) a.conflictWith = b.title;
-        conflicts.push({
-          first: a.title,
-          second: b.title,
-          overlapLabel: `${formatClock(Math.max(a.startAt, b.startAt))}–${formatClock(Math.min(a.endAt, b.endAt))}`,
-        });
-      }
-    }
-  }
-
-  // Compute available >= 60m focus blocks between 09:00 and 19:00
-  const workStart = Math.max(nowMs, dayStart + 9 * 3_600_000);
-  const workEnd = dayStart + 19 * 3_600_000;
-  const freeBlocks: Array<{ startLabel: string; endLabel: string; minutes: number }> = [];
-  if (workStart < workEnd) {
-    let cursor = workStart;
-    for (const ev of todayEvents) {
-      if (ev.endAt <= cursor || ev.startAt >= workEnd) continue;
-      if (ev.startAt - cursor >= 60 * 60_000) {
-        freeBlocks.push({
-          startLabel: formatClock(cursor),
-          endLabel: formatClock(ev.startAt),
-          minutes: Math.floor((ev.startAt - cursor) / 60_000),
-        });
-      }
-      cursor = Math.max(cursor, ev.endAt);
-    }
-    if (workEnd - cursor >= 60 * 60_000) {
-      freeBlocks.push({
-        startLabel: formatClock(cursor),
-        endLabel: formatClock(workEnd),
-        minutes: Math.floor((workEnd - cursor) / 60_000),
-      });
-    }
-  }
-
-  return { todayEvents, conflicts, upcomingSoon: [], freeBlocks };
+  return summarizeCalendarDay(sortedToday, nowMs, leadMinutes);
 }
 
 function readLocalIcsSources(pathOrDir: string): string[] {
@@ -262,10 +209,5 @@ export async function syncCalendarEvents(
     throw new Error("请填写日历 .ics 订阅链接或本地 .ics 文件路径");
   }
 
-  const parsed = parseIcsText(payloads.join("\n"), nowMs);
-  const leadMs = Math.max(1, config.leadMinutes || 15) * 60_000;
-  parsed.upcomingSoon = parsed.todayEvents.filter(
-    (ev) => ev.startAt >= nowMs - 60_000 && ev.startAt <= nowMs + leadMs,
-  );
-  return parsed;
+  return parseIcsText(payloads.join("\n"), nowMs, config.leadMinutes || 15);
 }
