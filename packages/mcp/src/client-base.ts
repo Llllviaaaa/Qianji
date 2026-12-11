@@ -19,6 +19,8 @@ const TOOL_CALL_TIMEOUT_MS = 120_000;
 export abstract class McpClientBase implements McpClient {
   private notificationHandler: McpNotificationHandler | undefined;
   protected disconnectHandler: ((error: Error) => void) | undefined;
+  /** Reports a failure the transport survives. The service sends it to the Host log. */
+  protected warn: (message: string) => void = () => undefined;
 
   abstract connect(): Promise<McpConnectResult>;
   abstract close(): void;
@@ -30,7 +32,7 @@ export abstract class McpClientBase implements McpClient {
   /** Hand a server notification to the registered handler; its failures are logged, never thrown into the transport. */
   protected dispatchNotification(message: JsonRpcMessage): void {
     void Promise.resolve(this.notificationHandler?.(message)).catch((error) => {
-      console.error(`MCP notification handler failed: ${errorMessage(error)}`);
+      this.warn(`notification handler failed: ${errorMessage(error)}`);
     });
   }
 
@@ -55,6 +57,10 @@ export abstract class McpClientBase implements McpClient {
 
   setNotificationHandler(handler: McpNotificationHandler): void {
     this.notificationHandler = handler;
+  }
+
+  setWarningHandler(handler: (message: string) => void): void {
+    this.warn = handler;
   }
 
   setDisconnectHandler(handler: (error: Error) => void): void {

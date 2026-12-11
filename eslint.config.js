@@ -297,4 +297,12 @@ export default tseslint.config(
       globals: { ...globals.node },
     },
   },
+
+  {
+    // The Host logs through `ctx.logger`, which redacts secrets and writes the log file.
+    files: ["packages/*/src/**/*.ts"],
+    rules: {
+      "no-console": "error",
+    },
+  },
 );

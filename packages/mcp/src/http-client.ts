@@ -183,7 +183,7 @@ export class HttpMcpClient extends McpClientBase {
         for (const message of parseSse(buffer)) this.dispatchNotification(message);
       } catch (error) {
         if (this.closing || controller.signal.aborted) return;
-        console.error(`MCP HTTP event stream disconnected: ${errorMessage(error)}`);
+        this.warn(`HTTP event stream disconnected: ${errorMessage(error)}`);
       } finally {
         if (this.eventStreamAbort === controller) this.eventStreamAbort = undefined;
       }

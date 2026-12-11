@@ -354,6 +354,7 @@ export class Mcp extends Service {
   private async connect(config: McpServerConfig): Promise<ConnectedServer | null> {
     const client = createClient(config, this.authProvider);
     const label = config.name || config.id;
+    client.setWarningHandler((message) => this.ctx.logger("mcp").warn("%s: %s", label, message));
     client.setNotificationHandler(async (message) => {
       if (message.method === "notifications/resources/updated") {
         const uri = typeof message.params?.uri === "string" ? message.params.uri : "";
