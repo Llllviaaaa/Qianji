@@ -460,7 +460,7 @@ describe("ADR 0023 Phase 6: qianji_inspect core topics & core-override/global-sk
     const skinSource = readFileSync(join(skinDir, "client.tsx"), "utf8");
     expect(skinSource).toContain('import "./skin.global.css"');
     expect(skinSource).toContain("ctx.styles.injectGlobal(");
-    expect(skinSource).toContain("ctx.contributions.registerTheme(");
+    expect(skinSource).toContain("ctx.themeService.registerTheme(");
     expect(skinSource).toContain("ctx.effect(");
 
     const skinVerify = await verifyPluginDirectory(skinDir);

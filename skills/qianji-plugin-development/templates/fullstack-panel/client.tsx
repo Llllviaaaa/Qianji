@@ -87,21 +87,21 @@ function DemoPanelView() {
 }
 
 export const name = "demo-panel-client";
-export const inject = ["contributions", "styles"];
+export const inject = ["slots", "menuService", "styles"];
 
 export function apply(ctx: Context): void {
   ctx.styles.inject(PANEL_CSS, "panel");
 
-  ctx.contributions.registerRightWorkbenchTab({
+  ctx.slots.register("workbench.panes", {
     id: PANEL_TAB_ID,
-    label: "Demo Panel",
-    icon: <Blocks size={13} />,
-    render: () => <DemoPanelView />,
+    key: PANEL_TAB_ID,
+    meta: { label: "Demo Panel", icon: <Blocks size={13} /> },
+    component: () => <DemoPanelView />,
   });
 
-  // Right Workbench auto-discovers extension tabs in its switcher & Inspector.
+  // Right Workbench auto-discovers extension panes in its switcher & Inspector.
   // Pair with a quiet Tools menu item instead of cluttering the main topbar.
-  ctx.contributions.registerMenuItem({
+  ctx.menuService.register({
     id: "demo-panel-open-menu",
     location: "menubar.tools",
     label: "Open Demo Panel",

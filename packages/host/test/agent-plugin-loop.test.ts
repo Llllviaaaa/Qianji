@@ -528,7 +528,7 @@ export function apply(ctx: { tools: unknown; sessions: { list(): Promise<unknown
     );
     writeFileSync(
       join(clientMissingDir, "client.tsx"),
-      `export const inject = ["contributions", "styles"];
+      `export const inject = ["slots", "styles"];
 export function apply(ctx: { betterSidebar: { registerTab(d: unknown): void } }) {
   ctx.betterSidebar.registerTab({ id: "t" });
 }

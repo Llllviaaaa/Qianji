@@ -322,7 +322,7 @@ function buildDynamicSkinCss(config: GlobalSkinConfig): string {
 }
 
 export const name = ${JSON.stringify(`${pluginId}-client`)};
-export const inject = ["styles", "contributions"];
+export const inject = ["styles", "themeService"];
 
 export function apply(ctx: Context, config: GlobalSkinConfig = {}): void {
   const accent = sanitizeCssValue(config.accentColor, "#7c5cff");
@@ -331,7 +331,7 @@ export function apply(ctx: Context, config: GlobalSkinConfig = {}): void {
   const disposeGlobalCss = ctx.styles.injectGlobal(buildDynamicSkinCss(config), "dynamic-skin");
 
   // Register a matching Appearance theme selectable from Settings -> Appearance.
-  const disposeTheme = ctx.contributions.registerTheme({
+  const disposeTheme = ctx.themeService.registerTheme({
     id: "${toolPrefix}-skin",
     label: ${JSON.stringify(title)},
     mode: "dark",
