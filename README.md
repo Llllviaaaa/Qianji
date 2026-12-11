@@ -54,7 +54,7 @@
 flowchart TB
     Core["千机本地微内核 · Harness Host (100% Local + Windows DPAPI)<br/>统一记忆 2.0 · 定时调度 · MCP 连接器 · 浏览器/桌面控制 · 虚拟形象 · 全栈动态插件"]
 
-    Core --> Agent["🔧 Agent 形态（已落地 · 专注创造与工程）<br/>按项目分线程 · 自由分屏 IDE · Git 审查/PR 闭环<br/>Worktree 子代理 · Intelligent UI 画布 · ConPTY 终端"]
+    Core --> Agent["🔧 Agent 形态（已落地 · 专注创造与工程）<br/>按项目分线程 · 自由分屏 IDE · Git 审查<br/>Worktree 子代理 · Intelligent UI 画布 · ConPTY 终端"]
     Core --> Bot["🤖 Bot 形态（下一阶段 · 类似 MuseAI 主动陪伴）<br/>一键形态切换 · 单一跨天连续时间线 · Heartbeat 周期心跳<br/>虚拟形象与在线状态 · 主动提醒卡片 · 自主行动时间轴"]
 
     Bot <-->|"收到告警一键拉起工作区干活 ⇄ 干完交回后台继续值守"| Agent
@@ -65,7 +65,7 @@ flowchart TB
 | 对比维度 | 工程框架 / CLI (DSH / Claude Code / Cline) | 云端个人 Bot (MuseAI 等) | ⚡ 千机 (Qianji) |
 | :--- | :--- | :--- | :--- |
 | **产品形态** | 被动触发的 Agent 工具或可编程框架底座，常需 Node / Profile 配置 | 主动陪伴的云端聊天 Bot，但缺少本地研发工作台 | **一核双态原生桌面应用**：Tauri 2 + 单文件引擎，双击即用，面向 `Agent ⇄ Bot` 一键切换 |
-| **本地硬核研发力** | 强在代码循环，IDE 审查/画布/终端体验往往割裂或靠外部插件拼装 | 几乎无法深入操作本机仓库、Git Hunk 与本地终端 | **一体化自由分屏工作台**：CodeMirror 6、Hunk 审查与行内批注、`gh` PR 闭环、`Esc Esc` 时光机、真终端 |
+| **本地硬核研发力** | 强在代码循环，IDE 审查/画布/终端体验往往割裂或靠外部插件拼装 | 几乎无法深入操作本机仓库、Git Hunk 与本地终端 | **一体化自由分屏工作台**：CodeMirror 6、Hunk 审查与行内批注、`Esc Esc` 时光机、真终端 |
 | **可视化交互** | 以 Markdown 文本和轨迹日志为主 | 轻量提醒与消息卡片为主 | **Intelligent UI 双引擎**：对话里直接长出可调滑块、实时公式图表与隔离 CSP HTML 微应用 |
 | **主动值守与陪伴** | 缺少常驻个人时间线、Heartbeat 心跳与分身档案 | 体验成熟，但受限于云端权限与网络环境 | **底座已就绪，Bot 形态演进中**：单进程常驻托盘防休眠、定时任务、双层记忆、桌宠/形象系统已落地 |
 | **隐私与扩展性** | 本地可编程，但上游框架演进快、客户端容错门槛偏高 | 账号、邮箱、上下文与密钥依赖云端服务 | **100% 本地硬盘 + DPAPI 加密**：22 个故障隔离 UI 插槽、CSS `@scope` 沙箱，支持让 AI 现场热写插件 |
@@ -97,8 +97,8 @@ flowchart TB
 <table>
   <tr>
     <td width="50%" valign="top">
-      <strong>🔍 Codex 风格 Git Review 与 PR 闭环</strong><br/>
-      按未提交、暂存、上一轮快照、分支对比或历史提交查看 Diff；支持 Hunk 级暂存/取消暂存/丢弃，直接在代码行写下<strong>行内批注</strong>批量发给 Agent 修改；集成 <code>gh</code> 一键生成 PR 并回灌 CI 失败日志自动修复。
+      <strong>🔍 Codex 风格 Git Review</strong><br/>
+      按未提交、暂存、上一轮快照、分支对比或历史提交查看 Diff；支持 Hunk 级暂存/取消暂存/丢弃，直接在代码行写下<strong>行内批注</strong>批量发给 Agent 修改。
     </td>
     <td width="50%" valign="top">
       <strong>⏪ 无侵入快照 &amp; <code>Esc Esc</code> 时光机</strong><br/>

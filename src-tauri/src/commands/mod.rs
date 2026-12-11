@@ -8,6 +8,6 @@ pub(crate) mod desktop;
 pub(crate) mod git;
 pub(crate) mod packages;
 pub(crate) mod project;
-pub(crate) mod pull_request;
 pub(crate) mod settings;
 pub(crate) mod workspace;
+pub(crate) mod worktrees;

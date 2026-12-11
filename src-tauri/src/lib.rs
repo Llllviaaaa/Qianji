@@ -400,13 +400,8 @@ pub fn run() {
             terminal::terminal_close,
             harness_host::harness_endpoint,
             harness_host::restart_harness_host,
-            commands::pull_request::list_pull_requests,
-            commands::pull_request::checkout_pull_request,
-            commands::pull_request::pull_request_draft_prompt,
-            commands::pull_request::create_pull_request,
-            commands::pull_request::get_pull_request_detail,
-            commands::pull_request::worktrees::list_worktrees,
-            commands::pull_request::worktrees::create_worktree
+            commands::worktrees::list_worktrees,
+            commands::worktrees::create_worktree
         ])
         .build(tauri::generate_context!())
         .expect("error while building Qianji");

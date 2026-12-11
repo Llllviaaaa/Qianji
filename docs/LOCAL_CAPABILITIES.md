@@ -14,7 +14,7 @@
 | 工作区与 Worktree | 已完成 | 本地或 worktree 新任务、创建/打开 worktree、工作区信任门禁、右侧自由分屏平铺工作台（代码空间/Git 审查/预览/终端/侧边聊天/画布）、资源管理器与外部编辑器打开 |
 | 权限与轻量沙箱 | 已完成 | `read-only`/`ask`/`workspace-write`/`full-access` 审批策略（含 `powershell` 回退对齐与默认 `allowForcePush: false`）；实验性 Windows 轻量沙箱（环境变量脱敏、`.qianji/sandbox-tmp` 重定向、Windows Job Object 进程数限制与高危系统命令拦截）及 `.wsb` / Dev Container 外部强隔离配置导出 |
 | 本地长期记忆与技能 | 已完成 | 渐进式双层 Memory 2.0（`~/.qianji/memory.md` 全局 + `<repo>/.qianji/memory.md` 项目独立开关、超 `inlineMaxChars` 自动转为索引目录、`search`/切片 `read`/`upsert_section` 与 Unified Diff 审批）；应用内技能中心（含插件附带技能并实时同步 `/skill:<name>`） |
-| Git Review 与 PR 闭环 | 已完成 | index/worktree 状态、hunk 级 stage/revert、代码行内批注批量发送 Agent、二进制/纯重命名/超大 diff 专门状态卡片；基于本机 `gh` 的桌面端 PR 创建（AI 生成标题与正文，遵守 `pullRequestInstructions`）及 PR 审查评论/CI 失败一键回灌对话修复 |
+| Git Review | 已完成 | index/worktree 状态、hunk 级 stage/revert、代码行内批注批量发送 Agent、二进制/纯重命名/超大 diff 专门状态卡片 |
 | 本地终端 | 已完成 | 真实 PTY（可停靠底部抽屉或右侧工作台分屏）、多 tab、自定义 Shell 启动参数（`terminalShellArgs`）、退出码徽章、选区或最近输出一键发送到对话，默认不自动污染模型上下文 |
 | 本地定时任务 | 已完成 | 创建、暂停、立即运行、安全权限快照、运行记录、结果会话；仅 App 与电脑运行时触发 |
 | Browser / Computer | 已完成 | `browser_*` / `computer_*` 延迟按需扩展；页面/桌面截图与状态可见；控制会话与交互动作受审批控制 |

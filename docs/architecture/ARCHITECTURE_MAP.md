@@ -87,7 +87,7 @@ Verified cycle-free and boundary-clean by [`tests/test-package-boundaries.test.t
   - `computer.rs` -> `computer/{capture, window, uia, input}.rs` (`#[cfg(windows)]`)
   - `commands/desktop.rs` -> `commands/desktop/{editor_catalog, editors, launchers}.rs`
   - `commands/git.rs` -> `commands/git/{snapshot, mutations, checkpoints}.rs`
-  - `commands/pull_request.rs` -> `commands/pull_request/{gh_cli, worktrees}.rs`
+  - `commands/pull_request.rs` -> `commands/worktrees.rs` (the uncalled pull request commands were deleted, R2-75)
   - `desktop_log.rs` -> `desktop_log/{crash, lifecycle, redact}.rs`
   - `config.rs` -> `config.rs` (retains `pub(crate) struct AppSettings`) + `config/storage.rs`
   - `webview_guard.rs` -> `webview_guard/policy.rs`
@@ -134,6 +134,5 @@ All public compatibility guarantees remain 100% preserved and tracked in [PENDIN
 - Legacy `ctx.contributions` & `dsh-better-sidebar` shim (PD-02)
 - `PID_HARNESS_TOKEN` / `PID_COMPUTER_HELPER` / `<workspace>/.pid/` fallbacks (PD-03)
 - `host.*` factory vs `src/builtin-plugins/*` fallback views & `SideChatPanel` parity (PD-04)
-- All 63/63 Rust `#[tauri::command]` wire handlers (PD-05)
 - Safe Mode (`Ctrl+Shift+Alt+R` / `--safe-mode`), slot Abdication, and overridable backend `agent-loop`
 - All `.pid-*` legacy CSS selectors (PD-07)

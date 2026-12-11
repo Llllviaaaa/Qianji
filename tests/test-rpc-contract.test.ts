@@ -43,14 +43,6 @@ for (const { file, text } of sources) {
 
 /** `invoke<Result>("command_name", …)` in the renderer. */
 const INVOKE = /\binvoke(?:<[^"']*?>)?\(\s*["'](\w+)["']/g;
-/** Registered but never invoked. Whether to delete them is PD-05; do not add to this list. */
-const UNUSED_COMMANDS = [
-  "list_pull_requests",
-  "checkout_pull_request",
-  "pull_request_draft_prompt",
-  "create_pull_request",
-  "get_pull_request_detail",
-];
 const invoked = new Set(
   sources.filter(({ file }) => file.startsWith("src/")).flatMap(({ text }) => [...text.matchAll(INVOKE)].map((m) => m[1] ?? "")),
 );
@@ -69,7 +61,7 @@ describe("Tauri command names", () => {
   });
 
   it("registered by the desktop shell are used by the renderer", () => {
-    expect([...commands].filter((name) => !invoked.has(name))).toEqual(UNUSED_COMMANDS);
+    expect([...commands].filter((name) => !invoked.has(name))).toEqual([]);
   });
 });
 
