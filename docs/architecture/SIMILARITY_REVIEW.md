@@ -6,6 +6,8 @@ Records what was decided about every near-duplicate found in round 2, so the sam
 
 Reproduce with `node scripts/find-similar-functions.mjs` (functions of 60+ tokens in different files, 50% shingle overlap, identifiers blanked). After R2-65: **40 pairs** (50 before R2-64). Numbers are the script's output order.
 
+A run after R2-76 reports 43 pairs, so the numbers have shifted. The three added pairs match `existingDirectories` (R2-71) against `dedupeWorkspaces`, `sanitizeCustomLevelList` and `uniquePluginCandidates`: de-duplication loops over different keys, kept.
+
 | Verdict | Pairs | Count |
 |---|---|---|
 | Pane tiling in the kernel and in the built-in workbench: needs [PD-13](PENDING_DECISIONS.md) or PD-04 | 1, 3, 5, 8, 10, 13, 18, 29 | 8 |
