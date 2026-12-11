@@ -6,7 +6,7 @@ import {
   fetchWithOAuthRetry,
   renderOAuthCallbackHtml,
   startOAuthLoopbackServer,
-} from "../src/bot/connectors/oauth-shared.ts";
+} from "../src/connectors/oauth-shared.ts";
 
 describe("bot oauth-shared", () => {
   it("encodes base64url, generates S256 PKCE bundles, and escapes HTML", () => {

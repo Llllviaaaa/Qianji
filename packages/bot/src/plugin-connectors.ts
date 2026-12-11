@@ -3,11 +3,10 @@
  * allowing Host plugins to register dynamic Connectors with custom `connect`,
  * `disconnect`, `status`, and Heartbeat `patrol` lifecycle hooks.
  */
-import { bindCallerEffect } from "@qianji/kernel";
+import { bindCallerEffect, getCurrentMountingPluginId } from "@qianji/kernel";
 import type { ConnectorAuthMode, ConnectorCategory } from "@qianji/protocol";
 import { Context, Service } from "@deepseek-ai/cordis";
 import type { PluginConnectorManifest } from "@qianji/protocol";
-import { getCurrentMountingPluginId } from "./plugin-scopes.ts";
 
 export interface HostConnectorPatrolDelta {
   title: string;

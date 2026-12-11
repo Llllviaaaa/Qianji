@@ -4,7 +4,7 @@
  */
 import type { Mcp } from "@qianji/mcp";
 import type { BotConnectorTestKind } from "@qianji/protocol";
-import type { McpOAuthTokenStore } from "../../mcp-oauth-store.ts";
+import type { McpOAuthTokenStore } from "../mcp-oauth-store.ts";
 import { buildDefaultAwareness, buildDefaultConnectorsConfig, type PersistedBotState } from "../defaults.ts";
 import { syncCalendarEvents } from "./calendar-connector.ts";
 import { syncGitHubRepos, syncNotionPages } from "./cloud-connectors.ts";

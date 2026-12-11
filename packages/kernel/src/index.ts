@@ -16,6 +16,9 @@ export {
 export * from "./zip.ts";
 export * from "./git-process.ts";
 export * from "./path-containment.ts";
+export * from "./loopback-port.ts";
+export * from "./token.ts";
+export * from "./plugin-context.ts";
 
 /** Cordis `FiberState` numeric constants (`@deepseek-ai/cordis` enum values). */
 export const CordisFiberState = {

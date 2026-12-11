@@ -31,17 +31,17 @@ import { Sessions } from "@qianji/session";
 import { SystemPrompt } from "@qianji/system-prompt";
 import { Tools } from "@qianji/tools";
 import { Ui } from "@qianji/ui";
-import * as botPlugin from "../packages/host/src/bot/index";
+import * as botPlugin from "../packages/bot/src/index";
 import {
   GITHUB_OAUTH_SERVER_ID,
   pollGitHubDeviceFlow,
   runGitHubLoopbackOAuthFlow,
   startGitHubDeviceFlow,
-} from "../packages/host/src/bot/connectors/github-oauth";
-import { googleOAuthVaultServerId, runGoogleOAuthFlow } from "../packages/host/src/bot/connectors/google-oauth";
-import { runMcpOAuthFlow } from "../packages/host/src/bot/connectors/mcp-oauth";
+} from "../packages/bot/src/connectors/github-oauth";
+import { googleOAuthVaultServerId, runGoogleOAuthFlow } from "../packages/bot/src/connectors/google-oauth";
+import { runMcpOAuthFlow } from "../packages/bot/src/connectors/mcp-oauth";
 import { createHost } from "../packages/host/src/host";
-import { McpOAuthTokenStore, mcpOAuthSecretKey } from "../packages/host/src/mcp-oauth-store";
+import { McpOAuthTokenStore, mcpOAuthSecretKey } from "../packages/bot/src/mcp-oauth-store";
 import { BOT_VIEW_KEYS, loadLazyViews } from "./helpers/lazyViews";
 import { botModePlugin } from "../src/builtin-plugins/bot-mode";
 import { CONNECTOR_CATALOG } from "../src/builtin-plugins/bot-mode/botConnectorCatalog";

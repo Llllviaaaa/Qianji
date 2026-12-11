@@ -20,14 +20,14 @@ import "@qianji/ui";
 import type { BuiltinPluginDefinition } from "./agent-plugins.ts";
 import { ClientBundleRegistry, registerPluginsHttpRoute } from "./client-bundles.ts";
 import { collectActivePluginSkillRoots, type ActivePluginSkillRoot, type ResolvedCandidate } from "./plugin-candidates.ts";
-import { HostConnectorsService } from "./plugin-connectors.ts";
+import { HostConnectorsService } from "@qianji/bot";
+import { getCurrentMountingPluginId } from "@qianji/kernel";
 import { installPlugin, removeUserPluginFiles, updateInstalledPlugin } from "./plugin-installer.ts";
 import { scanPluginsDirectory } from "./plugin-manifest.ts";
 import { canonicalPath, pathComparisonKey } from "./plugin-paths.ts";
 import { reconcilePluginFibers } from "./plugin-reconciler.ts";
 import { PluginRuntimeState, type ResetPluginDiagnosticOptions } from "./plugin-runtime-state.ts";
 import {
-  getCurrentMountingPluginId,
   validateAndWritePluginScopePatch,
   writePluginConfigPatch,
   writePluginEnabledPatch,

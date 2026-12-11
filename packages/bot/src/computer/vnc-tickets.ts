@@ -11,8 +11,8 @@ import { createServer, type IncomingMessage, type Server } from "node:http";
 import { createConnection, type Socket } from "node:net";
 import type { Duplex } from "node:stream";
 import { WebSocket, WebSocketServer, type RawData } from "ws";
-import { listenOnLoopback } from "../../loopback-port.ts";
-import type { WebServer } from "../../web-server.ts";
+import { listenOnLoopback } from "@qianji/kernel";
+import type { BotUpgradeServer } from "../host-ports.ts";
 
 export const VNC_DESKTOP_UPGRADE_PATH = "/vnc/desktop/websockify";
 export const DEFAULT_WS_KEEPALIVE_MS = 20_000;
@@ -262,7 +262,7 @@ export class VncWsGateway {
   private readonly wss: WebSocketServer;
   private readonly activeCleanups = new Set<() => void>();
   private readonly keepaliveMs: number;
-  private webServer: WebServer | undefined;
+  private webServer: BotUpgradeServer | undefined;
   private unregisterUpgrade: (() => void) | undefined;
   private fallbackServer: Server | undefined;
   private fallbackPort: number | undefined;
@@ -291,7 +291,7 @@ export class VncWsGateway {
     return this.lastRejectionLog;
   }
 
-  attachWebServer(webServer: WebServer | undefined): void {
+  attachWebServer(webServer: BotUpgradeServer | undefined): void {
     this.unregisterUpgrade?.();
     this.unregisterUpgrade = undefined;
     this.webServer = webServer;

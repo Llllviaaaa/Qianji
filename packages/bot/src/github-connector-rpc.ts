@@ -8,7 +8,7 @@ import type { Credentials } from "@qianji/llm";
 import type { Mcp, McpServerConfig } from "@qianji/mcp";
 import { ErrorCode } from "@qianji/protocol";
 import { asObject, optString, reqString, rethrowRpcError, RpcError } from "@qianji/rpc";
-import type { McpOAuthTokenStore } from "../mcp-oauth-store.ts";
+import type { McpOAuthTokenStore } from "./mcp-oauth-store.ts";
 import { fetchGitHubViewerLogin } from "./connectors/cloud-connectors.ts";
 import {
   clearGitHubOAuthClientConfig,

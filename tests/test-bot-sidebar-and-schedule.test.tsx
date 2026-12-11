@@ -20,7 +20,7 @@ import { Tools } from "@qianji/tools";
 import { Ui } from "@qianji/ui";
 import { Schedule, nextRunAfter } from "../packages/schedule/src/index";
 import { createHost } from "../packages/host/src/host";
-import * as botHostPlugin from "../packages/host/src/bot/index";
+import * as botHostPlugin from "../packages/bot/src/index";
 import { BOT_VIEW_KEYS, loadLazyViews } from "./helpers/lazyViews";
 import { botModePlugin } from "../src/builtin-plugins/bot-mode";
 import { BotScheduledNlQuickBar } from "../src/builtin-plugins/bot-mode/BotScheduledEditorPane";

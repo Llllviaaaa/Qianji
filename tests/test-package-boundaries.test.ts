@@ -60,6 +60,10 @@ const LOOP_PACKAGE = "agent-loop";
  * entry means one feature depends on another feature's concrete behaviour.
  */
 const IMPLEMENTATION_EDGES: Record<string, string> = {
+  "bot -> browser": "Bot's live view drives a browser session",
+  "bot -> mcp": "Bot connectors configure and test servers through the MCP service's types",
+  "bot -> schedule": "Bot's proactive runs are scheduled tasks",
+  "bot -> tool-bash": "the Bot computer runs local commands through the same sandboxed shell as the bash tool",
   "memory -> permissions": "the memory tool denies or confirms writes by the session's effective permission mode",
   "session-search-fts -> session-jsonl": "the FTS index parses and walks the JSONL session files it indexes",
   "swarm -> pricing": "swarm telemetry estimates per-member and aggregate USD cost via the pricing catalog",

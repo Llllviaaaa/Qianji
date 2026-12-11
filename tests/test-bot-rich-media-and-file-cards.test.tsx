@@ -22,15 +22,15 @@ import { SystemPrompt } from "@qianji/system-prompt";
 import * as toolFs from "@qianji/tool-fs";
 import { textOutput, Tools } from "@qianji/tools";
 import { Ui } from "@qianji/ui";
-import { createExecutionGateway } from "../packages/host/src/bot/computer/execution-gateway";
-import { buildDefaultBotState } from "../packages/host/src/bot/defaults";
-import { buildBotSystemPrompt } from "../packages/host/src/bot/harness/bot-prompt";
+import { createExecutionGateway } from "../packages/bot/src/computer/execution-gateway";
+import { buildDefaultBotState } from "../packages/bot/src/defaults";
+import { buildBotSystemPrompt } from "../packages/bot/src/harness/bot-prompt";
 import {
   BOT_NATIVE_TOOL_SCHEMAS,
   executeBotNativeTool,
   type BotNativeToolsHost,
-} from "../packages/host/src/bot/harness/bot-tools";
-import * as botPlugin from "../packages/host/src/bot/index";
+} from "../packages/bot/src/harness/bot-tools";
+import * as botPlugin from "../packages/bot/src/index";
 import { createHost, type Host } from "../packages/host/src/host";
 import { WebServer } from "../packages/host/src/web-server";
 import { BOT_VIEW_KEYS, loadLazyViews } from "./helpers/lazyViews";

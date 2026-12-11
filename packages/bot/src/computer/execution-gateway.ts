@@ -1,9 +1,9 @@
 /**
  * Execution Node configuration validator, health probe, and single-port
  * `rokbot-execution/v1` authenticated HTTP/WebSocket gateway
- * (`packages/host/src/bot/computer/execution-gateway.ts`).
+ * (`packages/bot/src/computer/execution-gateway.ts`).
  */
-import { timingSafeTokenEqual } from "../../token.ts";
+import { timingSafeTokenEqual } from "@qianji/kernel";
 import http, { type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import https, { type ServerOptions as HttpsOptions } from "node:https";
 import net, { type AddressInfo, type Socket } from "node:net";

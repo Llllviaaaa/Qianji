@@ -18,9 +18,9 @@ import { Sessions } from "@qianji/session";
 import { SystemPrompt } from "@qianji/system-prompt";
 import { Tools } from "@qianji/tools";
 import { Ui } from "@qianji/ui";
-import { BotCompanionHarness, BotStateStore, DEFAULT_FEED_INSTRUCTIONS, ProactivePulseEngine } from "../packages/host/src/bot/index";
-import { registerBotRpcMethods } from "../packages/host/src/bot/bot-rpc";
-import { createBotHarnessHost } from "../packages/host/src/bot/harness/bot-tools-host";
+import { BotCompanionHarness, BotStateStore, DEFAULT_FEED_INSTRUCTIONS, ProactivePulseEngine } from "../packages/bot/src/index";
+import { registerBotRpcMethods } from "../packages/bot/src/bot-rpc";
+import { createBotHarnessHost } from "../packages/bot/src/harness/bot-tools-host";
 import { formatFeedRelativeTime } from "@qianji/protocol";
 
 class MockRpc extends Service implements RpcService {

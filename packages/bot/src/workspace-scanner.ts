@@ -8,7 +8,7 @@ import { extname, join, relative } from "node:path";
 import type { BrowserSession } from "@qianji/browser";
 import { writeFileAtomic } from "@qianji/kernel";
 import type { BotDocumentItem, BotMediaItem, BotServerMode, McpServerConfig } from "@qianji/protocol";
-import type { PluginManager } from "../plugin-manager.ts";
+import type { BotPluginDirectory } from "./host-ports.ts";
 import type { ComputerHelperInvoke } from "./computer/local-exec.ts";
 import type { ProcessProbeFn } from "./connectors/process-sensor.ts";
 import {
@@ -41,7 +41,7 @@ export interface BotStoreConfig {
   remoteUser?: string;
   remoteWorkDir?: string;
   processProbe?: ProcessProbeFn;
-  pluginManager?: () => PluginManager | undefined;
+  pluginManager?: () => BotPluginDirectory | undefined;
   /** True when mounted as the primary `agents` engine inside the dedicated Bot Harness Host. */
   asPrimaryAgent?: boolean;
   /** Persists Bot-scoped MCP server configs into Bot Host's isolated `harness.json` and reloads MCP. */

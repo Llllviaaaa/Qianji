@@ -6,12 +6,7 @@
 
 ## Open Decisions
 
-> **Decided 2026-12-11, being implemented ([ADR 0027](../adr/0027-retire-compatibility-layers.md))**: PD-06 (extract `@qianji/bot`), PD-12 (typed RPC method map). Their entries below stay until the work lands. Only PD-07 and PD-08 still need a decision.
-
-### PD-06: `packages/host/src/bot/` (60+ Files, ~19.6k LOC) & `BotCompanionHarness` Extraction
-- **Location**: `packages/host/src/bot/` (~58% of `packages/host` LOC) and `packages/host/src/bot/harness/bot-harness.ts` (425L).
-- **Why Deferred**: Extracting Bot into a dedicated `@qianji/bot` workspace package and unifying turn-execution primitives with `packages/agent-loop` is a significant package-topology change affecting build packaging (`prepare-harness-host.mjs`) and dual-harness isolation tests.
-- **Decision Needed**: Confirm whether Bot remains co-located inside `@qianji/host` or should be extracted into `@qianji/bot` in a follow-up initiative.
+> **Decided 2026-12-11, being implemented ([ADR 0027](../adr/0027-retire-compatibility-layers.md))**: PD-12 (typed RPC method map). Their entries below stay until the work lands. Only PD-07 and PD-08 still need a decision.
 
 ### PD-07: Legacy CSS Retirement & `.pid-*` Class Prefix Compatibility
 - **Location**: `src/styles.css` (pruned `8,433L -> 5,649L` in Wave 7B-CSS / PR `#214`, `@layer legacy`) and `src/styles/skin-*.css` (10,395L, `@layer skin`).
@@ -45,5 +40,6 @@
 | **PD-14** (editor) | The per-project editor choice was read but nothing wrote it | Deleted; the Settings default applies (approved 2026-12-11). The gateway half is resolved below. | R2-78 |
 | **PD-14** (gateway) | Nothing could start the execution node gateway | `qianji-harness gateway` starts it, with usage in [EXECUTION_NODE.md](../EXECUTION_NODE.md) (approved 2026-12-11, [ADR 0027](../adr/0027-retire-compatibility-layers.md)). It refuses plain HTTP except on loopback or a private network address. The services behind it are not part of this repository. | R3-5 |
 | **PD-15** | A workbench pane could not be dragged by its title | Pressing the title and moving drags the pane; a click still opens the switcher (approved 2026-12-11). | R2-79 |
+| **PD-06** | Bot was 58% of `@qianji/host` | Extracted into `@qianji/bot` (approved 2026-12-11, [ADR 0027](../adr/0027-retire-compatibility-layers.md)). It states what it needs from its host in `host-ports.ts` and does not depend on `@qianji/host`. Sharing turn execution with `agent-loop` was not part of the decision. | R3-7 |
 | **PD-09** | `bot-mode` and `swarm` were part of the startup bundle | Their views are `React.lazy` and the slot kernel suspends one entry at a time; registrations, shortcuts and subscriptions still run at startup (approved 2026-12-11, [ADR 0027](../adr/0027-retire-compatibility-layers.md)). The startup script went from 2,356 kB to 1,193 kB. | R3-6 |
 | **PD-10** | CI Workflow Branch Triggers (`.github/workflows/ci.yml`, `secret-scan.yml`) | Added `master` alongside `main` in `on.push.branches: [main, master]` while preserving all 40-char SHA action pins. | Wave 1 (PR `#208`, `b63b8fb`) |

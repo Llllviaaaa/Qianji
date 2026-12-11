@@ -48,7 +48,6 @@ import {
   bridgeScheduledRunToBotState, buildBotActivityTrace, isUntitledSideChatTitle, normalizeBotPath,
   recordSettledBotTurn, recordTurnProgressInState, updateSideChatRecord, type TurnRecordOptions,
 } from "./store-threads.ts";
-import { computerHelperPathFromEnv } from "../host-env.ts";
 import { applyVirtualServerPatch, refreshLiveLocalMetrics, runVirtualServerAction, type ServerRuntimeDeps, type VirtualServerPatch } from "./virtual-server.ts";
 import { applyBotConfigOverlay, readBotMemoryFile, readBotSoulFile, readFileMtimeShortDate, writeBotSoulFile, type BotStoreConfig } from "./workspace-scanner.ts";
 
@@ -93,7 +92,7 @@ export class BotStateStore {
       ensureLoaded: () => this.ensureLoaded(),
       persist: () => this.persistState(),
       getBotWorkspaceDir: () => this.botWorkspaceDir,
-      getComputerHelperPath: () => this.config.computerHelperPath ?? computerHelperPathFromEnv(),
+      getComputerHelperPath: () => this.config.computerHelperPath,
       vault: this.vault,
       approvalBridge: {
         enqueueApproval: (entry, rawCommand, ttlMs) => this.enqueueApproval(entry, rawCommand, ttlMs),

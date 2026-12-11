@@ -6,7 +6,7 @@
  * tokens (`google-oauth/<connectorId>`), matching ChatGPT / Grok / Meta Muse native connectors.
  */
 import { cloudApiBase } from "./api-base.ts";
-import type { McpOAuthTokenStore } from "../../mcp-oauth-store.ts";
+import type { McpOAuthTokenStore } from "../mcp-oauth-store.ts";
 import { summarizeCalendarDay, type CalendarSyncResult } from "./calendar-connector.ts";
 import type { FetchedEmail } from "./email-connector.ts";
 import { encodeBase64UrlUtf8, normalizeGmailMessage } from "./gmail-message.ts";

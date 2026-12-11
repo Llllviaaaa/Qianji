@@ -17,7 +17,7 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { writeFileAtomic } from "@qianji/kernel";
-import { migrateWorkspaceArtifacts } from "./bot/storage-paths.ts";
+import { migrateWorkspaceArtifacts } from "@qianji/bot";
 import { errorMessage } from "@qianji/protocol";
 
 const MIGRATION_MARKER = ".migrated-v1";

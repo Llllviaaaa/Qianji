@@ -6,7 +6,7 @@
  * (`packages/host/src/bot/connectors/github-tools.ts`).
  */
 import type { Tools } from "@qianji/tools";
-import type { McpOAuthTokenStore } from "../../mcp-oauth-store.ts";
+import type { McpOAuthTokenStore } from "../mcp-oauth-store.ts";
 import { githubApiFetch } from "./github-oauth.ts";
 
 function validateOwnerRepo(raw: unknown): string {

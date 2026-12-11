@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cloudApiBase } from "../src/bot/connectors/api-base.ts";
+import { cloudApiBase } from "../src/connectors/api-base.ts";
 
 describe("cloudApiBase", () => {
   it("prefers the override, then the environment variable, then the public endpoint", () => {

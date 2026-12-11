@@ -12,7 +12,7 @@ const repoRoot = join(import.meta.dirname, "..");
  */
 const DIRECT_WRITES: Record<string, string> = {
   "packages/browser/src/profile-lock.ts": "creates a lock file exclusively",
-  "packages/host/src/bot/computer/local-exec.ts": "edits the user's files in place, as the model asked",
+  "packages/bot/src/computer/local-exec.ts": "edits the user's files in place, as the model asked",
   "packages/host/src/crash-guard.ts": "fallback while the process is already crashing",
   "packages/host/src/diagnostics.ts": "new export file",
   "packages/host/src/plugin-installer.ts": "file in a staging directory",

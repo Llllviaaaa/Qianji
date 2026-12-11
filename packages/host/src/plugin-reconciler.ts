@@ -16,7 +16,7 @@ import { importExternalModule, installHostModuleBridge } from "./plugin-bridge.t
 import { resolveCandidates, type ResolvedCandidate } from "./plugin-candidates.ts";
 import { pathComparisonKey } from "./plugin-paths.ts";
 import type { MountedFiber, PluginRuntimeState } from "./plugin-runtime-state.ts";
-import { runWithPluginId } from "./plugin-scopes.ts";
+import { runWithPluginId } from "@qianji/kernel";
 import { errorDetailWithStack, flushImmediate, resolveCordisPluginExport, signatureOf } from "./plugin-util.ts";
 
 interface PreparedCandidate {

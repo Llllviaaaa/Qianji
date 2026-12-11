@@ -12,8 +12,8 @@ import "@qianji/schedule";
 import type { ScheduledRun } from "@qianji/schedule";
 import "@qianji/session";
 import "@qianji/tools";
-import { McpOAuthTokenStore } from "../mcp-oauth-store.ts";
-import { HostConnectorsService } from "../plugin-connectors.ts";
+import { McpOAuthTokenStore } from "./mcp-oauth-store.ts";
+import { HostConnectorsService } from "./plugin-connectors.ts";
 import { registerBotRpcMethods } from "./bot-rpc.ts";
 import { BOT_WORKSPACE_INTERCEPTED_TOOLS } from "./computer/bot-computer-tools.ts";
 import { LocalPathGuardError } from "./computer/local-path-guard.ts";
@@ -347,3 +347,11 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
     registerBotRpcMethods(rpcCtx, store, pulseEngine, config.pluginManager, mcpOAuthStore);
   });
 }
+
+// What `@qianji/host` uses besides the plugin itself.
+export { createExecutionGateway, isPrivateNetworkHost } from "./computer/execution-gateway.ts";
+export type { BotPluginDirectory, BotUpgradeServer } from "./host-ports.ts";
+export { McpOAuthTokenStore } from "./mcp-oauth-store.ts";
+export { listConnectorsForPlugin } from "./plugin-connector-rpc.ts";
+export { HostConnectorsService, type HostConnectorRegistration } from "./plugin-connectors.ts";
+export { migrateWorkspaceArtifacts } from "./storage-paths.ts";

@@ -7,7 +7,7 @@
  */
 import { readFileSync } from "node:fs";
 import { requireFlagValue } from "./argv.ts";
-import { createExecutionGateway, isPrivateNetworkHost } from "./bot/computer/execution-gateway.ts";
+import { createExecutionGateway, isPrivateNetworkHost } from "@qianji/bot";
 
 const KEY_ENV = "QIANJI_EXECUTION_NODE_KEY";
 

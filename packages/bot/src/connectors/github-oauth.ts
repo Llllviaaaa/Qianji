@@ -7,7 +7,7 @@ import type { GitHubDeviceFlowStartResult, GitHubOAuthConfigSource, GitHubOAuthC
 export type { GitHubDeviceFlowStartResult, GitHubOAuthConfigSource };
 import { cloudApiBase } from "./api-base.ts";
 import type { Credentials } from "@qianji/llm";
-import type { McpOAuthTokenStore } from "../../mcp-oauth-store.ts";
+import type { McpOAuthTokenStore } from "../mcp-oauth-store.ts";
 import { fetchGitHubViewerLogin } from "./cloud-connectors.ts";
 import {
   buildGitHubTokenRecord,

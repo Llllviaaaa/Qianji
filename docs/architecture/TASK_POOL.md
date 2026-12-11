@@ -195,6 +195,6 @@ Branch `refactor/entropy-round-3`, stacked on round 2. Delete first, then restru
 - [x] **R3-4 — `ctx.contributions`** (PD-02): slot entries can name themselves (`meta`), `plugins/*`, templates and docs use `ctx.slots` and the frontend services, and the old API, its slot mirror and its host rendering paths are deleted. `test-retired-names` keeps it out; the SDK reference's examples are now type-checked against the offline declarations, which caught a wrong `StoreDecl`.
 - [x] **R3-5 — Execution node gateway command** (PD-14): `qianji-harness gateway`, documented in [EXECUTION_NODE.md](../EXECUTION_NODE.md); smoke-tested from the bundled `host.mjs` on Windows, not on Linux.
 - [x] **R3-6 — Lazy-load `bot-mode` and `swarm`** (PD-09): the startup script went from 2,356 kB to 1,193 kB (gzip 708 → 365 kB). `test-lazy-builtin-plugins` fails if either entry imports a view statically again.
-- [ ] **R3-7 — Extract `@qianji/bot`** (PD-06).
+- [x] **R3-7 — Extract `@qianji/bot`** (PD-06): 66 files moved out of `@qianji/host`, with `ctx.connectors` and the MCP OAuth store. Loopback listening, constant-time token comparison and the mounting-plugin context moved down to `@qianji/kernel`. `test-package-boundaries` lists the four new edges.
 - [ ] **R3-8 — Typed RPC method map** (PD-12).
 - [x] **R3-9 — MCP file writes were missing from a session's changes**: the renderer had its own edit rule; it now uses the protocol's.

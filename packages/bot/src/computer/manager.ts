@@ -19,7 +19,7 @@ import type {
 } from "@qianji/protocol";
 import type { ModelRef } from "@qianji/session";
 import type { ToolCall, ToolEnv, ToolOutput } from "@qianji/tools";
-import type { WebServer } from "../../web-server.ts";
+import type { BotUpgradeServer } from "../host-ports.ts";
 import type { PersistedBotState } from "../defaults.ts";
 import type { BotSecretVault } from "../store-proactive.ts";
 import {
@@ -104,7 +104,7 @@ export class VirtualComputerManager {
   }
 
   attachBroadcaster(fn: ((channel: string, payload: unknown) => void) | undefined): void { this.broadcaster = fn; }
-  attachWebServer(webServer: WebServer | undefined): void { this.vnc.attachWebServer(webServer); }
+  attachWebServer(webServer: BotUpgradeServer | undefined): void { this.vnc.attachWebServer(webServer); }
   setHarnessBusyProbe(fn: (() => boolean) | undefined): void { this.harnessBusyProbe = fn; }
   getActiveBox(): RemoteBox | null { return this.activeRemoteBox; }
   private emitComputerEvent(event: BotComputerEventNotification): void { this.broadcaster?.("bot/computer", event); }

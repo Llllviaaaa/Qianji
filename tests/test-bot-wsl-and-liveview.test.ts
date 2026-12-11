@@ -15,7 +15,7 @@ import { SystemPrompt } from "@qianji/system-prompt";
 import * as toolFs from "@qianji/tool-fs";
 import { textOutput, Tools } from "@qianji/tools";
 import { Ui } from "@qianji/ui";
-import * as botPlugin from "../packages/host/src/bot/index";
+import * as botPlugin from "../packages/bot/src/index";
 import { createHost } from "../packages/host/src/host";
 
 class InMemoryRpc extends Service implements RpcService {

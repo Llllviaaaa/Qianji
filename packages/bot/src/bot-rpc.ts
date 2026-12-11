@@ -12,8 +12,8 @@ import {
   type McpServerConfig,
 } from "@qianji/protocol";
 import { asObject, reqString, rethrowRpcError, RpcError } from "@qianji/rpc";
-import { McpOAuthTokenStore } from "../mcp-oauth-store.ts";
-import type { PluginManager } from "../plugin-manager.ts";
+import { McpOAuthTokenStore } from "./mcp-oauth-store.ts";
+import type { BotPluginDirectory } from "./host-ports.ts";
 import { registerBotConnectorRpcMethods } from "./bot-connector-rpc.ts";
 import { registerBotDiscoveryRpc } from "./bot-discovery-rpc.ts";
 import { registerBotFilesRpc } from "./bot-files-rpc.ts";
@@ -38,7 +38,7 @@ export function registerBotRpcMethods(
   rpcCtx: Context,
   store: BotStateStore,
   pulse: ProactivePulseEngine,
-  getPluginManager: () => PluginManager | undefined = () => undefined,
+  getPluginManager: () => BotPluginDirectory | undefined = () => undefined,
   mcpOAuthStore: McpOAuthTokenStore = new McpOAuthTokenStore(
     () => rpcCtx.get("credentials"),
   ),

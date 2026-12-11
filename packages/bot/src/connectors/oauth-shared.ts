@@ -12,8 +12,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { join } from "node:path";
 import type { Credentials } from "@qianji/llm";
-import { listenOnLoopback } from "../../loopback-port.ts";
-import type { McpOAuthTokenStore } from "../../mcp-oauth-store.ts";
+import { listenOnLoopback } from "@qianji/kernel";
+import type { McpOAuthTokenStore } from "../mcp-oauth-store.ts";
 import { escapeHtml } from "@qianji/protocol";
 
 /** Where one provider's user-entered OAuth app credentials live in the keychain. */

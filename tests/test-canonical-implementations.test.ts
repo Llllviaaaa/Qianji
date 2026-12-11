@@ -66,10 +66,10 @@ const CANONICAL_HOMES: Record<string, string | null> = {
   boundPort: null,
   boundWebServerPort: null,
   // Bot account connectors: one Gmail normalizer, one calendar day digest.
-  normalizeGmailMessage: "packages/host/src/bot/connectors/gmail-message.ts",
-  decodeBase64UrlUtf8: "packages/host/src/bot/connectors/gmail-message.ts",
-  extractMimePlainText: "packages/host/src/bot/connectors/gmail-message.ts",
-  summarizeCalendarDay: "packages/host/src/bot/connectors/calendar-connector.ts",
+  normalizeGmailMessage: "packages/bot/src/connectors/gmail-message.ts",
+  decodeBase64UrlUtf8: "packages/bot/src/connectors/gmail-message.ts",
+  extractMimePlainText: "packages/bot/src/connectors/gmail-message.ts",
+  summarizeCalendarDay: "packages/bot/src/connectors/calendar-connector.ts",
   formatClock: "packages/protocol/src/display-formats.ts",
   formatClockHm: null,
   // One formatter per label.
@@ -94,13 +94,13 @@ const CANONICAL_HOMES: Record<string, string | null> = {
   parseCodeCommentDirectives: "packages/protocol/src/message-formats.ts",
   stripCodeReviewDirectives: "packages/protocol/src/message-formats.ts",
   parseConfirmDiffSegments: null,
-  timingSafeTokenEqual: "packages/host/src/token.ts",
+  timingSafeTokenEqual: "packages/kernel/src/token.ts",
   sameToken: null,
   // In-plugin shared helpers.
   renderBotFileKindIcon: "src/builtin-plugins/bot-mode/botFileDisplay.tsx",
   formatBotFileBytes: "src/builtin-plugins/bot-mode/botFileDisplay.tsx",
   resolveSlotRegistry: "src/builtin-plugins/core-settings/resolveSlotRegistry.ts",
-  cloudApiBase: "packages/host/src/bot/connectors/api-base.ts",
+  cloudApiBase: "packages/bot/src/connectors/api-base.ts",
   normalizeBase: null,
   resolveGitHubApiBase: null,
   // Renderer tool-call readers (src/lib/toolArgs.ts).
@@ -134,7 +134,7 @@ const CANONICAL_HOMES: Record<string, string | null> = {
   crc32: "packages/kernel/src/zip.ts",
   buildZipArchive: null,
   computeCrc32: null,
-  parseFeedAttachment: "packages/host/src/bot/feed-payload.ts",
+  parseFeedAttachment: "packages/bot/src/feed-payload.ts",
   extractAttachment: null,
   extractMetricsCard: null,
   extractSourceLinks: null,
@@ -247,7 +247,7 @@ const CANONICAL_HOMES: Record<string, string | null> = {
 const ALLOWED_CLONES: Readonly<Record<string, string>> = {
   "once @ packages/kernel/src/index.ts == once @ src/kernel/services/shared.ts":
     "Idempotent disposer in bindCallerEffect (Host) and trackContextEffect (renderer); src/ imports only @qianji/protocol from packages/ (ADR 0005).",
-  "add @ src/kernel/services/shared.ts == onChange @ packages/host/src/plugin-connectors.ts == subscribe @ plugins/session-usage/store.ts == subscribe @ plugins/smart-rewind/store.ts":
+  "add @ src/kernel/services/shared.ts == onChange @ packages/bot/src/plugin-connectors.ts == subscribe @ plugins/session-usage/store.ts == subscribe @ plugins/smart-rewind/store.ts":
     "Set-based subscribe idiom in the renderer ServiceEmitter, the Host connector registry, and two bundled plugin stores that cannot import each other (ADR 0005, ADR 0017).",
   "failAll @ packages/mcp/src/client.ts == rejectPending @ packages/browser/src/cdp-client.ts":
     "Five-line pending-request teardown in two unrelated transports (CDP, MCP stdio); sharing it would add a package dependency for no shared rule.",

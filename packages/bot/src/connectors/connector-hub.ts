@@ -11,7 +11,7 @@ import type {
   BotLiveAwarenessSummary,
   PendingBotApproval,
 } from "@qianji/protocol";
-import type { McpOAuthTokenStore } from "../../mcp-oauth-store.ts";
+import type { McpOAuthTokenStore } from "../mcp-oauth-store.ts";
 import { buildDefaultAwareness, buildDefaultConnectorsConfig, type PersistedBotState } from "../defaults.ts";
 import { ensureBotWorkspaceDefaults } from "../store-actions.ts";
 import { isConnectorWriteAllowed } from "../store-proactive.ts";

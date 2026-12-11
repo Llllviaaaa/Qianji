@@ -13,8 +13,8 @@ import {
 } from "@qianji/protocol";
 import { asObject, reqString, rethrowRpcError, RpcError } from "@qianji/rpc";
 import type { ToolDefinition } from "@qianji/tools";
-import type { HostConnectorsService } from "../plugin-connectors.ts";
-import type { PluginManager } from "../plugin-manager.ts";
+import type { HostConnectorsService } from "./plugin-connectors.ts";
+import type { BotPluginDirectory } from "./host-ports.ts";
 import type { BotStateStore } from "./store.ts";
 
 function hasMissingRequiredConfig(
@@ -55,7 +55,7 @@ export function listConnectorsForPlugin(
 
 export function resolvePluginConnectorIdForTool(
   def: ToolDefinition,
-  manager: PluginManager | undefined,
+  manager: BotPluginDirectory | undefined,
   connectorsSvc: HostConnectorsService | undefined,
 ): string | undefined {
   if (def.connectorId) return def.connectorId;
@@ -73,7 +73,7 @@ export function resolvePluginConnectorIdForTool(
 export function registerBotPluginConnectorRpc(
   rpcCtx: Context,
   store: BotStateStore,
-  getManager: () => PluginManager | undefined,
+  getManager: () => BotPluginDirectory | undefined,
   notifyUpdated: (reason: string) => void,
 ): void {
   const getConnectorsSvc = (): HostConnectorsService | undefined =>

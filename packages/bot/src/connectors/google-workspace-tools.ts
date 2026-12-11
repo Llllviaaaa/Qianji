@@ -4,7 +4,7 @@
  * (`packages/host/src/bot/connectors/google-workspace-tools.ts`).
  */
 import type { Tools } from "@qianji/tools";
-import type { McpOAuthTokenStore } from "../../mcp-oauth-store.ts";
+import type { McpOAuthTokenStore } from "../mcp-oauth-store.ts";
 import {
   createGmailDraft,
   getGmailMessageById,

@@ -8,7 +8,7 @@
  */
 import type { Credentials } from "@qianji/llm";
 import type { McpHttpAuthProvider } from "@qianji/mcp";
-import { refreshMcpOAuthToken, type McpOAuthTokenRecord } from "./bot/connectors/mcp-oauth.ts";
+import { refreshMcpOAuthToken, type McpOAuthTokenRecord } from "./connectors/mcp-oauth.ts";
 
 const KEY_PREFIX = "mcp-oauth/";
 const EXPIRY_SKEW_MS = 60_000;

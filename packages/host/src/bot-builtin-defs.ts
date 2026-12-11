@@ -25,7 +25,7 @@ import * as toolFs from "@qianji/tool-fs";
 import * as toolGuards from "@qianji/tool-guards";
 import * as toolOutput from "@qianji/tool-output";
 import type { BuiltinPluginDefinition } from "./agent-plugins.ts";
-import * as botPlugin from "./bot/index.ts";
+import * as botPlugin from "@qianji/bot";
 import { createMcpHostPlugin, createPluginSkillsResolver, fileRevision } from "./builtin-feature-defs.ts";
 import * as commandsRpc from "./commands-rpc.ts";
 import { resolveDesktopBundledSkillRoots } from "./control.ts";

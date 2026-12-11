@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { testExecutionNodeHealth } from "../src/bot/computer/execution-gateway.ts";
+import { testExecutionNodeHealth } from "../../bot/src/computer/execution-gateway.ts";
 import { runGatewayCommand } from "../src/gateway-command.ts";
 
 const KEY = "k".repeat(43);
