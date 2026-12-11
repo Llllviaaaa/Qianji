@@ -10,6 +10,7 @@ import type {
   Frequency,
   BotSnapshotResult,
   ScheduledRunInfo,
+  ScheduleTaskNotification,
   ScheduledTaskInfo,
 } from "@qianji/protocol";
 import { botDataStore, botUiStore, patchBotUi, useBotSnapshot, useBotUiState, type BotScheduledSummary } from "./botUiAtoms";
@@ -169,28 +170,22 @@ export function syncBotScheduledTasks(
   });
 }
 
-export function applyScheduleTaskNotification(raw: unknown): void {
-  if (typeof raw !== "object" || raw === null) return;
-  const payload = raw as { id?: string; deleted?: boolean; task?: ExtendedTaskWire & { scope?: string } };
-  if (typeof payload.id !== "string") return;
-  if (payload.task?.scope === "agent") return;
+export function applyScheduleTaskNotification(payload: ScheduleTaskNotification): void {
+  if (typeof payload?.id !== "string") return;
   const current = botUiStore.get().scheduledTasks;
-  if (payload.deleted === true) {
+  if ("deleted" in payload) {
     patchBotUi({ scheduledTasks: current.filter((t) => t.id !== payload.id) });
     return;
   }
-  if (payload.task) {
-    const prevItem = current.find((t) => t.id === payload.id);
-    const updated = mapWireTaskToSummary({ ...payload.task, running: prevItem?.running });
-    const exists = current.some((t) => t.id === payload.id);
-    patchBotUi({ scheduledTasks: exists ? current.map((t) => (t.id === payload.id ? updated : t)) : [...current, updated] });
-  }
+  if (payload.task.scope === "agent") return;
+  const prevItem = current.find((t) => t.id === payload.id);
+  const updated = mapWireTaskToSummary({ ...payload.task, running: prevItem?.running });
+  const exists = current.some((t) => t.id === payload.id);
+  patchBotUi({ scheduledTasks: exists ? current.map((t) => (t.id === payload.id ? updated : t)) : [...current, updated] });
 }
 
-export function applyScheduleRunNotification(raw: unknown): void {
-  if (typeof raw !== "object" || raw === null) return;
-  const run = raw as ScheduledRunInfo;
-  if (typeof run.id !== "string" || typeof run.taskId !== "string") return;
+export function applyScheduleRunNotification(run: ScheduledRunInfo): void {
+  if (typeof run?.id !== "string" || typeof run.taskId !== "string") return;
   botScheduleRunsStore.set((prev) =>
     prev.some((r) => r.id === run.id) ? prev.map((r) => (r.id === run.id ? run : r)) : [run, ...prev].slice(0, 100),
   );

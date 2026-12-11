@@ -171,6 +171,6 @@ export function applyWorkbenchOpenNotification(
 export function bindWorkbenchNotifications(getContext: () => { cwd: string }): () => void {
   return harnessRuntimes.onNotification("workbench/open", (params) => {
     if (!params || typeof params !== "object") return;
-    applyWorkbenchOpenNotification(params as WorkbenchOpenNotification, getContext().cwd);
+    applyWorkbenchOpenNotification(params, getContext().cwd);
   });
 }

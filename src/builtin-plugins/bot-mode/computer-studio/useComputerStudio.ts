@@ -8,7 +8,6 @@ import type {
   BotBoxActionKind,
   BotBoxHandoffActionParams,
   BotBoxHandoffState,
-  BotComputerEventNotification,
   BotComputerSnapshot,
   BotExecutionNodeConfigInput,
   BotExecutionNodePublicConfig,
@@ -68,9 +67,7 @@ export function useComputerStudioRuntimeSync(ctx?: Context): void {
   useEffect(() => {
     syncComputerStudioFromBotSnapshot(botDataStore.get());
     if (rpcService === undefined) return undefined;
-    const offComputer = rpcService.onNotification("bot/computer", (raw) => {
-      applyComputerEventNotification(raw as BotComputerEventNotification);
-    });
+    const offComputer = rpcService.onNotification("bot/computer", applyComputerEventNotification);
     return () => offComputer();
   }, [rpcService]);
 

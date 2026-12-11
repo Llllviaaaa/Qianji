@@ -8,6 +8,7 @@ import type {
   CommandRunResult,
   PersistedEvent,
   RpcCallResult,
+  RpcNotificationOf,
   RpcParamsOf,
   SessionInfo as HostSessionInfo,
   SessionResult,
@@ -101,8 +102,8 @@ export class HarnessRuntimes {
     });
   }
 
-  onNotification(method: string, listener: (params: unknown) => void, options?: { eagerConnect?: boolean }): () => void {
-    return this.transport.onNotification(method, listener, options);
+  onNotification<M extends string>(method: M, listener: (params: RpcNotificationOf<M>) => void, options?: { eagerConnect?: boolean }): () => void {
+    return this.transport.onNotification(method, listener as (params: unknown) => void, options);
   }
 
   subscribe(listener: Listener): () => void {

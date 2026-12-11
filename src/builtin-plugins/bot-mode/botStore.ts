@@ -8,10 +8,8 @@ import type {
   BotServerConfigParams,
   BotAvatarPresetId,
   BotConnectorTestKind,
-  BotDesktopNotificationPayload,
   BotServerActionKind,
   BotTaskHandoffPayload,
-  McpStatusResult,
 } from "@qianji/protocol";
 import {
   applyScheduleRunNotification,
@@ -101,8 +99,7 @@ export function useBotController(ctx?: Context) {
     if (rpcService === undefined) return undefined;
     const offUpdated = rpcService.onNotification("bot/updated", () => void refresh());
     const offPluginChanged = rpcService.onNotification("plugin/changed", () => void refresh());
-    const offMcpChanged = rpcService.onNotification("mcp/changed", (raw) => {
-      const payload = raw as McpStatusResult | undefined;
+    const offMcpChanged = rpcService.onNotification("mcp/changed", (payload) => {
       if (Array.isArray(payload?.servers)) {
         patchBotUi({ mcpStatus: payload.servers });
       } else {
@@ -111,8 +108,7 @@ export function useBotController(ctx?: Context) {
     });
     const offSchedTask = rpcService.onNotification("schedule/task", applyScheduleTaskNotification);
     const offSchedRun = rpcService.onNotification("schedule/run", applyScheduleRunNotification);
-    const offNotif = rpcService.onNotification("bot/desktopNotification", (raw) => {
-      const payload = raw as BotDesktopNotificationPayload | undefined;
+    const offNotif = rpcService.onNotification("bot/desktopNotification", (payload) => {
       if (!payload?.title) return;
       navigationService?.showToast(
         `${payload.title}：${payload.body}`,

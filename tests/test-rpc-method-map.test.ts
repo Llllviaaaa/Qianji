@@ -1,7 +1,8 @@
 /**
  * `RpcMethodMap` (@qianji/protocol) is where a method's params and result are
- * declared; the compiler checks the Host handler and the renderer call against
- * it. These tests keep methods from slipping past that check.
+ * declared, and `RpcNotificationMap` where a notification's payload is; the
+ * compiler checks both ends against them. These tests keep a method or a
+ * notification from slipping past that check.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
@@ -25,11 +26,11 @@ function visit(node: ts.Node, fn: (node: ts.Node) => void): void {
   ts.forEachChild(node, (child) => visit(child, fn));
 }
 
-/** `"a.b"`, or the value of an exported `X_METHODS.key` constant. */
+/** `"a.b"`, or the value of an exported `X_METHODS.key` / `X_NOTIFICATIONS.key` constant. */
 function methodName(node: ts.Node): string | undefined {
   if (ts.isStringLiteralLike(node)) return node.text;
   if (ts.isComputedPropertyName(node)) return methodName(node.expression);
-  if (ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression) && node.expression.text.endsWith("_METHODS")) {
+  if (ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression) && /_(METHODS|NOTIFICATIONS)$/.test(node.expression.text)) {
     const constants = (protocol as Record<string, unknown>)[node.expression.text] as Record<string, string> | undefined;
     return constants?.[node.name.text];
   }
@@ -113,5 +114,57 @@ describe("RPC method map", () => {
       });
     }
     expect(overrides, "an explicit type argument skips the params check; remove it").toEqual([]);
+  });
+});
+
+const declaredNotifications = new Set<string>();
+for (const file of protocolFiles) {
+  visit(file, (node) => {
+    if (!ts.isInterfaceDeclaration(node) || node.name.text !== "RpcNotificationMap") return;
+    for (const member of node.members) {
+      if (member.name && ts.isStringLiteral(member.name)) declaredNotifications.add(member.name.text);
+    }
+  });
+}
+
+/** The name a call sends: `rpc.broadcast("a/b", …)`, `subscriber.notify(…)`, `this.broadcaster?.(…)`. */
+function sentNotification(node: ts.Node): string | undefined {
+  if (!ts.isCallExpression(node) || !ts.isPropertyAccessExpression(node.expression)) return undefined;
+  if (!["broadcast", "broadcaster", "notify"].includes(node.expression.name.text)) return undefined;
+  const [first] = node.arguments;
+  const name = first && methodName(first);
+  // `notifications/…` belongs to the MCP protocol, which `packages/mcp` speaks to other servers.
+  return name?.includes("/") && !name.startsWith("notifications/") ? name : undefined;
+}
+
+describe("RPC notification map", () => {
+  const sent = new Set<string>();
+  for (const file of hostFiles) {
+    visit(file, (node) => {
+      const name = sentNotification(node);
+      if (name !== undefined) sent.add(name);
+    });
+  }
+
+  it("declares every notification the Host sends", () => {
+    expect(sent.size).toBeGreaterThan(15);
+    expect([...sent].filter((name) => !declaredNotifications.has(name)), "declare it in RpcNotificationMap").toEqual([]);
+  });
+
+  it("declares no notification the Host does not send", () => {
+    expect([...declaredNotifications].filter((name) => !sent.has(name))).toEqual([]);
+  });
+
+  it("leaves a declared payload's type to the map at every renderer listener", () => {
+    const overrides: string[] = [];
+    for (const file of sources("src")) {
+      visit(file, (node) => {
+        if (!ts.isCallExpression(node) || !node.typeArguments || !ts.isPropertyAccessExpression(node.expression)) return;
+        const [first] = node.arguments;
+        const name = node.expression.name.text === "onNotification" && first ? methodName(first) : undefined;
+        if (name !== undefined && declaredNotifications.has(name)) overrides.push(`${file.fileName}: ${name}`);
+      });
+    }
+    expect(overrides, "remove the explicit type argument").toEqual([]);
   });
 });

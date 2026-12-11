@@ -134,8 +134,7 @@ export function subscribeSessionActivity(listener: (snapshot: ActiveSessionSnaps
       listener(buildActiveSessionSnapshot());
     }
   });
-  const offSessionEvent = internalHarnessRuntimes.onNotification("session/event", (rawParams) => {
-    const params = rawParams as { sessionId?: unknown; event?: { type?: unknown } } | undefined;
+  const offSessionEvent = internalHarnessRuntimes.onNotification("session/event", (params) => {
     const activeSessionId = internalUseAppStore.getState().sessionId;
     if (
       params?.sessionId === activeSessionId

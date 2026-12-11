@@ -15,12 +15,6 @@ import { lazy } from "react";
 import {
   SWARM_RPC_METHODS,
   SWARM_RPC_NOTIFICATIONS,
-  type SwarmAlertNotification,
-  type SwarmBoardNotification,
-  type SwarmConfigUpdatedNotification,
-  type SwarmMemberDeltaNotification,
-  type SwarmOpenNotification,
-  type SwarmUpdatedNotification,
 } from "@qianji/protocol";
 import {
   applySwarmAlertNotification, applySwarmBoardNotification, applySwarmConfigUpdatedNotification,
@@ -207,11 +201,11 @@ export const swarmBuiltinPlugin: Plugin.Object = {
       }
     });
 
-    ctx.rpcService.onNotification<SwarmUpdatedNotification>(SWARM_RPC_NOTIFICATIONS.updated, applySwarmUpdatedNotification);
-    ctx.rpcService.onNotification<SwarmBoardNotification>(SWARM_RPC_NOTIFICATIONS.board, applySwarmBoardNotification);
-    ctx.rpcService.onNotification<SwarmMemberDeltaNotification>(SWARM_RPC_NOTIFICATIONS.memberDelta, applySwarmMemberDeltaNotification);
-    ctx.rpcService.onNotification<SwarmConfigUpdatedNotification>(SWARM_RPC_NOTIFICATIONS.configUpdated, applySwarmConfigUpdatedNotification);
-    ctx.rpcService.onNotification<SwarmAlertNotification>(SWARM_RPC_NOTIFICATIONS.alert, (payload) => {
+    ctx.rpcService.onNotification(SWARM_RPC_NOTIFICATIONS.updated, applySwarmUpdatedNotification);
+    ctx.rpcService.onNotification(SWARM_RPC_NOTIFICATIONS.board, applySwarmBoardNotification);
+    ctx.rpcService.onNotification(SWARM_RPC_NOTIFICATIONS.memberDelta, applySwarmMemberDeltaNotification);
+    ctx.rpcService.onNotification(SWARM_RPC_NOTIFICATIONS.configUpdated, applySwarmConfigUpdatedNotification);
+    ctx.rpcService.onNotification(SWARM_RPC_NOTIFICATIONS.alert, (payload) => {
       applySwarmAlertNotification(payload);
       if (payload?.alert && !payload.alert.resolved && typeof window !== "undefined") {
         ctx.navigationService.showToast(
@@ -220,7 +214,7 @@ export const swarmBuiltinPlugin: Plugin.Object = {
         );
       }
     });
-    ctx.rpcService.onNotification<SwarmOpenNotification>(SWARM_RPC_NOTIFICATIONS.open, (payload) => {
+    ctx.rpcService.onNotification(SWARM_RPC_NOTIFICATIONS.open, (payload) => {
       if (payload?.swarmId !== undefined && payload.swarmId !== "") patchSwarmUi({ activeSwarmId: payload.swarmId });
       void syncSwarmsFromRpc(ctx, {
         ...(payload?.cwd !== undefined ? { cwd: payload.cwd } : {}),

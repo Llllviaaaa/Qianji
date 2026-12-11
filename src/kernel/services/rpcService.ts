@@ -4,7 +4,7 @@
  * Wraps Harness Host JSON-RPC calls (`call`), server notification subscriptions
  * (`onNotification`), reactive `hostStatus` tracking, and reconnect lifecycle hooks.
  */
-import type { RpcCallResult, RpcParamsOf } from "@qianji/protocol";
+import type { RpcCallResult, RpcListenerParams, RpcParamsOf } from "@qianji/protocol";
 import { Context, Service } from "@deepseek-ai/cordis";
 import { harnessRuntimes, type HostStatus } from "../../lib/harnessRuntime";
 import { useAppStore } from "../../store";
@@ -139,14 +139,14 @@ export class RpcService extends Service {
     return this.internal.transport.call<RpcCallResult<T, M>>(method, params as Record<string, unknown> | undefined, options);
   }
 
-  onNotification<T = unknown>(
-    method: string,
-    handler: (params: T) => void,
+  onNotification<T = never, M extends string = string>(
+    method: M,
+    handler: (params: RpcListenerParams<T, M>) => void,
     options?: RpcNotificationOptions,
   ): () => void {
     const safeHandler = (rawParams: unknown) => {
       try {
-        handler(rawParams as T);
+        handler(rawParams as RpcListenerParams<T, M>);
       } catch (error) {
         console.error(`[qianji-services:rpcService] notification "${method}" handler failed:`, error);
       }

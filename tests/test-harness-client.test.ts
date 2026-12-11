@@ -41,9 +41,9 @@ describe("harnessClient", () => {
 
     const seen: unknown[] = [];
     const unsubscribe = connection.onNotification((method, params) => seen.push({ method, params }));
-    host?.ctx.rpc.broadcast("session/event", { seq: 4 });
+    host?.ctx.rpc.broadcast("test/event", { seq: 4 });
     await connection.call("host.ping");
-    expect(seen).toEqual([{ method: "session/event", params: { seq: 4 } }]);
+    expect(seen).toEqual([{ method: "test/event", params: { seq: 4 } }]);
     unsubscribe();
 
     const failure = await connection.call("no.such.method").catch((error: unknown) => error);

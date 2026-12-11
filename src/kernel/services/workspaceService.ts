@@ -8,7 +8,6 @@
 import { Context, Service } from "@deepseek-ai/cordis";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import type { WorkspaceTrustChangedNotification } from "@qianji/protocol";
 import { agent } from "../../lib/agent";
 import { describeError } from "../../lib/errors";
 import { harnessRuntimes } from "../../lib/harnessRuntime";
@@ -102,8 +101,7 @@ export class WorkspaceService extends Service {
 
     const offTrust = harnessRuntimes.onNotification(
       "workspace/trustChanged",
-      (rawParams) => {
-        const payload = rawParams as WorkspaceTrustChangedNotification | undefined;
+      (payload) => {
         if (!payload || typeof payload !== "object") return;
         const activeCwd = this.effectiveCwd();
         const trustedList = Array.isArray(payload.trustedList) ? payload.trustedList : this.internal.trust.trustedList;

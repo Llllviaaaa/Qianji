@@ -7,6 +7,7 @@ export * from "./bot-connector-methods.ts";
 export * from "./bot-core-methods.ts";
 export * from "./provider-methods.ts";
 export * from "./rpc-method-map.ts";
+export * from "./rpc-notification-map.ts";
 export * from "./session-rpc-map.ts";
 export * from "./redact.ts";
 export * from "./self-guard.ts";

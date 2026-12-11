@@ -7,7 +7,7 @@
  * single home of method parameter validation (`asObject`, `reqString`, `optCwd`, ...).
  */
 import type {} from "@deepseek-ai/cordis";
-import type { RpcMethodMap, RpcMethodName } from "@qianji/protocol";
+import type { RpcMethodMap, RpcMethodName, RpcNotificationMap, RpcNotificationName } from "@qianji/protocol";
 
 declare module "@deepseek-ai/cordis" {
   interface Context {
@@ -48,5 +48,7 @@ export interface RpcService {
   /** The method names this host currently answers, `initialize` included. */
   methods(): string[];
   /** Send a JSON-RPC notification to every initialized connection. */
-  broadcast(method: string, params?: unknown): void;
+  broadcast<M extends RpcNotificationName>(method: M, params: RpcNotificationMap[M]): void;
+  /** A notification that is not declared. A declared name does not match this overload. */
+  broadcast<M extends string>(method: M extends RpcNotificationName ? never : M, params?: unknown): void;
 }

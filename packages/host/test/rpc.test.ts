@@ -158,10 +158,10 @@ describe("RPC gateway", () => {
     const ready = await connect(port);
     const fresh = await connect(port);
     await ready.call("initialize", initialize);
-    host?.ctx.rpc.broadcast("session/event", { seq: 1 });
+    host?.ctx.rpc.broadcast("test/event", { seq: 1 });
     await ready.call("host.ping");
     await fresh.call("host.ping");
-    expect(ready.notifications).toEqual([{ jsonrpc: "2.0", method: "session/event", params: { seq: 1 } }]);
+    expect(ready.notifications).toEqual([{ jsonrpc: "2.0", method: "test/event", params: { seq: 1 } }]);
     expect(fresh.notifications).toEqual([]);
     ready.socket.close();
     fresh.socket.close();

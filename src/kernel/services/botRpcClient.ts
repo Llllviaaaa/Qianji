@@ -5,7 +5,7 @@
  * `botHarnessRuntimes`) so Bot UI never shares RPC transport, notifications, or
  * reconnect status with the Agent workbench host (`/rpc`).
  */
-import type { RpcCallResult, RpcParamsOf } from "@qianji/protocol";
+import type { RpcCallResult, RpcListenerParams, RpcParamsOf } from "@qianji/protocol";
 import type { Context } from "@deepseek-ai/cordis";
 import { botHarnessRuntimes } from "../../lib/botHarnessRuntime";
 import type { HostStatus } from "../../lib/harnessRuntime";
@@ -26,9 +26,9 @@ export interface BotRpcClient {
     params?: RpcParamsOf<M>,
     options?: RpcCallOptions,
   ): Promise<RpcCallResult<T, M>>;
-  onNotification<T = unknown>(
-    method: string,
-    handler: (params: T) => void,
+  onNotification<T = never, M extends string = string>(
+    method: M,
+    handler: (params: RpcListenerParams<T, M>) => void,
     options?: RpcNotificationOptions,
   ): () => void;
   onReconnect(handler: () => void): () => void;
@@ -104,14 +104,14 @@ export function createBotRpcClient(
       }
       return transport.call<RpcCallResult<T, M>>(method, params, callOptions);
     },
-    onNotification<T = unknown>(
-      method: string,
-      handler: (params: T) => void,
+    onNotification<T = never, M extends string = string>(
+      method: M,
+      handler: (params: RpcListenerParams<T, M>) => void,
       notifOptions?: RpcNotificationOptions,
     ): () => void {
       const safeHandler = (rawParams: unknown) => {
         try {
-          handler(rawParams as T);
+          handler(rawParams as RpcListenerParams<T, M>);
         } catch (error) {
           console.error(`[qianji-services:rpcService.bot] notification "${method}" handler failed:`, error);
         }

@@ -71,8 +71,6 @@ export const mcpClient = {
   },
 
   onChanged(listener: (payload: McpChangedNotification) => void): () => void {
-    return harnessRuntimes.onNotification("mcp/changed", (params) => {
-      listener(params as McpChangedNotification);
-    });
+    return harnessRuntimes.onNotification("mcp/changed", listener);
   },
 };

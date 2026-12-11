@@ -102,14 +102,10 @@ export const pluginClient = {
   },
 
   onChanged(listener: (payload: PluginChangedNotification) => void): Unsubscribe {
-    return harnessRuntimes.onNotification("plugin/changed", (params) => {
-      listener(params as PluginChangedNotification);
-    });
+    return harnessRuntimes.onNotification("plugin/changed", listener);
   },
 
   onTrustChanged(listener: (payload: WorkspaceTrustChangedNotification) => void): Unsubscribe {
-    return harnessRuntimes.onNotification("workspace/trustChanged", (params) => {
-      listener(params as WorkspaceTrustChangedNotification);
-    });
+    return harnessRuntimes.onNotification("workspace/trustChanged", listener);
   },
 };
