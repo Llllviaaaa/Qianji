@@ -8,6 +8,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
+import { bundlePlaywright, writePlaywrightNotices } from "./bundle-playwright.mjs";
 import { syncBundledPluginAssets } from "./generate-plugin-types.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -69,8 +70,9 @@ await build({
       process.env.QIANJI_GITHUB_OAUTH_BROKER_URL ?? repoEnv.QIANJI_GITHUB_OAUTH_BROKER_URL ?? "",
     ),
   },
-  // ws loads these optional accelerators inside try/catch.
-  external: ["bufferutil", "utf-8-validate"],
+  plugins: [bundlePlaywright],
+  // Optional ws accelerators and Playwright's unused BiDi transport.
+  external: ["bufferutil", "utf-8-validate", "chromium-bidi/*"],
   // CommonJS dependencies bundled into ESM still call require() for Node built-ins.
   banner: {
     js: "import { createRequire as __qianjiCreateRequire } from 'node:module'; const require = __qianjiCreateRequire(import.meta.url);",
@@ -100,6 +102,7 @@ if (existsSync(manifestFile)) {
 }
 
 mkdirSync(outputDir, { recursive: true });
+writePlaywrightNotices(outputDir);
 // Clean up any legacy Child Session helper binaries if present.
 rmSync(join(outputDir, "qianji-win-desktop.exe"), { force: true });
 rmSync(join(outputDir, "qianji-enable-child-sessions.exe"), { force: true });

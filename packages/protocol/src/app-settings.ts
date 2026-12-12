@@ -131,6 +131,7 @@ export interface AppSettings {
   browserExecutable: string;
   computerEnabled: boolean;
   computerConfirmActions: boolean;
+  computerAllowPhysicalInput: boolean;
   mcpEnabled: boolean;
   mcpConfirmTools: boolean;
   mcpServers: McpServerConfig[];
@@ -234,6 +235,7 @@ export const DEFAULT_APP_SETTINGS: Required<AppSettings> = {
   browserExecutable: "",
   computerEnabled: true,
   computerConfirmActions: true,
+  computerAllowPhysicalInput: false,
   mcpEnabled: true,
   mcpConfirmTools: true,
   mcpServers: [],

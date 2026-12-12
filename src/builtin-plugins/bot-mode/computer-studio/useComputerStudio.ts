@@ -7,7 +7,6 @@ import { useBotRpcService, useFrontendService, useNavigationState } from "@qianj
 import type {
   BotBoxActionKind,
   BotBoxHandoffActionParams,
-  BotBoxHandoffState,
   BotComputerSnapshot,
   BotExecutionNodeConfigInput,
   BotExecutionNodePublicConfig,
@@ -21,6 +20,7 @@ import {
   applyComputerEventNotification,
   applyComputerStudioSnapshot,
   computerStudioSnapshotStore,
+  computerStudioUiStore,
   patchComputerStudioUi,
   syncComputerStudioFromBotSnapshot,
   useComputerStudioSnapshot,
@@ -256,22 +256,9 @@ export function useComputerStudio(ctx?: Context) {
 
   const triggerHandoff = useCallback(
     async (params: BotBoxHandoffActionParams): Promise<void> => {
-      const optimisticStatus: BotBoxHandoffState["status"] =
-        params.action === "start" ? "active" : params.action === "request" ? "requested" : "idle";
-      computerStudioSnapshotStore.set((prev) => ({
-        ...prev,
-        handoff: {
-          ...prev.handoff,
-          status: optimisticStatus,
-          ...(params.instruction !== undefined ? { instruction: params.instruction } : {}),
-          ...(params.reason !== undefined ? { instruction: params.reason } : {}),
-          ...(params.targetUrlOrApp !== undefined ? { targetUrlOrApp: params.targetUrlOrApp } : {}),
-        },
-      }));
-      if (params.action === "release") {
-        patchComputerStudioUi({ expandedDesktop: false });
-      }
-      if (rpcService === undefined) return;
+      if (!rpcService) return;
+      if (computerStudioUiStore.get().busyAction === "handoff") return;
+      // Only the Host can acknowledge that the automatic pointer has stopped.
       patchComputerStudioUi({ busyAction: "handoff" });
       try {
         const res = await rpcService.call(
@@ -283,14 +270,19 @@ export function useComputerStudio(ctx?: Context) {
           mirrorComputerSnapshotToBotStore(res.snapshot);
         } else if (res?.handoff) {
           computerStudioSnapshotStore.set((prev) => ({ ...prev, handoff: res.handoff }));
+        } else {
+          throw new Error("未收到接管状态");
+        }
+        if (params.action === "release") {
+          patchComputerStudioUi({ expandedDesktop: false });
         }
       } catch {
-        // Optimistic transition retained.
+        navigationService?.showToast("未能确认远程桌面接管状态，请检查连接后重试", "warning");
       } finally {
         patchComputerStudioUi({ busyAction: null });
       }
     },
-    [rpcService],
+    [navigationService, rpcService],
   );
 
   return {

@@ -5,14 +5,14 @@
  *
  * Portals directly to `document.body` below the 34px window titlebar (`top: 34px`,
  * `z-index: 420`) so no ancestor CSS `transform`, `overflow: hidden`, or Tauri drag
- * titlebar can ever trap or occlude exit controls. Opens directly interactive
- * (`viewOnly={false}`) with 3 guaranteed exit paths: top-right `✕ 关闭 / 退出全屏`,
+ * titlebar can ever trap or occlude exit controls. Opens in preview until handoff.
+ * The 3 exit paths are top-right `✕ 关闭 / 退出全屏`,
  * backdrop click, and capture-phase `Escape` key even while the VNC `<canvas>` has focus.
  */
 import { useCallback, useEffect, useRef, useState, type ReactElement } from "react";
 import { createPortal } from "react-dom";
 import type { Context } from "@deepseek-ai/cordis";
-import { Check, Loader2, Maximize2, Minimize2, Send, Settings, X } from "lucide-react";
+import { Check, Hand, Loader2, Maximize2, Minimize2, Send, Settings, X } from "lucide-react";
 import type RFB from "@novnc/novnc";
 import { openBotModal, useBotSnapshot } from "../botStore";
 import { BotVncCanvas } from "./BotVncCanvas";
@@ -32,7 +32,8 @@ export function BotDesktopViewerModal({ ctx }: { readonly ctx?: Context }): Reac
   const rfbRef = useRef<RFB | null>(null);
 
   const showLiveVnc = snap.box.desktopReady && snap.box.vncUrl !== null;
-  const isHandoffPending = snap.handoff.status === "requested" || snap.handoff.status === "active";
+  const isHandoffActive = snap.handoff.status === "active";
+  const canInput = isHandoffActive && ui.busyAction !== "handoff";
   const posterSrc = snap.latestScreenshotBase64
     ? `data:image/png;base64,${snap.latestScreenshotBase64}`
     : null;
@@ -81,19 +82,18 @@ export function BotDesktopViewerModal({ ctx }: { readonly ctx?: Context }): Reac
             <span className="qj-cs-live-dot" aria-hidden="true" />
             <span className="qj-rokbot-viewer-title">{displayName} 的电脑</span>
             <span className="qj-cs-vnc-status-pill">
-              {snap.handoff.status === "active" ? "正在控制" : showLiveVnc ? "实时交互" : "未连接"}
+              {!showLiveVnc ? "未连接" : isHandoffActive ? "正在控制" : "只读预览"}
             </span>
-            <span className="qj-rokbot-viewer-hint">鼠标键盘直连 · 按 Esc 退出</span>
+            <span className="qj-rokbot-viewer-hint">{isHandoffActive ? "点击画面后可输入 · " : ""}按 Esc 退出</span>
           </div>
 
           <div className="qj-rokbot-viewer-controls">
-            {showLiveVnc && (
+            {showLiveVnc && canInput && (
               <form
                 className="qj-cs-vnc-type-form"
                 onSubmit={(event) => {
                   event.preventDefault();
-                  if (rfbRef.current === null || vncConn !== "connected" || textDraft === "") return;
-                  rfbRef.current.viewOnly = false;
+                  if (!rfbRef.current || rfbRef.current.viewOnly || vncConn !== "connected" || textDraft === "") return;
                   typeOnDesktop(rfbRef.current, textDraft);
                   setTextDraft("");
                 }}
@@ -121,7 +121,19 @@ export function BotDesktopViewerModal({ ctx }: { readonly ctx?: Context }): Reac
               </form>
             )}
 
-            {isHandoffPending && (
+            {showLiveVnc && !isHandoffActive && (
+              <button
+                type="button"
+                data-testid="computer-vnc-takeover-btn"
+                disabled={ui.busyAction === "handoff"}
+                className="qj-cs-vnc-bar-btn primary"
+                onClick={() => void studio.triggerHandoff({ action: "start" })}
+              >
+                <Hand size={13.5} />
+                <span>接管控制</span>
+              </button>
+            )}
+            {isHandoffActive && (
               <button
                 type="button"
                 data-testid="computer-vnc-handback-btn"
@@ -175,8 +187,8 @@ export function BotDesktopViewerModal({ ctx }: { readonly ctx?: Context }): Reac
           {showLiveVnc && snap.box.vncUrl !== null ? (
             <BotVncCanvas
               wsUrl={snap.box.vncUrl}
-              viewOnly={false}
-              autoFocus
+              nodeRevision={snap.executionNode.revision}
+              viewOnly={!canInput}
               posterSrc={posterSrc}
               onRefreshUrl={async () => (await studio.refreshSnapshot()).box.vncUrl}
               onRfbReady={(client) => {

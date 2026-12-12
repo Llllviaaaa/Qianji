@@ -26,6 +26,7 @@ import * as toolFs from "@qianji/tool-fs";
 import { Tools } from "@qianji/tools";
 import { Ui } from "@qianji/ui";
 import * as botPlugin from "../packages/bot/src/index";
+import { BotSecretVault } from "../packages/bot/src/store-proactive";
 import { getBotNativeToolSchemas } from "../packages/bot/src/harness/bot-tools";
 import { runComputerUseSubagent } from "../packages/bot/src/computer/computer-use-subagent";
 import { isExplicitUserApprovalReply } from "../packages/bot/src/store-approvals";
@@ -236,6 +237,60 @@ describe("RokBot-aligned Virtual Computer & Local-Exec Architecture", () => {
       const fn = cleanups.pop();
       if (fn) await fn();
     }
+  });
+
+  it("stops even a late model response on takeover and resumes only for a new task after release", async () => {
+    const state = botPlugin.buildDefaultBotState({ mainSessionId: "bot", defaultCwd: tmpdir() });
+    const requests: string[] = [];
+    const manager = new botPlugin.VirtualComputerManager({
+      dataDir: tmpdir(), getBotWorkspaceDir: tmpdir, getComputerHelperPath: () => undefined,
+      vault: new BotSecretVault(), ensureLoaded: async () => state, persist: () => {},
+      fetchFn: async (input) => {
+        const path = new URL(String(input)).pathname;
+        requests.push(path);
+        if (path === "/health") return Response.json({
+          protocol: EXECUTION_NODE_PROTOCOL, ready: true, services: { exec: true, windows: true, desktop: true },
+        });
+        if (path === "/windows/screenshot") return Response.json({
+          mimeType: "image/png", dataBase64: SAMPLE_PNG_B64, width: 1, height: 1,
+        });
+        return Response.json({ ok: true });
+      },
+    });
+    cleanups.push(() => manager.dispose());
+    await manager.saveExecutionNode({ enabled: true, url: "https://box.example.com", token: VALID_TOKEN });
+    expect(requests).toEqual(["/health"]);
+    let notifyStarted = () => {};
+    let finishResponse = () => {};
+    const started = new Promise<void>((resolve) => { notifyStarted = resolve; });
+    const delayed = new Promise<void>((resolve) => { finishResponse = resolve; });
+    const args = {
+      sessionId: "bot", signal: new AbortController().signal, task: "test", model: { provider: "fixture", model: "vision" },
+      llm: {
+        async *stream(): AsyncIterable<StreamChunk> {
+          notifyStarted();
+          await delayed;
+          yield { type: "tool-call-start", index: 0, id: "late", name: "box_gui" };
+          yield { type: "tool-call-delta", index: 0, argumentsDelta: JSON.stringify({ action: "click", x: 1, y: 1 }) };
+          yield { type: "finish", reason: "tool-use" };
+        },
+      },
+    };
+    const pending = manager.runComputerUse(args);
+    await started;
+    await manager.handoff({ action: "start" });
+    await expect(manager.handoff({ action: "request" })).rejects.toThrow("已接管");
+    await expect(manager.runComputerUse(args)).rejects.toThrow("交还控制权");
+    await expect(manager.boxScreenshot()).rejects.toThrow("交还控制权");
+    await manager.handoff({ action: "release" });
+    finishResponse();
+    await expect(pending).rejects.toThrow("自动操作已停止");
+    await manager.handoff({ action: "request" });
+    await expect(manager.runComputerUse(args)).rejects.toThrow("交还控制权");
+    await manager.handoff({ action: "release" });
+    expect(requests).toEqual(["/health"]);
+    await manager.boxScreenshot();
+    expect(requests).toEqual(["/health", "/windows/screenshot"]);
   });
 
   it("validates ExecutionNode URLs/keys and proxies rokbot-execution/v1 with auth & traversal guards", async () => {

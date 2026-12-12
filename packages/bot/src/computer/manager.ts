@@ -66,6 +66,7 @@ export class VirtualComputerManager {
   private broadcaster: ((channel: string, payload: unknown) => void) | undefined;
   private harnessBusyProbe: (() => boolean) | undefined;
   private activeRemoteBox: RemoteBox | null = null;
+  private automation = new AbortController();
   private appliedRevision = "";
   private activeName: string | null = null;
   private pendingReload = false;
@@ -327,14 +328,35 @@ export class VirtualComputerManager {
   async handoff(params: BotBoxHandoffActionParams): Promise<{ handoff: BotBoxHandoffState; snapshot: BotComputerSnapshot }> {
     const st = await this.deps.ensureLoaded();
     this.ensureNodeRecord(st);
+    // A live viewer already has a connected node. Don't wait for another health probe to yield control.
+    const snapshot = this.lastSnapshot?.box.vncUrl ? this.buildEmbeddedSnapshot(st) : await this.getSnapshot();
+    if (params.action === "request" && st.boxHandoff?.status === "active") {
+      throw new Error("用户已接管远程桌面，请等待交还控制权。");
+    }
     const { next, desktopNotification } = transitionBoxHandoff(st.boxHandoff, params);
-    if (desktopNotification) this.emitDesktopNotification(desktopNotification);
     st.boxHandoff = next;
+    if (next.status !== "idle") this.stopAutomation();
+    snapshot.handoff = next;
+    syncVirtualServerFromSnapshot(st, snapshot);
     this.deps.persist();
-    const snapshot = await this.getSnapshot();
+    if (desktopNotification) this.emitDesktopNotification(desktopNotification);
     this.emitComputerEvent({ kind: "handoff", handoff: next });
     this.emitComputerEvent({ kind: "snapshot", snapshot });
     return { handoff: next, snapshot };
+  }
+
+  private stopAutomation(): void {
+    this.automation.abort(new Error("远程桌面自动操作已停止。"));
+    this.automation = new AbortController();
+  }
+
+  private async automationBox(signal: AbortSignal, observeOnly = false): Promise<RemoteBox> {
+    const { boxHandoff } = await this.deps.ensureLoaded();
+    signal.throwIfAborted();
+    if (boxHandoff?.status === "active" || (!observeOnly && boxHandoff?.status === "requested")) {
+      throw new Error("远程桌面正在等待人工操作，请在用户交还控制权后重试。");
+    }
+    return this.ensureActiveBox();
   }
 
   private async ensureActiveBox(): Promise<RemoteBox> {
@@ -384,19 +406,25 @@ export class VirtualComputerManager {
   }
 
   async boxScreenshot(signal?: AbortSignal): Promise<{ mimeType: string; dataBase64: string; width: number; height: number }> {
-    const box = await this.ensureActiveBox();
-    const shot = await box.screenshot(signal);
+    const operation = signal ? AbortSignal.any([signal, this.automation.signal]) : this.automation.signal;
+    const box = await this.automationBox(operation, true);
+    operation.throwIfAborted();
+    const shot = await box.screenshot(operation);
+    operation.throwIfAborted();
     this.latestScreenshotBase64 = shot.dataBase64;
     return shot;
   }
 
   async runComputerUse(params: { llm: Pick<LlmAdapter, "stream">; model: ModelRef; sessionId: string; task: string; signal: AbortSignal }): Promise<string> {
-    const box = await this.ensureActiveBox();
+    const signal = AbortSignal.any([params.signal, this.automation.signal]);
+    const box = await this.automationBox(signal);
+    signal.throwIfAborted();
     const result = await runComputerUseSubagent({
-      ...params,
+      ...params, signal,
       box,
-      onScreenshot: (b64) => { this.latestScreenshotBase64 = b64; },
+      onScreenshot: (b64) => { if (!signal.aborted) this.latestScreenshotBase64 = b64; },
       onRequestHandoff: async (reason, target) => {
+        signal.throwIfAborted();
         await this.handoff({ action: "request", instruction: reason, targetUrlOrApp: target, sessionId: params.sessionId });
       },
     });
@@ -417,6 +445,7 @@ export class VirtualComputerManager {
   }
 
   async dispose(): Promise<void> {
+    this.stopAutomation();
     this.activeRemoteBox = null;
     await this.vnc.close();
   }

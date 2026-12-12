@@ -21,6 +21,7 @@ const appVersion = (await import("../package.json", { with: { type: "json" } }))
 const pageOrigin = "http://tauri.localhost";
 const token = randomBytes(32).toString("base64url");
 const dataDir = mkdtempSync(join(tmpdir(), "qianji-harness-test-"));
+const browserSmoke = process.argv.includes("--browser");
 
 // A provider that records the key it is called with.
 let seenAuthorization = "";
@@ -115,7 +116,9 @@ ${JSON.stringify(created)}`);
 
   // Settings from the desktop, on stdin, apply without a restart.
   assert.equal((await call(6, "permission.get", { sessionId })).result?.permission, "ask");
-  child.stdin.write(`${JSON.stringify({ desktop: { settings: { permissionMode: "read-only", mcpEnabled: false }, configDir: dataDir } })}
+  // Use a profile inside the disposable dataDir so we can also check its lock is released.
+  const browserSettings = browserSmoke ? { browserHeadless: true, browserProfileMode: "persistent" } : {};
+  child.stdin.write(`${JSON.stringify({ desktop: { settings: { permissionMode: "read-only", mcpEnabled: false, ...browserSettings }, configDir: dataDir } })}
 `);
   let permission = "";
   for (let attempt = 0; attempt < 50 && permission !== "read-only"; attempt += 1) {
@@ -138,7 +141,7 @@ ${stderr}`);
     import { Context } from "@deepseek-ai/cordis";
     import { textOutput } from "@qianji/tools";
     export const name = "smoke-ext";
-    export const inject = ["tools"];
+    export const inject = ${JSON.stringify(browserSmoke ? ["tools", "commands"] : ["tools"])};
     export function apply(ctx: Context) {
       if (!(ctx instanceof Context)) throw new Error("duplicate Cordis instance");
       ctx.effect(() => ctx.tools.register({
@@ -147,6 +150,22 @@ ${stderr}`);
         parameters: { type: "object" },
         execute: () => textOutput("ok"),
       }), "smoke_ext_tool");
+      if (${browserSmoke}) ctx.effect(() => ctx.commands.register({
+        name: "smoke-browser",
+        description: "Exercise the packaged headless browser",
+        async execute(_args, env) {
+          const run = async (name, args) => {
+            const result = await ctx.tools.execute({ id: name, name, args }, env);
+            if (result.isError) throw new Error(name + ": " + result.content[0]?.text);
+            return result.details;
+          };
+          const html = '<title>idle</title><input><button onclick="document.title=this.previousElementSibling.value">Go</button>';
+          await run("browser_navigate", { url: "data:text/html," + encodeURIComponent(html) });
+          await run("browser_type", { ref: "e1", text: "smoke-clicked" });
+          const clicked = await run("browser_click", { ref: "e2" });
+          return { output: clicked.title };
+        },
+      }), "smoke-browser");
     }
   `);
   writeFileSync(join(extPluginDir, "client.tsx"), `
@@ -163,6 +182,24 @@ ${stderr}`);
   const clientJs = await clientRes.text();
   assert.match(clientJs, /window\.__ModuleLoader__\.load/);
   assert.match(clientJs, /smoke-client-ready/);
+
+  if (browserSmoke) {
+    const lock = join(dataDir, "browser-profile", ".qianji-browser.lock");
+    try {
+      const access = await call(301, "permission.set", { sessionId, permission: "full-access" });
+      assert.equal(access.error, undefined, JSON.stringify(access.error));
+      const clicked = await call(302, "command.run", { sessionId, name: "smoke-browser" });
+      assert.equal(clicked.result?.output, "smoke-clicked", JSON.stringify(clicked));
+      assert.ok(existsSync(lock), "browser must use the isolated smoke profile");
+    } finally {
+      await call(303, "permission.set", { sessionId, permission: "read-only" });
+      const disabled = await call(304, "plugin.disable", { id: "browser" });
+      assert.equal(disabled.error, undefined, JSON.stringify(disabled.error));
+      for (let i = 0; i < 100 && existsSync(lock); i++) await new Promise((done) => setTimeout(done, 100));
+      assert.ok(!existsSync(lock), "browser profile must close on unload");
+    }
+    console.log("harness-host: headless browser navigation, Playwright fill, click and cleanup passed");
+  }
 
   // Re-sending desktop settings must preserve user plugins in plugins.json.
   child.stdin.write(`${JSON.stringify({ desktop: { settings: { permissionMode: "read-only", mcpEnabled: false }, configDir: dataDir } })}\n`);

@@ -8,6 +8,9 @@ import type { AgentBrowserState, ComputerElementState, ComputerState, ImageConte
 export interface ToolOutput {
   images?: ImageContent[];
   details?: Record<string, unknown>;
+  text?: string;
+  finishedAt?: number;
+  isError?: boolean;
 }
 
 export function isGrokBrowserTool(name: string): boolean {
@@ -20,39 +23,55 @@ export function isGrokComputerTool(name: string): boolean {
   return tool === "computer" || tool.startsWith("computer_");
 }
 
-export function agentBrowserFromResult(result: ToolOutput, previous: AgentBrowserState | null): AgentBrowserState | null {
+export function agentBrowserFromResult(result: ToolOutput, previous: AgentBrowserState | null, tool?: string): AgentBrowserState | null {
+  if (result.isError || (previous && result.finishedAt !== undefined && result.finishedAt < previous.updatedAt)) return previous;
   const details = result.details;
-  const url = typeof details?.url === "string" ? details.url : previous?.url;
-  const title = typeof details?.title === "string" ? details.title : previous?.title;
+  // Session logs persist the browser's standard URL/Title header and image together, not details.
+  // Never parse a URL inside page text, or bind an old image to a newer address.
+  const header = /^(?:Screenshot captured\.\r?\n|Uploaded: [^\r\n]+\r?\n\r?\n)?URL: ([^\r\n]+)\r?\nTitle: ([^\r\n]*)/.exec(result.text ?? "");
+  const url = typeof details?.url === "string" ? details.url : header?.[1];
+  const title = typeof details?.title === "string" ? details.title : header?.[2];
   if (!url && !title && !result.images?.[0]) return previous;
+  const changedPage = tool === "browser_tabs" || tool === "browser_navigate" ||
+    (typeof details?.action === "string" && /^(?:create_tab|switch_tab|close_tab|navigate)$/.test(details.action));
+  if (!changedPage && !result.images?.[0] && url && previous?.url === url && previous.screenshot) return previous;
   return {
     url: url || "about:blank",
     title: title || url || "Agent 浏览器",
-    screenshot: result.images?.[0] ?? previous?.screenshot,
-    updatedAt: Date.now(),
+    screenshot: header && url !== header[1] ? undefined : result.images?.[0],
+    updatedAt: result.finishedAt ?? Date.now(),
   };
 }
 
 export function agentBrowserFromMessages(messages: UiMessage[]): AgentBrowserState | null {
-  for (let messageIndex = messages.length - 1; messageIndex >= 0; messageIndex -= 1) {
-    const calls = messages[messageIndex].toolCalls ?? [];
-    for (let callIndex = calls.length - 1; callIndex >= 0; callIndex -= 1) {
-      const call = calls[callIndex];
-      if (!isGrokBrowserTool(call.name)) continue;
-      const url = typeof call.details?.url === "string" ? call.details.url : "about:blank";
-      const title = typeof call.details?.title === "string" ? call.details.title : url;
-      return { url, title, screenshot: call.images?.[0], updatedAt: call.finishedAt ?? Date.now() };
+  let latest: AgentBrowserState | null = null;
+  for (const message of messages) {
+    // Parallel calls are stored in request order. Replay the actual completion order.
+    const calls = message.toolCalls?.filter(call => isGrokBrowserTool(call.name) && !call.running && !call.isError);
+    if (!calls?.length) continue;
+    calls.sort((a, b) => (a.finishedAt ?? message.timestamp) - (b.finishedAt ?? message.timestamp));
+    for (const call of calls) {
+      latest = agentBrowserFromResult({
+        text: call.result, details: call.details, images: call.images, finishedAt: call.finishedAt ?? message.timestamp,
+      }, latest, call.name);
     }
   }
-  return null;
+  return latest;
 }
 
-export function computerFromResult(result: ToolOutput, previous: ComputerState | null): ComputerState | null {
+export function computerFromResult(result: ToolOutput, previous: ComputerState | null, tool?: string): ComputerState | null {
   const details = result.details;
   const images = result.images;
+  // A failed switch revokes the previous grant too. Never label a screen
+  // capture with a window's title, or show pre-action pixels as fresh feedback.
+  if (tool === "computer_start" || tool === "computer_stop" || details?.action === "start" || details?.action === "stop") return null;
+  if (result.isError) return previous;
+  if (typeof details?.op === "string" || (typeof details?.windowHandle === "string" &&
+    (previous?.windowHandle !== details.windowHandle || details.action === "inspect"))) previous = null;
   const hasDesktopFrame = Boolean(images?.[0])
     || typeof details?.width === "number"
-    || typeof details?.height === "number";
+    || typeof details?.height === "number"
+    || Array.isArray(details?.elements);
   if (!hasDesktopFrame && !previous) return null;
   const elements = Array.isArray(details?.elements)
     ? details.elements.filter((element): element is ComputerElementState => Boolean(
@@ -93,7 +112,7 @@ export function computerFromMessages(messages: UiMessage[]): ComputerState | nul
     for (let callIndex = calls.length - 1; callIndex >= 0; callIndex -= 1) {
       const call = calls[callIndex];
       if (!isGrokComputerTool(call.name)) continue;
-      return computerFromResult({ images: call.images, details: call.details }, null);
+      return computerFromResult({ images: call.images, details: call.details, isError: call.isError }, null, call.name);
     }
   }
   return null;

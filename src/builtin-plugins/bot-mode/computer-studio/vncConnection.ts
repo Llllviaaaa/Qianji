@@ -36,6 +36,22 @@ export function isPasteKey(event: { readonly key: string; readonly code: string 
 
 export type DesktopRfbKeySink = Pick<RFB, "viewOnly" | "clipboardPasteFrom" | "sendKey">;
 
+/** A ticket authenticates the next handshake. Rotating it doesn't invalidate a live socket. */
+export function desktopConnectionKey(wsUrl: string, revision: string): string {
+  try {
+    const url = new URL(wsUrl);
+    url.searchParams.delete("ticket");
+    return JSON.stringify([url.href, revision]);
+  } catch {
+    return JSON.stringify([wsUrl, revision]);
+  }
+}
+
+export function setDesktopInput(client: Pick<RFB, "viewOnly" | "focusOnClick">, viewOnly: boolean): void {
+  client.viewOnly = viewOnly;
+  client.focusOnClick = !viewOnly;
+}
+
 /**
  * Places local clipboard text on the remote VNC clipboard and synthesizes `Ctrl+V`
  * (`⌘` on macOS is released before `V` so the remote Linux/VM desktop receives a clean `Ctrl+V`).
@@ -106,6 +122,7 @@ export function forwardPaste(screen: HTMLElement, client: DesktopRfbKeySink, sig
   screen.addEventListener(
     "paste",
     (event) => {
+      if (client.viewOnly) return;
       event.preventDefault();
       pasteOnDesktop(client, event.clipboardData?.getData("text/plain") ?? "", held);
     },
@@ -124,7 +141,7 @@ export async function openDesktopRfb(
     readonly RfbCtor?: typeof RFB;
   },
 ): Promise<RFB> {
-  const { password = "", viewOnly = false, signal: cancelled, events, RfbCtor } = options;
+  const { password = "", viewOnly = true, signal: cancelled, events, RfbCtor } = options;
   const Ctor = RfbCtor ?? (await import("@novnc/novnc")).default;
   if (cancelled.aborted) {
     throw new Error("VNC connection aborted");
@@ -134,7 +151,7 @@ export async function openDesktopRfb(
     credentials: { password, username: "", target: "" },
   });
   client.scaleViewport = true;
-  client.viewOnly = viewOnly;
+  setDesktopInput(client, viewOnly);
   client.background = "#111214";
 
   let ended = false;

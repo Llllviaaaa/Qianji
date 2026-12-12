@@ -8,6 +8,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { errorMessage } from "@qianji/protocol";
+import { PageReadiness } from "./page-readiness.ts";
 
 export interface BrowserTarget {
   id?: string;
@@ -27,7 +28,7 @@ export class CdpClient {
   private socket: WebSocket | null = null;
   private nextId = 1;
   private readonly pending = new Map<number, PendingCall>();
-  private readonly waiters = new Map<string, Set<(params: unknown) => void>>();
+  readonly page = new PageReadiness();
 
   get connected(): boolean {
     return this.socket?.readyState === WebSocket.OPEN;
@@ -46,8 +47,14 @@ export class CdpClient {
         reject(new Error("Could not connect to browser debugging endpoint"));
       }, { once: true });
     });
-    socket.addEventListener("message", (event) => this.handleMessage(String(event.data)));
-    socket.addEventListener("close", () => this.rejectPending(new Error("Browser connection closed")));
+    // After a tab switch, a late close or event from the previous socket
+    // must not cancel the new tab's commands or change its loading state.
+    socket.addEventListener("message", (event) => {
+      if (socket === this.socket) this.handleMessage(String(event.data));
+    });
+    socket.addEventListener("close", () => {
+      if (socket === this.socket) this.rejectPending(new Error("Browser connection closed"));
+    });
     this.socket = socket;
   }
 
@@ -65,23 +72,6 @@ export class CdpClient {
     });
     this.socket.send(JSON.stringify({ id, method, params }));
     return response;
-  }
-
-  waitFor(method: string, timeoutMs = 15_000): Promise<unknown> {
-    return new Promise((resolve, reject) => {
-      const timeout = setTimeout(() => {
-        this.waiters.get(method)?.delete(complete);
-        reject(new Error(`Timed out waiting for ${method}`));
-      }, timeoutMs);
-      const complete = (params: unknown) => {
-        clearTimeout(timeout);
-        this.waiters.get(method)?.delete(complete);
-        resolve(params);
-      };
-      const listeners = this.waiters.get(method) ?? new Set();
-      listeners.add(complete);
-      this.waiters.set(method, listeners);
-    });
   }
 
   close(): void {
@@ -107,9 +97,7 @@ export class CdpClient {
       else pending.resolve(message.result);
       return;
     }
-    if (message.method) {
-      for (const listener of this.waiters.get(message.method) ?? []) listener(message.params);
-    }
+    if (message.method) this.page.observe(message.method, message.params);
   }
 
   private rejectPending(error: Error): void {

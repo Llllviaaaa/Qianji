@@ -62,20 +62,29 @@ export async function waitForDownload(directory: string, before: Set<string>): P
   throw new Error("Timed out waiting for the browser download to complete");
 }
 
-export async function inspectPageSnapshot(cdp: CdpClient): Promise<PageSnapshot> {
+const nodeRefs = 'document[Symbol.for("qianji.browser.refs")]';
+
+export async function inspectPageSnapshot(cdp: CdpClient, firstRef: number): Promise<PageSnapshot> {
   const expression = `(() => {
+      // Keep refs attached to the same node across reordering and visibility
+      // changes. A cloned or replacement node must not inherit the old number.
+      const refs = ${nodeRefs} ??= new WeakMap();
+      let nextRef = ${firstRef};
       const clean = (value) => String(value || "").replace(/\\s+/g, " ").trim();
       const candidates = Array.from(document.querySelectorAll("a,button,input,textarea,select,summary,[role],[tabindex],[contenteditable='true']"))
         .filter((element) => element.getClientRects().length > 0 && getComputedStyle(element).visibility !== "hidden");
-      const elements = candidates.slice(0, 300).map((element, index) => {
-        const ref = index + 1;
-        element.setAttribute("data-qianji-ref", String(ref));
+      const elements = candidates.slice(0, 300).map((element) => {
+        if (!refs.has(element)) refs.set(element, nextRef++);
+        const ref = refs.get(element);
+        if (element.getAttribute("data-qianji-ref") !== String(ref)) {
+          element.setAttribute("data-qianji-ref", String(ref));
+        }
         const tag = element.tagName.toLowerCase();
         const role = element.getAttribute("role") || undefined;
         const text = clean(element.innerText || element.getAttribute("aria-label") || element.getAttribute("title") || element.getAttribute("name") || element.getAttribute("placeholder"));
         const href = element instanceof HTMLAnchorElement ? element.href : undefined;
         const placeholder = element.getAttribute("placeholder") || undefined;
-        const value = "value" in element ? clean(element.value).slice(0, 180) : undefined;
+        const value = "value" in element && element.type !== "password" ? clean(element.value).slice(0, 180) : undefined;
         const checked = "checked" in element ? Boolean(element.checked) : undefined;
         const disabled = "disabled" in element ? Boolean(element.disabled) : element.getAttribute("aria-disabled") === "true";
         return { ref, tag, role, text: text.slice(0, 180), href, placeholder, value, checked, disabled };
@@ -97,13 +106,14 @@ export async function inspectPageSnapshot(cdp: CdpClient): Promise<PageSnapshot>
 }
 
 export function elementExpression(ref: number | undefined, selector: string | undefined, operation: string): string {
+  if (ref !== undefined && (!Number.isSafeInteger(ref) || ref < 1)) throw new Error("Invalid element ref");
   if (!ref && !selector?.trim()) throw new Error("Provide an element ref from inspect or a CSS selector");
   const lookup = ref
     ? `document.querySelector('[data-qianji-ref="${ref}"]')`
     : `document.querySelector(${JSON.stringify(selector?.trim())})`;
   return `(() => {
     const element = ${lookup};
-    if (!element) return false;
+    if (!element${ref ? ` || ${nodeRefs}?.get(element) !== ${ref}` : ""}) return false;
     ${operation}
   })()`;
 }
@@ -120,18 +130,6 @@ export async function evaluateValue<T>(cdp: CdpClient, expression: string, messa
 
 export async function evaluateBoolean(cdp: CdpClient, expression: string, message: string): Promise<void> {
   await evaluateValue<boolean>(cdp, expression, message);
-}
-
-export async function elementPoint(cdp: CdpClient, ref?: number, selector?: string): Promise<{ x: number; y: number }> {
-  const expression = elementExpression(ref, selector, `
-    element.scrollIntoView({ block: "center", inline: "center" });
-    const rect = element.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return false;
-    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
-  `);
-  const point = await evaluateValue<{ x: number; y: number }>(cdp, expression, "Could not locate the requested element");
-  if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) throw new Error("The requested element has invalid screen coordinates");
-  return point;
 }
 
 export function keyEvent(combo: string): { key: string; code: string; windowsVirtualKeyCode: number; nativeVirtualKeyCode: number; modifiers: number; text?: string } {
@@ -170,12 +168,8 @@ export function tabsText(tabs: BrowserTab[]): string {
 }
 
 export function parseElementRef(ref: unknown): number | undefined {
-  if (typeof ref === "number" && Number.isInteger(ref) && ref >= 1) return ref;
-  if (typeof ref === "string") {
-    const match = /^e?(\d+)$/i.exec(ref.trim());
-    if (match) return Number(match[1]);
-  }
-  return undefined;
+  const value = typeof ref === "string" ? Number(/^e?(\d+)$/i.exec(ref.trim())?.[1]) : ref;
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 1 ? value : undefined;
 }
 
 export function grokSnapshotText(snapshot: PageSnapshot): string {

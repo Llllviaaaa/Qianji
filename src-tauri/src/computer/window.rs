@@ -25,10 +25,28 @@ use super::capture::window_capture_bounds;
 pub(super) struct WindowInfo {
     pub(super) title: String,
     pub(super) handle: String,
+    #[serde(rename = "processId")]
+    pub(super) process_id: u32,
     pub(super) x: i32,
     pub(super) y: i32,
     pub(super) width: i32,
     pub(super) height: i32,
+}
+
+/// Bind to an enumerated top-level window, never to a partial title match or
+/// whichever program happens to be under the user's pointer.
+pub(super) fn checked_window(handle: &str, process_id: u32) -> Result<(HWND, String), String> {
+    if process_id == 0 {
+        return Err("Missing window process ID".to_string());
+    }
+    let window = list_windows()?
+        .into_iter()
+        .find(|window| window.handle == handle && window.process_id == process_id)
+        .ok_or("Window closed or changed owner; select a window again")?;
+    let hwnd = handle
+        .parse::<usize>()
+        .map_err(|_| "Invalid window handle")? as HWND;
+    Ok((hwnd, window.title))
 }
 
 pub(super) fn target_window(window_title: Option<&str>) -> Result<(HWND, String), String> {
@@ -64,7 +82,8 @@ unsafe extern "system" fn enum_window(handle: HWND, parameter: LPARAM) -> BOOL {
         return 1;
     }
     let mut title = vec![0_u16; length as usize + 1];
-    if GetWindowTextW(handle, title.as_mut_ptr(), title.len() as i32) <= 0 {
+    let copied = GetWindowTextW(handle, title.as_mut_ptr(), title.len() as i32);
+    if copied <= 0 {
         return 1;
     }
     let mut rect: RECT = zeroed();
@@ -72,9 +91,12 @@ unsafe extern "system" fn enum_window(handle: HWND, parameter: LPARAM) -> BOOL {
         return 1;
     }
     let windows = &mut *(parameter as *mut Vec<WindowInfo>);
+    let mut process_id = 0;
+    GetWindowThreadProcessId(handle, &mut process_id);
     windows.push(WindowInfo {
-        title: String::from_utf16_lossy(&title[..length as usize]),
+        title: String::from_utf16_lossy(&title[..copied as usize]),
         handle: (handle as usize).to_string(),
+        process_id,
         x: rect.left,
         y: rect.top,
         width: rect.right - rect.left,

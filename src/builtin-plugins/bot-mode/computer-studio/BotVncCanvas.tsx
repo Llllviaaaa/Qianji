@@ -3,14 +3,12 @@
 /**
  * Real `@novnc/novnc` RFB canvas surface (`BotVncCanvas`).
  *
- * Pure inline RFB surface: supports passive `viewOnly` live preview (right sidebar)
- * and immediate interactive desktop control (`viewOnly = false`, inside the portal
- * viewer modal) with `Ctrl+V`/`Cmd+V` clipboard bridge and Unicode text typing.
+ * The remote canvas accepts input only during handoff, with focus on user click.
  */
 import { useEffect, useRef, useState, type ReactElement } from "react";
 import { Loader2, Maximize2, RefreshCw } from "lucide-react";
 import type RFB from "@novnc/novnc";
-import { openDesktopRfb } from "./vncConnection";
+import { desktopConnectionKey, openDesktopRfb, setDesktopInput } from "./vncConnection";
 
 type VncConnectionState = "connecting" | "connected" | "disconnected";
 const RETRY_DELAYS_MS = [800, 1_500, 2_800, 4_500, 7_000] as const;
@@ -23,9 +21,9 @@ function canMountDomRfb(): boolean {
 
 export function BotVncCanvas(props: {
   readonly wsUrl: string;
+  readonly nodeRevision: string;
   readonly viewOnly: boolean;
   readonly posterSrc: string | null;
-  readonly autoFocus?: boolean;
   readonly onRequestExpand?: () => void;
   readonly onRefreshUrl?: () => Promise<string | null | undefined> | void;
   readonly onRfbReady?: (rfb: RFB | null) => void;
@@ -33,9 +31,9 @@ export function BotVncCanvas(props: {
 }): ReactElement {
   const {
     wsUrl,
+    nodeRevision,
     viewOnly,
     posterSrc,
-    autoFocus = false,
     onRequestExpand,
     onRefreshUrl,
     onRfbReady,
@@ -43,6 +41,7 @@ export function BotVncCanvas(props: {
   } = props;
 
   const screenRef = useRef<HTMLDivElement | null>(null);
+  const latestUrlRef = useRef(wsUrl);
   const rfbRef = useRef<RFB | null>(null);
   const liveOnceRef = useRef(false);
   const autoRetryRef = useRef(0);
@@ -51,7 +50,7 @@ export function BotVncCanvas(props: {
   const onRfbReadyRef = useRef(onRfbReady);
   const onConnChangeRef = useRef(onConnectionChange);
   const [attempt, setAttempt] = useState(0);
-  const connKey = `${wsUrl}:${attempt}`;
+  const connKey = `${desktopConnectionKey(wsUrl, nodeRevision)}:${attempt}`;
   const [connRecord, setConnRecord] = useState<{
     readonly key: string;
     readonly state: "connected" | "disconnected" | "reconnecting";
@@ -64,10 +63,11 @@ export function BotVncCanvas(props: {
       : "connecting";
 
   useEffect(() => {
+    latestUrlRef.current = wsUrl;
     onRefreshUrlRef.current = onRefreshUrl;
     onRfbReadyRef.current = onRfbReady;
     onConnChangeRef.current = onConnectionChange;
-  }, [onConnectionChange, onRefreshUrl, onRfbReady]);
+  }, [onConnectionChange, onRefreshUrl, onRfbReady, wsUrl]);
 
   useEffect(() => {
     onConnChangeRef.current?.(connection);
@@ -76,12 +76,9 @@ export function BotVncCanvas(props: {
   useEffect(() => {
     viewOnlyInitRef.current = viewOnly;
     if (rfbRef.current !== null) {
-      rfbRef.current.viewOnly = viewOnly;
-      if (!viewOnly && autoFocus) {
-        rfbRef.current.focus({ preventScroll: true });
-      }
+      setDesktopInput(rfbRef.current, viewOnly);
     }
-  }, [autoFocus, viewOnly]);
+  }, [viewOnly]);
 
   useEffect(() => {
     const container = screenRef.current;
@@ -112,7 +109,7 @@ export function BotVncCanvas(props: {
       setConnRecord({ key: connKey, state: "disconnected" });
     };
 
-    void openDesktopRfb(container, wsUrl, {
+    void openDesktopRfb(container, latestUrlRef.current, {
       viewOnly: viewOnlyInitRef.current,
       signal: controller.signal,
       events: {
@@ -129,7 +126,7 @@ export function BotVncCanvas(props: {
           connected.disconnect();
           return;
         }
-        connected.viewOnly = viewOnlyInitRef.current;
+        setDesktopInput(connected, viewOnlyInitRef.current);
         activeClient = connected;
         rfbRef.current = connected;
         onRfbReadyRef.current?.(connected);
@@ -148,19 +145,12 @@ export function BotVncCanvas(props: {
         onRfbReadyRef.current?.(null);
       }
     };
-  }, [attempt, connKey, wsUrl]);
-
-  useEffect(() => {
-    if (connection === "connected" && !viewOnly && autoFocus) {
-      rfbRef.current?.focus({ preventScroll: true });
-    }
-  }, [autoFocus, connection, viewOnly]);
+  }, [connKey]);
 
   return (
     <div
       data-live-desktop=""
       data-testid="computer-vnc-canvas"
-      data-vnc-url={wsUrl}
       data-state={connection}
       data-view-only={viewOnly ? "true" : "false"}
       className="qj-cs-vnc-inline"
@@ -171,6 +161,7 @@ export function BotVncCanvas(props: {
         )}
         <div
           ref={screenRef}
+          inert={viewOnly}
           role="application"
           aria-label="千机的桌面"
           data-testid="computer-vnc-screen"
@@ -181,8 +172,8 @@ export function BotVncCanvas(props: {
           <button
             type="button"
             data-testid="computer-vnc-expand-btn"
-            title="打开完整交互桌面"
-            aria-label="打开完整交互桌面"
+            title="放大查看桌面"
+            aria-label="放大查看桌面"
             className="qj-cs-screen-corner-pill"
             onClick={onRequestExpand}
           >

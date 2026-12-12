@@ -33,6 +33,7 @@ import {
   resetComputerStudioStores,
   useComputerStudio,
 } from "../src/builtin-plugins/bot-mode/computer-studio";
+import { desktopConnectionKey, setDesktopInput } from "../src/builtin-plugins/bot-mode/computer-studio/vncConnection";
 import { coreShellPlugin } from "../src/builtin-plugins/core-shell";
 import { registerFrontendServices } from "../src/kernel/services";
 
@@ -102,7 +103,11 @@ describe("Bot Remote Desktop & Local Sandbox Modes UI", () => {
   });
 
   it("hides live screen card in local mode and renders remote desktop VNC + handoff when remote node is active", async () => {
-    const harness = await createStudioHarness();
+    const harness = await createStudioHarness((method, params) => {
+      if (method === "bot.computer.handoff") {
+        return { handoff: { status: params?.action === "start" ? "active" : "idle" } };
+      }
+    });
     cleanups.push(harness.dispose);
 
     // Default local computer mode hides the VNC screen preview card and topbar remote-computer button
@@ -163,6 +168,14 @@ describe("Bot Remote Desktop & Local Sandbox Modes UI", () => {
     expect(liveHtml).toContain('data-testid="computer-vnc-canvas"');
     expect(liveHtml).toContain('data-view-only="true"');
     expect(liveHtml).toContain('data-testid="computer-takeover-btn"');
+    expect(liveHtml).toContain('inert=""');
+    patchComputerStudioUi({ expandedDesktop: true });
+    const preview = harness.renderHtml();
+    expect(preview).toContain('data-testid="computer-vnc-takeover-btn"');
+    expect(preview).toContain('data-view-only="true"');
+    expect(preview).not.toContain('data-view-only="false"');
+    expect(preview).not.toContain("发送文本到桌面");
+    patchComputerStudioUi({ expandedDesktop: false });
 
     // Bot requests handoff -> banner shown
     applyComputerEventNotification({
@@ -175,18 +188,35 @@ describe("Bot Remote Desktop & Local Sandbox Modes UI", () => {
 
     // User accepts takeover -> interactive VNC (`data-view-only="false"`) & expanded fullscreen header
     const studio = harness.getStudio();
-    await studio.triggerHandoff({ action: "start" });
     patchComputerStudioUi({ expandedDesktop: true });
+    const starting = studio.triggerHandoff({ action: "start" });
+    expect(harness.renderHtml()).not.toContain('data-view-only="false"');
+    await starting;
     const activeHtml = harness.renderHtml();
     expect(activeHtml).toContain('data-view-only="false"');
     expect(activeHtml).toContain('data-testid="computer-vnc-expanded-header"');
     expect(activeHtml).toContain("交还千机");
+    expect(activeHtml).toContain("发送文本到桌面");
 
     // Release handoff collapses fullscreen and returns to viewOnly
     await studio.triggerHandoff({ action: "release" });
     expect(harness.rpcCalls).toContainEqual({ method: "bot.computer.handoff", params: { action: "release" } });
     closeActiveBotModal();
     expect(harness.renderHtml()).not.toContain('data-testid="bot-computer-studio-pane"');
+  });
+
+  it("keeps a live desktop across ticket changes and focuses only on an interactive click", () => {
+    const old = "ws://localhost:4567/vnc?ticket=first";
+    const fresh = "ws://localhost:4567/vnc?ticket=second";
+    expect(desktopConnectionKey(old, "a")).toBe(desktopConnectionKey(fresh, "a"));
+    expect(desktopConnectionKey(old, "a")).not.toBe(desktopConnectionKey(fresh, "b"));
+    expect(desktopConnectionKey(old, "a")).not.toBe(desktopConnectionKey(old.replace("4567", "4568"), "a"));
+    const client = { focusOnClick: true, viewOnly: false, focus: vi.fn() };
+    for (const passive of [true, false, true]) {
+      setDesktopInput(client, passive);
+      expect(client).toMatchObject({ focusOnClick: !passive, viewOnly: passive });
+      expect(client.focus).not.toHaveBeenCalled();
+    }
   });
 
   it("renders Computer Settings with local sandboxed/unsandboxed switch, remote desktop node form, and remote isolation toggle", async () => {

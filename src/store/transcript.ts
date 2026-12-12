@@ -157,8 +157,8 @@ export function createTranscriptSlice(set: SetState, get: GetState, ctx: StoreCo
         case "tool-end":
           set((state) => ({
             messages: endToolCall(state.messages, event.callId, event.name, event.result),
-            agentBrowser: isGrokBrowserTool(event.name) ? agentBrowserFromResult(event.result, state.agentBrowser) : state.agentBrowser,
-            computer: isGrokComputerTool(event.name) ? computerFromResult(event.result, state.computer) : state.computer,
+            agentBrowser: isGrokBrowserTool(event.name) ? agentBrowserFromResult(event.result, state.agentBrowser, event.name) : state.agentBrowser,
+            computer: isGrokComputerTool(event.name) ? computerFromResult(event.result, state.computer, event.name) : state.computer,
           }));
           return;
         case "queue":

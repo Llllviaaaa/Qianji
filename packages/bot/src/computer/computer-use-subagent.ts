@@ -108,8 +108,10 @@ export async function runComputerUseSubagent(params: {
 
     const assembler = new BlockAssembler();
     for await (const chunk of llm.stream(request, signal)) {
+      signal.throwIfAborted();
       assembler.push(chunk);
     }
+    signal.throwIfAborted();
     const response = assembler.result();
     messages.push(response.message);
 
@@ -128,6 +130,7 @@ export async function runComputerUseSubagent(params: {
     }
 
     for (const call of calls) {
+      signal.throwIfAborted();
       stepsExecuted += 1;
       const args = call.arguments;
       const action = String(args.action ?? "screenshot");
@@ -147,6 +150,7 @@ export async function runComputerUseSubagent(params: {
       try {
         if (action === "screenshot") {
           const shot = await box.screenshot(signal);
+          signal.throwIfAborted();
           latestScreenshotBase64 = shot.dataBase64;
           onScreenshot?.(shot.dataBase64);
           messages.push({
@@ -185,7 +189,9 @@ export async function runComputerUseSubagent(params: {
             ...(typeof args.key === "string" ? { key: args.key } : {}),
           };
           const out = await box.guiAction(guiInput, signal);
+          signal.throwIfAborted();
           const shot = await box.screenshot(signal).catch(() => null);
+          signal.throwIfAborted();
           if (shot) {
             latestScreenshotBase64 = shot.dataBase64;
             onScreenshot?.(shot.dataBase64);
@@ -201,6 +207,7 @@ export async function runComputerUseSubagent(params: {
           });
         }
       } catch (err) {
+        signal.throwIfAborted();
         messages.push({
           role: "tool-result",
           callId: call.id,

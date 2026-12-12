@@ -93,7 +93,7 @@ export function CoreCapabilityDrawer({
         <div className="plugin-structured-row">
           <div className="plugin-structured-copy">
             <strong>无头静默模式 (Headless)</strong>
-            <small>在后台完成网页渲染与读取；关闭后将弹出真实浏览器窗口以便观察操作</small>
+            <small>默认在独立的后台浏览器中点击和输入，不弹窗、不占用鼠标。关闭后会显示浏览器窗口。</small>
           </div>
           <div className="plugin-structured-control">
             <button
@@ -178,22 +178,50 @@ export function CoreCapabilityDrawer({
 
   if (plugin.id === "computer") {
     return (
-      <div className="plugin-structured-row">
-        <div className="plugin-structured-copy">
-          <strong>桌面鼠标点击与键盘输入前确认</strong>
-          <small>截图观察可直接执行；涉及移动点击、快捷键与文本键入时先请求批准</small>
+      <div>
+        <div className="plugin-structured-row">
+          <div className="plugin-structured-copy">
+            <strong>后台操作窗口</strong>
+            <small>默认通过 Windows UI 自动化操作指定窗口。遇到不支持的控件会停止，不会自动接管鼠标或键盘。</small>
+          </div>
         </div>
-        <div className="plugin-structured-control">
-          <button
-            type="button"
-            role="switch"
-            aria-checked={form.computerConfirmActions}
-            aria-label="桌面鼠标点击与键盘输入前确认"
-            className={`settings-switch ${form.computerConfirmActions ? "on" : ""}`}
-            onClick={() => onSyncAppSetting("computerConfirmActions", !form.computerConfirmActions)}
-          >
-            <span />
-          </button>
+
+        <div className="plugin-structured-row">
+          <div className="plugin-structured-copy">
+            <strong>允许使用本机鼠标和键盘</strong>
+            <small>仅在需要兼容旧应用时开启。屏幕控制会移动你的鼠标，并向当前活动窗口发送按键。</small>
+          </div>
+          <div className="plugin-structured-control">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={form.computerAllowPhysicalInput}
+              aria-label="允许使用本机鼠标和键盘"
+              className={`settings-switch ${form.computerAllowPhysicalInput ? "on" : ""}`}
+              onClick={() => onSyncAppSetting("computerAllowPhysicalInput", !form.computerAllowPhysicalInput)}
+            >
+              <span />
+            </button>
+          </div>
+        </div>
+
+        <div className="plugin-structured-row">
+          <div className="plugin-structured-copy">
+            <strong>开始控制会话前确认</strong>
+            <small>每次开始控制时询问一次。完全访问模式下免确认。截图和查看控件不受影响。</small>
+          </div>
+          <div className="plugin-structured-control">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={form.computerConfirmActions}
+              aria-label="开始控制会话前确认"
+              className={`settings-switch ${form.computerConfirmActions ? "on" : ""}`}
+              onClick={() => onSyncAppSetting("computerConfirmActions", !form.computerConfirmActions)}
+            >
+              <span />
+            </button>
+          </div>
         </div>
       </div>
     );

@@ -103,6 +103,8 @@ pub(crate) struct AppSettings {
     pub(crate) browser_executable: String,
     pub(crate) computer_enabled: bool,
     pub(crate) computer_confirm_actions: bool,
+    #[serde(default)]
+    pub(crate) computer_allow_physical_input: bool,
     pub(crate) mcp_enabled: bool,
     pub(crate) mcp_confirm_tools: bool,
     pub(crate) mcp_servers: Vec<McpServerConfig>,
@@ -314,6 +316,7 @@ impl Default for AppSettings {
             browser_executable: String::new(),
             computer_enabled: true,
             computer_confirm_actions: true,
+            computer_allow_physical_input: false,
             mcp_enabled: true,
             mcp_confirm_tools: true,
             mcp_servers: Vec::new(),
@@ -373,6 +376,19 @@ pub(crate) struct ProjectConfig {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn physical_input_is_opt_in_for_legacy_settings() {
+        let mut settings: AppSettings =
+            serde_json::from_str(r#"{"computerConfirmActions":false}"#).unwrap();
+        assert!(!settings.computer_allow_physical_input);
+        assert!(settings.browser_headless);
+        settings.computer_allow_physical_input = true;
+        let saved = serde_json::to_value(settings).unwrap();
+        assert_eq!(saved["computerAllowPhysicalInput"], true);
+        let loaded: AppSettings = serde_json::from_value(saved).unwrap();
+        assert!(loaded.computer_allow_physical_input);
+    }
 
     #[test]
     fn permission_rule_env_flags_roundtrip_defaults() {

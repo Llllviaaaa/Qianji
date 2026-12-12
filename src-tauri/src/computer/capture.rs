@@ -120,11 +120,45 @@ impl GraphicsCaptureApiHandler for SingleFrameCapture {
     }
 }
 
+#[derive(Serialize)]
+pub(super) struct DesktopBounds {
+    left: i32,
+    top: i32,
+    width: i32,
+    height: i32,
+}
+
+pub(super) fn desktop_bounds() -> DesktopBounds {
+    DesktopBounds {
+        left: unsafe { GetSystemMetrics(SM_XVIRTUALSCREEN) },
+        top: unsafe { GetSystemMetrics(SM_YVIRTUALSCREEN) },
+        width: unsafe { GetSystemMetrics(SM_CXVIRTUALSCREEN) },
+        height: unsafe { GetSystemMetrics(SM_CYVIRTUALSCREEN) },
+    }
+}
+
+/// A desktop crop could reveal unrelated windows covering the target.
+/// For a pinned background window return only that window's own frame.
+pub(super) fn capture_window(handle: HWND) -> Result<Capture, String> {
+    let frame = capture_window_wgc(handle)?;
+    encode_capture(
+        &frame.bgra,
+        frame.width,
+        frame.height,
+        frame.left,
+        frame.top,
+        "wgc",
+        None,
+    )
+}
+
 pub(super) fn capture_screen(window_title: Option<&str>) -> Result<Capture, String> {
-    let virtual_left = unsafe { GetSystemMetrics(SM_XVIRTUALSCREEN) };
-    let virtual_top = unsafe { GetSystemMetrics(SM_YVIRTUALSCREEN) };
-    let virtual_width = unsafe { GetSystemMetrics(SM_CXVIRTUALSCREEN) };
-    let virtual_height = unsafe { GetSystemMetrics(SM_CYVIRTUALSCREEN) };
+    let DesktopBounds {
+        left: virtual_left,
+        top: virtual_top,
+        width: virtual_width,
+        height: virtual_height,
+    } = desktop_bounds();
     let window = window_title
         .filter(|title| !title.trim().is_empty())
         .map(find_window)
@@ -136,18 +170,8 @@ pub(super) fn capture_screen(window_title: Option<&str>) -> Result<Capture, Stri
             .parse::<usize>()
             .map(|value| value as HWND)
             .map_err(|_| "Windows returned an invalid window handle".to_string())?;
-        match capture_window_wgc(handle) {
-            Ok(frame) => {
-                return encode_capture(
-                    &frame.bgra,
-                    frame.width,
-                    frame.height,
-                    frame.left,
-                    frame.top,
-                    "wgc",
-                    None,
-                );
-            }
+        match capture_window(handle) {
+            Ok(capture) => return Ok(capture),
             Err(error) => capture_fallback = Some(error),
         }
     }

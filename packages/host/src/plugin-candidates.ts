@@ -16,6 +16,7 @@ import {
   type PluginTier,
 } from "@qianji/protocol";
 import type { BuiltinPluginDefinition } from "./agent-plugins.ts";
+import { restrictPhysicalInput } from "./harness-config.ts";
 import { managedPluginsRoot } from "./plugin-installer.ts";
 import { readPluginManifest, scanPluginsDirectory, type DiscoveredPluginManifest } from "./plugin-manifest.ts";
 import { pathComparisonKey } from "./plugin-paths.ts";
@@ -89,6 +90,16 @@ function resolveScopedCandidateMeta(
     ? input.enabled && ts.scopes[hostMode]
     : input.enabled;
   return { enabled, ...ts };
+}
+
+function patchBuiltinConfig(builtin: BuiltinPluginDefinition, patch?: Record<string, unknown>): unknown {
+  if (patch === undefined) return builtin.config;
+  const base = isRecord(builtin.config) ? builtin.config : {};
+  const merged = { ...base, ...patch };
+  if (builtin.id === "computer") {
+    merged.allowPhysicalInput = restrictPhysicalInput(base.allowPhysicalInput, patch.allowPhysicalInput);
+  }
+  return merged;
 }
 
 /** One candidate per plugin id, in mount-independent order: workspace, user, broken, built-in, bundled. */
@@ -347,9 +358,7 @@ export function resolveCandidates(inputs: CandidateInputs): ResolvedCandidate[] 
       const canDisable = builtin.canDisable !== false;
       const canOverride = builtin.canOverride ?? canDisable;
       const enabled = canDisable ? (patch?.enabled ?? builtin.enabled) : true;
-      const effectiveConfig = patch?.config !== undefined
-        ? (isRecord(builtin.config) ? { ...builtin.config, ...patch.config } : patch.config)
-        : builtin.config;
+      const effectiveConfig = patchBuiltinConfig(builtin, patch?.config);
       const depMeta = builtinDepMeta ?? extractPluginDependencyMeta(builtin.plugin, {
         ...(builtin.inject === undefined ? {} : { inject: builtin.inject }),
         ...(builtin.provides === undefined ? {} : { provides: builtin.provides }),

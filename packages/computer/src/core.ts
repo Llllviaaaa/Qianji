@@ -16,6 +16,32 @@ export interface ComputerSession {
   sourceId: string | null;
   sourceKind: "screen" | "window" | null;
   windowTitle?: string;
+  target?: WindowTarget;
+}
+
+export interface WindowTarget {
+  windowHandle: string;
+  processId: number;
+}
+
+export interface WindowActionResult {
+  ok?: boolean;
+  verification?: string;
+  verified?: boolean | null;
+  toggleState?: string;
+}
+
+/** Only matching live control evidence can confirm an effect. Older helpers
+ * return { ok: true } for successful dispatch alone. */
+export function windowReadback(op: string, result: WindowActionResult | null) {
+  const expected = op === "set_value" ? "value" : op === "select" ? "selection"
+    : op === "toggle" ? "toggle" : op === "scroll_y" ? "vertical_scroll" : "dispatch_only";
+  const verification = result?.ok === true && result.verification === expected ? expected : "unavailable";
+  const verified = verification !== "dispatch_only" && verification !== "unavailable" && typeof result?.verified === "boolean"
+    ? result.verified : null;
+  const toggleState = verification === "toggle" ? result?.toggleState : undefined;
+  const toggle = toggleState === "on" || toggleState === "off" || toggleState === "indeterminate" ? { toggleState } : {};
+  return { verified, verification, ...toggle };
 }
 
 export interface ElementBounds {
@@ -34,12 +60,15 @@ export interface ElementInfo {
   enabled: boolean;
   focused: boolean;
   focusable: boolean;
+  toggleState?: "on" | "off" | "indeterminate";
+  selected?: boolean;
   patterns: string[];
 }
 
 export interface WindowInfo {
   title: string;
   handle: string;
+  processId: number;
   x: number;
   y: number;
   width: number;
@@ -61,6 +90,7 @@ export interface ComputerSource {
   y: number;
   width: number;
   height: number;
+  target?: WindowTarget;
 }
 
 export const PRIMARY_SCREEN_ID = "screen:primary";
@@ -87,29 +117,31 @@ export function assertSessionAllows(session: ComputerSession, kind: "observe" | 
   }
 }
 
-/** The window a capture should be scoped to, or undefined for the whole screen. */
-export function captureWindowTitle(session: ComputerSession): string | undefined {
-  return session.sourceKind === "window" ? session.windowTitle : undefined;
-}
-
 export function sessionSummary(session: ComputerSession) {
   return {
     mode: session.mode,
     sourceId: session.sourceId,
     sourceKind: session.sourceKind,
     windowTitle: session.windowTitle,
+    ...session.target,
   };
 }
 
 /** Render an observation as the ref/role/name/bounds list the model reads. */
-export function elementMapText(elements: ElementInfo[]): string {
-  if (!elements.length) return "Foreground window did not expose UI Automation elements.";
-  const rows = elements.slice(0, MAX_LISTED_ELEMENTS).map((element) => {
+export function elementMapText(elements: ElementInfo[], offset = 0): string {
+  if (!elements.length) return "No UI Automation controls exposed. For web content use the browser tools.";
+  if (offset >= elements.length) return `No controls at offset ${offset}. Found ${elements.length} controls.`;
+  const rows = elements.slice(offset, offset + MAX_LISTED_ELEMENTS).map((element) => {
     const name = (element.name || element.value || "unnamed").replace(/\s+/g, " ").slice(0, 160);
-    return `${element.ref} ${element.role} “${name}” bounds=(${element.bounds.x},${element.bounds.y},${element.bounds.width},${element.bounds.height})`;
+    const value = element.name && element.value && element.value !== element.name
+      ? ` value=${JSON.stringify(element.value.slice(0, 160))}` : "";
+    const actions = element.enabled ? element.patterns.join(",") || "read-only" : "disabled";
+    const toggle = element.toggleState ? ` toggle=${element.toggleState}` : "";
+    const selected = typeof element.selected === "boolean" ? ` selected=${element.selected}` : "";
+    return `${element.ref} ${element.role} “${name}” [${actions}]${value}${toggle}${selected} bounds=(${element.bounds.x},${element.bounds.y},${element.bounds.width},${element.bounds.height})`;
   });
-  if (elements.length > rows.length) {
-    rows.push(`…${elements.length - rows.length} more elements omitted`);
+  if (elements.length > offset + rows.length) {
+    rows.push(`More controls available. Call computer_inspect with offset=${offset + rows.length}.`);
   }
   return rows.join("\n");
 }
@@ -129,6 +161,7 @@ export function sourcesFromCapture(capture: CaptureBounds, windows: WindowInfo[]
     ...windows.map((window): ComputerSource => ({
       id: `window:${window.handle}`,
       kind: "window",
+      target: { windowHandle: window.handle, processId: window.processId },
       title: window.title,
       x: window.x,
       y: window.y,

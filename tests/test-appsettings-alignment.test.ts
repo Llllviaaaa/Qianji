@@ -48,6 +48,19 @@ describe("Phase 4.1: Tri-end AppSettings contract alignment", () => {
     expect(DEFAULT_SETTINGS).toBe(DEFAULT_APP_SETTINGS);
     expect(SETTINGS_UI_DEFAULTS).toEqual(DEFAULT_APP_SETTINGS);
     expect(DEFAULT_APP_SETTINGS.intelligentUiEnabled).toBe(true);
+    expect(DEFAULT_SETTINGS.computerAllowPhysicalInput).toBe(false);
+    expect(DEFAULT_SETTINGS.browserHeadless).toBe(true);
+  });
+
+  it("requires an explicit user opt-in for physical input independently of session approval", () => {
+    for (const value of [undefined, "true", 1, false, true]) {
+      const { config } = harnessFromDesktop({
+        settings: { computerConfirmActions: false, computerAllowPhysicalInput: value },
+        configDir: "D:/tmp/qianji-cfg",
+      });
+      expect(config.computer).toMatchObject({ confirmActions: false, allowPhysicalInput: value === true });
+      expect(config.browser.headless).toBe(true);
+    }
   });
 
   it("maps intelligentUiEnabled and core capability toggles cleanly through harnessFromDesktop", () => {

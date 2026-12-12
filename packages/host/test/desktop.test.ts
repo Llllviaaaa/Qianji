@@ -18,10 +18,12 @@ import { extractSessionSearchBody } from "@qianji/session-jsonl";
 import { SystemPrompt } from "@qianji/system-prompt";
 import { Tools, textOutput } from "@qianji/tools";
 import { Ui } from "@qianji/ui";
-import { featureEntries, withMcpSecrets } from "../src/agent-plugins.ts";
+import { builtinPluginDefinitions, featureEntries, withMcpSecrets } from "../src/agent-plugins.ts";
+import { syncBotHarnessDesktopOverlay } from "../src/bot-host.ts";
 import { applyDesktopMessage, importDesktopTasks, parseControlLine } from "../src/control.ts";
 import { effortFromThinking, harnessFromDesktop, personalInstructions } from "../src/desktop-settings.ts";
 import { defaultHarnessConfig, readEffectiveHarnessConfig, readHarnessConfig } from "../src/harness-config.ts";
+import { PluginManager } from "../src/plugin-manager.ts";
 import { readPluginsStore, updatePluginsStore } from "../src/plugin-store.ts";
 import { readDefaultModel } from "../src/providers.ts";
 import { fileSecretResolver, readSecretFile, writeSecretFile, type SecretCodec } from "../src/secrets.ts";
@@ -86,7 +88,7 @@ describe("desktop settings", () => {
     expect(config.mcp).toMatchObject({ confirmTools: false, secretsFile: join("C:/cfg", "mcp-secrets.dat"), servers: [{ id: "fs" }] });
     expect(config.subagents).toEqual({ enabled: true, concurrency: 4, model: defaultModel, effort: "xhigh" });
     expect(config.browser).toEqual({ enabled: true, headless: false, confirmActions: true, profileDir: join("C:/cfg", "browser-profile") });
-    expect(config.computer).toEqual({ enabled: false, confirmActions: true, helper: "C:/app/Pi Desktop.exe" });
+    expect(config.computer).toEqual({ enabled: false, confirmActions: true, allowPhysicalInput: false, helper: "C:/app/Pi Desktop.exe" });
     expect(config.sandbox).toEqual({ enabled: false });
     expect(harnessFromDesktop({ settings: { sandboxEnabled: true }, configDir: "C:/cfg" }).config.sandbox).toEqual({ enabled: true });
     expect(config.prompt.instructions).toBe("Communication style: be direct, implementation-focused, and concise. Lead with concrete outcomes.\n\nAnswer in Chinese.");
@@ -122,6 +124,42 @@ describe("secrets at rest", () => {
 });
 
 describe("control channel", () => {
+  it("reloads computer tools on opt-in and revocation, even with stale plugin and workspace overrides", async () => {
+    dir = mkdtempSync(join(tmpdir(), "qianji-input-"));
+    const workspace = join(dir, "workspace");
+    const botDir = join(dir, "bot");
+    mkdirSync(join(workspace, ".qianji"), { recursive: true });
+    const projectFile = join(workspace, ".qianji", "harness.json");
+    writeFileSync(projectFile, JSON.stringify({ computer: { allowPhysicalInput: true } }));
+    updatePluginsStore(dir, (store) => { store.plugins.computer = { config: { allowPhysicalInput: true } }; });
+    const ctx = new Context();
+    for (const service of [Sessions, Ui, Tools]) await ctx.plugin(service);
+    const manager = new PluginManager(ctx, {
+      dataDir: dir, version: "test",
+      builtins: () => builtinPluginDefinitions(dir, readEffectiveHarnessConfig(dir, workspace).config)
+        .filter((plugin) => plugin.id === "computer"),
+    });
+    try {
+      expect(readEffectiveHarnessConfig(dir, workspace).config.computer.allowPhysicalInput).toBe(false);
+      let previous;
+      for (const enabled of [false, true, false]) {
+        const message = { configDir: dir, settings: { computerAllowPhysicalInput: enabled } };
+        applyDesktopMessage(dir, message);
+        syncBotHarnessDesktopOverlay(botDir, message);
+        expect(readEffectiveHarnessConfig(botDir, workspace).config.computer.allowPhysicalInput).toBe(enabled);
+        await manager.sync();
+        expect(manager.getCandidate("computer")?.effectiveConfig).toMatchObject({ allowPhysicalInput: enabled });
+        const current = ctx.tools.get("computer_start");
+        expect(current).toBeDefined();
+        expect(current).not.toBe(previous);
+        previous = current;
+      }
+    } finally {
+      await manager.dispose();
+      await ctx.fiber.dispose();
+    }
+  });
+
   it("parses commands and rejects unknown ones", () => {
     expect(parseControlLine("")).toBeUndefined();
     expect(parseControlLine('{"reload":true}')).toEqual({ reload: true });

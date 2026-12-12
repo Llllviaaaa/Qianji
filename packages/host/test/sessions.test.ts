@@ -335,7 +335,8 @@ describe("headless run", () => {
     ]);
     const activateSchema = body.tools.find((tool) => tool.function.name === "activate_tools");
     expect(activateSchema?.function.description).toContain("browser (11 tools:");
-    expect(activateSchema?.function.description).toContain("computer (11 tools:");
+    expect(activateSchema?.function.description).toContain("computer (9 tools:");
+    expect(activateSchema?.function.description).not.toMatch(/computer_(move|key)\b/);
     expect(activateSchema?.function.description).toContain("plugin_dev (1 tools:");
 
     const sessionId = /\[session ([0-9a-f-]+): done\]/.exec(err.text)?.[1];

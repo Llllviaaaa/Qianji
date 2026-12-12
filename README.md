@@ -218,7 +218,7 @@ flowchart TB
 | `message-actions` | 助手消息分享、锚点定位高亮与引用追问 | `smart-rewind` | `/rewind` 与 `Esc Esc` 三态时光机回退及一键撤销 |
 | `observability` | 三端闪退/卡顿取证、状态栏健康胶囊与 `/logs` 面板 | `web-preview` | 自动识别 Web 框架、`/preview` 与内置浏览器验收 |
 
-同时开箱内置完整连接器：**MCP 宿主**（STDIO + Streamable HTTP，大型服务自动按需激活，支持 `list_changed` 热刷新、Resources/Prompts 与 DPAPI 凭据）、**CDP 浏览器自动化**（按会话隔离 Edge/Chrome）与 **Windows 原生 Computer Use**（观察只读，键鼠注入独立审批）。
+同时内置 **MCP 宿主**（STDIO + Streamable HTTP、大型服务按需激活、`list_changed` 热刷新、Resources/Prompts 与 DPAPI 凭据）、[**CDP 浏览器自动化**](packages/browser/README.md)（按会话隔离 Edge/Chrome，默认无头运行）与 [**Windows 原生 Computer Use**](packages/computer/README.md)（默认直接操作指定窗口的控件，不移动系统鼠标）。
 
 > 想扩展千机？前端提供 **46 个类型化、故障隔离的插槽（`ctx.slots`）**（原生侧栏、设置页、工作台标签、菜单、快捷键、Markdown 代码块渲染器、文件预览器、全局浮层等）与稳定 `@qianji/client` SDK，样式经由 `@layer plugin-ui` + `@scope` 严格隔离。详见 **[插件开发指南](skills/qianji-plugin-development/SKILL.md)**。
 
@@ -292,7 +292,7 @@ Pop-Location
 1. **100% 本地存储 + DPAPI 加密**：会话（`~/.qianji/sessions`）、FTS5 索引（`~/.qianji/index.sqlite`）全部落盘本地；API Key（`secrets.dat`）与 MCP 凭据（`mcp-secrets.dat`）通过 Windows `CryptProtectData` 按当前登录用户加密，配置里不存明文密钥（[ADR 0013](docs/adr/0013-desktop-settings-and-secrets.md)）。
 2. **四档权限门禁 + 轻量沙箱**：`read-only` / `ask` / `workspace-write` / `full-access` 四档策略对 `bash` 与 `powershell` 完全一致，默认禁止 `git push --force`；非全权模式启用 Windows Job Object 轻量沙箱，需要 OS 级强隔离时可在设置中一键导出 `.wsb`（Windows Sandbox）或 `.devcontainer`。
 3. **透明的插件信任模型（[ADR 0017](docs/adr/0017-plugin-trust-model.md)）**：启用的插件与宿主同进程运行并具备完整用户权限（无运行时沙箱与 `permissions` 白名单）；项目级插件、配置与记忆必须经用户显式信任（`trusted-workspaces.json`）才会加载，撤销信任即刻释放隔离 Fiber。
-4. **桌面控制与定时任务护栏**：桌面观察只读、键鼠控制需独立审批且受 Windows UIPI 限制；定时任务仅在本机运行期间触发，强制无人值守自动拒批且严禁 `full-access`。
+4. **桌面控制与定时任务护栏**。桌面观察只读，默认在开始控制窗口前询问一次。不支持后台操作时会停止。只有手动开启本机键鼠权限并选择全屏控制，才会使用系统鼠标和键盘。定时任务仅在本机运行期间触发，自动拒绝确认请求且禁止 `full-access`。
 
 如发现安全漏洞，请遵循 [SECURITY.md](SECURITY.md) 私密报告。
 

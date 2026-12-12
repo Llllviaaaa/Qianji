@@ -47,6 +47,16 @@ test("tool calls", async () => {
   assert.equal(computer?.width, 3000, "legacy desktop dimensions should remain available");
   assert.equal(computer?.imageWidth, 1500, "scaled image dimensions should be retained");
   assert.equal(computer?.elements?.[0]?.ref, "uia:1:42.1", "semantic element refs should be retained");
+  assert.equal(computerFromResult({ isError: true }, computer, "computer_start"), null);
+  assert.equal(computerFromResult({ details: { action: "stop" } }, computer), null);
+  const background = computerFromResult({
+    details: { action: "inspect", windowHandle: "2", windowTitle: "New window", elements: [] },
+  }, computer);
+  assert.equal(background?.windowTitle, "New window");
+  assert.equal(background?.screenshot, undefined);
+  assert.equal(background?.frameId, undefined);
+  assert.deepEqual(background?.elements, []);
+  assert.equal(computerFromResult({ details: { action: "click", op: "invoke" } }, background), null);
 
   const grokComputerMessages: UiMessage[] = [{
     id: "assistant-computer",

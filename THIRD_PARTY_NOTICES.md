@@ -17,6 +17,10 @@ Qianji installers include the Harness Host as one executable compiled with Bun, 
 - License: MIT
 - Copyright: Jarred Sumner and contributors
 
+## Playwright Core
+
+The Harness Host uses [Playwright Core](https://github.com/microsoft/playwright) by Microsoft Corporation under Apache-2.0 for background browser actions. The single-file build inlines the package and browser metadata. The installer includes the upstream notices and licenses in `harness/playwright-notices.txt`. The browser executable is supplied by the user’s system.
+
 ## Open Vetta
 
 - Upstream: https://github.com/openvetta/open-vetta

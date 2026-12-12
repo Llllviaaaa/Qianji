@@ -114,9 +114,9 @@ export const MCP_PRESET_TEMPLATES: readonly McpPresetTemplate[] = [
   {
     id: "playwright",
     name: "Playwright 浏览器",
-    badge: "+ Playwright",
+    badge: "+ Playwright（默认后台运行）",
     command: "npx",
-    buildArgs: () => ["-y", "@playwright/mcp@latest"],
+    buildArgs: () => ["-y", "@playwright/mcp@latest", "--headless"],
   },
   {
     id: "memory-graph",
@@ -329,7 +329,10 @@ export function coreOperationalChips(
         { key: "profile", label: form?.browserProfileMode === "persistent" ? "持久化登录态" : "临时隔离会话" },
       ];
     case "computer":
-      return [{ key: "confirm", label: form?.computerConfirmActions !== false ? "点击键入需确认" : "免确认直控" }];
+      return [
+        form?.computerAllowPhysicalInput === true ? { key: "input", label: "允许使用本机键鼠", tone: "warn" } : { key: "input", label: "仅后台操作窗口" },
+        { key: "confirm", label: form?.computerConfirmActions !== false ? "开始控制前确认" : "控制免确认" },
+      ];
     case "subagents": {
       const cap = Math.min(4, Math.max(1, form?.subagentMaxConcurrency ?? 3));
       return [

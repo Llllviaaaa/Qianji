@@ -107,8 +107,8 @@ export function BotComputerStudioPane({
             {showLiveVnc && snap.box.vncUrl !== null && !ui.expandedDesktop ? (
               <BotVncCanvas
                 wsUrl={snap.box.vncUrl}
-                viewOnly={!isHandoffActive}
-                autoFocus={isHandoffActive}
+                nodeRevision={snap.executionNode.revision}
+                viewOnly={!isHandoffActive || ui.busyAction === "handoff"}
                 posterSrc={posterSrc}
                 onRequestExpand={() => patchComputerStudioUi({ expandedDesktop: true })}
                 onRefreshUrl={async () => (await studio.refreshSnapshot()).box.vncUrl}

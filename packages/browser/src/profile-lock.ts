@@ -125,7 +125,8 @@ export async function cleanupOrphanedBrowserProfile(directory: string): Promise<
     .then((raw) => Number.parseInt(raw.trim(), 10))
     .catch(() => 0);
 
-  if (ownerPid > 0 && ownerPid !== process.pid && isProcessAlive(ownerPid)) {
+  // A different agent session in this very host can already own the profile.
+  if (ownerPid > 0 && isProcessAlive(ownerPid)) {
     throw new Error("The persistent Qianji browser profile is already in use by another task");
   }
 

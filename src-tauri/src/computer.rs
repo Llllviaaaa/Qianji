@@ -6,6 +6,7 @@
 mod capture;
 mod input;
 mod uia;
+mod verification;
 mod window;
 
 use std::io::{self, Read};
@@ -17,10 +18,10 @@ use windows_sys::Win32::UI::HiDpi::{
     SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
 };
 
-use capture::{capture_screen, Capture};
+use capture::{capture_screen, capture_window, desktop_bounds, Capture, DesktopBounds};
 use input::{click, drag, move_pointer, press_combo, scroll, type_text};
-use uia::{observe_elements, perform_element_action, ElementInfo};
-use window::{focus_window, list_windows, WindowInfo};
+use uia::{observe_elements, perform_element_action, perform_window_action, ElementInfo};
+use window::{checked_window, focus_window, list_windows, target_window, WindowInfo};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -38,6 +39,9 @@ struct Request {
     text: Option<String>,
     key: Option<String>,
     window_title: Option<String>,
+    window_handle: Option<String>,
+    process_id: Option<u32>,
+    op: Option<String>,
     #[serde(rename = "ref")]
     target_ref: Option<String>,
     max_elements: Option<usize>,
@@ -50,6 +54,7 @@ enum Response {
     Capture(Capture),
     Windows {
         windows: Vec<WindowInfo>,
+        screen: DesktopBounds,
     },
     Observation {
         elements: Vec<ElementInfo>,
@@ -61,6 +66,11 @@ enum Response {
     Batch {
         ok: bool,
         completed: usize,
+    },
+    WindowAction {
+        ok: bool,
+        #[serde(flatten)]
+        readback: verification::Readback,
     },
     Ok {
         ok: bool,
@@ -115,21 +125,50 @@ fn handle_json(value: serde_json::Value) -> Result<Response, String> {
 }
 
 fn handle(request: Request) -> Result<Response, String> {
+    let pinned = || {
+        checked_window(
+            request
+                .window_handle
+                .as_deref()
+                .ok_or("windowHandle required")?,
+            request.process_id.ok_or("processId required")?,
+        )
+    };
     match request.action.as_str() {
         "screenshot" => capture_screen(request.window_title.as_deref()).map(Response::Capture),
+        "screenshot_window" => capture_window(pinned()?.0).map(Response::Capture),
         "list_windows" => Ok(Response::Windows {
             windows: list_windows()?,
+            screen: desktop_bounds(),
         }),
-        "observe" => {
-            let (elements, window_title, window_handle) = observe_elements(
-                request.window_title.as_deref(),
-                request.max_elements.unwrap_or(200).clamp(1, 500),
-            )?;
+        "observe" | "observe_window" => {
+            let target = if request.action == "observe_window" {
+                pinned()?
+            } else {
+                target_window(request.window_title.as_deref())?
+            };
+            let (elements, window_title, window_handle) =
+                observe_elements(target, request.max_elements.unwrap_or(200).clamp(1, 500))?;
             Ok(Response::Observation {
                 elements,
                 window_title,
                 window_handle,
             })
+        }
+        // Separate opcode so an older helper fails closed instead of ignoring
+        // the window constraint and performing a physical click.
+        "window_action" => {
+            let readback = perform_window_action(
+                pinned()?.0,
+                request.op.as_deref().ok_or("window_action requires op")?,
+                request
+                    .target_ref
+                    .as_deref()
+                    .ok_or("window_action requires ref")?,
+                request.text.as_deref(),
+                request.delta_y,
+            )?;
+            Ok(Response::WindowAction { ok: true, readback })
         }
         "batch" => {
             let actions = request.actions.ok_or("batch requires actions")?;
@@ -150,8 +189,15 @@ fn handle(request: Request) -> Result<Response, String> {
             }
             let completed = actions.len();
             for (index, action) in actions.into_iter().enumerate() {
-                if ["batch", "screenshot", "list_windows", "observe"]
-                    .contains(&action.action.as_str())
+                if [
+                    "batch",
+                    "screenshot",
+                    "screenshot_window",
+                    "list_windows",
+                    "observe",
+                    "observe_window",
+                ]
+                .contains(&action.action.as_str())
                 {
                     return Err(format!(
                         "batch action {} ({}) is not an atomic action",

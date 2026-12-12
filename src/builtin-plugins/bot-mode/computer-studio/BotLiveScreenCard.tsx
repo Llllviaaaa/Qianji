@@ -31,9 +31,6 @@ export function BotLiveScreenCard({
     : null;
 
   const handleOpenViewer = () => {
-    if (isHandoffRequested) {
-      void studio.triggerHandoff({ action: "start" });
-    }
     patchComputerStudioUi({ expandedDesktop: true });
   };
 
@@ -44,7 +41,10 @@ export function BotLiveScreenCard({
           type="button"
           className="qj-rokbot-screen-handoff-pill"
           data-testid="bot-screen-handoff-pill"
-          onClick={handleOpenViewer}
+          onClick={() => {
+            void studio.triggerHandoff({ action: "start" });
+            handleOpenViewer();
+          }}
         >
           <AlertTriangle size={13} strokeWidth={2} />
           <span>{snap.handoff.instruction || "需要你协助操作"}</span>
@@ -65,6 +65,7 @@ export function BotLiveScreenCard({
         {showLiveVnc && snap.box.vncUrl !== null && !ui.expandedDesktop ? (
           <BotVncCanvas
             wsUrl={snap.box.vncUrl}
+            nodeRevision={snap.executionNode.revision}
             viewOnly
             posterSrc={posterSrc}
             onRequestExpand={handleOpenViewer}
@@ -96,8 +97,8 @@ export function BotLiveScreenCard({
           type="button"
           className="qj-rokbot-screen-click-mask"
           data-testid="bot-live-screen-expand-trigger"
-          aria-label={`打开并操作 ${displayName} 的屏幕`}
-          title="点击打开完整交互桌面"
+          aria-label={`查看 ${displayName} 的屏幕`}
+          title="放大查看桌面"
           onClick={ui.expandedDesktop ? () => patchComputerStudioUi({ expandedDesktop: false }) : handleOpenViewer}
         />
       </div>

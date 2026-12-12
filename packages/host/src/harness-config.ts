@@ -9,7 +9,7 @@
  *   "plan": { "enabled": true },
  *   "mcp": { "servers": [], "confirmTools": true },
  *   "subagents": { "enabled": true, "concurrency": 3, "allowShell": true },
- *   "computer": { "enabled": true, "helper": "C:/.../qianji.exe", "confirmActions": true },
+ *   "computer": { "enabled": true, "helper": "C:/.../qianji.exe", "confirmActions": true, "allowPhysicalInput": false },
  *   "browser": { "enabled": true, "headless": true, "confirmActions": true, "profileDir": "…", "idleMinutes": 10 },
  *   "schedule": { "enabled": true }
  * }
@@ -88,7 +88,7 @@ export function defaultHarnessConfig(): HarnessConfig {
     plan: { enabled: true },
     mcp: { enabled: true, servers: [] },
     subagents: { enabled: true },
-    computer: { enabled: true },
+    computer: { enabled: true, allowPhysicalInput: false },
     browser: { enabled: true },
     schedule: { enabled: true },
     intelligentUi: { enabled: true },
@@ -98,7 +98,12 @@ export function defaultHarnessConfig(): HarnessConfig {
   };
 }
 
-function applyHarnessLayer(config: HarnessConfig, file: string): string[] {
+/** Workspace and plugin patches may restrict local input. Only the user can grant it. */
+export function restrictPhysicalInput(allowed: unknown, override: unknown): boolean {
+  return allowed === true && (override === undefined || override === true);
+}
+
+function applyHarnessLayer(config: HarnessConfig, file: string, layer: "user" | "workspace" = "user"): string[] {
   let raw: string;
   try {
     raw = readFileSync(file, "utf8");
@@ -170,6 +175,9 @@ function applyHarnessLayer(config: HarnessConfig, file: string): string[] {
       enabled: computer.enabled !== false,
       ...(typeof computer.helper === "string" ? { helper: computer.helper } : {}),
       confirmActions: computer.confirmActions !== false,
+      allowPhysicalInput: layer === "user"
+        ? computer.allowPhysicalInput === true
+        : restrictPhysicalInput(config.computer.allowPhysicalInput, computer.allowPhysicalInput),
     };
   }
   const browser = section("browser");
@@ -257,7 +265,7 @@ export function readEffectiveHarnessConfig(
   if (trustedWorkspace !== undefined && trustedWorkspace.trim() !== "") {
     const projectFile = join(trustedWorkspace, ".qianji", "harness.json");
     if (existsSync(projectFile)) {
-      problems.push(...applyHarnessLayer(config, projectFile));
+      problems.push(...applyHarnessLayer(config, projectFile, "workspace"));
     }
   }
   return { config, problems };

@@ -115,6 +115,7 @@ export function harnessFromDesktop(message: DesktopMessage): DesktopHarness {
     computer: {
       enabled: bool(settings.computerEnabled, DEFAULT_APP_SETTINGS.computerEnabled),
       confirmActions: bool(settings.computerConfirmActions, DEFAULT_APP_SETTINGS.computerConfirmActions),
+      allowPhysicalInput: bool(settings.computerAllowPhysicalInput, DEFAULT_APP_SETTINGS.computerAllowPhysicalInput),
       ...(executable ? { helper: executable } : {}),
     },
     // The host is the only scheduler since Pi and the desktop's own went (P6c).

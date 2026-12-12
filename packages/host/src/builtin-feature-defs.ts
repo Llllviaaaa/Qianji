@@ -246,7 +246,7 @@ export function builtinFeatureDefinitions(dataDir: string, config: HarnessConfig
     {
       id: "computer",
       name: "本机桌面控制 (computer)",
-      description: "提供桌面截图、窗口焦点与键鼠自动化工具",
+      description: "截取桌面画面，默认在后台操作指定窗口的控件，不占用你的鼠标和键盘",
       enabled: config.computer.enabled,
       hasHost: true,
       hasClient: false,

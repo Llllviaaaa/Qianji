@@ -37,6 +37,12 @@ Pi 版有三个输入读的是环境变量：持久 profile 目录、浏览器�
 
 `harness.json` 的 `browser` 段：`{ enabled, headless, confirmActions, profileDir, executable, idleMinutes }`。
 
+### 2026-12-12 后台元素操作
+
+千机继续负责独立浏览器进程、授权、标签目标、工作区文件边界和页面快照。点击、悬停与指定输入框填写按需加载 Playwright Core，使用 `connectOverCDP` 连接本会话启动的实例，按 Chromium 目标编号精确匹配页面。页面短暂遮挡或控件禁用时使用 Playwright 的自动等待。取消会中止等待，操作失败不会自动重放或切换到系统键鼠。详见[后台操作与验证](../../packages/browser/README.md)。
+
+单文件 Host 构建时将 Playwright 所需的两个元数据文件内联。升级依赖时同时运行 `npm run prepare:harness-host` 和 `node scripts/test-harness-host.mjs --browser`，验证最终可执行文件可以独立完成操作。
+
 ## 后果
 
 - P4 的全部能力至此都已迁成 Harness 插件。P5 会把前端切换到 Harness 引擎，并把 Rust 现在通过环境变量传给 Pi 的设置改为写入 `harness.json`。
