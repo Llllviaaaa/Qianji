@@ -1,0 +1,24 @@
+{
+  "name": "worktree-fork",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "从一条已完成的回复创建独立 Git 工作树和新会话，可选复制当前未提交的改动。",
+  "author": "千机",
+  "keywords": ["Git", "工作树", "分叉"],
+  "market": {
+    "category": "代码开发",
+    "capabilities": ["从回复创建独立会话", "按需复制未提交更改"],
+    "compatibility": "随当前版本提供",
+    "order": 200
+  },
+  "qianji": {
+    "id": "worktree-fork",
+    "name": "会话分叉到工作树",
+    "targets": ["agent"],
+    "host": "./host.ts",
+    "client": "./client.tsx",
+    "inject": ["rpc", "sessions", "agents", "hostInfo"],
+    "contributes": { "slots": ["conversation.message.actions"] }
+  }
+}

@@ -75,8 +75,99 @@ export interface PluginClientError {
 /** How an external plugin was installed. */
 export type PluginInstallChannel = "local" | "archive" | "git" | "npm";
 
+export type PluginMarketArtifact =
+  | { type: "bundle"; url: string; sha256: string }
+  | { type: "github"; repository: string; commit: string; path?: string }
+  | { type: "npm"; package: string };
+
+export interface PluginMarketSource {
+  id: string;
+  name: string;
+  url: string;
+  official: boolean;
+  status: "idle" | "ready" | "cached" | "error";
+  count: number;
+  fetchedAt?: string;
+  error?: string;
+}
+
+export interface PluginMarketItem {
+  id: string;
+  name: string;
+  description: string;
+  author: string;
+  sourceUrl: string;
+  version: string;
+  category: string;
+  keywords: string[];
+  capabilities: string[];
+  compatibility: string;
+  targets: PluginTargetMode[];
+  kind: "builtin" | "market" | "theme";
+  sourceId?: string;
+  sourceName?: string;
+  revision?: string;
+  source?: PluginMarketArtifact;
+  usage?: string;
+  changelog?: string;
+  publishedAt?: string;
+  minHostVersion?: string;
+  maxHostVersion?: string;
+  screenshots?: string[];
+  downloadCount?: number;
+  icon?: string;
+  status: "available" | "installed" | "update" | "blocked" | "builtin";
+  installedVersion?: string;
+  reason?: string;
+}
+
+export interface PluginMarketListResult {
+  items: PluginMarketItem[];
+  sources: PluginMarketSource[];
+  /** "all" includes local entries; "local" skips online directories. */
+  activeSourceId: string;
+}
+
+export interface PluginMarketListParams extends PluginListParams {
+  refresh?: boolean;
+}
+
+/** Remote installs bind confirmation to the observed source, entry and exact revision. */
+export interface PluginMarketInstallParams {
+  id: string;
+  sourceId?: string;
+  revision?: string;
+  version: string;
+  workspace?: string;
+  /** Required only when replacing an older market version. Bound to both manifest summaries. */
+  updateKey?: string;
+}
+
+export interface PluginMarketManifestSummary {
+  version: string;
+  source: string;
+  /** Null means no entry. Omission means the actual path is not knowable without installing the package. */
+  host?: string | null;
+  client?: string | null;
+  targets?: PluginTargetMode[];
+  inject: string[];
+  dependencies: { name: string; kind: "dependencies" | "optionalDependencies" | "peerDependencies"; range: string }[];
+}
+
+export interface PluginMarketUpdatePreview {
+  current: PluginMarketManifestSummary;
+  next: PluginMarketManifestSummary;
+  notes: string[];
+  key: string;
+}
+
 export interface PluginInstallOrigin {
-  channel: PluginInstallChannel;
+  channel: PluginInstallChannel | "market";
+  sourceId?: string;
+  sourceName?: string;
+  revision?: string;
+  sourceSpec?: string;
+  kind?: "market" | "theme";
   /** Original path, package specifier, or repository URL. */
   spec: string;
   installedAt: string;
@@ -84,6 +175,10 @@ export interface PluginInstallOrigin {
 }
 
 export interface PluginInfo {
+  /** Catalog metadata read only from a Host-provided bundled plugin directory. */
+  bundledListing?: Pick<PluginMarketItem, "author" | "category" | "keywords" | "capabilities" | "compatibility"> & {
+    order?: number;
+  };
   /** Stable identifier (for example `plan`, `mcp`, or `@scope/my-plugin`). */
   id: string;
   /** Human-readable title. */
@@ -125,6 +220,8 @@ export interface PluginInfo {
   inject?: string[];
   /** Declared Cordis service capabilities provided (`provides`). */
   provides?: string[];
+  /** Resolved plugin prerequisites in this Host. Optional capabilities never trigger automatic steps. */
+  dependencies?: PluginDependency[];
   /** Required service names still missing when `status === "pending"`. */
   missingInject?: string[];
   /** Last load or HMR error message when `status === "errored"` or a reload rolled back. */
@@ -144,6 +241,37 @@ export interface PluginSetScopeParams {
   mode: PluginTargetMode;
   enabled: boolean;
   workspace?: string;
+}
+
+export interface PluginDependency {
+  id: string;
+  reason: string;
+  required: boolean;
+}
+
+export interface PluginSwitchParams extends PluginListParams {
+  mode: PluginTargetMode;
+  changes: { id: string; enabled: boolean }[];
+}
+
+export interface PluginSwitchStep {
+  id: string;
+  name: string;
+  version: string;
+  tier: PluginTier;
+  enabled: boolean;
+  automatic: boolean;
+  reason: string;
+}
+
+export interface PluginSwitchPlan {
+  /** Single-use receipt bound to the current Host, workspace, input and preview. */
+  key: string;
+  mode: PluginTargetMode;
+  steps: PluginSwitchStep[];
+  impacts: { id: string; name: string; reason: string }[];
+  blockers: string[];
+  warnings: string[];
 }
 
 export interface PluginListParams {
@@ -268,6 +396,12 @@ export interface WorkspaceTrustChangedNotification {
 /** Declared shapes of the plugin and workspace-trust methods. */
 export interface PluginRpcMethodMap {
   "plugin.list": { params: PluginListParams; result: PluginListResult };
+  "plugin.market.list": { params: PluginMarketListParams; result: PluginMarketListResult };
+  "plugin.market.addSource": { params: PluginListParams & { url: string }; result: PluginMarketListResult };
+  "plugin.market.removeSource": { params: PluginListParams & { sourceId: string }; result: PluginMarketListResult };
+  "plugin.market.selectSource": { params: PluginListParams & { sourceId: string }; result: PluginMarketListResult };
+  "plugin.market.install": { params: PluginMarketInstallParams; result: PluginMutationResult };
+  "plugin.market.previewUpdate": { params: PluginMarketInstallParams; result: PluginMarketUpdatePreview };
   "plugin.enable": { params: PluginToggleParams; result: PluginMutationResult };
   "plugin.disable": { params: PluginToggleParams; result: PluginMutationResult };
   "plugin.configure": { params: PluginConfigureParams; result: PluginMutationResult };
@@ -276,6 +410,8 @@ export interface PluginRpcMethodMap {
   "plugin.update": { params: PluginUpdateParams; result: PluginMutationResult };
   "plugin.remove": { params: PluginRemoveParams; result: PluginMutationResult };
   "plugin.setScope": { params: PluginSetScopeParams; result: PluginMutationResult };
+  "plugin.planSwitch": { params: PluginSwitchParams; result: PluginSwitchPlan };
+  "plugin.applySwitch": { params: PluginSwitchParams & { key: string }; result: PluginMutationResult };
   "plugin.clientBundle": { params: PluginClientBundleParams; result: PluginClientBundleResult };
   "plugin.reportClientError": { params: PluginReportClientErrorParams; result: PluginMutationResult };
   "plugin.clearClientError": { params: PluginClearClientErrorParams; result: PluginMutationResult };

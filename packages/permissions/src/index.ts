@@ -1,6 +1,6 @@
 /**
  * Permission modes, agent modes and tool rules (ADR 0009), on
- * `tools/pre-execute`. The decision logic is the Pi guard's (`rules.ts`);
+ * the mandatory tool policy registration. The decision logic is the Pi guard's (`rules.ts`);
  * this plugin supplies it with each session's modes and asks through `ui`
  * when a rule says to confirm. With no UI attached, a call that needs
  * confirmation is denied.
@@ -75,9 +75,8 @@ export class Permissions extends Service implements PermissionsService {
       [process.pid, process.ppid].filter((pid): pid is number => Number.isInteger(pid) && pid > 1),
     );
 
-    // Prepended, so permissions decide before hooks and other listeners even
-    // after a reload re-registers this plugin last.
-    ctx.on("tools/pre-execute", async (call, env) => {
+    // Policy always runs before optional pre-execute hooks, including after a hot reload.
+    ctx.tools.registerPolicy(async (call, env) => {
       applyDesktopToolDefaults(call.name, call.args);
       const session = await ctx.sessions.get(env.sessionId);
       const mode = session === undefined ? this.defaultModes().effective : this.modes(session).effective;
@@ -91,7 +90,7 @@ export class Permissions extends Service implements PermissionsService {
         protectedPids,
         readOnlyTool: toolDef?.readOnly === true,
       });
-      if (decision.action === "allow") return undefined;
+      if (decision.action === "allow") return { allow: true };
       if (decision.action === "block") return { deny: true, reason: decision.reason };
       if (!ctx.ui.canAsk(env.sessionId)) return { deny: true, reason: "Confirmation required but no UI is available" };
 
@@ -110,9 +109,9 @@ export class Permissions extends Service implements PermissionsService {
           signal: env.signal,
         });
         if (outcome === undefined) continue;
-        if (outcome === true) return undefined;
+        if (outcome === true) return { allow: true };
         if (outcome === false) return { deny: true, reason: `${decision.title} denied by user` };
-        if (outcome.allowed) return undefined;
+        if (outcome.allowed) return { allow: true };
         const customReason = outcome.reason?.trim();
         return {
           deny: true,
@@ -121,8 +120,8 @@ export class Permissions extends Service implements PermissionsService {
       }
 
       const allowed = await ctx.ui.confirm(env.sessionId, decision.title, decision.message, env.signal);
-      return allowed ? undefined : { deny: true, reason: `${decision.title} denied by user` };
-    }, true);
+      return allowed ? { allow: true } : { deny: true, reason: `${decision.title} denied by user` };
+    });
 
     ctx.effect(() => ctx.systemPrompt.section("agent-mode", async ({ sessionId }) => {
       const session = await ctx.sessions.get(sessionId);

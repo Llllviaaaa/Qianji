@@ -9,6 +9,7 @@ import { useEffect, useState, type FormEvent, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { ChevronDown, ExternalLink, Eye, EyeOff, Lock, Pencil, Trash2 } from "lucide-react";
 import { useBotRpcService, useFrontendService } from "@qianji/client";
+import { useFeatureRpc } from "./botFeatureRpc";
 import { ConnectorBrandIcon } from "./BotConnectorLogos";
 import { clearGitHubCredentials, saveGitHubCredentials } from "./githubOAuthCredentials";
 
@@ -73,7 +74,7 @@ export function GitHubCredentialSetupGuide({
 }
 
 export function BotGitHubOAuthConfigCard({ ctx }: { readonly ctx?: Context }): ReactElement {
-  const rpcService = useBotRpcService(ctx);
+  const rpcService = useFeatureRpc(useBotRpcService(ctx));
   const navigationService = useFrontendService("navigationService", ctx);
 
   const [status, setStatus] = useState<GitHubOAuthConfigStatus | null>(null);
@@ -247,7 +248,8 @@ export function BotGitHubOAuthConfigCard({ ctx }: { readonly ctx?: Context }): R
             <span className="qj-gcred-field-label">GitHub OAuth Client Secret（可选）</span>
             <div className="qj-gcred-secret-wrap">
               <input
-                type={showSecret ? "text" : "password"}
+                autoComplete="off"
+                  type={showSecret ? "text" : "password"}
                 aria-label="GitHub OAuth Client Secret"
                 placeholder={
                   status?.hasClientSecret

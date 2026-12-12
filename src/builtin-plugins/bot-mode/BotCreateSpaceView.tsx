@@ -1,16 +1,7 @@
-/**
- * 1:1 Meta Muse Split `创建空间` Studio View (`BotCreateSpaceView`).
- *
- * Left `440px` chat-builder column (floating `≡ 聊天`, top circular plush avatar +
- * `千机`, `📞 通话`, bottom `#muse-msg-input` pill composer) + right Space Board canvas.
- */
 import { useState, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
-import { ArrowUpRight, Menu, Phone, Trash2 } from "lucide-react";
-import { useFrontendService, type AttachmentPayload } from "@qianji/client";
-import { BotChatComposer } from "./BotChatComposer";
-import { openBotModal, patchBotUi, useBotController, useBotSnapshot, useBotUiState } from "./botStore";
-import { toggleBotVoiceCall } from "./botUiActions";
+import { ArrowUp, ArrowUpRight, Menu, Trash2 } from "lucide-react";
+import { openBotModal, patchBotUi, useBotController, useBotSnapshot } from "./botStore";
 
 export function BotCreateSpaceView({
   ctx,
@@ -18,20 +9,24 @@ export function BotCreateSpaceView({
   readonly ctx?: Context;
   readonly cwd: string;
 }): ReactElement {
-  const ui = useBotUiState();
+  const [creating, setCreating] = useState(false);
   const snapshot = useBotSnapshot();
   const ctrl = useBotController(ctx);
-  const navigationService = useFrontendService("navigationService", ctx);
   const [spaceDraft, setSpaceDraft] = useState("");
   const [managing, setManaging] = useState(false);
 
-  const handleSubmit = async (_attachments: AttachmentPayload[]) => {
+  const handleSubmit = async () => {
     const trimmed = spaceDraft.trim();
-    if (trimmed === "") return;
-    setSpaceDraft("");
-    const created = await ctrl.createSpace(trimmed);
-    if (created) {
-      patchBotUi({ activeSpace: created });
+    if (creating || !trimmed) return;
+    setCreating(true);
+    try {
+      const created = await ctrl.createSpace(trimmed);
+      if (created) {
+        setSpaceDraft("");
+        patchBotUi({ activeSpace: created, libSection: "spaces" });
+      }
+    } finally {
+      setCreating(false);
     }
   };
 
@@ -50,16 +45,6 @@ export function BotCreateSpaceView({
             </button>
           </div>
 
-          <div className="qj-bot-topbar-right">
-            <button
-              type="button"
-              className={`qj-muse-pill-btn${ui.voiceCallActive ? " active" : ""}`}
-              onClick={() => toggleBotVoiceCall(ui.voiceCallActive, navigationService)}
-            >
-              <Phone size={14} strokeWidth={1.85} />
-              <span>{ui.voiceCallActive ? "通话中" : "通话"}</span>
-            </button>
-          </div>
         </header>
 
         <div className="qj-muse-split-chat-body">
@@ -69,18 +54,26 @@ export function BotCreateSpaceView({
         </div>
 
         <footer className="qj-bot-docked-footer">
-          <BotChatComposer
-            ctx={ctx}
-            draft={spaceDraft}
-            quotedText={null}
-            isStreaming={false}
-            placeholder="我想创建一个空间，关于 "
-            onDraftChange={setSpaceDraft}
-            onClearQuote={() => undefined}
-            onSubmit={handleSubmit}
-            onAbort={() => undefined}
-            onVoiceHint={() => navigationService?.showToast("请直接输入空间主题，按 Enter 创建", "info")}
-          />
+          <form className="qj-muse-pill-composer" onSubmit={(event) => {
+            event.preventDefault();
+            void handleSubmit();
+          }}>
+            <div className="qj-muse-composer-row">
+              <input
+                id="muse-msg-input"
+                aria-label="空间主题"
+                className="qj-sanctuary-composer-input"
+                placeholder="我想创建一个空间，关于 "
+                value={spaceDraft}
+                disabled={creating}
+                onChange={(event) => setSpaceDraft(event.target.value)}
+              />
+              <button type="submit" className="qj-muse-send-circle active"
+                disabled={creating || !spaceDraft.trim()} aria-label={creating ? "创建中" : "创建空间"}>
+                <ArrowUp size={16} />
+              </button>
+            </div>
+          </form>
         </footer>
       </div>
 

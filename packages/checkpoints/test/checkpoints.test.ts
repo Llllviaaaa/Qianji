@@ -27,6 +27,29 @@ function repo(): string {
 }
 
 describe("checkpoints", () => {
+  it("previews only the turn, preserving pre-existing work on an adjacent line", async () => {
+    const cwd = repo();
+    const ctx = new Context();
+    await ctx.plugin(Sessions);
+    const session = ctx.sessions.create({ cwd });
+    session.append("user", { content: [{ type: "text", text: "append" }] });
+    writeFileSync(join(cwd, "a.txt"), "personal\n");
+    const record = await takeCheckpoint(session);
+    if (!record) throw new Error("missing checkpoint");
+    writeFileSync(join(cwd, "a.txt"), "personal\nassistant\n");
+    writeFileSync(join(cwd, "b.txt"), "unrelated\n");
+    const { preview } = await diffCheckpoint(record, ["a.txt"]);
+    expect(preview?.diff).toContain("+assistant");
+    expect(preview?.diff).not.toContain("unrelated");
+    if (!preview) throw new Error("missing patch");
+    execFileSync("git", ["apply", "--reverse", "-"], { cwd, input: preview.diff, windowsHide: true });
+    expect(readFileSync(join(cwd, "a.txt"), "utf8")).toBe("personal\n");
+    expect(readFileSync(join(cwd, "b.txt"), "utf8")).toBe("unrelated\n");
+    execFileSync("git", ["add", "a.txt"], { cwd, windowsHide: true });
+    expect((await diffCheckpoint(record, ["a.txt"])).preview).toBeUndefined();
+    await ctx.fiber.dispose();
+  });
+
   it("snapshots before a run and restores the files", async () => {
     const cwd = repo();
     const ctx = new Context();

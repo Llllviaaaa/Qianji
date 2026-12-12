@@ -24,6 +24,7 @@ import {
 import { appendActivityRecord, createRichFeedRecord, createRichGoalRecord } from "../store-discovery.ts";
 import { upsertPersonalizedIdeas, type PersonalizedIdeaDraft } from "../store-ideas.ts";
 import { generateFeedEditionForState } from "./bot-feed-edition.ts";
+import type { BotFeatures } from "../bot-features.ts";
 import { formatClock } from "@qianji/protocol";
 
 
@@ -44,27 +45,32 @@ export function isWithinQuietHours(pacing: BotPacingConfig, nowMs = Date.now()):
 }
 
 export interface ProactivePulseHost {
+  signal?: AbortSignal;
+  features?: BotFeatures;
   ctx: Context;
   botWorkspaceDir: string;
   ensureLoaded(): Promise<PersistedBotState>;
   persist(): void;
   collectDelta(nowMs?: number): Promise<ConnectorDelta>;
+  connectors?: import("../connectors/native.ts").NativeConnectors;
   readMemory?(): string;
   fetchFn?: typeof fetch;
   stageOutboundDraft(input: {
     kind: BotActionKind;
+    connectorSource?: "gmail" | "email";
     title: string;
     summary: string;
     recipient?: string;
     subject?: string;
     draftBody?: string;
-  }): Promise<string>;
+  }, owner?: AbortSignal): Promise<string>;
 }
 
 async function synthesizeWithLlm(
   ctx: Context,
   model: ModelRef,
   prompt: string,
+  signal?: AbortSignal,
   systemPrompt = "你是千机贴身个人分身。请用简洁温暖、直接给结论与行动建议的中文写出一条主动汇报，不要讲空话套话。",
 ): Promise<string | null> {
   const llm = ctx.get("llm");
@@ -81,7 +87,7 @@ async function synthesizeWithLlm(
         system: systemPrompt,
         messages: [{ role: "user", content: [{ type: "text", text: prompt }] }],
       },
-      controller.signal,
+      signal ? AbortSignal.any([signal, controller.signal]) : controller.signal,
     )) {
       assembler.push(chunk);
     }
@@ -188,7 +194,9 @@ export class ProactivePulseEngine {
   start(): void {
     if (this.timer !== null) return;
     this.timer = setInterval(() => {
-      void this.tick();
+      void this.tick().catch((err) => {
+        if (!this.host.signal?.aborted) this.host.ctx.logger("bot-patrol").warn("%s", String(err));
+      });
     }, 60_000);
     this.timer.unref?.();
   }
@@ -202,7 +210,7 @@ export class ProactivePulseEngine {
 
   private async tick(): Promise<void> {
     const st = await this.host.ensureLoaded().catch(() => null);
-    if (!st) return;
+    if (!st || this.host.signal?.aborted) return;
     const pacing = st.pacing ?? buildDefaultPacingConfig();
     if (!pacing.heartbeatEnabled) return;
     const intervalMs = Math.max(1, pacing.heartbeatIntervalMinutes) * 60_000;
@@ -211,6 +219,10 @@ export class ProactivePulseEngine {
   }
 
   async runPatrol(options: { force?: boolean; nowMs?: number } = {}): Promise<BotPatrolRunResult> {
+    const { features, connectors } = this.host;
+    let signal = this.host.signal;
+    signal?.throwIfAborted();
+    const active = features?.capture() ?? (() => true);
     if (this.running) {
       return { triggered: false, suppressedByFocus: false, summary: "巡检正在运行中", queuedApprovals: 0 };
     }
@@ -220,9 +232,13 @@ export class ProactivePulseEngine {
 
     try {
       const st = await this.host.ensureLoaded();
+      signal?.throwIfAborted();
       const pacing = st.pacing ?? buildDefaultPacingConfig();
       const quietHours = isWithinQuietHours(pacing, nowMs);
       const delta = await this.host.collectDelta(nowMs);
+      // An adapter can unload after the fetch while a model is still drafting or summarizing.
+      if (delta.owners?.length) signal = AbortSignal.any(signal ? [signal, ...delta.owners] : delta.owners);
+      signal?.throwIfAborted();
       if (quietHours && delta.awareness.busyState === "normal") {
         delta.awareness.busyState = "quiet-hours";
         st.awareness = delta.awareness;
@@ -239,22 +255,23 @@ export class ProactivePulseEngine {
         delta.newNotionPages.length > 0;
       const hasActionable = hasConcreteDelta || delta.lateNightReminderNeeded;
 
-      if (!hasActionable && !options.force) {
+      if (!hasActionable && (!options.force || !active("feed"))) {
         st.awareness = { ...delta.awareness, lastPatrolAt: nowMs, lastPatrolSummary: "一切平稳，保持静默" };
         this.host.persist();
         return { triggered: false, suppressedByFocus: false, summary: "一切平稳，保持静默", queuedApprovals: 0 };
       }
 
-      if (!hasConcreteDelta && options.force) {
+      if (!hasConcreteDelta && options.force && active("feed")) {
         const editionItems = await generateFeedEditionForState({
-          st,
+          st, features, signal, connectors,
           ctx: this.host.ctx,
-          memoryMarkdown: this.host.readMemory?.(),
+          memoryMarkdown: active("memory") ? this.host.readMemory?.() : "",
           model: st.modelConfig?.patrol ?? st.modelConfig?.primary,
           force: true,
           fetchFn: this.host.fetchFn,
           nowMs,
         });
+        signal?.throwIfAborted();
         const editionSummary = editionItems[0]?.body ?? "已为你编发最新一期个性化动态刊次";
         st.awareness = {
           ...delta.awareness,
@@ -282,19 +299,22 @@ export class ProactivePulseEngine {
             ? await synthesizeWithLlm(
                 this.host.ctx,
                 model,
-                draftPrompt,
+                draftPrompt, signal,
                 "你是千机贴身个人分身，正在代用户起草礼貌、专业、得体的中文邮件回复草稿。只输出邮件正文，不要包含任何多余解释或标题。",
               )
             : null;
           const draftBody = aiDraft || `您好，\n\n已收到关于「${mail.subject}」的来信，我这边会尽快核实相关细节并跟进处理，如有进一步进展第一时间同步您。\n\n祝好`;
+          signal?.throwIfAborted();
           await this.host.stageOutboundDraft({
             kind: "send-email",
+            connectorSource: delta.emailSource,
             title: `回复邮件：${mail.subject.slice(0, 36)}`,
             summary: `收到 ${mail.sender} 来信，已按你的沟通风格拟好回复草稿，确认即可直接发出。`,
             recipient: mail.replyTo,
             subject: mail.subject.startsWith("Re:") ? mail.subject : `Re: ${mail.subject}`,
             draftBody,
-          });
+          }, signal);
+          signal?.throwIfAborted();
           queuedApprovals += 1;
         }
       }
@@ -312,7 +332,7 @@ export class ProactivePulseEngine {
       for (const note of delta.newMeetingNotes.slice(0, 2)) {
         summaryParts.push(`发现新会议记录「${note.fileName}」，已为你梳理行动要点`);
         const firstTodoLine = note.excerpt.split(/\r?\n/).find((l) => /待办|跟进|TODO|Action|完成|准备/i.test(l)) ?? `跟进会议「${note.fileName}」约定事项`;
-        if (!st.goals.some((g) => g.title.includes(note.fileName))) {
+        if (active("goals") && !st.goals.some((g) => g.title.includes(note.fileName))) {
           createRichGoalRecord(st, this.host.botWorkspaceDir, {
             title: firstTodoLine.replace(/^[-*•\d.\s]+/, "").slice(0, 48),
             category: "会议跟进",
@@ -342,8 +362,8 @@ export class ProactivePulseEngine {
         queuedApprovals > 0 ? `\n已为你准备好 ${queuedApprovals} 份回复草稿放入右侧「批准」栏，核对无误后点一下即可发出。` : "",
       ].filter(Boolean).join("\n");
 
-      const feedInstructions = st.feedInstructions ?? DEFAULT_FEED_INSTRUCTIONS;
-      const recentPrefs = st.learnedPreferences.slice(0, 8);
+      const feedInstructions = active("feed") ? st.feedInstructions ?? DEFAULT_FEED_INSTRUCTIONS : "";
+      const recentPrefs = active("memory") ? st.learnedPreferences.slice(0, 8) : [];
       const model = st.modelConfig?.patrol ?? st.modelConfig?.primary;
       const synthSystem = [
         "你是千机贴身个人分身。请严格遵循用户的「动态版块指示」与偏好记忆，用简洁温暖、直接给结论与行动建议的中文写出一条主动汇报，不要讲空话套话。",
@@ -357,9 +377,12 @@ export class ProactivePulseEngine {
       ].filter(Boolean).join("\n\n");
 
       const renderedBrief = model
-        ? (await synthesizeWithLlm(this.host.ctx, model, synthUser, synthSystem)) ?? fallbackMessage
+        ? (await synthesizeWithLlm(this.host.ctx, model, synthUser, signal, synthSystem)) ?? fallbackMessage
         : fallbackMessage;
 
+      signal?.throwIfAborted();
+      const mainSession: Session | undefined = await this.host.ctx.sessions.get(st.mainSessionId).catch(() => undefined);
+      signal?.throwIfAborted();
       const urgent = delta.upcomingMeetings.length > 0 || delta.completedProcesses.length > 0;
       const inFocusSuppression = !options.force && (quietHours || delta.awareness.busyState === "in-meeting") && !urgent;
       const actionKind: BotFeedActionKind =
@@ -372,13 +395,14 @@ export class ProactivePulseEngine {
         delta.completedProcesses.length > 0 ? "进程变动" : "",
         delta.newGitHubItems.length > 0 ? "GitHub" : "",
       ].filter(Boolean);
-      const metricsCard = summaryParts.length >= 2 ? buildPatrolMetricsCard(st, delta, queuedApprovals) : undefined;
+      const view = connectors?.forPrompt(st) ?? st;
+      const metricsCard = summaryParts.length >= 2 ? buildPatrolMetricsCard(features?.view(view) ?? view, delta, queuedApprovals) : undefined;
       const addedPatrolIdeas =
-        delta.newEmails.length > 0 || delta.newGitHubItems.length > 0 || delta.conflicts.length > 0
+        active("ideas") && (delta.newEmails.length > 0 || delta.newGitHubItems.length > 0 || delta.conflicts.length > 0)
           ? upsertPersonalizedIdeas(st, buildPatrolIdeas(delta))
           : [];
 
-      createRichFeedRecord(st, {
+      if (active("feed")) createRichFeedRecord(st, {
         title: urgent ? "紧急日程与任务提醒" : "贴心主动巡检简报",
         kicker: urgent ? "紧急提醒" : "实时脉搏",
         category: "贴心巡检",
@@ -415,7 +439,6 @@ export class ProactivePulseEngine {
       }
       st.awareness = { ...delta.awareness, lastPatrolAt: nowMs, lastPatrolSummary: patrolDesc };
 
-      const mainSession: Session | undefined = await this.host.ctx.sessions.get(st.mainSessionId).catch(() => undefined);
       if (mainSession !== undefined && !inFocusSuppression) {
         const bubbleText = /\[\[options:\s*.+?\]\]/.test(renderedBrief)
           ? renderedBrief

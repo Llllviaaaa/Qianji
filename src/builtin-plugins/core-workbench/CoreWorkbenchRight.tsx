@@ -30,6 +30,7 @@ import {
   filterRegisteredPanes,
   maxRightWidth,
   MIN_RIGHT_WIDTH,
+  WorkSurfaceWidth,
   useSlotRegistryVersion,
 } from "./tilingHelpers";
 import { useElementWidth } from "./useElementWidth";
@@ -94,7 +95,8 @@ export function CoreWorkbenchRight({
     (node: HTMLElement | null) => setSurface(node === null ? null : layoutParent(node)),
     [],
   );
-  const maxAllowedWidth = maxRightWidth(useElementWidth(surface));
+  const surfaceWidth = useElementWidth(surface);
+  const maxAllowedWidth = maxRightWidth(surfaceWidth);
 
   const rightOpen = propOpen ?? workbench?.rightOpen ?? false;
   const rightMaximized = propMaximized ?? workbench?.rightMaximized ?? false;
@@ -249,12 +251,14 @@ export function CoreWorkbenchRight({
               {renderInspector()}
             </div>
           )}
-          {renderSlot("workbench.tilingGrid", {
-            cwd,
-            sessionFile,
-            openPanes: activePanes,
-            maximizedPaneId,
-          })}
+          <WorkSurfaceWidth.Provider value={surfaceWidth}>
+            {renderSlot("workbench.tilingGrid", {
+              cwd,
+              sessionFile,
+              openPanes: activePanes,
+              maximizedPaneId,
+            })}
+          </WorkSurfaceWidth.Provider>
         </div>
       </aside>
     </>

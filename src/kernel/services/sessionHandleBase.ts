@@ -5,6 +5,7 @@
 import { parseSlashCommandText, errorMessage } from "@qianji/protocol";
 import type { Context } from "@deepseek-ai/cordis";
 import { describeError } from "../../lib/errors";
+import { slashReply } from "../../lib/pluginSearchReply";
 import { clientContributions } from "../../lib/clientContributions";
 import {
   buildPromptPayload,
@@ -144,6 +145,7 @@ export type IsolatedSlashOutcome =
     };
 
 export async function resolveIsolatedSlashCommand(options: {
+  readonly skipClientCommands?: boolean;
   readonly runtimeId: string;
   readonly cwd: string;
   readonly sessionFile: string | null;
@@ -162,7 +164,7 @@ export async function resolveIsolatedSlashCommand(options: {
   if (slash.args.trim() === "" && (slash.command === "mcp" || slash.command === "skills")) {
     if (requestOpenSettings(slash.command)) return { kind: "handled-silent" };
   }
-  const handledByClient = await clientContributions.tryHandleSlashCommand(slash.command, slash.args, {
+  const handledByClient = !options.skipClientCommands && await clientContributions.tryHandleSlashCommand(slash.command, slash.args, {
     cwd,
     sessionFile,
   });
@@ -211,7 +213,7 @@ export async function resolveIsolatedSlashCommand(options: {
     assistantMessage: {
       id: `iso-slash-assistant-${nonce}`,
       role: "assistant",
-      content: outputText,
+      ...slashReply(slash.command, outputText, nonce),
       ...(commandResult.isError ? { isError: true } : {}),
       timestamp: now,
     },
@@ -219,6 +221,8 @@ export async function resolveIsolatedSlashCommand(options: {
 }
 
 export async function dispatchIsolatedSessionPrompt(options: {
+  readonly skipClientCommands?: boolean;
+  readonly clearFork?: () => Promise<void>;
   readonly text: string;
   readonly attachments: AttachmentPayload[];
   readonly behavior?: "steer" | "followUp";
@@ -237,6 +241,7 @@ export async function dispatchIsolatedSessionPrompt(options: {
   let effectivePayload: typeof payload;
   try {
     const slashOutcome = await resolveIsolatedSlashCommand({
+      skipClientCommands: options.skipClientCommands,
       runtimeId,
       cwd: snapshot.cwd,
       sessionFile: snapshot.sessionFile,
@@ -246,7 +251,8 @@ export async function dispatchIsolatedSessionPrompt(options: {
     });
     if (slashOutcome.kind === "handled-silent") return true;
     if (slashOutcome.kind === "clear") {
-      patch({ messages: [], error: null, retryStatus: null });
+      if (options.clearFork) await options.clearFork();
+      else patch({ messages: [], error: null, retryStatus: null });
       return true;
     }
     if (slashOutcome.kind === "compact") {

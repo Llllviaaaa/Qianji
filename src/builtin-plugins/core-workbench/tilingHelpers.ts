@@ -1,7 +1,7 @@
 /**
  * Pure tiling layout math and slot-registry pane discovery for `core-workbench` (ADR 0023).
  */
-import { useSyncExternalStore } from "react";
+import { createContext, useSyncExternalStore } from "react";
 import type {
   PaneDropZone,
   WorkbenchSplitDirection,
@@ -37,6 +37,20 @@ export const MAX_RIGHT_WIDTH = 1080;
 const MIN_CONVERSATION_WIDTH = 360;
 /** Below this, two panes side by side would each be narrower than the workbench may be. */
 export const MIN_SIDE_BY_SIDE_WIDTH = MIN_RIGHT_WIDTH * 2;
+/** Available width after the sidebar, before the right rail expands to show two columns. */
+export const WorkSurfaceWidth = createContext(0);
+export const MIN_SPLIT_SURFACE_WIDTH = MIN_CONVERSATION_WIDTH + MIN_SIDE_BY_SIDE_WIDTH + 1; // rail border
+
+export function splitAction(horizontal: boolean, surfaceWidth: number, sidebarWidth: number) {
+  if (horizontal) return { label: "切换为上下分屏", action: "stack" } as const;
+  if (surfaceWidth <= 0 || surfaceWidth >= MIN_SPLIT_SURFACE_WIDTH) {
+    return { label: "切换为左右分屏", action: "split" } as const;
+  }
+  if (surfaceWidth + sidebarWidth >= MIN_SPLIT_SURFACE_WIDTH) {
+    return { label: "当前上下分屏，宽度不足。收起侧栏并切换为左右分屏", action: "collapse" } as const;
+  }
+  return { label: `当前上下分屏。请拉宽窗口，左右分屏需要至少 ${MIN_SIDE_BY_SIDE_WIDTH} 像素的工作台`, action: "narrow" } as const;
+}
 
 const MIN_SPLIT_RATIO = 0.22;
 const MAX_SPLIT_RATIO = 0.78;

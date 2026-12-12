@@ -45,6 +45,7 @@ export function createRuntimeConfigActions(
   get: GetState,
   ctx: StoreContext,
 ): RuntimeConfigActions {
+  let gitRequest = 0;
   return {
     reloadProviderCatalog: async () => {
       try {
@@ -196,13 +197,18 @@ export function createRuntimeConfigActions(
     refreshGit: async () => {
       const cwd = get().cwd;
       if (!cwd) return;
+      const request = ++gitRequest;
+      const connection = ctx.connectionVersion;
+      const stale = () => request !== gitRequest || ctx.connectionVersion !== connection || get().cwd !== cwd;
       try {
         const snapshot = await agent.gitSnapshot(cwd);
-        if (get().cwd !== cwd) return;
-        set({ git: snapshot });
+        if (stale()) return;
+        set({ git: snapshot, gitReadError: null });
       } catch (error) {
-        if (get().cwd !== cwd) return;
-        get().appendLog(`读取 Git 更改失败：${describeError(error)}`);
+        if (stale()) return;
+        const message = describeError(error);
+        set({ git: null, gitReadError: message });
+        get().appendLog(`读取 Git 更改失败：${message}`);
       }
     },
 

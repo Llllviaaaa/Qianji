@@ -81,9 +81,10 @@ export function BotHandoffReturnChip({ ctx }: { readonly ctx?: Context }): React
   const rpcService = useBotRpcService(ctx);
   const navSnap = useNavigationState(ctx);
   const [submitting, setSubmitting] = useState(false);
+  const botAvailable = useBotStageAvailable(ctx);
 
   const handoff = navSnap?.activeBotHandoff ?? null;
-  if (handoff === null) {
+  if (!botAvailable || handoff === null) {
     return null;
   }
 

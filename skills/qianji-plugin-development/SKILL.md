@@ -24,6 +24,7 @@ Dual-plane `@deepseek-ai/cordis` microkernel + companion skills:
 | Tool / file / fence | `conversation.toolCall`, `workbench.fileViewer`, `conversation.markdown.codeBlock`. | Permanent buttons |
 | Settings | `configSchema` (simple) or `settings.pages` / `settings.sections`. | Topbar/sidebar |
 | Bot Connector | `template: "connector"` (`qianji.{targets,connectors}`, `ctx.connectors.register()`, `bot.connector.sections`). | Agent chrome |
+| Bot connector running in a child process | `template: "connector-process"` (`qianji.connectorProcess.version: 1`, one JS module per connector). See [lifecycle and limits](references/manifest-and-host.md). | In-process Cordis services or custom client code |
 | Override / Skin / Loop | `core-override`, `global-skin` (`*.global.css`), or Host `id: "agent-loop"` (`provides: ["agents"]`). | Raw DOM/style |
 | Theme / desktop pet | [references/appearance-and-pets.md](references/appearance-and-pets.md). | — |
 
@@ -32,7 +33,7 @@ Dual-plane `@deepseek-ai/cordis` microkernel + companion skills:
 ## 2. 5-Step Workflow
 
 1. **Inspect** (`readOnly`): `qianji_inspect` (`all | services | client_slots | slot_tree | frontend_services | slot_owners | primitives | shared_modules | theme_tokens | rpc_methods | plugins`) & `activate_tools(["plugin_dev"])`. Never guess APIs, slots, or tokens.
-2. **Scaffold**: set `qianji.targets` (`["agent"]` / `["bot"]` / `["agent", "bot"]`); workspace plugins go in `.qianji/plugins/<id>`. Run `plugin_manager(action: "scaffold", id, template: "tool-only" | "ui-slot-widget" | "fullstack-panel" | "connector" | "core-override" | "global-skin", dir?)`.
+2. **Scaffold** with `qianji.targets` (`["agent"]` / `["bot"]` / `["agent", "bot"]`). Workspace plugins go in `.qianji/plugins/<id>`. Run `plugin_manager(action: "scaffold", id, template: "tool-only" | "ui-slot-widget" | "fullstack-panel" | "connector" | "connector-process" | "core-override" | "global-skin", dir?)`.
 3. **Verify** (`readOnly`): `plugin_manager(action: "verify", dir)` until `ok: true`.
 4. **Install**: `plugin_manager(action: "install_local", dir, link: true, watch: true)`.
 5. **Confirm**: `qianji_inspect(topic: "plugins", pluginId)` — `status === "active"`, no `error`/`clientError`.

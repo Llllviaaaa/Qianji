@@ -61,16 +61,18 @@ function execCommand(
   });
 }
 
-export async function detectGitHubCliToken(apiBase?: string): Promise<{ token: string; login: string } | null> {
-  const res = await execCommand("gh", ["auth", "token"], { timeoutMs: 4_000 });
+export async function detectGitHubCliToken(apiBase?: string, signal?: AbortSignal): Promise<{ token: string; login: string } | null> {
+  signal?.throwIfAborted();
+  const res = await execCommand("gh", ["auth", "token"], { timeoutMs: 4_000, signal });
   const token = res.stdout.trim();
   if (res.code !== 0 || !token) return null;
-  const login = await fetchGitHubViewerLogin(apiBase, token).catch(() => undefined);
+  const login = await fetchGitHubViewerLogin(apiBase, token, signal).catch(() => undefined);
   if (!login) return null;
   return { token, login };
 }
 
-export async function detectGitCredentialToken(apiBase?: string): Promise<{ token: string; login: string } | null> {
+export async function detectGitCredentialToken(apiBase?: string, signal?: AbortSignal): Promise<{ token: string; login: string } | null> {
+  signal?.throwIfAborted();
   const res = await execCommand("git", ["credential", "fill"], {
     stdin: "protocol=https\nhost=github.com\n\n",
     env: {
@@ -78,7 +80,7 @@ export async function detectGitCredentialToken(apiBase?: string): Promise<{ toke
       GIT_TERMINAL_PROMPT: "0",
       GCM_INTERACTIVE: "never",
     },
-    timeoutMs: 3_500,
+    timeoutMs: 3_500, signal,
   });
   if (res.code !== 0 || !res.stdout) return null;
   let password = "";
@@ -92,7 +94,7 @@ export async function detectGitCredentialToken(apiBase?: string): Promise<{ toke
     }
   }
   if (!password) return null;
-  const login = await fetchGitHubViewerLogin(apiBase, password).catch(() => undefined);
+  const login = await fetchGitHubViewerLogin(apiBase, password, signal).catch(() => undefined);
   if (!login) return null;
   return { token: password, login };
 }

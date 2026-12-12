@@ -1,0 +1,26 @@
+{
+  "name": "bot-entry",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "在工作台显示 Bot 分身入口，并提供 /bot 快捷切换。",
+  "author": "千机",
+  "keywords": ["Bot", "分身", "入口"],
+  "market": {
+    "category": "对话辅助",
+    "capabilities": ["切换 Agent 与 Bot", "用 /bot 打开分身，隐藏入口时后台任务继续运行"],
+    "compatibility": "随当前版本提供",
+    "order": 170
+  },
+  "qianji": {
+    "id": "bot-entry",
+    "name": "Bot 分身入口",
+    "description": "在工作台显示分身界面、模式开关和 /bot 命令。停用只隐藏入口，后台引擎、连接器和定时任务继续运行。可在插件管理中重新启用。",
+    "targets": ["agent"],
+    "client": "./client.tsx",
+    "contributes": {
+      "commands": ["bot"],
+      "factories": ["bot.stage", "bot.rail"]
+    }
+  }
+}

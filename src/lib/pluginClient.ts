@@ -11,10 +11,16 @@ import type {
   PluginInfo,
   PluginInstallParams,
   PluginMutationResult,
+  PluginMarketItem,
+  PluginMarketListResult,
+  PluginMarketInstallParams,
+  PluginMarketUpdatePreview,
   PluginReloadParams,
   PluginRemoveParams,
   PluginReportClientErrorParams,
   PluginSetScopeParams,
+  PluginSwitchParams,
+  PluginSwitchPlan,
   PluginToggleParams,
   PluginUpdateParams,
   WorkspaceTrustChangedNotification,
@@ -43,6 +49,35 @@ export const pluginClient = {
     return plugins;
   },
 
+  async marketList(workspace?: string): Promise<PluginMarketItem[]> {
+    const { items } = await harnessRuntimes.call("plugin.market.list", withWorkspace({}, workspace));
+    return items;
+  },
+
+  marketCatalog(workspace?: string, refresh = false): Promise<PluginMarketListResult> {
+    return harnessRuntimes.call("plugin.market.list", withWorkspace({ workspace, refresh }));
+  },
+
+  marketAddSource(url: string, workspace?: string): Promise<PluginMarketListResult> {
+    return harnessRuntimes.call("plugin.market.addSource", withWorkspace({ workspace, url }));
+  },
+
+  marketRemoveSource(sourceId: string, workspace?: string): Promise<PluginMarketListResult> {
+    return harnessRuntimes.call("plugin.market.removeSource", withWorkspace({ workspace, sourceId }));
+  },
+
+  marketSelectSource(sourceId: string, workspace?: string): Promise<PluginMarketListResult> {
+    return harnessRuntimes.call("plugin.market.selectSource", withWorkspace({ workspace, sourceId }));
+  },
+
+  marketInstall(params: PluginMarketInstallParams): Promise<PluginMutationResult> {
+    return harnessRuntimes.call("plugin.market.install", withWorkspace(params));
+  },
+
+  marketUpdatePreview(params: PluginMarketInstallParams): Promise<PluginMarketUpdatePreview> {
+    return harnessRuntimes.call("plugin.market.previewUpdate", withWorkspace(params));
+  },
+
   enable(params: PluginToggleParams): Promise<PluginMutationResult> {
     return harnessRuntimes.call("plugin.enable", withWorkspace(params));
   },
@@ -53,6 +88,14 @@ export const pluginClient = {
 
   setScope(params: PluginSetScopeParams): Promise<PluginMutationResult> {
     return harnessRuntimes.call("plugin.setScope", withWorkspace(params));
+  },
+
+  planSwitch(params: PluginSwitchParams): Promise<PluginSwitchPlan> {
+    return harnessRuntimes.call("plugin.planSwitch", withWorkspace(params));
+  },
+
+  applySwitch(params: PluginSwitchParams & { key: string }): Promise<PluginMutationResult> {
+    return harnessRuntimes.call("plugin.applySwitch", withWorkspace(params));
   },
 
   configure(params: PluginConfigureParams): Promise<PluginMutationResult> {

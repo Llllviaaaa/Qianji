@@ -1,5 +1,5 @@
 /**
- * Built-in `bot-mode` feature plugin (`src/builtin-plugins/bot-mode/index.ts`).
+ * Vite companion for the `bot-entry` feature plugin (`src/builtin-plugins/bot-mode/index.ts`).
  *
  * Registers `bot.rail` and `bot.stage` component factories plus Bot-scoped
  * shortcuts (`Ctrl+K` global search, `Ctrl+J` side-chat drawer toggle, and
@@ -10,14 +10,13 @@ import type { Context, Plugin } from "@deepseek-ai/cordis";
 import { lazy } from "react";
 import { botUiStore, openBotModal, patchBotUi } from "./botStore";
 
-export const BOT_MODE_PLUGIN_ID = "bot-mode";
+export const BOT_ENTRY_PLUGIN_ID = "bot-entry";
 
 // The Bot views and their renderer libraries load when Bot mode is first shown.
 const BotLeftRail = lazy(() => import("./BotLeftRail").then((m) => ({ default: m.BotLeftRail })));
-const BotStage = lazy(() => import("./BotStage").then((m) => ({ default: m.BotStage })));
 
 export const botModePlugin: Plugin.Object = {
-  name: BOT_MODE_PLUGIN_ID,
+  name: BOT_ENTRY_PLUGIN_ID,
   inject: [
     "slots",
     "sessionService",
@@ -28,11 +27,21 @@ export const botModePlugin: Plugin.Object = {
     "rpcService",
   ],
   apply(ctx: Context) {
+    let disposed = false;
+    ctx.effect(() => () => { disposed = true; });
+    const BotStage = lazy(async () => {
+      const m = await import("./BotStage");
+      if (!disposed) {
+        m.installBotFeatureViews(ctx);
+        m.installNativeConnectorSections(ctx);
+      }
+      return { default: m.BotStage };
+    });
     ctx.slots.defineSlot("bot.connector.sections", { kind: "keyed", scope: "root" });
 
     ctx.slots.registerFactory("bot.rail", {
-      id: `${BOT_MODE_PLUGIN_ID}:rail`,
-      pluginId: BOT_MODE_PLUGIN_ID,
+      id: `${BOT_ENTRY_PLUGIN_ID}:rail`,
+      pluginId: BOT_ENTRY_PLUGIN_ID,
       tier: "builtin",
       priority: 0,
       scope: "root",
@@ -40,8 +49,8 @@ export const botModePlugin: Plugin.Object = {
     });
 
     ctx.slots.registerFactory("bot.stage", {
-      id: `${BOT_MODE_PLUGIN_ID}:stage`,
-      pluginId: BOT_MODE_PLUGIN_ID,
+      id: `${BOT_ENTRY_PLUGIN_ID}:stage`,
+      pluginId: BOT_ENTRY_PLUGIN_ID,
       tier: "builtin",
       priority: 0,
       scope: "root",
@@ -51,8 +60,8 @@ export const botModePlugin: Plugin.Object = {
     const isBotActive = (): boolean => ctx.navigationService.getSnapshot().shellMode === "bot";
 
     ctx.shortcutService.register({
-      id: `${BOT_MODE_PLUGIN_ID}:search`,
-      pluginId: BOT_MODE_PLUGIN_ID,
+      id: `${BOT_ENTRY_PLUGIN_ID}:search`,
+      pluginId: BOT_ENTRY_PLUGIN_ID,
       key: "Ctrl+K",
       label: "Bot 全局搜索",
       allowInEditable: true,
@@ -63,8 +72,8 @@ export const botModePlugin: Plugin.Object = {
     });
 
     ctx.shortcutService.register({
-      id: `${BOT_MODE_PLUGIN_ID}:toggle-side-drawer`,
-      pluginId: BOT_MODE_PLUGIN_ID,
+      id: `${BOT_ENTRY_PLUGIN_ID}:toggle-side-drawer`,
+      pluginId: BOT_ENTRY_PLUGIN_ID,
       key: "Ctrl+J",
       label: "切换旁聊抽屉",
       allowInEditable: true,
@@ -76,8 +85,8 @@ export const botModePlugin: Plugin.Object = {
     });
 
     ctx.shortcutService.register({
-      id: `${BOT_MODE_PLUGIN_ID}:shortcuts`,
-      pluginId: BOT_MODE_PLUGIN_ID,
+      id: `${BOT_ENTRY_PLUGIN_ID}:shortcuts`,
+      pluginId: BOT_ENTRY_PLUGIN_ID,
       key: "Ctrl+/",
       label: "查看键盘快捷键",
       allowInEditable: false,

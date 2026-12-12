@@ -10,7 +10,7 @@ export interface ProcessEntry {
   title: string;
 }
 
-export type ProcessProbeFn = () => Promise<ProcessEntry[]>;
+export type ProcessProbeFn = (signal?: AbortSignal) => Promise<ProcessEntry[]>;
 
 export interface ProcessSampleResult {
   busyState: BotBusyState;
@@ -23,9 +23,9 @@ const MEETING_PROCESS_RE = /\b(?:zoom|teams|ms-teams|wemeetapp|webex|slack|disco
 const MEETING_TITLE_RE = /(?:meeting|zoom meeting|腾讯会议|飞书会议|视频会议|语音通话|huddle|in call)/i;
 const FOCUS_PROCESS_RE = /\b(?:code|cursor|devenv|idea64|webstorm64|pycharm64|rustrover64|powerpnt)\b/i;
 
-function runCapture(cmd: string, args: readonly string[], timeoutMs = 4500): Promise<string> {
+function runCapture(cmd: string, args: readonly string[], signal?: AbortSignal, timeoutMs = 4500): Promise<string> {
   return new Promise((resolve) => {
-    const child = spawn(cmd, [...args], { windowsHide: true, stdio: ["ignore", "pipe", "ignore"] });
+    const child = spawn(cmd, [...args], { signal, windowsHide: true, stdio: ["ignore", "pipe", "ignore"] });
     let stdout = "";
     let settled = false;
     const timer = setTimeout(() => {
@@ -52,7 +52,7 @@ function runCapture(cmd: string, args: readonly string[], timeoutMs = 4500): Pro
   });
 }
 
-export async function defaultOsProcessProbe(): Promise<ProcessEntry[]> {
+export async function defaultOsProcessProbe(signal?: AbortSignal): Promise<ProcessEntry[]> {
   if (process.platform === "win32") {
     const psCmd =
       "Get-Process | Where-Object { $_.ProcessName -ne '' } | Select-Object Id,ProcessName,MainWindowTitle | ConvertTo-Json -Compress";
@@ -61,7 +61,7 @@ export async function defaultOsProcessProbe(): Promise<ProcessEntry[]> {
       "-NonInteractive",
       "-EncodedCommand",
       Buffer.from(psCmd, "utf16le").toString("base64"),
-    ]);
+    ], signal);
     if (!out.trim()) return [];
     try {
       const parsed = JSON.parse(out) as unknown;
@@ -81,7 +81,7 @@ export async function defaultOsProcessProbe(): Promise<ProcessEntry[]> {
     }
   }
 
-  const out = await runCapture("ps", ["-eo", "pid=,comm="]);
+  const out = await runCapture("ps", ["-eo", "pid=,comm="], signal);
   return out
     .split(/\r?\n/)
     .map((line) => line.trim())
@@ -102,11 +102,13 @@ export class ProcessSensor {
     this.probeFn = probeFn ?? defaultOsProcessProbe;
   }
 
-  async sample(config: BotProcessSensorConfig, nowMs = Date.now()): Promise<ProcessSampleResult> {
+  async sample(config: BotProcessSensorConfig, nowMs = Date.now(), signal?: AbortSignal): Promise<ProcessSampleResult> {
     if (!config.enabled) {
       return { busyState: "normal", runningWatched: [], completedProcesses: [] };
     }
-    const entries = await this.probeFn().catch(() => []);
+    signal?.throwIfAborted();
+    const entries = await this.probeFn(signal).catch(() => []);
+    if (signal?.aborted) return { busyState: "normal", runningWatched: [], completedProcesses: [] };
 
     let activeWindowTitle: string | undefined;
     let inMeeting = false;

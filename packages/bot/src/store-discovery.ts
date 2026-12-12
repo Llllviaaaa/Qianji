@@ -197,13 +197,13 @@ export function createRichFeedRecord(st: PersistedBotState, params: BotFeedCreat
 
 export function toggleFeedLikeRecord(
   st: PersistedBotState,
-  memoryFile: string,
+  memoryFile: string | undefined,
   params: BotFeedToggleLikeParams,
 ): BotFeedItem | null {
   const item = st.feed.find((f) => f.id === params.id);
   if (item === undefined) return null;
   item.liked = typeof params.liked === "boolean" ? params.liked : !item.liked;
-  if (item.liked) rememberPreferenceEntry(st, memoryFile, `关注动态主题：${item.title.slice(0, 32)}`);
+  if (item.liked && memoryFile) rememberPreferenceEntry(st, memoryFile, `关注动态主题：${item.title.slice(0, 32)}`);
   return { ...item, timeLabel: formatFeedRelativeTime(item.createdAt) };
 }
 

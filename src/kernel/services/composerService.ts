@@ -5,6 +5,7 @@
  * steering/follow-up queues, slash commands) plus Cordis-tracked registries for
  * slash interceptors and rewind handlers.
  */
+import { loadDraft, saveDraft } from "./draftStorage";
 import { Context, Service } from "@deepseek-ai/cordis";
 import { loadAttachmentFiles, mergeAttachments } from "../../lib/attachments";
 import { describeError } from "../../lib/errors";
@@ -30,7 +31,7 @@ import type {
   SlashCommand,
   UiMessage,
 } from "../../types";
-import { ServiceEmitter, shallowEqualObject, trackContextEffect } from "./shared";
+import { registerContextEffect, ServiceEmitter, shallowEqualObject, trackContextEffect } from "./shared";
 import { isTauriDesktop } from "../../lib/tauriRuntime";
 
 declare module "@deepseek-ai/cordis" {
@@ -97,6 +98,8 @@ interface ComposerInternalState {
 export class ComposerService extends Service {
   static provide = "composerService";
   private readonly internal: ComposerInternalState;
+  private storageWarning = false;
+  private readonly loadedKeys = new Set<string>();
 
   constructor(ctx: Context, options?: ComposerServiceOptions) {
     super(ctx, "composerService");
@@ -126,17 +129,16 @@ export class ComposerService extends Service {
         prevSessionFile === null &&
         app.sessionFile !== null
       ) {
+        this.restoreDraft(key);
         const draftBucket = this.internal.buckets.get(DRAFT_COMPOSER_KEY);
         if (
           draftBucket !== undefined &&
           (draftBucket.draft !== "" || draftBucket.attachments.length > 0) &&
           !this.internal.buckets.has(key)
         ) {
-          this.internal.buckets.set(key, {
-            draft: draftBucket.draft,
-            prefill: draftBucket.prefill,
-            attachments: [...draftBucket.attachments],
-          });
+          this.internal.buckets.set(key, draftBucket);
+          this.persist(key, draftBucket.draft);
+          this.persist(DRAFT_COMPOSER_KEY, "");
           this.internal.buckets.delete(DRAFT_COMPOSER_KEY);
           this.internal.snapshotCache.delete(DRAFT_COMPOSER_KEY);
         }
@@ -183,7 +185,30 @@ export class ComposerService extends Service {
     return { key: trimmed, isActive: false };
   }
 
+  private persist(key: string, text: string): void {
+    if (typeof window === "undefined" || saveDraft(key, text) || this.storageWarning) return;
+    this.storageWarning = true;
+    queueMicrotask(() => {
+      if (typeof window !== "undefined") useAppStore.getState().showToast("草稿暂时只能保留在当前页面，刷新前请先复制", "warning");
+    });
+  }
+
+  private restoreDraft(key: string): void {
+    if (this.loadedKeys.has(key)) return;
+    this.loadedKeys.add(key);
+    const draft = loadDraft(key);
+    if (draft && !this.internal.buckets.has(key)) {
+      this.internal.buckets.set(key, { draft, attachments: [], prefill: null });
+      queueMicrotask(() => {
+        if (typeof window !== "undefined" && isActiveSessionAlias(key) && this.internal.buckets.get(key)?.draft === draft) {
+          useAppStore.getState().showToast("已恢复本窗口上次未发送的文字，附件需重新添加", "info");
+        }
+      });
+    }
+  }
+
   private getOrCreateBucket(key: string): ComposerSessionBucket {
+    this.restoreDraft(key);
     let bucket = this.internal.buckets.get(key);
     if (bucket === undefined) {
       bucket = { draft: "", prefill: null, attachments: [] };
@@ -195,6 +220,7 @@ export class ComposerService extends Service {
   private computeSnapshot(key: string): ComposerSnapshot {
     const isActive = isActiveSessionAlias(key);
     const resolvedKey = isActive ? activeSessionKey() : key;
+    this.restoreDraft(resolvedKey);
     const bucket = this.internal.buckets.get(resolvedKey);
     const app = useAppStore.getState();
     const contrib = this.internal.registry.getSnapshot();
@@ -260,7 +286,28 @@ export class ComposerService extends Service {
 
   getDraft(sessionKey?: string): string {
     const { key } = this.resolveKey(sessionKey);
+    this.restoreDraft(key);
     return this.internal.buckets.get(key)?.draft ?? "";
+  }
+
+  /** Capture the actual bucket. A first send may move it to a new session
+   * before acknowledgement. Never clear newer text or new attachments. */
+  prepareDraftCommit(sessionKey?: string): () => void {
+    const { key } = this.resolveKey(sessionKey);
+    const bucket = this.getOrCreateBucket(key);
+    const { draft, attachments } = bucket;
+    return () => {
+      const target = [...this.internal.buckets].find(([, current]) => current === bucket)?.[0];
+      if (target === undefined) return;
+      if (bucket.draft === draft) {
+        bucket.draft = "";
+        this.persist(target, "");
+      }
+      if (attachments.length) {
+        bucket.attachments = bucket.attachments.filter(item => !attachments.includes(item));
+      }
+      this.invalidateAndEmit(target);
+    };
   }
 
   setDraft(text: string, sessionKey?: string): void {
@@ -268,6 +315,7 @@ export class ComposerService extends Service {
     const bucket = this.getOrCreateBucket(key);
     if (bucket.draft === text) return;
     bucket.draft = text;
+    this.persist(key, text);
     this.invalidateAndEmit(key);
   }
 
@@ -303,6 +351,7 @@ export class ComposerService extends Service {
   addAttachments(items: readonly AttachmentPayload[], sessionKey?: string): void {
     if (items.length === 0) return;
     const { key } = this.resolveKey(sessionKey);
+    if (key.startsWith("side-chat:") && !this.loadedKeys.has(key)) return;
     const bucket = this.getOrCreateBucket(key);
     const merged = mergeAttachments(bucket.attachments, [...items]);
     if (merged.length === bucket.attachments.length) return;
@@ -318,6 +367,14 @@ export class ComposerService extends Service {
     if (filtered.length === bucket.attachments.length) return;
     bucket.attachments = filtered;
     this.invalidateAndEmit(key);
+  }
+
+  /** A file picker may still be open when a temporary session is destroyed. */
+  releaseTemporaryDraft(key: string): void {
+    if (!key.startsWith("side-chat:")) return;
+    this.internal.buckets.delete(key);
+    this.internal.snapshotCache.delete(key);
+    this.loadedKeys.delete(key);
   }
 
   clearAttachments(sessionKey?: string): void {
@@ -382,8 +439,7 @@ export class ComposerService extends Service {
     const tagged = pluginId !== undefined && interceptor.pluginId === undefined
       ? { ...interceptor, pluginId }
       : interceptor;
-    const dispose = this.internal.registry.registerSlashInterceptor(tagged);
-    return trackContextEffect(this.ctx, dispose);
+    return registerContextEffect(this.ctx, () => this.internal.registry.registerSlashInterceptor(tagged));
   }
 
   registerRewindHandler(handler: ClientRewindHandlerContribution): () => void {
@@ -391,8 +447,7 @@ export class ComposerService extends Service {
     const tagged = pluginId !== undefined && handler.pluginId === undefined
       ? { ...handler, pluginId }
       : handler;
-    const dispose = this.internal.registry.registerRewindHandler(tagged);
-    return trackContextEffect(this.ctx, dispose);
+    return registerContextEffect(this.ctx, () => this.internal.registry.registerRewindHandler(tagged));
   }
 
   async tryHandleSlashCommand(

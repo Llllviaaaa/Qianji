@@ -23,8 +23,8 @@ export async function saveGitHubCredentials(
     });
     toasts?.showToast("GitHub OAuth 应用凭据已保存", "info");
     return next;
-  } catch (err) {
-    toasts?.showToast(err instanceof Error ? err.message : "保存 GitHub 凭据失败", "warning");
+  } catch {
+    toasts?.showToast("保存 GitHub 凭据失败", "warning");
     return null;
   }
 }
@@ -35,8 +35,8 @@ export async function clearGitHubCredentials(rpc: Rpc, toasts: Toasts): Promise<
     const next = await rpc.call("bot.connector.githubOAuthConfigClear", {});
     toasts?.showToast("已清除本地保存的 GitHub OAuth 凭据", "info");
     return next;
-  } catch (err) {
-    toasts?.showToast(err instanceof Error ? err.message : "清除凭据失败", "warning");
+  } catch {
+    toasts?.showToast("清除凭据失败", "warning");
     return null;
   }
 }

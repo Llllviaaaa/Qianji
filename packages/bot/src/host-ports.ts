@@ -7,6 +7,7 @@ import type { Duplex } from "node:stream";
 import type { PluginConnectorManifest, PluginInfo, PluginModeScopes, PluginTargetMode } from "@qianji/protocol";
 
 export interface BotPluginCandidate {
+  tier?: PluginInfo["tier"];
   name: string;
   enabled: boolean;
   targets: PluginTargetMode[];

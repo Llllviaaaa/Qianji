@@ -3,6 +3,8 @@
 - 状态：已接受（修订 [0016](0016-dynamic-plugins-and-hmr.md) 的清单字段与故障隔离表述）
 - 日期：2026-11-12
 
+> 2026-12-12 补充。下文的同进程描述适用于常规 Cordis 插件。现在 Bot 支持[独立连接器进程](../research/2026-12-12-wave4.md)。选择该协议后，Host 只加载自己的适配器，插件的 JavaScript 在单次调用的子进程中运行。超时、并发和输出限制用于控制故障影响。子进程仍以当前用户身份运行，信任要求保持不变。
+
 ## 背景
 
 [ADR 0016](0016-dynamic-plugins-and-hmr.md) 的清单示例里有 `"permissions": ["tools", "ui"]`，读起来像是 Host 会按这项声明限制插件能用的服务。实际上 `packages/host/src/plugin-manifest.ts` 从来不解析这个字段，脚手架模板和 [`skills/qianji-plugin-development`](../../skills/qianji-plugin-development/SKILL.md) 也没有用到它。

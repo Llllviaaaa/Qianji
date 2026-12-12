@@ -28,6 +28,8 @@ import {
 } from "./boundaries";
 import { filterAvailableCandidates, resolveChainItems, type ResolvedChainItem } from "./chain";
 import { SlotFactoryHost, type SlotFactoryHostProps } from "./factoryHost";
+import { slotActivity } from "./activity";
+import { SlotMount } from "./SlotMount";
 import { clientSlotsRegistry, type SlotAuthorization, type SlotRegistry } from "./registry";
 import {
   StaleAuthorizationError,
@@ -216,11 +218,15 @@ function EntryInvokeBody({
 
 function SlotWrapOnion({
   slotKey,
+  scopeKey,
+  routeKey,
   registry,
   ownerProps,
   children,
 }: {
   readonly slotKey: string;
+  readonly scopeKey: string;
+  readonly routeKey?: string;
   readonly registry: SlotRegistry;
   readonly ownerProps: Record<string, unknown>;
   readonly children: ReactNode;
@@ -243,6 +249,7 @@ function SlotWrapOnion({
         slotKey={slotKey}
         fallback={innerNode}
         onCrash={(error) => {
+          slotActivity(registry).fail(wrapper.registeredSeq, error, scopeKey, routeKey, false);
           registry.abdication.abdicate({
             slotKey: `wrap:${slotKey}`,
             entryId: wrapper.id,
@@ -259,9 +266,11 @@ function SlotWrapOnion({
             data-qj-wrapper={wrapper.id}
             style={{ display: "contents" }}
           >
-            <WrapperComp slotKey={slotKey} props={ownerProps}>
-              {innerNode}
-            </WrapperComp>
+            <SlotMount registry={registry} seq={wrapper.registeredSeq} kind="wrapper" scopeKey={scopeKey} routeKey={routeKey}>
+              <WrapperComp slotKey={slotKey} props={ownerProps}>
+                {innerNode}
+              </WrapperComp>
+            </SlotMount>
           </div>
         )}
       </WrapperErrorBoundary>
@@ -335,7 +344,9 @@ export function SlotHost({
         compact={compact}
         hasFallbackCandidate={nextCandidate !== undefined}
         onCrash={(error) => {
-          if (resolvedKind === "list" || (entry.tier === "builtin" && nextCandidate === undefined)) {
+          const lastResort = resolvedKind === "list" || (entry.tier === "builtin" && nextCandidate === undefined);
+          slotActivity(registry).fail(entry.registeredSeq, error, scopeTarget.scopeKey, routeKey, lastResort);
+          if (lastResort) {
             registry.abdication.reportLastResortCrash(slotKey, entry.id, entry.pluginId, error);
             return;
           }
@@ -355,14 +366,17 @@ export function SlotHost({
       >
         {/* A lazy entry loads on its own, without blanking its neighbours. */}
         <Suspense fallback={null}>
-          <EntryInvokeBody
-            entry={entry}
-            registry={registry}
-            rootCtx={rootCtx}
-            ownerProps={ownerProps}
-            scopeTarget={scopeTarget}
-            selected={selected}
-          />
+          <SlotMount registry={registry} seq={entry.registeredSeq} kind={resolvedKind}
+            scopeKey={scopeTarget.scopeKey} routeKey={routeKey} hidden={chainHidden}>
+            <EntryInvokeBody
+              entry={entry}
+              registry={registry}
+              rootCtx={rootCtx}
+              ownerProps={ownerProps}
+              scopeTarget={scopeTarget}
+              selected={selected}
+            />
+          </SlotMount>
         </Suspense>
       </SlotKernelErrorBoundary>
     </div>
@@ -392,7 +406,7 @@ export function SlotHost({
   }
 
   return (
-    <SlotWrapOnion slotKey={slotKey} registry={registry} ownerProps={ownerProps}>
+    <SlotWrapOnion slotKey={slotKey} scopeKey={scopeTarget.scopeKey} routeKey={routeKey} registry={registry} ownerProps={ownerProps}>
       {body}
     </SlotWrapOnion>
   );

@@ -107,6 +107,27 @@ export type CoreSlotKey = keyof CoreSlotMap;
 export declare const CORE_SLOT_SPECS: Readonly<Record<CoreSlotKey, ChildSlotDecl>>;
 
 export interface SlotMap extends CoreSlotMap {
+  "webPreview.review": SlotSpec<
+    {
+      readonly sessionKey: string;
+      readonly activeUrl: string;
+      readonly viewport: "responsive" | "mobile" | "desktop";
+      readonly snapshot: {
+        readonly url: string;
+        readonly title: string;
+        readonly updatedAt: number;
+        readonly screenshot?: { readonly mimeType: string; readonly data: string };
+      } | null;
+      readonly onLoadUrl: (url: string) => void;
+    },
+    "single",
+    "root"
+  >;
+  "bot.feature.views": SlotSpec<
+    { readonly view: import("@qianji/protocol").BotFeatureViewKey; readonly cwd?: string },
+    "keyed",
+    "root"
+  >;
   "bot.connector.sections": SlotSpec<
     { readonly connectorId: string; readonly pluginId?: string; readonly connected: boolean },
     "keyed",
@@ -114,6 +135,7 @@ export interface SlotMap extends CoreSlotMap {
   >;
 }
 export interface SlotFactoryMap {
+  "host.diagram.block": SlotFactorySpec<{ readonly kind: "mermaid" | "plantuml"; readonly source: string }, "root">;
   "bot.rail": SlotFactorySpec<{ readonly active?: boolean }, "root">;
   "bot.stage": SlotFactorySpec<{ readonly active?: boolean; readonly cwd?: string }, "root">;
   "host.settings.providers": SlotFactorySpec<
@@ -378,7 +400,7 @@ export type SlotWrapperInput<K extends AnySlotKey = AnySlotKey> =
 export interface SlotScopeAdapter {
   getActiveSessionId(): string | null;
   subscribeActiveSession?(listener: () => void): () => void;
-  onScopeMount?(scopeKey: string, sessionId: string): (() => void) | void;
+  onScopeMount?(scopeKey: string, sessionId: string, isolated?: boolean): (() => void) | void;
 }
 
 export interface SlotCandidateSummary {
@@ -430,16 +452,19 @@ export declare class StaleAuthorizationError extends Error {
 
 export interface SessionAreaProps {
   readonly sessionId: string | null;
+  readonly isolated?: boolean;
   readonly disposeStoresOnUnmount?: boolean;
   readonly children?: ReactNode;
 }
 
 export declare function SessionArea(props: SessionAreaProps): ReactNode;
 export declare const SessionProvider: typeof SessionArea;
-export declare function useSlotScope(): { readonly sessionId: string | null; readonly hasExplicitArea: boolean };
+export declare function useSlotScope(): { readonly sessionId: string | null; readonly hasExplicitArea: boolean; readonly isolated?: boolean };
 export declare function useResource<P extends string = string>(address: string): ResourceValueOf<P> | undefined;
 export declare function SlotHost(props: {
   readonly slotKey: string;
+  readonly kind?: SlotKind;
+  readonly scope?: SlotScope;
   readonly props?: Record<string, unknown>;
   readonly routeKey?: string;
   readonly mode?: "single" | "all";
@@ -756,6 +781,8 @@ export interface FrontendSubscribableService<S = Record<string, unknown>> {
 }
 
 export interface NavigationServiceBridge extends FrontendSubscribableService {
+  setShellMode(mode: "agent" | "bot", options?: { persist?: boolean }): void;
+  navigate(target: { kind: "session"; cwd: string; file: string }, options?: { syncStore?: boolean }): void;
   onAppQuitRequest(handler: () => void | Promise<void>): () => void;
   requestAppQuit(): Promise<boolean>;
   onExportMarkdownRequest(handler: () => void | Promise<void>): () => void;
@@ -782,6 +809,10 @@ export interface WorkbenchServiceBridge extends FrontendSubscribableService {
 }
 
 export interface ComposerServiceBridge extends FrontendSubscribableService {
+  getDraft(sessionKey?: string): string;
+  setDraft(text: string, sessionKey?: string): void;
+  prefill(text: string, sessionKey?: string): void;
+  prepareDraftCommit(sessionKey?: string): () => void;
   onFocusInput(listener: (sessionKey: string) => boolean | void): () => void;
   focusInput(sessionKey?: string): boolean;
   registerSlashInterceptor(interceptor: ClientSlashInterceptorContribution): () => void;
@@ -825,6 +856,8 @@ export interface ThemeServiceBridge extends FrontendSubscribableService {
 
 export interface SessionServiceBridge extends FrontendSubscribableService {
   clearPersistedTaskState(): void;
+  switchSession(cwd: string, sessionFile: string): Promise<void>;
+  refreshSessions(): Promise<void>;
 }
 
 export declare function useClientContext(explicitCtx?: Context): Context | undefined;

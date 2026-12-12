@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import {
   rewindController,
+  showToast,
   useComposerState,
   useFrontendService,
   useSessionHandle,
@@ -93,7 +94,7 @@ export function CoreComposerMain({
   const isStreaming =
     ownerStreaming ??
     (handleSnap !== null ? handleSnap.isStreaming : (sessionState?.isStreaming ?? false));
-  const isSwitchingModel = sessionState?.isSwitchingModel ?? false;
+  const isSwitchingModel = !isolated && (sessionState?.isSwitchingModel ?? false);
   const [streamingBehavior, setStreamingBehavior] = useState<"steer" | "followUp">(defaultFollowUpBehavior);
   const [syncedFollowUpDefault, setSyncedFollowUpDefault] = useState(defaultFollowUpBehavior);
   const [streamingMenuOpen, setStreamingMenuOpen] = useState(false);
@@ -116,7 +117,8 @@ export function CoreComposerMain({
     composerService.consumePrefill(resolvedSessionKey);
   }, [prefill, composerService, resolvedSessionKey]);
 
-  const sendDisabled = isSwitchingModel || (draft.trim() === "" && attachments.length === 0);
+  const [sendingKey, setSendingKey] = useState<string | null>(null);
+  const sendDisabled = sendingKey === resolvedSessionKey || isSwitchingModel || (draft.trim() === "" && attachments.length === 0);
 
   const handleSubmit = useCallback(async () => {
     const currentDraft = composerService?.getDraft(resolvedSessionKey) ?? draft;
@@ -125,59 +127,53 @@ export function CoreComposerMain({
       return;
     }
 
-    const slash = parseSlashCommandText(currentDraft);
-    if (slash !== null && composerService !== undefined) {
-      const intercepted = await composerService.tryHandleSlashCommand(slash.command, slash.args, {
-        cwd: resolvedCwd,
-        sessionFile: resolvedSessionFile,
-        variant,
-      });
-      if (intercepted) {
-        composerService.setDraft("", resolvedSessionKey);
-        return;
+    if (sendingKey === resolvedSessionKey) return;
+    setSendingKey(resolvedSessionKey);
+    const commit = composerService?.prepareDraftCommit(resolvedSessionKey);
+    try {
+      const slash = parseSlashCommandText(currentDraft);
+      if (!isolated && slash !== null && composerService !== undefined) {
+        const intercepted = await composerService.tryHandleSlashCommand(slash.command, slash.args, {
+          cwd: resolvedCwd,
+          sessionFile: resolvedSessionFile,
+          variant,
+        });
+        if (intercepted) {
+          if (composerService.getDraft(resolvedSessionKey) === currentDraft) {
+            composerService.setDraft("", resolvedSessionKey);
+          }
+          return;
+        }
       }
-    }
 
-    composerService?.setDraft("", resolvedSessionKey);
-    composerService?.clearAttachments(resolvedSessionKey);
-
-    let sent = false;
-    if (ownerOnSend !== undefined) {
-      const result = await ownerOnSend(currentDraft, currentAttachments);
-      sent = result !== false;
-    } else if (handle !== null) {
-      sent = await handle.sendMessage(
-        currentDraft,
-        currentAttachments,
-        isStreaming ? streamingBehavior : undefined,
-      );
-    } else if (sessionService !== undefined) {
-      sent = await sessionService.sendMessage(
-        currentDraft,
-        currentAttachments,
-        isStreaming ? streamingBehavior : undefined,
-      );
-    }
-
-    if (sent) {
-      rewindController.notifyDraftSent();
-    } else {
-      composerService?.setDraft(currentDraft, resolvedSessionKey);
-      if (currentAttachments.length > 0) {
-        composerService?.addAttachments(currentAttachments, resolvedSessionKey);
+      const sender = handle ?? (isolated ? undefined : sessionService);
+      const sent = ownerOnSend !== undefined
+        ? (await ownerOnSend(currentDraft, currentAttachments)) !== false
+        : await sender?.sendMessage(currentDraft, currentAttachments, isStreaming ? streamingBehavior : undefined);
+      if (sent) {
+        commit?.();
+        if (!isolated) rewindController.notifyDraftSent();
+      } else if (isolated) {
+        showToast(handle?.getSnapshot().error ?? "发送失败，草稿已保留，请重试", "error");
       }
+    } catch {
+      showToast("发送失败，草稿已保留，请重试", "error");
+    } finally {
+      setSendingKey(current => current === resolvedSessionKey ? null : current);
     }
   }, [
     attachments,
     composerService,
     draft,
     handle,
+    isolated,
     isStreaming,
     isSwitchingModel,
     ownerOnSend,
     resolvedCwd,
     resolvedSessionFile,
     resolvedSessionKey,
+    sendingKey,
     sessionService,
     streamingBehavior,
     variant,
@@ -186,10 +182,10 @@ export function CoreComposerMain({
   const handleStop = useCallback(() => {
     if (handle !== null) {
       void handle.abort();
-    } else {
+    } else if (!isolated) {
       void sessionService?.abort();
     }
-  }, [handle, sessionService]);
+  }, [handle, isolated, sessionService]);
 
   const placeholder = buildComposerPlaceholder({
     disabled: false,
@@ -325,7 +321,7 @@ export function CoreComposerMain({
           <div className="composer-toolbar-right">
             {renderSlot("composer.status", { ...baseChildProps, position: "before-model" })}
 
-            {renderFactory("host.composer.modelPicker", { handle, sessionId })}
+            {(!isolated || handle !== null) && renderFactory("host.composer.modelPicker", { handle, sessionId })}
 
             {renderSlot("composer.status", { ...baseChildProps, position: "after-model" })}
 

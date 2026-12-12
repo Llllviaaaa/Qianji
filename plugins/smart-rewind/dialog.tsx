@@ -59,7 +59,7 @@ export function SmartRewindDialogOverlay({ store }: { store: SmartRewindUiStore 
           if (res.hasCheckpoint && res.changed) {
             setMode(snapshot.config.defaultMode);
           } else {
-            setMode(snapshot.config.defaultMode === "conversation" ? "conversation" : "both");
+            setMode("conversation");
           }
         }
       })
@@ -81,15 +81,9 @@ export function SmartRewindDialogOverlay({ store }: { store: SmartRewindUiStore 
 
   const codeRestoreAvailable = Boolean(inspection?.hasCheckpoint && inspection?.changed);
 
-  useEffect(() => {
-    if (!dialog?.open) return;
-    if (mode === "code" && !codeRestoreAvailable) {
-      setMode(snapshot.config.defaultMode);
-    }
-  }, [codeRestoreAvailable, dialog?.open, mode, snapshot.config.defaultMode]);
-
   const confirmRewind = async (chosenMode: RewindMode = mode) => {
-    if (!dialog || !inspection || executing) return;
+    if (!dialog || !inspection || executing || loading || inspection.message.id !== dialog.selectedMessageId) return;
+    if (chosenMode !== "conversation" && !codeRestoreAvailable) return;
     setExecuting(true);
     try {
       const outcome = await rewindController.performRewind({
@@ -117,7 +111,7 @@ export function SmartRewindDialogOverlay({ store }: { store: SmartRewindUiStore 
     if (!dialog?.open) return;
     const enabledModes: RewindMode[] = codeRestoreAvailable
       ? ["both", "conversation", "code"]
-      : ["both", "conversation"];
+      : ["conversation"];
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.isComposing) return;
@@ -127,7 +121,7 @@ export function SmartRewindDialogOverlay({ store }: { store: SmartRewindUiStore 
         if (!executing) store.closeDialog(false);
         return;
       }
-      if (event.key === "1") {
+      if (event.key === "1" && codeRestoreAvailable) {
         event.preventDefault();
         setMode("both");
         return;
@@ -332,9 +326,10 @@ export function SmartRewindDialogOverlay({ store }: { store: SmartRewindUiStore 
               <div className="sr-diff-row">
                 <Check size={14} />
                 <span>
-                  {inspection?.hasCheckpoint
-                    ? "工作区文件自此消息发送后无变动，可安全回退并重新编辑"
-                    : "当前轮次未产生工作区文件快照变动，将回退对话并放回输入框"}
+                  {!inspection ? "无法读取检查点，请关闭后重试。"
+                    : inspection.checkpointUnavailable ? "代码检查点插件未运行，仅能回退对话。请在扩展插件中启用 checkpoints。"
+                    : inspection.hasCheckpoint ? "本轮之后工作区文件无变动，可回退对话并重新编辑。"
+                    : "本轮没有可用的代码快照。仅回退对话会保留当前文件。"}
                 </span>
               </div>
             )}
@@ -346,7 +341,7 @@ export function SmartRewindDialogOverlay({ store }: { store: SmartRewindUiStore 
               role="radio"
               aria-checked={mode === "both"}
               className={`sr-mode-option ${mode === "both" ? "selected" : ""}`}
-              disabled={executing}
+              disabled={executing || !codeRestoreAvailable}
               onClick={() => setMode("both")}
               onDoubleClick={() => {
                 if (!loading && inspection && !executing) void confirmRewind("both");

@@ -20,6 +20,8 @@ declare module "@deepseek-ai/cordis" {
   }
 
   interface Events {
+    /** A plugin with unavoidable side effects can veto a restricted run before it starts. */
+    "agent/read-only-block"(session: Session): string | undefined;
     /** A run is starting, before its first model call. */
     "agent/before-start"(session: Session, signal?: AbortSignal): Promise<void> | void;
     /** Before each model call of a run; `turn` counts from 1. */
@@ -53,6 +55,8 @@ export type AgentDelta =
 /** What a client that subscribes mid-run needs to catch up on live state. */
 export interface AgentStatus {
   running: boolean;
+  /** The current turn is confined to an explicit subset of read-only tools. */
+  readOnly?: boolean;
   /** The chunks of the model call in progress, in order. */
   streaming: StreamChunk[];
   runningTools: Array<{ callId: string; name: string }>;
@@ -76,6 +80,9 @@ export class NoModelError extends Error {
 export interface Agents {
   /** Append `content` as a user message and start a run. Throws AgentBusyError while one is running. */
   prompt(session: Session, content: UserContent[]): EventOf<"user">;
+  /** Run with a further, run-scoped read-only tool allowlist. Never fall back to prompt when unsupported. */
+  promptReadOnly?(session: Session, content: UserContent[], tools: readonly string[]): EventOf<"user">;
+  readOnlyBlockReason?(session: Session): string | undefined;
   /** Deliver `content` after the current tool calls finish; starts a run when idle. */
   steer(session: Session, content: UserContent[]): EventOf<"user"> | undefined;
   /** Deliver `content` once the run would otherwise stop; starts a run when idle. */

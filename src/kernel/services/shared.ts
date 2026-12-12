@@ -3,13 +3,28 @@
  */
 import type { Context } from "@deepseek-ai/cordis";
 
+const NOOP_DISPOSE = (): void => undefined;
+
+function isCallerDisposed(ctx: Context): boolean {
+  const fiber = (ctx as { fiber?: { uid?: unknown; state?: unknown } }).fiber;
+  return fiber !== undefined && (fiber.uid === null || fiber.state === 4 || fiber.state === 5);
+}
+
+/**
+ * Check before touching a registry. A callback can retain a service reference
+ * after its caller unloads. Register-then-dispose would evict a newer entry
+ * with the same id. Check again after setup in case it triggered disposal.
+ */
+export function registerContextEffect(ctx: Context, register: () => () => void): () => void {
+  if (isCallerDisposed(ctx)) return NOOP_DISPOSE;
+  return trackContextEffect(ctx, register());
+}
+
 /**
  * Bind a synchronous disposer to a Cordis Context's Fiber so cleanup runs
  * automatically when the calling plugin unloads, while also returning an
  * idempotent manual unsubscribe function compatible with `useSyncExternalStore`.
  */
-const NOOP_DISPOSE = (): void => undefined;
-
 export function trackContextEffect(ctx: Context, dispose: () => void): () => void {
   let disposed = false;
   const once = () => {
@@ -17,8 +32,7 @@ export function trackContextEffect(ctx: Context, dispose: () => void): () => voi
     disposed = true;
     dispose();
   };
-  const fiber = (ctx as { fiber?: { uid?: unknown; state?: unknown } }).fiber;
-  if (fiber !== undefined && (fiber.uid === null || fiber.state === 4 || fiber.state === 5)) {
+  if (isCallerDisposed(ctx)) {
     once();
     return NOOP_DISPOSE;
   }

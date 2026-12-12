@@ -157,7 +157,7 @@ export async function main(argv: readonly string[]): Promise<void> {
   const host = createHost({
     version: HOST_VERSION,
     dataDir,
-    plugins: corePlugins(),
+    plugins: corePlugins(undefined, { requireToolPolicy: true }),
   });
   host.ctx.logger.exporter(stderrExporter);
   // ~/.qianji/logs: the desktop writes its own log beside this one. Its level follows
@@ -190,6 +190,7 @@ export async function main(argv: readonly string[]): Promise<void> {
       dataDir,
       version: HOST_VERSION,
       hostMode: "agent",
+      onCatalogMutation: async change => botHandle?.pluginManager.sync(change),
       bundledPluginsDirs: () => resolveDesktopBundledPluginRoots(latestDesktopExe),
       builtins: (trustedWorkspace) => {
         const { config, problems } = readEffectiveHarnessConfig(dataDir, trustedWorkspace);

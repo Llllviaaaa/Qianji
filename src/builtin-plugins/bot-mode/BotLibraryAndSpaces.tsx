@@ -1,3 +1,4 @@
+import { featuresOf } from "./botFeatures";
 /**
  * 1:1 Meta Muse `资源库 (Library)` View (`BotLibraryView`):
  * `240px` left sub-sidebar (`搜索`, `文件` -> `空间/文档`, `影音内容` -> `图片/视频/播客`,
@@ -43,6 +44,7 @@ const SYSTEM_DIRS: ReadonlyArray<string> = ["docs", "memory", "side-chats", "wor
 export function BotLibraryView({ ctx }: { readonly ctx?: Context }): ReactElement {
   const ui = useBotUiState();
   const snapshot = useBotSnapshot();
+  const flags = featuresOf(snapshot);
   const ctrl = useBotController(ctx);
   const [filterText, setFilterText] = useState("");
   const [managingSpaces, setManagingSpaces] = useState(false);
@@ -77,8 +79,8 @@ export function BotLibraryView({ ctx }: { readonly ctx?: Context }): ReactElemen
         </div>
 
         <div className="qj-muse-lib-group">
-          <div className="qj-muse-lib-group-label">文件</div>
-          {FILE_NAV.map(({ id, name, Icon }) => (
+          <div className="qj-muse-lib-group-label">{flags.files ? "文件" : "空间"}</div>
+          {FILE_NAV.filter(({ id }) => id === "spaces" ? flags.spaces : flags.files).map(({ id, name, Icon }) => (
             <button
               key={id}
               type="button"
@@ -91,7 +93,7 @@ export function BotLibraryView({ ctx }: { readonly ctx?: Context }): ReactElemen
           ))}
         </div>
 
-        <div className="qj-muse-lib-group">
+        {flags.files && (<div className="qj-muse-lib-group">
           <div className="qj-muse-lib-group-label">影音内容</div>
           {MEDIA_NAV.map(({ id, name, Icon }) => (
             <button
@@ -104,9 +106,9 @@ export function BotLibraryView({ ctx }: { readonly ctx?: Context }): ReactElemen
               <span>{name}</span>
             </button>
           ))}
-        </div>
+        </div>)}
 
-        <div className="qj-muse-lib-bottom">
+        {flags.files && (<div className="qj-muse-lib-bottom">
           <button
             type="button"
             className={`qj-muse-lib-item${ui.libSection === "sysfiles" ? " active" : ""}`}
@@ -115,7 +117,7 @@ export function BotLibraryView({ ctx }: { readonly ctx?: Context }): ReactElemen
             <Folder size={16} strokeWidth={1.8} />
             <span>系统文件</span>
           </button>
-        </div>
+        </div>)}
       </aside>
 
       <main className="qj-muse-lib-main">
@@ -153,7 +155,7 @@ export function BotLibraryView({ ctx }: { readonly ctx?: Context }): ReactElemen
               </div>
             ))}
 
-            {matches("SOUL.md") && (
+            {flags.soul && matches("SOUL.md") && (
               <button type="button" className="qj-muse-table-row" onClick={() => openBotModal("soul")}>
                 <span className="qj-muse-table-name">
                   <FileText size={16} className="qj-muse-file-icon" />
@@ -165,7 +167,7 @@ export function BotLibraryView({ ctx }: { readonly ctx?: Context }): ReactElemen
               </button>
             )}
 
-            {matches("MEMORY.md") && (
+            {flags.memory && matches("MEMORY.md") && (
               <button type="button" className="qj-muse-table-row" onClick={() => openBotModal("memory")}>
                 <span className="qj-muse-table-name">
                   <FileText size={16} className="qj-muse-file-icon" />

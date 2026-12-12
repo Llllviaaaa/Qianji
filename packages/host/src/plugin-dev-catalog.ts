@@ -7,6 +7,35 @@
  * These are internal Cordis methods, not a SemVer-versioned plugin contract.
  */
 
+import { BOT_FEATURE_IDS, BOT_FEATURE_VIEW_ROUTES } from "@qianji/protocol";
+
+/** Non-primitive factories in the public offline SlotFactoryMap. */
+export const FEATURE_FACTORY_CATALOG = [
+  { id: "host.diagram.block", scope: "root", props: ["kind:mermaid|plantuml", "source"] },
+  { id: "bot.rail", scope: "root", props: ["active?"], ownerPlugin: "bot-entry" },
+  { id: "bot.stage", scope: "root", props: ["active?", "cwd?"], ownerPlugin: "bot-entry" },
+  { id: "host.settings.providers", scope: "root", props: ["cwd?", "onClose?", "initialExpandPluginId?", "hideDefaultPreferences?"] },
+] as const;
+
+/** Optional slots are declared by a feature plugin and are absent when it is unloaded. */
+export const FEATURE_SLOT_CATALOG = [
+  {
+    id: "webPreview.review", kind: "single", scope: "root", ownerPlugin: "web-preview",
+    props: ["sessionKey", "snapshot", "activeUrl", "viewport", "onLoadUrl"], mode: "single",
+  },
+  {
+    id: "bot.connector.sections", kind: "keyed", scope: "root", ownerPlugin: "bot-entry",
+    props: ["connectorId", "pluginId?", "connected"], routeKey: "connectorId", mode: "all",
+  },
+  {
+    id: "bot.feature.views", kind: "keyed", scope: "root", ownerPlugin: "bot-entry",
+    props: ["view", "cwd?"], routeKey: "view", mode: "single",
+    routes: Object.entries(BOT_FEATURE_VIEW_ROUTES).map(([key, feature]) => ({
+      key, feature, pluginId: BOT_FEATURE_IDS[feature],
+    })),
+  },
+] as const;
+
 export interface HostServiceCatalogEntry {
   readonly name: string;
   readonly plane: "host" | "client";
@@ -26,7 +55,9 @@ export const HOST_SERVICE_CATALOG: readonly HostServiceCatalogEntry[] = [
   {
     name: "tools",
     plane: "host",
-    methods: ["register(def)", "get(name)", "listDefinitions()", "schemas(sessionId?)", "execute(call, env)"],
+    methods: ["register(def)", "get(name)", "listDefinitions()", "schemas(sessionId?)", "execute(call, env)",
+      "restrict(sessionId, names, { readOnly? }?)", "registerPolicy(policy)", "hasPolicy()"],
+    notes: ["Limits intersect until disposed. Only the active permissions provider registers the policy."],
     autoDispose: true,
   },
   {
@@ -89,6 +120,8 @@ export const HOST_SERVICE_CATALOG: readonly HostServiceCatalogEntry[] = [
     plane: "host",
     methods: [
       "prompt(session, content)",
+      "promptReadOnly?(session, content, tools)",
+      "readOnlyBlockReason?(session)",
       "steer(session, content)",
       "followUp(session, content)",
       "abort(sessionId)",
@@ -216,7 +249,8 @@ export const CORDIS_EVENTS_CATALOG: readonly CordisEventCatalogEntry[] = [
   { name: "session/flush", mode: "parallel", signature: "(session: Session) => Promise<void>", description: "Storage synced; plugins persist what they keep for this session." },
   { name: "session/unloaded", mode: "emit", signature: "(sessionId: string) => void", description: "The session left memory and will reload on next use." },
   { name: "session/deleted", mode: "emit", signature: "(sessionId: string) => void", description: "Clean up per-session state when a session is deleted." },
-  { name: "agent/before-start", mode: "parallel", signature: "(session: Session) => Promise<void> | void", description: "A run is starting, before its first model call." },
+  { name: "agent/read-only-block", mode: "bail", signature: "(session: Session) => string | undefined", description: "Return a reason a restricted turn would be unsafe before starting it." },
+  { name: "agent/before-start", mode: "serial", signature: "(session: Session, signal?: AbortSignal) => Promise<void> | void", description: "A run is starting, before its first model call." },
   { name: "agent/turn-start", mode: "parallel", signature: "(session: Session, turn: number) => Promise<void> | void", description: "Before each model call of a run; turn counts from 1." },
   { name: "agent/turn-end", mode: "parallel", signature: "(session: Session, turn: number) => Promise<void> | void", description: "After a model call and the tools it asked for." },
   { name: "agent/before-stop", mode: "bail (async)", signature: "(session: Session, context: BeforeStopContext) => Promise<string | undefined> | string | undefined", description: "Right before a run would stop with done; return a continuation prompt string to keep working." },

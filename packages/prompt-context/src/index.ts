@@ -17,7 +17,7 @@ import {
   renderAlwaysRules,
   renderScopedRulesIndex,
 } from "./rules.ts";
-import { findSkills, readDisabledSkillKeys, registerSkillRpc, skillDirs, type PluginSkillSource } from "./skills.ts";
+import { runtimeSkills, registerSkillRpc, type PluginSkillSource } from "./skills.ts";
 
 export {
   clearPromptContextCaches,
@@ -80,6 +80,7 @@ export interface Config {
   dataDir: string;
   /** Optional read-only built-in skill directories (`resources/harness/bundled-skills` or repo `skills/`). */
   bundledSkillsDirs?: readonly string[] | (() => readonly string[]);
+  excludeBundledSkills?: readonly string[];
   /** Optional read-only companion skill directories contributed by enabled plugins. */
   pluginSkills?: (cwd?: string) => readonly PluginSkillSource[];
   /** Override for "today", for tests. */
@@ -135,8 +136,7 @@ export function apply(ctx: Context, config: Config): void {
 
   ctx.effect(() => ctx.systemPrompt.section("skills", ({ cwd, tools }: PromptEnv) => {
     if (!tools.some((tool) => tool.name === "read")) return undefined;
-    const disabled = readDisabledSkillKeys(config.dataDir);
-    const skills = findSkills(skillDirs(config.dataDir, cwd, config.bundledSkillsDirs, config.pluginSkills), { disabled });
+    const skills = runtimeSkills(config, cwd);
     if (skills.length === 0) return undefined;
     return [
       "Skills are instructions for specific tasks. When a task matches a skill's description, read its SKILL.md with the read tool before starting and follow it.",
@@ -161,8 +161,7 @@ export function apply(ctx: Context, config: Config): void {
     inner.effect(() => inner.commands.register(createInitCommand()), `${name}: /init`);
     inner.effect(() => inner.commands.registerProvider((cwd) => {
       const targetCwd = cwd && cwd.trim() !== "" ? cwd : process.cwd();
-      const disabled = readDisabledSkillKeys(config.dataDir);
-      return findSkills(skillDirs(config.dataDir, targetCwd, config.bundledSkillsDirs, config.pluginSkills), { disabled }).map((skill): CommandDefinition => ({
+      return runtimeSkills(config, targetCwd).map((skill): CommandDefinition => ({
         name: `skill:${skill.name}`,
         description: skill.description,
         argsHint: "[任务说明]",

@@ -4,7 +4,7 @@
  */
 import { Context, Service } from "@deepseek-ai/cordis";
 import type { SlotOverridesStore } from "../runtime/slotOverrides";
-import { trackContextEffect } from "../services/shared";
+import { registerContextEffect } from "../services/shared";
 import type { SlotStoreRegistry } from "../store";
 import type { AbdicationListener, AbdicationTracker } from "./abdication";
 import { clientSlotsRegistry, type SlotRegistry } from "./registry";
@@ -47,34 +47,36 @@ export class ClientSlotsService extends Service {
     return this.registry.overrides;
   }
 
-  private track(dispose: () => void): () => void {
-    return trackContextEffect(this.ctx, dispose);
-  }
-
   defineSlot(slotKey: string, spec: ChildSlotDecl): () => void {
-    return this.track(this.registry.defineSlot(slotKey, spec));
+    return registerContextEffect(this.ctx, () => this.registry.defineSlot(slotKey, spec));
   }
 
   register<K extends AnySlotKey, TStore = unknown, TSelected = unknown>(
     slotKey: K,
     input: SlotRegistrationInput<K, TStore, TSelected>,
   ): () => void {
-    return this.track(this.registry.register(slotKey, input, this.ctx));
+    return registerContextEffect(this.ctx, () => this.registry.register(slotKey, input, this.ctx));
   }
 
   registerFactory<K extends AnyFactoryKey, TStore = unknown>(
     factoryKey: K,
     input: SlotFactoryRegistrationInput<K, TStore>,
   ): () => void {
-    return this.track(this.registry.registerFactory(factoryKey, input, this.ctx));
+    return registerContextEffect(this.ctx, () => this.registry.registerFactory(factoryKey, input, this.ctx));
   }
 
   wrap<K extends AnySlotKey>(slotKey: K, input: SlotWrapperInput<K>): () => void {
-    return this.track(this.registry.wrap(slotKey, input, this.ctx));
+    return registerContextEffect(this.ctx, () => this.registry.wrap(slotKey, input, this.ctx));
   }
 
   setScopeAdapter(adapter: SlotScopeAdapter | undefined): void {
-    this.registry.setScopeAdapter(adapter);
+    registerContextEffect(this.ctx, () => {
+      const registry = this.registry;
+      registry.setScopeAdapter(adapter);
+      return () => {
+        if (adapter && registry.getScopeAdapter() === adapter) registry.setScopeAdapter(undefined);
+      };
+    });
   }
 
   getScopeAdapter(): SlotScopeAdapter | undefined {
@@ -82,7 +84,7 @@ export class ClientSlotsService extends Service {
   }
 
   onAbdicate(listener: AbdicationListener): () => void {
-    return this.track(this.registry.abdication.onAbdicate(listener));
+    return registerContextEffect(this.ctx, () => this.registry.abdication.onAbdicate(listener));
   }
 
   inspectSlot(slotKey: string): SlotInspection {

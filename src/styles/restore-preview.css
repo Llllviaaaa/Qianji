@@ -1,0 +1,27 @@
+@layer components {
+  .qj-dialog-panel.qj-restore {
+    max-width: 800px;
+    overflow-wrap: anywhere;
+  }
+
+  .qj-restore label {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px;
+    margin-block: 8px 16px;
+    border: 1px solid var(--qj-border-subtle);
+    border-radius: var(--qj-radius-lg);
+    cursor: pointer;
+  }
+
+  .qj-restore label:has(:checked) {
+    border-color: var(--qj-text-primary);
+  }
+
+  .qj-restore code {
+    white-space: pre-wrap;
+    font-size: 12px;
+    line-height: 1.55;
+  }
+}

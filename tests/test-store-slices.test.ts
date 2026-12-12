@@ -19,6 +19,7 @@ describe("store slices", () => {
     const all = slices.flat();
     expect(new Set(all).size).toBe(all.length);
     expect(new Set(all)).toEqual(new Set(Object.keys(useAppStore.getState())));
-    expect(slices.map((keys) => keys.length)).toEqual([39, 18, 18, 15]);
+    expect(slices[0]).toContain("gitReadError");
+    expect(slices.map((keys) => keys.length)).toEqual([40, 18, 18, 15]);
   });
 });

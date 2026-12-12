@@ -16,7 +16,6 @@ import { coreSettingsPlugin } from "../src/builtin-plugins/core-settings";
 import { coreShellPlugin } from "../src/builtin-plugins/core-shell";
 import { coreSidebarPlugin } from "../src/builtin-plugins/core-sidebar";
 import { coreWorkbenchPlugin, listRegisteredExtensionPaneIds, resolvePaneTitle } from "../src/builtin-plugins/core-workbench";
-import { ComposerQueuedDrawer } from "../src/components/composer/ComposerBreadcrumbAndMenus";
 import { SWARM_PLUGIN_ID, swarmBuiltinPlugin } from "../src/builtin-plugins/swarm";
 import { SwarmMessageBoard } from "../src/builtin-plugins/swarm/SwarmMessageBoard";
 import {
@@ -244,17 +243,6 @@ describe("Qianji Swarm v3 — Pure Shell Chrome, Unified Workbench Nav, Markdown
     named.register("workbench.panes", { id: "db:pane", pluginId: "db", key: "database", meta: { label: "数据库" }, component: () => null });
     expect(resolvePaneTitle("database", named)).toBe("数据库");
 
-    // Legacy ComposerQueuedDrawer must also render nothing
-    const legacyQueueHtml = renderToStaticMarkup(
-      createElement(ComposerQueuedDrawer, {
-        pendingCount: 2,
-        queuedMessages: [{ id: "q1", text: "待处理指令", attachments: [], createdAt: 1 }],
-        queueOpen: true,
-        setQueueOpen: () => undefined,
-      }),
-    );
-    expect(legacyQueueHtml).toBe("");
-
     const harness = await createSwarmTestHarness();
     cleanups.push(harness.dispose);
 
@@ -283,6 +271,7 @@ describe("Qianji Swarm v3 — Pure Shell Chrome, Unified Workbench Nav, Markdown
     expect(html).not.toContain("swarm-session-chip-");
     expect(html).not.toContain('data-testid="swarm-composer-mode-toggle"');
     expect(html).not.toContain("composer-queue");
+    expect(html).not.toContain("补充一条队列消息");
     expect(html).not.toContain("条待处理");
   });
 

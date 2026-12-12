@@ -50,7 +50,7 @@ export function McpAddServerSection({ cwd, servers, onAddServer, onNotify }: Mcp
     const cleanName = mcpName.trim();
     if (mcpTransport === "stdio") {
       const tokens = parseShellArgLine(mcpCmdLine.trim());
-      if (tokens.length === 0) {
+      if (!tokens[0]) {
         onNotify({ kind: "error", text: "请填写 STDIO 启动命令（例如 npx -y @playwright/mcp@latest）。" });
         return;
       }

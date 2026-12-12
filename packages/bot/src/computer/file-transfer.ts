@@ -97,6 +97,7 @@ export async function writeStreamAtomicVerified(
     signal?: AbortSignal;
   } = {},
 ): Promise<{ bytes: number; sha256: string }> {
+  options.signal?.throwIfAborted();
   await mkdir(dirname(targetPath), { recursive: true });
   const partPath = `${targetPath}.part.${process.pid}.${randomBytes(6).toString("hex")}`;
   const hash = createHash("sha256");
@@ -128,6 +129,7 @@ export async function writeStreamAtomicVerified(
       throw new Error(`Transfer SHA-256 mismatch: expected ${options.expectedSha256}, received ${actualSha256}`);
     }
 
+    options.signal?.throwIfAborted();
     await rename(partPath, targetPath);
     committed = true;
     return { bytes: total, sha256: actualSha256 };

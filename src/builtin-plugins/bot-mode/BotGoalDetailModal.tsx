@@ -66,20 +66,19 @@ export function BotGoalDetailModal(props: {
 
   const handleSaveDesc = async () => {
     const trimmed = descDraft.trim();
-    await ctrl.updateGoal({
+    const saved = await ctrl.updateGoal({
       id: goal.id,
       description: trimmed,
       ...(trimmed !== "" ? { summary: trimmed.slice(0, 140) } : {}),
     });
-    setEditingDesc(false);
+    if (saved) setEditingDesc(false);
   };
 
   const handleAddSubGoal = async (event: FormEvent) => {
     event.preventDefault();
     const trimmed = subGoalDraft.trim();
     if (trimmed === "") return;
-    setSubGoalDraft("");
-    await ctrl.updateGoal({ id: goal.id, addSubGoal: trimmed });
+    if (await ctrl.updateGoal({ id: goal.id, addSubGoal: trimmed })) setSubGoalDraft((s) => s === subGoalDraft ? "" : s);
   };
 
   const discussPrompt = `围绕目标「${goal.title}」（当前进展：${statusText || "刚创建，待拆解"}），帮我拆解关键步骤并推进下一步。`;
@@ -125,8 +124,9 @@ export function BotGoalDetailModal(props: {
                     onClick={() => {
                       setMenuOpen(false);
                       const nextStatus = goal.status === "completed" ? "active" : "completed";
-                      void ctrl.updateGoal({ id: goal.id, status: nextStatus });
-                      if (nextStatus === "completed") closeModal();
+                      void ctrl.updateGoal({ id: goal.id, status: nextStatus }).then((saved) => {
+                        if (saved && nextStatus === "completed") closeModal();
+                      });
                     }}
                   >
                     <SquareCheck size={15} strokeWidth={1.8} />
@@ -153,7 +153,6 @@ export function BotGoalDetailModal(props: {
                     className="is-danger"
                     onClick={() => {
                       const idToDelete = goal.id;
-                      closeModal();
                       void ctrl.deleteGoal(idToDelete);
                     }}
                   >

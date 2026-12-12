@@ -27,7 +27,7 @@ import {
 } from "../../lib/transcriptDensity";
 import { useAppStore } from "../../store";
 import type { AppSettings } from "../../types";
-import { publishSnapshot, ServiceEmitter, trackContextEffect } from "./shared";
+import { publishSnapshot, registerContextEffect, ServiceEmitter, trackContextEffect } from "./shared";
 
 export type {
   AppearanceCatalog,
@@ -253,8 +253,7 @@ export class ThemeService extends Service {
   }
 
   registerTheme(theme: AppearanceThemeInput): () => void {
-    const rawDispose = this.internal.registry.registerTheme(theme);
-    return trackContextEffect(this.ctx, rawDispose);
+    return registerContextEffect(this.ctx, () => this.internal.registry.registerTheme(theme));
   }
 
   async setTheme(themeId: string): Promise<void> {

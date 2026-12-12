@@ -9,7 +9,7 @@
  * RPC gateway are first-class `PluginManager`-managed plugins (`builtinPluginDefinitions`).
  */
 import { join } from "node:path";
-import type { Plugin } from "@deepseek-ai/cordis";
+import type { Context, Plugin } from "@deepseek-ai/cordis";
 import { AgentLoop } from "@qianji/agent-loop";
 import * as checkpoints from "@qianji/checkpoints";
 import { Commands } from "@qianji/commands";
@@ -20,6 +20,7 @@ import * as llmOpenaiCompat from "@qianji/llm-openai-compat";
 import * as llmOpenaiResponses from "@qianji/llm-openai-responses";
 import type { PermissionMode } from "@qianji/permissions";
 import { Pricing } from "@qianji/pricing";
+import type { PluginDependency, PluginTargetMode } from "@qianji/protocol";
 import { Sessions } from "@qianji/session";
 import * as sessionJsonl from "@qianji/session-jsonl";
 import * as sessionSearchFts from "@qianji/session-search-fts";
@@ -42,6 +43,8 @@ import { WebServer } from "./web-server.ts";
 export { builtinFeatureDefinitions, swarmRpcPlugin, withMcpSecrets };
 
 export interface CoreOptions {
+  /** Agent runtimes fail closed across startup, policy replacement and teardown. */
+  requireToolPolicy?: boolean;
   /** DPAPI, when the host runs in Bun on Windows; `{ secret }` refs then resolve against secrets.dat. */
   codec?: SecretCodec;
   /** Optional pre-built mutexed SecretStore (shared for `provider/*` across dual hosts). */
@@ -53,7 +56,8 @@ export interface CoreOptions {
 /** Minimal 7-bus pure in-memory Core spine. */
 export function corePlugins(_dataDir?: string, options?: CoreOptions): PluginEntry[] {
   const llmEntry: PluginEntry = options?.llm === undefined ? [LlmService] : [LlmService, options.llm];
-  return [[Credentials], llmEntry, [Sessions], [Ui], [Tools], [Commands], [SystemPrompt]];
+  const tools: PluginEntry = options?.requireToolPolicy ? [Tools, { requirePolicy: true }] : [Tools];
+  return [[Credentials], llmEntry, [Sessions], [Ui], tools, [Commands], [SystemPrompt]];
 }
 
 export interface GatewayOptions {
@@ -89,6 +93,10 @@ export interface FeatureOptions {
 
 export interface BuiltinPluginDefinition {
   id: string;
+  /** Shared unless restricted by the owning plugin. */
+  targets?: readonly PluginTargetMode[];
+  /** Additional relationships that don't go through Cordis service injection. */
+  builtinDependencies?: readonly PluginDependency[];
   name: string;
   description: string;
   enabled: boolean;
@@ -96,6 +104,8 @@ export interface BuiltinPluginDefinition {
   canDisable?: boolean;
   /** True when a user/workspace plugin with the same `id` may override this built-in (defaults to `canDisable !== false`). */
   canOverride?: boolean;
+  /** Checked after an external Host provider starts, before committing the replacement. */
+  validateOverride?: (ctx: Context) => void;
   hasHost: boolean;
   hasClient: boolean;
   plugin: Plugin;
@@ -154,6 +164,7 @@ export function builtinPluginDefinitions(
     },
     {
       id: "agent-loop",
+      targets: ["agent"],
       name: "Agent 主循环引擎 (agent-loop)",
       description: "驱动流式模型推理、并行工具编排、上下文自动压缩与引导排队的核心执行循环",
       enabled: true,
@@ -262,6 +273,7 @@ export function builtinPluginDefinitions(
     },
     {
       id: "checkpoints",
+      targets: ["agent"],
       name: "Git 代码快照回退 (checkpoints)",
       description: "在每轮可写任务前自动创建无侵入 Git 快照，支持按消息一键查看差异与回滚",
       enabled: true,
@@ -278,6 +290,7 @@ export function builtinPluginDefinitions(
     ...gatewayRpcDefinitions(dataDir, gateway, options),
     gateway !== undefined && {
       id: "swarm-rpc",
+      targets: ["agent"],
       name: "多智能体蜂群 RPC 服务 (swarm-rpc)",
       description: "暴露 swarm.* 控制接口并推送实时蜂群状态、看板与消息板通知",
       enabled: true,
@@ -304,7 +317,7 @@ export function agentPlugins(
 ): PluginEntry[] {
   const llm = options.llm ?? options.config.llm;
   return [
-    ...corePlugins(dataDir, llm === undefined ? options : { ...options, llm }),
+    ...corePlugins(dataDir, { ...options, llm, requireToolPolicy: true }),
     ...builtinPluginDefinitions(dataDir, options.config, options)
       .filter((entry) => entry.enabled)
       .map((entry): PluginEntry => [entry.plugin, entry.config]),

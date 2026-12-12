@@ -2,14 +2,23 @@
   "name": "side-chat",
   "version": "0.1.0",
   "description": "侧边分支对话插件：不打断主对话线程的独立临时问答面板，支持 /side、/btw 与 Ctrl+Alt+S。",
+  "author": "千机",
+  "keywords": ["侧聊", "分支"],
+  "market": {
+    "category": "对话辅助",
+    "capabilities": ["从主对话打开独立侧聊", "保留主对话上下文"],
+    "compatibility": "随当前版本提供",
+    "order": 160
+  },
   "qianji": {
+    "targets": ["agent"],
     "id": "side-chat",
     "name": "侧边分支对话",
     "description": "控制工作台右侧「侧边对话」面板，提供 /side 与 /btw 快捷唤醒、线程菜单入口以及 Ctrl+Alt+S 全局快捷键。",
     "client": "./client.tsx",
     "contributes": {
       "commands": ["side", "btw"],
-      "slots": ["thread.more"]
+      "menus": ["thread.more"]
     },
     "defaultConfig": {
       "enableShortcut": true

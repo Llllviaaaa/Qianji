@@ -13,9 +13,13 @@ import {
 } from "./botConnectorCatalog";
 import { BotConnectorDetailView } from "./BotConnectorDetailView";
 import { ConnectorBrandIcon } from "./BotConnectorLogos";
+import { NativeConnectorSection } from "./BotNativeConnectorSections";
+import { AccountSection } from "./BotAccountSections";
+import { directConnectorEntries } from "./botDirectConnectors";
 import { BotCustomMcpSheet } from "./BotCustomMcpSheet";
 import { patchBotUi, useBotSnapshot, useBotUiState } from "./botStore";
 import { closeBotConnectorDrilldown } from "./botUiActions";
+import { refreshBotConnectorCatalog } from "./botFeatureRpc";
 
 type FilterCat = "all" | ConnectorCategoryId;
 
@@ -37,21 +41,21 @@ export function BotConnectorsConsole({ ctx }: { readonly ctx?: Context }): React
 
   const reloadPluginCatalog = () => {
     if (!rpcService) return;
-    rpcService
-      .call("bot.connector.pluginCatalog", {})
-      .then((res) => {
-        if (Array.isArray(res?.items)) patchBotUi({ pluginConnectors: res.items });
-      })
-      .catch(() => undefined);
+    void refreshBotConnectorCatalog(rpcService);
   };
 
   const mcpServers = snapshot.connectorConfigs.mcpServers ?? [];
   const customMcpServers = mcpServers.filter((s) => !s.id.startsWith("preset-mcp-"));
   const mcpStatus = ui.mcpStatus;
-  const allCatalog = getMergedConnectorCatalog(ui.pluginConnectors);
+  const allCatalog = getMergedConnectorCatalog(ui.pluginConnectors, snapshot);
 
   const handleConnectorBack = () => closeBotConnectorDrilldown(ui.connectorOriginTab);
 
+  const direct = directConnectorEntries(snapshot);
+  const selected = direct.find(item => item.id === ui.activeConnectorId);
+  if (selected) {
+    return <NativeConnectorSection adapter={selected.key} ctx={ctx} />;
+  }
   if (ui.activeConnectorId === "custom-mcp") {
     return <BotCustomMcpSheet ctx={ctx} onBack={handleConnectorBack} />;
   }
@@ -70,13 +74,17 @@ export function BotConnectorsConsole({ ctx }: { readonly ctx?: Context }): React
     );
   }
 
-  if (ui.activeConnectorId !== null) {
-    const matchedEntry = allCatalog.find((x) => x.id === ui.activeConnectorId);
+  const matchedEntry = allCatalog.find((x) => x.id === ui.activeConnectorId);
+  if (matchedEntry?.pluginItem?.nativeOAuth) {
+    return <AccountSection provider={matchedEntry.pluginItem.nativeOAuth} connectorId={matchedEntry.id} ctx={ctx}
+      connected={resolveConnectorState(matchedEntry, snapshot, mcpStatus, mcpServers).connected} />;
+  }
+  if (matchedEntry) {
     return (
       <BotConnectorDetailView
-        key={ui.activeConnectorId}
-        connectorId={ui.activeConnectorId}
-        pluginEntry={matchedEntry?.pluginItem ? matchedEntry : undefined}
+        key={(matchedEntry.pluginItem?.pluginId ?? "builtin") + ":" + matchedEntry.id}
+        connectorId={matchedEntry.id}
+        pluginEntry={matchedEntry}
         onPluginMutated={reloadPluginCatalog}
         ctx={ctx}
         mcpStatus={mcpStatus}
@@ -91,9 +99,13 @@ export function BotConnectorsConsole({ ctx }: { readonly ctx?: Context }): React
     state: resolveConnectorState(entry, snapshot, mcpStatus, mcpServers),
   }));
 
-  const connectedCount =
+  const onlineIds = new Set(mcpStatus.filter((item) => item.connected).map((item) => item.id));
+  const directRows = direct.filter(item => (category === "all" || item.category === category)
+    && (scopeTab === "available" || item.connected)
+    && (item.name + " " + item.key + " " + item.description).toLowerCase().includes(q));
+  const connectedCount = direct.filter(item => item.connected).length +
     entriesWithState.filter((x) => x.state.connected).length +
-    customMcpServers.filter((s) => s.enabled).length;
+    customMcpServers.filter((s) => s.enabled && onlineIds.has(s.id)).length;
 
   const visibleEntries = entriesWithState.filter(({ entry, state }) => {
     if (scopeTab === "connected" && !state.connected) return false;
@@ -109,12 +121,12 @@ export function BotConnectorsConsole({ ctx }: { readonly ctx?: Context }): React
     q === "" &&
     entriesWithState.length > 3 &&
     featuredEntries.length > 0;
-  const distinctCategories = new Set(allCatalog.map((c) => c.category));
+  const distinctCategories = new Set([...allCatalog, ...direct].map(c => c.category));
   const showCategoryPills = distinctCategories.size > 1;
   const visibleCustomMcpServers =
     category === "all" || category === "automation"
       ? customMcpServers
-          .filter((s) => scopeTab === "available" || s.enabled)
+          .filter((s) => scopeTab === "available" || (s.enabled && onlineIds.has(s.id)))
           .filter((s) => q === "" || `${s.name} ${s.url} ${s.command}`.toLowerCase().includes(q))
       : [];
   const categoryOrder: readonly ConnectorCategoryId[] = ["office", "dev", "automation"];
@@ -128,7 +140,7 @@ export function BotConnectorsConsole({ ctx }: { readonly ctx?: Context }): React
             <input
               type="text"
               aria-label="搜索连接器"
-              placeholder="搜索 GitHub、插件连接器或自定义 MCP…"
+              placeholder="搜索应用、插件连接器或自定义 MCP…"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
@@ -257,6 +269,30 @@ export function BotConnectorsConsole({ ctx }: { readonly ctx?: Context }): React
         );
       })}
 
+      {directRows.length > 0 && (
+        <section aria-label="分身直连">
+          <div className="qj-conn-group-title">分身直连</div>
+          <div className="qj-conn-list">
+            {directRows.map(item => <button key={item.id} type="button" data-connector-id={item.id} className="qj-conn-row"
+              onClick={() => patchBotUi({ activeConnectorId: item.id, serverFeedback: null })}>
+              <ConnectorBrandIcon id={item.key} size={38} />
+              <div className="qj-conn-row-copy">
+                <div className="qj-conn-row-title-line"><span className="qj-conn-row-name">{item.name}</span></div>
+                <div className="qj-conn-row-sub">{item.description}</div>
+              </div>
+              <div className="qj-conn-row-right">
+                <span className={`qj-conn-action-chip${item.connected ? " connected" : ""}`}>
+                  {item.key === "calendar"
+                    ? item.connected ? "已同步" : item.configured ? "检查同步" : "选择日历"
+                    : item.connected ? "已配置" : item.configured ? "待检查" : "配置"}
+                </span>
+                <ChevronRight size={14} className="qj-conn-row-chevron" />
+              </div>
+            </button>)}
+          </div>
+        </section>
+      )}
+
       {visibleCustomMcpServers.length > 0 && (
         <section aria-label="自定义 MCP 服务器">
           <div className="qj-conn-group-title">自定义 MCP 服务器</div>
@@ -280,7 +316,7 @@ export function BotConnectorsConsole({ ctx }: { readonly ctx?: Context }): React
                     </div>
                     <div className="qj-conn-row-right">
                       <span className={`qj-conn-action-chip${st?.connected ? " connected" : ""}`}>
-                        {st?.connected ? `已连接 · ${st.toolCount} 工具` : srv.enabled ? "管理" : "已停用"}
+                        {st?.connected ? `已连接 · ${st.toolCount} 工具` : srv.enabled ? "已保存 · 未连接" : "已停用"}
                       </span>
                       <ChevronRight size={14} className="qj-conn-row-chevron" />
                     </div>
@@ -291,7 +327,7 @@ export function BotConnectorsConsole({ ctx }: { readonly ctx?: Context }): React
         </section>
       )}
 
-      {visibleEntries.length === 0 && visibleCustomMcpServers.length === 0 && (
+      {directRows.length === 0 && visibleEntries.length === 0 && visibleCustomMcpServers.length === 0 && (
         <div className="qj-soft-empty">
           {scopeTab === "connected" ? "暂无已连接的外部应用，切换到「可用」一键连接" : "没有找到匹配的连接器"}
         </div>

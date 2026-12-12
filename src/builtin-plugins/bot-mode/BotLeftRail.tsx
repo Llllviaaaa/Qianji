@@ -1,3 +1,4 @@
+import { featuresOf, viewAvailable } from "./botFeatures";
 /**
  * 1:1+ Meta Muse Left Icon-Only Rail (`bot.rail` factory, `72px` fixed width).
  *
@@ -119,7 +120,8 @@ export function BotLeftRail(
       </div>
 
       <nav className="qj-island-group" aria-label="分身视图">
-        {RAIL_ITEMS.map(({ id, label, Icon }) => {
+        {RAIL_ITEMS.filter(({ id }) => viewAvailable(featuresOf(snapshot), id)).map(({ id, label: defaultLabel, Icon }) => {
+          const label = id === "library" && !featuresOf(snapshot).files ? "空间" : defaultLabel;
           const isActive =
             id === "search" ? ui.modal === "search" : ui.activeView === id && ui.modal === null;
           return (
@@ -172,8 +174,14 @@ export function BotLeftRail(
 
           {ui.moreMenuOpen && (
             <div className="qj-bot-more-popover" role="menu" aria-label="Bot 更多菜单">
+              <button type="button" role="menuitem" onClick={() => openBotModal("settings", "features")}>
+                <span>功能中心</span>
+              </button>
               <button type="button" role="menuitem" onClick={() => openBotConnector(null)}>
                 <span>连接器与应用</span>
+              </button>
+              <button type="button" role="menuitem" onClick={() => openBotModal("settings", "plugins")}>
+                <span>分身插件</span>
               </button>
               <button type="button" role="menuitem" onClick={() => openBotModal("shortcuts")}>
                 <span>键盘快捷键</span>

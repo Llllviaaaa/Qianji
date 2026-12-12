@@ -17,6 +17,7 @@ import "@qianji/session";
 import "@qianji/tools";
 import "./host-info.ts";
 import type { PluginManager } from "./plugin-manager.ts";
+import { registerPluginSearchCommand } from "./plugin-search.ts";
 import { asObject, optString, reqString, type RpcCall } from "@qianji/rpc";
 
 export const name = "qianji-commands-rpc";
@@ -31,6 +32,7 @@ function resolveManager(config: Config): PluginManager | undefined {
 }
 
 export function apply(ctx: Context, config: Config = {}): void {
+  registerPluginSearchCommand(ctx, () => resolveManager(config));
   ctx.effect(
     () =>
       ctx.commands.register({
@@ -91,7 +93,9 @@ export function apply(ctx: Context, config: Config = {}): void {
               lines.push(`  - ⚠️ \`${broken.id}\`: ${broken.error ?? "加载失败"}`);
             }
           }
-          if (mcpStatuses.length === 0) {
+          if (!mcpService) {
+            lines.push("- **MCP 服务器**: 插件未运行。请在扩展插件中检查 mcp。");
+          } else if (mcpStatuses.length === 0) {
             lines.push("- **MCP 服务器**: 未配置已启用服务");
           } else {
             const connectedCount = mcpStatuses.filter((item) => item.connected).length;
@@ -119,10 +123,11 @@ export function apply(ctx: Context, config: Config = {}): void {
         source: "builtin",
         async execute() {
           const mcpService = ctx.get("mcp");
-          if (mcpService !== undefined) {
-            await mcpService.ready;
+          if (!mcpService) {
+            return { output: "MCP 插件未运行。请在设置 → 扩展插件中启用或重新加载 mcp。", isError: true };
           }
-          const statuses = mcpService?.statuses() ?? [];
+          await mcpService.ready;
+          const statuses = mcpService.statuses();
           if (statuses.length === 0) {
             return { output: "当前未配置或未启用任何 MCP 服务器。可在设置 → 扩展插件（mcp）添加并启用连接器。" };
           }

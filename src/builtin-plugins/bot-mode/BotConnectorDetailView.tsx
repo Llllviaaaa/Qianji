@@ -13,22 +13,14 @@ import type {
   BotMcpDiscoveredTool,
   McpServerStatus,
 } from "@qianji/protocol";
-import { CONNECTOR_CATALOG, resolveConnectorState, type ConnectorCatalogEntry } from "./botConnectorCatalog";
+import { getMergedConnectorCatalog, resolveConnectorState, type ConnectorCatalogEntry } from "./botConnectorCatalog";
 import { ConnectorBrandIcon } from "./BotConnectorLogos";
-import { BotConnectorModal } from "./BotConnectorModals";
 import { BotConnectorPermissionSection } from "./BotConnectorPermissionSection";
-import { BotGitHubOAuthModal } from "./BotGitHubOAuthModal";
+import { BotAccountModals } from "./BotAccountModals";
 import { BotPluginConfigModal } from "./BotPluginsSettingsPane";
 import { patchBotUi, useBotController, useBotSnapshot, useBotUiState } from "./botStore";
 import { useBotConnectorActions } from "./useBotConnectorActions";
-
-function resolveSyncTestKind(id: string): BotConnectorTestKind | null {
-  if (id === "gmail" || id === "outlook" || id === "imap_email") return "email";
-  if (id === "calendar") return "calendar";
-  if (id === "github") return "github";
-  if (id === "notion") return "notion";
-  return null;
-}
+import { useFeatureRpc } from "./botFeatureRpc";
 
 export function BotConnectorDetailView({
   connectorId,
@@ -48,11 +40,11 @@ export function BotConnectorDetailView({
   const ui = useBotUiState();
   const snapshot = useBotSnapshot();
   const ctrl = useBotController(ctx);
-  const rpcService = useBotRpcService(ctx);
+  const rpcService = useFeatureRpc(useBotRpcService(ctx));
 
   const [discoveredTools, setDiscoveredTools] = useState<readonly BotMcpDiscoveredTool[]>([]);
 
-  const entry = pluginEntry ?? CONNECTOR_CATALOG.find((c) => c.id === connectorId);
+  const entry = pluginEntry ?? getMergedConnectorCatalog([], snapshot).find((c) => c.id === connectorId);
   const mcpServerId = entry?.mcpPreset?.serverId;
   const state = entry
     ? resolveConnectorState(entry, snapshot, mcpStatus, snapshot.connectorConfigs.mcpServers ?? [])
@@ -93,11 +85,18 @@ export function BotConnectorDetailView({
     );
   }
 
-  const syncKind = resolveSyncTestKind(entry.id);
+  const isGoogleNative = entry.authMode === "google-oauth";
+  const googleSync = isGoogleNative && snapshot.connectorPlugins !== undefined &&
+    (entry.id === "gmail" || entry.id === "calendar");
+  const syncKind: BotConnectorTestKind | null = isGitHubNative ? "github"
+    : googleSync ? entry.id === "gmail" ? "email" : "calendar" : null;
 
   const tryInChat = (promptText: string) => {
-    const nextApps = ui.composerApps.includes(entry.id) ? ui.composerApps : [...ui.composerApps, entry.id];
-    patchBotUi({ activeView: "chat", activeSessionId: null, composerApps: nextApps, composerDraft: promptText, modal: null });
+    const main = ui.activeSessionId === null ? ui : ui.savedDrafts.get(null);
+    const apps = main?.composerApps ?? [];
+    const composerApps = apps.includes(entry.id) ? apps : [...apps, entry.id];
+    const composerDraft = [main?.composerDraft, promptText].filter(Boolean).join("\n");
+    patchBotUi({ activeView: "chat", activeSessionId: null, composerApps, composerDraft, modal: null });
   };
 
   const actionRows =
@@ -179,6 +178,13 @@ export function BotConnectorDetailView({
             <div><span>授权方式</span><span>{entry.authLabel}</span></div>
             <div><span>开发者</span><span>{entry.publisher}</span></div>
             <div><span>类别</span><span>{entry.categoryLabel}</span></div>
+            {isGoogleNative && <div>
+              <span>Google 应用凭据</span>
+              <button type="button" className="qj-conn-inline-link" data-testid="edit-google-oauth-creds-btn"
+                onClick={() => actions.setGoogleCredentialsOpen(true)}>
+                <KeyRound size={12} />配置或修改 Client ID / Secret
+              </button>
+            </div>}
             {isGitHubNative && (
               <div>
                 <span>GitHub 应用凭据</span>
@@ -216,10 +222,10 @@ export function BotConnectorDetailView({
                     data-testid="sync-connector-now-btn"
                     disabled={ui.serverBusy}
                     className="qj-soft-btn qj-conn-pill-btn"
-                    onClick={() => void ctrl.testConnector(syncKind)}
+                    onClick={() => void ctrl.testConnector(syncKind, googleSync ? "account" : "native")}
                   >
                     <RefreshCw size={12} />
-                    <span>立即同步</span>
+                    <span>{googleSync ? entry.id === "gmail" ? "同步 Gmail" : "同步 Google 日历" : "立即同步"}</span>
                   </button>
                 )}
                 <button type="button" className="qj-soft-btn qj-conn-pill-btn" onClick={() => void actions.connectOneClick(true)}>
@@ -236,7 +242,14 @@ export function BotConnectorDetailView({
                     <span>修改凭据</span>
                   </button>
                 )}
-                {entry.pluginItem && (
+                {isGoogleNative && (
+                  <button type="button" className="qj-soft-btn qj-conn-pill-btn"
+                    onClick={() => actions.setGoogleCredentialsOpen(true)}>
+                    <KeyRound size={12} />
+                    修改凭据
+                  </button>
+                )}
+                {entry.pluginItem && !isGoogleNative && !isGitHubNative && (
                   <button
                     type="button"
                     className="qj-soft-btn qj-conn-pill-btn"
@@ -273,7 +286,7 @@ export function BotConnectorDetailView({
               <div><span>授权方式</span><span>{state.authMethodUsed}</span></div>
             </div>
             <div style={{ display: "flex", justifyContent: "flex-end", paddingTop: 4 }}>
-              <button type="button" className="qj-soft-btn qj-conn-danger-pill" onClick={() => void actions.handleDisconnect()}>断开连接</button>
+              <button type="button" className="qj-soft-btn qj-conn-danger-pill" disabled={actions.oauthBusy} onClick={() => void actions.handleDisconnect()}>断开连接</button>
             </div>
           </div>
         </>
@@ -290,23 +303,9 @@ export function BotConnectorDetailView({
         props={{ connectorId: entry.id, pluginId: entry.pluginItem?.pluginId, connected: state.connected }}
       />
 
-      <BotConnectorModal kind={actions.modalKind} defaultEmailPreset={entry.id === "outlook" ? "outlook" : "qq"} ctx={ctx} onClose={() => actions.setModalKind(null)} />
+      <BotAccountModals actions={actions} ctx={ctx} isGoogleNative={isGoogleNative} isGitHubNative={isGitHubNative} />
 
-      {isGitHubNative && (
-        <BotGitHubOAuthModal
-          open={actions.githubModalOpen}
-          deviceFlow={actions.githubDeviceFlow}
-          ctx={ctx}
-          onConnected={async (srv) => {
-            if (srv) await actions.saveMcpServerConfig(srv);
-          }}
-          onDeviceFlowStarted={(flow) => actions.startGitHubDeviceFlowPolling(flow)}
-          onCancelDeviceFlow={() => actions.cancelGitHubDeviceFlow()}
-          onClose={() => actions.setGithubModalOpen(false)}
-        />
-      )}
-
-      {actions.pluginConfigOpen && entry.pluginItem && (
+      {actions.pluginConfigOpen && entry.pluginItem && !entry.pluginItem.nativeOAuth && (
         <BotPluginConfigModal
           pluginId={entry.pluginItem.pluginId}
           pluginName={entry.pluginItem.pluginName}

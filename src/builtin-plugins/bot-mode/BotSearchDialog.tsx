@@ -1,3 +1,5 @@
+import { featuresOf } from "./botFeatures";
+import { botDataStore } from "./botUiAtoms";
 /**
  * 1:1 Meta Muse Search Modal (`Ctrl+K`) for Qianji Bot Mode.
  */
@@ -6,7 +8,14 @@ import type { Context } from "@deepseek-ai/cordis";
 import { MessageCircle, Search } from "lucide-react";
 import { useBotRpcService, useSessionHandle } from "@qianji/client";
 import { stripBotThinking } from "./BotChatThreadWidgets";
+import type { BotSpaceSummary } from "@qianji/protocol";
 import { patchBotUi, toBotSessionFile, useBotSnapshot } from "./botStore";
+
+interface RemoteHit {
+  readonly sessionId: string;
+  readonly name: string;
+  readonly snippet: string;
+}
 
 interface SearchHit {
   readonly id: string;
@@ -14,6 +23,21 @@ interface SearchHit {
   readonly snippet: string;
   readonly meta: string;
   readonly onSelect: () => void;
+}
+
+export function openBotSpaceHit(space: BotSpaceSummary) {
+  if (!featuresOf(botDataStore.get()).spaces) return;
+  patchBotUi({ modal: "space-detail", activeView: "library", libSection: "spaces", activeSpace: space });
+}
+
+export function distinctRemoteHits(query: string, result: { query: string; hits: RemoteHit[] } | null, localIds: string[]) {
+  const seen = new Set(localIds);
+  if (result?.query !== query.trim()) return [];
+  return result.hits.filter((hit) => {
+    if (seen.has("session-" + hit.sessionId)) return false;
+    seen.add("session-" + hit.sessionId);
+    return true;
+  });
 }
 
 export function BotSearchDialog({
@@ -34,9 +58,8 @@ export function BotSearchDialog({
   );
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [remoteHits, setRemoteHits] = useState<
-    readonly { id: string; sessionId: string; name: string; snippet: string }[]
-  >([]);
+  const [remote, setRemote] = useState<{ query: string; hits: RemoteHit[]; error?: boolean } | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const q = searchQuery.trim();
@@ -48,25 +71,31 @@ export function BotSearchDialog({
       void botRpcService
         .call("session.search", { query: q, limit: 6 })
         .then((res) => {
-          if (cancelled || !Array.isArray(res?.hits)) return;
-          setRemoteHits(
-            res.hits.map((h) => ({
-              id: h.session.id,
+          if (cancelled) return;
+          if (!Array.isArray(res?.hits)) throw new Error("无效的会话搜索结果");
+          setRemote({
+            query: q,
+            hits: res.hits.map((h) => ({
               sessionId: h.session.id,
               name: h.session.title || h.session.firstMessage || "Bot 会话",
               snippet: h.snippet,
             })),
-          );
+          });
         })
-        .catch(() => undefined);
+        .catch(() => {
+          if (!cancelled) setRemote({ query: q, hits: [], error: true });
+        });
     }, 180);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [searchQuery, botRpcService]);
+  }, [searchQuery, botRpcService, attempt]);
 
   const q = searchQuery.trim().toLowerCase();
+  const response = remote?.query === searchQuery.trim() ? remote : null;
+  const failed = q.length >= 2 && (!botRpcService || response?.error);
+  const loading = q.length >= 2 && !!botRpcService && !response;
   const hits: SearchHit[] = [];
 
   const mainMessages = mainChatSnap?.messages ?? [];
@@ -76,10 +105,10 @@ export function BotSearchDialog({
     .find((t) => t !== "" && (q === "" || t.toLowerCase().includes(q)));
   if (mainLastText !== undefined) {
     hits.push({
-      id: "main-chat",
+      id: "session-" + snapshot.mainSessionId,
       title: "主聊天",
       snippet: mainLastText.slice(0, 120),
-      meta: "今天",
+      meta: "主聊天",
       onSelect: () => patchBotUi({ modal: null, activeView: "chat", activeSessionId: null }),
     });
   }
@@ -88,7 +117,7 @@ export function BotSearchDialog({
     const preview = stripBotThinking(st.snippet ?? "").trim();
     if (q === "" || st.title.toLowerCase().includes(q) || preview.toLowerCase().includes(q)) {
       hits.push({
-        id: `side-${st.id}`,
+        id: "session-" + st.sessionId,
         title: st.title,
         snippet: preview || "独立旁聊会话",
         meta: new Date(st.updatedAt).toLocaleDateString("zh-CN"),
@@ -105,7 +134,7 @@ export function BotSearchDialog({
         title: sp.title,
         snippet: sp.description,
         meta: sp.updatedLabel,
-        onSelect: () => patchBotUi({ modal: null, activeView: "library", libSection: "spaces" }),
+        onSelect: () => openBotSpaceHit(sp),
       });
     }
   }
@@ -117,7 +146,7 @@ export function BotSearchDialog({
         title: g.title,
         snippet: g.summary,
         meta: g.category,
-        onSelect: () => patchBotUi({ modal: null, activeView: "goals" }),
+        onSelect: () => patchBotUi({ modal: null, activeView: "goals", activeGoalId: g.id, activeGoalFocusSubGoal: false }),
       });
     }
   }
@@ -135,10 +164,10 @@ export function BotSearchDialog({
   }
 
   if (q.length >= 2) {
-    for (const rh of remoteHits) {
+    for (const rh of distinctRemoteHits(searchQuery, remote, hits.map((hit) => hit.id))) {
       const isMain = rh.sessionId === snapshot.mainSessionId;
       hits.push({
-        id: `bot-sess-${rh.id}`,
+        id: "session-" + rh.sessionId,
         title: isMain ? "主聊天" : rh.name,
         snippet: rh.snippet,
         meta: "Bot 会话",
@@ -163,7 +192,7 @@ export function BotSearchDialog({
             autoFocus
             type="text"
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={(e) => { setRemote(null); setSearchQuery(e.target.value); }}
             placeholder="搜索"
             aria-label="搜索分身内容"
           />
@@ -171,7 +200,17 @@ export function BotSearchDialog({
 
         <div className="qj-muse-search-body">
           <div className="qj-muse-search-section-label">{q === "" ? "最近访问" : "结果"}</div>
-          {hits.length === 0 ? (
+          {loading && <div role="status" className="qj-muse-search-section-label">正在搜索会话…</div>}
+          {failed && (
+            <div role="alert" className="qj-muse-search-section-label">
+              会话搜索失败，仅显示本地结果。
+              <button type="button" className="qj-bset-text-link" onClick={() => {
+                setRemote(null);
+                setAttempt((value) => value + 1);
+              }}>重试</button>
+            </div>
+          )}
+          {!failed && !loading && hits.length === 0 ? (
             <div className="qj-muse-search-empty">
               {q === "" ? "暂无最近访问记录" : "未找到匹配内容"}
             </div>

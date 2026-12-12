@@ -1,0 +1,16 @@
+.trace-page { width: 100%; height: 100%; overflow-y: auto; color: var(--qj-text-primary); font-size: 13px; line-height: 1.65; overflow-wrap: anywhere; }
+.trace-page main { width: min(730px, 92%); margin: 28px auto 96px; }
+.trace-page header, .trace-actions, .trace-row { display: flex; align-items: center; gap: 10px; }
+.trace-page h2 { font-size: 21px; margin: 0 auto 0 0; }
+.trace-page p, .trace-page code { display: block; color: var(--qj-text-secondary); margin: 7px 0 12px; }
+.trace-page label { display: grid; gap: 6px; margin: 15px 0; }
+.trace-page button, .trace-page textarea { background: var(--qj-bg-surface); border: 1px solid var(--qj-border-strong); border-radius: var(--qj-radius-sm); color: inherit; font: inherit; padding: 7px 12px; min-width: 0; }
+.trace-page textarea { resize: vertical; font-family: monospace; }
+.trace-page button { cursor: pointer; }
+.trace-page button:hover { background: var(--qj-bg-hover); }
+.trace-page button:disabled { cursor: default; opacity: .5; }
+.trace-page button.trace-primary { background: var(--qj-brand-primary); color: var(--qj-brand-contrast); }
+.trace-page header button, .trace-row button { border: none; background: transparent; display: grid; }
+.trace-row button { text-align: left; font-family: monospace; text-decoration: underline; }
+.trace-page article { padding: 12px 0; border-top: 1px solid var(--qj-border-default); }
+.trace-page [role=alert] { color: var(--qj-status-warning); }

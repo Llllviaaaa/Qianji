@@ -115,11 +115,11 @@ export function apply(ctx: Context, rawConfig: SmartRewindPluginConfig = {}): vo
         return false;
       }
 
-      if (effectiveInstant && !inspected.changed) {
+      if (effectiveInstant && !inspected.changed && !inspected.checkpointUnavailable) {
         const outcome = await rewindController.performRewind({
           message,
           entryId: inspected.entryId,
-          mode: cfg.defaultMode,
+          mode: inspected.hasCheckpoint ? cfg.defaultMode : "conversation",
           protectDraft: cfg.protectDraft,
         });
         if (outcome) {

@@ -14,8 +14,10 @@ import type {
   LocalSandboxMode,
   LocalToolPermission,
 } from "@qianji/protocol";
-import { useBotUiState } from "../botStore";
-import { botDataStore } from "../botUiAtoms";
+import { useBotUiState, useBotSnapshot } from "../botStore";
+import { botDataStore, botFeatureEpoch } from "../botUiAtoms";
+import { featuresOf } from "../botFeatures";
+import { useFeatureRpc } from "../botFeatureRpc";
 import {
   applyComputerEventNotification,
   applyComputerStudioSnapshot,
@@ -62,6 +64,7 @@ export function useComputerStudioRuntimeSync(ctx?: Context): void {
   const rpcService = useBotRpcService(ctx);
   const navState = useNavigationState(ctx);
   const botUi = useBotUiState();
+  const liveView = featuresOf(useBotSnapshot()).liveView;
   const shouldHydrate = navState?.shellMode === "bot" || botUi.modal !== null;
 
   useEffect(() => {
@@ -73,29 +76,33 @@ export function useComputerStudioRuntimeSync(ctx?: Context): void {
 
   useEffect(() => {
     if (rpcService === undefined || !shouldHydrate) return;
+    const epoch = botFeatureEpoch("liveView");
     void rpcService
       .call("bot.computer.getSnapshot", {})
       .then((res) => {
+        if (epoch !== botFeatureEpoch("liveView")) return;
         if (res && typeof res.box?.state === "string") applyComputerStudioSnapshot(res);
       })
       .catch(() => undefined);
-  }, [rpcService, shouldHydrate]);
+  }, [rpcService, shouldHydrate, liveView]);
 }
 
 export function useComputerStudio(ctx?: Context) {
-  const rpcService = useBotRpcService(ctx);
+  const rpcService = useFeatureRpc(useBotRpcService(ctx));
   const navigationService = useFrontendService("navigationService", ctx);
   const snapshot = useComputerStudioSnapshot();
   const ui = useComputerStudioUi();
 
   const refreshSnapshot = useCallback(async (): Promise<BotComputerSnapshot> => {
     if (rpcService === undefined) return computerStudioSnapshotStore.get();
+    const epoch = botFeatureEpoch("liveView");
     try {
       const res = await rpcService.call("bot.computer.getSnapshot", {});
+      if (epoch !== botFeatureEpoch("liveView")) return computerStudioSnapshotStore.get();
       if (res && typeof res.box?.state === "string") {
         applyComputerStudioSnapshot(res);
         mirrorComputerSnapshotToBotStore(res);
-        return res;
+        return computerStudioSnapshotStore.get();
       }
     } catch {
       // Ignore offline error.
@@ -179,25 +186,15 @@ export function useComputerStudio(ctx?: Context) {
           "bot.computer.executionNode.test",
           { ...input },
         );
-        if (res) {
-          const msg = res.ok
-            ? `连接成功 (${res.protocol ?? "ok"})`
-            : (res.error ?? "远程执行节点不可达");
-          patchComputerStudioUi({ feedbackMessage: msg });
-          navigationService?.showToast(msg, res.ok ? "info" : "warning");
-          return res;
-        }
-        return { ok: false, error: "RPC 服务未连接" };
+        // The form owns this result and invalidates it when the address or credentials change.
+        return res ?? { ok: false, error: "RPC 服务未连接" };
       } catch (err) {
-        const msg = err instanceof Error ? err.message : "连接测试失败";
-        patchComputerStudioUi({ feedbackMessage: msg });
-        navigationService?.showToast(msg, "error");
-        return { ok: false, error: msg };
+        return { ok: false, error: err instanceof Error ? err.message : "连接测试失败" };
       } finally {
         patchComputerStudioUi({ busyAction: null });
       }
     },
-    [navigationService, rpcService],
+    [rpcService],
   );
 
   const setLocalPermission = useCallback(
@@ -256,8 +253,9 @@ export function useComputerStudio(ctx?: Context) {
 
   const triggerHandoff = useCallback(
     async (params: BotBoxHandoffActionParams): Promise<void> => {
-      if (!rpcService) return;
+      if (!rpcService || !featuresOf(botDataStore.get()).liveView) return;
       if (computerStudioUiStore.get().busyAction === "handoff") return;
+      const epoch = botFeatureEpoch("liveView");
       // Only the Host can acknowledge that the automatic pointer has stopped.
       patchComputerStudioUi({ busyAction: "handoff" });
       try {
@@ -277,9 +275,10 @@ export function useComputerStudio(ctx?: Context) {
           patchComputerStudioUi({ expandedDesktop: false });
         }
       } catch {
+        if (epoch !== botFeatureEpoch("liveView")) return;
         navigationService?.showToast("未能确认远程桌面接管状态，请检查连接后重试", "warning");
       } finally {
-        patchComputerStudioUi({ busyAction: null });
+        if (epoch === botFeatureEpoch("liveView")) patchComputerStudioUi({ busyAction: null });
       }
     },
     [navigationService, rpcService],

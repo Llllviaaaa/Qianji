@@ -237,7 +237,10 @@ export function SessionConversationSurface({
           ? (response as { value?: string; confirmed?: boolean; cancelled?: true })
           : { value: String(response ?? "") };
       if (isolated) {
-        void isolatedHandle?.answerExtension(payload, requestId);
+        if (!isolatedHandle || isolatedHandle.released || isolatedHandle.getSnapshot().extensionRequest?.id !== requestId) return;
+        void isolatedHandle.answerExtension(payload, requestId).catch(() => {
+          navigationService?.showToast("审批回执未确认，请检查仍在等待的请求。", "error");
+        });
       } else {
         void navigationService?.answerExtension(payload, requestId);
       }
@@ -253,7 +256,7 @@ export function SessionConversationSurface({
   );
 
   return (
-    <SessionArea sessionId={resolvedSessionId}>
+    <SessionArea sessionId={resolvedSessionId} isolated={isolated}>
       <div
         className={`session-conversation-surface${className !== undefined && className !== "" ? ` ${className}` : ""}`}
         data-session-surface={resolvedSessionId ?? undefined}

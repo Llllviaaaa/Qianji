@@ -15,6 +15,9 @@ import { ClientSlotsService, SlotRegistry, SlotRoot } from "@qianji/client-slots
 import type { BotComputerSnapshot } from "@qianji/protocol";
 import { BOT_VIEW_KEYS, loadLazyViews } from "./helpers/lazyViews";
 import { botModePlugin } from "../src/builtin-plugins/bot-mode";
+import { featuresOf } from "../src/builtin-plugins/bot-mode/botFeatures";
+import { withdrawBotFeature } from "../src/builtin-plugins/bot-mode/botFeatureRpc";
+import { returnFromUnavailableView } from "../src/builtin-plugins/bot-mode/botFeatureViews";
 import {
   botDataStore,
   botUiStore,
@@ -28,6 +31,8 @@ import {
 import {
   applyComputerEventNotification,
   applyComputerStudioSnapshot,
+  computerStudioSnapshotStore,
+  computerStudioUiStore,
   FALLBACK_COMPUTER_STUDIO_SNAPSHOT,
   patchComputerStudioUi,
   resetComputerStudioStores,
@@ -100,6 +105,72 @@ describe("Bot Remote Desktop & Local Sandbox Modes UI", () => {
       const fn = cleanups.pop();
       if (fn !== undefined) await fn();
     }
+  });
+
+  it("can leave a failed desktop or inbox view without touching chat drafts or execution settings", async () => {
+    const harness = await createStudioHarness();
+    cleanups.push(harness.dispose);
+    const slotKey = "bot.feature.views";
+    const registry = harness.root.slots.registry;
+    const computer = computerStudioSnapshotStore.get();
+    patchBotUi({ rightTab: "inbox", composerDraft: "保存草稿" });
+    patchComputerStudioUi({ expandedDesktop: true });
+    for (const [pluginId, route] of [["bot-inbox", "inbox"], ["bot-live-view", "desktop-viewer"]]) {
+      registry.abdication.abdicate({ slotKey, pluginId, entryId: pluginId + ":view:" + route, error: new Error("broken") });
+    }
+    expect(harness.renderHtml().match(/返回主聊/g)).toHaveLength(2);
+    returnFromUnavailableView();
+    expect(harness.renderHtml()).not.toContain("分身插件暂不可用");
+    expect(computerStudioUiStore.get().expandedDesktop).toBe(false);
+    expect(botUiStore.get()).toMatchObject({ activeView: "chat", rightTab: "activity", composerDraft: "保存草稿" });
+    expect(computerStudioSnapshotStore.get()).toBe(computer);
+  });
+
+  it("drops the live canvas, tickets, screenshots and handoff on unload without falling back to local execution", async () => {
+    const harness = await createStudioHarness();
+    cleanups.push(harness.dispose);
+    const base = FALLBACK_COMPUTER_STUDIO_SNAPSHOT;
+    const computer: BotComputerSnapshot = {
+      ...base,
+      executionNode: { ...base.executionNode, enabled: true, hasToken: true, url: "https://remote.test" },
+      box: { ...base.box, source: "execution-node", state: "running", desktopReady: true, vncUrl: "wss://remote.test/temporary" },
+      handoff: { status: "active", requestId: "old" },
+      latestScreenshotBase64: SAMPLE_PNG_B64,
+      localComputer: { ...base.localComputer, permission: "never" },
+    };
+    const remote = {
+      ...FALLBACK_BOT_SNAPSHOT, features: featuresOf(FALLBACK_BOT_SNAPSHOT), computerStudio: computer,
+      virtualServer: { ...FALLBACK_BOT_SNAPSHOT.virtualServer, mode: "remote" as const, computerStudio: computer, takeoverRequired: true },
+    };
+    botDataStore.set(remote);
+    patchComputerStudioUi({ expandedDesktop: true });
+    expect(harness.renderHtml()).toContain("computer-vnc-expanded-header");
+    const studio = harness.getStudio();
+    withdrawBotFeature("liveView");
+    applyComputerEventNotification({ kind: "snapshot", snapshot: computer });
+    applyComputerEventNotification({ kind: "handoff", handoff: computer.handoff });
+    patchComputerStudioUi({ expandedDesktop: true });
+    await studio.triggerHandoff({ action: "start" });
+    expect(harness.rpcCalls.some(call => call.method === "bot.computer.handoff")).toBe(false);
+    expect(computerStudioUiStore.get().expandedDesktop).toBe(false);
+    expect(harness.renderHtml()).not.toMatch(/bot-live-screen-card|computer-vnc-canvas|bot-header-computer-btn|computer-vnc-expanded-header/);
+    expect(botDataStore.get().virtualServer).toMatchObject({ mode: "remote", takeoverRequired: false });
+    for (const snap of [computerStudioSnapshotStore.get(), botDataStore.get().computerStudio, botDataStore.get().virtualServer.computerStudio]) {
+      expect(snap).toMatchObject({
+        executionNode: computer.executionNode, localComputer: computer.localComputer,
+        box: { source: "execution-node", state: "running", desktopReady: false, vncUrl: null },
+        handoff: { status: "idle" },
+      });
+      expect(snap?.latestScreenshotBase64).toBeUndefined();
+    }
+    openBotModal("settings", "server");
+    expect(harness.renderHtml()).toContain("local-computer-isolated-note");
+    await studio.setLocalPermission("ask");
+    expect(harness.rpcCalls).toContainEqual({ method: "bot.computer.localPermission.set", params: { permission: "ask" } });
+    closeActiveBotModal();
+    botDataStore.set(remote);
+    expect(harness.renderHtml()).toContain("bot-live-screen-card");
+    expect(computerStudioUiStore.get().expandedDesktop).toBe(false);
   });
 
   it("hides live screen card in local mode and renders remote desktop VNC + handoff when remote node is active", async () => {

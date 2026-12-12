@@ -1,0 +1,80 @@
+{
+  "name": "qianji-work-journal",
+  "version": "1.0.0",
+  "description": "读取最近的本地工作日志，批准后追加笔记，巡检时提醒最新进展。",
+  "private": true,
+  "type": "module",
+  "qianji": {
+    "id": "work-journal",
+    "name": "工作日志",
+    "host": "./journal.mjs",
+    "client": false,
+    "targets": [
+      "bot"
+    ],
+    "inject": [
+      "connectors",
+      "tools"
+    ],
+    "connectors": [
+      {
+        "id": "work_journal",
+        "name": "工作日志",
+        "tagline": "在指定目录保留可直接阅读的 Markdown 工作日志。",
+        "category": "office",
+        "authMode": "plugin",
+        "authLabel": "连接本地目录",
+        "starterPrompts": [
+          "帮我看看最近的工作日志",
+          "把这次进展记到工作日志"
+        ]
+      }
+    ],
+    "configSchema": {
+      "type": "object",
+      "required": [
+        "directory"
+      ],
+      "properties": {
+        "directory": {
+          "type": "string",
+          "title": "日志目录",
+          "description": "使用现有目录的绝对路径。只读写其中的 qianji-journal.md。"
+        }
+      }
+    },
+    "connectorProcess": {
+      "version": 1,
+      "timeoutMs": 5000,
+      "patrol": true,
+      "tools": [
+        {
+          "name": "journal_recent",
+          "description": "从已连接的本地工作日志读取最近记录。",
+          "parameters": {
+            "type": "object",
+            "properties": {}
+          },
+          "readOnly": true
+        },
+        {
+          "name": "journal_append",
+          "description": "在已连接的本地工作日志追加一条笔记，默认需要逐次批准。",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "note": {
+                "type": "string",
+                "description": "笔记正文"
+              }
+            },
+            "required": [
+              "note"
+            ]
+          },
+          "readOnly": false
+        }
+      ]
+    }
+  }
+}

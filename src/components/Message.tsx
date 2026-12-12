@@ -1,14 +1,12 @@
 import { memo, useState, type ReactNode } from "react";
 import { goalToolKind } from "../lib/activeGoal";
 import type { TaskPlanSummary } from "../lib/envSources";
-import type { IntelligentUiVersionGroup, TurnWidgetRef } from "../lib/intelligentUi";
 import { extractInlineThinking, foldThinking } from "@qianji/protocol";
 import { normalizeTranscriptDensity, type TranscriptDensity } from "../lib/transcriptDensity";
 import { useAppStore } from "../store";
-import type { UiMessage, WorkStep } from "../types";
+import type { UiMessage, UiToolCall, WorkStep } from "../types";
 import { ConversationPlan } from "./ConversationPlan";
 import { IconChevronDown } from "./DshIcons";
-import { IntelligentUiCard } from "./IntelligentUiCard";
 import { Markdown } from "./Markdown";
 import {
   MessageIconActions,
@@ -34,7 +32,7 @@ import {
 import { ReasoningRow, RunningRow, ProcessSegments } from "./message/MessageProcessBlocks";
 import { TurnErrorCard, TurnIncompleteBanner } from "./message/TurnErrorCard";
 import { UserMessageRow } from "./message/UserMessageRow";
-import { SlottedToolCall } from "./ToolCall";
+import { SlottedToolCall, ToolCall } from "./ToolCall";
 
 export {
   buildProcessSummary,
@@ -62,8 +60,14 @@ export const Message = memo(function Message({
   editing = false,
   requireCtrlEnter = false,
   plan,
-  uiWidgets,
-  uiGroups,
+  sessionId,
+  inlineCalls = [],
+  renderThinking,
+  renderToolCall,
+  hasToolSlot,
+  renderActions,
+  onContinue,
+  onRetry,
   footer,
   onOpenPlan,
   onEdit,
@@ -84,8 +88,14 @@ export const Message = memo(function Message({
   editing?: boolean;
   requireCtrlEnter?: boolean;
   plan?: TaskPlanSummary;
-  uiWidgets?: readonly TurnWidgetRef[];
-  uiGroups?: ReadonlyMap<string, IntelligentUiVersionGroup>;
+  sessionId?: string;
+  inlineCalls?: readonly UiToolCall[];
+  renderThinking?: (thinking: string, running: boolean) => ReactNode;
+  renderToolCall?: (call: UiToolCall) => ReactNode;
+  hasToolSlot?: (name: string) => boolean;
+  renderActions?: (text: string) => ReactNode;
+  onContinue?: () => void;
+  onRetry?: () => void;
   footer?: ReactNode;
   onOpenPlan?: () => void;
   onEdit?: (message: UiMessage) => void;
@@ -123,12 +133,15 @@ export const Message = memo(function Message({
   const normalizedAssistant = extractInlineThinking(message.content, message.thinking);
   const assistantContent = normalizedAssistant.content;
   const toolCalls = (message.toolCalls ?? []).filter((call) => goalToolKind(call.name) !== "get");
+  const inProcess = (call: UiToolCall) => call.name !== "find_plugin" || !inlineCalls.some(entry => entry.id === call.id);
   const thinkingText = showThinking ? foldThinking(normalizedAssistant.thinking, assistantContent) : "";
   const steps: WorkStep[] = message.workSteps
-    ? message.workSteps.filter((step) => (step.kind === "tool" ? goalToolKind(step.call.name) !== "get" : step.kind !== "thinking" || showThinking))
+    ? message.workSteps.filter((step) => (step.kind === "tool"
+      ? goalToolKind(step.call.name) !== "get" && inProcess(step.call)
+      : step.kind !== "thinking" || showThinking))
     : [
       ...(thinkingText ? [{ kind: "thinking" as const, text: thinkingText }] : []),
-      ...toolCalls.map((call) => ({ kind: "tool" as const, call })),
+      ...toolCalls.filter(inProcess).map((call) => ({ kind: "tool" as const, call })),
     ];
   const hasProcess = steps.length > 0;
   const hasContent = Boolean(assistantContent.trim());
@@ -148,7 +161,7 @@ export const Message = memo(function Message({
     && !message.isAborted;
   const durationMs = message.durationMs !== undefined && message.durationMs > 0 ? message.durationMs : workDurationMs(toolCalls);
   const hadOnlyHiddenTools = (message.toolCalls?.length ?? 0) > 0 && toolCalls.length === 0;
-  const hasUiWidgets = Boolean(!message.isError && uiWidgets && uiWidgets.length > 0 && uiGroups);
+  const hasUiWidgets = !message.isError && inlineCalls.length > 0;
   const emptyTurn = settledEmptyTurnHint({
     working,
     hasContent,
@@ -164,7 +177,7 @@ export const Message = memo(function Message({
   const effectiveProcessOpen = processOpen ?? emptyTurn.autoOpenProcess;
   const isLengthIncomplete = !working && !message.isError && !message.isAborted && message.stopReason === "length";
 
-  if (!hasContent && !working && !hasProcess && !reasoningUnavailable && !emptyTurn.hint && !isLengthIncomplete && !message.isError && !message.isAborted) return null;
+  if (!hasContent && !working && !hasProcess && !hasUiWidgets && !reasoningUnavailable && !emptyTurn.hint && !isLengthIncomplete && !message.isError && !message.isAborted) return null;
 
   const usage = message.usage;
   const copyTitle = usage
@@ -173,20 +186,27 @@ export const Message = memo(function Message({
 
   const renderStep = (step: WorkStep, index: number) => {
     if (step.kind === "thinking") {
+      const running = reasoningLive && index === steps.length - 1;
+      if (renderThinking) return <div key={`thinking-${index}`}>{renderThinking(step.text, running)}</div>;
       return (
         <ReasoningRow
           key={`thinking-${index}`}
           text={step.text}
-          running={reasoningLive && index === steps.length - 1}
+          running={running}
           settledPreview={policy.settledReasoningPreview}
         />
       );
     }
     if (step.kind === "note") return null;
+    const inline = step.call.name === "render_ui" || step.call.name === "update_ui";
+    if (!inline && renderToolCall && hasToolSlot?.(step.call.name)) {
+      return <div key={step.call.id}>{renderToolCall(step.call)}</div>;
+    }
+    const Tool = renderToolCall ? ToolCall : SlottedToolCall;
     const mergeMeta = mergedFileTools.get(step.call.id);
     const head = mergeMeta?.headId === step.call.id;
     return (
-      <SlottedToolCall
+      <Tool
         call={step.call}
         key={step.call.id}
         mergedCount={head ? mergeMeta.count : undefined}
@@ -239,6 +259,8 @@ export const Message = memo(function Message({
       data-chat-flow-kind="assistant"
       data-turn-open={working || undefined}
       data-actions-reveal={isLastAssistant ? "always" : "hover"}
+      data-session-id={sessionId}
+      data-message-id={message.id}
       id={`message-${message.id}`}
     >
       {showTurnProcess && (
@@ -268,13 +290,11 @@ export const Message = memo(function Message({
       {liveProcessVisible && renderProcess(policy.liveGrouping)}
       {plan && !working && <ConversationPlan plan={plan} onOpenPlan={onOpenPlan} />}
       {emptyTurn.hint && <div className="dshc-hint">{emptyTurn.hint}</div>}
-      {!message.isError && uiWidgets && uiWidgets.length > 0 && uiGroups && (
+      {hasUiWidgets && renderToolCall && (
         <div className="dshc-turn-widgets">
-          {uiWidgets.map((ref) => {
-            const group = uiGroups.get(ref.id);
-            if (!group) return null;
-            return <IntelligentUiCard key={ref.id} group={group} defaultVersion={ref.version} mode="inline" />;
-          })}
+          {inlineCalls.map((call) => (
+            <div key={call.id} style={{ display: "contents" }}>{renderToolCall(call)}</div>
+          ))}
         </div>
       )}
       {hasContent && (!message.isError || (message.error !== undefined && assistantContent.trim() !== message.error.message.trim())) && (
@@ -284,8 +304,8 @@ export const Message = memo(function Message({
           </div>
         </div>
       )}
-      {isLengthIncomplete && <TurnIncompleteBanner isLast={isLastAssistant} />}
-      {message.isError && <TurnErrorCard message={message} fallbackContent={assistantContent} isLast={isLastAssistant} />}
+      {isLengthIncomplete && <TurnIncompleteBanner isLast={isLastAssistant} onContinue={onContinue} />}
+      {message.isError && <TurnErrorCard message={message} fallbackContent={assistantContent} isLast={isLastAssistant} onRetry={onRetry} />}
       {working && (
         <RunningRow
           label={liveLabel}
@@ -303,7 +323,7 @@ export const Message = memo(function Message({
           clock="end"
           copyTitle={copyTitle}
           className="dshc-turn-actions"
-          extraActions={(
+          extraActions={renderActions ? renderActions(assistantContent) : (
             <PluginMessageActions
               message={message}
               contentText={assistantContent}

@@ -1,0 +1,24 @@
+{
+  "name": "deep-review",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "两名只读子代理分别查找回归和边界问题，第三名核对原始差异。记录未覆盖文件、失效版本和复核依据。",
+  "author": "千机",
+  "keywords": ["审查", "复核", "Git"],
+  "market": {
+    "category": "代码开发",
+    "capabilities": ["两名审查者检查同一份改动", "由第三个子会话独立复核问题"],
+    "compatibility": "随当前版本提供",
+    "order": 90
+  },
+  "qianji": {
+    "id": "deep-review",
+    "name": "深度审查",
+    "host": "./host.ts",
+    "client": "./client.tsx",
+    "targets": ["agent"],
+    "inject": ["rpc", "sessions", "agents", "tools"],
+    "contributes": { "slots": ["hub.pages"] }
+  }
+}

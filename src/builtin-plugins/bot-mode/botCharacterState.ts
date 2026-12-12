@@ -1,3 +1,4 @@
+import { featuresOf } from "./botFeatures";
 /**
  * Pure state-driven presence resolution, task check-in reactions, Hero hover
  * preview state, and pointer gaze math for Qianji's Live2D Co-Pilot (`botCharacterState.ts`).
@@ -63,7 +64,7 @@ function pickIdleLookSpeech(): string {
   const hour = new Date().getHours();
   if (hour < 11) return "早间工作区已就绪，要先梳理今日重点推进目标吗？";
   if (hour < 14) return "午间持续值守中，有阶段性检查随时交办给我";
-  if (hour < 19) return "下午推进顺利吗？我正替你留意工作区与收件箱动态";
+  if (hour < 19) return "下午推进顺利吗？需要我帮你查看工作进度吗？";
   return "晚间值守在线，需要做一次提交前体检或收尾汇总吗？";
 }
 
@@ -101,7 +102,7 @@ export function resolveCharacterPresence(params: {
       action: ui.characterAction || "wave",
       speechText:
         ui.characterSpeech ??
-        "工作区状态正常，需要我现在跑一次主动巡检，还是梳理今日目标？",
+        "工作区已就绪，今天先做什么？",
     };
   }
   if (isStreaming) {
@@ -113,7 +114,7 @@ export function resolveCharacterPresence(params: {
   if (ui.voiceCallActive) {
     return { expression: "happy", action: "wave", speechText: "语音连线倾听中，请直接交办任务" };
   }
-  if (ui.serverBusy) {
+  if (featuresOf(snapshot).patrol && ui.pendingActions.includes("patrol-now")) {
     return { expression: "patrol", action: "scan", speechText: "正在主动扫描工作区变更与环境健康…" };
   }
   if (snapshot.pendingApprovals.length > 0) {
@@ -133,7 +134,7 @@ export function resolveCharacterPresence(params: {
     return {
       expression: "curious",
       action: "nod",
-      speechText: "点我可以快捷发起工作区巡检，或者梳理今日重点目标",
+      speechText: "点我查看快捷操作",
     };
   }
   if (idleLookAround) {

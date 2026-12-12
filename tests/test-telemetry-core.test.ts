@@ -1,5 +1,5 @@
 import { EventEmitter } from "node:events";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Context } from "@deepseek-ai/cordis";
@@ -182,6 +182,20 @@ describe("3-plane telemetry & plugin error persistence", () => {
 
     const secretToken = ["sk", "proj", "abcdefghijklmnopqrstuvwxyz987654"].join("-");
 
+    // A failed installation must report its error and roll back. Plugins already on
+    // disk still need the full diagnostics in PluginInfo, including after a restart.
+    const pluginManager = manager;
+    async function checkFailedInstall(id: string, dir: string) {
+      const attempt = pluginManager.install({ channel: "local", spec: dir, link: true });
+      await expect(attempt).rejects.toThrow();
+      await expect(attempt).rejects.not.toThrow(secretToken);
+      expect(pluginManager.getCandidate(id)).toBeUndefined();
+      mkdirSync(join(dataDir, "plugins"), { recursive: true });
+      renameSync(dir, join(dataDir, "plugins", id));
+      await pluginManager.sync();
+      return (await pluginManager.list()).find(p => p.id === id);
+    }
+
     // 1. Host plugin throwing inside apply() preserves stack in PluginInfo.error & logs
     const applyCrashDir = join(tempRoot, "apply-crash-plugin");
     mkdirSync(applyCrashDir, { recursive: true });
@@ -209,11 +223,11 @@ describe("3-plane telemetry & plugin error persistence", () => {
       `,
     );
 
-    const applyInstalled = await manager.install({ channel: "local", spec: applyCrashDir, link: true });
-    expect(applyInstalled.plugin?.status).toBe("errored");
-    expect(applyInstalled.plugin?.error).toContain("apply failed");
-    expect(applyInstalled.plugin?.error).toContain("nestedApplyBoom");
-    expect(applyInstalled.plugin?.error).not.toContain(secretToken);
+    const applyInstalled = await checkFailedInstall("apply-crash-plugin", applyCrashDir);
+    expect(applyInstalled?.status).toBe("errored");
+    expect(applyInstalled?.error).toContain("apply failed");
+    expect(applyInstalled?.error).toContain("nestedApplyBoom");
+    expect(applyInstalled?.error).not.toContain(secretToken);
 
     // 2. Host plugin throwing during top-level module evaluation preserves stack
     const importCrashDir = join(tempRoot, "import-crash-plugin");
@@ -241,10 +255,10 @@ describe("3-plane telemetry & plugin error persistence", () => {
       `,
     );
 
-    const importInstalled = await manager.install({ channel: "local", spec: importCrashDir, link: true });
-    expect(importInstalled.plugin?.status).toBe("errored");
-    expect(importInstalled.plugin?.error).toContain("module evaluation exploded");
-    expect(importInstalled.plugin?.error).toContain("topLevelEvalCrash");
+    const importInstalled = await checkFailedInstall("import-crash-plugin", importCrashDir);
+    expect(importInstalled?.status).toBe("errored");
+    expect(importInstalled?.error).toContain("module evaluation exploded");
+    expect(importInstalled?.error).toContain("topLevelEvalCrash");
 
     // 3. Client bundle compile failure logs via [plugins] logger
     const brokenClientDir = join(tempRoot, "broken-client-plugin");
@@ -266,9 +280,9 @@ describe("3-plane telemetry & plugin error persistence", () => {
       "export default { apply() { const broken = ; } };",
     );
 
-    const brokenClientInstalled = await manager.install({ channel: "local", spec: brokenClientDir, link: true });
-    expect(brokenClientInstalled.plugin?.status).toBe("errored");
-    expect(brokenClientInstalled.plugin?.error).toBeTruthy();
+    const brokenClientInstalled = await checkFailedInstall("broken-client-plugin", brokenClientDir);
+    expect(brokenClientInstalled?.status).toBe("errored");
+    expect(brokenClientInstalled?.error).toBeTruthy();
 
     // 4. Valid client plugin reporting load/render errors deduplicates disk logs per (id, phase, etag, message)
     const validClientDir = join(tempRoot, "render-err-plugin");

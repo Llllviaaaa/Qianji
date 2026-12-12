@@ -154,6 +154,19 @@ describe("schedule service", () => {
     expect(JSON.parse(readFileSync(join(dir, "schedules.json"), "utf8"))[0].id).toBe("t1");
   });
 
+  it("rejects enabled once tasks without a valid future time and leaves an existing task intact", async () => {
+    const now = at(2026, 10, 28, 8);
+    const { ctx: c } = await setup([], {}, () => now);
+    const draft = { ...task(), frequency: "once" as const };
+    for (const runAt of [undefined, Number.NaN, now, now - 60_000, Number.MAX_VALUE]) {
+      expect(() => c.schedule.save({ ...draft, runAt })).toThrow("未来");
+    }
+    expect(c.schedule.list()).toHaveLength(0);
+    const saved = c.schedule.save({ ...draft, runAt: now + 60_000 });
+    expect(() => c.schedule.save({ ...saved, runAt: now - 1 })).toThrow("未来");
+    expect(c.schedule.list()[0]?.nextRunAt).toBe(now + 60_000);
+  });
+
   it("fires due tasks on tick and moves their next run", async () => {
     dir = mkdtempSync(join(tmpdir(), "pid-schedule-"));
     let now = at(2026, 10, 28, 8, 0);

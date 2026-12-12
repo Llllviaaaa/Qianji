@@ -15,6 +15,7 @@ import type {
 } from "@qianji/protocol";
 import { FALLBACK_BOT_SNAPSHOT } from "../botFallbackData";
 import { botDataStore } from "../botUiAtoms";
+import { featuresOf, withoutLiveView } from "../botFeatures";
 
 export function isRemoteDesktopMode(
   botSnap: Pick<BotSnapshotResult, "virtualServer">,
@@ -88,12 +89,15 @@ export function useComputerStudioUi(): ComputerStudioUiState {
 }
 
 export function patchComputerStudioUi(patch: Partial<ComputerStudioUiState>): void {
-  computerStudioUiStore.set((prev) => ({ ...prev, ...patch }));
+  computerStudioUiStore.set((prev) => ({
+    ...prev, ...patch,
+    ...(!featuresOf(botDataStore.get()).liveView ? { expandedDesktop: false } : {}),
+  }));
 }
 
 export function applyComputerStudioSnapshot(next: BotComputerSnapshot): void {
   if (!next || typeof next !== "object" || !next.box) return;
-  computerStudioSnapshotStore.set(next);
+  computerStudioSnapshotStore.set(featuresOf(botDataStore.get()).liveView ? next : withoutLiveView(next));
 }
 
 export function syncComputerStudioFromBotSnapshot(snap: BotSnapshotResult | null | undefined): void {
@@ -114,7 +118,7 @@ export function applyComputerEventNotification(event: BotComputerEventNotificati
     applyComputerStudioSnapshot(event.snapshot);
     return;
   }
-  if (event.kind === "handoff") {
+  if (event.kind === "handoff" && featuresOf(botDataStore.get()).liveView) {
     computerStudioSnapshotStore.set((prev) => ({
       ...prev,
       handoff: event.handoff,
@@ -129,5 +133,16 @@ export function resetComputerStudioStores(): void {
 
 // Automatically mirror `computerStudio` payloads embedded inside `botDataStore` snapshots.
 botDataStore.subscribe(() => {
-  syncComputerStudioFromBotSnapshot(botDataStore.get());
+  const snapshot = botDataStore.get();
+  syncComputerStudioFromBotSnapshot(snapshot);
+  if (!featuresOf(snapshot).liveView) {
+    const current = computerStudioSnapshotStore.get();
+    if (current.box.vncUrl || current.box.desktopReady || current.latestScreenshotBase64 || current.handoff.status !== "idle") {
+      computerStudioSnapshotStore.set(withoutLiveView(current));
+    }
+    const ui = computerStudioUiStore.get();
+    if (ui.expandedDesktop || ui.busyAction === "handoff") {
+      patchComputerStudioUi({ expandedDesktop: false, ...(ui.busyAction === "handoff" ? { busyAction: null } : {}) });
+    }
+  }
 });

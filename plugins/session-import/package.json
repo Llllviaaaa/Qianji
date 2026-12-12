@@ -1,0 +1,22 @@
+{
+  "name": "session-import",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "从本地 JSONL 文件预览、脱敏并保存 Claude Code、Codex 和 Pi / OMP 对话，支持全文搜索与导出交接记录。",
+  "author": "千机",
+  "keywords": ["会话", "导入", "交接"],
+  "market": {
+    "category": "效率工具",
+    "capabilities": ["在本地预览外部会话记录", "检索已导入的对话"],
+    "compatibility": "随当前版本提供",
+    "order": 70
+  },
+  "qianji": {
+    "id": "session-import",
+    "name": "会话导入",
+    "client": "./client.tsx",
+    "targets": ["agent"],
+    "contributes": { "slots": ["hub.pages"] }
+  }
+}

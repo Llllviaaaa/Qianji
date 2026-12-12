@@ -1,13 +1,12 @@
 /** 1:1 Meta Muse Modal Overlays (`src/builtin-plugins/bot-mode/BotModals.tsx`). */
-import { useEffect, useState, type ReactElement } from "react";
+import { useEffect, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
-import { X } from "lucide-react";
-import { useFrontendService } from "@qianji/client";
+import { CloseCircleBtn } from "./BotPersonalizationEditor";
 import type { BoundRenderFactoryFn } from "@qianji/client-slots";
 import { BotActivityDetailModal } from "./BotActivityDetailModal";
-import { BotFilePreviewModal } from "./BotFilePreviewModal";
-import { BotLiveViewModal } from "./BotLiveViewModal";
-import { BotScheduledModal } from "./BotScheduledModal";
+import { BotIssueForm } from "./BotIssueForm";
+import { BotFeatureView } from "./botFeatureViews";
+import { featuresOf } from "./botFeatures";
 import { BotSearchDialog } from "./BotSearchDialog";
 import { BotSettingsShell } from "./BotSettingsShell";
 import {
@@ -18,53 +17,6 @@ import {
 } from "./botStore";
 import { useLive2DDirectorState } from "./live2d/live2dDirectorStore";
 import { Live2DShowcaseModal } from "./live2d/Live2DShowcaseModal";
-
-function CloseCircleBtn({ label, onClick }: { readonly label: string; readonly onClick: () => void }): ReactElement {
-  return (
-    <button type="button" aria-label={label} className="qj-muse-modal-close" onClick={onClick}>
-      <X size={16} strokeWidth={1.85} />
-    </button>
-  );
-}
-
-function MarkdownContractEditor({
-  title,
-  initialValue,
-  onSave,
-  onClose,
-}: {
-  readonly title: string;
-  readonly initialValue: string;
-  readonly onSave: (next: string) => void;
-  readonly onClose: () => void;
-}): ReactElement {
-  const [draft, setDraft] = useState(initialValue);
-
-  return (
-    <div className="qj-bot-dialog qj-muse-editor-modal" onClick={(e) => e.stopPropagation()}>
-      <div className="qj-muse-modal-head">
-        <div className="qj-muse-modal-title">{title}</div>
-        <CloseCircleBtn label="关闭编辑器" onClick={onClose} />
-      </div>
-
-      <textarea
-        rows={10}
-        value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-        className="qj-muse-contract-textarea"
-      />
-
-      <div className="qj-muse-modal-foot">
-        <button type="button" className="qj-soft-btn qj-sheet-pill-xs" onClick={onClose}>
-          取消
-        </button>
-        <button type="button" className="qj-muse-blue-pill-btn sm" onClick={() => onSave(draft)}>
-          保存
-        </button>
-      </div>
-    </div>
-  );
-}
 
 export function BotModals({
   ctx,
@@ -77,8 +29,6 @@ export function BotModals({
   const director = useLive2DDirectorState();
   const snapshot = useBotSnapshot();
   const ctrl = useBotController(ctx);
-  const navigationService = useFrontendService("navigationService", ctx);
-  const [issueText, setIssueText] = useState("");
 
   useEffect(() => {
     if (ui.modal === null || director.showcaseOpen || typeof window === "undefined") {
@@ -109,7 +59,8 @@ export function BotModals({
   }
 
   if (ui.modal === "scheduled") {
-    return <BotScheduledModal key={`sched-${ui.modalNonce}`} ctx={ctx} />;
+    const view = ui.selectedScheduledTaskId === "heartbeat" || !featuresOf(snapshot).schedule ? "patrol" : "schedule";
+    return <BotFeatureView view={view} key={`sched-${ui.modalNonce}`} ctx={ctx} />;
   }
 
   if (ui.modal === "activity-detail") {
@@ -117,22 +68,7 @@ export function BotModals({
   }
 
   if (ui.modal === "soul" || ui.modal === "memory") {
-    const isSoul = ui.modal === "soul";
-    return (
-      <div className="qj-bot-modal-backdrop" onClick={closeModal}>
-        <MarkdownContractEditor
-          key={`${ui.modal}-${ui.modalNonce}`}
-          title={isSoul ? "SOUL.md" : "记忆 (MEMORY.md)"}
-          initialValue={isSoul ? snapshot.soulContent : ui.memoryContent}
-          onClose={closeModal}
-          onSave={(next) => {
-            if (isSoul) void ctrl.saveSoul(next);
-            else void ctrl.saveMemory(next);
-            closeModal();
-          }}
-        />
-      </div>
-    );
+    return <BotFeatureView view={ui.modal} key={ui.modalNonce} ctx={ctx} />;
   }
 
   if (ui.modal === "shortcuts") {
@@ -165,34 +101,11 @@ export function BotModals({
   }
 
   if (ui.modal === "live-view") {
-    return <BotLiveViewModal ctx={ctx} onClose={closeModal} />;
+    return <BotFeatureView view="live-view" ctx={ctx} />;
   }
 
-  if (ui.modal === "file-preview" && ui.activeFilePreview !== null) {
-    return (
-      <BotFilePreviewModal
-        ctx={ctx}
-        target={ui.activeFilePreview}
-        modalKey={`file-${ui.activeFilePreview.path}-${ui.modalNonce}`}
-      />
-    );
-  }
-
-  if (ui.modal === "doc-preview" && ui.activeDoc !== null) {
-    const doc = ui.activeDoc;
-    return (
-      <BotFilePreviewModal
-        ctx={ctx}
-        target={{
-          path: doc.path || doc.name,
-          title: doc.name,
-          inlineText: doc.content,
-          sizeLabel: doc.sizeLabel,
-          updatedLabel: doc.updatedLabel,
-        }}
-        modalKey={`doc-${doc.id}-${ui.modalNonce}`}
-      />
-    );
+  if (ui.modal === "file-preview" || ui.modal === "doc-preview") {
+    return <BotFeatureView ctx={ctx} view="file-preview" />;
   }
 
   if (ui.modal === "space-detail" && ui.activeSpace !== null) {
@@ -248,30 +161,7 @@ export function BotModals({
             <span className="qj-muse-modal-title">报告问题</span>
             <CloseCircleBtn label="关闭反馈" onClick={closeModal} />
           </div>
-          <textarea
-            rows={5}
-            value={issueText}
-            onChange={(e) => setIssueText(e.target.value)}
-            placeholder="请描述你遇到的问题或建议…"
-            className="qj-muse-contract-textarea"
-          />
-          <div className="qj-muse-modal-foot">
-            <button type="button" className="qj-soft-btn qj-sheet-pill-xs" onClick={closeModal}>
-              取消
-            </button>
-            <button
-              type="button"
-              className="qj-muse-blue-pill-btn sm"
-              disabled={issueText.trim() === ""}
-              onClick={() => {
-                setIssueText("");
-                closeModal();
-                navigationService?.showToast("感谢反馈，问题记录已保存至本地诊断日志", "info");
-              }}
-            >
-              提交
-            </button>
-          </div>
+          <BotIssueForm ctx={ctx} onClose={closeModal} />
         </div>
       </div>
     );

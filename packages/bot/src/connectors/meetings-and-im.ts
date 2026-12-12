@@ -2,6 +2,7 @@
  * Real Meeting Transcript directory scanner & External IM channels
  * (Telegram Bot API + Feishu Webhook) for Qianji Bot Mode.
  */
+import { operationSignal } from "../bot-features.ts";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { extname, join } from "node:path";
 
@@ -91,12 +92,13 @@ export async function pollTelegramUpdates(
   apiBase: string | undefined,
   token: string,
   offset = 0,
+  signal?: AbortSignal,
 ): Promise<{ messages: TelegramMessageEntry[]; nextOffset: number }> {
   const cleanToken = token.trim();
   if (cleanToken === "") throw new Error("请填写 Telegram Bot Token");
   const base = (apiBase?.trim() || "https://api.telegram.org").replace(/\/+$/, "");
   const url = `${base}/bot${cleanToken}/getUpdates?timeout=0&limit=10${offset > 0 ? `&offset=${offset}` : ""}`;
-  const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+  const res = await fetch(url, { signal: operationSignal(10_000, signal) });
   if (!res.ok) throw new Error(`Telegram API 响应异常：HTTP ${res.status}`);
   const data = (await res.json()) as {
     ok?: boolean;
@@ -137,29 +139,30 @@ export async function sendTelegramMessage(
   token: string,
   chatId: string,
   text: string,
+  signal?: AbortSignal,
 ): Promise<void> {
   const base = (apiBase?.trim() || "https://api.telegram.org").replace(/\/+$/, "");
   const res = await fetch(`${base}/bot${token.trim()}/sendMessage`, {
-    method: "POST",
+    method: "POST", redirect: "error",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ chat_id: chatId.trim(), text }),
-    signal: AbortSignal.timeout(10_000),
+    signal: operationSignal(10_000, signal),
   });
   if (!res.ok) {
     throw new Error(`Telegram 消息发送失败：HTTP ${res.status}`);
   }
 }
 
-export async function sendFeishuWebhook(webhookUrl: string, text: string): Promise<void> {
+export async function sendFeishuWebhook(webhookUrl: string, text: string, signal?: AbortSignal): Promise<void> {
   const url = webhookUrl.trim();
   if (!/^https?:\/\//i.test(url)) {
     throw new Error("请填写有效的飞书 Webhook HTTPS 地址");
   }
   const res = await fetch(url, {
-    method: "POST",
+    method: "POST", redirect: "error",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ msg_type: "text", content: { text } }),
-    signal: AbortSignal.timeout(10_000),
+    signal: operationSignal(10_000, signal),
   });
   if (!res.ok) {
     throw new Error(`飞书 Webhook 推送失败：HTTP ${res.status}`);

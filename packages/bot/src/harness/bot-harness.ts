@@ -33,6 +33,8 @@ import type { PersistedBotState } from "../defaults.ts";
 import { ensureBotFullAccessPermission } from "../store-actions.ts";
 import type { TurnRecordOptions } from "../store-threads.ts";
 import { buildBotSystemPrompt } from "./bot-prompt.ts";
+import { featureTools, isRemoteGui, type BotFeatures } from "../bot-features.ts";
+import type { NativeConnectors } from "../connectors/native.ts";
 import { reflectOnSettledTurn } from "./bot-reflection.ts";
 import {
   BOT_NATIVE_TOOL_NAMES,
@@ -55,8 +57,12 @@ interface BotRun {
 }
 
 export interface BotHarnessHost extends BotNativeToolsHost {
+  features?: BotFeatures;
+  connectors?: NativeConnectors;
+  reflect?: typeof reflectOnSettledTurn;
   isBotSession(sessionId: string): boolean;
   ensureLoaded(): Promise<PersistedBotState>;
+  forPrompt?(state: PersistedBotState): PersistedBotState;
   readSoul(): string;
   readMemory(): string;
   persist(): void;
@@ -224,10 +230,11 @@ export class BotCompanionHarness implements Agents {
       .catch(() => undefined);
     this.host.notifyUpdated("turn-settled", { sessionId: session.id, activityId: settledActivity?.id });
 
-    if (outcome === "done") {
+    const reflect = this.host.features?.managed ? this.host.reflect : reflectOnSettledTurn;
+    if (outcome === "done" && reflect) {
       const state = await this.host.ensureLoaded().catch(() => null);
       if (state) {
-        void reflectOnSettledTurn({
+        void reflect({
           ctx: this.ctx,
           session,
           state,
@@ -266,11 +273,13 @@ export class BotCompanionHarness implements Agents {
       }
       const model = session.state().model;
       if (!model) throw new NoModelError(session.id);
+      const promptState = this.host.forPrompt?.(st) ?? st;
       const system = buildBotSystemPrompt({
         displayName: st.profile.displayName,
         soulMarkdown: this.host.readSoul(),
         memoryMarkdown: this.host.readMemory(),
-        state: st,
+        state: promptState,
+        features: this.host.features?.availability(),
         activeModel: model,
         scheduledTasks: this.host.listScheduledTasks?.() ?? [],
         localSessionGranted: this.host.hasLocalSessionGrant?.(session.id) === true,
@@ -286,9 +295,17 @@ export class BotCompanionHarness implements Agents {
               t.name !== "bg_process" &&
               t.name !== "diagnostics" &&
               t.name !== "sidebar_open" &&
-              !t.name.startsWith("computer_"),
+              (!t.name.startsWith("computer_") || isRemoteGui(this.ctx.tools.get(t.name))),
           );
-      const tools: ToolSchema[] = [...getBotNativeToolSchemas(allowLocalComputer, remoteBoxEnabled), ...hostToolSchemas];
+      const native = getBotNativeToolSchemas(allowLocalComputer, remoteBoxEnabled,
+        promptState.connectorConfigs?.github?.enabled === true, this.host.connectors, st.connectorConfigs);
+      const tools: ToolSchema[] = this.host.features?.managed
+        ? [
+            ...native.filter((tool) => !featureTools.has(tool.name)),
+            ...hostToolSchemas.map((tool) => tool.name === "bot_sense_apps"
+              ? native.find((n) => n.name === tool.name) ?? tool : tool),
+          ]
+        : [...native, ...hostToolSchemas];
 
       const request: LlmRequest = {
         provider: model.provider,
@@ -391,9 +408,10 @@ export class BotCompanionHarness implements Agents {
       try {
         const currentState = await this.host.ensureLoaded();
         const allowLocal = (currentState.localToolPermission ?? "ask") !== "never";
-        if (!allowLocal && (LOCAL_COMPUTER_NATIVE_TOOL_NAMES.has(call.name) || call.name.startsWith("computer_"))) {
+        if (!allowLocal && (LOCAL_COMPUTER_NATIVE_TOOL_NAMES.has(call.name) ||
+          (call.name.startsWith("computer_") && !isRemoteGui(this.ctx.tools.get(call.name))))) {
           out = textOutput("已关闭「允许操作本机电脑」，当前仅允许在远程桌面内操作。", true);
-        } else if (BOT_NATIVE_TOOL_NAMES.has(call.name)) {
+        } else if (BOT_NATIVE_TOOL_NAMES.has(call.name) && !(this.host.features?.managed && featureTools.has(call.name))) {
           out = await executeBotNativeTool(call.name, toolCall.args, env, this.host, {
             llm: this.ctx.get("llm"),
             model: session.state().model,

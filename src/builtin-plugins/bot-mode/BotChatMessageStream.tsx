@@ -39,6 +39,7 @@ export function BotChatMessageStream(props: {
   readonly visibleMessages: readonly BotChatVisibleMessage[];
   readonly knownSkills?: ReadonlySet<string>;
   readonly embeddedTasks: readonly BotTaskHandoffPayload[];
+  readonly pendingActions?: readonly string[];
   readonly pendingApprovals?: readonly PendingBotApproval[];
   readonly runtimeError: string | null;
   readonly reactedIds: Readonly<Record<string, boolean>>;
@@ -68,6 +69,7 @@ export function BotChatMessageStream(props: {
     knownSkills,
     embeddedTasks,
     pendingApprovals = [],
+    pendingActions = [],
     runtimeError,
     reactedIds,
     moreMsgId,
@@ -202,14 +204,16 @@ export function BotChatMessageStream(props: {
                   type="button"
                   data-testid={`chat-approve-btn-${apr.id}`}
                   className="qj-primary-pill-btn"
+                  disabled={pendingActions.includes("approval:" + apr.id)}
                   onClick={() => onResolveApproval(apr.id, "approved")}
                 >
-                  批准并执行
+                  {pendingActions.includes("approval:" + apr.id) ? "处理中…" : "批准并执行"}
                 </button>
                 <button
                   type="button"
                   data-testid={`chat-deny-btn-${apr.id}`}
                   className="qj-soft-btn surface"
+                  disabled={pendingActions.includes("approval:" + apr.id)}
                   onClick={() => onResolveApproval(apr.id, "denied")}
                 >
                   拒绝

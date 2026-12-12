@@ -4,15 +4,17 @@
  * 4-tier policies, per-tool approvals, and Heartbeat patrol.
  */
 import type { Context } from "@deepseek-ai/cordis";
+import { listConnectorsForPlugin, pluginBinding } from "./connectors/plugin-identity.ts";
+import { untilUnmount } from "./bot-features.ts";
+import { accountOwner, isOAuthPlugin } from "./connectors/oauth-profiles.ts";
+import { accountHandler, requestedAccount } from "./connectors/account-handler.ts";
 import {
   errorMessage,
   ErrorCode,
   type BotMcpDiscoveredTool,
   type BotPluginConnectorCatalogItem,
-  type PluginConnectorManifest,
 } from "@qianji/protocol";
 import { asObject, reqString, rethrowRpcError, RpcError } from "@qianji/rpc";
-import type { ToolDefinition } from "@qianji/tools";
 import type { HostConnectorsService } from "./plugin-connectors.ts";
 import type { BotPluginDirectory } from "./host-ports.ts";
 import type { BotStateStore } from "./store.ts";
@@ -31,43 +33,6 @@ function hasMissingRequiredConfig(
     }
   }
   return false;
-}
-
-export function listConnectorsForPlugin(
-  pluginId: string,
-  pluginName: string,
-  manifestConnectors: readonly PluginConnectorManifest[] | undefined,
-  connectorsSvc: HostConnectorsService | undefined,
-): PluginConnectorManifest[] {
-  const byId = new Map<string, PluginConnectorManifest>();
-  for (const m of manifestConnectors ?? []) {
-    byId.set(m.id, m);
-  }
-  for (const reg of connectorsSvc?.listByPlugin(pluginId) ?? []) {
-    const existing = byId.get(reg.id);
-    const runtimeManifest = connectorsSvc?.toManifest(reg, pluginName);
-    if (runtimeManifest) {
-      byId.set(reg.id, existing ? { ...runtimeManifest, ...existing } : runtimeManifest);
-    }
-  }
-  return [...byId.values()];
-}
-
-export function resolvePluginConnectorIdForTool(
-  def: ToolDefinition,
-  manager: BotPluginDirectory | undefined,
-  connectorsSvc: HostConnectorsService | undefined,
-): string | undefined {
-  if (def.connectorId) return def.connectorId;
-  if (!def.pluginId) return undefined;
-  const candidate = manager?.getCandidate(def.pluginId);
-  const connectors = listConnectorsForPlugin(
-    def.pluginId,
-    candidate?.name ?? def.pluginId,
-    candidate?.connectors,
-    connectorsSvc,
-  );
-  return connectors[0]?.id;
 }
 
 export function registerBotPluginConnectorRpc(
@@ -91,28 +56,51 @@ export function registerBotPluginConnectorRpc(
       }));
   };
 
-  rpcCtx.rpc.method("bot.connector.pluginCatalog", async () => {
+  rpcCtx.rpc.method("bot.connector.pluginCatalog", async (_raw, request) => {
     const manager = getManager();
     const connectorsSvc = getConnectorsSvc();
     const plugins = manager ? await manager.list() : [];
+    const st = await store.ensureLoaded();
     const items: BotPluginConnectorCatalogItem[] = [];
-    const seenIds = new Set<string>();
+    const owners = new Map<string, AbortSignal | undefined>();
+    const checks: Array<() => Promise<void>> = [];
+    const deadline = AbortSignal.timeout(6000);
+
+    const bindingChanged = (item: BotPluginConnectorCatalogItem) => !item.nativeOAuth &&
+      st.connectorConfigs?.appPolicies?.[item.connector.id]?.authKind === "plugin" &&
+      !store.isAppPolicyConnectedSync(item.connector.id, item.pluginId);
+
+    function add(item: BotPluginConnectorCatalogItem) {
+      const { id } = item.connector;
+      const reg = connectorsSvc?.get(id);
+      // A duplicate manifest must never claim another registration's status or account label.
+      if (owners.has(id) || reg?.dedicatedSettings || (reg && reg.pluginId !== item.pluginId)) return;
+      owners.set(id, reg?.signal);
+      if (reg?.nativeOAuth) item.nativeOAuth = reg.nativeOAuth;
+      items.push(item);
+      if (!item.pluginEnabled || !item.pluginBotEnabled || !reg?.status) return;
+      const status = reg.status.bind(reg);
+      checks.push(async () => {
+        if (bindingChanged(item)) return;
+        const active = AbortSignal.any([reg.signal, request.signal, deadline, AbortSignal.timeout(3000)]);
+        try {
+          active.throwIfAborted();
+          const result = await untilUnmount(active, Promise.resolve(status(active)));
+          active.throwIfAborted();
+          item.runtimeConnected = result.connected === true && !result.error;
+          if (result.accountLabel) item.runtimeAccountLabel = result.accountLabel;
+          if (result.error) item.runtimeError = result.error;
+        } catch (err) {
+          item.runtimeConnected = false;
+          item.runtimeError = active.aborted ? "连接器状态查询超时" : errorMessage(err);
+        }
+      });
+    }
 
     for (const plugin of plugins) {
       const merged = listConnectorsForPlugin(plugin.id, plugin.name, plugin.connectors, connectorsSvc);
       for (const conn of merged) {
-        if (seenIds.has(conn.id)) continue;
-        seenIds.add(conn.id);
-        const reg = connectorsSvc?.get(conn.id);
-        let runtimeStatus: { connected: boolean; accountLabel?: string; error?: string } | undefined;
-        if (reg?.status && plugin.enabled && plugin.scopes?.bot !== false) {
-          try {
-            runtimeStatus = await reg.status();
-          } catch (err) {
-            runtimeStatus = { connected: false, error: errorMessage(err) };
-          }
-        }
-        items.push({
+        add({
           pluginId: plugin.id,
           pluginName: plugin.name,
           pluginEnabled: plugin.enabled,
@@ -121,9 +109,6 @@ export function registerBotPluginConnectorRpc(
           ...(plugin.config ? { config: plugin.config } : {}),
           connector: conn,
           tools: listPluginTools(plugin.id, conn.id),
-          ...(runtimeStatus !== undefined ? { runtimeConnected: runtimeStatus.connected } : {}),
-          ...(runtimeStatus?.accountLabel ? { runtimeAccountLabel: runtimeStatus.accountLabel } : {}),
-          ...(runtimeStatus?.error ? { runtimeError: runtimeStatus.error } : {}),
         });
       }
     }
@@ -131,9 +116,9 @@ export function registerBotPluginConnectorRpc(
     // Also include runtime-registered connectors in standalone hosts without PluginManager.
     if (!manager && connectorsSvc) {
       for (const reg of connectorsSvc.list()) {
-        if (seenIds.has(reg.id)) continue;
+        if (reg.dedicatedSettings) continue;
         const conn = connectorsSvc.toManifest(reg, reg.pluginId);
-        items.push({
+        add({
           pluginId: reg.pluginId,
           pluginName: reg.pluginId,
           pluginEnabled: true,
@@ -144,10 +129,26 @@ export function registerBotPluginConnectorRpc(
       }
     }
 
-    return { items };
+    // Keep directory order stable and reserve worker capacity for interactive calls.
+    let next = 0;
+    await Promise.all(Array.from({ length: Math.min(4, checks.length) }, async () => {
+      while (next < checks.length && !request.signal.aborted) await checks[next++]();
+    }));
+    request.signal.throwIfAborted();
+    return { items: items.filter(item => {
+      const signal = owners.get(item.connector.id);
+      if (signal?.aborted || connectorsSvc?.get(item.connector.id)?.signal !== signal) return false;
+      if (bindingChanged(item)) {
+        item.runtimeConnected = false;
+        item.runtimeError = "插件或配置已变更，请重新连接";
+        delete item.runtimeAccountLabel;
+      }
+      return true;
+    }) };
   });
 
-  rpcCtx.rpc.method("bot.connector.pluginConnect", async (raw) => {
+  const change = accountHandler(store, undefined, requestedAccount);
+  rpcCtx.rpc.method("bot.connector.pluginConnect", change(async (raw, request) => {
     const p = asObject(raw);
     const pluginId = reqString(p, "pluginId");
     const connectorId = reqString(p, "connectorId");
@@ -157,12 +158,16 @@ export function registerBotPluginConnectorRpc(
     if (manager) {
       const cand = manager.getCandidate(pluginId);
       if (!cand) throw new RpcError(ErrorCode.InvalidParams, `未找到插件：${pluginId}`);
+      if (cand.tier === "builtin" && isOAuthPlugin(pluginId)) {
+        throw new RpcError(ErrorCode.InvalidParams, "请通过连接器详情页完成官方授权");
+      }
       if (!cand.targets.includes("bot")) {
         throw new RpcError(ErrorCode.InvalidParams, `插件「${cand.name}」仅支持 Agent 工作台，不支持分身形态`);
       }
       if (!cand.enabled || !cand.scopes.bot) {
         await manager.setScope(pluginId, "bot", true);
       }
+      request.signal.throwIfAborted();
       const updated = manager.getCandidate(pluginId);
       if (hasMissingRequiredConfig(updated?.configSchema, updated?.publicConfig)) {
         return { status: "needs_config", message: "请先完成连接所需的插件配置项" };
@@ -171,11 +176,19 @@ export function registerBotPluginConnectorRpc(
 
     const connectorsSvc = getConnectorsSvc();
     const reg = connectorsSvc?.get(connectorId);
+    if (reg && (reg.pluginId !== pluginId || reg.dedicatedSettings || reg.nativeOAuth)) {
+      throw new RpcError(ErrorCode.InvalidParams, "此连接器不属于该插件或需要使用专用设置");
+    }
+    if (!reg && !manager?.getCandidate(pluginId)?.connectors?.some(item => item.id === connectorId)) {
+      throw new RpcError(ErrorCode.InvalidParams, "插件未提供此连接器");
+    }
     const currentCfg = (manager?.getCandidate(pluginId)?.publicConfig ?? {}) as Record<string, unknown>;
     let accountLabel = `${manager?.getCandidate(pluginId)?.name ?? pluginId}（插件已连接）`;
+    const lifetime = AbortSignal.any([request.signal, AbortSignal.timeout(60_000), ...(reg ? [reg.signal] : [])]);
+    lifetime.throwIfAborted();
 
     if (reg?.connect) {
-      const res = await reg.connect({ config: currentCfg, forceInteractive }).catch(rethrowRpcError);
+      const res = await untilUnmount(lifetime, reg.connect({ config: currentCfg, forceInteractive })).catch(rethrowRpcError);
       if (res.requireConfigModal) {
         return { status: "needs_config", message: res.message };
       }
@@ -184,10 +197,16 @@ export function registerBotPluginConnectorRpc(
       }
       if (res.accountLabel) accountLabel = res.accountLabel;
     } else if (reg?.status) {
-      const st = await Promise.resolve(reg.status()).catch(() => null);
-      if (st?.accountLabel) accountLabel = st.accountLabel;
+      const st = await untilUnmount(lifetime, Promise.resolve(reg.status(lifetime))).catch(rethrowRpcError);
+      if (!st.connected || st.error) throw new RpcError(ErrorCode.InvalidParams, "连接器尚未确认账号可用");
+      if (st.accountLabel) accountLabel = st.accountLabel;
     }
 
+    lifetime.throwIfAborted();
+    if (connectorsSvc?.get(connectorId)?.signal !== reg?.signal ||
+        (manager && !manager.isPluginEnabledForMode(pluginId, "bot"))) {
+      throw new RpcError(ErrorCode.InvalidParams, "连接器已更换或卸载，请重试");
+    }
     const tools = listPluginTools(pluginId, connectorId);
     const hasWrite = tools.some((t) => !t.readOnly);
     const snapshot = await store.configureProactive({
@@ -195,28 +214,48 @@ export function registerBotPluginConnectorRpc(
         [connectorId]: {
           connected: true,
           authKind: "plugin",
+          pluginBinding: pluginBinding(pluginId, currentCfg),
           accountLabel,
           connectedAt: Date.now(),
           policy: hasWrite ? "low-risk-auto" : "read-only-auto",
           backgroundSync: true,
         },
       },
-    });
+    }, lifetime);
+    lifetime.throwIfAborted();
     notifyUpdated("plugin-connector-connected");
     return { status: "connected", accountLabel, snapshot };
-  });
+  }));
 
-  rpcCtx.rpc.method("bot.connector.pluginDisconnect", async (raw) => {
+  rpcCtx.rpc.method("bot.connector.pluginDisconnect", change(async (raw, request) => {
     const p = asObject(raw);
     const connectorId = reqString(p, "connectorId");
     const reg = getConnectorsSvc()?.get(connectorId);
-    if (reg?.disconnect) {
-      await Promise.resolve(reg.disconnect()).catch(() => undefined);
+    if ((reg && typeof p.pluginId === "string" && p.pluginId !== reg.pluginId) || reg?.dedicatedSettings) {
+      throw new RpcError(ErrorCode.InvalidParams, "连接器与插件不匹配");
     }
+    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(15_000), ...(reg ? [reg.signal] : [])]);
+    const state = await store.ensureLoaded();
+    signal.throwIfAborted();
+    const policy = state.connectorConfigs?.appPolicies?.[connectorId];
+    if (reg?.nativeOAuth || (accountOwner(connectorId) && policy?.authKind !== "plugin")) {
+      throw new RpcError(ErrorCode.InvalidParams, "请使用专用 OAuth 断开授权");
+    }
+    if (policy && policy.authKind !== "plugin") throw new RpcError(ErrorCode.InvalidParams, "此账号不属于插件连接器");
+    if (getConnectorsSvc()?.get(connectorId)?.signal !== reg?.signal) throw new Error("连接器已更换，请重试");
+    if (reg?.disconnect) {
+      if (policy?.connected && !store.isAppPolicyConnectedSync(connectorId, reg.pluginId)) {
+        throw new RpcError(ErrorCode.InvalidParams, "插件或配置已变更，不能断开其他账号");
+      }
+      await untilUnmount(signal, Promise.resolve(reg.disconnect())).catch(rethrowRpcError);
+    }
+    signal.throwIfAborted();
+    if (state.connectorConfigs?.appPolicies?.[connectorId] !== policy) throw new Error("账号已变更，请重试");
     const snapshot = await store.configureProactive({
       appPolicies: { [connectorId]: null },
-    });
+    }, signal);
+    signal.throwIfAborted();
     notifyUpdated("plugin-connector-disconnected");
     return { ok: true, snapshot };
-  });
+  }));
 }

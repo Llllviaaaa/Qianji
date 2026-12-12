@@ -73,7 +73,7 @@ export function SessionChangeCard({
           </div>
           {!single && <ChevronDown className="conversation-change-chevron" size={14} strokeWidth={1.8} aria-hidden="true" />}
         </button>
-        <button type="button" className="change-card-secondary" onClick={onRestore}>撤销</button>
+        <button type="button" className="change-card-secondary" onClick={onRestore}>选择撤销</button>
         {onReview && <button type="button" onClick={onReview}>审核</button>}
       </div>
       {!single && open && (

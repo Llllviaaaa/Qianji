@@ -1,8 +1,4 @@
-/**
- * Params and results of the methods the host answers (ADR 0002). Each one is
- * added here when its phase lands; the host checks params at runtime.
- */
-
+/** Host RPC parameters and results (ADR 0002). The host validates parameters at runtime. */
 import type { TaskPlanStep } from "./task-plan.ts";
 export interface HostInfoResult {
   version: string;
@@ -315,6 +311,8 @@ export interface CheckpointDiffResult {
   changed: boolean;
   files: string[];
   indexChanged: boolean;
+  /** Present only for an explicit, path-scoped preview with an unchanged index. */
+  preview?: { root: string; diff: string };
 }
 
 export interface McpServerStatus {

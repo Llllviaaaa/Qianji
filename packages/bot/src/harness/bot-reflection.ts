@@ -117,6 +117,8 @@ function findTurnActivityEntry(
 }
 
 export async function reflectOnSettledTurn(options: {
+  features?: import("../bot-features.ts").BotFeatures;
+  signal?: AbortSignal;
   ctx: Context;
   session: Session;
   state: PersistedBotState;
@@ -127,6 +129,8 @@ export async function reflectOnSettledTurn(options: {
   turnStartSeq?: number;
   onPersistAndNotify: (reason: string) => void;
 }): Promise<boolean> {
+  if (options.signal?.aborted) return false;
+  const active = options.features?.capture() ?? (() => true);
   const model = options.reflectionModel ?? options.session.state().model;
   const llm = options.ctx.get("llm");
   if (!model || !llm) return false;
@@ -169,7 +173,7 @@ export async function reflectOnSettledTurn(options: {
     .filter((line) => line !== "")
     .join("\n");
 
-  const activeGoalLines = options.state.goals
+  const activeGoalLines = (active("goals") ? options.state.goals : [])
     .filter((g) => g.status === "active")
     .slice(0, 8)
     .map((g) => `[${g.id}] ${g.title} — ${g.summary}`)
@@ -185,7 +189,7 @@ export async function reflectOnSettledTurn(options: {
     isSideChat
       ? "- `sideChatTitle`: concise Chinese topic title (6-16 chars) for this side thread."
       : "- `sideChatTitle`: null.",
-    "- `preferences`: durable personal habits, quiet hours, or communication preferences explicitly mentioned by the user (short Chinese strings, empty array if none).",
+    active("memory") ? "- `preferences`: durable personal habits, quiet hours, or communication preferences explicitly mentioned by the user (short Chinese strings, empty array if none)." : "- Do not extract preferences. Leave preferences empty.",
     "- `goals`: when the turn mentions a new multi-day objective OR leaves an unfinished task waiting on user confirmation/external action (e.g. verifying an account, checking an invoice, completing phone verification, multi-day delivery) NOT already in active goals (max 1, empty array if none), return [{\"title\":\"...\",\"category\":\"效率提升|金融|职业|健康|其他\",\"summary\":\"1-line live blocker / next-step status (e.g. '已备好核对步骤，等待确认后继续执行')\",\"description\":\"full context & constraints\",\"momentumStatus\":\"waiting_user|on_track\"}].",
     "- `goalUpdates`: if the turn advances or completes an existing active goal, return [{\"id\":\"goal-...\",\"title\":\"...\",\"summary\":\"updated 1-line status\",\"momentumStatus\":\"on_track|waiting_user|stalled\",\"timelineTitle\":\"milestone title\",\"timelineDetail\":\"detail\",\"completed\":false}] (empty array if none).",
     "- `ideas`: max 2 hyper-specific follow-up '我可以...' / '给你一份...' Idea Blueprints grounded in concrete details from the conversation, each with {\"title\",\"description\",\"seedPrompt\",\"icon\",\"sourceLabel\",\"reason\",\"howItWorks\":\"step-by-step execution plan\",\"capabilities\":[{\"kind\":\"doc|space|schedule|goal|workbench\",\"title\":\"...\",\"subtitle\":\"...\",\"ready\":true}]} (empty array if none).",
@@ -221,17 +225,24 @@ export async function reflectOnSettledTurn(options: {
             },
           ],
         },
-        controller.signal,
+        options.signal ? AbortSignal.any([options.signal, controller.signal]) : controller.signal,
       )) {
         assembler.push(chunk);
       }
     } catch {
       // Even if aborted mid-stream, try salvaging leading fields accumulated so far.
     }
+    if (options.signal?.aborted) return false;
     const result = assembler.result();
     const rawText = result.message.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("\n");
     const extracted = parseReflectionJson(rawText);
     if (!extracted) return false;
+    if (!active("goals")) {
+      extracted.goals = [];
+      extracted.goalUpdates = [];
+    }
+    if (!active("ideas")) extracted.ideas = [];
+    if (!active("spaces")) extracted.space = null;
 
     let changed = false;
     const targetEntry = findTurnActivityEntry(options.state, options.session.id, options.activityId, options.turnStartSeq);
@@ -277,7 +288,7 @@ export async function reflectOnSettledTurn(options: {
       }
     }
 
-    for (const pref of (extracted.preferences ?? []).slice(0, 3)) {
+    for (const pref of (active("memory") ? extracted.preferences ?? [] : []).slice(0, 3)) {
       if (typeof pref === "string" && rememberPreferenceEntry(options.state, options.memoryFile, pref)) {
         changed = true;
       }

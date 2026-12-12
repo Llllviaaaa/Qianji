@@ -8,7 +8,6 @@
  * - `bot.computer.executionNode.test`
  * - `bot.computer.localPermission.set`
  * - `bot.computer.localSandbox.set`
- * - `bot.computer.handoff`
  */
 import type { Context } from "@deepseek-ai/cordis";
 import {
@@ -19,6 +18,7 @@ import {
   type LocalToolPermission,
 } from "@qianji/protocol";
 import { asObject, rethrowRpcError, RpcError, type RpcParams } from "@qianji/rpc";
+import { untilUnmount } from "../bot-features.ts";
 import type { BotStateStore } from "../store.ts";
 import { LocalPathGuardError } from "./local-path-guard.ts";
 
@@ -112,13 +112,17 @@ export function registerBotComputerRpc(
     return res;
   });
 
+}
+
+export function registerBotHandoff(rpcCtx: Context, store: BotStateStore, notifyUpdated: (reason: string) => void, signal: AbortSignal): void {
   rpcCtx.rpc.method("bot.computer.handoff", async (raw) => {
     const p = asObject(raw);
     const action = p.action;
     if (action !== "request" && action !== "start" && action !== "release") {
       throw new RpcError(ErrorCode.InvalidParams, 'action must be "request", "start", or "release"');
     }
-    const res = await store.computer
+    signal.throwIfAborted();
+    const res = await untilUnmount(signal, store.computer
       .handoff({
         action,
         ...(typeof p.instruction === "string" ? { instruction: p.instruction } : {}),
@@ -126,7 +130,8 @@ export function registerBotComputerRpc(
         ...(typeof p.targetUrlOrApp === "string" ? { targetUrlOrApp: p.targetUrlOrApp } : {}),
         ...(typeof p.sessionId === "string" ? { sessionId: p.sessionId } : {}),
       })
-      .catch(handleComputerError);
+      .catch(handleComputerError));
+    signal.throwIfAborted();
     notifyUpdated("computer-handoff");
     return res;
   });

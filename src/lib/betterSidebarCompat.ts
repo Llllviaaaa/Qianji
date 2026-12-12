@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
 import { Context, Service } from "@deepseek-ai/cordis";
 import { findFileViewer } from "@qianji/protocol";
 import { clientSlotsRegistry, type SlotRegistry } from "../kernel/slots/registry";
-import { trackContextEffect } from "../kernel/services/shared";
+import { registerContextEffect } from "../kernel/services/shared";
 import { resolveContextPluginId } from "./clientPluginRuntime";
 import { HARNESS_SESSION_PREFIX, isHarnessSessionFile } from "./harnessRuntime";
 import { useAppStore } from "../store";
@@ -84,15 +84,14 @@ export class BetterSidebarCompatService extends Service {
       if (typeof descriptor.render === "function") return descriptor.render(props);
       return null;
     };
-    const dispose = this.slots.register(descriptor.bottomOnly ? "workbench.bottom.tabs" : "workbench.panes", {
+    return registerContextEffect(callerCtx, () => this.slots.register(descriptor.bottomOnly ? "workbench.bottom.tabs" : "workbench.panes", {
       id: descriptor.id,
       ...(pluginId === undefined ? {} : { pluginId }),
       key: descriptor.id,
       ...(descriptor.order === undefined ? {} : { order: descriptor.order }),
       meta: { label: resolveLabel(), ...(icon === undefined ? {} : { icon }) },
       component: View,
-    });
-    return trackContextEffect(callerCtx, dispose);
+    }));
   }
 
   registerFileViewer(descriptor: LegacyFileViewerDescriptor): () => void {
@@ -107,15 +106,14 @@ export class BetterSidebarCompatService extends Service {
       if (typeof descriptor.render === "function") return descriptor.render(props);
       return null;
     };
-    const dispose = this.slots.register("workbench.fileViewer", {
+    return registerContextEffect(callerCtx, () => this.slots.register("workbench.fileViewer", {
       id: descriptor.id,
       ...(pluginId === undefined ? {} : { pluginId }),
       ...(descriptor.order === undefined ? {} : { order: descriptor.order }),
       matchKey: (key) =>
         (MIME_KEY.test(key) ? findFileViewer([descriptor], "", key) : findFileViewer([descriptor], key)) !== undefined,
       component: View,
-    });
-    return trackContextEffect(callerCtx, dispose);
+    }));
   }
 
   registerFileIcon(_descriptor: unknown): () => void {

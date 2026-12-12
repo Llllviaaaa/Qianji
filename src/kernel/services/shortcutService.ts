@@ -14,7 +14,7 @@ import {
   runPluginCallback,
 } from "../../lib/pluginKeybindings";
 import { useAppStore } from "../../store";
-import { ServiceEmitter, trackContextEffect } from "./shared";
+import { registerContextEffect, ServiceEmitter, trackContextEffect } from "./shared";
 import { EDITABLE_SELECTOR } from "../../lib/pluginKeybindings";
 
 declare module "@deepseek-ai/cordis" {
@@ -189,14 +189,15 @@ export class ShortcutService extends Service {
       order: registration.order ?? 100,
       allowInEditable: registration.allowInEditable === true,
     };
-    this.internal.entries.set(entry.id, entry);
-    this.rebuildSnapshot();
-
-    return trackContextEffect(this.ctx, () => {
-      if (this.internal.entries.get(entry.id) === entry) {
-        this.internal.entries.delete(entry.id);
-        this.rebuildSnapshot();
-      }
+    return registerContextEffect(this.ctx, () => {
+      this.internal.entries.set(entry.id, entry);
+      this.rebuildSnapshot();
+      return () => {
+        if (this.internal.entries.get(entry.id) === entry) {
+          this.internal.entries.delete(entry.id);
+          this.rebuildSnapshot();
+        }
+      };
     });
   }
 

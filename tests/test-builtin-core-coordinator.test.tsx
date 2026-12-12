@@ -627,6 +627,8 @@ describe("ADR 0023 Wave 2A: CoreSlotMap, BuiltinCorePluginCoordinator & SafeMode
 
   it("wires registerBuiltinCorePlugins() cleanly into ensureClientPluginRuntime()", async () => {
     let mounted = false;
+    const releaseEarly = registerBuiltinCorePlugins([{ id: "wave2a-smoke-core", plugin: { apply() {} } }]);
+    const releaseLate = registerBuiltinCorePlugins([{ id: "wave2a-smoke-core", plugin: { apply() {} } }]);
     const unregister = registerBuiltinCorePlugins([
       {
         id: "wave2a-smoke-core",
@@ -643,7 +645,9 @@ describe("ADR 0023 Wave 2A: CoreSlotMap, BuiltinCorePluginCoordinator & SafeMode
       },
     ]);
 
+    releaseEarly();
     ensureClientPluginRuntime();
+    releaseLate();
     const coordinator = getBuiltinCorePluginCoordinator();
     expect(coordinator).toBeDefined();
     await coordinator?.sync({ fetchList: false });

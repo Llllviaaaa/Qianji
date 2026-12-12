@@ -370,6 +370,7 @@ export async function buildBotActivityTrace(params: {
 }
 
 export async function bridgeScheduledRunToBotState(params: {
+  features?: import("./bot-features.ts").BotFeatures;
   sessions: Sessions;
   st: PersistedBotState;
   botSessionIds: Set<string>;
@@ -384,8 +385,14 @@ export async function bridgeScheduledRunToBotState(params: {
   const effectiveCwd = run.cwd ?? taskCwd ?? "";
   if (!allowAllScopes && effectiveScope !== "bot") return false;
 
+  const signal = params.features?.require("schedule");
   if (run.sessionId) botSessionIds.add(run.sessionId);
   const session = run.sessionId ? await sessions.get(run.sessionId).catch(() => undefined) : undefined;
+  signal?.throwIfAborted();
+  const activityId = `act-sched-${run.id.slice(0, 12)}`;
+  // Session lookups can resolve out of order. A late start must not reopen a finished run.
+  if (run.status === "running" && st.activityGroups.some(group =>
+    group.items.some(item => item.id === activityId && item.status !== "running"))) return false;
   const title = `${run.taskName}（定时）`;
   const cleanedOut = stripThinkAndConnectorNoise(run.output || "", false);
   const cleanPlainSnippet = stripMarkdownFormatting(cleanedOut);
@@ -401,7 +408,8 @@ export async function bridgeScheduledRunToBotState(params: {
 
   if (existingIdx >= 0) {
     const existing = st.sideThreads[existingIdx];
-    if (existing !== undefined) {
+    // An earlier execution can still finish its activity after the task's next thread opened.
+    if (existing && !(existing.source === "scheduled" && existing.sessionId !== run.sessionId && existing.updatedAt > ts)) {
       const updated: BotSideThreadInfo = {
         ...existing,
         ...(run.sessionId ? { sessionId: run.sessionId, sessionFile: `bot-harness:${run.sessionId}` } : {}),
@@ -436,7 +444,7 @@ export async function bridgeScheduledRunToBotState(params: {
     run.status === "running" ? "running" : run.status === "success" ? "completed" : run.status === "interrupted" ? "interrupted" : "error";
 
   upsertTodayActivity(st, {
-    id: `act-sched-${run.id.slice(0, 12)}`,
+    id: activityId,
     dateGroup: formatActivityDateBucket(run.startedAt),
     title,
     subtitle: snippet,

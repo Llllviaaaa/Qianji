@@ -279,6 +279,10 @@
   box-shadow: none !important;
 }
 
+.codex-shot .pid-right-workbench .side-chat-surface .composer-dock {
+  padding: 6px 10px 10px !important;
+}
+
 .codex-shot .composer-dock::before,
 .codex-shot .composer-dock::after {
   content: none !important;

@@ -24,7 +24,7 @@ async function readJsonOrThrow<T>(res: Response, label: string): Promise<T> {
   return (await res.json()) as T;
 }
 
-export function registerGitHubConnectorTools(tools: Tools, oauthStore: McpOAuthTokenStore): () => void {
+export function registerGitHubConnectorTools(tools: Pick<Tools, "register">, oauthStore: McpOAuthTokenStore): () => void {
   const disposers: Array<() => void> = [];
 
   disposers.push(
@@ -40,9 +40,9 @@ export function registerGitHubConnectorTools(tools: Tools, oauthStore: McpOAuthT
           limit: { type: "number", description: "返回仓库数量上限（1-30，默认 10）" },
         },
       },
-      async execute(args) {
+      async execute(args, { signal }) {
         const limit = typeof args.limit === "number" ? Math.max(1, Math.min(30, Math.floor(args.limit))) : 10;
-        const res = await githubApiFetch(oauthStore, `/user/repos?sort=updated&per_page=${limit}`);
+        const res = await githubApiFetch(oauthStore, `/user/repos?sort=updated&per_page=${limit}`, { signal });
         const list = await readJsonOrThrow<
           Array<{
             full_name?: string;
@@ -84,11 +84,11 @@ export function registerGitHubConnectorTools(tools: Tools, oauthStore: McpOAuthT
           limit: { type: "number", description: "返回条数上限（1-30，默认 15）" },
         },
       },
-      async execute(args) {
+      async execute(args, { signal }) {
         const repo = validateOwnerRepo(args.repo);
         const state = args.state === "closed" || args.state === "all" ? args.state : "open";
         const limit = typeof args.limit === "number" ? Math.max(1, Math.min(30, Math.floor(args.limit))) : 15;
-        const res = await githubApiFetch(oauthStore, `/repos/${repo}/issues?state=${state}&per_page=${limit}`);
+        const res = await githubApiFetch(oauthStore, `/repos/${repo}/issues?state=${state}&per_page=${limit}`, { signal });
         const list = await readJsonOrThrow<
           Array<{
             number?: number;
@@ -131,13 +131,13 @@ export function registerGitHubConnectorTools(tools: Tools, oauthStore: McpOAuthT
           number: { type: "number", description: "Issue 或 PR 编号" },
         },
       },
-      async execute(args) {
+      async execute(args, { signal }) {
         const repo = validateOwnerRepo(args.repo);
         const num = Number(args.number);
         if (!Number.isInteger(num) || num <= 0) throw new Error("请提供有效的 Issue/PR 编号");
         const [issueRes, commentsRes] = await Promise.all([
-          githubApiFetch(oauthStore, `/repos/${repo}/issues/${num}`),
-          githubApiFetch(oauthStore, `/repos/${repo}/issues/${num}/comments?per_page=10`),
+          githubApiFetch(oauthStore, `/repos/${repo}/issues/${num}`, { signal }),
+          githubApiFetch(oauthStore, `/repos/${repo}/issues/${num}/comments?per_page=10`, { signal }),
         ]);
         const issue = await readJsonOrThrow<{
           number?: number;
@@ -187,13 +187,13 @@ export function registerGitHubConnectorTools(tools: Tools, oauthStore: McpOAuthT
           body: { type: "string", description: "Issue 正文内容（支持 Markdown）" },
         },
       },
-      async execute(args) {
+      async execute(args, { signal }) {
         const repo = validateOwnerRepo(args.repo);
         const title = typeof args.title === "string" ? args.title.trim() : "";
         if (!title) throw new Error("Issue 标题不能为空");
         const body = typeof args.body === "string" ? args.body : "";
         const res = await githubApiFetch(oauthStore, `/repos/${repo}/issues`, {
-          method: "POST",
+          method: "POST", signal,
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ title, body }),
         });
@@ -221,14 +221,14 @@ export function registerGitHubConnectorTools(tools: Tools, oauthStore: McpOAuthT
           body: { type: "string", description: "评论正文（支持 Markdown）" },
         },
       },
-      async execute(args) {
+      async execute(args, { signal }) {
         const repo = validateOwnerRepo(args.repo);
         const num = Number(args.number);
         if (!Number.isInteger(num) || num <= 0) throw new Error("请提供有效的 Issue/PR 编号");
         const body = typeof args.body === "string" ? args.body.trim() : "";
         if (!body) throw new Error("评论内容不能为空");
         const res = await githubApiFetch(oauthStore, `/repos/${repo}/issues/${num}/comments`, {
-          method: "POST",
+          method: "POST", signal,
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ body }),
         });

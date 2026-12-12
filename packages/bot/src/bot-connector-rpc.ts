@@ -1,9 +1,7 @@
 /**
- * Standard MCP OAuth 2.1, Google Workspace (`gws mcp`), and GitHub (`gh` CLI + Official MCP)
- * JSON-RPC handlers for Bot Connectors.
+ * Standard MCP OAuth, diagnostics and tool discovery shared across connectors.
  */
 import type { Context } from "@deepseek-ai/cordis";
-import type { Credentials } from "@qianji/llm";
 import type { Mcp, McpServerConfig } from "@qianji/mcp";
 import {
   ErrorCode,
@@ -12,32 +10,13 @@ import {
 } from "@qianji/protocol";
 import { asObject, optString, reqString, rethrowRpcError, RpcError } from "@qianji/rpc";
 import type { McpOAuthTokenStore } from "./mcp-oauth-store.ts";
-import {
-  clearGoogleOAuthClientConfig,
-  googleOAuthVaultServerId,
-  inspectGoogleOAuthClientConfig,
-  resolveGoogleOAuthClientConfig,
-  runGoogleOAuthFlow,
-  saveGoogleOAuthClientConfig,
-  type GoogleConnectorId,
-} from "./connectors/google-oauth.ts";
 import { runMcpOAuthFlow } from "./connectors/mcp-oauth.ts";
-import { registerGitHubConnectorRpcMethods } from "./github-connector-rpc.ts";
+import { accountHandler } from "./connectors/account-handler.ts";
+import { profileKeys } from "./connectors/legacy-profiles.ts";
+import { accountOwner, presetOwner, validPresetTarget } from "./connectors/oauth-profiles.ts";
 import type { BotStateStore } from "./store.ts";
 
-const VALID_CONNECTOR_KINDS = new Set<BotConnectorTestKind>([
-  "email",
-  "calendar",
-  "processes",
-  "meetings_im",
-  "meeting_notes",
-  "telegram",
-  "feishu",
-  "github",
-  "notion",
-  "slack",
-  "custom_webhook",
-]);
+const VALID_CONNECTOR_KINDS = new Set<BotConnectorTestKind>([...profileKeys, "meetings_im", "github"]);
 
 function resolveServerId(connectorId: string, explicitServerId?: string): string {
   if (explicitServerId) return explicitServerId;
@@ -54,7 +33,16 @@ export function registerBotConnectorRpcMethods(
   notifyUpdated: (reason: string) => void,
 ): void {
   const getMcp = (): Mcp | undefined => rpcCtx.get("mcp");
-  const getCredentials = (): Credentials | undefined => rpcCtx.get("credentials");
+  const checkPreset = (serverId: string, connectorId?: string) => {
+    if (!store.connectorsHub.native.allowsServer(serverId)) {
+      throw new RpcError(ErrorCode.InvalidParams, "连接器插件未启用");
+    }
+    const provider = presetOwner(serverId);
+    if (connectorId && (provider || accountOwner(connectorId)) && serverId !== "preset-mcp-" + connectorId) {
+      throw new RpcError(ErrorCode.InvalidParams, "连接器与预设账号不匹配");
+    }
+    return provider ? store.connectorsHub.native[provider]?.signal : undefined;
+  };
 
   rpcCtx.rpc.method("bot.connector.test", async (raw) => {
     const p = asObject(raw);
@@ -62,16 +50,27 @@ export function registerBotConnectorRpcMethods(
     if (!VALID_CONNECTOR_KINDS.has(rawKind as BotConnectorTestKind)) {
       throw new RpcError(ErrorCode.InvalidParams, `Unknown connector kind: ${rawKind}`);
     }
-    const res = await store.testConnector(rawKind as BotConnectorTestKind);
+    if (p.provider !== undefined && (p.provider !== "google" || (rawKind !== "email" && rawKind !== "calendar"))) {
+      throw new RpcError(ErrorCode.InvalidParams, "连接器与指定账号类型不匹配");
+    }
+    const target = p.provider === "google" ? (rawKind === "email" ? "gmail" : "google_calendar") : rawKind as BotConnectorTestKind;
+    const res = await store.testConnector(target);
     notifyUpdated("connector-tested");
     return res;
   });
 
-  rpcCtx.rpc.method("bot.connector.oauth", async (raw, ctx) => {
+  const change = accountHandler(store, undefined, raw => {
+    const p = asObject(raw);
+    return optString(p, "connectorId", { strict: false }) || reqString(p, "serverId").replace(/^preset-mcp-/, "");
+  });
+  rpcCtx.rpc.method("bot.connector.oauth", change(async (raw, ctx) => {
     const p = asObject(raw);
     const connectorId = reqString(p, "connectorId");
     const mcpUrl = reqString(p, "mcpUrl");
     const serverId = resolveServerId(connectorId, optString(p, "serverId", { strict: false }));
+    const owner = checkPreset(serverId, connectorId);
+    if (!validPresetTarget(serverId, mcpUrl)) throw new RpcError(ErrorCode.InvalidParams, "连接器预设地址不匹配");
+    const signal = owner ? AbortSignal.any([ctx.signal, owner]) : ctx.signal;
     const trustedReadOnly = p.trustedReadOnly === true;
     const displayName = optString(p, "name", { strict: false }) ?? connectorId;
     const clientId = optString(p, "clientId", { strict: false });
@@ -79,12 +78,14 @@ export function registerBotConnectorRpcMethods(
     const scope = optString(p, "scope", { strict: false });
     try {
       const oauth = await runMcpOAuthFlow(mcpUrl, {
-        signal: ctx.signal,
+        signal,
         ...(clientId ? { clientId } : {}),
         ...(clientSecret ? { clientSecret } : {}),
         ...(scope ? { scope } : {}),
       });
+      signal.throwIfAborted();
       await mcpOAuthStore.save(serverId, oauth);
+      signal.throwIfAborted();
 
       const serverConfig: McpServerConfig = {
         id: serverId,
@@ -113,12 +114,13 @@ export function registerBotConnectorRpcMethods(
             backgroundSync: true,
           },
         },
-      });
+      }, signal);
+      signal.throwIfAborted();
       if (connectorId === "gmail" || connectorId === "calendar") {
-        await store.collectConnectorDelta().catch(() => undefined);
-        store.persist();
+        await store.syncConnectedAccount(connectorId).catch(() => undefined);
       }
       const snapshot = await store.snapshot();
+      signal.throwIfAborted();
       notifyUpdated("connector-oauth-connected");
       return {
         ok: true,
@@ -130,22 +132,28 @@ export function registerBotConnectorRpcMethods(
     } catch (err) {
       rethrowRpcError(err);
     }
-  });
+  }));
 
-  rpcCtx.rpc.method("bot.connector.oauthSaveBearer", async (raw) => {
+  rpcCtx.rpc.method("bot.connector.oauthSaveBearer", change(async (raw, ctx) => {
     const p = asObject(raw);
     const serverId = reqString(p, "serverId");
+    const owner = checkPreset(serverId);
     const token = reqString(p, "token");
     const cleanToken = token.replace(/^Bearer\s+/i, "").trim();
     await mcpOAuthStore.saveStaticBearer(serverId, cleanToken, optString(p, "issuer", { strict: false }) ?? "bearer-token");
+    ctx.signal.throwIfAborted();
+    owner?.throwIfAborted();
     return { ok: true };
-  });
+  }));
 
-  rpcCtx.rpc.method("bot.connector.oauthDisconnect", async (raw) => {
+  rpcCtx.rpc.method("bot.connector.oauthDisconnect", change(async (raw, ctx) => {
     const p = asObject(raw);
     const serverId = reqString(p, "serverId");
     const connectorId = optString(p, "connectorId", { strict: false });
+    const owner = checkPreset(serverId, connectorId);
+    const signal = owner ? AbortSignal.any([ctx.signal, owner]) : ctx.signal;
     await mcpOAuthStore.delete(serverId);
+    signal.throwIfAborted();
     await getMcp()
       ?.upsertRuntimeServer({
         id: serverId,
@@ -162,144 +170,21 @@ export function registerBotConnectorRpcMethods(
         trustedReadOnly: false,
       })
       .catch(() => undefined);
+    signal.throwIfAborted();
     if (connectorId) {
-      await store.configureProactive({ appPolicies: { [connectorId]: null } });
+      await store.configureProactive({ appPolicies: { [connectorId]: null } }, signal);
     }
     const snapshot = await store.snapshot();
+    signal.throwIfAborted();
     notifyUpdated("connector-oauth-disconnected");
     return { ok: true, snapshot };
-  });
-
-  rpcCtx.rpc.method("bot.connector.googleOAuthStatus", async () => {
-    try {
-      const { status } = await inspectGoogleOAuthClientConfig(getCredentials());
-      return {
-        ...status,
-        hasBuiltInOrSavedConfig: status.configured,
-      };
-    } catch (err) {
-      rethrowRpcError(err);
-    }
-  });
-
-  rpcCtx.rpc.method("bot.connector.googleOAuthConfigSave", async (raw) => {
-    const p = asObject(raw);
-    const clientId = reqString(p, "clientId");
-    const clientSecret = optString(p, "clientSecret", { strict: false });
-    const brokerUrl = optString(p, "brokerUrl", { strict: false });
-    const clearSecret = p.clearSecret === true;
-    try {
-      const creds = getCredentials();
-      await saveGoogleOAuthClientConfig(creds, { clientId, clientSecret, brokerUrl, clearSecret });
-      const { status } = await inspectGoogleOAuthClientConfig(creds);
-      notifyUpdated("google-oauth-config-updated");
-      return { ok: true, ...status };
-    } catch (err) {
-      rethrowRpcError(err);
-    }
-  });
-
-  rpcCtx.rpc.method("bot.connector.googleOAuthConfigClear", async () => {
-    try {
-      const creds = getCredentials();
-      await clearGoogleOAuthClientConfig(creds);
-      const { status } = await inspectGoogleOAuthClientConfig(creds);
-      notifyUpdated("google-oauth-config-cleared");
-      return { ok: true, ...status };
-    } catch (err) {
-      rethrowRpcError(err);
-    }
-  });
-
-  rpcCtx.rpc.method("bot.connector.googleOAuthConnect", async (raw, ctx) => {
-    const p = asObject(raw);
-    const rawId = reqString(p, "connectorId");
-    if (rawId !== "gmail" && rawId !== "calendar" && rawId !== "google_drive") {
-      throw new RpcError(ErrorCode.InvalidParams, `Unsupported Google Workspace connector: ${rawId}`);
-    }
-    const connectorId: GoogleConnectorId = rawId;
-    const forceInteractive = p.forceInteractive === true;
-    const clientId = optString(p, "clientId", { strict: false });
-    const clientSecret = optString(p, "clientSecret", { strict: false });
-    const brokerUrl = optString(p, "brokerUrl", { strict: false });
-
-    try {
-      const creds = getCredentials();
-      if (clientId || clientSecret || brokerUrl) {
-        await saveGoogleOAuthClientConfig(creds, { clientId, clientSecret, brokerUrl });
-      }
-
-      const vaultKey = googleOAuthVaultServerId(connectorId);
-      const existingRecord = !forceInteractive ? await mcpOAuthStore.load(vaultKey) : undefined;
-
-      let accountEmail: string | undefined;
-      if (!existingRecord) {
-        const clientCfg = await resolveGoogleOAuthClientConfig(creds);
-        if (!clientCfg.clientId && !clientCfg.brokerUrl) {
-          return { status: "needs_app_credentials" };
-        }
-        const oauth = await runGoogleOAuthFlow(connectorId, clientCfg, {
-          signal: ctx.signal,
-        });
-        await mcpOAuthStore.save(vaultKey, oauth.token);
-        accountEmail = oauth.accountEmail;
-      }
-
-      const st = await store.ensureLoaded();
-      const prevLabel = st.connectorConfigs?.appPolicies?.[connectorId]?.accountLabel;
-      const accountLabel = accountEmail || prevLabel || "Google 账号（OAuth 已授权）";
-
-      await store.configureProactive({
-        appPolicies: {
-          [connectorId]: {
-            connected: true,
-            authKind: "oauth",
-            accountLabel,
-            connectedAt: Date.now(),
-            policy: connectorId === "gmail" ? "low-risk-auto" : "read-only-auto",
-            backgroundSync: true,
-          },
-        },
-      });
-      if (connectorId === "gmail" || connectorId === "calendar") {
-        await store.collectConnectorDelta().catch(() => undefined);
-        store.persist();
-      }
-      const snapshot = await store.snapshot();
-      notifyUpdated("connector-google-oauth-connected");
-      return {
-        status: "connected",
-        accountLabel,
-        snapshot,
-      };
-    } catch (err) {
-      rethrowRpcError(err);
-    }
-  });
-
-  rpcCtx.rpc.method("bot.connector.googleOAuthDisconnect", async (raw) => {
-    const p = asObject(raw);
-    const rawId = reqString(p, "connectorId");
-    if (rawId !== "gmail" && rawId !== "calendar" && rawId !== "google_drive") {
-      throw new RpcError(ErrorCode.InvalidParams, `Unsupported Google Workspace connector: ${rawId}`);
-    }
-    await mcpOAuthStore.delete(googleOAuthVaultServerId(rawId));
-    await store.configureProactive({
-      appPolicies: { [rawId]: null },
-      ...(rawId === "gmail" ? { email: { enabled: false } } : {}),
-      ...(rawId === "calendar" ? { calendar: { enabled: false } } : {}),
-    });
-    const snapshot = await store.snapshot();
-    notifyUpdated("connector-google-oauth-disconnected");
-    return { ok: true, snapshot };
-  });
-
-  registerGitHubConnectorRpcMethods(rpcCtx, store, mcpOAuthStore, notifyUpdated);
+  }));
 
   rpcCtx.rpc.method("bot.connector.mcpTools", async (raw) => {
     const p = asObject(raw);
     const serverId = optString(p, "serverId", { strict: false });
     const connectorId = optString(p, "connectorId", { strict: false });
+    if (serverId && !store.connectorsHub.native.allowsServer(serverId)) return { tools: [] };
     const tools = rpcCtx.get("tools")?.listDefinitions() ?? [];
 
     if (serverId) {

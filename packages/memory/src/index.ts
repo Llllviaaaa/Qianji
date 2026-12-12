@@ -52,14 +52,16 @@ export async function readMemory(path: string): Promise<string> {
   }
 }
 
-export async function saveMemory(path: string, content: string): Promise<void> {
+export async function saveMemory(path: string, content: string, signal?: AbortSignal): Promise<void> {
   if (Buffer.byteLength(content, "utf8") > MAX_MEMORY_BYTES) throw new Error("Local memory cannot exceed 256 KB");
   // Replace the file a link points to, not the link itself.
   const target = await realpath(path).catch(() => path);
+  signal?.throwIfAborted();
   writeFileAtomic(target, content, { mode: 0o600 });
 }
 
 export interface MemoryToolOptions {
+  lifetime?: AbortSignal;
   file: string;
   ctx?: Context;
   isTrusted?: (cwd: string) => boolean;
@@ -106,12 +108,15 @@ export function memoryTool(
       required: ["action"],
     },
     async execute({ action, scope: rawScope, content, query, section, offset, limit }, env: ToolEnv) {
+      const signal = options.lifetime ? AbortSignal.any([env.signal, options.lifetime]) : env.signal;
+      signal.throwIfAborted();
       const scope: MemoryScope = rawScope === "project" ? "project" : "user";
       if (scope === "project" && options.isTrusted?.(env.cwd) === false) {
         return textOutput("Project memory is disabled because the current workspace is not trusted.", true);
       }
       const targetPath = scope === "project" ? projectMemoryPath(env.cwd) : options.file;
       const current = await readMemory(targetPath);
+      signal.throwIfAborted();
       if (action === "search") {
         if (query === undefined || query.trim() === "") {
           return textOutput("desktop_memory failed: query is required for search", true);
@@ -172,14 +177,15 @@ export function memoryTool(
             ? `清空${scopeLabel}（${label}）`
             : `通过 ${action} 更新${scopeLabel}（${label}）`;
           const diffBlock = buildMemoryDiff(current, next, label);
-          const allowed = await ui.confirm(env.sessionId, title, `${summary}\n\n${diffBlock}`, env.signal);
+          signal.throwIfAborted();
+          const allowed = await ui.confirm(env.sessionId, title, `${summary}\n\n${diffBlock}`, signal);
           if (!allowed) {
             return textOutput(`Denied: ${title} denied by user`, true);
           }
         }
       }
 
-      await saveMemory(targetPath, next);
+      await saveMemory(targetPath, next, signal);
       if (scope === "project") {
         return textOutput(
           action === "append"
@@ -205,12 +211,16 @@ export function memoryTool(
 }
 
 export function apply(ctx: Context, config: Config): void {
+  const lifetime = new AbortController();
+  const { signal } = lifetime;
+  ctx.effect(() => () => lifetime.abort(), "memory: cancel pending operations");
   if (config.userEnabled !== false || config.projectEnabled !== false) {
     ctx.effect(
       () =>
         ctx.tools.register(
           memoryTool({
             file: config.file,
+            lifetime: signal,
             ctx,
             ...(config.isTrusted === undefined ? {} : { isTrusted: config.isTrusted }),
           }),
@@ -228,6 +238,7 @@ export function apply(ctx: Context, config: Config): void {
           "memory",
           async () => {
             const memory = (await readMemory(config.file)).trim();
+            if (signal.aborted) return undefined;
             if (memory === "") return undefined;
             if (memory.length <= maxInlineChars) {
               return `The user's saved preferences (local memory). Follow them unless the user says otherwise:\n<memory>\n${memory}\n</memory>`;
@@ -248,6 +259,7 @@ export function apply(ctx: Context, config: Config): void {
           async ({ cwd }) => {
             if (config.isTrusted?.(cwd) === false) return undefined;
             const memory = (await readMemory(projectMemoryPath(cwd))).trim();
+            if (signal.aborted) return undefined;
             if (memory === "") return undefined;
             if (memory.length <= maxInlineChars) {
               return `Project-specific conventions saved in .qianji/memory.md for this workspace. Follow them unless the user says otherwise:\n<project-memory>\n${memory}\n</project-memory>`;
@@ -261,6 +273,11 @@ export function apply(ctx: Context, config: Config): void {
   }
 
   ctx.inject(["rpc"], (rpcCtx) => {
+    const readForRpc = async (path: string) => {
+      const content = await readMemory(path);
+      signal.throwIfAborted();
+      return content;
+    };
     const globalMemoryPath = () => resolve(config.file);
     const methods: RpcMethodTable<[raw: unknown]> = {
       "memory.get": async (raw): Promise<MemoryGetResult> => {
@@ -273,10 +290,10 @@ export function apply(ctx: Context, config: Config): void {
           }
           const path = resolve(projectMemoryPath(cwd));
           const trusted = config.isTrusted ? config.isTrusted(cwd) : true;
-          return { scope: "project", path, content: await readMemory(path), trusted };
+          return { scope: "project", path, content: await readForRpc(path), trusted };
         }
         const path = globalMemoryPath();
-        return { scope: "user", path, content: await readMemory(path), trusted: true };
+        return { scope: "user", path, content: await readForRpc(path), trusted: true };
       },
 
       "memory.set": async (raw): Promise<MemoryGetResult> => {
@@ -292,12 +309,13 @@ export function apply(ctx: Context, config: Config): void {
         const path = projectCwd !== undefined
           ? resolve(projectMemoryPath(projectCwd))
           : globalMemoryPath();
-        await saveMemory(path, p.content);
+        await saveMemory(path, p.content, signal);
         const trusted = projectCwd !== undefined && config.isTrusted ? config.isTrusted(projectCwd) : true;
         return { scope, path, content: p.content, trusted };
       },
 
       "memory.delete": async (raw): Promise<{ ok: true }> => {
+        signal.throwIfAborted();
         const p = asObject(raw);
         const scope = optScope(p);
         const path = scope === "project"
@@ -317,7 +335,8 @@ export function apply(ctx: Context, config: Config): void {
         const sourcePath = scope === "project"
           ? resolve(projectMemoryPath(reqExistingCwd(p)))
           : globalMemoryPath();
-        const content = await readMemory(sourcePath);
+        const content = await readForRpc(sourcePath);
+        signal.throwIfAborted();
         writeFileAtomic(destination, content);
         return { path: destination };
       },

@@ -2,11 +2,13 @@
  * Proactive companion tools exclusively exposed inside `BotCompanionHarness`.
  */
 import { parseFeedAttachment, parseFeedMetricsCard, parseFeedSourceLinks } from "../feed-payload.ts";
+import type { NativeConnectors } from "../connectors/native.ts";
 import {
   BOT_ACTION_KINDS,
   BOT_IDEA_CAPABILITY_KINDS,
   FREQUENCIES,
   UNATTENDED_PERMISSIONS,
+  type BotConnectorsConfig,
   type UnattendedPermission,
 } from "@qianji/protocol";
 import type { LlmAdapter, ToolSchema } from "@qianji/llm";
@@ -58,8 +60,9 @@ export interface BotNativeToolsHost extends BotComputerNativeHost {
   senseApps(source: "all" | "email" | "calendar" | "processes" | "meetings_im" | "github" | "notion"): Promise<string>;
   stageOutboundApproval(input: {
     kind: NonNullable<PendingBotApproval["kind"]>; title: string; summary: string;
+    connectorSource?: PendingBotApproval["connectorSource"];
     recipient?: string; subject?: string; draftBody?: string; command?: string;
-  }): Promise<PendingBotApproval>;
+  }, signal?: AbortSignal): Promise<PendingBotApproval>;
   manageGoal(input: BotManageGoalInput): Promise<string>;
   manageSpace(input: { action: "create" | "append"; title: string; description?: string; note?: string }): Promise<string>;
   publishBriefing(input: BotFeedCreateParams): Promise<string>;
@@ -238,11 +241,36 @@ export const LOCAL_COMPUTER_NATIVE_TOOL_NAMES = new Set([
 export function getBotNativeToolSchemas(
   allowLocalComputer: boolean,
   remoteBoxEnabled = true,
+  githubEnabled = true,
+  native?: NativeConnectors,
+  config?: BotConnectorsConfig,
 ): readonly ToolSchema[] {
-  return BOT_NATIVE_TOOL_SCHEMAS.filter((t) => {
+  const schemas = BOT_NATIVE_TOOL_SCHEMAS.filter((t) => {
+    if (t.name === "bot_watch_process" && native && !native.active("processes")) return false;
     if (!allowLocalComputer && LOCAL_COMPUTER_NATIVE_TOOL_NAMES.has(t.name)) return false;
     if (!remoteBoxEnabled && REMOTE_BOX_NATIVE_TOOL_NAMES.has(t.name)) return false;
     return true;
+  });
+  if (githubEnabled && !native) return schemas;
+  return schemas.map((tool) => {
+    if (tool.name !== "bot_sense_apps" && tool.name !== "bot_stage_outbound_approval") return tool;
+    const key = tool.name === "bot_sense_apps" ? "source" : "kind";
+    const properties = tool.parameters.properties as Record<string, { type: string; enum: string[] }>;
+    const field = properties[key];
+    if (!field) return tool;
+    const filtered = field.enum.filter((name) => {
+      if (!githubEnabled && (name === "github" || name === "github-comment")) return false;
+      if (!native) return true;
+      if (key === "source") return native.canSense(name, config);
+      return !native.unavailable(name as PendingBotApproval["kind"], config);
+    });
+    const description = key === "source"
+      ? "Inspect connected sources. Use all for every active source, or specify one source."
+      : "Stage a draft for an enabled channel in the 批准 queue. Never send an external message without confirmation.";
+    return {
+      ...tool, description,
+      parameters: { ...tool.parameters, properties: { ...properties, [key]: { ...field, enum: filtered } } },
+    };
   });
 }
 const VALID_IDEA_CAP_KINDS = new Set<BotIdeaCapabilityKind>(BOT_IDEA_CAPABILITY_KINDS);
@@ -273,8 +301,8 @@ export async function executeBotNativeTool(
   }
 
   if (name === "bot_stage_outbound_approval") {
-    const kRaw = String(args.kind ?? "send-email");
-    const kind = BOT_ACTION_KINDS.find((candidate) => candidate === kRaw) ?? "send-email";
+    const kind = BOT_ACTION_KINDS.find((candidate) => candidate === args.kind);
+    if (!kind) return textOutput("未知的外发操作，请明确选择已启用的渠道。", true);
     const staged = await host.stageOutboundApproval({
       kind, title: String(args.title ?? "外发确认"), summary: String(args.summary ?? "分身已为您备好外发内容草稿，确认后立即发送。"),
       ...(typeof args.recipient === "string" ? { recipient: args.recipient } : {}),

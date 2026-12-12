@@ -33,6 +33,7 @@ export interface RewindTargetSummary extends RewindTurnSummary {
   sessionId: string;
   userSeq: number;
   hasCheckpoint: boolean;
+  checkpointUnavailable?: boolean;
   changed: boolean;
   files: string[];
 }
@@ -194,6 +195,7 @@ class RewindController {
       sessionId: inspection.sessionId,
       userSeq: inspection.userSeq,
       hasCheckpoint: inspection.hasCheckpoint,
+      checkpointUnavailable: inspection.checkpointUnavailable,
       changed: inspection.changed,
       files: inspection.files,
     };

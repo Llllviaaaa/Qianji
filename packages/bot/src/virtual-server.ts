@@ -73,6 +73,7 @@ export async function refreshLiveLocalMetrics(
   st.virtualServer.local.cpuCores = Math.min(Math.max(1, st.virtualServer.local.cpuCores || 2), hostCores);
 
   const snap = deps.computer.buildEmbeddedSnapshot(st);
+  st.virtualServer.takeoverRequired = snap.handoff.status !== "idle";
   const unsandboxed = snap.localComputer.sandboxMode === "unsandboxed";
   st.virtualServer.remote.hasStoredSecret = snap.executionNode.hasToken;
   st.virtualServer.local.engine = unsandboxed ? "host-unsandboxed" : "host-sandboxed";

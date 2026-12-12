@@ -8,6 +8,30 @@
 
 /** Declaration-merged map of typed slot keys to their `SlotSpec` definitions. */
 export interface SlotMap {
+  "webPreview.review": {
+    readonly kind: "single";
+    readonly scope: "root";
+    readonly props: {
+      readonly sessionKey: string;
+      readonly activeUrl: string;
+      readonly viewport: "responsive" | "mobile" | "desktop";
+      readonly snapshot: {
+        readonly url: string;
+        readonly title: string;
+        readonly updatedAt: number;
+        readonly screenshot?: { readonly mimeType: string; readonly data: string };
+      } | null;
+      readonly onLoadUrl: (url: string) => void;
+    };
+  };
+  "bot.feature.views": {
+    readonly kind: "keyed";
+    readonly scope: "root";
+    readonly props: {
+      readonly view: import("@qianji/protocol").BotFeatureViewKey;
+      readonly cwd?: string;
+    };
+  };
   "bot.connector.sections": {
     readonly kind: "keyed";
     readonly scope: "root";

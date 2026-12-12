@@ -5,8 +5,9 @@
  * official Remote MCP + OAuth 2.1, Google Workspace MCP (`gws mcp` / Remote MCP),
  * GitHub CLI + Official MCP, or standards-based ImapFlow/Nodemailer & ICS protocols.
  */
-import type { ConnectorCategory } from "@qianji/protocol";
+import type { BotSnapshotResult, ConnectorCategory } from "@qianji/protocol";
 import type { BotActionPermissionLevel, BotPluginConnectorCatalogItem } from "@qianji/protocol";
+import { isAccountCard } from "./botAccountConnectors";
 export { resolveConnectorState, type ResolvedConnectorState } from "./botConnectorState";
 
 export type ConnectorCategoryId = ConnectorCategory;
@@ -15,9 +16,6 @@ export type ConnectorAuthMode =
   | "mcp-direct"
   | "google-oauth"
   | "github-mcp"
-  | "folder-picker"
-  | "imap-modal"
-  | "webhook-modal"
   | "plugin"
   | "browser";
 
@@ -94,13 +92,13 @@ export function pluginConnectorToCatalogEntry(item: BotPluginConnectorCatalogIte
     category,
     categoryLabel: CATEGORY_LABELS[category],
     publisher: c.publisher || item.pluginName,
-    authMode,
+    authMode: item.nativeOAuth === "google" && isAccountCard(item) ? "google-oauth" : authMode,
     authLabel: c.authLabel || `插件 · ${item.pluginName}`,
     featured: c.featured,
     ...(c.icon ? { icon: c.icon } : {}),
     ...(c.iconBg ? { iconBg: c.iconBg } : {}),
     ...(c.browserAuthUrl ? { browserAuthUrl: c.browserAuthUrl } : {}),
-    ...(mcpPreset ? { mcpPreset } : {}),
+    ...(mcpPreset && !item.nativeOAuth ? { mcpPreset } : {}),
     pluginItem: item,
     starterPrompts:
       c.starterPrompts && c.starterPrompts.length > 0
@@ -112,13 +110,22 @@ export function pluginConnectorToCatalogEntry(item: BotPluginConnectorCatalogIte
 
 export function getMergedConnectorCatalog(
   pluginCatalog: readonly BotPluginConnectorCatalogItem[] = [],
+  snapshot?: BotSnapshotResult,
 ): readonly ConnectorCatalogEntry[] {
-  if (pluginCatalog.length === 0) return CONNECTOR_CATALOG;
-  const dynamicEntries = pluginCatalog.map(pluginConnectorToCatalogEntry);
-  return [
-    ...CONNECTOR_CATALOG,
-    ...dynamicEntries.filter((pe) => !CONNECTOR_CATALOG.some((b) => b.id === pe.id)),
-  ];
+  // The snapshot and plugin directory can arrive in different refresh cycles.
+  const builtin = CONNECTOR_CATALOG.flatMap(c => {
+    if (snapshot && !snapshot.connectors.some(s => s.id === c.id)) return [];
+    const owner = pluginCatalog.find(card => card.connector.id === c.id);
+    // Some older and standalone hosts supply only the native snapshot marker.
+    if (!owner) return [c];
+    return owner.nativeOAuth === "github" && isAccountCard(owner, snapshot) ? [{ ...c, pluginItem: owner }] : [];
+  });
+  const pluginEntries = pluginCatalog
+    .filter(item => item.pluginEnabled && item.pluginBotEnabled)
+    .filter(item => !item.nativeOAuth || (item.nativeOAuth === "google" && isAccountCard(item, snapshot)))
+    .filter((item) => !builtin.some((entry) => entry.id === item.connector.id))
+    .map(pluginConnectorToCatalogEntry);
+  return [...builtin, ...pluginEntries];
 }
 
 export const CATEGORY_LABELS: Readonly<Record<ConnectorCategoryId, string>> = {

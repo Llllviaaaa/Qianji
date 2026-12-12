@@ -1,3 +1,5 @@
+import { featuresOf } from "./botFeatures";
+import { useFeatureRpc } from "./botFeatureRpc";
 /**
  * Unified In-Bot File & Rich-Media Preview Modal (`BotFilePreviewModal.tsx`).
  *
@@ -35,7 +37,7 @@ import { BotFilePreviewStage } from "./BotFilePreviewStage";
 import { closeActiveBotModal, type BotActiveFilePreviewTarget } from "./botUiAtoms";
 import { formatBotFileBytes, renderBotFileKindIcon } from "./botFileDisplay";
 import { errorMessage } from "@qianji/protocol";
-import { isDesktopShell } from "./botUiAtoms";
+import { botDataStore, botFeatureEpoch, isDesktopShell } from "./botUiAtoms";
 
 function base64ToBlob(base64: string, mimeType: string): Blob {
   const binary = atob(base64);
@@ -55,7 +57,9 @@ function BotFilePreviewInner({
   readonly target: BotActiveFilePreviewTarget;
   readonly onClose: () => void;
 }): ReactElement {
-  const rpcService = useBotRpcService(ctx);
+  const rpcService = useFeatureRpc(useBotRpcService(ctx));
+  const epoch = botFeatureEpoch("files");
+  const stillAvailable = () => featuresOf(botDataStore.get()).files && botFeatureEpoch("files") === epoch;
   const navigationService = useFrontendService("navigationService", ctx);
   const isInlineOnly = target.path.startsWith("pasted:");
   const fallbackMeta = useMemo(
@@ -155,13 +159,13 @@ function BotFilePreviewInner({
   };
 
   const handleSaveAs = async () => {
-    if (actionBusy) return;
+    if (actionBusy || !stillAvailable()) return;
     setActionBusy(true);
     try {
       if (inTauri && rpcService && !isInlineOnly) {
         const { save } = await import("@tauri-apps/plugin-dialog");
         const destination = await save({ title: "保存文件到本地", defaultPath: fileName });
-        if (typeof destination === "string" && destination.trim() !== "") {
+        if (stillAvailable() && typeof destination === "string" && destination.trim() !== "") {
           const exported = await rpcService.call("bot.files.exportLocal", {
             path: target.path,
             destPath: destination,
@@ -176,7 +180,9 @@ function BotFilePreviewInner({
         downloadBlob(new Blob([textContent], { type: effectiveMime }), fileName);
       } else if (loaded?.previewUrl) {
         const resp = await fetch(loaded.previewUrl);
-        if (resp.ok) downloadBlob(await resp.blob(), fileName);
+        if (!resp.ok) throw new Error("无法下载此文件");
+        const blob = await resp.blob();
+        if (stillAvailable()) downloadBlob(blob, fileName);
       } else {
         navigationService?.showToast("当前文件暂不支持直接下载", "warning");
       }
@@ -188,7 +194,7 @@ function BotFilePreviewInner({
   };
 
   const handleOpenExternal = async () => {
-    if (!inTauri || actionBusy || isInlineOnly) return;
+    if (!inTauri || actionBusy || isInlineOnly || !stillAvailable()) return;
     setActionBusy(true);
     try {
       let localPath = loaded?.location === "local" ? loaded.resolvedPath : "";
@@ -198,7 +204,7 @@ function BotFilePreviewInner({
         });
         localPath = exported.localPath;
       }
-      if (localPath !== "") await agent.openFileInDefaultApp(localPath);
+      if (localPath !== "" && stillAvailable()) await agent.openFileInDefaultApp(localPath);
     } catch (err) {
       navigationService?.showToast(
         `无法使用系统默认应用打开：${errorMessage(err)}`,

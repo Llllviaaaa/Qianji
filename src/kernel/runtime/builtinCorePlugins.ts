@@ -5,10 +5,8 @@
  */
 import type { Plugin } from "@deepseek-ai/cordis";
 import type { PluginChangedNotification, PluginInfo, PluginTier } from "@qianji/protocol";
-import type {
-  ClientContextLike,
-  ClientFiberLike,
-} from "../../lib/clientPluginRuntime";
+import { ClientPluginActivations } from "../../lib/clientPluginActivations";
+import type { ClientContextLike, ClientFiberLike } from "../../lib/clientPluginRuntime";
 import { resolveContextPluginId, tagFiberPluginId } from "./fiberIdentity";
 import {
   getClientActivationError,
@@ -83,7 +81,7 @@ function defaultHasExternalActivationError(pluginId: string): boolean {
   // When `clientPluginRuntime` transactionally rolled back to a still-live prior
   // ETag, that external override remains healthy; fall back to builtin whenever
   // no healthy external Fiber is mounted (cold-boot failure or rollback failure).
-  if (liveMeta !== undefined && liveMeta.etag !== actErr.failedEtag) {
+  if (liveMeta !== undefined && (liveMeta.etag !== actErr.failedEtag || liveMeta.configKey !== actErr.failedConfigKey)) {
     return false;
   }
   return true;
@@ -94,6 +92,7 @@ function decideBuiltinState(
   hostEntry: PluginInfo | undefined,
   safeModeActive: boolean,
   hasActivationError: boolean,
+  localOverride: boolean | undefined,
 ): DesiredBuiltinDecision {
   const canDisable = desc.canDisable === true;
   const baseConfig = desc.defaultConfig ?? {};
@@ -109,8 +108,7 @@ function decideBuiltinState(
     hostEntry.status === "active" &&
     hostEntry.enabled !== false &&
     (hostEntry.error === undefined || hostEntry.error === "") &&
-    (hostEntry.clientError === undefined || hostEntry.clientError.phase !== "load") &&
-    !hasActivationError;
+    (localOverride ?? (hostEntry.clientError?.phase !== "load" && !hasActivationError));
 
   if (!canDisable) {
     if (!safeModeActive && externalHealthyClient) {
@@ -204,6 +202,8 @@ export class BuiltinCorePluginCoordinator {
   private mountingBuiltinId: string | undefined;
   private disposed = false;
   private syncChain: Promise<void> = Promise.resolve();
+  private listing = 0;
+  private starting: ClientFiberLike | undefined;
 
   constructor(
     root: ClientContextLike<Plugin>,
@@ -238,6 +238,7 @@ export class BuiltinCorePluginCoordinator {
     }
 
     this.unsubscribers.push(
+      ClientPluginActivations.observe(root, () => { void this.sync({ fetchList: false }); }, () => this.syncChain),
       this.safeMode.subscribe(() => {
         void this.sync({ fetchList: false });
       }),
@@ -282,9 +283,11 @@ export class BuiltinCorePluginCoordinator {
   }
 
   /** Unregister builtin plugin descriptors by ID and dispose any mounted Fibers. */
-  unregister(ids: readonly string[]): void {
+  unregister(ids: readonly string[], owners?: ReadonlySet<BuiltinCorePluginDescriptor>): void {
     let changed = false;
     for (const id of ids) {
+      const current = this.descriptors.get(id);
+      if (owners && (!current || !owners.has(current))) continue;
       if (this.descriptors.delete(id)) changed = true;
     }
     if (changed) {
@@ -294,18 +297,15 @@ export class BuiltinCorePluginCoordinator {
 
   /** Register one or more builtin plugin descriptors and immediately reconcile. */
   register(descriptors: readonly BuiltinCorePluginDescriptor[]): () => void {
-    const registeredIds: string[] = [];
-    for (const desc of descriptors) {
-      this.descriptors.set(desc.id, desc);
-      registeredIds.push(desc.id);
-    }
+    const registered = descriptors.map(desc => ({ ...desc }));
+    for (const desc of registered) this.descriptors.set(desc.id, desc);
     void this.sync({ fetchList: this.transport !== undefined });
 
     let disposed = false;
     return () => {
       if (disposed) return;
       disposed = true;
-      this.unregister(registeredIds);
+      this.unregister(registered.map(item => item.id), new Set(registered));
     };
   }
 
@@ -313,6 +313,8 @@ export class BuiltinCorePluginCoordinator {
     const normalized = workspace?.trim() || undefined;
     if (this.workspace === normalized) return;
     this.workspace = normalized;
+    for (const [id, entry] of this.lastPluginsById) if (entry.tier === "workspace") this.lastPluginsById.delete(id);
+    void this.sync({ fetchList: false });
     void this.sync({ fetchList: this.transport !== undefined });
   }
 
@@ -328,12 +330,22 @@ export class BuiltinCorePluginCoordinator {
 
   subscribe = (listener: () => void): (() => void) => this.changes.add(listener);
 
-  sync(options: { readonly fetchList?: boolean } = {}): Promise<void> {
-    const shouldFetch = options.fetchList !== false;
-    this.syncChain = this.syncChain.then(
-      () => this.reconcileOnce(shouldFetch),
-      () => this.reconcileOnce(shouldFetch),
-    );
+  async sync(options: { readonly fetchList?: boolean } = {}): Promise<void> {
+    if (this.disposed) return;
+    // Never queue local recovery (including Safe Mode) behind a remote list().
+    if (options.fetchList !== false && this.transport) {
+      const token = ++this.listing;
+      try {
+        const plugins = await this.transport.list(this.workspace);
+        if (this.disposed || token !== this.listing) return;
+        this.lastPluginsById = new Map(plugins.map(plugin => [plugin.id, plugin]));
+      } catch {
+        if (token !== this.listing) return;
+        // Preserve last known state while the Host is offline.
+      }
+    }
+    const reconcile = () => this.reconcileOnce();
+    this.syncChain = this.syncChain.then(reconcile, reconcile);
     return this.syncChain;
   }
 
@@ -345,6 +357,7 @@ export class BuiltinCorePluginCoordinator {
     this.mounted.clear();
     this.statusById.clear();
     this.descriptors.clear();
+    await this.starting?.dispose().catch(() => undefined);
     for (const item of active) {
       await item.fiber.dispose().catch(() => undefined);
     }
@@ -352,23 +365,8 @@ export class BuiltinCorePluginCoordinator {
     this.changes.clear();
   }
 
-  private async reconcileOnce(shouldFetch: boolean): Promise<void> {
+  private async reconcileOnce(): Promise<void> {
     if (this.disposed) return;
-    if (shouldFetch && this.transport !== undefined) {
-      try {
-        const list = await this.transport.list(this.workspace);
-        if (this.disposed) return;
-        const nextMap = new Map<string, PluginInfo>();
-        for (const entry of list) {
-          nextMap.set(entry.id, entry);
-        }
-        this.lastPluginsById = nextMap;
-      } catch {
-        // Offline or Host unavailable: preserve last known state (or offline defaults).
-      }
-    }
-    if (this.disposed) return;
-
     // Unmount fibers whose descriptors were unregistered
     for (const [id, active] of [...this.mounted.entries()]) {
       if (!this.descriptors.has(id)) {
@@ -384,7 +382,8 @@ export class BuiltinCorePluginCoordinator {
       if (this.disposed) return;
       const hostEntry = this.lastPluginsById.get(desc.id);
       const hasActivationError = this.hasExternalActivationError(desc.id);
-      const decision = decideBuiltinState(desc, hostEntry, safeModeActive, hasActivationError);
+      const local = hostEntry && hostEntry.tier !== "builtin" ? ClientPluginActivations.mounted(this.root, desc.id) : undefined;
+      const decision = decideBuiltinState(desc, hostEntry, safeModeActive, hasActivationError, local);
       const current = this.mounted.get(desc.id);
 
       if (!decision.shouldMount) {
@@ -424,6 +423,7 @@ export class BuiltinCorePluginCoordinator {
         await current.fiber.dispose().catch(() => undefined);
       }
 
+      if (this.disposed || this.descriptors.get(desc.id) !== desc) continue;
       setPluginTier(desc.id, "builtin");
       let nextFiber: ClientFiberLike | undefined;
       try {
@@ -436,8 +436,14 @@ export class BuiltinCorePluginCoordinator {
         } finally {
           this.mountingBuiltinId = undefined;
         }
+        this.starting = nextFiber;
         if (typeof nextFiber.then === "function" && nextFiber.state !== 0) {
           await (nextFiber as PromiseLike<unknown>);
+        }
+        if (this.disposed) return;
+        if (this.descriptors.get(desc.id) !== desc) {
+          await nextFiber.dispose().catch(() => undefined);
+          continue;
         }
         this.mounted.set(desc.id, {
           descriptor: desc,
@@ -450,7 +456,9 @@ export class BuiltinCorePluginCoordinator {
           status: "mounted",
         });
       } catch (error) {
+        if (this.disposed) return;
         await nextFiber?.dispose().catch(() => undefined);
+        if (this.disposed || this.descriptors.get(desc.id) !== desc) continue;
         const msg = errorMessage(error);
         this.statusById.set(desc.id, {
           id: desc.id,
@@ -459,10 +467,12 @@ export class BuiltinCorePluginCoordinator {
           error: msg,
         });
         console.error(`[qianji-builtin-plugins] failed to mount builtin "${desc.id}":`, error);
+      } finally {
+        this.starting = undefined;
       }
     }
 
-    this.publishSnapshot();
+    if (!this.disposed) this.publishSnapshot();
   }
 
   private publishSnapshot(): void {

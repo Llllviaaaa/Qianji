@@ -3,7 +3,7 @@
  * Detail + `运行记录` Inspector (`src/builtin-plugins/bot-mode/BotScheduledEditorPane.tsx`).
  */
 import type { UnattendedPermission } from "@qianji/protocol";
-import { useEffect, useState, type FormEvent, type ReactElement } from "react";
+import { useEffect, useMemo, useState, type FormEvent, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import {
   ArrowLeft, CalendarClock, ChevronDown, Heart, MessageSquare,
@@ -17,6 +17,7 @@ import {
 } from "./botScheduleStore";
 import { formatStepDuration, openBotModal, patchBotUi, useBotSnapshot, useBotUiState, type BotScheduledSummary } from "./botStore";
 import { formatClock } from "@qianji/protocol";
+import { parseLocalRunAt, toDatetimeLocalValue } from "./scheduleLocalTime";
 
 const FREQUENCY_OPTIONS: ReadonlyArray<{ readonly id: BotScheduleFrequency; readonly label: string }> = [
   { id: "interval", label: "每N分钟" }, { id: "hourly", label: "每小时" }, { id: "daily", label: "每天" },
@@ -36,11 +37,6 @@ const PERM_OPTIONS: ReadonlyArray<{ readonly id: UnattendedPermission; readonly 
 
 const pad2 = (n: number): string => String(Math.max(0, Math.floor(n))).padStart(2, "0");
 
-function toDatetimeLocalValue(epochMs?: number): string {
-  const dt = new Date(typeof epochMs === "number" && epochMs > 0 ? epochMs : Date.now() + 2 * 3_600_000);
-  return `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}-${pad2(dt.getDate())}T${pad2(dt.getHours())}:${pad2(dt.getMinutes())}`;
-}
-
 function formatRunTime(epochMs: number): string {
   const dt = new Date(epochMs);
   const now = new Date();
@@ -57,7 +53,8 @@ export function BotScheduledNlQuickBar(props: {
   readonly busy?: boolean;
 }): ReactElement {
   const { nlText, onChangeNlText, onQuickCreate, onOpenAdvanced, busy = false } = props;
-  const parsed = nlText.trim() !== "" ? parseNaturalScheduleInput(nlText.trim()) : null;
+  const parsed = useMemo(() => nlText.trim() ? parseNaturalScheduleInput(nlText) : null, [nlText]);
+  const ready = parsed?.matched && parsed.cleanPrompt && !busy;
 
   return (
     <div className="qj-sched-nl-card">
@@ -69,7 +66,7 @@ export function BotScheduledNlQuickBar(props: {
           className="qj-sched-nl-input"
           value={nlText}
           onChange={(e) => onChangeNlText(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter" && parsed !== null && !busy) { e.preventDefault(); onQuickCreate(parsed); } }}
+          onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing && ready && parsed) { e.preventDefault(); onQuickCreate(parsed); } }}
           placeholder="例如：每天早上 9 点帮我检查未读邮件和仓库 PR…"
         />
         {nlText !== "" && (
@@ -80,10 +77,10 @@ export function BotScheduledNlQuickBar(props: {
       </div>
       {parsed !== null && (
         <div className="qj-sched-nl-recog-row">
-          <span className="qj-sched-nl-chip">{`已识别：${parsed.summaryZh}`}</span>
+          <span className="qj-sched-nl-chip">{parsed.matched ? `已识别：${parsed.summaryZh}${parsed.cleanPrompt ? "" : "，请补充执行指令"}` : parsed.summaryZh}</span>
           <div className="qj-sched-nl-actions">
             <button type="button" className="qj-sched-ghost-pill" onClick={() => onOpenAdvanced(parsed)}>高级配置</button>
-            <button type="button" className="qj-sched-create-pill" disabled={busy} onClick={() => onQuickCreate(parsed)}>立即创建</button>
+            <button type="button" className="qj-sched-create-pill" disabled={!ready} onClick={() => onQuickCreate(parsed)}>{busy ? "处理中…" : "立即创建"}</button>
           </div>
         </div>
       )}
@@ -100,7 +97,11 @@ export function BotScheduledEditorForm(props: {
   readonly onSave: (draft: BotScheduleSaveDraft) => Promise<void>;
 }): ReactElement {
   const { initialTask = null, prefillNl = "", defaultCwd = "", busy = false, onCancel, onSave } = props;
-  const seed = prefillNl.trim() !== "" ? parseNaturalScheduleInput(prefillNl) : null;
+  const [seed] = useState(() => prefillNl.trim() ? parseNaturalScheduleInput(prefillNl) : null);
+  const [manualName, setManualName] = useState(Boolean(initialTask));
+  const [manualPrompt, setManualPrompt] = useState(Boolean(initialTask));
+  const [unmatched, setUnmatched] = useState(Boolean(seed && !seed.matched));
+  const [validation, setValidation] = useState("");
 
   const [assistInput, setAssistInput] = useState(prefillNl);
   const [name, setName] = useState(() => initialTask?.name ?? seed?.nameSuggestion ?? "");
@@ -116,23 +117,32 @@ export function BotScheduledEditorForm(props: {
   const applyAssistParse = (rawText: string) => {
     setAssistInput(rawText);
     const p = parseNaturalScheduleInput(rawText);
-    if (!p.matched && rawText.trim() === "") return;
+    setValidation("");
+    setUnmatched(!p.matched && rawText.trim() !== "");
+    if (!p.matched) return;
     setFrequency(p.frequency);
     if (p.intervalMinutes !== undefined) setIntervalMinutes(p.intervalMinutes);
     setHour(p.hour);
     setMinute(p.minute);
     setWeekday(p.weekday);
     if (p.runAt !== undefined) setOnceVal(toDatetimeLocalValue(p.runAt));
-    if (p.nameSuggestion !== "" && name.trim() === "") setName(p.nameSuggestion);
-    if (p.cleanPrompt !== "" && prompt.trim() === "") setPrompt(p.cleanPrompt);
+    if (!manualName) setName(p.nameSuggestion);
+    if (!manualPrompt) setPrompt(p.cleanPrompt);
   };
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
-    const finalPrompt = prompt.trim() || assistInput.trim();
+    if (busy || unmatched) return;
+    const finalPrompt = prompt.trim();
     const finalName = name.trim() || finalPrompt.slice(0, 20) || "新建预定任务";
     if (finalPrompt === "") return;
-    const parsedOnceMs = new Date(onceVal).getTime();
+    const parsedOnceMs = parseLocalRunAt(onceVal);
+    if (frequency === "once" && (!parsedOnceMs || parsedOnceMs <= Date.now())) {
+      setValidation("请选择未来的单次执行日期和时间");
+      return;
+    }
+    const once = frequency === "once" && parsedOnceMs ? new Date(parsedOnceMs) : null;
+    setValidation("");
     void onSave({
       ...(initialTask ? { id: initialTask.id } : {}),
       name: finalName,
@@ -140,10 +150,10 @@ export function BotScheduledEditorForm(props: {
       cwd: initialTask?.cwd || defaultCwd,
       frequency,
       intervalMinutes: Math.max(5, Math.min(1440, intervalMinutes || 30)),
-      hour: Math.max(0, Math.min(23, hour)),
-      minute: Math.max(0, Math.min(59, minute)),
+      hour: once?.getHours() ?? hour,
+      minute: once?.getMinutes() ?? minute,
       weekday,
-      ...(frequency === "once" && Number.isFinite(parsedOnceMs) ? { runAt: parsedOnceMs } : {}),
+      ...(once ? { runAt: once.getTime() } : {}),
       permissionMode,
       enabled: initialTask ? initialTask.enabled : true,
     });
@@ -161,21 +171,24 @@ export function BotScheduledEditorForm(props: {
         </div>
       </div>
 
+      {unmatched && <span role="alert">未能识别时间，请补充时间，或清空智能识别栏后手动配置。</span>}
+      {!unmatched && assistInput.trim() && (manualName || manualPrompt) &&
+        <span role="status">已保留手动填写的{manualName && manualPrompt ? "名称和指令" : manualName ? "名称" : "指令"}，保存前请核对。</span>}
       <label className="qj-sched-field">
         <span className="qj-sched-label">任务名称</span>
-        <input type="text" className="qj-sched-input" value={name} onChange={(e) => setName(e.target.value)} placeholder="例如：每日晨间收件箱与 PR 简报" />
+        <input type="text" className="qj-sched-input" value={name} onChange={(e) => { setManualName(true); setName(e.target.value); }} placeholder="例如：每日晨间收件箱与 PR 简报" />
       </label>
 
       <label className="qj-sched-field">
         <span className="qj-sched-label">执行指令 (Prompt)</span>
-        <textarea rows={3} className="qj-sched-textarea" value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="详细描述希望千机按时为你执行的巡检、检索、整理或汇报任务…" />
+        <textarea rows={3} className="qj-sched-textarea" value={prompt} onChange={(e) => { setManualPrompt(true); setPrompt(e.target.value); }} placeholder="详细描述希望千机按时为你执行的巡检、检索、整理或汇报任务…" />
       </label>
 
       <div className="qj-sched-field">
         <span className="qj-sched-label">执行频率</span>
         <div className="qj-sched-pill-group">
           {FREQUENCY_OPTIONS.map((opt) => (
-            <button key={opt.id} type="button" className={`qj-sched-choice-pill${frequency === opt.id ? " active" : ""}`} onClick={() => setFrequency(opt.id)}>{opt.label}</button>
+            <button key={opt.id} type="button" className={`qj-sched-choice-pill${frequency === opt.id ? " active" : ""}`} onClick={() => { setValidation(""); setFrequency(opt.id); }}>{opt.label}</button>
           ))}
         </div>
 
@@ -211,7 +224,7 @@ export function BotScheduledEditorForm(props: {
             </div>
           )}
           {frequency === "once" && (
-            <input type="datetime-local" className="qj-sched-input" style={{ width: 220, padding: "6px 10px" }} value={onceVal} onChange={(e) => setOnceVal(e.target.value)} />
+            <input type="datetime-local" aria-label="执行日期和时间（本机时区）" required className="qj-sched-input" style={{ width: 220, padding: "6px 10px" }} value={onceVal} onChange={(e) => { setValidation(""); setOnceVal(e.target.value); }} />
           )}
         </div>
       </div>
@@ -225,9 +238,18 @@ export function BotScheduledEditorForm(props: {
         </div>
       </div>
 
+      {!unmatched && prompt.trim() && (
+        <span className="qj-sched-label">
+          {frequency === "once"
+            ? onceVal ? `本机时间 ${onceVal.replace("T", " ")}` : "请设置执行时间"
+            : formatBotScheduleCadence({ frequency, intervalMinutes, hour, minute, weekday })}
+          {" · "}{prompt.trim()}
+        </span>
+      )}
+      {validation && <span role="alert">{validation}</span>}
       <div className="qj-muse-modal-foot" style={{ paddingTop: 4 }}>
         <button type="button" className="qj-soft-btn qj-sheet-pill-xs" onClick={onCancel}>取消</button>
-        <button type="submit" className="qj-muse-blue-pill-btn sm" disabled={busy || (prompt.trim() === "" && assistInput.trim() === "")}>保存预定任务</button>
+        <button type="submit" className="qj-muse-blue-pill-btn sm" disabled={busy || unmatched || !prompt.trim()}>{busy ? "处理中…" : "保存预定任务"}</button>
       </div>
     </form>
   );
@@ -235,7 +257,7 @@ export function BotScheduledEditorForm(props: {
 
 interface UnifiedRunItem {
   readonly id: string;
-  readonly status: ScheduledRunInfo["status"];
+  readonly status: ScheduledRunInfo["status"] | "activity";
   readonly trigger: "scheduled" | "manual";
   readonly timeLabel: string;
   readonly durationLabel: string;
@@ -266,7 +288,8 @@ export function BotScheduledTaskDetailPane(props: {
 
   const isHeartbeat = task.id === "heartbeat" || task.isHeartbeat === true;
   const isEnabled = isHeartbeat ? snapshot.pacing.heartbeatEnabled : task.enabled;
-  const isRunning = isHeartbeat ? ui.serverBusy : task.running === true;
+  const pending = sched.pendingIds.includes(task.id);
+  const isRunning = isHeartbeat ? ui.pendingActions.includes("patrol-now") : task.running === true;
 
   useEffect(() => {
     let cancelled = false;
@@ -276,11 +299,11 @@ export function BotScheduledTaskDetailPane(props: {
 
   const patrolRuns: readonly UnifiedRunItem[] = isHeartbeat
     ? snapshot.activityGroups.flatMap((g) => g.items)
-        .filter((it) => it.kind === "patrol" || /heartbeat|巡检|简报/i.test(it.title))
+        .filter((it) => it.kind === "patrol")
         .slice(0, 12)
         .map((it) => ({
-          id: `patrol-${it.id}`, status: "success" as const, trigger: "scheduled" as const,
-          timeLabel: it.timeLabel || formatRunTime(it.createdAt), durationLabel: "1.4s",
+          id: `patrol-${it.id}`, status: "activity" as const, trigger: "scheduled" as const,
+          timeLabel: it.timeLabel || formatRunTime(it.createdAt), durationLabel: "",
           output: it.description, sessionId: it.sessionId,
         }))
     : [];
@@ -306,7 +329,7 @@ export function BotScheduledTaskDetailPane(props: {
         )}
         <div className="qj-sched-topbar-right">
           <span className={`qj-sched-status-pill ${isRunning ? "running" : isEnabled ? "enabled" : "paused"}`}>
-            {isRunning ? "运行中" : isEnabled ? "已定时" : "已暂停"}
+            {pending ? "处理中…" : isRunning ? "运行中" : isEnabled ? "已定时" : "已暂停"}
           </span>
           {showCloseButton && (
             <button type="button" aria-label="关闭预定任务" className="qj-muse-modal-close" onClick={onClose}><X size={16} strokeWidth={1.85} /></button>
@@ -327,16 +350,16 @@ export function BotScheduledTaskDetailPane(props: {
           </div>
 
           <div className="qj-sched-detail-hero-actions">
-            <button type="button" role="switch" aria-checked={isEnabled} aria-label={isEnabled ? "暂停此预定任务" : "启用此预定任务"} className="qj-sched-switch" onClick={() => void sched.toggleTaskEnabled(task)}>
+            <button type="button" role="switch" aria-checked={isEnabled} aria-label={isEnabled ? "暂停此预定任务" : "启用此预定任务"} className="qj-sched-switch" disabled={pending} onClick={() => void sched.toggleTaskEnabled(task)}>
               <span className="qj-sched-switch-thumb" />
             </button>
-            <button type="button" className="qj-sched-ghost-pill" disabled={isRunning} onClick={() => void sched.runTaskNow(task)}><Play size={12} /><span>立即运行</span></button>
+            <button type="button" className="qj-sched-ghost-pill" disabled={isRunning || pending} onClick={() => void sched.runTaskNow(task)}><Play size={12} /><span>立即运行</span></button>
           </div>
         </div>
 
         <div className="qj-sched-prompt-box">
           {isHeartbeat
-            ? `按每 ${snapshot.pacing.heartbeatIntervalMinutes} 分钟静默唤醒分身，巡检收件箱、连接器通知与活跃目标，仅在有价值发现时主动推送动态简报。`
+            ? `按每 ${snapshot.pacing.heartbeatIntervalMinutes} 分钟静默唤醒分身，检查已连接的服务。`
             : task.prompt || "按设定周期自动在后台运行并留存会话记录。"}
         </div>
 
@@ -352,12 +375,15 @@ export function BotScheduledTaskDetailPane(props: {
             <div className="qj-sched-runs-list">
               {displayRuns.map((run) => {
                 const expanded = expandedRunId === run.id;
-                const statusZh = run.status === "running" ? "运行中" : run.status === "success" ? "成功" : "失败";
-                const dotCls = run.status === "running" ? "run" : run.status === "success" ? "ok" : "err";
+                const statusZh = {
+                  running: "运行中", success: "成功", error: "失败", cancelled: "已取消",
+                  interrupted: "已中断", "timed-out": "已超时", activity: "巡检记录",
+                }[run.status];
+                const dotCls = run.status === "activity" ? "" : run.status === "running" ? "run" : run.status === "success" ? "ok" : "err";
                 return (
                   <div key={run.id} className="qj-sched-run-card">
                     <button type="button" className="qj-sched-run-row" onClick={() => setExpandedRunId(expanded ? null : run.id)}>
-                      <span className="qj-sched-run-left"><span className={`qj-sched-run-dot ${dotCls}`} /><span>{`${statusZh} · ${run.trigger}`}</span></span>
+                      <span className="qj-sched-run-left"><span className={`qj-sched-run-dot ${dotCls}`} /><span>{run.status === "activity" ? statusZh : `${statusZh} · ${run.trigger === "manual" ? "手动运行" : "计划运行"}`}</span></span>
                       <span className="qj-sched-run-right"><span>{run.timeLabel}</span>{run.durationLabel !== "" && <span>{run.durationLabel}</span>}</span>
                     </button>
                     {expanded && (
@@ -389,9 +415,9 @@ export function BotScheduledTaskDetailPane(props: {
         </div>
 
         {isHeartbeat ? (
-          <button type="button" className="qj-sched-ghost-pill" onClick={() => void sched.toggleTaskEnabled(task)}>{isEnabled ? "暂停巡检" : "恢复巡检"}</button>
+          <button type="button" className="qj-sched-ghost-pill" disabled={pending} onClick={() => void sched.toggleTaskEnabled(task)}>{isEnabled ? "暂停巡检" : "恢复巡检"}</button>
         ) : (
-          <button type="button" className="qj-sched-danger-pill" onClick={() => { if (!confirmDelete) { setConfirmDelete(true); return; } void sched.deleteTask(task.id).then(() => onDeletedTask()); }}>
+          <button type="button" className="qj-sched-danger-pill" disabled={pending} onClick={() => { if (!confirmDelete) { setConfirmDelete(true); return; } void sched.deleteTask(task.id).then((deleted) => { if (deleted) onDeletedTask(); else setConfirmDelete(false); }); }}>
             <Trash2 size={13} /><span>{confirmDelete ? "确认删除" : "删除"}</span>
           </button>
         )}

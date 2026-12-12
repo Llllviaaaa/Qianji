@@ -85,7 +85,7 @@ export interface SessionRpcMethodMap {
   "permission.set": { params: PermissionSetParams; result: AppendResult };
   "plan.get": { params: SessionRef; result: PlanGetResult };
   "checkpoint.list": { params: SessionRef; result: CheckpointListResult };
-  "checkpoint.diff": { params: CheckpointParams; result: CheckpointDiffResult };
+  "checkpoint.diff": { params: CheckpointParams & { previewPaths?: string[] }; result: CheckpointDiffResult };
   "checkpoint.restore": { params: CheckpointParams; result: CheckpointDiffResult };
 
   "ui.pending": { params: Empty; result: UiPendingResult };

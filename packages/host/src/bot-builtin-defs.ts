@@ -74,6 +74,7 @@ export function createScopedWebServerPlugin(
           return parentWebServer.server;
         },
         listen: (port: number) => parentWebServer.listen(port),
+        boundPort: () => parentWebServer.boundPort(),
         admit: (req: IncomingMessage) => parentWebServer.admit(req),
         register: (route: WebRoute) => {
           const rewritten: WebRoute = route.path === "/plugins"
@@ -154,14 +155,16 @@ export function botBuiltinPluginDefinitions(params: BotBuiltinDefsParams): Built
       inject: ["credentials"],
       config: { store: params.secretStore },
     }),
-    botDef("bot-mode", "AI 分身引擎 (bot-mode)", "Bot 独立执行引擎（BotCompanionHarness）、连接器与主动巡检", botPlugin, {
+    botDef("bot-mode", "AI 分身引擎 (bot-mode)", "分身运行所需的后台引擎，管理会话、数据和审批。可单独隐藏「Bot 分身入口」或停用巡检、简报等业务插件。", botPlugin, {
       canDisable: false,
       canOverride: false,
+      targets: ["bot"],
       inject: ["sessions", "tools"],
-      provides: ["agents", "botHarness"],
+      provides: ["agents", "botHarness", "botConnectorRuntime", "botFeatureRuntime"],
       config: {
         dataDir: botDataDir,
         asPrimaryAgent: true,
+        managedFeatures: true,
         defaultModel: params.defaultModel,
         ...(config.bot.displayName ? { displayName: config.bot.displayName } : {}),
         ...(config.bot.avatarPreset ? { avatarPreset: config.bot.avatarPreset } : {}),
@@ -181,6 +184,18 @@ export function botBuiltinPluginDefinitions(params: BotBuiltinDefsParams): Built
         onMcpServersChanged: params.onMcpServersChanged,
       },
     }),
+    ...botPlugin.botFeaturePlugins.map(({ id, name, description, plugin }) =>
+      botDef(id, name, description, plugin, { targets: ["bot"], inject: plugin.inject, canDisable: true, canOverride: true })),
+    ...botPlugin.botConnectorPlugins.map(({ id, name, description, plugin, dependencies }) =>
+      botDef(id, name, description, plugin, {
+        targets: ["bot"], builtinDependencies: dependencies, inject: plugin.inject, canDisable: true, canOverride: true,
+      })),
+    ...botPlugin.botOAuthPlugins.map(({ pluginId, name, description, plugin, owner, dependencies }) =>
+      botDef(pluginId, name, description, plugin, {
+        targets: ["bot"], builtinDependencies: dependencies,
+        inject: plugin.inject,
+        config: { servers: botMcpConfig.servers?.filter((s) => botPlugin.presetOwner(s.id) === owner) },
+      })),
     botDef("llm-openai-compat", "OpenAI Chat Completions 协议 (llm-openai-compat)", "OpenAI 兼容流式协议适配器", llmOpenaiCompat, { inject: ["llm", "credentials"] }),
     botDef("llm-openai-responses", "OpenAI Responses 协议 (llm-openai-responses)", "OpenAI Responses 流式适配器", llmOpenaiResponses, { inject: ["llm", "credentials"] }),
     botDef("llm-anthropic", "Anthropic Messages 协议 (llm-anthropic)", "Claude Messages 流式适配器", llmAnthropic, { inject: ["llm", "credentials"] }),
@@ -226,21 +241,29 @@ export function botBuiltinPluginDefinitions(params: BotBuiltinDefsParams): Built
         instructions: "",
         bundledSkillsDirs: params.bundledSkillsDirs ?? (() => resolveDesktopBundledSkillRoots()),
         pluginSkills: createPluginSkillsResolver(params.manager, "bot"),
+        excludeBundledSkills: ["swarm-coordinator", "swarm-monitor"],
       },
     }),
     botDef("intelligent-ui", "Intelligent UI 交互式界面 (intelligent-ui)", "支持在 Bot 对话流内渲染交互界面", intelligentUi, {
       enabled: config.intelligentUi.enabled,
       inject: ["sessions", "tools", "systemPrompt"],
     }),
-    botDef("memory", "Bot 独立长期记忆 (memory)", "将 Bot 长期记忆独立存于 bot-harness/memory.md", memory, {
-      inject: ["tools", "systemPrompt"],
+    botDef("memory", "Bot 独立长期记忆 (memory)", "管理分身长期记忆和偏好学习，停用后保留原记录。", {
+      name: memory.name,
+      inject: [...memory.inject, "botFeatureRuntime", "rpc"],
+      apply(ctx: Context, settings: memory.Config) {
+        memory.apply(ctx, settings);
+        botPlugin.mountBotMemory(ctx);
+      },
+    }, {
+      inject: ["tools", "systemPrompt", "botFeatureRuntime", "rpc"],
       config: { file: join(botDataDir, "memory.md"), userEnabled: true, projectEnabled: false },
     }),
     botDef("mcp", "Bot 独立 MCP 桥接 (mcp)", "仅连接 Bot 专属配置与连接器的 MCP 服务器", botMcpHostPlugin, {
       enabled: config.mcp.enabled !== false,
       inject: ["sessions", "tools", "ui"],
       provides: ["mcp"],
-      config: { ...botMcpConfig, servers: botMcpConfig.servers ?? [] },
+      config: { ...botMcpConfig, servers: (botMcpConfig.servers ?? []).filter((s) => !botPlugin.presetOwner(s.id)) },
     }),
     botDef("computer", "本机桌面控制 (computer)", "Bot 桌面控制工具", computer, {
       enabled: config.computer.enabled,
@@ -252,7 +275,7 @@ export function botBuiltinPluginDefinitions(params: BotBuiltinDefsParams): Built
       inject: ["tools", "ui", "sessions"],
       config: config.browser,
     }),
-    botDef("schedule", "Bot 独立定时任务 (schedule)", "独立管理与执行 Bot 后台例行巡检任务", Schedule, {
+    botDef("schedule", "Bot 独立定时任务 (schedule)", "管理和执行 Bot 的单次提醒与周期任务。主动巡检由独立插件控制。", Schedule, {
       inject: ["sessions", "agents", "ui"],
       provides: ["schedule"],
       config: {

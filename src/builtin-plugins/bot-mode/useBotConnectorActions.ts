@@ -2,7 +2,7 @@
  * Connection, OAuth 2.1, Google Workspace MCP, GitHub CLI, and permission mutation
  * controller hook for `BotConnectorDetailView` (`useBotConnectorActions.ts`).
  */
-import { useRef, useState } from "react";
+import { useState } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { useBotRpcService, useFrontendService } from "@qianji/client";
 import type {
@@ -12,9 +12,12 @@ import type {
   McpServerConfig,
 } from "@qianji/protocol";
 import type { ConnectorCatalogEntry, ResolvedConnectorState } from "./botConnectorCatalog";
-import type { ConnectorModalKind } from "./BotConnectorModals";
-import type { GitHubDeviceFlowStartResult } from "@qianji/protocol";
-import { botDataStore, useBotController } from "./botStore";
+import { useBotAccountActions } from "./useBotAccountActions";
+import { useFeatureRpc } from "./botFeatureRpc";
+import { reconnectBotMcp } from "./botMcpConnection";
+import { useBotMutation } from "./botMutation";
+import { applyBotActionSnapshot } from "./botUiAtoms";
+import { useBotController } from "./botStore";
 
 const nowMs = (): number => Date.now();
 
@@ -30,116 +33,43 @@ export function useBotConnectorActions({
   readonly onPluginMutated?: () => void;
 }) {
   const ctrl = useBotController(ctx);
-  const rpcService = useBotRpcService(ctx);
-  const workspaceService = useFrontendService("workspaceService", ctx);
+  const rpcService = useFeatureRpc(useBotRpcService(ctx));
   const navigationService = useFrontendService("navigationService", ctx);
 
+  const mutate = useBotMutation(navigationService);
   const [oauthBusy, setOauthBusy] = useState(false);
-  const [githubModalOpen, setGithubModalOpen] = useState(false);
-  const [githubDeviceFlow, setGithubDeviceFlow] = useState<GitHubDeviceFlowStartResult | null>(null);
   const [pluginConfigOpen, setPluginConfigOpen] = useState(false);
   const [pluginConfigHint, setPluginConfigHint] = useState<string | undefined>(undefined);
-  const [modalKind, setModalKind] = useState<ConnectorModalKind>(null);
-  const deviceFlowSessionRef = useRef(0);
 
-  const saveMcpServerConfig = async (serverConfig: McpServerConfig) => {
-    if (!rpcService) return;
-    const saved = await rpcService.call("bot.mcp.save", {
+  const saveMcpServerConfig = async (serverConfig: McpServerConfig, current: () => boolean = () => true) => {
+    if (!current()) return false;
+    const saved = await mutate("保存 MCP", () => rpcService?.call("bot.mcp.save", {
       server: serverConfig,
-    });
-    if (saved?.snapshot) botDataStore.set(saved.snapshot);
-    await rpcService.call("mcp.reconnect", { serverId: serverConfig.id }).catch(() => undefined);
+    }), (r) => !!r.snapshot);
+    if (!saved || !rpcService || !current()) return false;
+    applyBotActionSnapshot(saved.snapshot);
+    const connected = await reconnectBotMcp(rpcService, serverConfig.id);
+    if (!current()) return false;
     await ctrl.refresh();
+    if (!current()) return false;
+    if (!connected) navigationService?.showToast("MCP 配置已保存，未能连接，请检查服务后重试", "warning");
+    return connected;
   };
 
-  const removeMcpServerConfig = async (serverId?: string) => {
-    if (!rpcService || !serverId) return;
-    const removed = await rpcService.call("bot.mcp.remove", {
-      serverId,
-    });
-    if (removed?.snapshot) botDataStore.set(removed.snapshot);
-    await rpcService.call("mcp.reconnect", {}).catch(() => undefined);
+  const removeMcpServerConfig = async (serverId: string, current: () => boolean = () => true) => {
+    if (!current()) return false;
+    const removed = await mutate("移除 MCP", () => rpcService?.call("bot.mcp.remove", { serverId }), (r) => !!r.snapshot);
+    if (!current()) return false;
+    if (removed) applyBotActionSnapshot(removed.snapshot);
+    return !!removed;
   };
 
-  const cancelGitHubDeviceFlow = () => {
-    deviceFlowSessionRef.current += 1;
-    setGithubDeviceFlow(null);
-    setOauthBusy(false);
-  };
-
-  const startGitHubDeviceFlowPolling = (flow: GitHubDeviceFlowStartResult) => {
-    if (!rpcService) return;
-    deviceFlowSessionRef.current += 1;
-    const sessionToken = deviceFlowSessionRef.current;
-    setGithubDeviceFlow(flow);
-    setOauthBusy(true);
-    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-      void navigator.clipboard.writeText(flow.userCode).catch(() => undefined);
-    }
-    void rpcService
-      .call("bot.connector.githubDeviceFlowPoll", { flowId: flow.flowId })
-      .then(async (pollRes) => {
-        if (deviceFlowSessionRef.current !== sessionToken) return;
-        if (pollRes.serverConfig) await saveMcpServerConfig(pollRes.serverConfig);
-        if (pollRes.snapshot) botDataStore.set(pollRes.snapshot);
-        setGithubDeviceFlow(null);
-        setOauthBusy(false);
-        navigationService?.showToast(
-          `已登录授权并连接 GitHub${pollRes.accountLabel ? `（${pollRes.accountLabel}）` : ""}`,
-          "info",
-        );
-      })
-      .catch((err) => {
-        if (deviceFlowSessionRef.current !== sessionToken) return;
-        setGithubDeviceFlow(null);
-        setOauthBusy(false);
-        navigationService?.showToast(err instanceof Error ? err.message : "GitHub 浏览器授权未完成", "warning");
-      });
-  };
+  const account = useBotAccountActions(ctx, entry, saveMcpServerConfig, removeMcpServerConfig, ctrl.refresh);
 
   const connectOneClick = async (forceInteractive = false) => {
     if (!entry) return;
-
-    if (entry.authMode === "github-mcp") {
-      if (!rpcService) return;
-      let enteredDeviceFlow = false;
-      setOauthBusy(true);
-      try {
-        const res = await rpcService.call("bot.connector.githubOAuthConnect", {
-          forceInteractive,
-        });
-        if (res.status === "connected") {
-          if (res.serverConfig) await saveMcpServerConfig(res.serverConfig);
-          if (res.snapshot) botDataStore.set(res.snapshot);
-          navigationService?.showToast(
-            `已登录授权并连接 GitHub${res.accountLabel ? `（${res.accountLabel}）` : ""}`,
-            "info",
-          );
-          return;
-        }
-        if (res.status === "device_flow" && res.flowId && res.userCode && res.verificationUri) {
-          enteredDeviceFlow = true;
-          startGitHubDeviceFlowPolling({
-            flowId: res.flowId,
-            userCode: res.userCode,
-            verificationUri: res.verificationUri,
-            expiresIn: res.expiresIn ?? 900,
-            interval: res.interval ?? 5,
-          });
-          return;
-        }
-        if (res.status === "needs_app_credentials") {
-          setGithubModalOpen(true);
-        }
-      } catch (err) {
-        navigationService?.showToast(err instanceof Error ? err.message : "GitHub 账号授权未完成", "warning");
-      } finally {
-        if (!enteredDeviceFlow) {
-          setOauthBusy(false);
-        }
-      }
-      return;
-    }
+    if (entry.authMode === "google-oauth") return account.connectGoogle(forceInteractive);
+    if (entry.authMode === "github-mcp") return account.connectGitHub(forceInteractive);
 
     if (entry.authMode === "mcp-oauth" && entry.mcpPreset) {
       if (!rpcService) return;
@@ -152,8 +82,7 @@ export function useBotConnectorActions({
           mcpUrl: entry.mcpPreset.url,
           trustedReadOnly: entry.mcpPreset.trustedReadOnly,
         });
-        await saveMcpServerConfig(res.serverConfig);
-        if (res.snapshot) botDataStore.set(res.snapshot);
+        if (!await saveMcpServerConfig(res.serverConfig)) return;
         navigationService?.showToast(`已完成官方 OAuth 2.1 授权并连接 ${entry.name}`, "info");
       } catch (err) {
         navigationService?.showToast(err instanceof Error ? err.message : "OAuth 授权未完成", "warning");
@@ -164,7 +93,7 @@ export function useBotConnectorActions({
     }
 
     if (entry.authMode === "mcp-direct" && entry.mcpPreset) {
-      await saveMcpServerConfig({
+      if (!await saveMcpServerConfig({
         id: entry.mcpPreset.serverId,
         name: entry.mcpPreset.name,
         enabled: true,
@@ -177,8 +106,8 @@ export function useBotConnectorActions({
         url: entry.mcpPreset.url,
         headers: {},
         trustedReadOnly: entry.mcpPreset.trustedReadOnly,
-      });
-      await ctrl.configureBot({
+      })) return;
+      if (!await ctrl.configureBot({
         appPolicies: {
           [entry.id]: {
             connected: true,
@@ -188,7 +117,7 @@ export function useBotConnectorActions({
             policy: entry.mcpPreset.trustedReadOnly ? "read-only-auto" : "low-risk-auto",
           },
         },
-      });
+      })) return;
       navigationService?.showToast(`已连接 ${entry.name}`, "info");
       return;
     }
@@ -220,67 +149,26 @@ export function useBotConnectorActions({
       return;
     }
 
-    if (entry.authMode === "folder-picker") {
-      const picked = await workspaceService?.pickFolder().catch(() => null);
-      if (!picked?.trim()) return;
-      await ctrl.configureBot({
-        meetingsIm: { meetingNotesEnabled: true, meetingNotesDir: picked.trim() },
-        appPolicies: {
-          [entry.id]: {
-            connected: true,
-            authKind: "local",
-            accountLabel: picked.trim(),
-            connectedAt: nowMs(),
-            policy: "read-only-auto",
-          },
-        },
-      });
-      await ctrl.testConnector("meeting_notes");
-      return;
-    }
-
-    setModalKind(entry.authMode === "imap-modal" ? "imap" : "webhook");
+    navigationService?.showToast("连接器未提供完整的授权配置", "warning");
   };
 
   const handleDisconnect = async () => {
     if (!entry) return;
+    if (entry.authMode === "google-oauth" || entry.authMode === "github-mcp") return account.disconnectAccount();
     if ((entry.authMode === "plugin" || entry.authMode === "browser") && entry.pluginItem) {
-      await rpcService?.call("bot.connector.pluginDisconnect", { connectorId: entry.id }).catch(() => undefined);
+      if (!await mutate("断开插件", () => rpcService?.call("bot.connector.pluginDisconnect", { connectorId: entry.id }), (r) => r.ok)) return;
       onPluginMutated?.();
       navigationService?.showToast(`已断开「${entry.name}」`, "info");
       return;
     }
-    if (entry.authMode === "github-mcp") {
-      const res = await rpcService
-        ?.call("bot.connector.githubOAuthDisconnect", {})
-        .catch(() => undefined);
-      if (entry.mcpPreset) {
-        await removeMcpServerConfig(entry.mcpPreset.serverId);
-      }
-      if (res?.snapshot) botDataStore.set(res.snapshot);
-      await ctrl.refresh();
-      navigationService?.showToast(`已断开「${entry.name}」`, "info");
-      return;
-    }
     if (entry.mcpPreset) {
-      await rpcService
-        ?.call("bot.connector.oauthDisconnect", {
-          serverId: entry.mcpPreset.serverId,
-          connectorId: entry.id,
-        })
-        .catch(() => undefined);
-      await removeMcpServerConfig(entry.mcpPreset.serverId);
+      const serverId = entry.mcpPreset.serverId;
+      if (!await mutate("断开授权", () => rpcService?.call("bot.connector.oauthDisconnect", {
+        serverId, connectorId: entry.id,
+      }), (r) => r.ok)) return;
+      if (!await removeMcpServerConfig(serverId)) return;
     }
-    await ctrl.configureBot({
-      appPolicies: { [entry.id]: null },
-      ...(entry.id === "github" ? { github: { enabled: false } } : {}),
-      ...(entry.id === "notion" ? { notion: { enabled: false } } : {}),
-      ...(entry.id === "calendar" ? { calendar: { enabled: false } } : {}),
-      ...(entry.id === "slack" ? { slack: { enabled: false } } : {}),
-      ...(entry.id === "meeting_notes" ? { meetingsIm: { meetingNotesEnabled: false } } : {}),
-      ...(entry.id === "custom_webhook" ? { customWebhook: { enabled: false } } : {}),
-      ...(entry.id === "gmail" || entry.id === "outlook" || entry.id === "imap_email" ? { email: { enabled: false } } : {}),
-    });
+    if (!await ctrl.configureBot({ appPolicies: { [entry.id]: null } })) return;
     navigationService?.showToast(`已断开「${entry.name}」`, "info");
   };
 
@@ -289,11 +177,7 @@ export function useBotConnectorActions({
     const legacyPerm: BotConnectorPermission = tier === "strict-read-only" ? "read-only" : "ask-write";
     await ctrl.configureBot({
       appPolicies: { [entry.id]: { policy: tier, connected: true } },
-      ...(entry.id === "github" ? { github: { permission: legacyPerm } } : {}),
-      ...(entry.id === "notion" ? { notion: { permission: legacyPerm } } : {}),
-      ...(entry.id === "slack" ? { slack: { permission: legacyPerm } } : {}),
-      ...(entry.id === "custom_webhook" ? { customWebhook: { permission: legacyPerm } } : {}),
-      ...(entry.id === "gmail" || entry.id === "outlook" || entry.id === "imap_email" ? { email: { permission: legacyPerm } } : {}),
+      ...(entry.authMode === "github-mcp" ? { github: { permission: legacyPerm } } : {}),
     });
   };
 
@@ -305,19 +189,12 @@ export function useBotConnectorActions({
   };
 
   return {
-    oauthBusy,
-    githubModalOpen,
-    setGithubModalOpen,
-    githubDeviceFlow,
-    startGitHubDeviceFlowPolling,
-    cancelGitHubDeviceFlow,
-    saveMcpServerConfig,
+    ...account,
+    oauthBusy: oauthBusy || account.accountBusy,
     pluginConfigOpen,
     setPluginConfigOpen,
     pluginConfigHint,
     setPluginConfigHint,
-    modalKind,
-    setModalKind,
     connectOneClick,
     handleDisconnect,
     updatePolicyTier,

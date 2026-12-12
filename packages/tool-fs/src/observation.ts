@@ -180,7 +180,7 @@ export function appendWritethroughDiagnostics(
   if (timeoutMs <= 0) return;
   ctx.on("tools/execute", async (call, env, next) => {
     const output = await next();
-    if (output.isError === true || (call.name !== "edit" && call.name !== "write")) return output;
+    if (env.skipWorkspaceDiagnostics || output.isError === true || (call.name !== "edit" && call.name !== "write")) return output;
     const rawPath = typeof call.args.path === "string" ? call.args.path : undefined;
     if (rawPath === undefined || rawPath.trim() === "" || env.signal.aborted) return output;
 

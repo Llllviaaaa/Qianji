@@ -1,0 +1,24 @@
+{
+  "name": "workflow-runner",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "按项目保存审查、修改和复核模板，预览后逐步执行。记录工具证据和费用，只重试失败步骤。",
+  "author": "千机",
+  "keywords": ["工作流", "验证"],
+  "market": {
+    "category": "效率工具",
+    "capabilities": ["分步运行可重复工作流", "查看每一步的执行证据"],
+    "compatibility": "随当前版本提供",
+    "order": 60
+  },
+  "qianji": {
+    "id": "workflow-runner",
+    "name": "开发工作流",
+    "host": "./host.ts",
+    "client": "./client.tsx",
+    "targets": ["agent"],
+    "inject": ["rpc", "sessions", "agents", "tools", "hostInfo"],
+    "contributes": { "slots": ["hub.pages"] }
+  }
+}

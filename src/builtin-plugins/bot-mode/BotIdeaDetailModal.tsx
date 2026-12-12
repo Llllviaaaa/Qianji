@@ -1,3 +1,4 @@
+import { ideaUnavailable } from "./botFeatures";
 /**
  * 1:1 Meta Muse `点子` Blueprint Package Preview Modal (`BotIdeaDetailModal.tsx`).
  *
@@ -108,6 +109,7 @@ export function BotIdeaDetailModal(props: {
     idea.reason ||
     "我会先只读核实相关上下文与约束条件，按步骤准备好交付产物；凡是涉及写操作或需要你拍板的地方，都会先停下来等你确认。";
 
+  const blocked = ideaUnavailable(snapshot, idea);
   const handleLaunch = async () => {
     setLaunching(true);
     try {
@@ -233,11 +235,12 @@ export function BotIdeaDetailModal(props: {
             type="button"
             className="qj-muse-cta-full-pill"
             data-testid="idea-modal-launch-btn"
-            disabled={launching}
+            disabled={launching || blocked !== null}
+            title={blocked ?? undefined}
             onClick={() => void handleLaunch()}
           >
             <WandSparkles size={16} strokeWidth={1.9} />
-            <span>{launching ? "正在启动…" : "立即开始"}</span>
+            <span>{blocked ?? (launching ? "正在启动…" : "立即开始")}</span>
           </button>
         </footer>
       </div>

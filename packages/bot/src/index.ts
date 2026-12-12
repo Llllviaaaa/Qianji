@@ -2,28 +2,32 @@
  * Built-in Host `bot` Cordis plugin.
  *
  * Mounts:
- * 1. `BotStateStore` + real 4-app `ConnectorHub` (`Email`, `Calendar`, `ProcessSensor`, `Meetings/IM`)
+ * 1. `BotStateStore` and the runtime shared by independently mounted connector providers
  * 2. Independent `BotCompanionHarness` (`ctx.botHarness`) for caring companion turns & reflection
- * 3. `ProactivePulseEngine` (background Heartbeat patrol with quiet-hours & focus-aware delivery)
+ * 3. Lifecycle bridges for independently mounted Bot features
  * 4. Outbound `tools/pre-execute` safety boundary & JSON-RPC `bot.*` API (`bot-rpc.ts`)
  */
 import type { Context } from "@deepseek-ai/cordis";
 import "@qianji/schedule";
-import type { ScheduledRun } from "@qianji/schedule";
+import { botFeaturePlugins, mountBotMemory, mountBotSchedule } from "./bot-feature-plugins.ts";
+import { botConnectorPlugins } from "./connector-plugins.ts";
+import { featureTools, isRemoteGui } from "./bot-features.ts";
+import { LOCAL_COMPUTER_NATIVE_TOOL_NAMES } from "./harness/bot-tools.ts";
+import { REMOTE_BOX_NATIVE_TOOL_NAMES } from "./harness/bot-computer-native-tools.ts";
 import "@qianji/session";
 import "@qianji/tools";
 import { McpOAuthTokenStore } from "./mcp-oauth-store.ts";
+import { mcpAuth } from "./connectors/oauth-lifecycle.ts";
 import { HostConnectorsService } from "./plugin-connectors.ts";
 import { registerBotRpcMethods } from "./bot-rpc.ts";
 import { BOT_WORKSPACE_INTERCEPTED_TOOLS } from "./computer/bot-computer-tools.ts";
 import { LocalPathGuardError } from "./computer/local-path-guard.ts";
 import { VirtualComputerManager } from "./computer/manager.ts";
-import { registerGitHubConnectorTools } from "./connectors/github-tools.ts";
-import { registerGoogleWorkspaceTools } from "./connectors/google-workspace-tools.ts";
 import { BotCompanionHarness } from "./harness/bot-harness.ts";
 import { ProactivePulseEngine } from "./harness/bot-proactive-pulse.ts";
 import { createBotHarnessHost } from "./harness/bot-tools-host.ts";
-import { listConnectorsForPlugin, resolvePluginConnectorIdForTool } from "./plugin-connector-rpc.ts";
+import { checkConnectorTool } from "./connector-tool-approval.ts";
+import { listConnectorsForPlugin } from "./connectors/plugin-identity.ts";
 import { BotStateStore, type BotStoreConfig } from "./store.ts";
 
 export { BotCompanionHarness, BotStateStore, LocalPathGuardError, ProactivePulseEngine, VirtualComputerManager, type BotStoreConfig };
@@ -37,7 +41,8 @@ declare module "@deepseek-ai/cordis" {
 
 export const name = "qianji-bot";
 export const inject = ["sessions", "tools"];
-export const provide = ["botHarness"];
+export const provide = ["botHarness", "botConnectorRuntime", "botFeatureRuntime"];
+export { botFeaturePlugins, mountBotMemory };
 
 const EXTERNAL_SIDE_EFFECT_RE =
   /\b(?:gh\s+pr\s+(?:comment|merge|close|review|create)|gh\s+issue\s+(?:comment|create|close)|git\s+push|sendmail|msmtp)\b/i;
@@ -48,25 +53,19 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
   }
   const credentials = ctx.get("credentials");
   const mcpOAuthStore = new McpOAuthTokenStore(() => ctx.get("credentials"));
-  const store = new BotStateStore(ctx.sessions, config, credentials);
+  const store = new BotStateStore(ctx.sessions, { ...config, managedFeatures: true }, credentials);
   store.connectorsHub.setMcpGetter(() => ctx.get("mcp"));
-  store.connectorsHub.setOAuthStore(mcpOAuthStore);
-  const disposeGoogleTools = registerGoogleWorkspaceTools(ctx.tools, mcpOAuthStore);
-  const disposeGitHubTools = registerGitHubConnectorTools(ctx.tools, mcpOAuthStore);
   ctx.inject(["mcp"], (inner) => {
-    inner.mcp.setAuthProvider(mcpOAuthStore);
+    inner.mcp.setAuthProvider(mcpAuth(mcpOAuthStore, store.connectorsHub.native));
   });
   store.computer.attachBroadcaster((channel, payload) => {
     ctx.get("rpc")?.broadcast(channel, payload);
   });
-  ctx.inject(["webServer"], (wsCtx) => {
-    store.computer.attachWebServer(wsCtx.get("webServer"));
-  });
-
   const notifyUpdated = (reason: string, extra?: Record<string, unknown>) => {
     ctx.get("rpc")?.broadcast("bot/updated", { reason, ts: Date.now(), ...extra });
   };
 
+  ctx.provide("botConnectorRuntime", { store, mcpOAuthStore, notifyUpdated });
   const offConnectors = ctx.get("connectors")?.onChange(() => {
     notifyUpdated("plugin-connectors-changed");
   });
@@ -75,16 +74,22 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
     const manager = config.pluginManager?.();
     const connectorsSvc = ctx.get("connectors");
     const isBot = store.isBotSession(sessionId);
+    if (featureTools.has(def.name)) {
+      if (!isBot) return false;
+      if (!store.isRemoteBoxEnabled && REMOTE_BOX_NATIVE_TOOL_NAMES.has(def.name)) return false;
+      if (store.computer.localExec.getPermission() === "never" && LOCAL_COMPUTER_NATIVE_TOOL_NAMES.has(def.name)) return false;
+    }
     if (!def.pluginId && def.connectorId) {
       return isBot && store.isAppPolicyConnectedSync(def.connectorId);
     }
     if (isBot) {
+      if (def.group?.startsWith("mcp_") && !store.connectorsHub.native.allowsServer(def.group.slice(4))) return false;
       if (def.name === "bg_process" || def.name === "diagnostics" || def.name === "request_permission") {
         return false;
       }
       if (
         store.computer.localExec.getPermission() === "never" &&
-        (def.group === "computer" || def.name.startsWith("computer_"))
+        (def.group === "computer" || def.name.startsWith("computer_")) && !isRemoteGui(def)
       ) {
         return false;
       }
@@ -100,10 +105,10 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
           connectorsSvc,
         );
         if (def.connectorId) {
-          return store.isAppPolicyConnectedSync(def.connectorId);
+          return store.isAppPolicyConnectedSync(def.connectorId, def.pluginId);
         }
         if (pluginConns.length > 0) {
-          return pluginConns.some((c) => store.isAppPolicyConnectedSync(c.id));
+          return pluginConns.length === 1 && store.isAppPolicyConnectedSync(pluginConns[0].id, def.pluginId);
         }
       }
       return true;
@@ -146,43 +151,18 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
     ctx.provide("agents", botHarness);
   }
 
-  const pulseEngine = new ProactivePulseEngine({
-    ctx,
-    get botWorkspaceDir() {
-      return store.botWorkspaceDir;
-    },
-    ensureLoaded: () => store.ensureLoaded(),
-    persist: () => store.persist(),
-    collectDelta: async (nowMs) => {
-      const base = await store.collectConnectorDelta(nowMs);
-      const st = await store.ensureLoaded();
-      const connectorsSvc = ctx.get("connectors");
-      for (const reg of connectorsSvc?.list() ?? []) {
-        if (!reg.patrol) continue;
-        const pol = st.connectorConfigs?.appPolicies?.[reg.id];
-        if (!pol?.connected || pol.backgroundSync === false) continue;
-        const items = await reg.patrol().catch(() => []);
-        for (const item of items) {
-          await store.createFeedItem(item.title, item.summary, item.seedPrompt);
-        }
-      }
-      return base;
-    },
-    stageOutboundDraft: async (input) => {
-      const staged = await harnessHost.stageOutboundApproval(input);
-      return staged.id;
-    },
-  });
-  pulseEngine.start();
+  ctx.provide("botFeatureRuntime", { store, harnessHost, notifyUpdated });
+  ctx.inject(["schedule", "botFeatureRuntime"], mountBotSchedule);
+  // Hosts embedding the package directly do not have a plugin manager to mount built-ins.
+  if (!config.managedFeatures) {
+    ctx.inject(["botFeatureRuntime", "rpc"], mountBotMemory);
+    for (const { plugin } of [...botConnectorPlugins, ...botFeaturePlugins]) ctx.plugin(plugin);
+  }
 
   ctx.effect(() => async () => {
     offConnectors?.();
-    disposeGitHubTools();
-    disposeGoogleTools();
-    pulseEngine.stop();
     ctx.tools.setSessionFilter(undefined);
     await store.computer.dispose();
-    await store.liveView.close();
   });
 
   // Queue external side-effect shell commands and enforce connected MCP & Plugin Connector policies in Bot sessions.
@@ -192,60 +172,10 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
       if (!store.isBotSession(env.sessionId)) return undefined;
 
       const def = ctx.tools.get(call.name);
-      const manager = config.pluginManager?.();
-      const connectorsSvc = ctx.get("connectors");
-      const pluginConnId = def ? resolvePluginConnectorIdForTool(def, manager, connectorsSvc) : undefined;
-      const mcpServerId = def?.group?.startsWith("mcp_") ? def.group.slice(4) : undefined;
-      const appKey =
-        pluginConnId ??
-        def?.connectorId ??
-        (mcpServerId
-          ? mcpServerId.startsWith("preset-mcp-")
-            ? mcpServerId.slice("preset-mcp-".length)
-            : mcpServerId
-          : undefined);
+      const connectorDecision = await checkConnectorTool(ctx, store, config.pluginManager?.(), call, env);
+      if (connectorDecision) return connectorDecision;
 
-      if (def && appKey) {
-        const st = await store.ensureLoaded();
-        const policyCfg =
-          st.connectorConfigs?.appPolicies?.[appKey] ??
-          (mcpServerId ? st.connectorConfigs?.appPolicies?.[mcpServerId] : undefined);
-        if (policyCfg) {
-          const override = policyCfg.actionPermissions?.[call.name];
-          if (override === "deny" || (policyCfg.policy === "strict-read-only" && def.readOnly !== true)) {
-            return { deny: true, reason: `连接器「${appKey}」权限策略已禁用写操作：${call.name}` };
-          }
-          if (override === "allow" && policyCfg.policy !== "always-ask") {
-            return { allow: true };
-          }
-          const needsApproval =
-            override === "ask" ||
-            policyCfg.policy === "always-ask" ||
-            (override === undefined &&
-              def.readOnly !== true &&
-              (policyCfg.policy === "low-risk-auto" || policyCfg.policy === "read-only-auto"));
-          if (needsApproval) {
-            const approval = await store.enqueueApproval(
-              {
-                kind: "shell",
-                title: `允许「${appKey}」执行操作：${call.name}`,
-                commandSignature: `connector://${appKey}/${call.name}`,
-                summary: `${JSON.stringify(call.args).slice(0, 180)}`,
-                sessionId: env.sessionId,
-              },
-              `${call.name} ${JSON.stringify(call.args)}`,
-            );
-            notifyUpdated("approval-queued", { approvalId: approval.id });
-            return {
-              deny: true,
-              reason: `Connected app "${appKey}" requires user confirmation in the right-side 批准 tab before running "${call.name}" (approval id: ${approval.id}).`,
-            };
-          }
-          return { allow: true };
-        }
-      }
-
-      if (call.name.startsWith("computer_")) {
+      if (call.name.startsWith("computer_") && !isRemoteGui(def)) {
         const gate = await store.computer.localExec.evaluateAccessGate({
           sessionId: env.sessionId,
           title: `本机 GUI 操作：${call.name}`,
@@ -264,6 +194,9 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
           const st = await store.ensureLoaded();
           if (st.executionNode?.enabled === true) {
             await store.computer.getSnapshot();
+          }
+          if (store.computer.getActiveBox() === null && (st.executionNode?.enabled || st.virtualServer.mode === "remote")) {
+            return { deny: true, reason: "Remote execution node unavailable" };
           }
         }
         if (store.computer.getActiveBox() === null && store.computer.localExec.getPermission() === "never") {
@@ -321,30 +254,8 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
     true,
   );
 
-  ctx.on("schedule/run", (run: ScheduledRun) => {
-    const matchedTask = ctx.get("schedule")?.list().find((t) => t.id === run.taskId);
-    const taskCwd = run.cwd ?? matchedTask?.cwd;
-    const taskScope = run.scope ?? matchedTask?.scope;
-    if (run.sessionId !== undefined && (config.asPrimaryAgent === true || taskScope === "bot")) {
-      store.registerBotSession(run.sessionId);
-    }
-    void store
-      .recordScheduledRun(run, taskCwd, taskScope)
-      .then((bridged) => {
-        if (bridged) {
-          notifyUpdated("scheduled-run", {
-            runId: run.id,
-            taskId: run.taskId,
-            status: run.status,
-            sessionId: run.sessionId,
-          });
-        }
-      })
-      .catch(() => undefined);
-  });
-
   ctx.inject(["rpc"], (rpcCtx) => {
-    registerBotRpcMethods(rpcCtx, store, pulseEngine, config.pluginManager, mcpOAuthStore);
+    registerBotRpcMethods(rpcCtx, store, undefined, config.pluginManager, mcpOAuthStore);
   });
 }
 
@@ -352,6 +263,8 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
 export { createExecutionGateway, isPrivateNetworkHost } from "./computer/execution-gateway.ts";
 export type { BotPluginDirectory, BotUpgradeServer } from "./host-ports.ts";
 export { McpOAuthTokenStore } from "./mcp-oauth-store.ts";
-export { listConnectorsForPlugin } from "./plugin-connector-rpc.ts";
+export { listConnectorsForPlugin } from "./connectors/plugin-identity.ts";
 export { HostConnectorsService, type HostConnectorRegistration } from "./plugin-connectors.ts";
+export { botGitHub, botGoogleWorkspace, botOAuthPlugins, presetOwner } from "./native-connector-plugins.ts";
+export { botConnectorPlugins };
 export { migrateWorkspaceArtifacts } from "./storage-paths.ts";

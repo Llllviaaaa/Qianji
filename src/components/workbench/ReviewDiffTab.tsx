@@ -1,12 +1,13 @@
-import { normalizeReviewPath, displayPath, parseUnifiedDiff, type ParsedDiffFile } from "@qianji/protocol";
+import { displayPath, parseUnifiedDiff, type ParsedDiffFile } from "@qianji/protocol";
 import { useCallback, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronsDownUp, ChevronsUpDown, GitBranch, Minus, Plus, RefreshCw, RotateCcw, Sparkles } from "lucide-react";
 import { agent } from "../../lib/agent";
-import { deriveLatestCodeReviewComments, type CodeReviewScope } from "../../lib/codeReview";
+import { groupReviewComments } from "../../builtin-plugins/code-review/commentOwnership";
+import { deriveLatestCodeReviewComments, reviewScopeForFilter, type CodeReviewMode, type CodeReviewScope } from "../../lib/codeReview";
 import { OVERSIZED_DIFF_THRESHOLD, diffStats, unifiedSegments } from "../../lib/diffView";
 import { describeError } from "../../lib/errors";
-import { changesEditedBy, sessionEditedPaths } from "../../lib/sessionEdits";
+import { useSessionEdits } from "../../hooks/useSessionEditedFiles";
 import { useAppStore } from "../../store";
 import {
   selectDraftCommentsForCwd,
@@ -15,17 +16,18 @@ import {
 import { useWorkbenchStore } from "../../store/workbenchStore";
 import type { GitFileChange, GitSnapshot } from "../../types";
 import { DiffFileCard, type ComposingCommentTarget } from "./DiffFileCard";
-import { DraftReviewSubmitBar } from "./DiffInlineComments";
+import { AiReviewCommentCard, DraftReviewSubmitBar } from "./DiffInlineComments";
 
 export interface ReviewDiffTabProps {
   cwd: string;
   git: GitSnapshot | null;
+  gitError?: string | null;
   onRefreshGit: () => Promise<void>;
-  onRestoreFiles: (paths?: string[]) => Promise<void>;
+  onRestoreFiles: (paths?: string[], session?: boolean) => Promise<void>;
   onRequestReview: (scope?: CodeReviewScope) => void;
 }
 
-type DiffFilter = "uncommitted" | "session" | "staged" | "unstaged" | "base-branch";
+type DiffFilter = CodeReviewMode;
 
 function resolvedFilePath(file: ParsedDiffFile): string {
   const next = displayPath(file.newPath);
@@ -54,6 +56,7 @@ function hashDiffSignature(diffText: string | undefined, files: readonly GitFile
 export function ReviewDiffTab({
   cwd,
   git,
+  gitError,
   onRefreshGit,
   onRestoreFiles,
   onRequestReview,
@@ -85,7 +88,7 @@ export function ReviewDiffTab({
   const baseBranch = defaultBranchQuery.data && defaultBranchQuery.data !== git?.branch
     ? defaultBranchQuery.data
     : null;
-  const effectiveFilter: DiffFilter = filter === "base-branch" && !baseBranch ? "uncommitted" : filter;
+  const effectiveFilter = filter;
 
   const filteredSnapshotQuery = useQuery({
     queryKey: ["workbench-review", cwd, effectiveFilter, baseBranch ?? "", diffSignature],
@@ -103,12 +106,9 @@ export function ReviewDiffTab({
     staleTime: 3_000,
   });
 
-  const sessionChangedFiles = useMemo(
-    () => changesEditedBy(git?.files ?? [], sessionEditedPaths(messages)),
-    [git?.files, messages],
-  );
+  const { files: sessionChangedFiles, error: sessionError, refetch: refetchSession, loading: sessionLoading } = useSessionEdits(cwd, git, messages);
   const sessionPathSet = useMemo(
-    () => new Set(sessionChangedFiles.map((file) => normalizeReviewPath(file.path))),
+    () => new Set(sessionChangedFiles.map((file) => file.path)),
     [sessionChangedFiles],
   );
 
@@ -129,8 +129,9 @@ export function ReviewDiffTab({
       );
       return { file, path, segments, stats, totalRows };
     });
+    if (effectiveFilter === "untracked") return [];
     if (effectiveFilter === "session") {
-      return parsed.filter((item) => sessionPathSet.has(normalizeReviewPath(item.path)));
+      return parsed.filter((item) => sessionPathSet.has(item.path));
     }
     return parsed;
   }, [activeSnapshot?.diff, effectiveFilter, sessionPathSet]);
@@ -143,12 +144,13 @@ export function ReviewDiffTab({
     return map;
   }, [git?.files]);
 
-  const activeReviewScope = useMemo<CodeReviewScope>(
-    () => (effectiveFilter === "base-branch" && baseBranch
-      ? { mode: "base-branch", baseBranch }
-      : { mode: "uncommitted" }),
-    [baseBranch, effectiveFilter],
-  );
+  const { scope: activeReviewScope, error: scopeError } = useMemo(() => {
+    try {
+      return { scope: reviewScopeForFilter(effectiveFilter, baseBranch, [...sessionPathSet]), error: null };
+    } catch (error) {
+      return { scope: null, error: describeError(error) };
+    }
+  }, [baseBranch, effectiveFilter, sessionPathSet]);
 
   const aiComments = useMemo(
     () => deriveLatestCodeReviewComments(messages, activeReviewScope),
@@ -157,10 +159,12 @@ export function ReviewDiffTab({
 
   const handleRefresh = useCallback(async () => {
     await onRefreshGit();
-    if (effectiveFilter === "staged" || effectiveFilter === "unstaged" || effectiveFilter === "base-branch") {
+    if (sessionError) await refetchSession();
+    if (defaultBranchQuery.isError || effectiveFilter === "base-branch") await defaultBranchQuery.refetch();
+    if (effectiveFilter === "staged" || effectiveFilter === "unstaged" || (effectiveFilter === "base-branch" && baseBranch)) {
       await filteredSnapshotQuery.refetch();
     }
-  }, [effectiveFilter, filteredSnapshotQuery, onRefreshGit]);
+  }, [baseBranch, defaultBranchQuery, effectiveFilter, filteredSnapshotQuery, onRefreshGit, sessionError, refetchSession]);
 
   const handleStageToggle = useCallback(async (path: string, stage: boolean) => {
     if (!cwd) return;
@@ -185,6 +189,14 @@ export function ReviewDiffTab({
     );
   }
 
+  if (gitError) {
+    return <div className="pid-wb-empty error" role="alert">
+      <strong>无法读取 Git 变更</strong>
+      <p>{gitError}</p>
+      <button type="button" className="pid-wb-btn small" onClick={() => void onRefreshGit()}>重新读取</button>
+    </div>;
+  }
+
   if (!git?.isRepository) {
     return (
       <div className="pid-wb-empty pid-wb-claude-empty">
@@ -195,33 +207,28 @@ export function ReviewDiffTab({
   }
 
   const allFiles = git.files;
-  if (allFiles.length === 0 && !baseBranch) {
-    return (
-      <div className="pid-wb-empty pid-wb-claude-empty">
-        <strong>当前无代码变更</strong>
-        <p>工作区暂无未提交改动，文件修改后将显示在这里。</p>
-      </div>
-    );
-  }
   const stagedCount = allFiles.filter((file) => file.staged).length;
   const unstagedCount = allFiles.filter((file) => file.unstaged || file.untracked).length;
-  const filteredFiles = effectiveFilter === "staged"
-    ? allFiles.filter((file) => file.staged)
-    : effectiveFilter === "unstaged"
-      ? allFiles.filter((file) => file.unstaged || file.untracked)
-      : effectiveFilter === "session"
-        ? sessionChangedFiles
-        : effectiveFilter === "base-branch"
-          ? (activeSnapshot?.files ?? [])
-          : allFiles;
+  const untracked = allFiles.filter(file => file.untracked);
+  const filteredFiles = effectiveFilter === "untracked" ? untracked
+    : effectiveFilter === "session" ? sessionChangedFiles
+    : activeSnapshot?.files ?? [];
+  const displayedPaths = new Set(preparedFiles.map(item => item.path));
+  const missingPatches = filteredFiles.filter(file => !displayedPaths.has(file.path));
+  const { byPath, unplaced } = groupReviewComments(aiComments, [
+    ...preparedFiles.map(item => item.path), ...missingPatches.map(file => file.path),
+  ], cwd);
 
-  const isLoadingFiltered = (
+  const isLoadingFiltered = effectiveFilter === "session" ? sessionLoading : (
     effectiveFilter === "staged" || effectiveFilter === "unstaged" || effectiveFilter === "base-branch"
   ) && filteredSnapshotQuery.isLoading;
 
-  const canRunAiReview = effectiveFilter === "base-branch"
-    ? (filteredFiles.length > 0 || preparedFiles.length > 0)
-    : allFiles.length > 0;
+  const filterError = scopeError ?? (effectiveFilter === "session" && sessionError ? describeError(sessionError)
+    : filteredSnapshotQuery.isError ? describeError(filteredSnapshotQuery.error)
+    : effectiveFilter === "base-branch" && !baseBranch ? "无法确定基线分支，请切换范围或刷新。"
+    : null);
+  const canRunAiReview = activeReviewScope !== null && !filterError && !isLoadingFiltered &&
+    (filteredFiles.length > 0 || preparedFiles.length > 0);
   const allDiffsCollapsed = preparedFiles.length > 0 && preparedFiles.every((item) => Boolean(collapsedPaths[item.path]));
 
   return (
@@ -258,6 +265,13 @@ export function ReviewDiffTab({
           >
             未暂存 ({unstagedCount})
           </button>
+          {(untracked.length > 0 || effectiveFilter === "untracked") && (
+            <button type="button"
+              className={`pid-wb-pill${effectiveFilter === "untracked" ? " active" : ""}`}
+              onClick={() => setFilter("untracked")}>
+              未跟踪 ({untracked.length})
+            </button>
+          )}
           {baseBranch && (
             <button
               type="button"
@@ -292,8 +306,8 @@ export function ReviewDiffTab({
             type="button"
             className="pid-wb-btn small"
             disabled={!canRunAiReview}
-            title="使用 AI 审查当前变更"
-            onClick={() => onRequestReview(activeReviewScope)}
+            title="仅审查当前所选范围"
+            onClick={() => { if (canRunAiReview && activeReviewScope) onRequestReview(activeReviewScope); }}
           >
             <Sparkles size={12} />
             <span>AI 审查</span>
@@ -330,7 +344,15 @@ export function ReviewDiffTab({
       )}
 
       <div className="pid-wb-scroll">
-        {isLoadingFiltered ? (
+        {sessionError && effectiveFilter !== "session" && (
+          <div role="alert" className="pid-wb-section">无法确定本会话修改的文件，{describeError(sessionError)}</div>
+        )}
+        {defaultBranchQuery.isError && (
+          <div role="alert" className="pid-wb-section">基线读取失败，{describeError(defaultBranchQuery.error)}</div>
+        )}
+        {filterError ? (
+          <div role="alert" className="pid-wb-empty">无法读取变更，{filterError}</div>
+        ) : isLoadingFiltered ? (
           <div className="pid-wb-empty">正在读取变更详情…</div>
         ) : effectiveFilter !== "base-branch" && allFiles.length === 0 ? (
           <div className="pid-wb-empty">工作区干净，没有未提交的更改。</div>
@@ -340,13 +362,23 @@ export function ReviewDiffTab({
               ? "当前没有已暂存的更改。"
               : effectiveFilter === "unstaged"
                 ? "当前没有未暂存的更改。"
+                : effectiveFilter === "untracked" ? "当前没有未跟踪的文件。"
                 : effectiveFilter === "session"
                   ? "当前会话尚未通过编辑工具改动工作区文件。"
                   : `当前分支与 ${baseBranch ?? "主分支"} 相比没有差异。`}
           </div>
-        ) : preparedFiles.length === 0 ? (
-          <div className="pid-wb-section">
-            {filteredFiles.map((change) => (
+        ) : (
+          <>
+          {unplaced.length > 0 && <div className="pid-wb-section">
+            <p className="pid-wb-muted">以下批注未能定位到唯一的补丁，请核对文件和审查范围。</p>
+            {unplaced.map(comment => <div key={comment.id}>
+              <small>{comment.file}</small>
+              <AiReviewCommentCard comment={comment} />
+            </div>)}
+          </div>}
+          {missingPatches.length > 0 && <div className="pid-wb-section">
+            <p className="pid-wb-muted">以下文件没有可显示的补丁。审查时将尝试读取，并说明遗漏。</p>
+            {missingPatches.map((change) => (
               <div key={change.path} className="pid-wb-diff-card">
                 <div className="pid-wb-diff-header">
                   <button
@@ -384,24 +416,25 @@ export function ReviewDiffTab({
                       <button
                         type="button"
                         className="pid-wb-icon-btn"
-                        title="放弃更改"
-                        onClick={() => void onRestoreFiles([change.path])}
+                        title="选择要撤销的未暂存改动"
+                        disabled={!change.unstaged || change.untracked || effectiveFilter === "staged"}
+                        onClick={() => void onRestoreFiles([change.path], effectiveFilter === "session")}
                       >
                         <RotateCcw size={13} />
                       </button>
                     </div>
                   )}
                 </div>
+                {byPath.get(change.path)?.map(comment => <AiReviewCommentCard key={comment.id} comment={comment} />)}
               </div>
             ))}
-          </div>
-        ) : (
+          </div>}
           <div className="pid-wb-diff-list">
-            {preparedFiles.map(({ file, path, segments, stats, totalRows }) => {
+            {preparedFiles.map(({ file, path, segments, stats, totalRows }, index) => {
               const normalized = path.replace(/\\/g, "/");
               return (
                 <DiffFileCard
-                  key={`${file.oldPath}->${file.newPath}`}
+                  key={`${index}:${file.oldPath}->${file.newPath}`}
                   cwd={cwd}
                   file={file}
                   path={path}
@@ -411,15 +444,16 @@ export function ReviewDiffTab({
                   isOversized={totalRows > OVERSIZED_DIFF_THRESHOLD && !expandedOversized[path]}
                   collapsed={Boolean(collapsedPaths[path])}
                   allowGitActions={effectiveFilter !== "base-branch"}
+                  allowRestore={effectiveFilter !== "staged"}
                   statusEntry={fileChangeMap.get(normalized)}
                   busy={busyPath === path}
                   draftComments={draftComments}
-                  aiComments={aiComments}
+                  aiComments={byPath.get(path) ?? []}
                   composingTarget={composingTarget}
                   onToggleCollapse={() => setCollapsedPaths((prev) => ({ ...prev, [path]: !prev[path] }))}
                   onExpandOversized={() => setExpandedOversized((prev) => ({ ...prev, [path]: true }))}
                   onStageToggle={(stage) => void handleStageToggle(path, stage)}
-                  onRestoreFile={() => void onRestoreFiles([path])}
+                  onRestoreFile={() => void onRestoreFiles([path], effectiveFilter === "session")}
                   onStartCompose={setComposingTarget}
                   onSaveDraft={(body, rowLine, rowSide, lineText, editingId) => {
                     upsertDraftComment(cwd, {
@@ -438,6 +472,7 @@ export function ReviewDiffTab({
               );
             })}
           </div>
+          </>
         )}
       </div>
 

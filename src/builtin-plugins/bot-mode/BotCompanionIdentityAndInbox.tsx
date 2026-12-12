@@ -4,10 +4,14 @@
 import { useState, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { Heart, Mail, Pencil } from "lucide-react";
-import { openBotModal, useBotController, useBotSnapshot } from "./botStore";
+import { resolveBotMailStatus } from "./botMailStatus";
+import { inboxActionAvailable } from "./botConnectorPlugins";
+import { featuresOf } from "./botFeatures";
+import { openBotModal, useBotController, useBotSnapshot, useBotUiState } from "./botStore";
 
 export function BotCompanionIdentityTab({ ctx }: { readonly ctx?: Context }): ReactElement {
   const snapshot = useBotSnapshot();
+  const flags = featuresOf(snapshot);
   const ctrl = useBotController(ctx);
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState("");
@@ -24,8 +28,7 @@ export function BotCompanionIdentityTab({ ctx }: { readonly ctx?: Context }): Re
               onChange={(e) => setNameDraft(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
-                  void ctrl.updateProfile({ displayName: nameDraft.trim() || "千机" });
-                  setEditingName(false);
+                  void ctrl.updateProfile({ displayName: nameDraft.trim() || "千机" }).then((ok) => { if (ok) setEditingName(false); });
                 }
               }}
               className="qj-sheet-inline-input"
@@ -34,8 +37,7 @@ export function BotCompanionIdentityTab({ ctx }: { readonly ctx?: Context }): Re
               type="button"
               className="qj-primary-pill-btn qj-sheet-pill-sm"
               onClick={() => {
-                void ctrl.updateProfile({ displayName: nameDraft.trim() || "千机" });
-                setEditingName(false);
+                void ctrl.updateProfile({ displayName: nameDraft.trim() || "千机" }).then((ok) => { if (ok) setEditingName(false); });
               }}
             >
               保存
@@ -59,8 +61,8 @@ export function BotCompanionIdentityTab({ ctx }: { readonly ctx?: Context }): Re
         )}
       </div>
 
-      <div className="qj-sheet-contract-grid">
-        <button
+      {(flags.soul || flags.memory) && <div className="qj-sheet-contract-grid">
+        {flags.soul && <button
           type="button"
           className="qj-muse-contract-card soul"
           onClick={() => openBotModal("soul")}
@@ -73,9 +75,9 @@ export function BotCompanionIdentityTab({ ctx }: { readonly ctx?: Context }): Re
             <span>{snapshot.soulUpdatedAt}</span>
             <Heart size={14} strokeWidth={1.8} />
           </div>
-        </button>
+        </button>}
 
-        <button
+        {flags.memory && <button
           type="button"
           className="qj-muse-contract-card memory"
           onClick={() => openBotModal("memory")}
@@ -88,10 +90,10 @@ export function BotCompanionIdentityTab({ ctx }: { readonly ctx?: Context }): Re
             <span>{snapshot.memoryUpdatedAt}</span>
             <Heart size={14} strokeWidth={1.8} />
           </div>
-        </button>
-      </div>
+        </button>}
+      </div>}
 
-      {snapshot.learnedPreferences.length > 0 && (
+      {flags.memory && snapshot.learnedPreferences.length > 0 && (
         <div className="qj-sheet-recent-block">
           <div className="qj-sheet-day-title">最近习得的偏好</div>
           <div className="qj-soft-card qj-sheet-pref-card">
@@ -109,16 +111,13 @@ export function BotCompanionInboxTab({ ctx }: { readonly ctx?: Context }): React
   const snapshot = useBotSnapshot();
   const ctrl = useBotController(ctx);
 
-  const hasImapMail = snapshot.connectorConfigs.email.enabled;
-  const gmailPol = snapshot.connectorConfigs.appPolicies?.gmail;
-  const gmailMcpConfigured = Boolean(
-    gmailPol?.connected || snapshot.connectorConfigs.mcpServers?.some((s) => s.id === "preset-mcp-gmail" && s.enabled),
-  );
-  const hasRealMail = hasImapMail || gmailMcpConfigured;
-  const accountAddress =
-    (hasImapMail ? snapshot.connectorConfigs.email.emailAddress : "") ||
-    gmailPol?.accountLabel ||
-    (gmailMcpConfigured ? "Gmail (MCP)" : snapshot.connectorConfigs.email.emailAddress);
+  const ui = useBotUiState();
+  const mail = resolveBotMailStatus(snapshot, ui.mcpStatus);
+  const hasRealMail = mail.configured;
+  const [failedAccount, setFailedAccount] = useState<string | null>(null);
+  const account = mail.method + ":" + mail.address;
+  const refreshFailed = hasRealMail && failedAccount === account;
+  const failed = refreshFailed || !!mail.error || mail.offline;
 
   return (
     <div className="qj-animate-page-in qj-sheet-pane qj-sheet-pane-fill">
@@ -131,9 +130,12 @@ export function BotCompanionInboxTab({ ctx }: { readonly ctx?: Context }): React
                 type="button"
                 data-testid="inbox-refresh-mail-btn"
                 className="qj-soft-btn qj-sheet-pill-xs"
-                onClick={() => void ctrl.testConnector("email")}
+                disabled={ui.serverBusy}
+                onClick={async () => setFailedAccount(
+                  (await ctrl.testConnector("email", mail.imap ? "native" : "account"))?.ok ? null : account
+                )}
               >
-                刷新收信
+                {failed ? "重试收信" : "刷新收信"}
               </button>
             )}
             <button
@@ -159,42 +161,37 @@ export function BotCompanionInboxTab({ ctx }: { readonly ctx?: Context }): React
             className="qj-muse-blue-pill-btn"
             onClick={() => openBotModal("settings", "channels")}
           >
-            创建邮箱
+            {mail.available ? "创建邮箱" : "启用本地收件箱"}
           </button>
         </div>
       ) : (
         <div className="qj-sheet-pane">
-          {accountAddress && (
-            <div className="qj-soft-card qj-sheet-mail-account">
-              <span className="qj-sheet-mono">{accountAddress}</span>
-              <span className="qj-sheet-status-ok">
-                {gmailMcpConfigured && !hasImapMail
-                  ? gmailPol?.backgroundSync === false
-                    ? "Google OAuth 已接入（手动同步）"
-                    : "Google OAuth 自动同步"
-                  : hasImapMail
-                    ? "IMAP 已接入"
-                    : "未开启自动拉取"}
-              </span>
-            </div>
-          )}
-          {(gmailPol?.lastError || snapshot.connectorConfigs.email.lastError) && (
-            <div className="qj-connector-card-err">
-              {gmailPol?.lastError || snapshot.connectorConfigs.email.lastError}
-            </div>
-          )}
+          <div className="qj-soft-card qj-sheet-mail-account">
+            <span>{snapshot.inboxEnabled ? "本地收件箱可用" : "本地收件箱未启用"}</span>
+            {mail.available && <span>{refreshFailed ? "外部收信失败" : mail.status}</span>}
+          </div>
+          {hasRealMail && <div className="qj-sheet-mono">{mail.address} · {mail.method}</div>}
+          {mail.error && <div className="qj-connector-card-err">{mail.error}</div>}
           {snapshot.inboxItems.length === 0 ? (
-            <div className="qj-soft-empty">收件箱暂无新消息</div>
+            <div className="qj-soft-empty">
+              {failed ? "无法确认是否有新邮件，请检查连接后重试"
+                : !mail.available ? "本地暂无记录"
+                : !hasRealMail ? "本地暂无记录。连接外部邮箱后才能同步邮件"
+                : !mail.lastSync ? "尚未完成首次同步" : "上次同步没有新消息"}
+            </div>
           ) : (
-            snapshot.inboxItems.map((mail) => (
+            snapshot.inboxItems.map((mail) => {
+              const canDiscuss = inboxActionAvailable(snapshot, mail);
+              return (
               <div
                 key={mail.id}
-                onClick={() =>
+                onClick={!canDiscuss ? undefined : () =>
                   ctrl.jumpToChatWithPrompt(
                     `帮我梳理来自「${mail.sender}」的${mail.source === "telegram" ? "消息" : "邮件"}《${mail.subject}》，给出重点与回复建议：\n${mail.fullBody ?? mail.preview}`,
                   )
                 }
                 className="qj-soft-card qj-sheet-mail-row"
+                style={canDiscuss ? undefined : { cursor: "default" }}
               >
                 <div className="qj-sheet-mail-meta">
                   <span>
@@ -211,10 +208,12 @@ export function BotCompanionInboxTab({ ctx }: { readonly ctx?: Context }): React
                   </span>
                   <span>{mail.timeLabel}</span>
                 </div>
+                {!canDiscuss && <span className="qj-sheet-card-sub">历史记录 · 来源未启用</span>}
                 <div className="qj-sheet-card-title">{mail.subject}</div>
                 <div className="qj-sheet-card-sub">{mail.preview}</div>
               </div>
-            ))
+              );
+            })
           )}
         </div>
       )}

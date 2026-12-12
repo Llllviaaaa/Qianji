@@ -37,8 +37,11 @@ export function apply(ctx: Context): void {
         description: "打开检查点回退时光机，选择回退对话/代码并自动回填原消息（快捷键：双击 Esc）",
         source: "plugin",
         async execute(_rawArgs, env) {
+          const methods = ctx.rpc.methods();
+          const note = ["list", "diff", "restore"].every((key) => methods.includes("checkpoint." + key))
+            ? "" : "代码检查点插件未运行，仍可回退对话。恢复代码功能请在扩展插件中启用 checkpoints。\n\n";
           if (!env.sessionId) {
-            return { output: "当前对话尚未开始，发送消息后即可使用 `/rewind` 或双击 `Esc` 回退任意轮次。" };
+            return { output: note + "当前对话尚未开始，发送消息后即可使用 `/rewind` 或双击 `Esc` 回退任意轮次。" };
           }
           const session = await ctx.sessions.get(env.sessionId);
           if (!session) {
@@ -48,13 +51,13 @@ export function apply(ctx: Context): void {
             (event): event is Extract<SessionEvent, { type: "user" }> => event.type === "user",
           );
           if (userTurns.length === 0) {
-            return { output: "当前分支暂无可回退的用户消息。" };
+            return { output: note + "当前分支暂无可回退的用户消息。" };
           }
           const summary = userTurns
             .map((turn, idx) => `- **第 ${idx + 1} 轮** (\`seq ${turn.seq}\`)：${extractUserText(turn).slice(0, 80) || "[图片消息]"}`)
             .join("\n");
           return {
-            output: `当前会话共有 **${userTurns.length}** 个可回退检查点：\n\n${summary}\n\n提示：在桌面端可直接点击消息下方的回退图标或连按两次 \`Esc\` 打开时光机。`,
+            output: note + `当前会话共有 **${userTurns.length}** 个可回退的对话轮次：\n\n${summary}\n\n提示：在桌面端可直接点击消息下方的回退图标或连按两次 \`Esc\` 打开时光机。`,
           };
         },
       }),

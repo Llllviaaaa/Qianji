@@ -11,6 +11,7 @@ import {
 } from "../runtime/slotOverrides";
 import { slotStoreRegistry, type SlotStoreRegistry } from "../store";
 import { AbdicationTracker } from "./abdication";
+import { slotActivity } from "./activity";
 import {
   electSlotCandidates,
   matchesRouteKey,
@@ -191,8 +192,9 @@ export class SlotRegistry {
       this.entriesBySlot.set(slotKey, list);
     }
     const existingIdx = list.findIndex((item) => item.id === entryId);
-    if (existingIdx >= 0) list.splice(existingIdx, 1);
+    if (existingIdx >= 0) slotActivity(this).remove(list.splice(existingIdx, 1)[0].registeredSeq);
     list.push(record);
+    slotActivity(this).register(record, callerCtx);
     this.emit();
 
     let disposed = false;
@@ -200,6 +202,7 @@ export class SlotRegistry {
       if (disposed) return;
       disposed = true;
       const isCurrent = this.authorizations.get(entryId) === authorization;
+      slotActivity(this).remove(registeredSeq);
       authorization.markDisposed();
       if (isCurrent) this.authorizations.delete(entryId);
       for (const { childSlotKey, claim } of addedClaims) {
@@ -254,6 +257,7 @@ export class SlotRegistry {
       this.factoriesByKey.set(factoryKey, list);
     }
     list.push(record);
+    slotActivity(this).register(record, callerCtx);
     this.emit();
 
     let disposed = false;
@@ -261,6 +265,7 @@ export class SlotRegistry {
       if (disposed) return;
       disposed = true;
       const entries = this.factoriesByKey.get(factoryKey);
+      slotActivity(this).remove(registeredSeq);
       if (entries !== undefined) {
         const idx = entries.indexOf(record);
         if (idx >= 0) entries.splice(idx, 1);
@@ -301,6 +306,7 @@ export class SlotRegistry {
       this.wrappersBySlot.set(slotKey, list);
     }
     list.push(record);
+    slotActivity(this).register(record, callerCtx);
     list.sort((a, b) => b.priority - a.priority || a.order - b.order || a.registeredSeq - b.registeredSeq);
     this.emit();
 
@@ -309,6 +315,7 @@ export class SlotRegistry {
       if (disposed) return;
       disposed = true;
       const entries = this.wrappersBySlot.get(slotKey);
+      slotActivity(this).remove(registeredSeq);
       if (entries !== undefined) {
         const idx = entries.indexOf(record);
         if (idx >= 0) entries.splice(idx, 1);
@@ -418,6 +425,7 @@ export class SlotRegistry {
   };
 
   clear(): void {
+    slotActivity(this).reset();
     for (const auth of this.authorizations.values()) auth.markDisposed();
     this.entriesBySlot.clear();
     this.wrappersBySlot.clear();

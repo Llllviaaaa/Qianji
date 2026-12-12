@@ -80,8 +80,8 @@ export async function takeCheckpoint(
   return record;
 }
 
-export async function diffCheckpoint(record: CheckpointRecord): Promise<WorkspaceCheckpointDiff> {
-  return diffWorkspaceCheckpoint(record.checkpoint);
+export async function diffCheckpoint(record: CheckpointRecord, previewPaths?: string[]): Promise<WorkspaceCheckpointDiff> {
+  return diffWorkspaceCheckpoint(record.checkpoint, previewPaths);
 }
 
 export async function restoreCheckpoint(record: CheckpointRecord): Promise<WorkspaceCheckpointDiff> {
@@ -100,6 +100,7 @@ export function apply(ctx: Context): void {
   const inFlight = new Map<string, Promise<CheckpointRecord | undefined>>();
 
   const isReadOnlySession = (targetCtx: Context, session: Session): boolean => {
+    if (targetCtx.get("agents")?.status?.(session.id)?.readOnly) return true;
     const permissions = targetCtx.get("permissions");
     return permissions?.modes(session).effective === "read-only";
   };
@@ -190,7 +191,13 @@ export function apply(ctx: Context): void {
         const { target, p } = await resolveSession(params);
         const record = checkpointFor(target, parseUserSeq(p), parseOptionalTurn(p));
         if (record === undefined) throw new RpcError(ErrorCode.InvalidParams, "No checkpoint for that message");
-        return diffCheckpoint(record);
+        const paths = p.previewPaths;
+        if (paths === undefined) return diffCheckpoint(record);
+        if (!Array.isArray(paths) || !paths.length || paths.length > 256 || paths.some(path =>
+          typeof path !== "string" || path.includes("\\") || path.includes("\0") ||
+          path.split("/").some(part => !part || part === "." || part === ".."),
+        )) throw new RpcError(ErrorCode.InvalidParams, "Expected repository-relative file paths");
+        return diffCheckpoint(record, paths);
       }),
       `${name}: checkpoint.diff`,
     );

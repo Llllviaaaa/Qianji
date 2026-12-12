@@ -152,6 +152,9 @@ export class HarnessRuntimes {
       runtime.sessionId = sessionFile.slice(matchedPrefix.length);
       if (side) {
         const forked = await this.call("session.fork", { sessionId: runtime.sessionId, side: true });
+        if (!forked.session.id || forked.session.id === runtime.sessionId) {
+          throw new Error("无法创建独立的侧边聊天会话");
+        }
         runtime.sessionId = forked.session.id;
         runtime.side = true;
       }
@@ -254,7 +257,7 @@ export class HarnessRuntimes {
     try {
       await this.call("permission.set", { sessionId: runtime.sessionId, ...change });
     } catch (error) {
-      if (!isRpcMethodNotFound(error)) throw error;
+      if (runtime.side || !isRpcMethodNotFound(error)) throw error;
     }
   }
 

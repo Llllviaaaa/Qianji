@@ -7,7 +7,6 @@
 import type { Plugin } from "@deepseek-ai/cordis";
 import { extractPluginDependencyMeta } from "@qianji/kernel";
 import {
-  errorMessage,
   isRecord,
   type PluginConnectorManifest,
   type PluginInstallOrigin,
@@ -17,11 +16,14 @@ import {
 } from "@qianji/protocol";
 import type { BuiltinPluginDefinition } from "./agent-plugins.ts";
 import { restrictPhysicalInput } from "./harness-config.ts";
-import { managedPluginsRoot } from "./plugin-installer.ts";
-import { readPluginManifest, scanPluginsDirectory, type DiscoveredPluginManifest } from "./plugin-manifest.ts";
+import { discoverPluginSources, type CandidateInputs } from "./plugin-discovery.ts";
+import { hostVersionIssue } from "./plugin-host-version.ts";
+import type { DiscoveredPluginManifest } from "./plugin-manifest.ts";
 import { pathComparisonKey } from "./plugin-paths.ts";
-import { AGENT_ONLY_BUILTIN_IDS, BOT_ONLY_BUILTIN_IDS, resolveTargetsAndScopes } from "./plugin-scopes.ts";
-import { readPluginsStore, resolveWorkspacePluginsDir, workspacePluginKey } from "./plugin-store.ts";
+import { resolveTargetsAndScopes } from "./plugin-scopes.ts";
+import { workspacePluginKey } from "./plugin-store.ts";
+
+export type { CandidateInputs } from "./plugin-discovery.ts";
 
 export interface BuiltinFallbackSpec {
   plugin: Plugin;
@@ -49,7 +51,11 @@ export interface ResolvedCandidate {
   workspace?: string;
   workspaceKey?: string;
   hostEntry?: string;
+  connectorProcess?: DiscoveredPluginManifest["connectorProcess"];
   clientEntry?: string;
+  clientSlots?: string[];
+  bundledListing?: DiscoveredPluginManifest["bundledListing"];
+  builtinDependencies?: BuiltinPluginDefinition["builtinDependencies"];
   skillsDir?: string;
   assetsDir?: string;
   origin?: PluginInstallOrigin;
@@ -59,26 +65,12 @@ export interface ResolvedCandidate {
   publicConfig?: Record<string, unknown>;
   configSchema?: Record<string, unknown>;
   manifestError?: string;
+  versionError?: string;
   inject: string[];
   provides: string[];
   targets: PluginTargetMode[];
   scopes: PluginModeScopes;
   connectors?: PluginConnectorManifest[];
-}
-
-export interface CandidateInputs {
-  dataDir: string;
-  /** The Host version, reported for built-in plugins. */
-  version: string;
-  builtins: readonly BuiltinPluginDefinition[];
-  bundledPluginsDirs: readonly string[];
-  /** Optional read-only user plugin dirs shared for discovery (e.g. root `<dataDir>/plugins` for Bot host). */
-  extraUserPluginsDirs?: readonly string[];
-  /** Optional runtime mode for dual-host isolation (`agent` vs `bot`). */
-  hostMode?: PluginTargetMode;
-  /** The active workspace when it is trusted; its plugins are discovered only then. */
-  trustedWorkspace?: string;
-  warn(format: string, ...args: unknown[]): void;
 }
 
 function resolveScopedCandidateMeta(
@@ -104,85 +96,8 @@ function patchBuiltinConfig(builtin: BuiltinPluginDefinition, patch?: Record<str
 
 /** One candidate per plugin id, in mount-independent order: workspace, user, broken, built-in, bundled. */
 export function resolveCandidates(inputs: CandidateInputs): ResolvedCandidate[] {
-  const builtins = inputs.builtins;
-  const builtinsById = new Map(builtins.map((entry) => [entry.id, entry]));
-  const bundledById = new Map<string, DiscoveredPluginManifest>();
-  for (const bundledRoot of inputs.bundledPluginsDirs) {
-    const scanned = scanPluginsDirectory(bundledRoot, "builtin");
-    for (const manifest of scanned.manifests) {
-      if (inputs.hostMode === "bot" && AGENT_ONLY_BUILTIN_IDS.has(manifest.id)) continue;
-      if (inputs.hostMode === "agent" && BOT_ONLY_BUILTIN_IDS.has(manifest.id)) continue;
-      if (!builtinsById.has(manifest.id) && !bundledById.has(manifest.id)) {
-        bundledById.set(manifest.id, manifest);
-      }
-    }
-    for (const scanErr of scanned.errors) {
-      inputs.warn("skipping invalid bundled plugin %s: %s", scanErr.dir, scanErr.error);
-    }
-  }
-  const hasBuiltinId = (id: string): boolean => builtinsById.has(id) || bundledById.has(id);
-  const store = readPluginsStore(inputs.dataDir);
-
-  // 1. Discover user plugins (`<dataDir>/plugins/*` + optional extra user dirs + linked local dirs).
-  const userById = new Map<string, DiscoveredPluginManifest>();
-  const manifestErrors = new Map<string, { tier: PluginTier; dir: string; message: string }>();
-
-  const managedScan = scanPluginsDirectory(managedPluginsRoot(inputs.dataDir), "user");
-  for (const manifest of managedScan.manifests) {
-    userById.set(manifest.id, manifest);
-  }
-  for (const scanErr of managedScan.errors) {
-    inputs.warn("skipping invalid plugin dir %s: %s", scanErr.dir, scanErr.error);
-  }
-
-  for (const extraDir of inputs.extraUserPluginsDirs ?? []) {
-    const extraScan = scanPluginsDirectory(extraDir, "user");
-    for (const manifest of extraScan.manifests) {
-      if (!userById.has(manifest.id)) {
-        userById.set(manifest.id, manifest);
-      }
-    }
-    for (const scanErr of extraScan.errors) {
-      inputs.warn("skipping invalid extra user plugin dir %s: %s", scanErr.dir, scanErr.error);
-    }
-  }
-
-  for (const [id, patch] of Object.entries(store.plugins)) {
-    if (patch.linkedDir === undefined) continue;
-    try {
-      const manifest = readPluginManifest(patch.linkedDir, "user");
-      userById.set(manifest.id, manifest);
-    } catch (error) {
-      manifestErrors.set(id, { tier: "user", dir: patch.linkedDir, message: errorMessage(error) });
-    }
-  }
-
-  // 2. Discover workspace plugins strictly from the SINGLE active trusted workspace.
-  const workspaceById = new Map<string, DiscoveredPluginManifest>();
-  if (inputs.trustedWorkspace !== undefined) {
-    const scanned = scanPluginsDirectory(resolveWorkspacePluginsDir(inputs.trustedWorkspace), "workspace", inputs.trustedWorkspace);
-    for (const manifest of scanned.manifests) {
-      workspaceById.set(manifest.id, manifest);
-    }
-    for (const scanErr of scanned.errors) {
-      inputs.warn("skipping invalid workspace plugin %s: %s", scanErr.dir, scanErr.error);
-    }
-  }
-
-  // 3. Merge tiers (`workspace` > `user` > `builtin`).
-  const allIds: string[] = [];
-  const seenIds = new Set<string>();
-  const pushId = (id: string): void => {
-    if (seenIds.has(id)) return;
-    seenIds.add(id);
-    allIds.push(id);
-  };
-  for (const id of [...workspaceById.keys()].sort()) pushId(id);
-  for (const id of [...userById.keys()].sort()) pushId(id);
-  for (const id of [...manifestErrors.keys()].sort()) pushId(id);
-  for (const builtin of builtins) pushId(builtin.id);
-  for (const id of [...bundledById.keys()].sort()) pushId(id);
-
+  const { builtinsById, bundledById, workspaceById, userById, manifestErrors, shared, store, allIds, hasBuiltinId } =
+    discoverPluginSources(inputs);
   const candidates: ResolvedCandidate[] = [];
   for (const id of allIds) {
     const protectedBuiltin = builtinsById.get(id);
@@ -219,7 +134,10 @@ export function resolveCandidates(inputs: CandidateInputs): ResolvedCandidate[] 
         effectiveConfig: protectedBuiltin.config,
         inject: builtinDepMeta?.inject ?? [],
         provides: builtinDepMeta?.provides ?? [],
-        ...resolveTargetsAndScopes({ id: protectedBuiltin.id, tier: "builtin", enabled: true, canDisable: false }),
+        builtinDependencies: protectedBuiltin.builtinDependencies,
+        ...resolveTargetsAndScopes({
+          id, tier: "builtin", enabled: true, canDisable: false, manifestTargets: protectedBuiltin.targets,
+        }),
       });
       continue;
     }
@@ -256,8 +174,11 @@ export function resolveCandidates(inputs: CandidateInputs): ResolvedCandidate[] 
         dir: wsManifest.dir,
         workspace: wsManifest.workspace,
         workspaceKey: pathComparisonKey(wsManifest.workspace),
+        connectorProcess: wsManifest.connectorProcess,
+        versionError: hostVersionIssue(id, inputs.version, wsManifest.hostRequirements),
         ...(wsManifest.hostEntry === undefined ? {} : { hostEntry: wsManifest.hostEntry }),
         ...(wsManifest.clientEntry === undefined ? {} : { clientEntry: wsManifest.clientEntry }),
+        ...(wsManifest.clientSlots ? { clientSlots: wsManifest.clientSlots } : {}),
         ...(wsManifest.skillsDir === undefined ? {} : { skillsDir: wsManifest.skillsDir }),
         ...(wsManifest.assetsDir === undefined ? {} : { assetsDir: wsManifest.assetsDir }),
         ...(fallbackBuiltin === undefined ? {} : { fallbackBuiltin }),
@@ -295,14 +216,17 @@ export function resolveCandidates(inputs: CandidateInputs): ResolvedCandidate[] 
         canDisable: builtinCanDisable,
         canOverride: true,
         overridesBuiltin: hasBuiltinId(id),
-        removable: true,
+        removable: !shared.has(userManifest),
         hasHost: userManifest.hostEntry !== undefined,
         hasClient: userManifest.clientEntry !== undefined,
         hasSkills: userManifest.skillsDir !== undefined,
-        watch: patch?.watch === true,
+        watch: patch?.watch ?? shared.get(userManifest) ?? false,
         dir: userManifest.dir,
+        connectorProcess: userManifest.connectorProcess,
+        versionError: hostVersionIssue(id, inputs.version, userManifest.hostRequirements),
         ...(userManifest.hostEntry === undefined ? {} : { hostEntry: userManifest.hostEntry }),
         ...(userManifest.clientEntry === undefined ? {} : { clientEntry: userManifest.clientEntry }),
+        ...(userManifest.clientSlots ? { clientSlots: userManifest.clientSlots } : {}),
         ...(userManifest.skillsDir === undefined ? {} : { skillsDir: userManifest.skillsDir }),
         ...(userManifest.assetsDir === undefined ? {} : { assetsDir: userManifest.assetsDir }),
         ...(fallbackBuiltin === undefined ? {} : { fallbackBuiltin }),
@@ -365,6 +289,7 @@ export function resolveCandidates(inputs: CandidateInputs): ResolvedCandidate[] 
       });
       const builtinMeta = resolveScopedCandidateMeta(inputs.hostMode, {
         id: builtin.id,
+        manifestTargets: builtin.targets,
         tier: "builtin",
         enabled,
         canDisable,
@@ -384,6 +309,7 @@ export function resolveCandidates(inputs: CandidateInputs): ResolvedCandidate[] 
         hasClient: builtin.hasClient,
         watch: false,
         builtinPlugin: builtin.plugin,
+        builtinDependencies: builtin.builtinDependencies,
         effectiveConfig,
         ...(patch?.config === undefined ? {} : { publicConfig: patch.config }),
         inject: depMeta.inject,
@@ -422,8 +348,13 @@ export function resolveCandidates(inputs: CandidateInputs): ResolvedCandidate[] 
         hasSkills: bundledManifest.skillsDir !== undefined,
         watch: false,
         dir: bundledManifest.dir,
+        connectorProcess: bundledManifest.connectorProcess,
+        versionError: hostVersionIssue(id, inputs.version, bundledManifest.hostRequirements),
         ...(bundledManifest.hostEntry === undefined ? {} : { hostEntry: bundledManifest.hostEntry }),
         ...(bundledManifest.clientEntry === undefined ? {} : { clientEntry: bundledManifest.clientEntry }),
+        ...(bundledManifest.clientSlots ? { clientSlots: bundledManifest.clientSlots } : {}),
+        ...(bundledManifest.bundledListing ? { bundledListing: bundledManifest.bundledListing } : {}),
+        builtinDependencies: bundledManifest.builtinDependencies,
         ...(bundledManifest.skillsDir === undefined ? {} : { skillsDir: bundledManifest.skillsDir }),
         ...(bundledManifest.assetsDir === undefined ? {} : { assetsDir: bundledManifest.assetsDir }),
         effectiveConfig: mergedConfig,

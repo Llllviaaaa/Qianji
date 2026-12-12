@@ -3,6 +3,7 @@
  */
 import { randomBytes } from "node:crypto";
 import { createReadStream } from "node:fs";
+import { pipeline } from "node:stream/promises";
 import { mkdir, readFile, stat } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { basename, join } from "node:path";
@@ -30,6 +31,7 @@ import {
   type BotFileMeta,
 } from "./bot-files-helpers.ts";
 import { openLocalVerifiedReadStream, writeStreamAtomicVerified } from "./computer/file-transfer.ts";
+import { untilUnmount } from "./bot-features.ts";
 import { LocalPathGuardError } from "./computer/local-path-guard.ts";
 import type { RemoteBox } from "./computer/remote-box.ts";
 import type { BotStateStore } from "./store.ts";
@@ -66,8 +68,14 @@ async function resolveActiveBox(store: BotStateStore, rawPath: string): Promise<
   return null;
 }
 
-export function registerBotFilesRpc(rpcCtx: Context, store: BotStateStore): void {
+export function registerBotFilesRpc(rpcCtx: Context, store: BotStateStore, lifetime?: AbortSignal): void {
+  const controller = new AbortController();
+  const signal = lifetime ? AbortSignal.any([lifetime, controller.signal]) : controller.signal;
   const tickets = new Map<string, PreviewTicketEntry>();
+  rpcCtx.effect(() => () => {
+    controller.abort();
+    tickets.clear();
+  });
 
   const pruneTickets = (now = Date.now()) => {
     for (const [key, entry] of tickets) {
@@ -81,6 +89,7 @@ export function registerBotFilesRpc(rpcCtx: Context, store: BotStateStore): void
   };
 
   const mintPreviewUrl = (entry: Omit<PreviewTicketEntry, "expiresAt">): string | null => {
+    signal.throwIfAborted();
     const port = rpcCtx.get("webServer")?.boundPort() ?? null;
     if (port === null) return null;
     pruneTickets();
@@ -98,7 +107,7 @@ export function registerBotFilesRpc(rpcCtx: Context, store: BotStateStore): void
     const pathname = new URL(req.url ?? "/", "http://harness.internal").pathname;
     const ticket = pathname.slice(BOT_FILES_PREFIX.length).replace(/^\/+/, "").split("/")[0] ?? "";
     const entry = tickets.get(ticket);
-    if (!entry || entry.expiresAt <= Date.now()) {
+    if (signal.aborted || !entry || entry.expiresAt <= Date.now()) {
       tickets.delete(ticket);
       res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
       res.end("not found");
@@ -112,7 +121,10 @@ export function registerBotFilesRpc(rpcCtx: Context, store: BotStateStore): void
 
     try {
       if (entry.location === "local") {
-        const st = await stat(entry.resolvedPath);
+        const checked = await store.computer.localExec.resolveReadTarget(entry.resolvedPath);
+        if (checked !== entry.resolvedPath) throw new Error("Preview path changed");
+        const st = await stat(checked);
+        signal.throwIfAborted();
         if (!st.isFile()) {
           res.writeHead(404);
           res.end();
@@ -124,7 +136,7 @@ export function registerBotFilesRpc(rpcCtx: Context, store: BotStateStore): void
           res.end();
           return;
         }
-        createReadStream(entry.resolvedPath).pipe(res);
+        await pipeline(createReadStream(checked), res, { signal });
         return;
       }
 
@@ -139,11 +151,9 @@ export function registerBotFilesRpc(rpcCtx: Context, store: BotStateStore): void
         res.end();
         return;
       }
-      for await (const chunk of activeBox.openDownloadStream(entry.resolvedPath, { maxBytes: MAX_EXPORT_BYTES })) {
-        res.write(chunk);
-      }
-      res.end();
+      await pipeline(activeBox.openDownloadStream(entry.resolvedPath, { maxBytes: MAX_EXPORT_BYTES, signal }), res, { signal });
     } catch {
+      if (res.destroyed || res.writableEnded) return;
       if (!res.headersSent) res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
       res.end("not found");
     }
@@ -175,7 +185,7 @@ export function registerBotFilesRpc(rpcCtx: Context, store: BotStateStore): void
       fileName: meta.fileName,
     });
     if (TEXT_PREVIEW_KINDS.has(meta.kind)) {
-      const res = await box.readFile(resolvedPath, { limit: maxBytes });
+      const res = await box.readFile(resolvedPath, { limit: maxBytes, signal });
       return {
         path: rawPath,
         resolvedPath,
@@ -195,7 +205,7 @@ export function registerBotFilesRpc(rpcCtx: Context, store: BotStateStore): void
       let size = 0;
       if (shouldInline) {
         try {
-          const buf = await readStreamToBuffer(box.openDownloadStream(resolvedPath, { maxBytes: inlineCap }), inlineCap);
+          const buf = await readStreamToBuffer(box.openDownloadStream(resolvedPath, { maxBytes: inlineCap, signal }), inlineCap);
           size = buf.length;
           dataBase64 = buf.toString("base64");
         } catch (err) {
@@ -205,7 +215,7 @@ export function registerBotFilesRpc(rpcCtx: Context, store: BotStateStore): void
         }
       } else {
         // Verify video exists inside box before minting a box stream ticket; otherwise allow local fallback.
-        const probe = await box.readFile(resolvedPath, { limit: 1 });
+        const probe = await box.readFile(resolvedPath, { limit: 1, signal });
         size = probe.size;
       }
       return {
@@ -220,7 +230,7 @@ export function registerBotFilesRpc(rpcCtx: Context, store: BotStateStore): void
         previewUrl,
       };
     }
-    const probe = await box.readFile(resolvedPath, { limit: 64 });
+    const probe = await box.readFile(resolvedPath, { limit: 64, signal });
     return {
       path: rawPath,
       resolvedPath,
@@ -238,6 +248,7 @@ export function registerBotFilesRpc(rpcCtx: Context, store: BotStateStore): void
     meta: BotFileMeta,
     maxBytes: number,
   ): Promise<BotFileReadResult> => {
+    signal.throwIfAborted();
     const candidate = toLocalCandidate(rawPath, store.botWorkspaceDir);
     const resolvedPath = await store.computer.localExec.resolveReadTarget(candidate);
     const st = await stat(resolvedPath);
@@ -265,7 +276,7 @@ export function registerBotFilesRpc(rpcCtx: Context, store: BotStateStore): void
     if (MEDIA_PREVIEW_KINDS.has(meta.kind)) {
       const inlineCap = meta.kind === "video" ? MAX_VIDEO_INLINE_BYTES : MAX_INLINE_MEDIA_BYTES;
       const shouldInline = st.size <= inlineCap && (meta.kind !== "video" || previewUrl === null);
-      const dataBase64 = shouldInline ? (await readFile(resolvedPath)).toString("base64") : undefined;
+      const dataBase64 = shouldInline ? (await readFile(resolvedPath, { signal })).toString("base64") : undefined;
       return {
         path: rawPath,
         resolvedPath,
@@ -281,7 +292,8 @@ export function registerBotFilesRpc(rpcCtx: Context, store: BotStateStore): void
     return { path: rawPath, resolvedPath, location: "local", ...meta, size: st.size, truncated: false, isBinary: true, previewUrl };
   };
 
-  rpcCtx.rpc.method("bot.files.read", async (raw): Promise<BotFileReadResult> => {
+  const read = async (raw: unknown): Promise<BotFileReadResult> => {
+    signal.throwIfAborted();
     try {
       const p = asObject(raw);
       const rawPath = reqString(p, "path");
@@ -297,10 +309,12 @@ export function registerBotFilesRpc(rpcCtx: Context, store: BotStateStore): void
       if (preferLocal) return await readFromLocal(rawPath, meta, maxBytes);
 
       const activeBox = await resolveActiveBox(store, rawPath);
+      signal.throwIfAborted();
       if (activeBox) {
         try {
           return await readFromBox(activeBox, rawPath, meta, maxBytes);
         } catch (boxErr) {
+          signal.throwIfAborted();
           try {
             return await readFromLocal(rawPath, meta, maxBytes);
           } catch (localErr) {
@@ -313,9 +327,11 @@ export function registerBotFilesRpc(rpcCtx: Context, store: BotStateStore): void
     } catch (err) {
       rethrowRpcError(err, classifyBotFileError);
     }
-  });
+  };
+  rpcCtx.rpc.method("bot.files.read", (raw) => untilUnmount(signal, read(raw)));
 
-  rpcCtx.rpc.method("bot.files.stageUpload", async (raw): Promise<BotFileStageUploadResult> => {
+  const stageUpload = async (raw: unknown): Promise<BotFileStageUploadResult> => {
+    signal.throwIfAborted();
     try {
       const p = asObject(raw);
       const rawName = reqString(p, "fileName");
@@ -337,11 +353,13 @@ export function registerBotFilesRpc(rpcCtx: Context, store: BotStateStore): void
         (async function* () {
           yield bytes;
         })(),
-        { expectedBytes: bytes.length },
+        { expectedBytes: bytes.length, signal },
       );
 
+      signal.throwIfAborted();
       let primaryPath = localPath;
       const activeBox = await resolveActiveBox(store, "/workspace/uploads");
+      signal.throwIfAborted();
       if (activeBox) {
         const boxTarget = `/workspace/uploads/${stampedName}`;
         try {
@@ -350,10 +368,11 @@ export function registerBotFilesRpc(rpcCtx: Context, store: BotStateStore): void
             (async function* () {
               yield bytes;
             })(),
-            { expectedBytes: bytes.length },
+            { expectedBytes: bytes.length, signal },
           );
           primaryPath = boxTarget;
         } catch {
+          signal.throwIfAborted();
           // Keep localPath if box upload fails.
         }
       }
@@ -361,9 +380,11 @@ export function registerBotFilesRpc(rpcCtx: Context, store: BotStateStore): void
     } catch (err) {
       rethrowRpcError(err, classifyBotFileError);
     }
-  });
+  };
+  rpcCtx.rpc.method("bot.files.stageUpload", (raw) => untilUnmount(signal, stageUpload(raw)));
 
-  rpcCtx.rpc.method("bot.files.exportLocal", async (raw): Promise<BotFileExportLocalResult> => {
+  const exportLocal = async (raw: unknown): Promise<BotFileExportLocalResult> => {
+    signal.throwIfAborted();
     try {
       const p = asObject(raw);
       const rawPath = reqString(p, "path");
@@ -375,6 +396,7 @@ export function registerBotFilesRpc(rpcCtx: Context, store: BotStateStore): void
         store.computer.localExec.resolveReadTarget(targetDest);
 
       const activeBox = isWindowsOrUncPath(rawPath) ? null : await resolveActiveBox(store, rawPath);
+      signal.throwIfAborted();
       if (activeBox) {
         const boxPath = toBoxPath(rawPath);
         const destPath = rawDest
@@ -383,10 +405,12 @@ export function registerBotFilesRpc(rpcCtx: Context, store: BotStateStore): void
         try {
           const written = await writeStreamAtomicVerified(
             destPath,
-            activeBox.openDownloadStream(boxPath, { maxBytes: MAX_EXPORT_BYTES }),
+            activeBox.openDownloadStream(boxPath, { maxBytes: MAX_EXPORT_BYTES, signal }),
+            { signal },
           );
           return { localPath: destPath, fileName: basename(destPath), bytes: written.bytes };
         } catch (boxErr) {
+          signal.throwIfAborted();
           if (boxErr instanceof LocalPathGuardError) throw boxErr;
         }
       }
@@ -400,11 +424,13 @@ export function registerBotFilesRpc(rpcCtx: Context, store: BotStateStore): void
       const destPath = await resolveValidatedDest(rawDest);
       const written = await writeStreamAtomicVerified(
         destPath,
-        openLocalVerifiedReadStream(sourceLocal, { maxBytes: MAX_EXPORT_BYTES }),
+        openLocalVerifiedReadStream(sourceLocal, { maxBytes: MAX_EXPORT_BYTES, signal }),
+        { signal },
       );
       return { localPath: destPath, fileName: basename(destPath), bytes: written.bytes };
     } catch (err) {
       rethrowRpcError(err, classifyBotFileError);
     }
-  });
+  };
+  rpcCtx.rpc.method("bot.files.exportLocal", (raw) => untilUnmount(signal, exportLocal(raw)));
 }

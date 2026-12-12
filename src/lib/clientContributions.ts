@@ -8,7 +8,7 @@ import { Context, Service } from "@deepseek-ai/cordis";
 import type { UiMessage } from "../types";
 import type { AppearanceThemeDefinition } from "./appearanceCatalog";
 import { injectPluginGlobalStyle } from "../kernel/runtime/pluginStyles";
-import { ServiceEmitter, trackContextEffect } from "../kernel/services/shared";
+import { registerContextEffect, ServiceEmitter } from "../kernel/services/shared";
 import { injectPluginScopedStyle, recordClientRenderError, resolveContextPluginId } from "./clientPluginRuntime";
 import type {
   AppearanceThemeInput,
@@ -147,18 +147,14 @@ export class ClientStylesService extends Service {
     super(ctx, "styles");
   }
 
-  private trackInjection(rawDispose: () => void): () => void {
-    return trackContextEffect(this.ctx, rawDispose);
-  }
-
   inject(css: string, key?: string): () => void {
     const pluginId = resolveContextPluginId(this.ctx) ?? "builtin";
-    return this.trackInjection(injectPluginScopedStyle(pluginId, css, key));
+    return registerContextEffect(this.ctx, () => injectPluginScopedStyle(pluginId, css, key));
   }
 
   injectGlobal(css: string, key?: string): () => void {
     const pluginId = resolveContextPluginId(this.ctx) ?? "builtin";
-    return this.trackInjection(injectPluginGlobalStyle(pluginId, css, key));
+    return registerContextEffect(this.ctx, () => injectPluginGlobalStyle(pluginId, css, key));
   }
 }
 

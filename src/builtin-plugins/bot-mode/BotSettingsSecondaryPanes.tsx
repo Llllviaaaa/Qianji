@@ -1,3 +1,5 @@
+import { featuresOf } from "./botFeatures";
+import { availableConnectors } from "./botConnectorPlugins";
 /**
  * Secondary panes (`voice` | `browser` | `vault` | `permissions` | `channels` | `data`)
  * for the Bot Settings shell (`src/builtin-plugins/bot-mode/BotSettingsSecondaryPanes.tsx`).
@@ -16,7 +18,9 @@ import type { BotConnectorPolicyTier } from "@qianji/protocol";
 import { BotChannelsSettingsPane, BotDataControlSettingsPane } from "./BotChannelsAndDataPanes";
 import { getMergedConnectorCatalog, resolveConnectorState } from "./botConnectorCatalog";
 import { ConnectorBrandIcon } from "./BotConnectorLogos";
+import { accountDirectory } from "./botAccountDirectory";
 import { BotGitHubOAuthConfigCard } from "./BotGitHubOAuthConfigCard";
+import { AccountSection } from "./BotAccountSections";
 import {
   openBotConnector,
   openBotLiveView,
@@ -54,7 +58,7 @@ export function BotSettingsSecondaryPane({
   }
 
   const mcpServers = snapshot.connectorConfigs.mcpServers ?? [];
-  const mergedCatalog = getMergedConnectorCatalog(ui.pluginConnectors);
+  const mergedCatalog = getMergedConnectorCatalog(ui.pluginConnectors, snapshot);
 
   if (ui.settingsTab === "browser") {
     const browserEntries = mergedCatalog.filter((c) => c.authMode === "browser");
@@ -62,7 +66,7 @@ export function BotSettingsSecondaryPane({
       <div className="qj-bset-stack">
         <section className="qj-bset-group">
           <div className="qj-bset-group-head">
-            <span className="qj-bset-group-title">Computer Use 独立沙箱与人工接管</span>
+            <span className="qj-bset-group-title">{featuresOf(snapshot).liveView ? "Computer Use 独立沙箱与人工接管" : "独立浏览器与连接器"}</span>
           </div>
           <div className="qj-bset-card">
             <div className="qj-bset-row">
@@ -72,7 +76,7 @@ export function BotSettingsSecondaryPane({
                   <span>独立浏览器会话隔离（仅用于长尾网页操作）</span>
                 </div>
                 <div className="qj-bset-row-desc">
-                  GitHub 及自定义 MCP 应用均通过标准 OAuth / MCP 协议直连；独立浏览器专用于无公开 API 的网页检索与人工接管，不触碰个人浏览器历史与密码库。
+                  已启用的应用及自定义 MCP 服务通过 OAuth 或 MCP 协议连接。独立浏览器用于没有公开 API 的网页操作。
                 </div>
               </div>
               <div className="qj-bset-inline-controls">
@@ -84,14 +88,14 @@ export function BotSettingsSecondaryPane({
                   <span>MCP 连接器目录</span>
                   <ArrowRight size={12.5} />
                 </button>
-                <button
+                {featuresOf(snapshot).liveView && (<button
                   type="button"
                   className="qj-bset-btn primary sm"
                   onClick={() => openBotLiveView(undefined, { returnToCurrent: true })}
                 >
                   <MonitorPlay size={13} />
                   <span>查看实时画面</span>
-                </button>
+                </button>)}
               </div>
             </div>
           </div>
@@ -135,6 +139,10 @@ export function BotSettingsSecondaryPane({
 
   if (ui.settingsTab === "vault") {
     const cfgs = snapshot.connectorConfigs;
+    const accounts = accountDirectory(snapshot, ui.pluginConnectors, ui.mcpStatus);
+    const github = accounts.find(card => card.key === "github");
+    const { feishu, telegram } = availableConnectors(snapshot);
+    const bound = Boolean((feishu && cfgs.meetingsIm.hasFeishuWebhook) || (telegram && cfgs.meetingsIm.hasTelegramToken));
     const vaultRows: ReadonlyArray<{
       readonly label: string;
       readonly status: string;
@@ -149,25 +157,20 @@ export function BotSettingsSecondaryPane({
         actionLabel: "电脑设置",
         onJump: () => patchBotUi({ settingsTab: "server" }),
       },
-      {
-        label: "飞书 / Telegram 渠道密钥",
-        status:
-          cfgs.meetingsIm.hasFeishuWebhook || cfgs.meetingsIm.hasTelegramToken
-            ? "Webhook / Bot Token 已加密"
-            : "尚未绑定即时通讯密钥",
-        active: Boolean(cfgs.meetingsIm.hasFeishuWebhook || cfgs.meetingsIm.hasTelegramToken),
+      ...(feishu || telegram ? [{
+        label: [feishu && "飞书", telegram && "Telegram"].filter(Boolean).join(" / ") + " 渠道密钥",
+        status: bound ? "渠道密钥已加密" : "尚未绑定即时通讯密钥",
+        active: bound,
         actionLabel: "消息渠道",
         onJump: () => patchBotUi({ settingsTab: "channels" }),
-      },
-      {
-        label: "GitHub OAuth 授权令牌",
-        status: cfgs.github?.hasToken || cfgs.appPolicies?.github?.connected
-          ? "访问令牌已加密托管于系统保险箱"
-          : "在连接器中一键登录 GitHub 自动托管",
-        active: Boolean(cfgs.github?.hasToken || cfgs.appPolicies?.github?.connected),
+      }] : []),
+      ...accounts.map(({ entry, label, connected }) => ({
+        label: entry.name + " OAuth 授权令牌",
+        status: label,
+        active: connected,
         actionLabel: "连接器",
-        onJump: () => openBotConnector("github", "vault"),
-      },
+        onJump: () => openBotConnector(entry.id, "vault"),
+      })),
     ];
 
     return (
@@ -199,12 +202,16 @@ export function BotSettingsSecondaryPane({
           </div>
         </section>
 
-        <section className="qj-bset-group">
-          <div className="qj-bset-group-head">
-            <span className="qj-bset-group-title">GitHub OAuth 应用凭据</span>
-          </div>
-          <BotGitHubOAuthConfigCard ctx={ctx} />
-        </section>
+        {github && (
+          <section className="qj-bset-group">
+            <div className="qj-bset-group-head">
+              <span className="qj-bset-group-title">GitHub OAuth 应用凭据</span>
+            </div>
+            {github.entry.pluginItem?.nativeOAuth
+              ? <AccountSection ctx={ctx} provider="github" connectorId="github" connected={github.connected} />
+              : <BotGitHubOAuthConfigCard ctx={ctx} />}
+          </section>
+        )}
 
         <section className="qj-bset-group">
           <div className="qj-bset-group-head">

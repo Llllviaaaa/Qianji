@@ -1,3 +1,4 @@
+import { ideaUnavailable } from "./botFeatures";
 /**
  * 1:1+ Meta Muse V2 `动态` (Feed) View (`src/builtin-plugins/bot-mode/BotFeedView.tsx`).
  *
@@ -114,8 +115,7 @@ export function BotFeedView(props: {
   const handleSaveInstructions = async (refreshNow: boolean) => {
     setSavingInstructions(true);
     try {
-      await ctrl.saveFeedInstructions(instructionsDraft, refreshNow);
-      setInstructionsOpen(false);
+      if (await ctrl.saveFeedInstructions(instructionsDraft, refreshNow)) setInstructionsOpen(false);
     } finally {
       setSavingInstructions(false);
     }
@@ -148,13 +148,13 @@ export function BotFeedView(props: {
                 title="生成今日专属动态刊"
                 aria-label="生成今日专属动态刊"
                 data-testid="feed-patrol-btn"
-                disabled={ui.serverBusy}
+                disabled={ui.pendingActions.includes("feed-generate")}
                 onClick={() => void ctrl.generateFeedEdition()}
               >
                 <RotateCw
                   size={15}
                   strokeWidth={1.85}
-                  className={ui.serverBusy ? "qj-muse-spin" : undefined}
+                  className={ui.pendingActions.includes("feed-generate") ? "qj-muse-spin" : undefined}
                 />
               </button>
               <button
@@ -186,7 +186,7 @@ export function BotFeedView(props: {
                 type="button"
                 className="qj-muse-blue-pill-btn"
                 data-testid="feed-empty-generate-btn"
-                disabled={ui.serverBusy}
+                disabled={ui.pendingActions.includes("feed-generate")}
                 onClick={() => void ctrl.generateFeedEdition()}
               >
                 生成今日专属动态刊
@@ -198,6 +198,9 @@ export function BotFeedView(props: {
                 const isLiked = f.liked === true;
                 const isMenuOpen = openMenuId === f.id;
                 const isStart = f.origin === "idea" || f.actionKind === "start";
+                const blocked = isStart && (f.ideaId || f.origin === "idea")
+                  ? ideaUnavailable(snapshot, snapshot.ideaSections.flatMap(section => section.items).find(item => item.id === f.ideaId))
+                  : null;
                 const actionText = f.actionLabel?.trim() || (isStart ? "立即开始" : "讨论");
                 const editionTag = formatFeedEditionLabel(f.editionKind, f.kicker);
                 const att = f.attachment;
@@ -405,6 +408,8 @@ export function BotFeedView(props: {
                           type="button"
                           className={`qj-muse-feed-cta-btn${isStart ? " is-start" : ""}`}
                           data-testid={`feed-cta-${f.id}`}
+                          disabled={blocked !== null}
+                          title={blocked ?? undefined}
                           onClick={() => handlePrimaryFeedAction(f, isStart)}
                         >
                           {isStart ? (
@@ -412,7 +417,7 @@ export function BotFeedView(props: {
                           ) : (
                             <MessageCircle size={14.5} strokeWidth={1.85} />
                           )}
-                          <span>{actionText}</span>
+                          <span>{blocked ?? actionText}</span>
                         </button>
                       </div>
                     </div>

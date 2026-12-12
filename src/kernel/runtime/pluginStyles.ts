@@ -95,10 +95,10 @@ function injectPluginStyleInternal(
     if (disposed) return;
     disposed = true;
     const map = pluginStyleElements.get(pluginId);
-    if (map?.get(mapKey)?.el === ownedEl) {
-      map.delete(mapKey);
-      if (map.size === 0) pluginStyleElements.delete(pluginId);
-    }
+    // The element is reused for HMR. Only its most recent writer may remove it.
+    if (map?.get(mapKey)?.seq !== writeSeq) return;
+    map.delete(mapKey);
+    if (map.size === 0) pluginStyleElements.delete(pluginId);
     ownedEl.remove();
   };
 }

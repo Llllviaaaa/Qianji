@@ -1,5 +1,5 @@
 /**
- * Frontend microkernel integration tests for Qianji Bot Mode (`bot-mode` + `core-shell`):
+ * Frontend microkernel integration tests for Qianji Bot Mode (`bot-entry` + `core-shell`):
  * 1. Dual-mounted `Agent ⇄ Bot` shell attributes, `#mode-pill` capsule, `72px` `bot.rail`, & `bot.stage`.
  * 2. Clean 1:1 Muse state across `聊天` / `旁聊抽屉` / `动态` / `点子` / `目标` / `资源库` / `创建空间`.
  * 3. Companion tabs (`动态` / `批准` / `身份` / `邮箱`), 9-tab Settings, and Virtual Server console.
@@ -9,9 +9,13 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
 import { Context } from "@deepseek-ai/cordis";
+import type { PluginInfo } from "@qianji/protocol";
+import botEntryClient from "../plugins/bot-entry/client";
+import { createBuiltinCorePluginCoordinator, createSafeModeController } from "../src/kernel/runtime";
+import { DEFAULT_BUILTIN_CLIENT_PLUGINS } from "../src/kernel/runtime/registerDefaultBuiltinPlugins";
 import { ClientSlotsService, SlotRegistry, SlotRoot } from "@qianji/client-slots";
 import { BOT_VIEW_KEYS, loadLazyViews } from "./helpers/lazyViews";
-import { BOT_MODE_PLUGIN_ID, botModePlugin } from "../src/builtin-plugins/bot-mode";
+import { BOT_ENTRY_PLUGIN_ID, botModePlugin } from "../src/builtin-plugins/bot-mode";
 import {
   botDataStore,
   botUiStore,
@@ -75,12 +79,92 @@ describe("Bot Mode Frontend Microkernel & 1:1 Muse Integration", () => {
     }
   });
 
+  it("follows the Agent bot-entry switch, falls back to chat and honors healthy client overrides", async () => {
+    const harness = await createBotShellHarness({ enableBotPlugin: false });
+    cleanups.push(harness.dispose);
+    const { root, registry, renderHtml } = harness;
+    const builtin: PluginInfo = {
+      id: "bot-entry", name: "Bot 分身入口", version: "0.1.0", tier: "builtin", enabled: true, status: "active",
+      canDisable: true, hasClient: true, hasHost: false, overridesBuiltin: false, removable: false, watch: false,
+    };
+    let entry = builtin;
+    const descriptors = DEFAULT_BUILTIN_CLIENT_PLUGINS.filter((p) => p.id === "bot-entry" || p.id === "bot-mode");
+    expect(descriptors.map((p) => p.id)).toEqual(["bot-entry"]);
+    const coordinator = createBuiltinCorePluginCoordinator(root, {
+      descriptors, safeMode: createSafeModeController({ windowLike: null, storage: null }),
+      transport: { list: async () => [entry] },
+    });
+    cleanups.push(() => coordinator.dispose());
+    await coordinator.sync();
+    await loadLazyViews(registry, BOT_VIEW_KEYS);
+    const slash = await root.plugin(botEntryClient);
+    const findSlash = () => root.composerService.getSnapshot().slashInterceptors.find((item) => item.id === "bot-entry:open");
+    expect(await findSlash()?.onSlashCommand("bot", "", {} as never)).toBe(true);
+    expect(renderHtml()).toContain('data-shell-mode="bot"');
+
+    entry = { ...builtin, enabled: false, status: "disabled" };
+    await slash.dispose();
+    await coordinator.sync();
+    expect(findSlash()).toBeUndefined();
+    expect(renderHtml()).toContain('data-shell-mode="agent"');
+    expect(renderHtml()).not.toContain('id="mode-pill"');
+    root.navigationService.beginBotHandoff({ id: "keep", title: "交接", kindLabel: "任务", summary: "待回传", targetCwd: "" });
+    expect(renderHtml()).not.toContain('data-testid="bot-handoff-return"');
+
+    entry = builtin;
+    await coordinator.sync();
+    expect(registry.getFactoryCandidates("bot.stage")).toHaveLength(1);
+    expect(renderHtml()).toContain('data-testid="bot-handoff-return"');
+    expect(renderHtml()).toContain('id="mode-pill"');
+
+    entry = { ...builtin, tier: "user", overridesBuiltin: true };
+    await coordinator.sync();
+    expect(coordinator.isMounted("bot-entry")).toBe(false);
+    expect(registry.getFactoryCandidates("bot.stage")).toHaveLength(0);
+    entry = { ...entry, error: "failed to load", status: "errored" };
+    await coordinator.sync();
+    expect(coordinator.isMounted("bot-entry")).toBe(true);
+    expect(registry.getFactoryCandidates("bot.stage")).toHaveLength(1);
+  });
+
+  it("follows the active native connectors even when a directory refresh lags a plugin toggle", async () => {
+    const harness = await createBotShellHarness();
+    cleanups.push(harness.dispose);
+    harness.root.navigationService.setShellMode("bot", { persist: false });
+    patchBotUi({ pluginConnectors: [{
+      pluginId: "bot-google-workspace", pluginName: "Google Workspace", pluginEnabled: true, pluginBotEnabled: true,
+      nativeOAuth: "google", tools: [], connector: { id: "gmail", category: "office", name: "Gmail", tagline: "查看邮件" },
+    }] });
+    const both = {
+      ...FALLBACK_BOT_SNAPSHOT,
+      connectors: [...FALLBACK_BOT_SNAPSHOT.connectors,
+        { id: "google_drive", name: "Drive", description: "Drive", enabled: false }],
+    };
+    botDataStore.set(both);
+    openBotConnector("gmail");
+    expect(harness.renderHtml()).toContain('data-testid="connector-detail-gmail"');
+    botDataStore.set(FALLBACK_BOT_SNAPSHOT);
+    expect(harness.renderHtml()).not.toContain("connector-detail-gmail");
+    openBotConnector("github");
+    expect(harness.renderHtml()).toContain('data-testid="edit-github-oauth-creds-btn"');
+    botDataStore.set({ ...FALLBACK_BOT_SNAPSHOT, connectors: [] });
+    expect(harness.renderHtml()).not.toContain("connector-detail-github");
+    openBotModal("settings", "channels");
+    expect(harness.renderHtml()).not.toContain("GitHub 仓库动态");
+    openBotModal("settings", "vault");
+    expect(harness.renderHtml()).not.toContain("github-oauth-config-card");
+    botDataStore.set(both);
+    expect(harness.renderHtml()).toContain("github-oauth-config-card");
+    openBotModal("settings", "connectors");
+    expect(harness.renderHtml()).toContain("Gmail");
+  });
+
   it("mounts Agent mode by default with #mode-pill and clean 1:1 Muse Bot stage", async () => {
     const harness = await createBotShellHarness();
     cleanups.push(harness.dispose);
 
-    expect(harness.registry.getFactoryCandidates("bot.rail")[0]?.pluginId).toBe(BOT_MODE_PLUGIN_ID);
-    expect(harness.registry.getFactoryCandidates("bot.stage")[0]?.pluginId).toBe(BOT_MODE_PLUGIN_ID);
+    expect(harness.registry.getFactoryCandidates("bot.rail")[0]?.pluginId).toBe(BOT_ENTRY_PLUGIN_ID);
+    expect(harness.registry.getFactoryCandidates("bot.stage")[0]?.pluginId).toBe(BOT_ENTRY_PLUGIN_ID);
     expect(harness.registry.getEntries("root")[0]?.pluginId).toBe(CORE_SHELL_PLUGIN_ID);
 
     const agentHtml = harness.renderHtml();
@@ -343,7 +427,7 @@ describe("Bot Mode Frontend Microkernel & 1:1 Muse Integration", () => {
     expect(localServerHtml).not.toContain("一键重置环境");
     expect(localServerHtml).not.toContain("本地工作区与缓存存储位置（释放 C 盘空间）");
     expect(localServerHtml).not.toContain("WSL2");
-    expect(localServerHtml).toContain("声音和虚拟形象");
+    expect(localServerHtml).toContain("虚拟形象");
 
     botDataStore.set((prev) => ({
       ...prev,
@@ -440,7 +524,7 @@ describe("Bot Mode Frontend Microkernel & 1:1 Muse Integration", () => {
     expect(botUiStore.get().suspendedForHostSettings).toBe(true);
   });
 
-  it("supports bidirectional Bot ⇄ Agent task handoff and falls back cleanly when bot-mode is disabled", async () => {
+  it("supports bidirectional Bot ⇄ Agent task handoff and falls back cleanly when bot-entry is disabled", async () => {
     const harness = await createBotShellHarness();
     cleanups.push(harness.dispose);
     harness.root.navigationService.setShellMode("bot", { persist: false });

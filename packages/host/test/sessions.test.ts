@@ -324,6 +324,7 @@ describe("headless run", () => {
       "desktop_memory",
       "edit",
       "find",
+      "find_plugin",
       "grep",
       "ls",
       "qianji_inspect",

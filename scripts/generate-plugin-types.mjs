@@ -107,8 +107,11 @@ export interface HTMLAttributes<T = Element> {
   onMouseUp?: (event: any) => void;
   onMouseEnter?: (event: any) => void;
   onMouseLeave?: (event: any) => void;
-  onPointerDown?: (event: any) => void;
-  onPointerUp?: (event: any) => void;
+  onPointerDown?: (event: PointerEvent<T>) => void;
+  onPointerUp?: (event: PointerEvent<T>) => void;
+  onPointerMove?: (event: PointerEvent<T>) => void;
+  onPointerCancel?: (event: PointerEvent<T>) => void;
+  onLoad?: (event: { currentTarget: T; target: EventTarget }) => void;
   onKeyDown?: (event: any) => void;
   onKeyUp?: (event: any) => void;
   onFocus?: (event: any) => void;
@@ -168,6 +171,13 @@ export type MouseEvent<T = Element> = {
   altKey: boolean;
   preventDefault(): void;
   stopPropagation(): void;
+};
+export type PointerEvent<T = Element> = MouseEvent<T> & {
+  pointerId: number;
+  pointerType: string;
+  button: number;
+  buttons: number;
+  isPrimary: boolean;
 };
 export type KeyboardEvent<T = Element> = {
   target: EventTarget | null;
@@ -308,8 +318,10 @@ export const AlertTriangle: LucideIcon;
 export const Activity: LucideIcon;
 export const ArrowLeft: LucideIcon;
 export const ArrowRight: LucideIcon;
+export const ArrowUpDown: LucideIcon;
 export const Blocks: LucideIcon;
 export const BookOpen: LucideIcon;
+export const Braces: LucideIcon;
 export const Bot: LucideIcon;
 export const ChartPie: LucideIcon;
 export const Check: LucideIcon;
@@ -323,8 +335,10 @@ export const Code2: LucideIcon;
 export const Compass: LucideIcon;
 export const Copy: LucideIcon;
 export const Database: LucideIcon;
+export const Download: LucideIcon;
 export const ExternalLink: LucideIcon;
 export const Eye: LucideIcon;
+export const FileCheck2: LucideIcon;
 export const FileCode2: LucideIcon;
 export const FileText: LucideIcon;
 export const Folder: LucideIcon;
@@ -345,11 +359,15 @@ export const Pause: LucideIcon;
 export const Pencil: LucideIcon;
 export const Play: LucideIcon;
 export const Plug: LucideIcon;
+export const ListFilter: LucideIcon;
 export const Plus: LucideIcon;
 export const Quote: LucideIcon;
 export const RefreshCw: LucideIcon;
 export const RotateCcw: LucideIcon;
+export const Save: LucideIcon;
+export const Scan: LucideIcon;
 export const Search: LucideIcon;
+export const Send: LucideIcon;
 export const Settings2: LucideIcon;
 export const Share2: LucideIcon;
 export const Shield: LucideIcon;
@@ -358,6 +376,8 @@ export const ShieldCheck: LucideIcon;
 export const Sparkles: LucideIcon;
 export const Target: LucideIcon;
 export const Terminal: LucideIcon;
+export const StickyNote: LucideIcon;
+export const TextCursorInput: LucideIcon;
 export const Trash2: LucideIcon;
 export const Undo2: LucideIcon;
 export const Workflow: LucideIcon;
@@ -487,6 +507,7 @@ export interface Events {
   "session/unloaded"(sessionId: string): void;
   "session/deleted"(sessionId: string): void;
   "agent/before-start"(session: Session): Promise<void> | void;
+  "agent/read-only-block"(session: Session): string | undefined;
   "agent/turn-start"(session: Session, turn: number): Promise<void> | void;
   "agent/turn-end"(session: Session, turn: number): Promise<void> | void;
   "agent/before-stop"(session: Session, context: BeforeStopContext): Promise<string | undefined> | string | undefined;
@@ -533,6 +554,7 @@ export interface HostConnectorPatrolDelta {
 
 export interface HostConnectorRegistration {
   id: string;
+  mount?: (signal: AbortSignal) => void;
   name?: string;
   tagline?: string;
   description?: string;
@@ -554,10 +576,10 @@ export interface HostConnectorRegistration {
     message?: string;
   }>;
   disconnect?: () => Promise<void> | void;
-  status?: () =>
+  status?: (signal?: AbortSignal) =>
     | Promise<{ connected: boolean; accountLabel?: string; error?: string }>
     | { connected: boolean; accountLabel?: string; error?: string };
-  patrol?: () => Promise<HostConnectorPatrolDelta[]>;
+  patrol?: (signal?: AbortSignal) => Promise<HostConnectorPatrolDelta[]>;
 }
 
 export interface HostConnectorsService {
@@ -670,6 +692,7 @@ export interface UiMessage {
   isError?: boolean;
   isAborted?: boolean;
   isStreaming?: boolean;
+  stopReason?: string;
   durationMs?: number;
   toolCalls?: UiToolCall[];
 }
@@ -891,6 +914,7 @@ export interface RewindInspection {
   sessionId: string;
   userSeq: number;
   hasCheckpoint: boolean;
+  checkpointUnavailable?: boolean;
   changed: boolean;
   files: string[];
 }
@@ -921,6 +945,7 @@ export interface RewindTargetSummary extends RewindTurnSummary {
   sessionId: string;
   userSeq: number;
   hasCheckpoint: boolean;
+  checkpointUnavailable?: boolean;
   changed: boolean;
   files: string[];
 }
@@ -1027,6 +1052,22 @@ export function syncBundledPluginAssets(repoRoot = defaultRepoRoot) {
   if (existsSync(bundledPluginsSource)) {
     rmSync(bundledPluginsTarget, { recursive: true, force: true });
     cpSync(bundledPluginsSource, bundledPluginsTarget, { recursive: true });
+    const insights = join(bundledPluginsTarget, "code-insights");
+    if (existsSync(join(insights, "package.json"))) {
+      // The language service executes our pinned compiler, never code from the target project.
+      const compiler = dirname(fileURLToPath(import.meta.resolve("typescript")));
+      const vendor = join(insights, "vendor");
+      mkdirSync(vendor, { recursive: true });
+      for (const file of readdirSync(compiler)) {
+        if (file === "typescript.js" || /^lib(?:\..+)?\.d\.ts$/.test(file)) {
+          cpSync(join(compiler, file), join(vendor, file));
+        }
+      }
+      for (const file of ["LICENSE.txt", "ThirdPartyNoticeText.txt"]) {
+        cpSync(join(compiler, "..", file), join(vendor, file));
+      }
+      writeFileSync(join(vendor, "package.json"), JSON.stringify({ type: "commonjs", version: ts.version }));
+    }
   }
 
   const bundledSkillsSource = join(repoRoot, "skills");

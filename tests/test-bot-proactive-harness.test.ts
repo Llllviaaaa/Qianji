@@ -309,6 +309,8 @@ describe("Independent Proactive Bot Harness & 4 Real Connectors", () => {
         [AgentLoop],
         [sessionsRpc],
         [botPlugin, { dataDir, distroName: "qianji-bot-unit-noop", processProbe: async () => currentProcesses }],
+        [botPlugin.botGitHub],
+        [botPlugin.botGoogleWorkspace],
       ],
     });
     await host.start();

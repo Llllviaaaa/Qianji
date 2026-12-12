@@ -17,6 +17,10 @@ Client plugins inject `["slots", "styles"]` (plus any frontend Cordis services t
 
 ### 1.1 `SlotMap` Declaration Merging & the 46 Canonical Core Slots
 
+The optional `webPreview.review` slot belongs to `web-preview` and sits above the live page. It accepts a single root component. The [screenshot review plugin](../../../plugins/preview-notes/client.tsx) reads `SlotPropsOf<"webPreview.review">`. Its `snapshot` holds the latest Agent browser result or `null`. A screenshot can be absent or come from a different page. Match its URL, timestamp, viewport and decoded dimensions before comparing selected pixels. Treat `sessionKey` as opaque and keep all picks local to it. Only invoke `onLoadUrl` in response to a user gesture. With no contribution the preview displays the original screenshot.
+
+List contributed slot names in `qianji.contributes.slots`. When the only declared surface of a client-only plugin with no skills is a known feature slot, the switch preview can include its built-in owner in the proposed activation. If the plugin has other surfaces, a Host entry or skills, the preview treats that owner as optional. The switch plan only describes known relationships. Keep the UI usable when an optional provider is unavailable.
+
 Any built-in or external plugin can declare new typed slots via module augmentation on `@qianji/client-slots`:
 
 ```tsx
@@ -45,7 +49,10 @@ Qianji ships **46 canonical core slots** (`CoreSlotMap` & `CORE_SLOT_SPECS` in `
 | **Workbench (6)** | `workbench.topbarControls` (`list`/`session-maybe`), `workbench.tilingGrid` (`single`/`session-maybe`), `workbench.panes` (`keyed`/`session-maybe`), `workbench.fileViewer` (`keyed`/`session-maybe`), `workbench.inspector.sections` (`list`/`session-maybe`), `workbench.bottom.tabs` (`keyed`/`session-maybe`) |
 | **Settings & Hub (4)** | `settings.shell` (`single`/`root`), `settings.pages` (`keyed`/`root`), `settings.sections` (`list`/`root`), `hub.pages` (`keyed`/`root`) |
 
-In addition to the 46 canonical core slots, `bot-mode` exposes the keyed slot **`bot.connector.sections`** (`keyed`/`root`, props `{ connectorId, pluginId?, connected }`) so Connector plugins with a `client.tsx` bundle can render custom interactive cards inside their Connector's detail page in Bot Settings.
+The 46 canonical core slots are always defined. The Bot entry plugin also declares two optional keyed slots at root scope. Query `qianji_inspect(topic: "client_slots")` and read `clientSlots.featureSlots` for the route keys and owning plugins.
+
+- **`bot.connector.sections`** renders matching cards on a connector's settings page. Register third-party cards by connector ID. Props are `{ connectorId, pluginId?, connected }`. The first-party adapters use separate keys `local-ics` and `builtin:<key>` for the other eight entries in `BOT_CONNECTOR_PLUGIN_IDS`. These built-in views follow `bot.getSnapshot().connectorPlugins`. The process sensor also needs the patrol feature. A native adapter and an external connector with a similar name can be enabled independently.
+- **`bot.feature.views`** renders a single matching view while its Bot Host feature is available. Register by `view` and read `{ view, cwd? }`. The keys are `feed`, `ideas`, `goals`, `spaces`, `space-list`, `files`, `file-preview`, `patrol`, `schedule`, `soul`, `memory`, `inbox`, `live-card`, `live-view` and `desktop-viewer`. A failed override falls back to the built-in view. The Bot Host advertises availability in `bot.getSnapshot().features`. Disabling a feature removes its built-in contribution and closes its active view.
 
 ### 1.2 Four `SlotKind` Dispatch Semantics & Onion `wrap`
 
@@ -70,6 +77,7 @@ In addition to the 46 canonical core slots, `bot-mode` exposes the keyed slot **
 ### 1.4 `SlotFactoryMap`, `@qianji/client-store`, `LocaleNamespaceMap` & `ResourceProtocolMap`
 
 - **Reusable Component Factories (`SlotFactoryMap`)**: Declare reusable replaceable widgets in `SlotFactoryMap`, register via `ctx.slots.registerFactory(factoryKey, { component, priority?, scope?, store? })`, and render per occurrence via `renderFactory(factoryKey, props, { occurrenceKey?, sessionId?, compact?, fallback? })` or `<SlotFactoryHost>`. Each occurrence has isolated ErrorBoundary & store seat lifecycle.
+  - Inspect `clientSlots.featureFactories` in the `client_slots` response for public feature factories. Use `renderFactory("host.diagram.block", { kind: "mermaid", source }, { fallback: <pre>{source}</pre> })` for diagrams. The other supported kind is `"plantuml"`. Use the injected factory so the viewer follows plugin replacement and fallback.
 - **Managed Store Seats (`@qianji/client-store`)**: Attach `store: StoreDecl<S, TProps>` (`(ctx) => store` or `{ create(ctx), dispose?(store, ctx) }`, with `ctx.onDispose(cleanup)`) to any `ctx.slots.register(...)` or `ctx.slots.registerFactory(...)` call.
   - Seats are lazily created per `(entryId, scopeKey)` for slots or `(factoryKey, occurrenceKey, scopeKey)` for factory occurrences, passed via the `store` prop, and disposed automatically when the entry, scope (`disposeScopeStores`), or retained occurrence unmounts.
   - Lightweight reactivity without importing Zustand: `createReactiveStore<T>(initialValue)` (`get()`, `set()`, `subscribe()`) and `useStoreValue(store)` (plus low-level accessors `storeOf`, `peekStoreOf`, `factoryStoreOf`, `retainFactoryOccurrence`).

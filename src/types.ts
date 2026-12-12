@@ -1,4 +1,4 @@
-import type { ContextUsage, TurnWorkStep } from "@qianji/protocol";
+import type { ContextUsage, ModelChoice, TurnWorkStep } from "@qianji/protocol";
 import { type ScheduledRunStatus, type NotifyLevel, type Frequency, type UnattendedPermission, DEFAULT_APP_SETTINGS } from "@qianji/protocol";
 import type { UiLlmError } from "./lib/llmError";
 export type { UiLlmError };
@@ -274,6 +274,7 @@ export interface ScheduledTask {
   intervalMinutes?: number | null;
   runAt?: number | null;
   scope?: "agent" | "bot";
+  model?: ModelChoice;
   hour: number;
   minute: number;
   weekday: number;
@@ -291,6 +292,7 @@ export interface ScheduledRunRecord {
   taskId: string;
   taskName: string;
   cwd: string;
+  cwdFromCurrentTask?: boolean;
   prompt: string;
   permissionMode: ScheduledPermissionMode;
   trigger: "manual" | "scheduled";

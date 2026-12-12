@@ -12,10 +12,11 @@ import {
   type PluginTemplateKind,
 } from "../packages/host/src/plugin-dev-tools";
 import { generatePluginTypes } from "../scripts/generate-plugin-types.mjs";
+import { FEATURE_SLOT_CATALOG } from "../packages/host/src/plugin-dev-catalog";
 import * as UiPrimitives from "../src/components/ui";
 
 const REPO_ROOT = resolve(__dirname, "..");
-const LEGACY_STYLES_WATERMARK = 4348;
+const LEGACY_STYLES_WATERMARK = 4338;
 
 function countPhysicalLines(relPath: string): number {
   const raw = readFileSync(join(REPO_ROOT, relPath), "utf8").replace(/\r\n/g, "\n").replace(/\n$/, "");
@@ -319,8 +320,13 @@ describe("Phase 5: Architectural guardrails, watermarks, ESLint gates & template
       assert.equal(slot.kind, spec.kind, `CORE_SLOT_CATALOG "${slot.id}" kind drift (${slot.kind} !== ${spec.kind})`);
       assert.equal(slot.scope, spec.scope, `CORE_SLOT_CATALOG "${slot.id}" scope drift (${slot.scope} !== ${spec.scope})`);
     }
-    // The bot-mode plugin declares this slot itself.
-    const knownSlots = [...specKeys, "bot.connector.sections"];
+    const knownSlots = [...specKeys, ...FEATURE_SLOT_CATALOG.map(slot => slot.id)];
+    const offlineTypes = readFileSync(join(REPO_ROOT, "scripts/plugin-types-client-kernel.mjs"), "utf8");
+    const frontendTypes = readFileSync(join(REPO_ROOT, "src/kernel/slots/index.ts"), "utf8");
+    for (const { id } of FEATURE_SLOT_CATALOG) {
+      assert.ok(offlineTypes.includes(`"${id}": SlotSpec<`), `Missing offline slot types for ${id}`);
+      assert.ok(frontendTypes.includes(`"${id}": {`), `Missing frontend slot types for ${id}`);
+    }
 
     const refFiles = [
       "skills/qianji-plugin-development/SKILL.md",

@@ -13,13 +13,12 @@ import type {
   BotGoalUpdateParams,
   BotGoalViewPrefs,
   BotIdeaCapabilityItem,
-  BotIdeaItem,
   BotIdeaSentiment,
 } from "@qianji/protocol";
-import { botDataStore, botUiStore, patchBotUi, type BotRailView } from "./botUiAtoms";
+import { useBotMutation } from "./botMutation";
+import { applyBotActionSnapshot, botDataStore, botUiStore, patchBotUi, type BotRailView } from "./botUiAtoms";
 
 const WEEKDAY_ZH = ["日", "一", "二", "三", "四", "五", "六"] as const;
-const dismissedIdeaCache = new Map<string, { category: string | null; item: BotIdeaItem }>();
 
 export function isDiscoverySplitEligible(view: BotRailView): boolean {
   return view === "feed" || view === "ideas" || view === "goals";
@@ -38,7 +37,7 @@ export function startInBotNow(prompt: string): void {
   const curView = botUiStore.get().activeView;
   if (isDiscoverySplitEligible(curView)) {
     patchBotUi({
-      splitChatOpen: true, activeSessionId: null, composerDraft: "",
+      splitChatOpen: true, activeSessionId: null,
       pendingAutoSendPrompt: prompt, activeIdeaId: null, modal: null,
     });
     return;
@@ -145,39 +144,6 @@ export function groupGoalTimelineByDate(
   return Array.from(groups.entries()).map(([label, items]) => ({ label, items }));
 }
 
-function applyOptimisticGoalPatch(goal: BotGoalItem, patch: BotGoalUpdateParams, nowMs: number): BotGoalItem {
-  let subGoals = goal.subGoals ? [...goal.subGoals] : [];
-  if (patch.toggleSubGoalId !== undefined) {
-    subGoals = subGoals.map((sg) => (sg.id === patch.toggleSubGoalId ? { ...sg, done: !sg.done } : sg));
-  }
-  if (patch.deleteSubGoalId !== undefined) {
-    subGoals = subGoals.filter((sg) => sg.id !== patch.deleteSubGoalId);
-  }
-  if (patch.addSubGoal !== undefined && patch.addSubGoal.trim() !== "") {
-    subGoals = [...subGoals, { id: `sg-${nowMs}-${subGoals.length + 1}`, title: patch.addSubGoal.trim(), done: false, createdAt: nowMs }];
-  }
-  let timeline = goal.timeline ? [...goal.timeline] : [];
-  if (patch.timelineEntry !== undefined) {
-    timeline = [{ id: `tl-${nowMs}`, title: patch.timelineEntry.title, detail: patch.timelineEntry.detail ?? "", createdAt: nowMs }, ...timeline];
-  } else if (patch.status === "completed" && goal.status !== "completed") {
-    timeline = [{ id: `tl-done-${nowMs}`, title: `已完成：${patch.title ?? goal.title}`, detail: "已将该目标归档至已完成列表", createdAt: nowMs }, ...timeline];
-  }
-  return {
-    ...goal,
-    ...(patch.title !== undefined && patch.title.trim() !== "" ? { title: patch.title.trim() } : {}),
-    ...(patch.category !== undefined ? { category: patch.category } : {}),
-    ...(patch.summary !== undefined ? { summary: patch.summary } : {}),
-    ...(patch.description !== undefined ? { description: patch.description } : {}),
-    ...(patch.momentumStatus !== undefined ? { momentumStatus: patch.momentumStatus } : {}),
-    ...(patch.status !== undefined ? { status: patch.status } : {}),
-    ...(patch.status === "completed" ? { completedAt: nowMs } : {}),
-    ...(patch.status === "active" ? { completedAt: undefined } : {}),
-    subGoals,
-    timeline,
-    updatedAt: nowMs,
-  };
-}
-
 interface DiscoveryActionDeps {
   readonly rpcService: BotRpcClient | undefined;
   readonly navigationService: ReturnType<typeof useFrontendService<"navigationService">>;
@@ -185,220 +151,125 @@ interface DiscoveryActionDeps {
 }
 
 export function useBotDiscoveryActions({ rpcService, navigationService, refresh }: DiscoveryActionDeps) {
+  const mutate = useBotMutation(navigationService);
   const createFeedItem = useCallback(
     async (titleOrParams: string | BotFeedCreateParams, body?: string, seedPrompt?: string) => {
       const payload: BotFeedCreateParams =
         typeof titleOrParams === "string" ? { title: titleOrParams, body: body ?? "", seedPrompt } : titleOrParams;
-      await rpcService?.call("bot.feed.create", { ...payload }).catch(() => undefined);
-      await refresh();
-    },
-    [refresh, rpcService],
+      const res = await mutate("创建动态", () => rpcService?.call("bot.feed.create", payload), (r) => !!r.item);
+      if (res) await refresh();
+    }, [mutate, refresh, rpcService],
   );
 
-  const generateFeedEdition = useCallback(
-    async (editionKind?: BotFeedEditionKind) => {
-      patchBotUi({ serverBusy: true });
-      try {
-        const res = await rpcService
-          ?.call("bot.feed.generateEdition", {
-            ...(editionKind !== undefined ? { editionKind } : {}),
-            force: true,
-          })
-          .catch(() => null);
-        if (res?.snapshot && Array.isArray(res.snapshot.feed)) {
-          botDataStore.set(res.snapshot);
-          navigationService?.showToast("已生成今日专属动态刊", "info");
-          return res;
-        }
-        const fallback = await rpcService
-          ?.call("bot.patrol.runNow", { force: true })
-          .catch(() => null);
-        if (fallback?.snapshot && Array.isArray(fallback.snapshot.feed)) botDataStore.set(fallback.snapshot);
-        else await refresh();
-        navigationService?.showToast("已生成今日专属动态刊", "info");
-        return fallback ?? null;
-      } finally {
-        patchBotUi({ serverBusy: false });
-      }
-    },
-    [navigationService, refresh, rpcService],
-  );
+  const generateFeedEdition = useCallback(async (editionKind?: BotFeedEditionKind) => {
+    const res = await mutate("生成动态刊", () => rpcService?.call("bot.feed.generateEdition", {
+      ...(editionKind !== undefined ? { editionKind } : {}), force: true,
+    }), (r) => !!r.snapshot && Number.isFinite(r.added), "feed-generate");
+    if (!res) return null;
+    applyBotActionSnapshot(res.snapshot);
+    navigationService?.showToast(res.added ? "已生成今日专属动态刊" : "本次没有新动态", "info");
+    return res;
+  }, [mutate, navigationService, rpcService]);
 
   const toggleFeedLike = useCallback(async (id: string) => {
-    let nextLiked = true;
-    botDataStore.set((prev) => ({
-      ...prev,
-      feed: prev.feed.map((f) => {
-        if (f.id !== id) return f;
-        nextLiked = f.liked !== true;
-        return { ...f, liked: nextLiked };
-      }),
-    }));
-    const res = await rpcService?.call("bot.feed.toggleLike", { id, liked: nextLiked }).catch(() => null);
-    if (res?.item) {
-      const updated = res.item;
-      botDataStore.set((prev) => ({ ...prev, feed: prev.feed.map((f) => (f.id === id ? updated : f)) }));
-    }
-  }, [rpcService]);
+    const liked = !botDataStore.get().feed.find((f) => f.id === id)?.liked;
+    const res = await mutate("更新点赞", () => rpcService?.call("bot.feed.toggleLike", { id, liked }), (r) => !!r.item);
+    const updated = res?.item;
+    if (updated) botDataStore.set((prev) => ({ ...prev, feed: prev.feed.map((f) => f.id === id ? updated : f) }));
+  }, [mutate, rpcService]);
 
   const deleteFeedItem = useCallback(async (id: string) => {
-    botDataStore.set((prev) => ({ ...prev, feed: prev.feed.filter((f) => f.id !== id) }));
-    await rpcService?.call("bot.feed.delete", { id }).catch(() => undefined);
-  }, [rpcService]);
+    const res = await mutate("删除动态", () => rpcService?.call("bot.feed.delete", { id }), (r) => r.ok);
+    if (res) botDataStore.set((prev) => ({ ...prev, feed: prev.feed.filter((f) => f.id !== id) }));
+  }, [mutate, rpcService]);
 
   const saveFeedInstructions = useCallback(async (instructions: string, refreshNow = false) => {
-    const trimmed = instructions.trim();
-    botDataStore.set((prev) => ({ ...prev, feedInstructions: trimmed }));
-    const res = await rpcService
-      ?.call("bot.feed.saveInstructions", { instructions: trimmed, refreshNow })
-      .catch(() => null);
-    if (res?.snapshot && Array.isArray(res.snapshot.feed)) botDataStore.set(res.snapshot);
-    else await refresh();
-    navigationService?.showToast(refreshNow ? "已更新动态指示并刷新简报" : "已保存动态版块说明", "info");
-  }, [navigationService, refresh, rpcService]);
+    const res = await mutate("保存动态说明", () => rpcService?.call("bot.feed.saveInstructions", {
+      instructions: instructions.trim(), refreshNow,
+    }), (r) => !!r.snapshot);
+    if (!res) return false;
+    applyBotActionSnapshot(res.snapshot);
+    navigationService?.showToast("已保存动态版块说明", "info");
+    return true;
+  }, [mutate, navigationService, rpcService]);
 
   const feedbackIdea = useCallback(async (id: string, sentiment: BotIdeaSentiment) => {
+    const title = botDataStore.get().ideaSections.flatMap((s) => s.items).find((it) => it.id === id)?.title;
+    const res = await mutate("更新点子偏好", () => rpcService?.call("bot.ideas.feedback", { id, sentiment }),
+      (r) => r.ok && !!r.snapshot);
+    if (!res) return;
+    applyBotActionSnapshot(res.snapshot);
     if (sentiment === "not_interested") {
-      let dismissedTitle = "该点子";
-      for (const sec of botDataStore.get().ideaSections) {
-        const hit = sec.items.find((it) => it.id === id);
-        if (hit !== undefined) {
-          dismissedTitle = hit.title;
-          dismissedIdeaCache.set(id, { category: sec.category, item: hit });
-          break;
-        }
-      }
-      botDataStore.set((prev) => ({
-        ...prev,
-        ideaSections: prev.ideaSections.map((sec) => ({ ...sec, items: sec.items.filter((it) => it.id !== id) })),
-      }));
       patchBotUi({
-        lastDismissedIdea: { id, title: dismissedTitle },
+        lastDismissedIdea: { id, title: title ?? "该点子" },
         ...(botUiStore.get().activeIdeaId === id ? { activeIdeaId: null } : {}),
       });
       navigationService?.showToast("已减少此类点子推荐", "info");
     } else {
-      navigationService?.showToast("正在结合偏好为你构思更多类似点子…", "info");
+      navigationService?.showToast("已记录点子偏好", "info");
     }
-    const res = await rpcService
-      ?.call("bot.ideas.feedback", { id, sentiment })
-      .catch(() => null);
-    if (res?.snapshot && Array.isArray(res.snapshot.ideaSections)) botDataStore.set(res.snapshot);
-  }, [navigationService, rpcService]);
+  }, [mutate, navigationService, rpcService]);
 
   const restoreIdea = useCallback(async (id: string) => {
+    const res = await mutate("恢复点子", () => rpcService?.call("bot.ideas.restore", { id }), (r) => r.ok && !!r.snapshot);
+    if (!res) return;
     patchBotUi({ lastDismissedIdea: null });
-    const cached = dismissedIdeaCache.get(id);
-    if (cached !== undefined) {
-      dismissedIdeaCache.delete(id);
-      botDataStore.set((prev) => {
-        if (prev.ideaSections.some((s) => s.items.some((it) => it.id === id))) return prev;
-        const hasSection = prev.ideaSections.some((s) => s.category === cached.category);
-        return {
-          ...prev,
-          ideaSections: hasSection
-            ? prev.ideaSections.map((s) => (s.category === cached.category ? { ...s, items: [cached.item, ...s.items] } : s))
-            : [{ category: cached.category, items: [cached.item] }, ...prev.ideaSections],
-        };
-      });
-    }
-    const res = await rpcService?.call("bot.ideas.restore", { id }).catch(() => null);
-    if (res?.snapshot && Array.isArray(res.snapshot.ideaSections)) botDataStore.set(res.snapshot);
+    applyBotActionSnapshot(res.snapshot);
     navigationService?.showToast("已恢复该点子", "info");
-  }, [navigationService, rpcService]);
+  }, [mutate, navigationService, rpcService]);
 
   const launchIdea = useCallback(async (id: string, fallbackPrompt?: string) => {
     const existing = botDataStore.get().ideaSections.flatMap((s) => s.items).find((it) => it.id === id);
-    botDataStore.set((prev) => ({
-      ...prev,
-      ideaSections: prev.ideaSections.map((sec) => ({
-        ...sec,
-        items: sec.items.map((it) => (it.id === id ? { ...it, buildStatus: "installed" } : it)),
-      })),
-    }));
-    const res = await rpcService?.call("bot.ideas.launch", { id }).catch(() => null);
-    if (res?.snapshot && Array.isArray(res.snapshot.ideaSections)) botDataStore.set(res.snapshot);
-    const promptToSend = res?.launchPrompt && res.launchPrompt.trim() !== ""
-      ? res.launchPrompt
-      : fallbackPrompt || existing?.seedPrompt || "";
+    const res = await mutate("启动点子", () => rpcService?.call("bot.ideas.launch", { id }),
+      (r) => r.ok && !!r.snapshot, "launch:" + id);
+    if (!res) return null;
+    applyBotActionSnapshot(res.snapshot);
+    const promptToSend = res.launchPrompt?.trim() || fallbackPrompt || existing?.seedPrompt || "";
     patchBotUi({ activeIdeaId: null });
     if (promptToSend.trim() !== "") startInBotNow(promptToSend);
-    return res ?? null;
-  }, [rpcService]);
+    return res;
+  }, [mutate, rpcService]);
 
   const refreshIdeas = useCallback(async () => {
-    const res = await rpcService?.call("bot.ideas.refresh", {}).catch(() => null);
-    if (res?.snapshot && Array.isArray(res.snapshot.ideaSections)) botDataStore.set(res.snapshot);
-    else await refresh();
-    navigationService?.showToast("已刷新点子建议", "info");
-  }, [navigationService, refresh, rpcService]);
+    const res = await mutate("刷新点子", () => rpcService?.call("bot.ideas.refresh", {}), (r) => !!r.snapshot);
+    if (!res) return;
+    applyBotActionSnapshot(res.snapshot);
+    navigationService?.showToast(res.added ? "已更新点子建议" : "暂无新点子", "info");
+  }, [mutate, navigationService, rpcService]);
 
   const createGoal = useCallback(
     async (title: string, category: string, extra?: Omit<BotGoalCreateParams, "title" | "category">) => {
       const trimmed = title.trim();
-      if (trimmed === "") return null;
-      const now = Date.now();
-      const optimistic: BotGoalItem = {
-        id: `goal-local-${now}`,
-        title: trimmed,
-        category,
-        summary: extra?.summary ?? `围绕「${trimmed}」持续追踪关键里程碑与下一步进展。`,
-        ...(extra?.description !== undefined ? { description: extra.description } : {}),
-        ...(extra?.source !== undefined ? { source: extra.source } : {}),
-        ...(extra?.momentumStatus !== undefined ? { momentumStatus: extra.momentumStatus } : {}),
-        status: "active",
-        createdAt: now,
-        updatedAt: now,
-        subGoals: (extra?.subGoals ?? []).map((sg, idx) => ({ id: `sg-${now}-${idx}`, title: sg, done: false, createdAt: now })),
-        timeline: [{ id: `tl-${now}`, title: `Added ${trimmed}`, detail: `已归入「${category}」分类并开启持续追踪`, createdAt: now }],
-      };
-      botDataStore.set((prev) => ({ ...prev, goals: [optimistic, ...prev.goals] }));
-      const res = await rpcService?.call("bot.goals.create", { title: trimmed, category, ...extra }).catch(() => null);
-      if (res?.goal) {
-        const saved = res.goal;
-        botDataStore.set((prev) => ({ ...prev, goals: prev.goals.map((g) => (g.id === optimistic.id ? saved : g)) }));
-        await refresh();
-        navigationService?.showToast(`已添加目标：${trimmed}`, "info");
-        return saved;
-      }
-      await refresh();
-      navigationService?.showToast(`已添加目标：${trimmed}`, "info");
-      return optimistic;
-    },
-    [navigationService, refresh, rpcService],
+      if (!trimmed) return null;
+      const res = await mutate("添加目标", () => rpcService?.call("bot.goals.create", { title: trimmed, category, ...extra }),
+        (r) => !!r.goal?.id, "new-goal");
+      if (!res) return null;
+      botDataStore.set((prev) => ({ ...prev, goals: [res.goal, ...prev.goals.filter((g) => g.id !== res.goal.id)] }));
+      navigationService?.showToast("已添加目标：" + trimmed, "info");
+      return res.goal;
+    }, [mutate, navigationService, rpcService],
   );
 
   const updateGoal = useCallback(async (params: BotGoalUpdateParams) => {
-    const now = Date.now();
-    botDataStore.set((prev) => ({
-      ...prev,
-      goals: prev.goals.map((g) => (g.id === params.id ? applyOptimisticGoalPatch(g, params, now) : g)),
-    }));
-    const res = await rpcService?.call("bot.goals.update", { ...params }).catch(() => null);
-    if (res?.goal) {
-      const serverGoal = res.goal;
-      botDataStore.set((prev) => ({ ...prev, goals: prev.goals.map((g) => (g.id === params.id ? serverGoal : g)) }));
-    }
-  }, [rpcService]);
+    const res = await mutate("更新目标", () => rpcService?.call("bot.goals.update", params),
+      (r) => r.goal?.id === params.id, "goal:" + params.id);
+    const saved = res?.goal;
+    if (!saved) return false;
+    botDataStore.set((prev) => ({ ...prev, goals: prev.goals.map((g) => g.id === params.id ? saved : g) }));
+    return true;
+  }, [mutate, rpcService]);
 
   const deleteGoal = useCallback(async (id: string) => {
+    const res = await mutate("删除目标", () => rpcService?.call("bot.goals.delete", { id }), (r) => r.ok, "goal:" + id);
+    if (!res) return;
     botDataStore.set((prev) => ({ ...prev, goals: prev.goals.filter((g) => g.id !== id) }));
     if (botUiStore.get().activeGoalId === id) patchBotUi({ activeGoalId: null, activeGoalFocusSubGoal: false });
-    await rpcService?.call("bot.goals.delete", { id }).catch(() => undefined);
-  }, [rpcService]);
+  }, [mutate, rpcService]);
 
   const saveGoalPrefs = useCallback(async (prefs: Partial<BotGoalViewPrefs>) => {
-    botDataStore.set((prev) => ({
-      ...prev,
-      goalViewPrefs: {
-        showSubtitles: prev.goalViewPrefs?.showSubtitles ?? true,
-        autoSort: prev.goalViewPrefs?.autoSort ?? false,
-        ...prefs,
-      },
-    }));
-    const res = await rpcService?.call("bot.goals.savePrefs", { ...prefs }).catch(() => null);
-    if (res?.goalViewPrefs) botDataStore.set((prev) => ({ ...prev, goalViewPrefs: res.goalViewPrefs }));
-  }, [rpcService]);
+    const res = await mutate("保存目标偏好", () => rpcService?.call("bot.goals.savePrefs", prefs), (r) => !!r.goalViewPrefs);
+    if (res) botDataStore.set((prev) => ({ ...prev, goalViewPrefs: res.goalViewPrefs }));
+  }, [mutate, rpcService]);
 
   return {
     createFeedItem, generateFeedEdition, toggleFeedLike, deleteFeedItem, saveFeedInstructions,

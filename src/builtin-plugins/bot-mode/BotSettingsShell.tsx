@@ -1,3 +1,5 @@
+import { featuresOf } from "./botFeatures";
+import { directConnectorEntries } from "./botDirectConnectors";
 /**
  * Dual-mode (`弹窗视图 ⇄ 页面视图`) Bot Settings Shell (`src/builtin-plugins/bot-mode/BotSettingsShell.tsx`).
  *
@@ -16,9 +18,10 @@ import {
   HardDrive,
   KeyRound,
   LayoutGrid,
+  ListChecks,
   Maximize2,
   MessageSquare,
-  Mic,
+  UserRound,
   Minimize2,
   MonitorPlay,
   Plus,
@@ -58,9 +61,18 @@ export const BOT_SETTINGS_TABS: readonly BotSettingsTabMeta[] = [
     id: "general",
     name: "通用",
     heading: "通用",
-    subtitle: "配置分身身份、外观主题、专属模型路由与主动巡检节奏",
+    subtitle: "配置分身身份、外观主题、专属模型与通知",
     group: "core",
     Icon: Settings,
+  },
+  {
+    id: "features",
+    name: "功能中心",
+    heading: "功能中心",
+    subtitle: "按用途管理分身功能与应用。变更前可查看影响范围。",
+    group: "core",
+    wide: true,
+    Icon: ListChecks,
   },
   {
     id: "models",
@@ -73,12 +85,12 @@ export const BOT_SETTINGS_TABS: readonly BotSettingsTabMeta[] = [
   },
   {
     id: "voice",
-    name: "声音和虚拟形象",
-    heading: "声音和虚拟形象",
+    name: "虚拟形象",
+    heading: "虚拟形象",
     subtitle: "切换内置 4K Live2D 陪伴形象，或导入自定义 Cubism 4 模型包",
     group: "core",
     wide: true,
-    Icon: Mic,
+    Icon: UserRound,
   },
   {
     id: "connectors",
@@ -93,7 +105,7 @@ export const BOT_SETTINGS_TABS: readonly BotSettingsTabMeta[] = [
     id: "channels",
     name: "消息渠道",
     heading: "消息渠道",
-    subtitle: "管理分身专属收件箱、飞书机器人、Telegram 与工作区通讯通道",
+    subtitle: "管理当前可用的消息服务与账号",
     group: "connect",
     Icon: MessageSquare,
   },
@@ -176,7 +188,6 @@ export function BotSettingsShell({
 
   const activeMeta = BOT_SETTINGS_TABS.find((t) => t.id === ui.settingsTab) ?? BOT_SETTINGS_TABS[0];
   const isPage = ui.settingsPageMode;
-  const isConnectorDrilldown = ui.settingsTab === "connectors" && ui.activeConnectorId !== null;
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -185,18 +196,25 @@ export function BotSettingsShell({
   }, [ui.settingsTab, ui.activeConnectorId]);
 
   const mcpServers = snapshot.connectorConfigs.mcpServers ?? [];
-  const mergedCatalog = getMergedConnectorCatalog(ui.pluginConnectors);
+  const mergedCatalog = getMergedConnectorCatalog(ui.pluginConnectors, snapshot);
+  const direct = directConnectorEntries(snapshot);
+  const activeDirect = direct.find(item => item.id === ui.activeConnectorId);
+  const isConnectorDrilldown = ui.settingsTab === "connectors" && (
+    !!activeDirect || ui.activeConnectorId === "custom-mcp" ||
+    ui.activeConnectorId?.startsWith("mcp-srv:") || mergedCatalog.some((c) => c.id === ui.activeConnectorId)
+  );
   const connectedCatalogCount = mergedCatalog.filter(
     (entry) => resolveConnectorState(entry, snapshot, ui.mcpStatus, mcpServers).connected,
   ).length;
   const customMcpCount = mcpServers.filter((s) => !s.id.startsWith("preset-mcp-") && s.enabled).length;
-  const totalConnectedCount = connectedCatalogCount + customMcpCount;
+  const totalConnectedCount = connectedCatalogCount + customMcpCount + direct.filter(item => item.connected).length;
   const vsStatus = formatVirtualServerStatus(snapshot.virtualServer);
   const pendingApprovalsCount = snapshot.pendingApprovals.length;
 
   const activeConnectorTitle = (() => {
     const cid = ui.activeConnectorId;
     if (!cid) return "";
+    if (activeDirect) return activeDirect.name;
     if (cid === "custom-mcp") return "添加自定义 MCP 服务器";
     if (cid.startsWith("mcp-srv:")) {
       const srvId = cid.slice("mcp-srv:".length);
@@ -222,6 +240,7 @@ export function BotSettingsShell({
     >
       <div
         className={`qj-bot-dialog qj-bset-shell${isPage ? " is-page" : " is-modal"}`}
+        data-bot-settings-current={ui.settingsTab}
         role={isPage ? "region" : "dialog"}
         aria-modal={isPage ? undefined : "true"}
         aria-label="Bot 设置"
@@ -317,7 +336,7 @@ export function BotSettingsShell({
               </div>
 
               <div className="qj-bset-header-actions">
-                {ui.settingsTab === "browser" && (
+                {ui.settingsTab === "browser" && featuresOf(snapshot).liveView && (
                   <button
                     type="button"
                     className="qj-bset-head-cta"

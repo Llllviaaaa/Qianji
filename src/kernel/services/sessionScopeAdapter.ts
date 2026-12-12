@@ -35,8 +35,8 @@ export function createSessionScopeAdapter(sessionService: SessionService): SlotS
         }
       });
     },
-    onScopeMount(_scopeKey: string, sessionId: string): () => void {
-      const handle = sessionService.retain(sessionId);
+    onScopeMount(_scopeKey: string, sessionId: string, isolated?: boolean): () => void {
+      const handle = sessionService.retain(sessionId, isolated ? { isolated } : undefined);
       return () => {
         handle.release();
       };

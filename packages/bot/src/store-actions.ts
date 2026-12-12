@@ -2,17 +2,17 @@
  * State mutation & permission helpers for `BotStateStore` (`store-actions.ts`).
  */
 import { randomUUID } from "node:crypto";
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type {
   BotActivityEntry,
   BotComputerStudioSnapshot,
-  BotConnectorItem,
   BotConnectorsConfig,
   BotHandoffCompleteParams,
   BotSideThreadInfo,
   BotSnapshotResult,
 } from "@qianji/protocol";
+import { buildConnectorSummaryItems } from "./connectors/legacy-profiles.ts";
 import type { Session, Sessions } from "@qianji/session";
 import {
   buildDefaultAwareness,
@@ -42,7 +42,7 @@ import {
   retireBotApprovalsRecord,
   sanitizeApprovalHistory,
 } from "./store-approvals.ts";
-import { formatClock, formatFeedRelativeTime } from "@qianji/protocol";
+import { formatClock, formatFeedRelativeTime, isRecord } from "@qianji/protocol";
 
 export { resolveBotApprovalRecord, retireBotApprovalsRecord };
 
@@ -69,8 +69,27 @@ export async function ensureMainBotSession(
   return sess;
 }
 
+function readSavedBotState(path: string): PersistedBotState | undefined {
+  let text: string;
+  try { text = readFileSync(path, "utf8"); }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
+    throw error;
+  }
+  let value: unknown;
+  try { value = JSON.parse(text); }
+  catch { throw new Error("无法解析分身数据，已保留原始 state.json"); }
+  // Preserve the existing v1 upgrade path. Never initialize over a newer or damaged state.
+  if (isRecord(value) && value.version === 1) return;
+  if (!isRecord(value) || value.version !== 2 || typeof value.mainSessionId !== "string") {
+    throw new Error("无法识别分身数据版本，已保留原始 state.json");
+  }
+  return value as unknown as PersistedBotState;
+}
+
 export async function loadOrCreatePersistedBotState(params: {
   stateFile: string;
+  current?: PersistedBotState;
   sessions: Sessions;
   botWorkspaceDir: string;
   botSessionIds: Set<string>;
@@ -78,37 +97,39 @@ export async function loadOrCreatePersistedBotState(params: {
 }): Promise<PersistedBotState> {
   const { stateFile, sessions, botWorkspaceDir, botSessionIds, config } = params;
   const fallbackModel = () => config.defaultModel?.();
-  if (existsSync(stateFile)) {
-    try {
-      const parsed = JSON.parse(readFileSync(stateFile, "utf8")) as PersistedBotState;
-      if (parsed && parsed.version === 2 && typeof parsed.mainSessionId === "string") {
-        const resolveModel = () => parsed.modelConfig?.primary ?? fallbackModel();
-        parsed.connectorConfigs = ensureBotWorkspaceDefaults(parsed.connectorConfigs ?? buildDefaultConnectorsConfig());
-        const mainSession = await ensureMainBotSession(sessions, botWorkspaceDir, botSessionIds, parsed.mainSessionId, resolveModel);
-        parsed.mainSessionId = mainSession.id;
-        reconcileBotDiscoveryState(parsed);
-        sanitizeApprovalHistory(parsed);
-        parsed.activityGroups = regroupAndSanitizeActivities(parsed.activityGroups ?? []);
-        parsed.virtualServer.local.sharedFolders = (parsed.virtualServer.local.sharedFolders ?? []).filter(
-          (f) => f.path.toLowerCase() !== botWorkspaceDir.toLowerCase(),
-        );
-        for (const side of parsed.sideThreads ?? []) {
-          botSessionIds.add(side.sessionId);
-          const s = await sessions.get(side.sessionId).catch(() => undefined);
-          if (s !== undefined) {
-            ensureBotFullAccessPermission(s);
-            if (s.state().model === undefined) {
-              const chosen = resolveModel();
-              if (chosen && chosen.provider && chosen.model) s.setModel({ provider: chosen.provider, model: chosen.model });
-            }
-          }
+  const { current } = params;
+  if (current) {
+    const session = await ensureMainBotSession(sessions, botWorkspaceDir, botSessionIds, current.mainSessionId,
+      () => current.modelConfig?.primary ?? fallbackModel());
+    current.mainSessionId = session.id;
+    return current;
+  }
+
+  const parsed = readSavedBotState(stateFile);
+  if (parsed) {
+    const resolveModel = () => parsed.modelConfig?.primary ?? fallbackModel();
+    parsed.connectorConfigs = ensureBotWorkspaceDefaults(parsed.connectorConfigs ?? buildDefaultConnectorsConfig());
+    const mainSession = await ensureMainBotSession(sessions, botWorkspaceDir, botSessionIds, parsed.mainSessionId, resolveModel);
+    parsed.mainSessionId = mainSession.id;
+    reconcileBotDiscoveryState(parsed);
+    sanitizeApprovalHistory(parsed);
+    parsed.activityGroups = regroupAndSanitizeActivities(parsed.activityGroups ?? []);
+    parsed.virtualServer.local.sharedFolders = (parsed.virtualServer.local.sharedFolders ?? []).filter(
+      (f) => f.path.toLowerCase() !== botWorkspaceDir.toLowerCase(),
+    );
+    for (const side of parsed.sideThreads ?? []) {
+      botSessionIds.add(side.sessionId);
+      const s = await sessions.get(side.sessionId).catch(() => undefined);
+      if (s !== undefined) {
+        ensureBotFullAccessPermission(s);
+        if (s.state().model === undefined) {
+          const chosen = resolveModel();
+          if (chosen && chosen.provider && chosen.model) s.setModel({ provider: chosen.provider, model: chosen.model });
         }
-        applyBotConfigOverlay(parsed, config);
-        return parsed;
       }
-    } catch {
-      // Fall through to clean initialization.
     }
+    applyBotConfigOverlay(parsed, config);
+    return parsed;
   }
   const mainSession = await ensureMainBotSession(sessions, botWorkspaceDir, botSessionIds, undefined, fallbackModel);
   const fresh = buildDefaultBotState({
@@ -203,33 +224,23 @@ export function ensureBotWorkspaceDefaults(cfg: BotConnectorsConfig): BotConnect
   };
 }
 
-function buildConnectorSummaryItems(cfg: BotConnectorsConfig): BotConnectorItem[] {
-  return [
-    { id: "email", name: "邮箱贴身管家", description: "IMAP 收信与 SMTP 草稿投递", enabled: cfg.email.enabled, permission: cfg.email.permission ?? "ask-write" },
-    { id: "calendar", name: "日历与会议参谋", description: "ICS 日程同步与冲突预警", enabled: cfg.calendar.enabled, permission: "read-only" },
-    { id: "processes", name: "进程与专注感知", description: "本机窗口/会议/长任务监听", enabled: cfg.processSensor.enabled, permission: "read-only" },
-    { id: "github", name: "GitHub", description: "仓库 Issues / PR 监听与受控评论", enabled: cfg.github?.enabled === true, permission: cfg.github?.permission ?? "read-only" },
-    { id: "notion", name: "Notion", description: "知识库页面检索与受控归档", enabled: cfg.notion?.enabled === true, permission: cfg.notion?.permission ?? "read-only" },
-    { id: "slack", name: "Slack", description: "频道 Webhook 通知推送", enabled: cfg.slack?.enabled === true, permission: cfg.slack?.permission ?? "ask-write" },
-    { id: "telegram-feishu", name: "Telegram / 飞书", description: "即时消息收发与会议纪要目录", enabled: cfg.meetingsIm.telegramEnabled || cfg.meetingsIm.feishuEnabled || cfg.meetingsIm.meetingNotesEnabled, permission: cfg.meetingsIm.permission ?? "ask-write" },
-    { id: "custom-webhook", name: "Zapier / 自定义 Webhook", description: "通用自动化工作流触发器", enabled: cfg.customWebhook?.enabled === true, permission: cfg.customWebhook?.permission ?? "ask-write" },
-  ];
-}
-
 export function buildBotSnapshotResult(params: {
+  includeFiles?: boolean;
   st: PersistedBotState;
   botWorkspaceDir: string;
-  memoryFile: string;
+  memoryFile?: string;
   soulContent: string;
   memoryUpdatedAt: string;
   defaultModel?: { provider: string; model: string };
   computerStudio?: BotComputerStudioSnapshot;
 }): BotSnapshotResult {
   const { st, botWorkspaceDir, memoryFile, soulContent, memoryUpdatedAt, defaultModel, computerStudio } = params;
-  const scanned = scanBotWorkspaceArtifacts(botWorkspaceDir);
-  const memPrefs = extractLearnedPreferencesFromMemory(memoryFile);
+  const scanned = params.includeFiles === false ? { documents: [], media: [] } : scanBotWorkspaceArtifacts(botWorkspaceDir);
+  const memPrefs = memoryFile ? extractLearnedPreferencesFromMemory(memoryFile) : [];
   const normalizedCfg = ensureBotWorkspaceDefaults(st.connectorConfigs ?? buildDefaultConnectorsConfig());
-  const virtualServer = computerStudio ? { ...st.virtualServer, computerStudio } : st.virtualServer;
+  const virtualServer = computerStudio
+    ? { ...st.virtualServer, takeoverRequired: computerStudio.handoff.status !== "idle", computerStudio }
+    : st.virtualServer;
   return {
     mainSessionId: st.mainSessionId,
     mainSessionFile: `bot-harness:${st.mainSessionId}`,

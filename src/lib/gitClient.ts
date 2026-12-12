@@ -9,6 +9,19 @@ import type {
 } from "../types";
 
 const gitSnapshotRequests = new Map<string, Promise<GitSnapshot>>();
+function snapshotKey(cwd: string): string {
+  const key = cwd.replace(/[\\/]+$/, "");
+  return /^[a-z]:[\\/]/i.test(cwd) ? key.toLowerCase() : key;
+}
+
+/** A refresh after a mutation must not join an older, still-running snapshot. */
+async function mutate<T>(cwd: string, action: Promise<T>): Promise<T> {
+  try {
+    return await action;
+  } finally {
+    gitSnapshotRequests.delete(snapshotKey(cwd));
+  }
+}
 
 /** Models sometimes wrap the answer in a code fence or quotes anyway. */
 export function cleanCommitMessage(output: string): string {
@@ -19,20 +32,20 @@ export function cleanCommitMessage(output: string): string {
 
 export const gitClient = {
   snapshot(cwd: string): Promise<GitSnapshot> {
-    const key = cwd.replace(/[\\/]+$/, "").toLowerCase();
+    const key = snapshotKey(cwd);
     const pending = gitSnapshotRequests.get(key);
     if (pending) return pending;
     const request = invoke<GitSnapshot>("git_snapshot", { cwd })
-      .finally(() => { gitSnapshotRequests.delete(key); });
+      .finally(() => { if (gitSnapshotRequests.get(key) === request) gitSnapshotRequests.delete(key); });
     gitSnapshotRequests.set(key, request);
     return request;
   },
   repositoryRoot: (cwd: string) => invoke<string | null>("git_repository_root", { cwd }),
-  restoreFiles: (cwd: string, paths: string[]) => invoke<void>("git_restore_files", { cwd, paths }),
-  stageFiles: (cwd: string, paths: string[]) => invoke<void>("git_stage_files", { cwd, paths }),
-  unstageFiles: (cwd: string, paths: string[]) => invoke<void>("git_unstage_files", { cwd, paths }),
+  restoreFiles: (cwd: string, paths: string[]) => mutate(cwd, invoke<void>("git_restore_files", { cwd, paths })),
+  stageFiles: (cwd: string, paths: string[]) => mutate(cwd, invoke<void>("git_stage_files", { cwd, paths })),
+  unstageFiles: (cwd: string, paths: string[]) => mutate(cwd, invoke<void>("git_unstage_files", { cwd, paths })),
   listBranches: (cwd: string) => invoke<GitBranchInfo[]>("git_list_branches", { cwd }),
-  checkoutBranch: (cwd: string, branch: string) => invoke<void>("git_checkout_branch", { cwd, branch }),
+  checkoutBranch: (cwd: string, branch: string) => mutate(cwd, invoke<void>("git_checkout_branch", { cwd, branch })),
   compare: (cwd: string, base: string) => invoke<GitSnapshot>("git_compare", { cwd, base }),
   reviewSnapshot: (cwd: string, filter: "uncommitted" | "unstaged" | "staged") =>
     invoke<GitSnapshot>("git_review_snapshot", { cwd, filter }),
@@ -40,7 +53,7 @@ export const gitClient = {
   commitSnapshot: (cwd: string, commit: string) => invoke<GitSnapshot>("git_commit_snapshot", { cwd, commit }),
   defaultBranch: (cwd: string) => invoke<string | null>("git_default_branch", { cwd }),
   commit: (cwd: string, message: string, options: { paths?: string[]; newBranch?: string } = {}) =>
-    invoke<GitCommitResult>("git_commit", { cwd, message, paths: options.paths ?? null, newBranch: options.newBranch ?? null }),
+    mutate(cwd, invoke<GitCommitResult>("git_commit", { cwd, message, paths: options.paths ?? null, newBranch: options.newBranch ?? null })),
   push: (cwd: string) => invoke<GitPushResult>("git_push", { cwd }),
   /** Rust describes the changes; the Harness Host writes the message with one model call (P6a). */
   generateCommitMessage: async (cwd: string, options: { paths?: string[]; provider?: string; model?: string } = {}) => {
@@ -52,7 +65,7 @@ export const gitClient = {
     return message;
   },
   applyPatch: (cwd: string, patch: string, options: { cached: boolean; reverse: boolean }) =>
-    invoke<void>("git_apply_patch", { cwd, patch, cached: options.cached, reverse: options.reverse }),
+    mutate(cwd, invoke<void>("git_apply_patch", { cwd, patch, cached: options.cached, reverse: options.reverse })),
   lastTurnSnapshot: (cwd: string) =>
     invoke<(GitSnapshot & { startedAt: number }) | null>("git_last_turn_snapshot", { cwd }),
 };

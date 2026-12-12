@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { SkillInfo, SkillScope } from "@qianji/protocol";
 import { Check, Eye, FileText, FolderOpen, Play, Plus, RefreshCw, Trash2, X } from "lucide-react";
+import { useSkillEditor } from "./useSkillEditor";
 import { agent } from "../../lib/agent";
 import { describeError } from "../../lib/errors";
 import { queryKeys } from "../../lib/queries";
@@ -35,9 +36,7 @@ export function SkillsSettingsSection({ cwd, search, onNotify, onCloseSettings }
   const [createScope, setCreateScope] = useState<"user" | "project">("user");
   const [createName, setCreateName] = useState("");
   const [createDesc, setCreateDesc] = useState("");
-  const [expandedPath, setExpandedPath] = useState<string | null>(null);
-  const [editorDraft, setEditorDraft] = useState("");
-  const [editorLoading, setEditorLoading] = useState(false);
+  const editor = useSkillEditor(cwd, onNotify);
   const [confirmDeletePath, setConfirmDeletePath] = useState<string | null>(null);
 
   const skillsQuery = useQuery({
@@ -46,7 +45,7 @@ export function SkillsSettingsSection({ cwd, search, onNotify, onCloseSettings }
   });
 
   const skills = skillsQuery.data ?? NO_SKILLS;
-  const needle = search.trim().toLowerCase();
+  const needle = search.trim().toLowerCase().replace(/^\/skill(?:\s*:\s*|\s+|$)/, "");
 
   const counts = useMemo(() => {
     const base = { all: skills.length, builtin: 0, user: 0, project: 0 };
@@ -104,10 +103,10 @@ export function SkillsSettingsSection({ cwd, search, onNotify, onCloseSettings }
   });
 
   const saveMutation = useMutation({
-    mutationFn: (path: string) => skillClient.save({ path, cwd, content: editorDraft }),
-    onSuccess: (res) => {
-      refreshSkills(res.skills);
-      setExpandedPath(null);
+    mutationFn: (input: NonNullable<ReturnType<typeof editor.saveInput>>) => skillClient.save(input.payload),
+    onSuccess: (res, { request, payload }) => {
+      queryClient.setQueryData(queryKeys.skills(payload.cwd), res.skills);
+      editor.finish(payload.path, request);
       onNotify({ kind: "success", text: "已保存技能文档（SKILL.md）。" });
     },
     onError: (err) => onNotify({ kind: "error", text: describeError(err) }),
@@ -115,10 +114,10 @@ export function SkillsSettingsSection({ cwd, search, onNotify, onCloseSettings }
 
   const deleteMutation = useMutation({
     mutationFn: (path: string) => skillClient.delete({ path, cwd }),
-    onSuccess: (res) => {
+    onSuccess: (res, path) => {
       refreshSkills(res.skills);
       setConfirmDeletePath(null);
-      setExpandedPath(null);
+      editor.finish(path);
       onNotify({ kind: "success", text: "已删除自定义技能。" });
     },
     onError: (err) => onNotify({ kind: "error", text: describeError(err) }),
@@ -129,26 +128,6 @@ export function SkillsSettingsSection({ cwd, search, onNotify, onCloseSettings }
     || createMutation.isPending
     || saveMutation.isPending
     || deleteMutation.isPending;
-
-  const openSkillPreview = async (skill: SkillInfo) => {
-    if (expandedPath === skill.path) {
-      setExpandedPath(null);
-      setConfirmDeletePath(null);
-      return;
-    }
-    setExpandedPath(skill.path);
-    setConfirmDeletePath(null);
-    setEditorLoading(true);
-    try {
-      const read = await skillClient.read({ path: skill.path, cwd });
-      setEditorDraft(read.content);
-    } catch (err) {
-      onNotify({ kind: "error", text: describeError(err) });
-      setExpandedPath(null);
-    } finally {
-      setEditorLoading(false);
-    }
-  };
 
   if (skillsQuery.isPending) {
     return <div className="plugins-empty">正在读取技能目录…</div>;
@@ -166,7 +145,19 @@ export function SkillsSettingsSection({ cwd, search, onNotify, onCloseSettings }
   }
 
   return (
-    <div className="skills-panel">
+    <div className="skills-panel" onKeyDown={event => {
+      if (event.key !== "Escape" || event.nativeEvent.isComposing || editor.dialog) return;
+      if (!confirmDeletePath && !editor.path && !creating) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (busy) return;
+      if (confirmDeletePath) setConfirmDeletePath(null);
+      else if (editor.path) editor.switchTo(null);
+      else if (!createName && !createDesc) setCreating(false);
+      else onNotify({ kind: "error", text: "新技能尚未保存，请完成创建或点击取消。" });
+    }}>
+      {editor.dialog}
+      {needle && <div role="status">匹配 {filtered.length} / {skills.length} 个技能</div>}
       <div className="skills-toolbar">
         <div className="skills-filter-pills" role="tablist" aria-label="技能来源筛选">
           {([
@@ -271,7 +262,7 @@ export function SkillsSettingsSection({ cwd, search, onNotify, onCloseSettings }
         <div className="skills-list">
           {filtered.map((skill) => {
             const isReadOnly = skill.readOnly === true || skill.scope === "builtin";
-            const isOpen = expandedPath === skill.path;
+            const isOpen = editor.path === skill.path;
             return (
               <article
                 key={skill.path}
@@ -321,7 +312,8 @@ export function SkillsSettingsSection({ cwd, search, onNotify, onCloseSettings }
                     <button
                       type="button"
                       className="plugin-ghost-btn"
-                      onClick={() => void openSkillPreview(skill)}
+                      disabled={busy}
+                      onClick={() => { setConfirmDeletePath(null); editor.switchTo(isOpen ? null : skill.path); }}
                     >
                       {isReadOnly ? <Eye size={12.5} /> : <FileText size={12.5} />}
                       <span>{isOpen ? "收起" : isReadOnly ? "查看" : "编辑"}</span>
@@ -344,9 +336,9 @@ export function SkillsSettingsSection({ cwd, search, onNotify, onCloseSettings }
                   <div className="skill-inline-editor">
                     <textarea
                       className="skill-editor-textarea"
-                      value={editorLoading ? "正在读取 SKILL.md…" : editorDraft}
-                      readOnly={isReadOnly || editorLoading}
-                      onChange={(event) => setEditorDraft(event.target.value)}
+                      value={editor.loading ? "正在读取 SKILL.md…" : editor.content}
+                      readOnly={isReadOnly || busy || editor.loading}
+                      onChange={(event) => editor.update(event.target.value)}
                       spellCheck={false}
                     />
                     <div className="skill-editor-footer">
@@ -392,15 +384,19 @@ export function SkillsSettingsSection({ cwd, search, onNotify, onCloseSettings }
                           <button
                             type="button"
                             className="secondary-button"
-                            onClick={() => setExpandedPath(null)}
+                            disabled={busy}
+                            onClick={() => editor.switchTo(null)}
                           >
                             关闭
                           </button>
                           <button
                             type="button"
                             className="primary-button"
-                            disabled={busy || editorLoading}
-                            onClick={() => saveMutation.mutate(skill.path)}
+                            disabled={busy || editor.loading}
+                            onClick={() => {
+                              const input = editor.saveInput(skill.path);
+                              if (input) saveMutation.mutate(input);
+                            }}
                           >
                             <Check size={13} />
                             <span>保存 SKILL.md</span>

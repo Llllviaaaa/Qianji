@@ -197,6 +197,13 @@ describe("Unified Workbench Store & Host Notification Routing", () => {
 
     const { runtimeId } = await runtimes.start("D:\\Workspace\\Demo", "harness:s-1");
     await expect(runtimes.setPermission(runtimeId, { permission: "ask" })).resolves.toBeUndefined();
+    await expect(runtimes.inspectRewind(runtimeId, "3")).resolves.toMatchObject({
+      hasCheckpoint: false, checkpointUnavailable: true,
+    });
+    for (const mode of ["code", "both"] as const) {
+      await expect(runtimes.executeRewind(runtimeId, "3", mode)).rejects.toThrow("checkpoints");
+    }
+    expect(calls.some((c) => c.method === "session.rewind" || c.method === "checkpoint.restore")).toBe(false);
     await expect(runtimes.rewind(runtimeId, "3")).resolves.toBe(true);
     expect(calls.some((c) => c.method === "session.rewind" && c.params?.toSeq === 2)).toBe(true);
     runtimes.close();

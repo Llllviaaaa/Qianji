@@ -33,6 +33,7 @@ export function createRuntimeSlice(set: SetState, get: GetState, ctx: StoreConte
     stats: null,
     settings: null,
     git: null,
+    gitReadError: null,
 
     connect: async (cwd, sessionFile) => {
       const requestKey = `${ctx.workspaceKey(cwd)}\u0000${sessionFile ?? ""}`;
@@ -64,6 +65,7 @@ export function createRuntimeSlice(set: SetState, get: GetState, ctx: StoreConte
           agentBrowser: null,
           computer: null,
           git: null,
+          gitReadError: null,
           lastError: null,
           managedFollowUpQueue: [],
         });

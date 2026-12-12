@@ -47,12 +47,24 @@ const EXPECTED_BUNDLED_PLUGIN_IDS = [
   "session-usage",
   "observability",
   "goal-tracker",
+  "task-recovery",
+  "workflow-runner",
+  "session-import",
+  "session-export",
+  "deep-review",
+  "debug-trace",
+  "code-insights",
+  "pr-watch",
   "quick-prompts",
   "message-actions",
+  "worktree-fork",
+  "worktree-compare",
   "code-review",
   "web-preview",
+  "preview-notes",
   "diagram-viewer",
   "side-chat",
+  "bot-entry",
 ] as const;
 
 interface MockStyleNode {
@@ -150,7 +162,7 @@ describe("Official bundled feature plugins suite", () => {
     }
   });
 
-  it("verifies manifest, Host compile, Client bundle compile, and offline plugin-types check for all 10 bundled plugins", async () => {
+  it("verifies manifest, Host compile, Client bundle compile, and offline types for all bundled plugins", async () => {
     const pluginDirs = readdirSync(PLUGINS_ROOT, { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
       .map((entry) => entry.name)
@@ -167,7 +179,7 @@ describe("Official bundled feature plugins suite", () => {
 
     const nodeTypesDir = join(REPO_ROOT, "node_modules", "@types");
 
-    for (const id of EXPECTED_BUNDLED_PLUGIN_IDS) {
+    for (const id of pluginDirs) {
       const dir = join(PLUGINS_ROOT, id);
       const report = await verifyPluginDirectory(dir);
       expect(report.errors, `${id} verifyPluginDirectory errors`).toEqual([]);
@@ -214,7 +226,7 @@ describe("Official bundled feature plugins suite", () => {
       const formatted = diagnostics.map((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n"));
       expect(formatted, `${id} offline tsc errors`).toEqual([]);
     }
-    // Ten TypeScript programs in sequence: about 30s alone, over the default 60s when the whole suite runs.
+    // Compiling every plugin separately can exceed the default timeout in the full suite.
   }, 180_000);
 
   it("loads all bundled plugins in PluginManager, exposes Host tools/commands/RPCs/hooks, and hot-unmounts when disabled", async () => {
@@ -290,6 +302,32 @@ describe("Official bundled feature plugins suite", () => {
     expect(rpcMethods.has("webPreview.detectProject")).toBe(true);
     expect(rpcMethods.has("smartRewind.undoBranch")).toBe(true);
     expect(rpcMethods.has("sessionUsage.inspect")).toBe(true);
+    const toggles = [
+      ["task-recovery", "taskRecovery.list"],
+      ["workflow-runner", "workflow.run"],
+      ["deep-review", "deepReview.start"],
+      ["debug-trace", "debugTrace.resolve"],
+      ["pr-watch", "prWatch.list"],
+      ["worktree-fork", "worktreeFork.preview"],
+      ["worktree-compare", "worktreeCompare.get"],
+    ] as const;
+    for (const [id, method] of toggles) {
+      expect(host.ctx.rpc.methods(), id).toContain(method);
+      await manager.setEnabled(id, false);
+      expect(host.ctx.rpc.methods(), id).not.toContain(method);
+      expect(host.ctx.rpc.methods(), id).toContain("goalTracker.get");
+      await manager.setEnabled(id, true);
+      expect(host.ctx.rpc.methods(), id).toContain(method);
+    }
+    await manager.setEnabled("code-insights", false);
+    expect(host.ctx.tools.get("code_symbol")).toBeUndefined();
+    expect(host.ctx.tools.get("symbol_rename_apply")).toBeUndefined();
+    await manager.setEnabled("code-insights", true);
+    expect(host.ctx.tools.get("code_symbol")?.readOnly).toBe(true);
+    expect(host.ctx.tools.get("symbol_rename_apply")).toBeDefined();
+    await expect(handlers.get("prWatch.action")?.(
+      { action: "add", key: "wrong" }, { signal: new AbortController().signal, notify: () => {} },
+    )).rejects.toMatchObject({ name: "RpcError", message: expect.stringContaining("owner/repo#123") });
 
     const detectHandler = handlers.get("webPreview.detectProject");
     expect(detectHandler).toBeDefined();
@@ -332,6 +370,9 @@ describe("Official bundled feature plugins suite", () => {
     expect((getRes.content[0] as { text?: string }).text).toContain("Finish all plugin tests");
 
     const session = host.ctx.sessions.create({ cwd: workspaceDir });
+    const rewind = await host.ctx.commands.run("rewind", "", { ...env, sessionId: session.id });
+    expect(rewind.output).toContain("checkpoints");
+    expect(rewind.output).toContain("仍可回退对话");
     await host.ctx.tools.execute(
       { id: "c3", name: "create_goal", args: { objective: "Verify DSH goal lifecycle" } },
       { sessionId: session.id, cwd: workspaceDir, signal: new AbortController().signal },
@@ -477,6 +518,20 @@ describe("Official bundled feature plugins suite", () => {
         }),
       );
       expect(html).toContain("Mermaid 图表");
+      expect(html).toContain('class="dv-source"');
+      for (const [path, kind] of [["flow.mmd", "mermaid"], ["data.PUML", "plantuml"]] as const) {
+        const source = "A --> B";
+        const markup = renderToStaticMarkup(createElement(viewer.component, {
+          cwd: "/demo", sessionFile: null, path, content: source, isBinary: false, size: source.length,
+          renderFactory(key: string, props: unknown, options?: { fallback?: React.ReactNode }) {
+            expect(key).toBe("host.diagram.block");
+            expect(props).toEqual({ kind, source });
+            expect(renderToStaticMarkup(options?.fallback)).toContain('class="dv-source"');
+            return createElement("div", null, "rendered-" + kind);
+          },
+        }));
+        expect(markup).toContain("rendered-" + kind);
+      }
     }
 
     // Verify plugin classification & builtin gate store synchronization

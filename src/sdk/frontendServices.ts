@@ -7,6 +7,7 @@
  */
 import { useCallback, useMemo, useSyncExternalStore } from "react";
 import type { Context } from "@deepseek-ai/cordis";
+import { useSlotScope } from "../kernel/slots/boundaries";
 import {
   useSafeMode,
   useSlotOverrides,
@@ -184,7 +185,8 @@ export function useSessionHandle(
   const harness = options?.harness;
   const cwd = options?.cwd;
   const parentSessionFile = options?.parentSessionFile;
-  const isolated = options?.isolated;
+  const scope = useSlotScope();
+  const isolated = options?.isolated ?? (scope.sessionId === sessionId ? scope.isolated : undefined);
   const autoStart = options?.autoStart;
   const initialMessages = options?.initialMessages;
   const modelInput = options?.model;
@@ -197,7 +199,7 @@ export function useSessionHandle(
   const permissionMode = options?.permissionMode;
   const agentMode = options?.agentMode;
 
-  const hasOptions = options !== undefined;
+  const hasOptions = options !== undefined || isolated === true;
   const stableOptions = useMemo<RetainSessionOptions | undefined>(
     () =>
       hasOptions

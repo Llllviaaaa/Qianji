@@ -118,7 +118,7 @@ test("chat beside the conversation", async ({ app, harness }) => {
   await expect(sidebar.locator(".dshc-bubble-text", { hasText: "side question" })).toBeVisible();
 
   // The task's own conversation is left as it was.
-  const main = app.locator(".conversation");
+  const main = app.locator(".main-stage .conversation");
   await expect(main.locator(".dshc-bubble-text", { hasText: "side question" })).toHaveCount(0);
   await expect(main.locator(".dshc-answer", { hasText: "Side answer." })).toHaveCount(0);
   expect(harness.provider.requests.at(-1)?.messages.map((message) => message.role)).toEqual(["user", "assistant", "user"]);
@@ -176,6 +176,7 @@ test("side chat fills workbench width, syncs permission, resets cleanly, and iso
 
   // Maximize workbench and verify `.side-chat-pane` still fills 100% of `[data-rightbar-col]`, then restore.
   await sidebar.getByTitle("最大化工作台").click();
+  await expect(app.locator(".stage-canvas")).toBeHidden();
   const maxSidebarBox = await sidebar.boundingBox();
   const maxPaneBox = await sidePane.boundingBox();
   if (!maxSidebarBox || !maxPaneBox) {

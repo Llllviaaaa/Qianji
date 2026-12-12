@@ -163,7 +163,8 @@ export function registerBuiltinCorePlugins(
   if (singletonBuiltinCoordinator !== undefined) {
     return singletonBuiltinCoordinator.register(descriptors);
   }
-  for (const desc of descriptors) {
+  const registered = new Set(descriptors.map(desc => ({ ...desc })));
+  for (const desc of registered) {
     const existingIdx = pendingBuiltinDescriptors.findIndex((item) => item.id === desc.id);
     if (existingIdx >= 0) {
       pendingBuiltinDescriptors[existingIdx] = desc;
@@ -171,19 +172,17 @@ export function registerBuiltinCorePlugins(
       pendingBuiltinDescriptors.push(desc);
     }
   }
-  const ids = descriptors.map((desc) => desc.id);
-  const idSet = new Set(ids);
   let disposed = false;
   return () => {
     if (disposed) return;
     disposed = true;
     for (let i = pendingBuiltinDescriptors.length - 1; i >= 0; i -= 1) {
       const item = pendingBuiltinDescriptors[i];
-      if (item !== undefined && idSet.has(item.id)) {
+      if (item !== undefined && registered.has(item)) {
         pendingBuiltinDescriptors.splice(i, 1);
       }
     }
-    singletonBuiltinCoordinator?.unregister(ids);
+    singletonBuiltinCoordinator?.unregister([...registered].map(item => item.id), registered);
   };
 }
 
@@ -233,6 +232,7 @@ export function ensureClientPluginRuntime(): ClientPluginRuntimeHandle {
     safeMode: safeModeController,
     descriptors: mergeInitialBuiltinDescriptors(),
   });
+  pendingBuiltinDescriptors.length = 0;
   // Mount all Vite-bundled builtin core & feature Fibers immediately for zero-latency cold start,
   // then let the background transport sync reconcile against Host plugin state & user overrides.
   const immediateBuiltinReady = singletonBuiltinCoordinator.sync({ fetchList: false }).then(() => {

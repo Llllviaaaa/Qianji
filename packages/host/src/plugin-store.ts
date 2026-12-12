@@ -20,6 +20,7 @@ import { canonicalPath, pathComparisonKey } from "./plugin-paths.ts";
 import { sanitizeStoredScopes } from "./plugin-scope-parse.ts";
 
 export interface StoredPluginPatch {
+  previousThemeId?: string;
   enabled?: boolean;
   watch?: boolean;
   scopes?: Partial<PluginModeScopes>;
@@ -40,6 +41,8 @@ export interface PluginsStoreData {
   version: 1;
   plugins: Record<string, StoredPluginPatch>;
   workspacePlugins: Record<string, StoredWorkspacePluginPatch>;
+  /** Read-only fallback. Never persist or interpret this as a fresh installation. */
+  readError?: string;
 }
 
 interface TrustedWorkspacesFile {
@@ -62,11 +65,16 @@ export function workspacePluginKey(workspace: string, pluginId: string): string 
 function sanitizeOrigin(raw: unknown): PluginInstallOrigin | undefined {
   if (!isRecord(raw)) return undefined;
   const channel = raw.channel;
-  if (channel !== "local" && channel !== "archive" && channel !== "git" && channel !== "npm") return undefined;
+  if (channel !== "local" && channel !== "archive" && channel !== "git" && channel !== "npm" && channel !== "market") return undefined;
   if (typeof raw.spec !== "string" || typeof raw.installedAt !== "string") return undefined;
   return {
     channel,
     spec: raw.spec,
+    ...(typeof raw.sourceId === "string" ? { sourceId: raw.sourceId } : {}),
+    ...(typeof raw.sourceSpec === "string" ? { sourceSpec: raw.sourceSpec } : {}),
+    ...(typeof raw.sourceName === "string" ? { sourceName: raw.sourceName } : {}),
+    ...(typeof raw.revision === "string" ? { revision: raw.revision } : {}),
+    ...(raw.kind === "theme" || raw.kind === "market" ? { kind: raw.kind } : {}),
     installedAt: raw.installedAt,
     ...(typeof raw.updatedAt === "string" ? { updatedAt: raw.updatedAt } : {}),
   };
@@ -75,14 +83,24 @@ function sanitizeOrigin(raw: unknown): PluginInstallOrigin | undefined {
 export function readPluginsStore(dataDir: string): PluginsStoreData {
   const file = pluginsStorePath(dataDir);
   const empty: PluginsStoreData = { version: 1, plugins: {}, workspacePlugins: {} };
-  if (!existsSync(file)) return empty;
+  const damaged = () => ({ ...empty, readError: `无法读取插件配置 ${file}，已暂停外部插件。请修复或还原此文件后重试。` });
   let parsed: unknown;
   try {
-    parsed = JSON.parse(readFileSync(file, "utf8"));
-  } catch {
-    return empty;
+    parsed = JSON.parse(readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "ENOENT" ? empty : damaged();
   }
-  if (!isRecord(parsed)) return empty;
+  if (!isRecord(parsed) || (parsed.version !== undefined && parsed.version !== 1)) return damaged();
+  for (const group of [parsed.plugins, parsed.workspacePlugins]) {
+    if (group === undefined) continue; // Older files can omit workspacePlugins or version.
+    if (!isRecord(group)) return damaged();
+    for (const [id, entry] of Object.entries(group)) {
+      if (id === "__proto__" || !isRecord(entry) || (entry.enabled !== undefined && typeof entry.enabled !== "boolean")) return damaged();
+      if (entry.linkedDir !== undefined && (typeof entry.linkedDir !== "string" || !entry.linkedDir.trim())) return damaged();
+      if (entry.scopes !== undefined && (!isRecord(entry.scopes) ||
+        [entry.scopes.agent, entry.scopes.bot].some(value => value !== undefined && typeof value !== "boolean"))) return damaged();
+    }
+  }
 
   const plugins: Record<string, StoredPluginPatch> = {};
   if (isRecord(parsed.plugins)) {
@@ -91,6 +109,7 @@ export function readPluginsStore(dataDir: string): PluginsStoreData {
       const origin = sanitizeOrigin(entry.origin);
       const scopes = sanitizeStoredScopes(entry.scopes);
       plugins[id] = {
+        ...(typeof entry.previousThemeId === "string" ? { previousThemeId: entry.previousThemeId } : {}),
         ...(typeof entry.enabled === "boolean" ? { enabled: entry.enabled } : {}),
         ...(typeof entry.watch === "boolean" ? { watch: entry.watch } : {}),
         ...(scopes === undefined ? {} : { scopes }),
@@ -119,11 +138,14 @@ export function readPluginsStore(dataDir: string): PluginsStoreData {
 }
 
 export function writePluginsStore(dataDir: string, store: PluginsStoreData): void {
+  const issue = store.readError ?? readPluginsStore(dataDir).readError;
+  if (issue) throw new Error(issue);
   writeJsonAtomic(pluginsStorePath(dataDir), store);
 }
 
 export function updatePluginsStore(dataDir: string, mutator: (draft: PluginsStoreData) => void): PluginsStoreData {
   const store = readPluginsStore(dataDir);
+  if (store.readError) throw new Error(store.readError);
   mutator(store);
   writePluginsStore(dataDir, store);
   return store;

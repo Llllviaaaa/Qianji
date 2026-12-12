@@ -11,6 +11,8 @@ import {
   useResolvedScopeTarget,
 } from "./boundaries";
 import type { SlotRegistry } from "./registry";
+import { slotActivity } from "./activity";
+import { SlotMount } from "./SlotMount";
 import type {
   BoundRenderFactoryFn,
   BoundRenderSlotChainFn,
@@ -192,7 +194,9 @@ export function SlotFactoryHost({
         compact={compact}
         hasFallbackCandidate={nextFallback !== undefined || hasExplicitFallback}
         onCrash={(error) => {
-          if (winner.tier === "builtin" && nextFallback === undefined && !hasExplicitFallback) {
+          const lastResort = winner.tier === "builtin" && nextFallback === undefined && !hasExplicitFallback;
+          slotActivity(registry).fail(winner.registeredSeq, error, scopeTarget.scopeKey, undefined, lastResort);
+          if (lastResort) {
             registry.abdication.reportLastResortCrash(slotKey, winner.id, winner.pluginId, error);
             return;
           }
@@ -211,15 +215,17 @@ export function SlotFactoryHost({
         }}
       >
         <Suspense fallback={null}>
-          <FactoryOccurrenceBody
-            factoryKey={factoryKey}
-            entry={winner}
-            occurrenceKey={resolvedOccurrenceKey}
-            registry={registry}
-            rootCtx={rootCtx}
-            ownerProps={ownerProps}
-            scopeTarget={scopeTarget}
-          />
+          <SlotMount registry={registry} seq={winner.registeredSeq} kind="factory" scopeKey={scopeTarget.scopeKey}>
+            <FactoryOccurrenceBody
+              factoryKey={factoryKey}
+              entry={winner}
+              occurrenceKey={resolvedOccurrenceKey}
+              registry={registry}
+              rootCtx={rootCtx}
+              ownerProps={ownerProps}
+              scopeTarget={scopeTarget}
+            />
+          </SlotMount>
         </Suspense>
       </SlotKernelErrorBoundary>
     </div>

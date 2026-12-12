@@ -2,12 +2,22 @@
   "name": "session-usage",
   "version": "1.0.0",
   "description": "官方会话用量与上下文统计插件（对标 DSH）：在输入框右下角实时展示上下文窗口占比与构成（系统提示词 / 工具定义 / 对话消息）、累计活跃用时、首 Token 平均延迟 (TTFT)、输出速度 (TPS)、缓存命中率与费用。",
+  "author": "千机",
+  "keywords": ["用量", "上下文"],
+  "market": {
+    "category": "效率工具",
+    "capabilities": ["查看会话用量", "跟踪上下文占用"],
+    "compatibility": "随当前版本提供",
+    "order": 230
+  },
   "qianji": {
+    "targets": ["agent"],
     "id": "session-usage",
     "name": "会话用量与上下文统计",
     "description": "在输入框右下角提供 DSH 风格实时用量胶囊与悬浮详情卡片：拆解上下文占用（系统提示词 / 工具定义 / 对话消息），统计总用时、首 Token 平均 (TTFT)、输出速度 (TPS)、缓存命中率与会话/子代理费用，并支持 /usage 快捷查询。",
     "host": "./host.ts",
     "client": "./client.tsx",
+    "contributes": { "slots": ["composer.status"] },
     "defaultConfig": {
       "currency": "CNY",
       "usdToCnyRate": 7.25,

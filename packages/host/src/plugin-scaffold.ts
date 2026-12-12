@@ -11,13 +11,14 @@ import {
   isCorePluginTemplateKind,
   type CorePluginTemplateKind,
 } from "./plugin-templates-core.ts";
-import { buildConnectorTemplateSpec } from "./plugin-templates-connector.ts";
+import { buildConnectorTemplateSpec, buildProcessConnectorSpec } from "./plugin-templates-connector.ts";
 
 export type PluginTemplateKind =
   | "tool-only"
   | "ui-slot-widget"
   | "fullstack-panel"
   | "connector"
+  | "connector-process"
   | CorePluginTemplateKind;
 
 export const PLUGIN_TEMPLATE_KINDS: readonly PluginTemplateKind[] = [
@@ -25,6 +26,7 @@ export const PLUGIN_TEMPLATE_KINDS: readonly PluginTemplateKind[] = [
   "ui-slot-widget",
   "fullstack-panel",
   "connector",
+  "connector-process",
   ...CORE_PLUGIN_TEMPLATE_KINDS,
 ] as const;
 
@@ -78,7 +80,7 @@ export function scaffoldPluginFiles(options: {
 
   const connectorSpec = template === "connector"
     ? buildConnectorTemplateSpec({ pluginId, title, description, toolPrefix })
-    : undefined;
+    : template === "connector-process" ? buildProcessConnectorSpec({ pluginId, title, description, toolPrefix }) : undefined;
 
   const coreSpec = isCorePluginTemplateKind(template)
     ? buildCoreTemplateSpec(template, { pluginId, title, description, toolPrefix })
@@ -159,6 +161,7 @@ export function scaffoldPluginFiles(options: {
         },
         include: tsconfigInclude,
       };
+  if (template === "connector-process") Object.assign(tsconfig.compilerOptions, { allowJs: true, checkJs: true });
   write("tsconfig.json", `${JSON.stringify(tsconfig, null, 2)}\n`);
 
   if (connectorSpec !== undefined) {

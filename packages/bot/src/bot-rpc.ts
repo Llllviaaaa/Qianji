@@ -12,18 +12,21 @@ import {
   type BotServerMode,
   type McpServerConfig,
 } from "@qianji/protocol";
-import { asObject, reqString, rethrowRpcError, RpcError } from "@qianji/rpc";
+import { asObject, reqString, RpcError } from "@qianji/rpc";
 import { McpOAuthTokenStore } from "./mcp-oauth-store.ts";
+import { validPresetTarget } from "./connectors/oauth-profiles.ts";
 import type { BotPluginDirectory } from "./host-ports.ts";
 import { registerBotConnectorRpcMethods } from "./bot-connector-rpc.ts";
-import { registerBotDiscoveryRpc } from "./bot-discovery-rpc.ts";
+import { registerBotFeedRpc, registerBotIdeasRpc, registerBotGoalsRpc, registerBotSpacesRpc, registerBotPatrolRpc } from "./bot-discovery-rpc.ts";
+import { registerBotInbox } from "./bot-inbox.ts";
+import { registerBotLiveView } from "./bot-live-view.ts";
 import { registerBotFilesRpc } from "./bot-files-rpc.ts";
 import { registerBotThreadsRpc } from "./bot-threads-rpc.ts";
 import { registerBotComputerRpc } from "./computer/bot-computer-rpc.ts";
 import type { ProactivePulseEngine } from "./harness/bot-proactive-pulse.ts";
 import { registerBotPluginConnectorRpc } from "./plugin-connector-rpc.ts";
 import type { BotStateStore } from "./store.ts";
-import { readFileMtimeShortDate } from "./workspace-scanner.ts";
+import { registerBotMemory, registerBotSoul } from "./bot-personalization.ts";
 
 const VALID_SERVER_ACTIONS = new Set<BotServerActionKind>([
   "start",
@@ -37,7 +40,7 @@ const VALID_SERVER_ACTIONS = new Set<BotServerActionKind>([
 export function registerBotRpcMethods(
   rpcCtx: Context,
   store: BotStateStore,
-  pulse: ProactivePulseEngine,
+  pulse: ProactivePulseEngine | undefined,
   getPluginManager: () => BotPluginDirectory | undefined = () => undefined,
   mcpOAuthStore: McpOAuthTokenStore = new McpOAuthTokenStore(
     () => rpcCtx.get("credentials"),
@@ -50,8 +53,21 @@ export function registerBotRpcMethods(
   registerBotPluginConnectorRpc(rpcCtx, store, getPluginManager, notifyUpdated);
   registerBotConnectorRpcMethods(rpcCtx, store, mcpOAuthStore, notifyUpdated);
   registerBotThreadsRpc(rpcCtx, store, notifyUpdated);
-  registerBotDiscoveryRpc(rpcCtx, store, pulse, notifyUpdated);
-  registerBotFilesRpc(rpcCtx, store);
+  if (!store.features.managed) {
+    registerBotSoul(rpcCtx, store, notifyUpdated);
+    registerBotMemory(rpcCtx, store, notifyUpdated);
+  }
+  // Standalone consumers that supply their own engine keep the legacy registrations.
+  if (pulse && !store.features.managed) {
+    registerBotPatrolRpc(rpcCtx, store, pulse);
+    registerBotFeedRpc(rpcCtx, store, notifyUpdated, pulse);
+    registerBotIdeasRpc(rpcCtx, store, notifyUpdated);
+    registerBotGoalsRpc(rpcCtx, store, notifyUpdated);
+    registerBotSpacesRpc(rpcCtx, store, notifyUpdated);
+    registerBotFilesRpc(rpcCtx, store);
+    registerBotInbox(rpcCtx, store, notifyUpdated);
+    registerBotLiveView(rpcCtx, store, notifyUpdated);
+  }
   registerBotComputerRpc(rpcCtx, store, notifyUpdated);
 
   rpcCtx.rpc.method("bot.getSnapshot", async () => store.snapshot());
@@ -74,43 +90,6 @@ export function registerBotRpcMethods(
     return { snapshot };
   });
 
-  rpcCtx.rpc.method("bot.patrol.runNow", async (raw) => {
-    const p = asObject(raw);
-    const res = await pulse.runPatrol({ force: p.force !== false });
-    const snapshot = await store.snapshot();
-    return { ...res, snapshot };
-  });
-
-  rpcCtx.rpc.method("bot.soul.get", async () => {
-    const snap = await store.snapshot();
-    return { content: snap.soulContent, updatedAt: snap.soulUpdatedAt };
-  });
-
-  rpcCtx.rpc.method("bot.soul.save", (raw) => {
-    const p = asObject(raw);
-    if (typeof p.content !== "string") {
-      throw new RpcError(ErrorCode.InvalidParams, "content must be a string");
-    }
-    const saved = store.saveSoul(p.content);
-    notifyUpdated("soul-saved");
-    return saved;
-  });
-
-  rpcCtx.rpc.method("bot.memory.get", async () => ({
-    content: store.readMemory(),
-    updatedAt: readFileMtimeShortDate(store.memoryFile),
-  }));
-
-  rpcCtx.rpc.method("bot.memory.save", (raw) => {
-    const p = asObject(raw);
-    if (typeof p.content !== "string") {
-      throw new RpcError(ErrorCode.InvalidParams, "content must be a string");
-    }
-    const saved = store.saveMemory(p.content);
-    notifyUpdated("memory-saved");
-    return saved;
-  });
-
   rpcCtx.rpc.method("bot.mcp.save", async (raw) => {
     const p = asObject(raw);
     const server = p.server as McpServerConfig | undefined;
@@ -119,6 +98,10 @@ export function registerBotRpcMethods(
     }
     const st = await store.ensureLoaded();
     const existing = st.connectorConfigs?.mcpServers ?? [];
+    if (!store.connectorsHub.native.allowsServer(server.id)) {
+      throw new RpcError(ErrorCode.InvalidParams, "连接器插件未启用");
+    }
+    if (!validPresetTarget(server.id, server.url)) throw new RpcError(ErrorCode.InvalidParams, "连接器预设地址不匹配");
     const nextServers = [...existing.filter((s) => s.id !== server.id), server];
     const snapshot = await store.configureProactive({ mcpServers: nextServers });
     const mcp = rpcCtx.get("mcp");
@@ -130,6 +113,9 @@ export function registerBotRpcMethods(
   rpcCtx.rpc.method("bot.mcp.remove", async (raw) => {
     const p = asObject(raw);
     const serverId = reqString(p, "serverId");
+    if (!store.connectorsHub.native.allowsServer(serverId)) {
+      throw new RpcError(ErrorCode.InvalidParams, "连接器插件未启用");
+    }
     const st = await store.ensureLoaded();
     const existing = st.connectorConfigs?.mcpServers ?? [];
     const nextServers = existing.filter((s) => s.id !== serverId);
@@ -156,29 +142,6 @@ export function registerBotRpcMethods(
     const cleared = await store.clearApprovalHistory();
     notifyUpdated("approvals-cleared");
     return { ok: true, cleared };
-  });
-
-  rpcCtx.rpc.method("bot.spaces.create", async (raw) => {
-    const p = asObject(raw);
-    const space = await store.createSpace(
-      reqString(p, "title"),
-      typeof p.description === "string" ? p.description : undefined,
-    );
-    notifyUpdated("space-created");
-    return { space };
-  });
-
-  rpcCtx.rpc.method("bot.spaces.delete", async (raw) => {
-    const p = asObject(raw);
-    await store.deleteSpace(reqString(p, "id"));
-    notifyUpdated("space-deleted");
-    return { ok: true };
-  });
-
-  rpcCtx.rpc.method("bot.inbox.enable", async () => {
-    const res = await store.enableInbox();
-    notifyUpdated("inbox-enabled");
-    return res;
   });
 
   rpcCtx.rpc.method("bot.connector.toggle", async (raw) => {
@@ -230,49 +193,6 @@ export function registerBotRpcMethods(
     const res = await store.performServerAction(action);
     notifyUpdated("server-action");
     return res;
-  });
-
-  rpcCtx.rpc.method("bot.liveView.snapshot", async () => {
-    const snap = await store.snapshot();
-    return store.liveView.getSnapshot(snap.virtualServer).catch(rethrowRpcError);
-  });
-
-  rpcCtx.rpc.method("bot.liveView.navigate", async (raw) => {
-    const p = asObject(raw);
-    const snap = await store.snapshot();
-    return store.liveView.navigate(reqString(p, "url"), snap.virtualServer).catch(rethrowRpcError);
-  });
-
-  rpcCtx.rpc.method("bot.liveView.click", async (raw) => {
-    const p = asObject(raw);
-    const snap = await store.snapshot();
-    return store.liveView.click(Number(p.x ?? 0), Number(p.y ?? 0), snap.virtualServer).catch(rethrowRpcError);
-  });
-
-  rpcCtx.rpc.method("bot.liveView.scroll", async (raw) => {
-    const p = asObject(raw);
-    const snap = await store.snapshot();
-    return store.liveView.scroll(Number(p.deltaX ?? 0), Number(p.deltaY ?? 0), snap.virtualServer).catch(rethrowRpcError);
-  });
-
-  rpcCtx.rpc.method("bot.liveView.type", async (raw) => {
-    const p = asObject(raw);
-    const snap = await store.snapshot();
-    return store.liveView
-      .typeOrPress(
-        {
-          ...(typeof p.text === "string" ? { text: p.text } : {}),
-          ...(typeof p.key === "string" ? { key: p.key } : {}),
-        },
-        snap.virtualServer,
-      )
-      .catch(rethrowRpcError);
-  });
-
-  rpcCtx.rpc.method("bot.liveView.execDiag", async (raw) => {
-    const p = asObject(raw);
-    const snap = await store.snapshot();
-    return store.liveView.execDiag(reqString(p, "command", { trim: false }), snap.virtualServer).catch(rethrowRpcError);
   });
 
   rpcCtx.rpc.method("bot.data.reset", async () => {

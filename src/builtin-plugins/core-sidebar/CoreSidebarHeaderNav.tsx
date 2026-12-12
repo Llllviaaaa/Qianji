@@ -53,6 +53,15 @@ export function CoreSidebarHeader(props: SlotComponentProps<SidebarHeaderSlotPro
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [isNarrow, setIsNarrow] = useState(readIsNarrowViewport);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const searchButtonRef = useRef<HTMLButtonElement>(null);
+  const updateQuery = useCallback((next: string) => {
+    setQuery(next);
+    navigationService?.emitSidebarCommand({ type: "set-search-query", query: next });
+  }, [navigationService]);
+  const closeSearch = useCallback(() => {
+    setSearchOpen(false);
+    updateQuery("");
+  }, [updateQuery]);
 
   const notifications = navSnap?.notifications ?? [];
   const sessions = sessionSnap?.sessions ?? [];
@@ -89,19 +98,17 @@ export function CoreSidebarHeader(props: SlotComponentProps<SidebarHeaderSlotPro
           }
           return true;
         case "clear-search":
-          setQuery("");
-          setSearchOpen(false);
-          navigationService.emitSidebarCommand({ type: "set-search-query", query: "" });
+          closeSearch();
           return true;
         case "close-popovers":
-          setSearchOpen(false);
+          closeSearch();
           setNotificationsOpen(false);
           return true;
         default:
           return false;
       }
     });
-  }, [navigationService]);
+  }, [closeSearch, navigationService]);
 
   useEffect(() => {
     if ((!searchOpen && !notificationsOpen) || typeof document === "undefined") return undefined;
@@ -109,14 +116,14 @@ export function CoreSidebarHeader(props: SlotComponentProps<SidebarHeaderSlotPro
       const target = event.target instanceof Element ? event.target : null;
       if (target === null) return;
       if (searchOpen && target.closest('[data-slot="sidebar"]') === null) {
-        setSearchOpen(false);
+        closeSearch();
       }
       if (notificationsOpen && target.closest("[data-sidebar-popover], .sidebar-brand-actions") === null) {
         setNotificationsOpen(false);
       }
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" || event.isComposing || event.defaultPrevented) return;
       if (notificationsOpen) {
         event.preventDefault();
         event.stopPropagation();
@@ -124,7 +131,8 @@ export function CoreSidebarHeader(props: SlotComponentProps<SidebarHeaderSlotPro
       } else if (searchOpen) {
         event.preventDefault();
         event.stopPropagation();
-        setSearchOpen(false);
+        closeSearch();
+        searchButtonRef.current?.focus();
       }
     };
     document.addEventListener("pointerdown", onPointerDown, true);
@@ -133,12 +141,7 @@ export function CoreSidebarHeader(props: SlotComponentProps<SidebarHeaderSlotPro
       document.removeEventListener("pointerdown", onPointerDown, true);
       document.removeEventListener("keydown", onKeyDown, true);
     };
-  }, [notificationsOpen, searchOpen]);
-
-  const updateQuery = (next: string) => {
-    setQuery(next);
-    navigationService?.emitSidebarCommand({ type: "set-search-query", query: next });
-  };
+  }, [closeSearch, notificationsOpen, searchOpen]);
 
   const handleNewTask = () => {
     setNotificationsOpen(false);
@@ -192,6 +195,7 @@ export function CoreSidebarHeader(props: SlotComponentProps<SidebarHeaderSlotPro
             </button>
           )}
           <button
+            ref={searchButtonRef}
             type="button"
             className={`icon-button ${searchOpen || query !== "" ? "active" : ""}`}
             title={query !== "" ? `搜索：${query} (Ctrl+K)` : "搜索会话与项目 (Ctrl+K)"}
@@ -216,7 +220,6 @@ export function CoreSidebarHeader(props: SlotComponentProps<SidebarHeaderSlotPro
               const next = !notificationsOpen;
               navigationService?.emitSidebarCommand({ type: "close-popovers" });
               setNotificationsOpen(next);
-              setSearchOpen(false);
             }}
           >
             <Bell size={15} strokeWidth={1.7} />
@@ -233,14 +236,6 @@ export function CoreSidebarHeader(props: SlotComponentProps<SidebarHeaderSlotPro
             autoFocus
             value={query}
             onChange={(event) => updateQuery(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") {
-                event.preventDefault();
-                event.stopPropagation();
-                setSearchOpen(false);
-                updateQuery("");
-              }
-            }}
             placeholder="搜索会话标题、正文或项目…"
           />
           {query !== "" && (

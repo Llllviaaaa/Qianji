@@ -18,7 +18,7 @@ import {
 } from "../../lib/clientContributions";
 import { recordClientRenderError, resolveContextPluginId } from "../../lib/clientPluginRuntime";
 import { runPluginCallback } from "../../lib/pluginKeybindings";
-import { ServiceEmitter, trackContextEffect } from "./shared";
+import { registerContextEffect, ServiceEmitter, trackContextEffect } from "./shared";
 
 export type {
   ClientMenuContextMap,
@@ -142,8 +142,7 @@ export class MenuService extends Service {
     const tagged = (pluginId !== undefined && item.pluginId === undefined
       ? { ...item, pluginId }
       : item) as unknown as ClientMenuItemContribution;
-    const rawDispose = this.internal.registry.registerMenuItem(tagged);
-    return trackContextEffect(this.ctx, rawDispose);
+    return registerContextEffect(this.ctx, () => this.internal.registry.registerMenuItem(tagged));
   }
 
   hasItems(location: ClientMenuLocation): boolean {

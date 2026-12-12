@@ -13,6 +13,7 @@ export const webPreviewPlugin: Plugin = {
   name: WEB_PREVIEW_PLUGIN_ID,
   inject: ["slots", "workbenchService", "workspaceService"],
   apply(ctx: Context): void {
+    ctx.slots.defineSlot("webPreview.review", { kind: "single", scope: "root" });
     ctx.slots.register("workbench.panes", {
       id: `${WEB_PREVIEW_PLUGIN_ID}:pane`,
       key: "preview",

@@ -18,6 +18,7 @@ import type { BuiltinPluginDefinition } from "./agent-plugins.ts";
 import { listConnectorsForPlugin } from "@qianji/bot";
 import type { ClientBundleRegistry, ClientRouteTarget } from "./client-bundles.ts";
 import type { ResolvedCandidate } from "./plugin-candidates.ts";
+import { ObservedDependencies, resolvePluginDependencies } from "./plugin-dependencies.ts";
 import { readPluginManifest } from "./plugin-manifest.ts";
 import { canonicalPath, pathComparisonKey } from "./plugin-paths.ts";
 import { buildUntrustedWorkspaceOverlay, matchPluginIdFromErrorStack } from "./plugin-scopes.ts";
@@ -46,6 +47,8 @@ export interface ResetPluginDiagnosticOptions {
 }
 
 export class PluginRuntimeState {
+  hostVersion?: string;
+  readonly dependencies = new ObservedDependencies();
   readonly mounted = new Map<string, MountedFiber>();
   readonly errors = new Map<string, string>();
   readonly circuitBroken = new Set<string>();
@@ -151,7 +154,7 @@ export class PluginRuntimeState {
     );
     if (info === undefined || info.dir === undefined) return undefined;
     try {
-      const manifest = readPluginManifest(info.dir, info.tier, info.workspace);
+      const manifest = readPluginManifest(info.dir, info.tier, info.workspace, this.hostVersion);
       if (manifest.clientEntry === undefined) return undefined;
       return {
         id: manifest.id,
@@ -271,7 +274,7 @@ export class PluginRuntimeState {
   ): PluginInfo[] {
     const connectorsSvc = ctx.get("connectors");
     const clientRoutePrefix = hostMode === "bot" ? "/bot-plugins" : "/plugins";
-    return candidates.map((candidate): PluginInfo => {
+    const plugins = candidates.map((candidate): PluginInfo => {
       const err = this.errors.get(candidate.id);
       const clientErr = candidate.enabled ? this.clientErrors.get(candidate.id) : undefined;
       const mounted = this.mounted.get(candidate.id);
@@ -328,6 +331,7 @@ export class PluginRuntimeState {
         ...(candidate.workspace === undefined ? {} : { workspace: candidate.workspace }),
         watch: candidate.watch,
         ...(candidate.origin === undefined ? {} : { origin: candidate.origin }),
+        ...(candidate.tier === "builtin" && candidate.bundledListing ? { bundledListing: candidate.bundledListing } : {}),
         ...(candidate.publicConfig === undefined ? {} : { config: candidate.publicConfig }),
         ...(candidate.configSchema === undefined ? {} : { configSchema: candidate.configSchema }),
         ...(candidate.inject.length > 0 ? { inject: [...candidate.inject] } : {}),
@@ -340,6 +344,10 @@ export class PluginRuntimeState {
         ...(mergedConnectors.length > 0 ? { connectors: mergedConnectors } : {}),
       };
     });
+    this.dependencies.observe(candidates, this.mounted, this.errors);
+    this.dependencies.restore(plugins, candidates);
+    resolvePluginDependencies(ctx, plugins, hostMode ?? "agent", candidates);
+    return plugins;
   }
 
   async disposeAllFibers(): Promise<void> {

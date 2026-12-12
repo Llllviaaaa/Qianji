@@ -1,0 +1,24 @@
+{
+  "name": "worktree-compare",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "在分叉会话中并排对照两个工作树的提交、文件变动、检查记录和模型用量。只读，不合并。",
+  "author": "千机",
+  "keywords": ["Git", "工作树", "对比"],
+  "market": {
+    "category": "代码开发",
+    "capabilities": ["并排对比分叉方案", "核对文件改动和会话用量"],
+    "compatibility": "随当前版本提供",
+    "order": 210
+  },
+  "qianji": {
+    "id": "worktree-compare",
+    "name": "方案对比",
+    "host": "./host.ts",
+    "client": "./client.tsx",
+    "targets": ["agent"],
+    "inject": ["rpc", "sessions", "agents"],
+    "contributes": { "slots": ["hub.pages"] }
+  }
+}

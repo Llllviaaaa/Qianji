@@ -9,39 +9,16 @@ import {
   type PluginTier,
 } from "@qianji/protocol";
 import { scanPluginsDirectory } from "./plugin-manifest.ts";
+import { selectTheme } from "./plugin-market-themes.ts";
 import { pathComparisonKey } from "./plugin-paths.ts";
 import {
   isWorkspaceTrusted,
+  type PluginsStoreData,
   resolveWorkspacePluginsDir,
   updatePluginsStore,
   workspacePluginKey,
 } from "./plugin-store.ts";
 import { extractStackFrameComparisonKeys } from "./plugin-util.ts";
-
-/** Built-in & bundled plugins exclusively targeting the Agent coding workbench. */
-export const AGENT_ONLY_BUILTIN_IDS = new Set<string>([
-  "agent-loop",
-  "permissions",
-  "checkpoints",
-  "plan",
-  "subagents",
-  "plugin-dev-tools",
-  "hooks",
-  "workbench",
-  "code-review",
-  "goal-tracker",
-  "message-actions",
-  "observability",
-  "permission",
-  "question",
-  "quick-prompts",
-  "session-usage",
-  "side-chat",
-  "smart-rewind",
-]);
-
-/** Built-in plugins exclusively targeting Bot companion mode. */
-export const BOT_ONLY_BUILTIN_IDS = new Set<string>(["bot-mode"]);
 
 export function resolveTargetsAndScopes(input: {
   id: string;
@@ -52,21 +29,10 @@ export function resolveTargetsAndScopes(input: {
   hasConnectors?: boolean;
   storedScopes?: Partial<PluginModeScopes>;
 }): { targets: PluginTargetMode[]; scopes: PluginModeScopes } {
-  let targets: PluginTargetMode[];
-  if (input.manifestTargets && input.manifestTargets.length > 0) {
-    targets = [...input.manifestTargets];
-  } else if (input.tier === "builtin") {
-    if (AGENT_ONLY_BUILTIN_IDS.has(input.id)) targets = ["agent"];
-    else if (BOT_ONLY_BUILTIN_IDS.has(input.id)) targets = ["bot"];
-    else targets = ["agent", "bot"];
-  } else {
-    targets = ["agent", "bot"];
-  }
+  const targets: PluginTargetMode[] = input.manifestTargets?.length ? [...input.manifestTargets] : ["agent", "bot"];
 
   let defaultScopes: PluginModeScopes;
-  if (!input.canDisable) {
-    defaultScopes = { agent: targets.includes("agent"), bot: targets.includes("bot") };
-  } else if (input.tier === "builtin" || (input.manifestTargets && input.manifestTargets.length > 0)) {
+  if (!input.canDisable || input.tier === "builtin" || input.manifestTargets?.length) {
     defaultScopes = { agent: targets.includes("agent"), bot: targets.includes("bot") };
   } else if (input.hasConnectors) {
     // Connector plugins default to active in Bot immediately; Agent remains opt-in.
@@ -149,26 +115,29 @@ export function buildUntrustedWorkspaceOverlay(
   return [...extras, ...base];
 }
 
-export function writePluginScopePatch(input: {
+interface PluginScopePatch {
   dataDir: string;
   id: string;
   workspace?: string;
   canDisable: boolean;
   nextScopes: PluginModeScopes;
-}): void {
+}
+
+export function applyPluginScopePatch(store: PluginsStoreData, input: PluginScopePatch): void {
   const nextEnabled = input.canDisable ? (input.nextScopes.agent || input.nextScopes.bot) : true;
   if (input.workspace !== undefined) {
     const key = workspacePluginKey(input.workspace, input.id);
-    updatePluginsStore(input.dataDir, (store) => {
-      const prev = store.workspacePlugins[key];
-      store.workspacePlugins[key] = { ...prev, enabled: nextEnabled, scopes: input.nextScopes };
-    });
+    const prev = store.workspacePlugins[key];
+    store.workspacePlugins[key] = { ...prev, enabled: nextEnabled, scopes: input.nextScopes };
     return;
   }
-  updatePluginsStore(input.dataDir, (store) => {
-    const prev = store.plugins[input.id];
-    store.plugins[input.id] = { ...prev, enabled: nextEnabled, scopes: input.nextScopes };
-  });
+  const prev = store.plugins[input.id];
+  store.plugins[input.id] = { ...prev, enabled: nextEnabled, scopes: input.nextScopes };
+  selectTheme(store, input.id);
+}
+
+export function writePluginScopePatch(input: PluginScopePatch): void {
+  updatePluginsStore(input.dataDir, store => applyPluginScopePatch(store, input));
 }
 
 export function validateAndWritePluginScopePatch(input: {
@@ -231,6 +200,7 @@ export function writePluginEnabledPatch(input: {
   }
   updatePluginsStore(input.dataDir, (store) => {
     store.plugins[input.id] = mergeEntry(store.plugins[input.id]);
+    selectTheme(store, input.id);
   });
 }
 

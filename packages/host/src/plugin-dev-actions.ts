@@ -236,7 +236,10 @@ export async function executePluginManagerAction(
       return textOutput(
         JSON.stringify(
           {
-            ok: result.plugin?.status === "active" && result.plugin.error === undefined,
+            ok: result.plugin !== undefined && !result.plugin.error && !result.plugin.clientError &&
+              (result.plugin.status === "active" || (result.plugin.status === "disabled" && !result.plugin.targets?.includes("agent") &&
+                result.plugin.targets?.includes("bot") === true)),
+            activeInThisHost: result.plugin?.status === "active",
             plugin: result.plugin ? summarizePluginInfo(result.plugin) : null,
             warnings: verification.warnings,
           },

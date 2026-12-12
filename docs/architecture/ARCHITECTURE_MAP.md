@@ -1,5 +1,7 @@
 # Qianji Architecture Map (Post-Governance Reference)
 
+The figures below describe the historical baseline. See [feature plugins and verification](../research/2026-12-12-implementation.md) for subsequent work on session isolation, tool policies and optional features. The [plugin lifecycle guide](PLUGIN_LIFECYCLE.md) covers registration, activation, replacement and recovery in the current implementation.
+
 > **Baseline Commit**: `71f6e8d4eabb7808ae22afdba838c06ec3dc95db` (Wave 0, 2026-12-03)
 > **Post-Governance Commit**: `efe4a9705881165d3b3eac49c6306976b970f1a9` (PRs `#208`–`#216`, `344 files changed`, `+23,924 / -32,777`, **net `-8,853 LOC`**)
 > **Governing ADRs**: [ADR 0005](../adr/0005-repository-layout.md), [ADR 0016](../adr/0016-dynamic-plugins-and-hmr.md), [ADR 0017](../adr/0017-plugin-trust-model.md), [ADR 0023](../adr/0023-frontend-microkernel-and-core-pluginization.md), [ADR 0024](../adr/0024-agent-loop-v2-architecture.md), [ADR 0025](../adr/0025-architecture-entropy-governance.md)
@@ -126,6 +128,7 @@ Settings the user changes live in `settings.json` / `harness.json` and the OS ke
 | Variable | Read by | Purpose |
 |---|---|---|
 | `QIANJI_HARNESS_TOKEN` | Host | JSON-RPC bearer token the desktop shell hands the Host |
+| `QIANJI_CONNECTOR_ENTRY` | Bot connector child | Internal file URL set by the Host for one [connector process](../research/2026-12-12-wave4.md). The Host ignores any value in the user's environment. |
 | `QIANJI_COMPUTER_HELPER` | Host | Path of the native computer-use helper, when `harness.json` does not give one |
 | `QIANJI_EXECUTION_NODE_KEY` | `qianji-harness gateway` | API key a remote execution node requires ([`EXECUTION_NODE.md`](../EXECUTION_NODE.md)) |
 | `QIANJI_BUNDLED_PLUGINS_DIR`, `QIANJI_BUNDLED_SKILLS_DIR`, `QIANJI_PLUGIN_TYPES_DIR` | Host | Override where the shipped plugins, skills and plugin type declarations are found |

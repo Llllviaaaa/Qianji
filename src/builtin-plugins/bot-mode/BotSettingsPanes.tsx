@@ -1,3 +1,5 @@
+import { NativeConnectorSection } from "./BotNativeConnectorSections";
+import { backgroundModelAvailable, featuresOf } from "./botFeatures";
 /**
  * Primary content panes (`general` | `server` | `connectors` | `plugins`) +
  * delegation to `BotSettingsSecondaryPane` for the Bot Settings shell.
@@ -9,6 +11,7 @@ import { useAppStore, useFrontendService, useThemeState } from "@qianji/client";
 import { Switch } from "@qianji/client-primitives";
 import type { BoundRenderFactoryFn } from "@qianji/client-slots";
 import { BotConnectorsConsole } from "./BotConnectorsConsole";
+import { BotFeatureCenter } from "./BotFeatureCenter";
 import { BotModelsSettingsPane, decodeBotModelKey, encodeBotModelKey } from "./BotModelsSettingsPane";
 import { BotPluginsSettingsPane } from "./BotPluginsSettingsPane";
 import { BotSettingsSecondaryPane } from "./BotSettingsSecondaryPanes";
@@ -33,6 +36,7 @@ export function BotSettingsPaneContent({
 }): ReactElement {
   const ui = useBotUiState();
   const snapshot = useBotSnapshot();
+  const flags = featuresOf(snapshot);
   const ctrl = useBotController(ctx);
   const themeService = useFrontendService("themeService", ctx);
   const navigationService = useFrontendService("navigationService", ctx);
@@ -43,7 +47,6 @@ export function BotSettingsPaneContent({
 
   const [wsDraft, setWsDraft] = useState(snapshot.customBotCwd ?? "");
   const [wsKey, setWsKey] = useState(snapshot.customBotCwd ?? "");
-  const [procInput, setProcInput] = useState("");
   if (wsKey !== (snapshot.customBotCwd ?? "")) {
     setWsKey(snapshot.customBotCwd ?? "");
     setWsDraft(snapshot.customBotCwd ?? "");
@@ -52,7 +55,7 @@ export function BotSettingsPaneContent({
   const applyWorkspaceDir = async (nextDir: string) => {
     const clean = nextDir.trim();
     setWsDraft(clean);
-    await ctrl.configureBot({ workspaceDir: clean });
+    if (!await ctrl.configureBot({ workspaceDir: clean })) return;
     if (appSettings !== null) {
       await saveAppSettings({ ...appSettings, botWorkspaceDir: clean });
     }
@@ -78,6 +81,8 @@ export function BotSettingsPaneContent({
     return <BotModelsSettingsPane ctx={ctx} renderFactory={renderFactory} />;
   }
 
+  if (ui.settingsTab === "features") return <BotFeatureCenter ctx={ctx} />;
+
   if (ui.settingsTab === "server") {
     return <VirtualServerConsole ctx={ctx} />;
   }
@@ -94,19 +99,6 @@ export function BotSettingsPaneContent({
     return <BotSettingsSecondaryPane ctx={ctx} onClose={onClose} />;
   }
 
-  const addWatchedProcess = () => {
-    const trimmed = procInput.trim();
-    if (!trimmed) return;
-    if (!snapshot.connectorConfigs.processSensor.watchedProcesses.includes(trimmed)) {
-      void ctrl.configureBot({
-        processSensor: {
-          watchedProcesses: [...snapshot.connectorConfigs.processSensor.watchedProcesses, trimmed],
-        },
-      });
-    }
-    setProcInput("");
-  };
-
   return (
     <div className="qj-bset-stack">
       {/* 1. Identity & Appearance */}
@@ -118,7 +110,7 @@ export function BotSettingsPaneContent({
             className="qj-bset-text-link"
             onClick={() => patchBotUi({ settingsTab: "voice" })}
           >
-            <span>定制形象与声音</span>
+            <span>定制虚拟形象</span>
             <ArrowRight size={12.5} />
           </button>
         </div>
@@ -132,8 +124,13 @@ export function BotSettingsPaneContent({
             <input
               type="text"
               aria-label="分身名称"
-              value={snapshot.profile.displayName}
-              onChange={(e) => void ctrl.updateProfile({ displayName: e.target.value })}
+              key={snapshot.profile.displayName}
+              defaultValue={snapshot.profile.displayName}
+              onBlur={(e) => {
+                const displayName = e.target.value.trim() || "千机";
+                if (displayName !== snapshot.profile.displayName) void ctrl.updateProfile({ displayName });
+              }}
+              onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) e.currentTarget.blur(); }}
               className="qj-bset-input sm"
             />
           </div>
@@ -174,7 +171,7 @@ export function BotSettingsPaneContent({
           <div className="qj-bset-row">
             <div className="qj-bset-row-copy">
               <div className="qj-bset-row-title">关闭窗口时驻留系统托盘</div>
-              <div className="qj-bset-row-desc">关闭主窗后继续保持后台巡检、日程预警与长任务通知</div>
+              <div className="qj-bset-row-desc">关闭主窗后继续接收后台任务通知</div>
             </div>
             <Switch
               checked={closeToTray}
@@ -185,6 +182,26 @@ export function BotSettingsPaneContent({
                 }
               }}
             />
+          </div>
+          <div className="qj-bset-row">
+            <div className="qj-bset-row-copy">
+              <div className="qj-bset-row-title">千机应用更新</div>
+              <button type="button" className="qj-bset-text-link"
+                onClick={() => window.dispatchEvent(new Event("qianji:open-update-center"))}>
+                检查更新 <ArrowRight size={12} />
+              </button>
+            </div>
+            <select className="qj-bset-select compact" aria-label="应用更新方式"
+              value={appSettings?.desktopUpdateMode ?? "auto"}
+              onChange={({ target: { value } }) => {
+                if (appSettings && (value === "notify" || value === "auto" || value === "manual")) {
+                  void saveAppSettings({ ...appSettings, desktopUpdateMode: value });
+                }
+              }}>
+              <option value="auto">自动下载，提醒安装</option>
+              <option value="notify">仅提醒</option>
+              <option value="manual">手动检查</option>
+            </select>
           </div>
         </div>
       </section>
@@ -238,10 +255,10 @@ export function BotSettingsPaneContent({
               </select>
             </label>
 
-            <label className="qj-bset-field">
-              <span className="qj-bset-field-label">后台轻巡检模型</span>
+            {backgroundModelAvailable(flags) && (<label className="qj-bset-field">
+              <span className="qj-bset-field-label">{flags.patrol ? "后台轻巡检模型" : "后台总结模型"}</span>
               <select
-                aria-label="后台轻巡检模型"
+                aria-label={flags.patrol ? "后台轻巡检模型" : "后台总结模型"}
                 value={encodeBotModelKey(modelCfg.patrol)}
                 onChange={(e) => {
                   const nextPatrol = decodeBotModelKey(e.target.value);
@@ -256,16 +273,16 @@ export function BotSettingsPaneContent({
                   </option>
                 ))}
               </select>
-            </label>
+            </label>)}
           </div>
         </div>
       </section>
 
       {/* 3. Proactive Heartbeat & Quiet Hours */}
-      <section className="qj-bset-group">
+      {(flags.patrol || flags.schedule) && (<section className="qj-bset-group">
         <div className="qj-bset-group-head">
-          <span className="qj-bset-group-title">贴心主动巡检 (Heartbeat) 与免打扰</span>
-          <button
+          <span className="qj-bset-group-title">{flags.patrol ? "贴心主动巡检 (Heartbeat) 与免打扰" : "预定任务"}</span>
+          {flags.schedule && (<button
             type="button"
             className="qj-bset-text-link"
             onClick={() => openBotScheduledModal(null, { returnToCurrent: true })}
@@ -273,21 +290,21 @@ export function BotSettingsPaneContent({
             <CalendarClock size={12.5} />
             <span>管理预定任务</span>
             <ArrowRight size={12.5} />
-          </button>
+          </button>)}
         </div>
 
-        <div className="qj-bset-card">
+        {flags.patrol && (<div className="qj-bset-card">
           <div className="qj-bset-row">
             <div className="qj-bset-row-copy">
               <div className="qj-bset-row-title">后台静默巡检</div>
               <div className="qj-bset-row-desc">
-                按周期巡视收件箱、日程与盯守进程；开会或免打扰时段仅收纳动态不弹窗
+                按周期检查已连接的服务，免打扰时段不弹窗
               </div>
             </div>
             <div className="qj-bset-inline-controls">
               <button
                 type="button"
-                disabled={ui.serverBusy}
+                disabled={ui.pendingActions.includes("patrol-now")}
                 onClick={() => void ctrl.runPatrolNow()}
                 className="qj-bset-btn soft sm"
               >
@@ -344,8 +361,8 @@ export function BotSettingsPaneContent({
               />
             </div>
           </div>
-        </div>
-      </section>
+        </div>)}
+      </section>)}
 
       {/* 4. Workspace & Desktop Awareness */}
       <section className="qj-bset-group">
@@ -405,64 +422,7 @@ export function BotSettingsPaneContent({
             </div>
           </div>
 
-          <div className="qj-bset-row stack">
-            <div className="qj-bset-row-top">
-              <div className="qj-bset-row-copy">
-                <div className="qj-bset-row-title">
-                  电脑专注与进程完成感知
-                  <span className="qj-bset-tag">{snapshot.awareness.busyState}</span>
-                </div>
-                <div className="qj-bset-row-desc">
-                  开会或专注时自动静默；下方盯守的长耗时命令结束后主动通知你
-                </div>
-              </div>
-              <Switch
-                checked={snapshot.connectorConfigs.processSensor.enabled}
-                aria-label="启用电脑专注与进程感知"
-                onCheckedChange={(checked) => void ctrl.configureBot({ processSensor: { enabled: checked } })}
-              />
-            </div>
-
-            <div className="qj-bset-chip-editor">
-              {snapshot.connectorConfigs.processSensor.watchedProcesses.map((proc) => (
-                <span key={proc} className="qj-connector-chip">
-                  <span>{proc}</span>
-                  <button
-                    type="button"
-                    aria-label={`移除盯守进程 ${proc}`}
-                    onClick={() =>
-                      void ctrl.configureBot({
-                        processSensor: {
-                          watchedProcesses: snapshot.connectorConfigs.processSensor.watchedProcesses.filter(
-                            (p) => p !== proc,
-                          ),
-                        },
-                      })
-                    }
-                  >
-                    ×
-                  </button>
-                </span>
-              ))}
-              <input
-                type="text"
-                aria-label="添加盯守进程名"
-                placeholder="输入进程名（如 cargo / ffmpeg）回车添加"
-                value={procInput}
-                onChange={(e) => setProcInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    addWatchedProcess();
-                  }
-                }}
-                className="qj-bset-input mono compact"
-              />
-              <button type="button" className="qj-bset-btn soft xs" onClick={addWatchedProcess}>
-                + 盯守
-              </button>
-            </div>
-          </div>
+          <NativeConnectorSection adapter="processes" ctx={ctx} />
         </div>
       </section>
     </div>

@@ -1,0 +1,22 @@
+{
+  "name": "preview-notes",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "在网页预览中框选 Agent 截图，集中反馈多个问题，复测后保存独立的 HTML 验收记录。",
+  "author": "千机",
+  "keywords": ["截图", "验收", "批注", "浏览器"],
+  "market": {
+    "category": "代码开发",
+    "capabilities": ["批量提交多张截图的选区", "复测并导出离线验收记录"],
+    "compatibility": "随当前版本提供",
+    "order": 150
+  },
+  "qianji": {
+    "id": "preview-notes",
+    "name": "截图验收",
+    "client": "./client.tsx",
+    "targets": ["agent"],
+    "contributes": { "slots": ["webPreview.review"] }
+  }
+}

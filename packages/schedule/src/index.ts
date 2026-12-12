@@ -175,8 +175,10 @@ export class Schedule extends Service {
     const task = validateTask({ ...input, id }, previous);
     if (task.enabled) {
       const next = nextRunAfter(task, this.now());
-      if (next !== undefined) task.nextRunAt = next;
-      else delete task.nextRunAt;
+      if (next === undefined || !Number.isFinite(new Date(next).getTime())) {
+        throw new Error("请选择未来的单次执行日期和时间");
+      }
+      task.nextRunAt = next;
     } else {
       delete task.nextRunAt;
     }
@@ -377,7 +379,7 @@ export class Schedule extends Service {
       if (!task.enabled) {
         delete task.nextRunAt;
       } else if (task.frequency === "once") {
-        if (task.lastRunAt !== undefined && (task.runAt === undefined || task.lastRunAt >= task.runAt)) {
+        if (task.runAt === undefined || !Number.isFinite(new Date(task.runAt).getTime()) || (task.lastRunAt !== undefined && task.lastRunAt >= task.runAt)) {
           task.enabled = false;
           delete task.nextRunAt;
         } else if (task.nextRunAt === undefined) {

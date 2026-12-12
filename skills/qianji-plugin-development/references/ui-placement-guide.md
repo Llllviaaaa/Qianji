@@ -32,6 +32,7 @@ Follow these placement rules for every UI plugin unless the user explicitly asks
 | **Plugin configuration UI** | Simple options: `qianji.configSchema` only.<br>Rich config UI: `settings.pages` or `settings.sections` | None (host links directly from Settings → Plugins) | Registering both `configSchema` inline button and a duplicate page, or putting settings buttons in topbar |
 | **Transient approval / modal dialog** | `conversation.approvalDialog` (for tool/extension requests) or `shell.modals` (render `null` until triggered) | `menubar.tools` / `settings.sections` button | Always-visible `shell.overlays` |
 | **Bot Mode Connector UI** | `qianji.connectors` manifest + `bot.connector.sections` (keyed by `connectorId`) | None | Agent-side topbar/sidebar slots |
+| **Bot Mode feature view** | `bot.feature.views` (keyed by `view`, see `clientSlots.featureSlots`) | Matching Bot Host feature enabled | Agent workbench panes |
 | **Floating pet / ambient companion** | `shell.overlays` (`pointer-events: none` wrapper, `<= 160px` interactive target) | `configSchema` toggle to hide | Blocking modals or full-screen hit targets |
 
 ---

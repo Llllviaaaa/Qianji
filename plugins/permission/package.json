@@ -2,7 +2,16 @@
   "name": "permission",
   "version": "0.1.0",
   "description": "智能权限审批与提权中心：支持「允许一次 / 本会话允许同类 / 始终允许 / 附言拒绝」四态审批卡片、request_permission 主动权限申请工具、/permission 命令与授权管理。",
+  "author": "千机",
+  "keywords": ["审批", "权限"],
+  "market": {
+    "category": "系统工具",
+    "capabilities": ["查看操作所需的权限", "处理工具的审批请求"],
+    "compatibility": "随当前版本提供",
+    "order": 20
+  },
   "qianji": {
+    "targets": ["agent"],
     "id": "permission",
     "name": "智能权限审批与提权中心",
     "description": "对标主流 Harness 的完整权限体验：提供四态工具审批卡片（允许一次 / 本会话允许同类 / 始终允许 / 附言拒绝）、智能体主动申请权限工具 request_permission、/permission 指令以及会话与持久授权管理面板。",

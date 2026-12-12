@@ -60,7 +60,7 @@ body.bottom-panel-is-resizing iframe {
 }
 
 .work-surface:has(.pid-right-workbench.maximized) > .stage-canvas {
-  display: none;
+  display: none !important;
 }
 
 .pid-bottom-header {

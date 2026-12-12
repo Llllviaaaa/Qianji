@@ -1,3 +1,4 @@
+import { featuresOf } from "./botFeatures";
 /**
  * 1:1+ Meta Muse Two-Column `活动详情` Step-by-Step Execution Trace Modal
  * (`src/builtin-plugins/bot-mode/BotActivityDetailModal.tsx`).
@@ -300,7 +301,7 @@ export function BotActivityDetailModal({ ctx }: { readonly ctx?: Context }): Rea
                   <div className="qj-trace-markdown-box">
                     <Markdown
                       content={summaryMarkdown}
-                      onOpenFile={(path) => openBotFilePreview({ path }, { returnToCurrent: true })}
+                      onOpenFile={featuresOf(snapshot).files ? (path) => openBotFilePreview({ path }, { returnToCurrent: true }) : undefined}
                     />
                   </div>
                 </>
@@ -331,7 +332,7 @@ export function BotActivityDetailModal({ ctx }: { readonly ctx?: Context }): Rea
                     <div className="qj-trace-markdown-box">
                       <Markdown
                         content={activeStep.reportMarkdown}
-                        onOpenFile={(path) => openBotFilePreview({ path }, { returnToCurrent: true })}
+                        onOpenFile={featuresOf(snapshot).files ? (path) => openBotFilePreview({ path }, { returnToCurrent: true }) : undefined}
                       />
                     </div>
                   )}

@@ -96,7 +96,7 @@ export async function fetchRecentEmails(
   config: BotEmailConnectorConfig,
   password: string,
   limit = 10,
-  options?: EmailAuthOptions,
+  options?: EmailAuthOptions & { signal?: AbortSignal },
 ): Promise<FetchedEmail[]> {
   const host = config.imapHost.trim();
   const user = config.emailAddress.trim();
@@ -124,9 +124,14 @@ export async function fetchRecentEmails(
     // Handled via awaited command rejections below.
   });
 
+  const signal = options?.signal;
+  signal?.throwIfAborted();
+  const cancel = () => client.close();
+  signal?.addEventListener("abort", cancel, { once: true });
   try {
     await client.connect();
   } catch (err) {
+    signal?.removeEventListener("abort", cancel);
     const detail = errorMessage(err);
     throw new Error(`IMAP 登录或连接失败 (${host})：${detail}`, { cause: err });
   }
@@ -209,6 +214,7 @@ export async function fetchRecentEmails(
       lock.release();
     }
   } finally {
+    signal?.removeEventListener("abort", cancel);
     await client.logout().catch(() => {
       client.close();
     });
@@ -219,7 +225,7 @@ export async function sendSmtpEmail(
   config: BotEmailConnectorConfig,
   password: string,
   input: { to: string; subject: string; body: string },
-  options?: EmailAuthOptions,
+  options?: EmailAuthOptions & { signal?: AbortSignal },
 ): Promise<void> {
   const host = config.smtpHost.trim();
   const user = config.emailAddress.trim();
@@ -233,6 +239,8 @@ export async function sendSmtpEmail(
 
   const accessToken = options?.accessToken?.trim();
   const port = config.smtpPort || (config.smtpTls ? 465 : 587);
+  const signal = options?.signal;
+  signal?.throwIfAborted();
   const transporter = nodemailer.createTransport({
     host,
     port,
@@ -250,6 +258,7 @@ export async function sendSmtpEmail(
 
   try {
     await transporter.sendMail({
+      signal,
       from: user,
       to: cleanTo,
       subject: input.subject,

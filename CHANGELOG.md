@@ -4,6 +4,19 @@ Notable user-facing changes are documented in this file.
 
 ## Unreleased
 
+## 0.4.2
+
+- Browse [official plugins and themes](https://github.com/Llllviaaaa/Qianji-Plugins), preview screenshots, save favorites and check for plugin updates independently of desktop updates.
+- Search by task in the marketplace or type `/find-plugin` in chat. Review the source and exact version before installing. Model ranking is optional.
+- Convert spreadsheet data to Markdown, try the Porcelain and Night Harbor themes, or add a custom catalog. The bundled directory remains available offline.
+
+## 0.4.1
+
+- Browse 14 official plugins in the offline marketplace. Install Text Workshop and Quick Notes on demand in Agent mode.
+- Check for signed Windows x64 updates in Help or Settings. Choose automatic downloads, notifications only or manual checks. Restart when ready and see the release notes after updating.
+- Restore unsent drafts, preview file restores, keep the original canvas when opening examples, and recover from failed scheduled tasks.
+- Read local ICS events and see conflicting meetings in Bot mode. Improve recurring schedules and reminder parsing.
+
 ## 0.4.0
 
 - Bot Companion Mode & Swarm: added dual `Agent ⇄ Bot` mode with independent `BotCompanionHarness`, Live2D 4K companion stage, isolated WSL2/SSH virtual server & Live View takeover, Muse-grade Discovery (`动态` / `点子` / `目标` / `空间`) & right-sidebar execution trace, native in-Bot model/provider settings, first-class Host + Client plugin-contributed Connectors (`qianji.connectors`, `ctx.connectors`, `bot.connector.sections`), and multi-agent Swarm orchestration (`@qianji/swarm`).

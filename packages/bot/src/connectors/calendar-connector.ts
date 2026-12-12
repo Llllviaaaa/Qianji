@@ -5,10 +5,12 @@
  * detects same-day schedule conflicts, identifies upcoming meetings within `leadMinutes`,
  * and calculates open focus blocks.
  */
+import { operationSignal } from "../bot-features.ts";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { BotCalendarConnectorConfig, BotCalendarEventSummary } from "@qianji/protocol";
 import { formatClock } from "@qianji/protocol";
+import { eventsInWindow } from "./ics-events.ts";
 
 export interface CalendarSyncResult {
   todayEvents: BotCalendarEventSummary[];
@@ -94,112 +96,39 @@ export function summarizeCalendarDay(
   return { todayEvents, upcomingSoon, conflicts, freeBlocks };
 }
 
-function parseIcsTimestamp(raw: string): { ts: number; allDay: boolean } | null {
-  const value = raw.trim();
-  const dateOnly = /^(\d{4})(\d{2})(\d{2})$/.exec(value);
-  if (dateOnly) {
-    const dt = new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]), 0, 0, 0, 0);
-    return { ts: dt.getTime(), allDay: true };
-  }
-  const dateTime = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z?)$/i.exec(value);
-  if (!dateTime) return null;
-  const [, yr, mo, dy, hr, mn, sc, z] = dateTime;
-  if (z === "Z" || z === "z") {
-    return {
-      ts: Date.UTC(Number(yr), Number(mo) - 1, Number(dy), Number(hr), Number(mn), Number(sc)),
-      allDay: false,
-    };
-  }
-  return {
-    ts: new Date(Number(yr), Number(mo) - 1, Number(dy), Number(hr), Number(mn), Number(sc)).getTime(),
-    allDay: false,
-  };
-}
-
-function unescapeIcsText(val: string): string {
-  return val.replace(/\\n/gi, "\n").replace(/\\,/g, ",").replace(/\\;/g, ";").replace(/\\\\/g, "\\").trim();
-}
-
 export function parseIcsText(rawIcs: string, nowMs = Date.now(), leadMinutes = 15): CalendarSyncResult {
-  const unfolded = rawIcs.replace(/\r\n[ \t]/g, "").replace(/\n[ \t]/g, "");
-  const lines = unfolded.split(/\r?\n/);
-
-  const rawEvents: CalendarDayEvent[] = [];
-  let inEvent = false;
-  let cur: { uid?: string; title?: string; startAt?: number; allDay?: boolean; endAt?: number; location?: string } = {};
-
-  for (const line of lines) {
-    if (line === "BEGIN:VEVENT") {
-      inEvent = true;
-      cur = {};
-      continue;
-    }
-    if (line === "END:VEVENT") {
-      if (inEvent && cur.startAt !== undefined && cur.title) {
-        const endAt = cur.endAt ?? (cur.allDay ? cur.startAt + 86_400_000 : cur.startAt + 3_600_000);
-        rawEvents.push({
-          id: cur.uid || `${cur.title}-${cur.startAt}`,
-          title: cur.title,
-          startAt: cur.startAt,
-          endAt: Math.max(endAt, cur.startAt + 60_000),
-          ...(cur.location ? { location: cur.location } : {}),
-        });
-      }
-      inEvent = false;
-      cur = {};
-      continue;
-    }
-    if (!inEvent) continue;
-    const colonIdx = line.indexOf(":");
-    if (colonIdx <= 0) continue;
-    const prop = line.slice(0, colonIdx).split(";")[0]?.toUpperCase() ?? "";
-    const val = line.slice(colonIdx + 1);
-    if (prop === "UID") cur.uid = unescapeIcsText(val);
-    else if (prop === "SUMMARY") cur.title = unescapeIcsText(val);
-    else if (prop === "LOCATION") cur.location = unescapeIcsText(val);
-    else if (prop === "DTSTART") {
-      const parsed = parseIcsTimestamp(val);
-      if (parsed) {
-        cur.startAt = parsed.ts;
-        cur.allDay = parsed.allDay;
-      }
-    } else if (prop === "DTEND") {
-      const parsed = parseIcsTimestamp(val);
-      if (parsed) cur.endAt = parsed.ts;
-    }
-  }
-
   const d = new Date(nowMs);
-  const dayStart = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0).getTime();
-  const dayEnd = dayStart + 86_400_000;
-
-  const sortedToday = rawEvents
-    .filter((ev) => ev.endAt > dayStart && ev.startAt < dayEnd)
-    .sort((a, b) => a.startAt - b.startAt);
-
-  return summarizeCalendarDay(sortedToday, nowMs, leadMinutes);
+  const start = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const end = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime();
+  return summarizeCalendarDay(eventsInWindow(rawIcs, start, end), nowMs, leadMinutes);
 }
 
 function readLocalIcsSources(pathOrDir: string): string[] {
   const clean = pathOrDir.trim();
-  if (!clean || !existsSync(clean)) return [];
+  if (!clean) return [];
+  if (!existsSync(clean)) throw new Error("本地日历路径不存在，请检查文件或文件夹路径");
   const st = statSync(clean);
-  if (st.isFile()) return [readFileSync(clean, "utf8")];
-  if (!st.isDirectory()) return [];
-  return readdirSync(clean)
-    .filter((name) => /\.ics$/i.test(name))
-    .slice(0, 12)
-    .map((name) => readFileSync(join(clean, name), "utf8"));
+  const readCalendar = (file: string) => {
+    const content = readFileSync(file, "utf8").replace(/^\uFEFF/, "");
+    if (!/^BEGIN:(?:VCALENDAR|VEVENT)\s*$/im.test(content)) throw new Error("文件中没有可识别的 ICS 日历数据");
+    return content;
+  };
+  if (st.isFile()) return [readCalendar(clean)];
+  if (!st.isDirectory()) throw new Error("请选择日历文件或文件夹");
+  const files = readdirSync(clean, { withFileTypes: true }).filter((e) => e.isFile() && /\.ics$/i.test(e.name));
+  if (!files.length) throw new Error("文件夹内没有 .ics 日历文件");
+  return files.map((e) => readCalendar(join(clean, e.name)));
 }
 
 export async function syncCalendarEvents(
   config: BotCalendarConnectorConfig,
   nowMs = Date.now(),
+  signal?: AbortSignal,
 ): Promise<CalendarSyncResult> {
   const payloads: string[] = [...readLocalIcsSources(config.localIcsPath)];
   const rawUrl = config.icsUrl.trim().replace(/^webcal:\/\//i, "https://");
   if (rawUrl !== "") {
-    const res = await fetch(rawUrl, { signal: AbortSignal.timeout(10_000) });
+    const res = await fetch(rawUrl, { signal: operationSignal(10_000, signal) });
     if (!res.ok) {
       throw new Error(`日历订阅拉取失败：HTTP ${res.status}`);
     }

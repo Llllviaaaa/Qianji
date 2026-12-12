@@ -1,0 +1,24 @@
+{
+  "name": "pr-watch",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "查找我提交的和等我审的 PR，记录已读版本，跟进检查失败与新增讨论，按需准备本地修复草稿。",
+  "author": "千机",
+  "keywords": ["GitHub", "PR", "CI"],
+  "market": {
+    "category": "代码开发",
+    "capabilities": ["查找待我审查的 PR", "对比已读版本并跟进检查失败"],
+    "compatibility": "随当前版本提供",
+    "order": 130
+  },
+  "qianji": {
+    "id": "pr-watch",
+    "name": "PR 收件箱",
+    "host": "./host.ts",
+    "client": "./client.tsx",
+    "targets": ["agent"],
+    "inject": ["rpc", "hostInfo"],
+    "contributes": { "slots": ["workbench.panes"], "menus": ["menubar.tools"] }
+  }
+}

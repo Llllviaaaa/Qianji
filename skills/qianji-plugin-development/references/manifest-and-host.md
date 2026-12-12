@@ -212,3 +212,20 @@ export async function registerImBridge(ctx: Context, cwd: string): Promise<void>
   }
 }
 ```
+
+## Bot connectors in a separate process
+
+Use `plugin_manager(action: "scaffold", template: "connector-process", id: "my-notes", dir: "...")` for an adapter that does not need Cordis or a custom client. It uses one `.mjs` Host entry, one `qianji.connectors` card with `authMode: "plugin"`, `targets: ["bot"]`, `client: false` and `qianji.connectorProcess`. Set `version: 1`, `patrol` (boolean), `timeoutMs` (250–60000, default 10000) and `tools` (up to 32 records with a lowercase name, description, object parameter schema and explicit `readOnly`).
+
+The worker default export receives `{ version, method, config, params }` once per fresh process. Return JSON-serializable values. Reserve stdout for the host response. Keep public configuration free of credentials. The host passes only this plugin's settings. No live Cordis objects cross the process boundary.
+
+| Method | Result |
+|---|---|
+| `connect`, `status` | `{ connected: boolean, accountLabel?: string, message?: string }` with a stable account label |
+| `disconnect` | A JSON value such as `true` |
+| `patrol` | An array of `{ title, summary }`, up to 20 entries consumed |
+| `tool` | A string for `params.name` and `params.args` |
+
+The host bounds each request and response to 256 KiB, with two concurrent calls per mounted adapter and eight per Host. Three consecutive worker failures pause the adapter for 30 seconds. Unmounting cancels active work. Do not automatically retry an ambiguous write. Separate processes still have the user's OS access. Install only trusted packages.
+
+For Cordis connectors, `ctx.connectors.register` now accepts `mount(signal)` for synchronous setup. The signal aborts on disposal. Use the signal passed to `status` and `patrol`, and set `connectorId` on each tool when a plugin has several cards. A Bot-only plugin installed from the Agent may report `activeInThisHost: false`. Verify the Bot catalog and the connector's actual status separately.

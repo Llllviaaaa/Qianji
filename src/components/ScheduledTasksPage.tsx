@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
+import { ScheduleDialog } from "./ScheduleDialog";
+import { parseLocalRunAt, toDatetimeLocalValue } from "../builtin-plugins/bot-mode/scheduleLocalTime";
 import { queryKeys } from "../lib/queries";
 import { describeError } from "../lib/errors";
 import { sameLocalPath } from "@qianji/protocol";
@@ -45,6 +47,7 @@ const EMPTY_TASK: ScheduledTask = {
   prompt: "",
   cwd: "",
   frequency: "daily",
+  scope: "agent",
   hour: 9,
   minute: 0,
   weekday: 1,
@@ -147,6 +150,7 @@ export function ScheduledTasksPage({
   const [manualRefreshing, setManualRefreshing] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
   const [draft, setDraft] = useState<ScheduledTask>(EMPTY_TASK);
+  const [saveError, setSaveError] = useState("");
   const [saving, setSaving] = useState(false);
   const [runningId, setRunningId] = useState<string | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
@@ -208,6 +212,7 @@ export function ScheduledTasksPage({
 
   const openCreate = () => {
     setDraft({ ...EMPTY_TASK, cwd: effectiveDefaultWorkspace || workspaceOptions[0] || "" });
+    setSaveError("");
     setEditorOpen(true);
   };
 
@@ -230,17 +235,24 @@ export function ScheduledTasksPage({
 
   const openEdit = (task: ScheduledTask) => {
     setDraft({ ...task });
+    setSaveError("");
     setEditorOpen(true);
   };
 
   const save = async () => {
+    if (saving) return;
+    if (draft.frequency === "once" && (!draft.runAt || draft.runAt <= Date.now())) {
+      setSaveError("请选择未来的单次执行日期和时间");
+      return;
+    }
+    setSaveError("");
     setSaving(true);
     try {
       await agent.saveScheduledTask({ ...draft });
       setEditorOpen(false);
       await reload();
     } catch (error) {
-      onError(describeError(error));
+      setSaveError(describeError(error));
     } finally {
       setSaving(false);
     }
@@ -359,7 +371,7 @@ export function ScheduledTasksPage({
                   </button>
                   {expanded && (
                     <div className="scheduled-run-detail">
-                      <div className="scheduled-run-path"><span>{workspaceName(run.cwd, effectiveDefaultWorkspace)}</span><code>{run.cwd}</code>{run.exitCode != null && <em>退出码 {run.exitCode}</em>}</div>
+                      <div className="scheduled-run-path"><span>{run.cwdFromCurrentTask ? "当前目录（旧记录未保存目录）" : workspaceName(run.cwd, effectiveDefaultWorkspace) || "未记录目录"}</span><code>{run.cwd}</code>{run.exitCode != null && <em>退出码 {run.exitCode}</em>}</div>
                       <pre>{run.output || (run.status === "running" ? "Agent 正在执行任务..." : "运行完成，没有文本输出。")}</pre>
                       {sessionFile && <button type="button" className="secondary-button" onClick={() => onOpenSession(run.cwd, sessionFile)}><MessageSquare size={14} />打开会话</button>}
                     </div>
@@ -372,10 +384,10 @@ export function ScheduledTasksPage({
       </section>
 
       {editorOpen && (
-        <div className="schedule-editor-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setEditorOpen(false); }}>
+        <ScheduleDialog draft={draft} saving={saving} close={() => setEditorOpen(false)}>{(dismiss) => (
           <form className="schedule-editor" onSubmit={(event) => { event.preventDefault(); void save(); }}>
-            <header><div><strong>{draft.id ? "编辑计划任务" : "新建计划任务"}</strong><small>任务在本机执行，并固定使用下面选择的权限。</small></div><button type="button" className="icon-button" title="关闭" onClick={() => setEditorOpen(false)}><X size={17} /></button></header>
-            <label><span>名称</span><input autoFocus value={draft.name} onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))} placeholder="例如：每日检查未提交更改" required /></label>
+            <header><div><strong>{draft.id ? "编辑计划任务" : "新建计划任务"}</strong><small>任务在本机执行，并固定使用下面选择的权限。</small></div><button type="button" className="icon-button" title="关闭" onClick={dismiss}><X size={17} /></button></header>
+            <label><span>名称</span><input value={draft.name} onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))} placeholder="例如：每日检查未提交更改" required /></label>
             <label>
               <span>工作目录</span>
               <div className="schedule-cwd-picker">
@@ -400,13 +412,26 @@ export function ScheduledTasksPage({
               <label><span>频率</span><select value={draft.frequency} onChange={(event) => setDraft((current) => ({ ...current, frequency: event.target.value as ScheduledFrequency }))}><option value="interval">每隔 N 分钟</option><option value="hourly">每小时</option><option value="daily">每天</option><option value="weekdays">工作日</option><option value="weekly">每周</option><option value="once">单次</option></select></label>
               {draft.frequency === "interval" && <label><span>间隔（分钟）</span><input type="number" min={5} max={1440} value={draft.intervalMinutes ?? 30} onChange={(event) => setDraft((current) => ({ ...current, intervalMinutes: Number(event.target.value) }))} /></label>}
               {draft.frequency === "weekly" && <label><span>星期</span><select value={draft.weekday} onChange={(event) => setDraft((current) => ({ ...current, weekday: Number(event.target.value) }))}>{["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"].map((label, index) => <option key={label} value={index}>{label}</option>)}</select></label>}
-              {draft.frequency !== "hourly" && draft.frequency !== "interval" && <label><span>小时</span><input type="number" min={0} max={23} value={draft.hour} onChange={(event) => setDraft((current) => ({ ...current, hour: Number(event.target.value) }))} /></label>}
-              {draft.frequency !== "interval" && <label><span>分钟</span><input type="number" min={0} max={59} value={draft.minute} onChange={(event) => setDraft((current) => ({ ...current, minute: Number(event.target.value) }))} /></label>}
+              {draft.frequency === "once" && (
+                <label className="schedule-once">
+                  <span>执行日期和时间（本机时区 {Intl.DateTimeFormat().resolvedOptions().timeZone}）</span>
+                  <input type="datetime-local" required value={toDatetimeLocalValue(draft.runAt)}
+                    onChange={(event) => {
+                      const runAt = parseLocalRunAt(event.target.value);
+                      setSaveError("");
+                      setDraft((current) => runAt == null ? { ...current, runAt: null }
+                        : { ...current, runAt, hour: new Date(runAt).getHours(), minute: new Date(runAt).getMinutes() });
+                    }} />
+                </label>
+              )}
+              {draft.frequency !== "once" && draft.frequency !== "hourly" && draft.frequency !== "interval" && <label><span>小时</span><input type="number" min={0} max={23} value={draft.hour} onChange={(event) => setDraft((current) => ({ ...current, hour: Number(event.target.value) }))} /></label>}
+              {draft.frequency !== "once" && draft.frequency !== "interval" && <label><span>分钟</span><input type="number" min={0} max={59} value={draft.minute} onChange={(event) => setDraft((current) => ({ ...current, minute: Number(event.target.value) }))} /></label>}
               <label><span>超时（分钟）</span><input type="number" min={1} max={240} value={draft.timeoutMinutes ?? 30} onChange={(event) => setDraft((current) => ({ ...current, timeoutMinutes: Number(event.target.value) }))} /></label>
             </div>
-            <footer><button type="button" className="secondary-button" onClick={() => setEditorOpen(false)}>取消</button><button type="submit" className="primary-button" disabled={saving || !draft.name.trim() || !draft.prompt.trim() || !draft.cwd}>{saving && <LoaderCircle size={14} className="spinner-icon" />}保存任务</button></footer>
+            {saveError && <div role="alert">{saveError}</div>}
+            <footer><button type="button" className="secondary-button" onClick={dismiss}>取消</button><button type="submit" className="primary-button" disabled={saving || !draft.name.trim() || !draft.prompt.trim() || !draft.cwd}>{saving && <LoaderCircle size={14} className="spinner-icon" />}保存任务</button></footer>
           </form>
-        </div>
+        )}</ScheduleDialog>
       )}
     </section>
   );

@@ -5,9 +5,10 @@ import type { BotActionKind } from "@qianji/protocol";
 import type { ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { ShieldCheck } from "lucide-react";
-import { useBotController, useBotSnapshot } from "./botStore";
+import { useBotController, useBotSnapshot, useBotUiState } from "./botStore";
 
-const KIND_LABELS: Record<BotActionKind, string> = {
+const KIND_LABELS: Record<BotActionKind | "connector-tool", string> = {
+  "connector-tool": "连接器工具 · 仅本次",
   "send-email": "邮件回复草稿（待发出）",
   "send-telegram": "Telegram 外发草稿",
   "send-feishu": "飞书推送草稿",
@@ -18,9 +19,21 @@ const KIND_LABELS: Record<BotActionKind, string> = {
   shell: "外部系统写操作",
 };
 
+export function formatApprovalSummary(summary: string): string {
+  return summary.replace(/^刚刚\s*·\s*/, "")
+    .replace(/已批准执行（退出码 (\d+)(?:：.*)?）/, "已批准，执行失败（退出码 $1）")
+    .replace(/已批准并在本机执行完成（.*）/, "已批准，本机执行完成")
+    .replace(/(本机执行完成|本机执行失败，退出码 \d+)（.*）/, "$1")
+    .replace(/用户手动批准执行$/, "用户已批准，执行结果未知")
+    .replace(/已批准执行$/, "已批准，执行结果未知")
+    .replace(/https?:\/\/\S+/gi, "[链接已隐藏]")
+    .replace(/[\w.+-]+@[\w.-]+/g, "[邮箱已隐藏]");
+}
+
 export function BotCompanionApprovalsTab({ ctx }: { readonly ctx?: Context }): ReactElement {
   const snapshot = useBotSnapshot();
   const ctrl = useBotController(ctx);
+  const { pendingActions } = useBotUiState();
   const visibleRecent = snapshot.recentApprovals.filter((rec) => rec.timeLabel !== "已失效");
 
   if (snapshot.pendingApprovals.length === 0 && visibleRecent.length === 0) {
@@ -72,13 +85,15 @@ export function BotCompanionApprovalsTab({ ctx }: { readonly ctx?: Context }): R
             <button
               type="button"
               className="qj-primary-pill-btn qj-sheet-pill-fill"
+              disabled={pendingActions.includes("approval:" + apr.id)}
               onClick={() => void ctrl.resolveApproval(apr.id, "approved")}
             >
-              批准并执行
+              {pendingActions.includes("approval:" + apr.id) ? "处理中…" : "批准并执行"}
             </button>
             <button
               type="button"
               className="qj-soft-btn qj-sheet-pill-fill surface"
+              disabled={pendingActions.includes("approval:" + apr.id)}
               onClick={() => void ctrl.resolveApproval(apr.id, "denied")}
             >
               拒绝
@@ -94,6 +109,7 @@ export function BotCompanionApprovalsTab({ ctx }: { readonly ctx?: Context }): R
             <button
               type="button"
               data-testid="clear-recent-approvals-btn"
+              disabled={pendingActions.includes("clear-history")}
               className="qj-sheet-recent-clear-btn"
               onClick={() => void ctrl.clearApprovalHistory()}
             >
@@ -103,8 +119,15 @@ export function BotCompanionApprovalsTab({ ctx }: { readonly ctx?: Context }): R
           {visibleRecent.map((rec) => (
             <div key={rec.id} className="qj-soft-card qj-sheet-recent-row">
               <div className="qj-sheet-recent-copy">
-                <div className="qj-sheet-card-title">{rec.title}</div>
-                <div className="qj-sheet-card-sub">{rec.summary}</div>
+                <div className="qj-sheet-card-title">{formatApprovalSummary(rec.title)}</div>
+                <div className="qj-sheet-card-sub">
+                  {new Date(rec.resolvedAt).toLocaleString("zh-CN", { hour12: false })} · #{rec.id.slice(-8)}
+                </div>
+                <details className="qj-sheet-card-sub">
+                  <summary>{formatApprovalSummary(rec.summary)}</summary>
+                  <div>审核编号 {rec.id}</div>
+                  <div>审核结果仅表示授权决定，实际执行结果以任务回执为准。</div>
+                </details>
               </div>
               <span className="qj-sheet-activity-time">{rec.timeLabel}</span>
             </div>

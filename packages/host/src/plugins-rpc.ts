@@ -11,6 +11,8 @@ import {
   type PluginInstallChannel,
   type PluginListResult,
   type PluginMutationResult,
+  type PluginSwitchParams,
+  type PluginMarketListResult,
   type WorkspaceTrustListResult,
 } from "@qianji/protocol";
 import type { PluginManager } from "./plugin-manager.ts";
@@ -25,6 +27,22 @@ export interface PluginsRpcConfig {
 
 const CHANNELS: readonly PluginInstallChannel[] = ["local", "archive", "git", "npm"];
 
+function switchRequest(params: unknown): PluginSwitchParams {
+  const p = asObject(params);
+  const mode = reqString(p, "mode");
+  if (mode !== "agent" && mode !== "bot") throw new RpcError(ErrorCode.InvalidParams, "插件模式无效");
+  if (!Array.isArray(p.changes) || !p.changes.length || p.changes.length > 256) {
+    throw new RpcError(ErrorCode.InvalidParams, "请一次选择 1 到 256 个插件");
+  }
+  const changes = p.changes.map(item => {
+    const raw = asObject(item);
+    const id = reqString(raw, "id");
+    if (typeof raw.enabled !== "boolean") throw new RpcError(ErrorCode.InvalidParams, "启停状态应为布尔值");
+    return { id, enabled: raw.enabled };
+  });
+  return { mode, changes, workspace: optString(p, "workspace") };
+}
+
 async function wrapPluginAction<T>(fn: () => Promise<T>): Promise<T> {
   try {
     return await fn();
@@ -37,6 +55,13 @@ async function wrapPluginAction<T>(fn: () => Promise<T>): Promise<T> {
 
 export function apply(ctx: Context, config: PluginsRpcConfig): void {
   const { manager } = config;
+  const marketRequest = (params: unknown) => {
+    const p = asObject(params);
+    return {
+      id: reqString(p, "id"), version: reqString(p, "version"), workspace: optString(p, "workspace"),
+      sourceId: optString(p, "sourceId"), revision: optString(p, "revision"), updateKey: optString(p, "updateKey"),
+    };
+  };
 
   const methods: RpcMethodTable<[params: unknown]> = {
     "plugin.list": async (params): Promise<PluginListResult> => {
@@ -47,6 +72,38 @@ export function apply(ctx: Context, config: PluginsRpcConfig): void {
       const workspace = typeof p.workspace === "string" ? p.workspace.trim() : undefined;
       return { plugins: await manager.list(workspace) };
     },
+
+    "plugin.market.list": (params): Promise<PluginMarketListResult> => {
+      const p = asObject(params);
+      const refresh = optBool(p, "refresh");
+      return wrapPluginAction(() => manager.marketCatalog({
+        workspace: optString(p, "workspace"), refresh, cacheOnly: refresh === undefined,
+      }));
+    },
+
+    "plugin.market.addSource": (params): Promise<PluginMarketListResult> => {
+      const p = asObject(params);
+      return wrapPluginAction(() => manager.marketCatalog({
+        action: "add", value: reqString(p, "url"), workspace: optString(p, "workspace"),
+      }));
+    },
+
+    "plugin.market.selectSource": (params): Promise<PluginMarketListResult> => {
+      const p = asObject(params);
+      return wrapPluginAction(() => manager.marketCatalog({
+        action: "select", value: reqString(p, "sourceId"), workspace: optString(p, "workspace"),
+      }));
+    },
+
+    "plugin.market.removeSource": (params): Promise<PluginMarketListResult> => {
+      const p = asObject(params);
+      return wrapPluginAction(() => manager.marketCatalog({
+        action: "remove", value: reqString(p, "sourceId"), workspace: optString(p, "workspace"),
+      }));
+    },
+
+    "plugin.market.previewUpdate": params => wrapPluginAction(() => manager.marketUpdatePreview(marketRequest(params))),
+    "plugin.market.install": params => wrapPluginAction(() => manager.install(marketRequest(params))),
 
     "plugin.enable": (params): Promise<PluginMutationResult> => {
       const p = asObject(params);
@@ -69,6 +126,11 @@ export function apply(ctx: Context, config: PluginsRpcConfig): void {
         ...(watch === undefined ? {} : { watch }),
       }));
     },
+
+    "plugin.planSwitch": params => wrapPluginAction(() => manager.planSwitch(switchRequest(params))),
+    "plugin.applySwitch": params => wrapPluginAction(() => manager.applySwitch({
+      ...switchRequest(params), key: reqString(asObject(params), "key"),
+    })),
 
     "plugin.setScope": (params): Promise<PluginMutationResult> => {
       const p = asObject(params);

@@ -265,6 +265,9 @@ export class VncWsGateway {
   private unregisterUpgrade: (() => void) | undefined;
   private fallbackServer: Server | undefined;
   private fallbackPort: number | undefined;
+  private opening?: Promise<number | undefined>;
+  private readonly lifetime = new AbortController();
+  get signal(): AbortSignal { return this.lifetime.signal; }
   private upstreamTarget: VncUpstreamTarget | null = null;
   private upstreamResolver: (() => Promise<VncUpstreamTarget | null>) | undefined;
   private lastRejectionLog: string | null = null;
@@ -291,6 +294,7 @@ export class VncWsGateway {
   }
 
   attachWebServer(webServer: BotUpgradeServer | undefined): void {
+    if (this.signal.aborted) return;
     this.unregisterUpgrade?.();
     this.unregisterUpgrade = undefined;
     this.webServer = webServer;
@@ -320,9 +324,9 @@ export class VncWsGateway {
   }
 
   async ensureUrl(clientId = "desktop-ui"): Promise<string | null> {
-    if (!this.upstreamTarget && !this.upstreamResolver) return null;
+    if (this.signal.aborted || (!this.upstreamTarget && !this.upstreamResolver)) return null;
     const port = await this.resolveListeningPort();
-    if (port === undefined) return null;
+    if (port === undefined || this.signal.aborted) return null;
     const ticket = this.tickets.issue(clientId, "desktop");
     return `ws://127.0.0.1:${port}${VNC_DESKTOP_UPGRADE_PATH}?ticket=${encodeURIComponent(ticket)}`;
   }
@@ -335,6 +339,10 @@ export class VncWsGateway {
     if (this.fallbackPort !== undefined && this.fallbackServer?.listening) {
       return this.fallbackPort;
     }
+    return this.opening ??= this.openFallback().finally(() => { this.opening = undefined; });
+  }
+
+  private async openFallback(): Promise<number | undefined> {
     const server = createServer((_req, res) => {
       res.writeHead(404);
       res.end();
@@ -348,6 +356,10 @@ export class VncWsGateway {
       void this.handleUpgrade(req, socket, head).catch(() => socket.destroy());
     });
     const port = await listenOnLoopback(server, 0);
+    if (this.signal.aborted) {
+      server.close();
+      return undefined;
+    }
     this.fallbackServer = server;
     this.fallbackPort = port;
     return port;
@@ -377,6 +389,7 @@ export class VncWsGateway {
       if (socket.destroyed) return;
     }
 
+    if (this.signal.aborted) { socket.destroy(); return; }
     if (!target) {
       this.lastRejectionLog = formatVncRejectionLog(
         req.url,
@@ -415,6 +428,9 @@ export class VncWsGateway {
   }
 
   async close(): Promise<void> {
+    this.lifetime.abort();
+    this.upstreamResolver = undefined;
+    this.upstreamTarget = null;
     this.revokeAll();
     this.unregisterUpgrade?.();
     this.unregisterUpgrade = undefined;
