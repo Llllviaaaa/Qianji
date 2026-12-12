@@ -50,8 +50,32 @@ export function apply(ctx: Context, config: PluginsRpcConfig): void {
     },
 
     "plugin.market.list": (params): Promise<PluginMarketListResult> => {
-      const workspace = optString(asObject(params), "workspace");
-      return wrapPluginAction(async () => ({ items: await manager.marketList(workspace) }));
+      const p = asObject(params);
+      const refresh = optBool(p, "refresh");
+      return wrapPluginAction(() => manager.marketCatalog({
+        workspace: optString(p, "workspace"), refresh, cacheOnly: refresh === undefined,
+      }));
+    },
+
+    "plugin.market.addSource": (params): Promise<PluginMarketListResult> => {
+      const p = asObject(params);
+      return wrapPluginAction(() => manager.marketCatalog({
+        action: "add", value: reqString(p, "url"), workspace: optString(p, "workspace"),
+      }));
+    },
+
+    "plugin.market.selectSource": (params): Promise<PluginMarketListResult> => {
+      const p = asObject(params);
+      return wrapPluginAction(() => manager.marketCatalog({
+        action: "select", value: reqString(p, "sourceId"), workspace: optString(p, "workspace"),
+      }));
+    },
+
+    "plugin.market.removeSource": (params): Promise<PluginMarketListResult> => {
+      const p = asObject(params);
+      return wrapPluginAction(() => manager.marketCatalog({
+        action: "remove", value: reqString(p, "sourceId"), workspace: optString(p, "workspace"),
+      }));
     },
 
     "plugin.market.install": (params): Promise<PluginMutationResult> => {
@@ -59,7 +83,9 @@ export function apply(ctx: Context, config: PluginsRpcConfig): void {
       const id = reqString(p, "id");
       const version = reqString(p, "version");
       const workspace = optString(p, "workspace");
-      return wrapPluginAction(() => manager.install({ id, version, workspace }));
+      const sourceId = optString(p, "sourceId");
+      const revision = optString(p, "revision");
+      return wrapPluginAction(() => manager.install({ id, version, workspace, sourceId, revision }));
     },
 
     "plugin.enable": (params): Promise<PluginMutationResult> => {

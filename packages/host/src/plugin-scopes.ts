@@ -9,6 +9,7 @@ import {
   type PluginTier,
 } from "@qianji/protocol";
 import { scanPluginsDirectory } from "./plugin-manifest.ts";
+import { selectTheme } from "./plugin-market-themes.ts";
 import { pathComparisonKey } from "./plugin-paths.ts";
 import {
   isWorkspaceTrusted,
@@ -168,6 +169,7 @@ export function writePluginScopePatch(input: {
   updatePluginsStore(input.dataDir, (store) => {
     const prev = store.plugins[input.id];
     store.plugins[input.id] = { ...prev, enabled: nextEnabled, scopes: input.nextScopes };
+    selectTheme(store, input.id);
   });
 }
 
@@ -231,6 +233,7 @@ export function writePluginEnabledPatch(input: {
   }
   updatePluginsStore(input.dataDir, (store) => {
     store.plugins[input.id] = mergeEntry(store.plugins[input.id]);
+    selectTheme(store, input.id);
   });
 }
 

@@ -20,6 +20,7 @@ import { canonicalPath, pathComparisonKey } from "./plugin-paths.ts";
 import { sanitizeStoredScopes } from "./plugin-scope-parse.ts";
 
 export interface StoredPluginPatch {
+  previousThemeId?: string;
   enabled?: boolean;
   watch?: boolean;
   scopes?: Partial<PluginModeScopes>;
@@ -67,6 +68,11 @@ function sanitizeOrigin(raw: unknown): PluginInstallOrigin | undefined {
   return {
     channel,
     spec: raw.spec,
+    ...(typeof raw.sourceId === "string" ? { sourceId: raw.sourceId } : {}),
+    ...(typeof raw.sourceSpec === "string" ? { sourceSpec: raw.sourceSpec } : {}),
+    ...(typeof raw.sourceName === "string" ? { sourceName: raw.sourceName } : {}),
+    ...(typeof raw.revision === "string" ? { revision: raw.revision } : {}),
+    ...(raw.kind === "theme" || raw.kind === "market" ? { kind: raw.kind } : {}),
     installedAt: raw.installedAt,
     ...(typeof raw.updatedAt === "string" ? { updatedAt: raw.updatedAt } : {}),
   };
@@ -91,6 +97,7 @@ export function readPluginsStore(dataDir: string): PluginsStoreData {
       const origin = sanitizeOrigin(entry.origin);
       const scopes = sanitizeStoredScopes(entry.scopes);
       plugins[id] = {
+        ...(typeof entry.previousThemeId === "string" ? { previousThemeId: entry.previousThemeId } : {}),
         ...(typeof entry.enabled === "boolean" ? { enabled: entry.enabled } : {}),
         ...(typeof entry.watch === "boolean" ? { watch: entry.watch } : {}),
         ...(scopes === undefined ? {} : { scopes }),

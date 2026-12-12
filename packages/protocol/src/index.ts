@@ -13,6 +13,7 @@ export * from "./redact.ts";
 export * from "./self-guard.ts";
 export * from "./app-settings.ts";
 export * from "./plugin-catalog.ts";
+export * from "./plugin-search.ts";
 export * from "./bot-methods.ts";
 export * from "./bot-files.ts";
 export * from "./message-formats.ts";

@@ -65,19 +65,25 @@ function officialItem(plugin: PluginInfo): PluginMarketItem[] {
   }];
 }
 
-function destination(dataDir: string, id: string) {
+export function destination(dataDir: string, id: string) {
   return join(managedPluginsRoot(dataDir), managedPluginDirName(id));
 }
 
-function checkInstall(
+export function checkInstall(
   dataDir: string, id: string, version: string, patch: StoredPluginPatch | undefined, existing?: PluginInfo,
+  remote?: { sourceId: string; spec: string; bundled: boolean; kind: "market" | "theme" },
 ): Pick<PluginMarketItem, "status" | "reason" | "installedVersion"> {
   const dir = destination(dataDir, id);
   const blocked = (reason: string) => ({ status: "blocked" as const, reason });
   if (existing && (existing.tier !== "user" || !existing.dir || pathComparisonKey(existing.dir) !== pathComparisonKey(dir))) {
     return blocked("同名插件由其他来源管理，请先处理冲突");
   }
-  if (patch?.linkedDir || (patch?.origin && (patch.origin.channel !== "market" || patch.origin.spec !== id))) {
+  const origin = patch?.origin;
+  const bundled = origin?.sourceId === undefined && origin?.spec === id;
+  const sameSource = remote ? (bundled && remote.bundled && remote.sourceId === "official" && remote.kind === "market") ||
+    (origin?.sourceId === remote.sourceId && origin.sourceSpec === remote.spec && origin.spec === id && origin.kind === remote.kind)
+    : bundled;
+  if (patch?.linkedDir || (origin && (origin.channel !== "market" || !sameSource))) {
     return blocked("同名插件来自其他安装来源，无法覆盖");
   }
   if (!existsSync(dir)) return { status: "available" };

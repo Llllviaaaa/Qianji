@@ -9,6 +9,8 @@ import { useSyncOnChange } from "../hooks/useSyncOnChange";
 import type { AppSettings } from "../types";
 import { InstallPluginDialog } from "./plugins/InstallPluginDialog";
 import { PluginCard } from "./plugins/PluginCard";
+import { useMarketDetailRequest } from "../lib/pluginMarketNavigation";
+import { initialMarketView } from "./plugins/pluginMarket";
 import { PluginMarketPanel } from "./plugins/PluginMarketPanel";
 import type { PluginFilter } from "./plugins/pluginHelpers";
 import { PluginsEmptyHub } from "./plugins/PluginsEmptyHub";
@@ -19,6 +21,7 @@ import { isTauriDesktop } from "../lib/tauriRuntime";
 
 export interface PluginsSettingsPanelProps {
   cwd: string;
+  hub?: boolean;
   form?: AppSettings;
   onSyncAppSetting?: <K extends keyof AppSettings>(key: K, value: AppSettings[K]) => void;
   initialExpandPluginId?: string;
@@ -27,6 +30,7 @@ export interface PluginsSettingsPanelProps {
 
 export function PluginsSettingsPanel({
   cwd,
+  hub,
   form,
   onSyncAppSetting,
   initialExpandPluginId,
@@ -53,7 +57,12 @@ export function PluginsSettingsPanel({
 
   const state = usePluginsPanelState(cwd, effectiveForm, initialExpandPluginId);
   const botMode = effectiveForm.uiShellMode === "bot";
+  const request = useMarketDetailRequest();
   const [market, setMarket] = useState(botMode);
+  const [marketView, setMarketView] = useState(initialMarketView);
+  useSyncOnChange([request?.nonce], () => {
+    if (request) setMarket(true);
+  });
   useSyncOnChange([initialExpandPluginId], () => {
     if (initialExpandPluginId) setMarket(false);
   });
@@ -152,6 +161,7 @@ export function PluginsSettingsPanel({
   return (
     <div ref={panelRef} className="plugins-panel">
       <nav className="plugin-market-nav" aria-label="插件中心">
+        {hub && <h1>扩展插件</h1>}
         <button type="button" aria-pressed={!market} onClick={() => changeView(false)}>
           <Blocks size={16} />插件管理
         </button>
@@ -203,7 +213,7 @@ export function PluginsSettingsPanel({
           </AnimatePresence>
 
           {market ? (
-            <PluginMarketPanel key={cwd} cwd={cwd} botMode={botMode}
+            <PluginMarketPanel view={marketView} setView={setMarketView} request={request} key={cwd} cwd={cwd} botMode={botMode}
               plugins={state.pluginsQuery.data} clientErrors={state.clientErrors}
               onManage={manage} onInstallOther={() => state.setInstallChannel("local")}
               onResult={state.applyMutationResult} onDismiss={onDismissHub}

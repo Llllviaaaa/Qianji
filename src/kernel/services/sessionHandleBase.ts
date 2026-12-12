@@ -5,6 +5,7 @@
 import { parseSlashCommandText, errorMessage } from "@qianji/protocol";
 import type { Context } from "@deepseek-ai/cordis";
 import { describeError } from "../../lib/errors";
+import { slashReply } from "../../lib/pluginSearchReply";
 import { clientContributions } from "../../lib/clientContributions";
 import {
   buildPromptPayload,
@@ -211,7 +212,7 @@ export async function resolveIsolatedSlashCommand(options: {
     assistantMessage: {
       id: `iso-slash-assistant-${nonce}`,
       role: "assistant",
-      content: outputText,
+      ...slashReply(slash.command, outputText, nonce),
       ...(commandResult.isError ? { isError: true } : {}),
       timestamp: now,
     },

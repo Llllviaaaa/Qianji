@@ -170,6 +170,14 @@ export const coreConversationPlugin: Plugin.Object = {
 
     // 7. Default `conversation.toolCall` wildcard
     ctx.slots.register("conversation.toolCall", {
+      id: `${CORE_CONVERSATION_PLUGIN_ID}:plugin-search`,
+      pluginId: CORE_CONVERSATION_PLUGIN_ID,
+      tier: "builtin",
+      priority: -90,
+      key: "find_plugin",
+      component: CoreToolCallCard,
+    });
+    ctx.slots.register("conversation.toolCall", {
       id: `${CORE_CONVERSATION_PLUGIN_ID}:toolCall`,
       pluginId: CORE_CONVERSATION_PLUGIN_ID,
       tier: "builtin",

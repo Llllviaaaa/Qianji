@@ -6,16 +6,8 @@ import { existsSync } from "node:fs";
 import type { Context } from "@deepseek-ai/cordis";
 import { WorkspacePluginScope, onCordisFiberStatusChange } from "@qianji/kernel";
 import type {
-  PluginChangedNotification,
-  PluginClientBundleResult,
-  PluginClientError,
-  PluginInfo,
-  PluginInstallParams,
-  PluginMarketInstallParams,
-  PluginMutationResult,
-  PluginTargetMode,
-  WorkspaceTrustChangedNotification,
-  WorkspaceTrustListResult,
+  PluginChangedNotification, PluginClientBundleResult, PluginClientError, PluginInfo, PluginInstallParams,
+  PluginMarketInstallParams, PluginMutationResult, PluginTargetMode, WorkspaceTrustChangedNotification, WorkspaceTrustListResult,
 } from "@qianji/protocol";
 import "@qianji/ui";
 import type { BuiltinPluginDefinition } from "./agent-plugins.ts";
@@ -24,24 +16,19 @@ import { collectActivePluginSkillRoots, type ActivePluginSkillRoot, type Resolve
 import { HostConnectorsService } from "@qianji/bot";
 import { getCurrentMountingPluginId } from "@qianji/kernel";
 import { installPlugin, removeUserPluginFiles, updateInstalledPlugin } from "./plugin-installer.ts";
-import { installMarketPlugin, listMarket } from "./plugin-market.ts";
+import { installMarketPlugin } from "./plugin-market.ts";
+import { type MarketOptions, readMarketCatalog } from "./plugin-market-catalog.ts";
+import { installRemotePlugin } from "./plugin-market-install.ts";
+import { preflightTheme, recoverTheme } from "./plugin-market-themes.ts";
 import { scanPluginsDirectory } from "./plugin-manifest.ts";
 import { canonicalPath, pathComparisonKey } from "./plugin-paths.ts";
 import { reconcilePluginFibers } from "./plugin-reconciler.ts";
 import { PluginRuntimeState, type ResetPluginDiagnosticOptions } from "./plugin-runtime-state.ts";
-import {
-  validateAndWritePluginScopePatch,
-  writePluginConfigPatch,
-  writePluginEnabledPatch,
-} from "./plugin-scopes.ts";
-import {
-  inspectWorkspaceTrust,
-  isWorkspaceTrusted,
-  readPluginsStore,
-  resolveWorkspacePluginsDir,
-  setWorkspaceTrust,
-} from "./plugin-store.ts";
+import { validateAndWritePluginScopePatch, writePluginConfigPatch, writePluginEnabledPatch } from "./plugin-scopes.ts";
+import { inspectWorkspaceTrust, isWorkspaceTrusted, readPluginsStore, resolveWorkspacePluginsDir, setWorkspaceTrust } from "./plugin-store.ts";
 import { PluginWatcherController } from "./plugin-watchers.ts";
+
+type SyncParams = { workspace?: string; reason?: PluginChangedNotification["reason"]; forceIds?: ReadonlySet<string> };
 
 export interface PluginManagerOptions {
   dataDir: string;
@@ -215,7 +202,10 @@ export class PluginManager {
       if (this.state.latestCandidates.length === 0 && !this.disposed) {
         await this.syncNow(workspace === undefined ? {} : { workspace });
       }
+      const current = this.state.clientEtags.get(id);
+      if (err.etag && current && err.etag !== current) return;
       this.state.recordClientError(this.ctx, id, err);
+      if (recoverTheme(this.options.dataDir, id)) await this.syncNow({ reason: "toggled", workspace });
       if (this.state.latestCandidates.length > 0) {
         this.state.latestSnapshot = this.state.buildSnapshot(this.ctx, this.state.latestCandidates, this.options.hostMode);
         this.emitChanged("clientError", [id]);
@@ -237,11 +227,7 @@ export class PluginManager {
   }
 
   /** Synchronize mounted plugins with disk manifests, `plugins.json`, and `harness.json`. */
-  sync(params: {
-    workspace?: string;
-    reason?: PluginChangedNotification["reason"];
-    forceIds?: ReadonlySet<string>;
-  } = {}): Promise<string[]> {
+  sync(params: SyncParams = {}): Promise<string[]> {
     return this.enqueue(() => this.syncNow(params));
   }
 
@@ -275,6 +261,7 @@ export class PluginManager {
       if (ws === undefined && !enabled && this.isProtectedBuiltin(id)) {
         throw new Error(`Plugin "${id}" is an essential host transport gateway and cannot be disabled`);
       }
+      if (!ws && enabled) await preflightTheme(this.options.dataDir, id);
       writePluginEnabledPatch({
         dataDir: this.options.dataDir,
         id,
@@ -302,6 +289,7 @@ export class PluginManager {
       const normWs = workspace !== undefined && workspace.trim() !== ""
         ? this.requireTrustedWorkspace(workspace)
         : undefined;
+      if (!normWs && modeEnabled) await preflightTheme(this.options.dataDir, id);
       validateAndWritePluginScopePatch({
         dataDir: this.options.dataDir,
         id,
@@ -362,13 +350,28 @@ export class PluginManager {
   }
 
   async marketList(workspace?: string) {
-    return listMarket(this.options.dataDir, await this.list(workspace));
+    return (await this.marketCatalog({ workspace, cacheOnly: true })).items;
+  }
+
+  async marketCatalog(options: MarketOptions = {}) {
+    return readMarketCatalog(this.options.dataDir, this.options.version, await this.list(options.workspace), options);
   }
 
   async install(params: PluginInstallParams | PluginMarketInstallParams): Promise<PluginMutationResult> {
     const workspace = "channel" in params ? undefined : params.workspace;
     let installedId = "";
     await this.enqueue(async () => {
+      if (!("channel" in params) && (params.sourceId !== undefined || params.revision !== undefined)) {
+        installedId = params.id;
+        await installRemotePlugin(this.options.dataDir, this.options.version, this.publicSnapshot(workspace), params,
+          async (id, dir, reason) => {
+            this.bundles.invalidateDir(dir);
+            this.resetForMutation(id);
+            await this.syncNow({ reason: reason ?? "reloaded", forceIds: new Set([id]), workspace });
+            return this.publicSnapshot(workspace).find((plugin) => plugin.id === id);
+          });
+        return;
+      }
       const installed = "channel" in params
         ? await installPlugin(this.options.dataDir, params)
         : await installMarketPlugin(this.options.dataDir, params.id, params.version, this.publicSnapshot(workspace));
@@ -386,7 +389,7 @@ export class PluginManager {
       const store = readPluginsStore(this.options.dataDir);
       const ids = id !== undefined
         ? [id]
-        : Object.entries(store.plugins).filter(([, patch]) => patch.origin !== undefined).map(([pluginId]) => pluginId);
+        : Object.entries(store.plugins).filter(([, patch]) => patch.origin && !patch.origin.sourceId).map(([pluginId]) => pluginId);
       if (ids.length === 0) return;
       const updatedIds = new Set<string>();
       for (const pluginId of ids) {
@@ -451,11 +454,7 @@ export class PluginManager {
     });
   }
 
-  private async syncNow(params: {
-    workspace?: string;
-    reason?: PluginChangedNotification["reason"];
-    forceIds?: ReadonlySet<string>;
-  }): Promise<string[]> {
+  private async syncNow(params: SyncParams): Promise<string[]> {
     if (this.disposed) return [];
     this.syncing = true;
     try {

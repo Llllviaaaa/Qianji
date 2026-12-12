@@ -1,6 +1,6 @@
 import type { PluginInfo, PluginMarketItem } from "@qianji/protocol";
 import { describe, expect, it } from "vitest";
-import { filterMarket, marketAction, marketTargets, marketVersion } from "../src/components/plugins/pluginMarket";
+import { favoriteKey, filterMarket, initialMarketView, marketAction, marketGroups, marketTargets, marketVersion, sameListing } from "../src/components/plugins/pluginMarket";
 import { originLabel } from "../src/components/plugins/pluginHelpers";
 
 const item: PluginMarketItem = {
@@ -74,5 +74,41 @@ describe("offline plugin catalog UI", () => {
     expect(marketAction(builtin, off)).toBe("enable");
     expect(marketAction(builtin, { ...off, canDisable: false })).toBe("manage");
     expect(marketAction(builtin, installed)).toBe("blocked");
+  });
+});
+
+describe("online marketplace views", () => {
+  const theme: PluginMarketItem = {
+    ...item, id: "theme-test", kind: "theme", sourceId: "official", name: "浅色主题",
+    revision: "first", publishedAt: "2026-12-10", downloadCount: 1,
+  };
+
+  it("keeps the featured groups distinct and sorts by real dates or downloads", () => {
+    const newer = { ...item, publishedAt: "2026-12-11" };
+    const items = [theme, newer];
+    const featured = marketGroups(items, initialMarketView);
+    expect(featured.map(group => group.items)).toEqual([[newer], [theme]]);
+    expect(marketGroups(items, { ...initialMarketView, sort: "latest" })[0].items).toEqual([newer, theme]);
+    expect(marketGroups(items, { ...initialMarketView, sort: "popular" })[0].items).toEqual([theme, newer]);
+    expect(items[0]).toBe(theme);
+  });
+
+  it("binds the review to the displayed source, version and revision", () => {
+    expect(marketAction(theme)).toBe("install");
+    const next = { ...theme, status: "update" } as const;
+    const matching = { ...installed, id: theme.id, origin: {
+      channel: "market", spec: theme.id, sourceId: theme.sourceId, installedAt: "", kind: "theme",
+    } } as const;
+    expect(marketAction(next, matching)).toBe("update");
+    expect(marketAction({ ...next, sourceId: "other" }, matching)).toBe("blocked");
+    for (const patch of [{ revision: "second" }, { version: "2.0.0" }, { sourceId: "other" }]) {
+      expect(sameListing(theme, { ...theme, ...patch })).toBe(false);
+    }
+  });
+
+  it("shares favorites only between an official package and its bundled counterpart", () => {
+    expect(favoriteKey(item)).toBe(favoriteKey({ ...item, sourceId: "official" }));
+    expect(favoriteKey(item)).not.toBe(favoriteKey({ ...item, sourceId: "other" }));
+    expect(favoriteKey(theme)).not.toBe(favoriteKey({ ...theme, sourceId: "other" }));
   });
 });

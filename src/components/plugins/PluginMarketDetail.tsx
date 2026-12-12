@@ -1,12 +1,14 @@
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useId, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type { PluginInfo, PluginMarketItem, PluginMutationResult } from "@qianji/protocol";
 import { ArrowUpRight, X } from "lucide-react";
 import { describeError } from "../../lib/errors";
+import { useMarketDialog } from "./useMarketDialog";
 import { pluginClient } from "../../lib/pluginClient";
 import type { AppSettings } from "../../types";
-import { iconAccentTone, originLabel, PLUGIN_TO_APP_SETTING, PluginCategoryIcon, statusState } from "./pluginHelpers";
+import { MarketIcon, MarketScreenshot } from "./PluginMarketCard";
+import { originLabel, PLUGIN_TO_APP_SETTING, statusState } from "./pluginHelpers";
 import { marketTargets, marketVersion, type MarketAction } from "./pluginMarket";
 import { PluginTrustNotice } from "./PluginTrustNotice";
 
@@ -33,12 +35,15 @@ export function PluginMarketDetail({
   const { item, action, plugin, clientError } = selection;
   const { id, version } = item;
   const title = useId();
-  const dialog = useRef<HTMLDialogElement>(null);
+  const dialog = useMarketDialog();
+  const [preview, setPreview] = useState("");
   const [sourceError, setSourceError] = useState("");
   const write = action === "blocked" || action === "manage" ? null : action;
   const change = useMutation({
     mutationFn: async (operation: NonNullable<typeof write>) => {
-      if (operation !== "enable") return pluginClient.marketInstall({ id, version, workspace: cwd });
+      if (operation !== "enable") return pluginClient.marketInstall({
+        id, version, workspace: cwd, sourceId: item.sourceId, revision: item.revision,
+      });
       const result = await pluginClient.enable({ id });
       const setting = PLUGIN_TO_APP_SETTING[id];
       if (setting && plugin?.tier === "builtin" && result.plugin?.enabled) {
@@ -51,11 +56,6 @@ export function PluginMarketDetail({
       close();
     },
   });
-  useLayoutEffect(() => {
-    const node = dialog.current;
-    node?.showModal();
-    return () => node?.close();
-  }, []);
 
   const busy = change.isPending;
   const problem = clientError || plugin?.error || plugin?.clientError?.message;
@@ -75,9 +75,7 @@ export function PluginMarketDetail({
     >
       <div className="plugin-market-sheet">
         <header>
-          <span className={`plugin-icon-tile tone-${iconAccentTone(id)}`} aria-hidden="true">
-            <PluginCategoryIcon id={id} tier={item.kind === "builtin" ? "builtin" : "user"} />
-          </span>
+          <MarketIcon item={item} />
           <div>
             <h2 id={title}>{item.name}</h2>
             <span>{item.category} · {marketTargets(item)}</span>
@@ -87,18 +85,39 @@ export function PluginMarketDetail({
           </button>
         </header>
         <div className="plugin-market-body">
-          <p>{item.description}</p>
-          {item.capabilities.length > 0 && <ul>
-            {item.capabilities.map(capability => <li key={capability}>{capability}</li>)}
-          </ul>}
+          <div className={item.kind === "theme" ? "market-summary theme" : "market-summary"}>
+            {item.screenshots?.length ? <div className="market-gallery">
+              {item.screenshots.map((url, index) => <button key={url} type="button"
+                aria-label={"放大预览图 " + (index + 1)} onClick={() => setPreview(url)}>
+                <MarketScreenshot url={url} name={item.name} />
+              </button>)}
+            </div> : null}
+            <div className="market-overview">
+              <p>{item.description}</p>
+              {item.usage && <div><strong>怎么用</strong><p>{item.usage}</p></div>}
+              {item.capabilities.length > 0 && <ul>
+                {item.capabilities.map(capability => <li key={capability}>{capability}</li>)}
+              </ul>}
+            </div>
+          </div>
           <dl>
             <dt>市场版本</dt><dd>{marketVersion(item)}</dd>
+            {item.changelog && <><dt>版本说明</dt><dd>{item.changelog}</dd></>}
+            {item.publishedAt && <><dt>发布日期</dt><dd>{item.publishedAt.slice(0, 10)}</dd></>}
+            {item.downloadCount !== undefined && <><dt>下载次数</dt><dd>{item.downloadCount.toLocaleString("zh-CN")}</dd></>}
             <dt>发布者</dt><dd>{item.author}</dd>
             <dt>插件标识</dt><dd>{id}</dd>
             <dt>兼容性</dt><dd>{item.compatibility}</dd>
             <dt>来源</dt>
             <dd>
-              {item.kind === "builtin" ? "千机内置，随应用更新" : "千机随附安装包，按需安装"}
+              {item.sourceId ? (item.sourceId === "official" ? "千机官方目录" : "自定义目录 · " + item.sourceName)
+                : item.kind === "builtin" ? "千机内置，随应用更新" : "千机随附安装包，按需安装"}
+              {item.source && <details className="market-artifact"><summary>查看安装来源</summary>
+                {item.source.type === "bundle" ? <>{item.source.url}<br />SHA-256 · {item.source.sha256}</>
+                  : item.source.type === "github" ? "GitHub · " + item.source.repository + "/" +
+                    (item.source.path ?? "") + " @ " + item.source.commit
+                  : "npm · " + item.source.package + "@" + item.version}
+              </details>}
               {item.sourceUrl.startsWith("https://") && (
                 <button type="button" className="plugin-market-url" onClick={() => {
                   setSourceError("");
@@ -115,12 +134,14 @@ export function PluginMarketDetail({
           </dl>
           {problem && <p role="alert">{problem}</p>}
           {action === "blocked" && <p role="alert">{item.reason || "插件来源或安装状态与目录不一致。请刷新或在插件管理中检查同名插件。"}</p>}
-          {write && <PluginTrustNotice />}
+          {write && item.kind === "theme" && write !== "update" &&
+            <p>启用后会切换到这款主题。可在「插件管理」里停用它，恢复默认外观。</p>}
           {write === "install" && <p>首次安装会自动启用。{item.targets.length === 1 && `${marketTargets(item)} 可用。`}</p>}
           {write === "update" && <p>更新会保留现有启用状态和适用范围。</p>}
-          {change.isError && <p role="alert">{describeError(change.error)}</p>}
-          {stale && !busy && <p role="alert">插件信息有变化，请关闭详情后重新查看。</p>}
         </div>
+        {change.isError && <p className="market-action-error" role="alert">{describeError(change.error)}</p>}
+        {stale && !busy && <p className="market-action-error" role="alert">插件信息有变化，请关闭详情后重新查看。</p>}
+        {write && <PluginTrustNotice />}
         <footer>
           {plugin && <button type="button" className="secondary-button" disabled={busy}
             onClick={() => onManage(id)}>管理插件</button>}
@@ -133,6 +154,16 @@ export function PluginMarketDetail({
           </button>}
         </footer>
       </div>
+      {preview && <ScreenshotDialog url={preview} name={item.name} close={() => setPreview("")} />}
     </dialog>
   );
+}
+
+function ScreenshotDialog({ url, name, close }: { url: string; name: string; close: () => void }) {
+  const ref = useMarketDialog();
+  return <dialog className="market-lightbox" ref={ref} aria-label={name + "大图"} data-escape-layer=""
+    onClick={close} onCancel={event => { event.preventDefault(); event.stopPropagation(); close(); }}>
+    <button type="button" className="icon-button" aria-label="关闭大图"><X size={18} /></button>
+    <MarketScreenshot url={url} name={name} />
+  </dialog>;
 }

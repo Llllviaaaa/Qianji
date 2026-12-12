@@ -1,5 +1,6 @@
 /** The conversation: the Host's transcript events, sending, queued messages, aborting, compacting. */
 import { parseSlashCommandText } from "@qianji/protocol";
+import { slashReply } from "../lib/pluginSearchReply";
 import { describeError } from "../lib/errors";
 import { clientContributions } from "../lib/clientContributions";
 import { buildPromptPayload, harnessRuntimes } from "../lib/harnessRuntime";
@@ -313,7 +314,7 @@ export function createTranscriptSlice(set: SetState, get: GetState, ctx: StoreCo
                       {
                         id: `slash-assistant-${nonce}`,
                         role: "assistant",
-                        content: outputText,
+                        ...slashReply(slash.command, outputText, nonce),
                         ...(commandResult.isError ? { isError: true } : {}),
                         timestamp: now,
                       },
