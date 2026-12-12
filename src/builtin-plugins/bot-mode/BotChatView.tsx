@@ -25,7 +25,7 @@ import {
   isRemoteDesktopMode, patchComputerStudioUi, useComputerStudioSnapshot, useComputerStudioUi,
 } from "./computer-studio/computerStudioStore";
 import { resolveEffectiveBotModel, resolvePendingAutoSend, useBotChatScroll } from "./useBotChatScroll";
-import { toggleBotVoiceCall } from "./botUiActions";
+import { restoreBotPrompt, sendBotDraft } from "./botDraftSend";
 
 export { resolvePendingAutoSend };
 
@@ -176,12 +176,15 @@ export function BotChatColumn(props: {
     } else if (decision === "send" && retained.handle !== null) {
       patchBotUi({ pendingAutoSendPrompt: null });
       notifyUserSent();
-      void retained.handle.sendMessage(trimmed, []);
+      void retained.handle.sendMessage(trimmed, []).catch(() => false).then((sent) => {
+        if (!sent) restoreBotPrompt(ui.activeSessionId, trimmed);
+      });
     } else if (decision === "fallback-draft") {
-      patchBotUi({ pendingAutoSendPrompt: null, composerDraft: trimmed });
+      restoreBotPrompt(ui.activeSessionId, trimmed);
     }
   }, [
     ui.pendingAutoSendPrompt,
+    ui.activeSessionId,
     canAttach,
     retained.handle,
     handlePhase,
@@ -220,7 +223,9 @@ export function BotChatColumn(props: {
       desiredModelId !== ""
     ) {
       notifyUserSent();
-      void retained.handle.sendMessage(trimmed, []);
+      void retained.handle.sendMessage(trimmed, []).catch(() => false).then((sent) => {
+        if (!sent) restoreBotPrompt(ui.activeSessionId, trimmed);
+      });
       return;
     }
     patchBotUi({ pendingAutoSendPrompt: trimmed });
@@ -235,7 +240,7 @@ export function BotChatColumn(props: {
   }));
 
   const handleSelectPrimaryModel = async (next: { provider: string; model: string } | null) => {
-    await ctrl.configureBot({ modelConfig: { primary: next } });
+    if (!await ctrl.configureBot({ modelConfig: { primary: next } })) return;
     const target =
       next ??
       (defaultFallbackModel.provider !== "" && defaultFallbackModel.modelId !== ""
@@ -245,9 +250,12 @@ export function BotChatColumn(props: {
       const matched = availableModels.find(
         (m) => m.provider === target.provider && m.id === target.model,
       );
-      await retained.handle
-        .setModel(matched ?? { id: target.model, name: target.model, provider: target.provider })
-        .catch(() => undefined);
+      try {
+        await retained.handle.setModel(matched ?? { id: target.model, name: target.model, provider: target.provider });
+      } catch {
+        navigationService?.showToast("模型设置已保存，当前会话切换失败", "warning");
+        return;
+      }
     }
     navigationService?.showToast(
       next ? `分身主力模型已切换为 ${next.model}` : "已恢复跟随默认模型",
@@ -271,28 +279,20 @@ export function BotChatColumn(props: {
       .join("、");
     const prefixed = appLabels !== "" ? `[已关联连接器上下文: ${appLabels}]\n${trimmed}` : trimmed;
     const fullText = ui.quotedText ? `> ${ui.quotedText}\n\n${prefixed}` : prefixed;
-    patchBotUi({ composerDraft: "", quotedText: null, composerApps: [] });
-
-    if (retained.handle === null) {
-      navigationService?.showToast("正在连接后台会话服务，请稍候重试", "warning");
-      return;
-    }
-    notifyUserSent();
-    if (
-      desiredProvider !== "" &&
-      desiredModelId !== "" &&
-      (currentProvider !== desiredProvider || currentModelId !== desiredModelId)
-    ) {
-      await retained.handle
-        .setModel({
+    const handle = retained.handle;
+    const sent = await sendBotDraft(ui, async () => {
+      if (!handle) return false;
+      if (desiredProvider && desiredModelId && (currentProvider !== desiredProvider || currentModelId !== desiredModelId)) {
+        await handle.setModel({
           id: desiredModelId,
           name: resolvedBotModel.label || desiredModelId,
           provider: desiredProvider,
-        })
-        .catch(() => undefined);
-    }
-    await retained.handle.sendMessage(fullText, queuedAttachments);
-    notifyUserSent();
+        });
+      }
+      return handle.sendMessage(fullText, queuedAttachments);
+    });
+    if (sent) notifyUserSent();
+    else navigationService?.showToast("发送失败，草稿已保留。请检查连接后重试", "warning");
   };
 
   const showTrailingThinking =
@@ -318,7 +318,6 @@ export function BotChatColumn(props: {
           rightPanelOpen={ui.rightPanelOpen}
           computerOpen={studioUi.expandedDesktop}
           computerTakeoverAlert={showRemoteComputerToggle && studioSnap.handoff.status !== "idle"}
-          voiceCallActive={ui.voiceCallActive}
           pendingApprovalsCount={pendingApprovalsCount}
           modelLabel={resolvedBotModel.label}
           availableModels={availableModels}
@@ -332,7 +331,6 @@ export function BotChatColumn(props: {
           onOpenApprovals={() => {
             patchBotUi({ activeView: "chat", rightPanelOpen: true, rightTab: "approvals" });
           }}
-          onToggleVoice={() => toggleBotVoiceCall(ui.voiceCallActive, navigationService)}
           onToggleComputer={
             showRemoteComputerToggle
               ? () => patchComputerStudioUi({ expandedDesktop: !studioUi.expandedDesktop })
@@ -359,6 +357,7 @@ export function BotChatColumn(props: {
               knownSkills={knownSkills}
               embeddedTasks={snapshot.embeddedTasks}
               pendingApprovals={sessionPendingApprovals}
+              pendingActions={ui.pendingActions}
               runtimeError={runtimeError}
               reactedIds={reactedIds}
               moreMsgId={moreMsgId}
@@ -366,15 +365,18 @@ export function BotChatColumn(props: {
               onQuote={(snippet) => patchBotUi({ quotedText: snippet })}
               onToggleMore={(msgId) => setMoreMsgId((cur) => (cur === msgId ? null : msgId))}
               onCloseMore={() => setMoreMsgId(null)}
-              onCopy={(body) => {
+              onCopy={async (body) => {
                 setMoreMsgId(null);
-                void navigator.clipboard?.writeText(body);
-                navigationService?.showToast("已复制消息", "info");
+                try {
+                  await navigator.clipboard.writeText(body);
+                  navigationService?.showToast("已复制消息", "info");
+                } catch {
+                  navigationService?.showToast("无法复制消息，请检查剪贴板权限", "error");
+                }
               }}
               onBranchSideChat={(body) => {
                 setMoreMsgId(null);
-                patchBotUi({ quotedText: body.slice(0, 120) });
-                void ctrl.createSideChat(body.replace(/\s+/g, " ").trim().slice(0, 22));
+                void ctrl.createSideChat(body.replace(/\s+/g, " ").trim().slice(0, 22), body.slice(0, 120));
               }}
               onOpenInWorkbench={(msgId, body) => {
                 setMoreMsgId(null);
@@ -424,7 +426,6 @@ export function BotChatColumn(props: {
             onClearQuote={() => patchBotUi({ quotedText: null })}
             onSubmit={handleSubmit}
             onAbort={() => void retained.handle?.abort()}
-            onVoiceHint={() => navigationService?.showToast("请开始说话，或直接输入文字消息", "info")}
           />
         </footer>
       </div>

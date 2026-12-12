@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import {
   rewindController,
+  showToast,
   useComposerState,
   useFrontendService,
   useSessionHandle,
@@ -116,7 +117,8 @@ export function CoreComposerMain({
     composerService.consumePrefill(resolvedSessionKey);
   }, [prefill, composerService, resolvedSessionKey]);
 
-  const sendDisabled = isSwitchingModel || (draft.trim() === "" && attachments.length === 0);
+  const [sendingKey, setSendingKey] = useState<string | null>(null);
+  const sendDisabled = sendingKey === resolvedSessionKey || isSwitchingModel || (draft.trim() === "" && attachments.length === 0);
 
   const handleSubmit = useCallback(async () => {
     const currentDraft = composerService?.getDraft(resolvedSessionKey) ?? draft;
@@ -125,47 +127,37 @@ export function CoreComposerMain({
       return;
     }
 
-    const slash = parseSlashCommandText(currentDraft);
-    if (slash !== null && composerService !== undefined) {
-      const intercepted = await composerService.tryHandleSlashCommand(slash.command, slash.args, {
-        cwd: resolvedCwd,
-        sessionFile: resolvedSessionFile,
-        variant,
-      });
-      if (intercepted) {
-        composerService.setDraft("", resolvedSessionKey);
-        return;
+    if (sendingKey === resolvedSessionKey) return;
+    setSendingKey(resolvedSessionKey);
+    const commit = composerService?.prepareDraftCommit(resolvedSessionKey);
+    try {
+      const slash = parseSlashCommandText(currentDraft);
+      if (slash !== null && composerService !== undefined) {
+        const intercepted = await composerService.tryHandleSlashCommand(slash.command, slash.args, {
+          cwd: resolvedCwd,
+          sessionFile: resolvedSessionFile,
+          variant,
+        });
+        if (intercepted) {
+          if (composerService.getDraft(resolvedSessionKey) === currentDraft) {
+            composerService.setDraft("", resolvedSessionKey);
+          }
+          return;
+        }
       }
-    }
 
-    composerService?.setDraft("", resolvedSessionKey);
-    composerService?.clearAttachments(resolvedSessionKey);
-
-    let sent = false;
-    if (ownerOnSend !== undefined) {
-      const result = await ownerOnSend(currentDraft, currentAttachments);
-      sent = result !== false;
-    } else if (handle !== null) {
-      sent = await handle.sendMessage(
-        currentDraft,
-        currentAttachments,
-        isStreaming ? streamingBehavior : undefined,
-      );
-    } else if (sessionService !== undefined) {
-      sent = await sessionService.sendMessage(
-        currentDraft,
-        currentAttachments,
-        isStreaming ? streamingBehavior : undefined,
-      );
-    }
-
-    if (sent) {
-      rewindController.notifyDraftSent();
-    } else {
-      composerService?.setDraft(currentDraft, resolvedSessionKey);
-      if (currentAttachments.length > 0) {
-        composerService?.addAttachments(currentAttachments, resolvedSessionKey);
+      const sender = handle ?? sessionService;
+      const sent = ownerOnSend !== undefined
+        ? (await ownerOnSend(currentDraft, currentAttachments)) !== false
+        : await sender?.sendMessage(currentDraft, currentAttachments, isStreaming ? streamingBehavior : undefined);
+      if (sent) {
+        commit?.();
+        rewindController.notifyDraftSent();
       }
+    } catch {
+      showToast("发送失败，草稿已保留，请重试", "error");
+    } finally {
+      setSendingKey(current => current === resolvedSessionKey ? null : current);
     }
   }, [
     attachments,
@@ -178,6 +170,7 @@ export function CoreComposerMain({
     resolvedCwd,
     resolvedSessionFile,
     resolvedSessionKey,
+    sendingKey,
     sessionService,
     streamingBehavior,
     variant,

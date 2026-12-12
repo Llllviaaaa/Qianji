@@ -164,6 +164,21 @@ ${stderr}`);
   assert.match(clientJs, /window\.__ModuleLoader__\.load/);
   assert.match(clientJs, /smoke-client-ready/);
 
+  // Exercise the release binary's embedded catalog, including Bun's TSX compiler.
+  const catalog = await call(201, "plugin.market.list", {});
+  let marketRequest = 202;
+  for (const id of ["text-workshop", "quick-notes"]) {
+    const entry = catalog.result?.items?.find(item => item.id === id);
+    assert.equal(entry?.status, "available", "Expected bundled market entry " + id);
+    const install = await call(marketRequest++, "plugin.market.install", { id, version: entry.version });
+    assert.equal(install.result?.plugin?.status, "active", JSON.stringify(install.error ?? install.result));
+    const response = await fetch(`http://127.0.0.1:${port}/plugins/${id}/client.js`, { headers: { origin: pageOrigin } });
+    assert.equal(response.status, 200);
+    assert.match(await response.text(), /window\.__ModuleLoader__\.load/);
+    const removed = await call(marketRequest++, "plugin.remove", { id });
+    assert.equal(removed.error, undefined, JSON.stringify(removed.error));
+  }
+
   // Re-sending desktop settings must preserve user plugins in plugins.json.
   child.stdin.write(`${JSON.stringify({ desktop: { settings: { permissionMode: "read-only", mcpEnabled: false }, configDir: dataDir } })}\n`);
   await new Promise((resolveWait) => setTimeout(resolveWait, 300));

@@ -19,7 +19,7 @@ import {
   convertFilesToBotAttachments,
   extractRichPastePayload,
 } from "./botComposerAttachments";
-import { isDesktopShell } from "./botUiAtoms";
+import { isDesktopShell, updateBotDraft, useBotUiState } from "./botUiAtoms";
 
 export function useBotComposerMedia(options: {
   readonly ctx?: Context;
@@ -28,8 +28,13 @@ export function useBotComposerMedia(options: {
   const { ctx, formRef } = options;
   const rpcService = useBotRpcService(ctx);
   const navigationService = useFrontendService("navigationService", ctx);
-  const [attachments, setAttachments] = useState<AttachmentPayload[]>([]);
-  const [stagingCount, setStagingCount] = useState(0);
+  const { activeSessionId, composerAttachments: attachments, stagingCount, sending, sendFailed } = useBotUiState();
+  const setStagingCount = useCallback((change: (current: number) => number) => {
+    updateBotDraft(activeSessionId, (draft) => ({ stagingCount: change(draft.stagingCount) }));
+  }, [activeSessionId]);
+  const setAttachments = useCallback((change: (current: readonly AttachmentPayload[]) => AttachmentPayload[]) => {
+    updateBotDraft(activeSessionId, (draft) => ({ composerAttachments: change(draft.composerAttachments) }));
+  }, [activeSessionId]);
   const [dragOver, setDragOver] = useState(false);
 
   const notifyError = useCallback(
@@ -53,7 +58,7 @@ export function useBotComposerMedia(options: {
         setStagingCount((c) => Math.max(0, c - 1));
       }
     },
-    [notifyError, rpcService],
+    [notifyError, rpcService, setAttachments, setStagingCount],
   );
 
   const ingestDataUrls = useCallback(
@@ -70,7 +75,7 @@ export function useBotComposerMedia(options: {
         setStagingCount((c) => Math.max(0, c - 1));
       }
     },
-    [notifyError, rpcService],
+    [notifyError, rpcService, setAttachments, setStagingCount],
   );
 
   const ingestLocalPaths = useCallback(
@@ -91,7 +96,7 @@ export function useBotComposerMedia(options: {
         setStagingCount((c) => Math.max(0, c - 1));
       }
     },
-    [notifyError],
+    [notifyError, setAttachments, setStagingCount],
   );
 
   const ingestLocalPathsRef = useRef(ingestLocalPaths);
@@ -184,14 +189,10 @@ export function useBotComposerMedia(options: {
     setAttachments((prev) => prev.filter((_, i) => i !== index));
   };
 
-  const consumeAttachments = (): AttachmentPayload[] => {
-    const queued = attachments;
-    setAttachments([]);
-    return queued;
-  };
-
   return {
     attachments,
+    sending,
+    sendFailed,
     stagingCount,
     dragOver,
     handleFilesSelected,
@@ -200,6 +201,5 @@ export function useBotComposerMedia(options: {
     handleDragLeave,
     handleDrop,
     removeAttachment,
-    consumeAttachments,
   };
 }

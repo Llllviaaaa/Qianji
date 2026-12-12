@@ -18,7 +18,7 @@ import {
   LayoutGrid,
   Maximize2,
   MessageSquare,
-  Mic,
+  UserRound,
   Minimize2,
   MonitorPlay,
   Plus,
@@ -73,12 +73,12 @@ export const BOT_SETTINGS_TABS: readonly BotSettingsTabMeta[] = [
   },
   {
     id: "voice",
-    name: "声音和虚拟形象",
-    heading: "声音和虚拟形象",
+    name: "虚拟形象",
+    heading: "虚拟形象",
     subtitle: "切换内置 4K Live2D 陪伴形象，或导入自定义 Cubism 4 模型包",
     group: "core",
     wide: true,
-    Icon: Mic,
+    Icon: UserRound,
   },
   {
     id: "connectors",
@@ -197,6 +197,7 @@ export function BotSettingsShell({
   const activeConnectorTitle = (() => {
     const cid = ui.activeConnectorId;
     if (!cid) return "";
+    if (cid === "local-ics") return "本地日历 (ICS)";
     if (cid === "custom-mcp") return "添加自定义 MCP 服务器";
     if (cid.startsWith("mcp-srv:")) {
       const srvId = cid.slice("mcp-srv:".length);

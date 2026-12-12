@@ -17,9 +17,9 @@ export function scheduleSummary(task: ScheduleTaskTimingLike): string {
   if (task.frequency === "once") {
     if (typeof task.runAt === "number" && Number.isFinite(task.runAt)) {
       const d = new Date(task.runAt);
-      return `单次 · ${pad2(d.getMonth() + 1)}/${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+      return `单次 · ${d.getFullYear()}/${pad2(d.getMonth() + 1)}/${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
     }
-    return `单次 · ${time}`;
+    return "单次 · 请设置日期和时间";
   }
   if (task.frequency === "hourly") return `每小时的 ${pad2(task.minute)} 分`;
   if (task.frequency === "daily") return `每天 ${time}`;

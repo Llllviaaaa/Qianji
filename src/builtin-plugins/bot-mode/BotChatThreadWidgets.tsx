@@ -15,7 +15,6 @@ import {
   Monitor,
   MoreHorizontal,
   PanelRight,
-  Phone,
   Reply,
   Settings2,
   ShieldAlert,
@@ -71,7 +70,6 @@ export function BotChatFloatingTopbar(props: {
   readonly rightPanelOpen: boolean;
   readonly computerOpen?: boolean;
   readonly computerTakeoverAlert?: boolean;
-  readonly voiceCallActive: boolean;
   readonly pendingApprovalsCount: number;
   readonly modelLabel?: string;
   readonly availableModels?: readonly BotCatalogModel[];
@@ -81,7 +79,6 @@ export function BotChatFloatingTopbar(props: {
   readonly onOpenDrawer: () => void;
   readonly onOpenModels?: () => void;
   readonly onOpenApprovals: () => void;
-  readonly onToggleVoice: () => void;
   readonly onToggleComputer?: () => void;
   readonly onOpenRightPanel: () => void;
 }): ReactElement {
@@ -93,7 +90,6 @@ export function BotChatFloatingTopbar(props: {
     rightPanelOpen,
     computerOpen = false,
     computerTakeoverAlert = false,
-    voiceCallActive,
     pendingApprovalsCount,
     modelLabel,
     availableModels = [],
@@ -103,7 +99,6 @@ export function BotChatFloatingTopbar(props: {
     onOpenDrawer,
     onOpenModels,
     onOpenApprovals,
-    onToggleVoice,
     onToggleComputer,
     onOpenRightPanel,
   } = props;
@@ -237,14 +232,6 @@ export function BotChatFloatingTopbar(props: {
           </button>
         )}
 
-        <button
-          type="button"
-          className={`qj-muse-pill-btn${voiceCallActive ? " active" : ""}`}
-          onClick={onToggleVoice}
-        >
-          <Phone size={14} strokeWidth={1.85} aria-hidden="true" />
-          <span>{voiceCallActive ? "通话中" : "通话"}</span>
-        </button>
 
         {!compactSplit && onToggleComputer !== undefined && (
           <button

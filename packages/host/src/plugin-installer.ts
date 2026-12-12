@@ -4,7 +4,8 @@
  */
 import { leavesDirectory } from "@qianji/kernel";
 import { spawn } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { atomicReplaceDir, managedPluginDirName, managedPluginsRoot, makeStagingDir } from "./plugin-files.ts";
+import { installMarketPlugin } from "./plugin-market.ts";
 import {
   cpSync,
   existsSync,
@@ -12,7 +13,6 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
-  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -30,38 +30,7 @@ export interface InstalledPluginRecord {
   watch: boolean;
 }
 
-export function managedPluginsRoot(dataDir: string): string {
-  return join(dataDir, "plugins");
-}
-
-export function managedPluginDirName(pluginId: string): string {
-  return pluginId.replace(/^@/, "at-").replace(/[^a-zA-Z0-9._-]+/g, "__");
-}
-
-function makeStagingDir(dataDir: string): string {
-  const root = managedPluginsRoot(dataDir);
-  mkdirSync(root, { recursive: true });
-  const dir = join(root, `.staging-${Date.now()}-${randomBytes(4).toString("hex")}`);
-  mkdirSync(dir, { recursive: true });
-  return dir;
-}
-
-function atomicReplaceDir(sourceDir: string, targetDir: string): void {
-  mkdirSync(dirname(targetDir), { recursive: true });
-  const backupDir = `${targetDir}.bak-${Date.now()}`;
-  if (existsSync(targetDir)) {
-    renameSync(targetDir, backupDir);
-  }
-  try {
-    renameSync(sourceDir, targetDir);
-  } catch (error) {
-    if (existsSync(backupDir) && !existsSync(targetDir)) {
-      renameSync(backupDir, targetDir);
-    }
-    throw error;
-  }
-  rmSync(backupDir, { recursive: true, force: true });
-}
+export { managedPluginDirName, managedPluginsRoot } from "./plugin-files.ts";
 
 export function validateArchiveEntries(entriesOutput: string): void {
   const lines = entriesOutput.split(/\r?\n/).map((line) => line.trim()).filter((line) => line !== "");
@@ -422,6 +391,8 @@ export async function updateInstalledPlugin(dataDir: string, pluginId: string): 
     throw new Error(`Plugin "${pluginId}" has no recorded installation source to update from`);
   }
   switch (origin.channel) {
+    case "market":
+      return installMarketPlugin(dataDir, pluginId);
     case "git": {
       const managedDir = join(managedPluginsRoot(dataDir), managedPluginDirName(pluginId));
       if (existsSync(join(managedDir, ".git"))) {

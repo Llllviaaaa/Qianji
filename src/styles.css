@@ -839,15 +839,6 @@ textarea.question-field { min-height: 132px; resize: vertical; font-family: var(
   font: 10px/1 var(--ui-font);
   cursor: pointer;
 }
-.schedule-editor-backdrop {
-  position: fixed;
-  z-index: 140;
-  inset: 0;
-  background: rgba(24, 25, 28, .28);
-  display: grid;
-  place-items: center;
-  padding: 24px;
-}
 .schedule-editor {
   width: min(560px, 100%);
   max-height: min(720px, calc(100vh - 48px));

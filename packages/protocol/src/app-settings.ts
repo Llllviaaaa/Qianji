@@ -89,6 +89,7 @@ export interface AppSettings {
   autoConnect: boolean;
   followUpBehavior: "steer" | "followUp";
   requireCtrlEnter: boolean;
+  desktopUpdateMode: "auto" | "notify" | "manual";
   preventSleep: boolean;
   language: "system" | "en" | "zh-CN";
   /** `system` picks the first detected editor; otherwise a WorkspaceEditorInfo id. */
@@ -194,6 +195,7 @@ export const DEFAULT_APP_SETTINGS: Required<AppSettings> = {
   autoConnect: false,
   followUpBehavior: "steer",
   requireCtrlEnter: false,
+  desktopUpdateMode: "auto",
   preventSleep: true,
   language: "zh-CN",
   defaultFileOpener: "system",

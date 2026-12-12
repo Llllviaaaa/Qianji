@@ -369,8 +369,8 @@ export function BotCharacterStage({ ctx }: { readonly ctx?: Context }): ReactEle
             id="btn-edit-avatar"
             type="button"
             className="qj-muse-avatar-edit-btn"
-            title="自定义声音和虚拟形象"
-            aria-label="自定义声音和虚拟形象"
+            title="自定义虚拟形象"
+            aria-label="自定义虚拟形象"
             onClick={() => openBotModal("settings", "voice")}
           >
             <Pencil size={13} strokeWidth={1.9} />

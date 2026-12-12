@@ -7,6 +7,7 @@ import { Archive, FolderOpen, GitBranch, LoaderCircle, Package, Plus, X } from "
 import { describeError } from "../../lib/errors";
 import { pluginClient } from "../../lib/pluginClient";
 import { PILL_SPRING } from "./pluginHelpers";
+import { PluginTrustNotice } from "./PluginTrustNotice";
 
 export interface InstallPluginDialogProps {
   isTauri: boolean;
@@ -42,7 +43,7 @@ export function InstallPluginDialog({
     },
     onSuccess: (result) => {
       const installedName = result.plugin?.name ?? source.trim();
-      onInstalled(result, `已成功安装并加载插件 "${installedName}"。`);
+      onInstalled(result, `已安装插件 "${installedName}"。`);
     },
     onError: (err) => {
       setError(describeError(err));
@@ -249,10 +250,11 @@ export function InstallPluginDialog({
               value={source}
               onChange={(event) => setSource(event.target.value)}
             />
-            <small>由内嵌引擎安全拉取（默认启用 <code>--ignore-scripts</code> 隔离）。</small>
+            <small>下载时默认跳过安装脚本。启用后插件仍会运行代码。</small>
           </div>
         )}
 
+        <PluginTrustNotice />
         {error !== "" && (
           <div className="plugin-inline-alert error" role="alert">
             <span>{error}</span>

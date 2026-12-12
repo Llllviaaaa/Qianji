@@ -62,7 +62,7 @@ export function workspacePluginKey(workspace: string, pluginId: string): string 
 function sanitizeOrigin(raw: unknown): PluginInstallOrigin | undefined {
   if (!isRecord(raw)) return undefined;
   const channel = raw.channel;
-  if (channel !== "local" && channel !== "archive" && channel !== "git" && channel !== "npm") return undefined;
+  if (channel !== "local" && channel !== "archive" && channel !== "git" && channel !== "npm" && channel !== "market") return undefined;
   if (typeof raw.spec !== "string" || typeof raw.installedAt !== "string") return undefined;
   return {
     channel,

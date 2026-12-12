@@ -6,7 +6,7 @@ export function normalizePreviewUrl(raw: string): string {
   if (trimmed === "") return "";
   if (/^https?:\/\//i.test(trimmed)) return trimmed;
   // `localhost:5173` also looks like a scheme, so local hosts are recognised first.
-  if (/^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:\/|$)/i.test(trimmed)) return `http://${trimmed}`;
+  if (/^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:[/?#]|$)/i.test(trimmed)) return `http://${trimmed}`;
   if (/^[a-zA-Z][a-zA-Z\d+.-]*:/.test(trimmed)) return trimmed;
   return `https://${trimmed}`;
 }
@@ -39,15 +39,27 @@ export function sanitizePreviewUrl(raw: string, hostOrigin?: string): string | n
   return trimmed;
 }
 
-/** The port a project's dev server most likely uses, judged from its package.json. */
-export function inferDevServerPort(pkgRaw: string): number {
-  const portFlag = /--port(?:=|\s+)(\d{2,5})/.exec(pkgRaw) ?? /-p\s+(\d{2,5})/.exec(pkgRaw);
-  if (portFlag?.[1] !== undefined) {
-    const parsed = Number.parseInt(portFlag[1], 10);
-    if (Number.isFinite(parsed) && parsed > 0 && parsed < 65536) return parsed;
+/** Read literal dev configuration only. Never execute a project's JavaScript to guess its port. */
+export function inferDevServerPort(pkgRaw: string, viteConfig = ""): number {
+  let command = pkgRaw;
+  try {
+    const scripts = JSON.parse(pkgRaw)?.scripts;
+    const dev = scripts?.dev ?? scripts?.start ?? scripts?.serve;
+    command = typeof dev === "string" ? dev : "";
+  } catch {
+    // A caller may also pass the command line directly.
   }
-  if (/astro/i.test(pkgRaw)) return 4321;
-  if (/next\b|nuxt|react-scripts/i.test(pkgRaw)) return 3000;
-  if (/webpack-dev-server/i.test(pkgRaw)) return 8080;
+  const portFlag = /(?:^|\s)(?:--port|-p)(?:=|\s+)(\d{1,5})(?=\s|$)/.exec(command);
+  const config = viteConfig.replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "");
+  const server = /\bserver["']?\s*:\s*\{((?:[^{}]|\{[^{}]*\})*)\}/.exec(config)?.[1];
+  const setting = server?.replace(/\{[^{}]*\}/g, "").match(/\bport["']?\s*:\s*(\d{1,5})\s*(?:,|$)/);
+  for (const value of [portFlag?.[1], setting?.[1]]) {
+    const parsed = Number(value);
+    if (parsed > 0 && parsed < 65536) return parsed;
+  }
+  const framework = command || pkgRaw;
+  if (/\bastro\b/i.test(framework)) return 4321;
+  if (/\b(?:next|nuxt|react-scripts)\b/i.test(framework)) return 3000;
+  if (/webpack-dev-server/i.test(framework)) return 8080;
   return 5173;
 }

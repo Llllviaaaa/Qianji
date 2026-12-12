@@ -1,0 +1,74 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { nextRunAfter, validateTask } from "../packages/schedule/src/core.ts";
+import { runFromHost, taskFromHost, taskToHost } from "../src/lib/scheduleClient";
+import { parseNaturalScheduleInput } from "../src/builtin-plugins/bot-mode/botScheduleParser";
+import { BotScheduledNlQuickBar } from "../src/builtin-plugins/bot-mode/BotScheduledEditorPane";
+import { parseLocalRunAt, toDatetimeLocalValue } from "../src/builtin-plugins/bot-mode/scheduleLocalTime";
+
+const now = new Date(2026, 11, 12, 21, 30).getTime();
+const base = {
+  id: "task", name: "检查", prompt: "检查文档", cwd: "/new", scope: "agent" as const,
+  model: { provider: "test", model: "sample" }, hour: 9, minute: 0, weekday: 1,
+  permissionMode: "ask" as const, enabled: true, lastStatus: "" as const, lastMessage: "",
+};
+
+describe("schedule editing keeps the saved timing and historic data", () => {
+  it.each([5, 7, 30])("round trips %i minutes and calculates the actual next run", (intervalMinutes) => {
+    const task = { ...base, frequency: "interval" as const, intervalMinutes };
+    const stored = validateTask(taskToHost(task));
+    expect(nextRunAfter(stored, now)).toBe(now + intervalMinutes * 60_000);
+    expect(taskFromHost(stored)).toMatchObject(task);
+    expect(taskToHost(taskFromHost(stored))).toMatchObject({ intervalMinutes, scope: "agent", model: base.model });
+  });
+
+  it("keeps the selected local date, not just an hour of day", () => {
+    const runAt = new Date(2026, 11, 14, 23, 45).getTime();
+    const input = toDatetimeLocalValue(runAt);
+    expect(input).toBe("2026-12-14T23:45");
+    expect(parseLocalRunAt(input)).toBe(runAt);
+    expect(parseLocalRunAt("2026-02-30T23:45")).toBeUndefined();
+    expect(parseLocalRunAt("")).toBeUndefined();
+    const task = { ...base, frequency: "once" as const, runAt };
+    expect(taskFromHost(validateTask(taskToHost(task)))).toMatchObject(task);
+  });
+
+  it("prefers the historic workspace and labels fallback only for legacy runs", () => {
+    const run = { id: "r", taskId: "task", taskName: "旧名称", trigger: "manual" as const,
+      status: "success" as const, startedAt: now, output: "" };
+    const task = { ...base, frequency: "daily" as const };
+    expect(runFromHost({ ...run, cwd: "/old" }, task)).toMatchObject({ cwd: "/old", taskName: "旧名称" });
+    expect(runFromHost({ ...run, cwd: "/old" }, undefined).cwd).toBe("/old");
+    expect(runFromHost(run, task)).toMatchObject({ cwd: "/new", cwdFromCurrentTask: true });
+  });
+});
+
+describe("Bot schedule requests", () => {
+  it.each([
+    ["明晚八点提醒我喝水", new Date(2026, 11, 13, 20).getTime()],
+    ["明天下午三点半提醒我喝水", new Date(2026, 11, 13, 15, 30).getTime()],
+    ["两小时后提醒我喝水", now + 120 * 60_000],
+    ["半小时后提醒我喝水", now + 30 * 60_000],
+    ["120分钟后提醒我喝水", now + 120 * 60_000],
+  ] as const)("recognizes %s as one reminder", (input, runAt) => {
+    expect(parseNaturalScheduleInput(input, now)).toMatchObject({
+      matched: true, frequency: "once", runAt, cleanPrompt: "提醒我喝水", nameSuggestion: "喝水",
+    });
+  });
+
+  it("takes the whole weekday range before matching a single weekday", () => {
+    expect(parseNaturalScheduleInput("周一到周五早上9点提醒我打卡", now)).toMatchObject({
+      matched: true, frequency: "weekdays", hour: 9, minute: 0, nameSuggestion: "打卡", cleanPrompt: "提醒我打卡",
+    });
+  });
+
+  it.each(["开会", "每天25点打卡", "每天10:99检查", "每2分钟打卡", "下周一早上九点开会"])("does not create an unrelated daily task for %s", (nlText) => {
+    expect(parseNaturalScheduleInput(nlText, now).matched).toBe(false);
+    const html = renderToStaticMarkup(createElement(BotScheduledNlQuickBar, {
+      nlText, onChangeNlText: () => undefined, onQuickCreate: () => undefined, onOpenAdvanced: () => undefined,
+    }));
+    expect(html).toContain("未能识别时间");
+    expect(html).toMatch(/disabled=""[^>]*>立即创建/);
+  });
+});

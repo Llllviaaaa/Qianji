@@ -11,6 +11,8 @@ import type {
   PluginInfo,
   PluginInstallParams,
   PluginMutationResult,
+  PluginMarketItem,
+  PluginMarketInstallParams,
   PluginReloadParams,
   PluginRemoveParams,
   PluginReportClientErrorParams,
@@ -41,6 +43,15 @@ export const pluginClient = {
       withWorkspace({}, workspace),
     );
     return plugins;
+  },
+
+  async marketList(workspace?: string): Promise<PluginMarketItem[]> {
+    const { items } = await harnessRuntimes.call("plugin.market.list", withWorkspace({}, workspace));
+    return items;
+  },
+
+  marketInstall(params: PluginMarketInstallParams): Promise<PluginMutationResult> {
+    return harnessRuntimes.call("plugin.market.install", withWorkspace(params));
   },
 
   enable(params: PluginToggleParams): Promise<PluginMutationResult> {

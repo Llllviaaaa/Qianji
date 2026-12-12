@@ -16,7 +16,7 @@ import {
   type ReactElement,
 } from "react";
 import type { Context } from "@deepseek-ai/cordis";
-import { ArrowUp, Check, LayoutGrid, Mic, Paperclip, Plus, Sparkles, Square, X } from "lucide-react";
+import { ArrowUp, Check, LayoutGrid, RotateCw, Paperclip, Plus, Sparkles, Square, X } from "lucide-react";
 import type { AttachmentPayload } from "@qianji/client";
 import { BotComposerAttachmentStrip } from "./botComposerAttachments";
 import { ConnectorBrandIcon } from "./BotConnectorLogos";
@@ -53,7 +53,6 @@ export interface BotChatComposerProps {
   readonly onClearQuote: () => void;
   readonly onSubmit: (attachments: AttachmentPayload[]) => Promise<void>;
   readonly onAbort: () => void;
-  readonly onVoiceHint: () => void;
 }
 
 export function BotChatComposer({
@@ -72,7 +71,6 @@ export function BotChatComposer({
   onClearQuote,
   onSubmit,
   onAbort,
-  onVoiceHint,
 }: BotChatComposerProps): ReactElement {
   const formRef = useRef<HTMLFormElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -127,9 +125,9 @@ export function BotChatComposer({
 
   const submitCurrent = async (event?: FormEvent) => {
     event?.preventDefault();
-    if (media.stagingCount > 0) return;
+    if (media.stagingCount > 0 || media.sending) return;
     if (draft.trim() === "" && media.attachments.length === 0) return;
-    const queued = media.consumeAttachments();
+    const queued = [...media.attachments];
     setPlusMenuOpen(false);
     await onSubmit(queued);
   };
@@ -374,15 +372,6 @@ export function BotChatComposer({
             onKeyDown={handleKeyDown}
           />
 
-          <button
-            type="button"
-            title="语音输入"
-            aria-label="语音输入"
-            className="qj-muse-composer-icon-btn"
-            onClick={onVoiceHint}
-          >
-            <Mic size={17} strokeWidth={1.85} />
-          </button>
 
           {isStreaming ? (
             <button
@@ -397,12 +386,12 @@ export function BotChatComposer({
           ) : hasDraft ? (
             <button
               type="submit"
-              disabled={media.stagingCount > 0}
-              title="发送"
-              aria-label="发送消息"
+              disabled={media.stagingCount > 0 || media.sending}
+              title={media.sending ? "发送中" : media.sendFailed ? "重试发送" : "发送"}
+              aria-label={media.sending ? "发送中" : media.sendFailed ? "重试发送" : "发送消息"}
               className="qj-muse-send-circle active"
             >
-              <ArrowUp size={16} strokeWidth={2.2} />
+              {media.sendFailed ? <RotateCw size={16} /> : <ArrowUp size={16} strokeWidth={2.2} />}
             </button>
           ) : null}
         </div>

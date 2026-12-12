@@ -59,6 +59,8 @@ pub(crate) struct AppSettings {
     pub(crate) auto_connect: bool,
     pub(crate) follow_up_behavior: String,
     pub(crate) require_ctrl_enter: bool,
+    #[serde(default = "default_desktop_update_mode")]
+    pub(crate) desktop_update_mode: String,
     pub(crate) prevent_sleep: bool,
     pub(crate) language: String,
     pub(crate) default_file_opener: String,
@@ -237,6 +239,10 @@ impl Default for McpServerConfig {
     }
 }
 
+fn default_desktop_update_mode() -> String {
+    "auto".to_owned()
+}
+
 pub(crate) fn default_transcript_density() -> String {
     "normal".to_string()
 }
@@ -274,6 +280,7 @@ impl Default for AppSettings {
             auto_connect: false,
             follow_up_behavior: "steer".to_string(),
             require_ctrl_enter: false,
+            desktop_update_mode: default_desktop_update_mode(),
             prevent_sleep: true,
             language: "zh-CN".to_string(),
             default_file_opener: "system".to_string(),

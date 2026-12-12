@@ -1,4 +1,4 @@
-import { formatBytesMb, formatUptime } from "./format.ts";
+import { formatBytesMb, formatUptime, summarizeIncidents } from "./format.ts";
 import { useState } from "react";
 import { AlertTriangle, Check, ChevronDown, ChevronRight, Copy, FileText, Sparkles, Wrench } from "lucide-react";
 import { callHostRpc, sendChatPrompt, showToast } from "@qianji/client";
@@ -7,6 +7,7 @@ import { errorMessage } from "@qianji/protocol";
 
 export interface OverviewTabProps {
   overview: ObservabilityOverviewResult | undefined;
+  unhealthyPlugins?: number;
   loading: boolean;
   error: string | null;
   onRefresh: () => Promise<void>;
@@ -76,6 +77,7 @@ function buildIncidentPrompt(item: CrashRecord): string {
 
 export function OverviewTab({
   overview,
+  unhealthyPlugins,
   loading,
   error,
   onRefresh,
@@ -127,7 +129,7 @@ export function OverviewTab({
   const incidents = overview?.recentIncidents ?? [];
   const toolIssues = overview?.recentToolIssues ?? [];
   const unacked = counts?.unackedCrashes ?? 0;
-  const ackEpoch = overview?.lastAckedAt ? Date.parse(overview.lastAckedAt) : 0;
+  const events = overview && summarizeIncidents(overview);
 
   return (
     <div className="obs-scroll" data-testid="obs-overview-tab">
@@ -159,11 +161,23 @@ export function OverviewTab({
           <span className="obs-metric-sub">{counts ? `${counts.warnLogsToday} 条告警` : "—"}</span>
         </div>
         <div className="obs-metric-card">
-          <span className="obs-metric-label">工具异常 / 未读闪退</span>
-          <span className="obs-metric-val" style={unacked > 0 ? { color: "var(--qj-status-danger)" } : undefined}>
+          <span className="obs-metric-label">当前异常插件</span>
+          <span className="obs-metric-val" style={unhealthyPlugins ? { color: "var(--qj-status-danger)" } : undefined}>
+            {unhealthyPlugins === undefined ? "—" : `${unhealthyPlugins} 个`}
+          </span>
+          <span className="obs-metric-sub">
             {counts ? `${counts.toolFailuresSession} 工具失败` : "—"}
           </span>
-          <span className="obs-metric-sub">{unacked > 0 ? `${unacked} 条未读异常` : "无未读闪退"}</span>
+        </div>
+        <div className="obs-metric-card">
+          <span className="obs-metric-label">今日发生异常</span>
+          <span className="obs-metric-val">{events ? `${events.today} 组` : "—"}</span>
+          <span className="obs-metric-sub">{events ? `${events.todayUnread} 组未读` : "—"}</span>
+        </div>
+        <div className="obs-metric-card">
+          <span className="obs-metric-label">此前的异常</span>
+          <span className="obs-metric-val">{events ? `${events.historyUnread} 组历史未读` : "—"}</span>
+          <span className="obs-metric-sub">按最近发生时间分组</span>
         </div>
       </div>
 
@@ -204,7 +218,7 @@ export function OverviewTab({
       </div>
 
       <div className="obs-section-head">
-        <span>闪退与异常时间线 ({incidents.length})</span>
+        <span>闪退与异常时间线（最近 {incidents.length} 组，累计 {events?.occurrences ?? 0} 次）</span>
       </div>
 
       {incidents.length === 0 ? (
@@ -214,7 +228,7 @@ export function OverviewTab({
         </div>
       ) : (
         incidents.map((item) => {
-          const isUnread = ackEpoch <= 0 || Date.parse(item.timestamp) > ackEpoch;
+          const isUnread = events?.unreadIds.has(item.id) ?? false;
           const expanded = Boolean(expandedIds[item.id]);
           return (
             <div key={item.id} className={`obs-card${isUnread ? " danger-tint" : ""}`}>

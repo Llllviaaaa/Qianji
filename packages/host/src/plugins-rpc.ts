@@ -11,6 +11,7 @@ import {
   type PluginInstallChannel,
   type PluginListResult,
   type PluginMutationResult,
+  type PluginMarketListResult,
   type WorkspaceTrustListResult,
 } from "@qianji/protocol";
 import type { PluginManager } from "./plugin-manager.ts";
@@ -46,6 +47,19 @@ export function apply(ctx: Context, config: PluginsRpcConfig): void {
       }
       const workspace = typeof p.workspace === "string" ? p.workspace.trim() : undefined;
       return { plugins: await manager.list(workspace) };
+    },
+
+    "plugin.market.list": (params): Promise<PluginMarketListResult> => {
+      const workspace = optString(asObject(params), "workspace");
+      return wrapPluginAction(async () => ({ items: await manager.marketList(workspace) }));
+    },
+
+    "plugin.market.install": (params): Promise<PluginMutationResult> => {
+      const p = asObject(params);
+      const id = reqString(p, "id");
+      const version = reqString(p, "version");
+      const workspace = optString(p, "workspace");
+      return wrapPluginAction(() => manager.install({ id, version, workspace }));
     },
 
     "plugin.enable": (params): Promise<PluginMutationResult> => {

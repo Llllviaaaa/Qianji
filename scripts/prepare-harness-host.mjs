@@ -40,6 +40,16 @@ function readRepoDotEnv() {
 }
 const repoEnv = readRepoDotEnv();
 
+// The optional, offline catalog is compiled into the trusted host, outside auto-discovered roots.
+const marketDir = join(hostDir, "market");
+const marketIds = JSON.parse(readFileSync(join(marketDir, "catalog.json"), "utf8"));
+const market = marketIds.map((id) => {
+  if (!/^[a-z][a-z0-9-]*$/.test(id)) throw new Error("Invalid bundled market ID");
+  const manifest = JSON.parse(readFileSync(join(marketDir, id, "package.json"), "utf8"));
+  if (manifest.qianji.id !== id) throw new Error("Unexpected market manifest for " + id);
+  return { manifest, client: readFileSync(join(marketDir, id, "client.tsx"), "utf8") };
+});
+
 await build({
   entryPoints: [join(hostDir, "src", "bin.ts")],
   outfile: bundleFile,
@@ -50,6 +60,7 @@ await build({
   tsconfig: join(hostDir, "tsconfig.build.json"),
   define: {
     QIANJI_HOST_VERSION: JSON.stringify(appVersion),
+    QIANJI_PLUGIN_MARKET: JSON.stringify(market),
     QIANJI_BUILTIN_GOOGLE_CLIENT_ID: JSON.stringify(
       process.env.QIANJI_GOOGLE_OAUTH_CLIENT_ID ?? repoEnv.QIANJI_GOOGLE_OAUTH_CLIENT_ID ?? "",
     ),

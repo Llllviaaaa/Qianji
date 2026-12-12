@@ -1,0 +1,78 @@
+import type { PluginInfo, PluginMarketItem } from "@qianji/protocol";
+import { describe, expect, it } from "vitest";
+import { filterMarket, marketAction, marketTargets, marketVersion } from "../src/components/plugins/pluginMarket";
+import { originLabel } from "../src/components/plugins/pluginHelpers";
+
+const item: PluginMarketItem = {
+  id: "text-workshop",
+  name: "文本工坊",
+  description: "清理空行并格式化 JSON",
+  author: "千机",
+  sourceUrl: "https://example.com/text-workshop",
+  version: "1.0.0",
+  category: "文本工具",
+  keywords: ["排序", "去重"],
+  capabilities: ["在工作台逐行处理"],
+  compatibility: "千机 0.4.0 及以上",
+  targets: ["agent"],
+  kind: "market",
+  status: "available",
+};
+
+const installed: PluginInfo = {
+  id: item.id,
+  name: item.name,
+  version: item.version,
+  tier: "user",
+  enabled: true,
+  status: "active",
+  overridesBuiltin: false,
+  removable: true,
+  hasHost: false,
+  hasClient: true,
+  watch: false,
+  origin: { channel: "market", spec: item.id, installedAt: "2026-12-12T00:00:00Z" },
+};
+
+describe("offline plugin catalog UI", () => {
+  it("combines Chinese words, category, publisher, capabilities and full-width keywords", () => {
+    expect(filterMarket([item], "文本工具", " 千机 逐行 去重 ＪＳＯＮ  ")).toEqual([item]);
+    expect(filterMarket([item], "系统工具", "去重")).toEqual([]);
+    expect(filterMarket([item], "", "workshop BOT")).toEqual([]);
+    expect(filterMarket([item], "", "workshop Agent")).toEqual([item]);
+    expect(marketTargets({ ...item, targets: ["bot", "agent"] })).toBe("Agent 与 Bot");
+    expect(marketTargets(item)).toBe("仅 Agent");
+  });
+
+  it("offers install, enable, manage and an explicit version transition without losing provenance", () => {
+    const present = { ...item, status: "installed" } as const;
+    const update = { ...item, status: "update", installedVersion: "0.8.0" } as const;
+    expect(marketAction(item)).toBe("install");
+    expect(marketAction(present, installed)).toBe("manage");
+    expect(marketAction(present, { ...installed, enabled: false, status: "disabled" })).toBe("enable");
+    expect(marketAction(update, installed)).toBe("update");
+    expect(marketVersion(update)).toBe("v0.8.0 → v1.0.0");
+    expect(originLabel(installed)).toBe("插件市场");
+  });
+
+  it("does not offer a destructive action for a conflict, untrusted workspace or stale inventory", () => {
+    const present = { ...item, status: "installed" } as const;
+    expect(marketAction({ ...item, status: "blocked" }, installed)).toBe("blocked");
+    expect(marketAction(item, installed)).toBe("blocked");
+    expect(marketAction(present)).toBe("blocked");
+    expect(marketAction(present, { ...installed, tier: "workspace" })).toBe("blocked");
+    expect(marketAction(present, { ...installed, status: "untrusted" })).toBe("blocked");
+    expect(marketAction(present, { ...installed, origin: undefined })).toBe("blocked");
+    expect(marketAction(present, {
+      ...installed, origin: { channel: "market", spec: "other-id", installedAt: "" },
+    })).toBe("blocked");
+  });
+
+  it("built-ins are managed through the existing switch, never a second installation", () => {
+    const builtin = { ...item, kind: "builtin", status: "builtin" } as const;
+    const off = { ...installed, tier: "builtin", status: "disabled", enabled: false } as const;
+    expect(marketAction(builtin, off)).toBe("enable");
+    expect(marketAction(builtin, { ...off, canDisable: false })).toBe("manage");
+    expect(marketAction(builtin, installed)).toBe("blocked");
+  });
+});

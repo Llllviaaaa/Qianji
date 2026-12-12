@@ -248,7 +248,6 @@ describe("Bot Chat History Hydration, Model Routing Single Source of Truth & Top
         drawerVisible: false,
         compactSplit: false,
         rightPanelOpen: true,
-        voiceCallActive: false,
         pendingApprovalsCount: 0,
         modelLabel: "Grok 4.7",
         availableModels: models,
@@ -257,7 +256,6 @@ describe("Bot Chat History Hydration, Model Routing Single Source of Truth & Top
         onOpenDrawer: () => undefined,
         onOpenModels: () => undefined,
         onOpenApprovals: () => undefined,
-        onToggleVoice: () => undefined,
         onOpenRightPanel: () => undefined,
       }),
     );

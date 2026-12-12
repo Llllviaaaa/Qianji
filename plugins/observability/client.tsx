@@ -19,6 +19,7 @@ import {
 } from "@qianji/client";
 import type { PluginInfo, PluginListResult } from "@qianji/protocol";
 import { OBSERVABILITY_CSS } from "./styles";
+import { summarizeIncidents } from "./format";
 import type {
   ObservabilityOverviewResult,
   ObservabilityPluginConfig,
@@ -79,26 +80,26 @@ function ObservabilityStatusPill({ slotContext }: { slotContext: WorkbenchSlotCo
   }
 
   const unhealthyPlugins = countUnhealthyPlugins(pluginsQuery.data?.plugins);
-  const unackedCrashes = overviewQuery.data?.counts.unackedCrashes ?? 0;
-  const criticalTotal = unhealthyPlugins + unackedCrashes;
+  const events = overviewQuery.data ? summarizeIncidents(overviewQuery.data) : undefined;
   const errorLogsToday = overviewQuery.data?.counts.errorLogsToday ?? 0;
-
-  let variantClass = "";
-  let dotClass = "";
-  let label = "观测";
-  let title = "系统运行正常 — 点击打开可观测与日志诊断面板";
-
-  if (criticalTotal > 0) {
-    variantClass = " danger";
-    dotClass = " danger";
-    label = `观测 · ${criticalTotal} 异常`;
-    title = `检测到 ${unackedCrashes} 条未读闪退/异常，${unhealthyPlugins} 个异常插件 — 点击查看诊断`;
-  } else if (errorLogsToday > 0) {
-    variantClass = " warn";
-    dotClass = " warn";
-    label = `观测 · ${errorLogsToday} 错误`;
-    title = `今日累计 ${errorLogsToday} 条错误日志 — 点击打开可观测面板`;
-  }
+  const incomplete = overviewQuery.error || pluginsQuery.error;
+  const variantClass = unhealthyPlugins > 0 ? " danger"
+    : incomplete || errorLogsToday || events?.unreadIds.size ? " warn" : "";
+  const label = [
+    "观测",
+    unhealthyPlugins > 0 && `${unhealthyPlugins} 个插件异常`,
+    events?.todayUnread && `今日 ${events.todayUnread} 组未读`,
+    events?.historyUnread && `${events.historyUnread} 组历史未读`,
+    errorLogsToday > 0 && `今日 ${errorLogsToday} 条错误日志`,
+    incomplete && "数据未更新",
+  ].filter(Boolean).join(" · ");
+  const title = [
+    pluginsQuery.data && `当前异常插件 ${unhealthyPlugins} 个`,
+    events && `今日发生异常 ${events.today} 组，错误日志 ${errorLogsToday} 条`,
+    events && `最近记录共 ${overviewQuery.data?.counts.totalIncidents} 组，累计 ${events.occurrences} 次`,
+    incomplete && "部分诊断数据读取失败",
+    "点击查看诊断",
+  ].filter(Boolean).join(" · ");
 
   return (
     <button
@@ -108,7 +109,7 @@ function ObservabilityStatusPill({ slotContext }: { slotContext: WorkbenchSlotCo
       title={title}
       onClick={() => openWorkbenchTab("observability-panel")}
     >
-      <span className={`obs-dot${dotClass}`} aria-hidden="true" />
+      <span className={`obs-dot${variantClass}`} aria-hidden="true" />
       <span>{label}</span>
     </button>
   );
@@ -165,9 +166,9 @@ function ObservabilityWorkbenchPanel({ slotContext }: { slotContext: WorkbenchSl
           >
             <span>概览与闪退</span>
             {unackedCrashes > 0 ? (
-              <span className="obs-tab-badge danger">{unackedCrashes}</span>
+              <span className="obs-tab-badge warn" title="未读异常组数">{unackedCrashes} 组未读</span>
             ) : totalIncidents > 0 ? (
-              <span className="obs-tab-badge">{totalIncidents}</span>
+              <span className="obs-tab-badge" title="最近异常组数">{totalIncidents} 组</span>
             ) : null}
           </button>
 
@@ -208,6 +209,7 @@ function ObservabilityWorkbenchPanel({ slotContext }: { slotContext: WorkbenchSl
       {activeView === "overview" && (
         <OverviewTab
           overview={overviewQuery.data}
+          unhealthyPlugins={pluginsQuery.data ? unhealthyPlugins : undefined}
           loading={overviewQuery.loading}
           error={overviewQuery.error}
           onRefresh={overviewQuery.refetch}

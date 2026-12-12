@@ -13,6 +13,7 @@ export const STORAGE_KEYS = {
   webSettings: "qianji:settings:v1",
   modelCatalog: "qianji:model-catalog:v1",
   notifications: "qianji:notifications:v1",
+  desktopUpdate: "qianji:desktop-update:v1",
   safeMode: "qianji:safe-mode",
   slotOverrides: "qianji:slot-overrides",
 } as const;

@@ -11,6 +11,7 @@ import type {
   PluginClientError,
   PluginInfo,
   PluginInstallParams,
+  PluginMarketInstallParams,
   PluginMutationResult,
   PluginTargetMode,
   WorkspaceTrustChangedNotification,
@@ -23,6 +24,7 @@ import { collectActivePluginSkillRoots, type ActivePluginSkillRoot, type Resolve
 import { HostConnectorsService } from "@qianji/bot";
 import { getCurrentMountingPluginId } from "@qianji/kernel";
 import { installPlugin, removeUserPluginFiles, updateInstalledPlugin } from "./plugin-installer.ts";
+import { installMarketPlugin, listMarket } from "./plugin-market.ts";
 import { scanPluginsDirectory } from "./plugin-manifest.ts";
 import { canonicalPath, pathComparisonKey } from "./plugin-paths.ts";
 import { reconcilePluginFibers } from "./plugin-reconciler.ts";
@@ -180,10 +182,7 @@ export class PluginManager {
     this.state.resetDiagnostics(id, opts);
   }
 
-  /**
-   * Synchronously inspect an uncaught exception or unhandled rejection stack and
-   * attribute it to a mounted disk-backed plugin directory if any frame matches.
-   */
+  /** Attribute uncaught failures to mounted disk-backed plugins. */
   attributeExternalPluginError(
     reason: unknown,
   ): { pluginId: string; alreadyCircuitBroken: boolean } | undefined {
@@ -362,16 +361,23 @@ export class PluginManager {
     return this.buildMutationResult(id, workspace);
   }
 
-  async install(params: PluginInstallParams): Promise<PluginMutationResult> {
+  async marketList(workspace?: string) {
+    return listMarket(this.options.dataDir, await this.list(workspace));
+  }
+
+  async install(params: PluginInstallParams | PluginMarketInstallParams): Promise<PluginMutationResult> {
+    const workspace = "channel" in params ? undefined : params.workspace;
     let installedId = "";
     await this.enqueue(async () => {
-      const installed = await installPlugin(this.options.dataDir, params);
+      const installed = "channel" in params
+        ? await installPlugin(this.options.dataDir, params)
+        : await installMarketPlugin(this.options.dataDir, params.id, params.version, this.publicSnapshot(workspace));
       installedId = installed.manifest.id;
       this.bundles.invalidateDir(installed.manifest.dir);
       this.resetForMutation(installedId);
-      await this.syncNow({ reason: "installed", forceIds: new Set([installedId]) });
+      await this.syncNow({ reason: installed.origin.updatedAt ? "updated" : "installed", forceIds: new Set([installedId]), workspace });
     });
-    return this.buildMutationResult(installedId);
+    return this.buildMutationResult(installedId, workspace);
   }
 
   async update(id?: string): Promise<PluginMutationResult> {

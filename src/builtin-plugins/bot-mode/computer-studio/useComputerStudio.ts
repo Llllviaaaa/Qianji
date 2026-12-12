@@ -179,25 +179,15 @@ export function useComputerStudio(ctx?: Context) {
           "bot.computer.executionNode.test",
           { ...input },
         );
-        if (res) {
-          const msg = res.ok
-            ? `连接成功 (${res.protocol ?? "ok"})`
-            : (res.error ?? "远程执行节点不可达");
-          patchComputerStudioUi({ feedbackMessage: msg });
-          navigationService?.showToast(msg, res.ok ? "info" : "warning");
-          return res;
-        }
-        return { ok: false, error: "RPC 服务未连接" };
+        // The form owns this result and invalidates it when the address or credentials change.
+        return res ?? { ok: false, error: "RPC 服务未连接" };
       } catch (err) {
-        const msg = err instanceof Error ? err.message : "连接测试失败";
-        patchComputerStudioUi({ feedbackMessage: msg });
-        navigationService?.showToast(msg, "error");
-        return { ok: false, error: msg };
+        return { ok: false, error: err instanceof Error ? err.message : "连接测试失败" };
       } finally {
         patchComputerStudioUi({ busyAction: null });
       }
     },
-    [navigationService, rpcService],
+    [rpcService],
   );
 
   const setLocalPermission = useCallback(

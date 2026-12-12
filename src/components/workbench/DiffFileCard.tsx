@@ -33,6 +33,7 @@ export interface DiffFileCardProps {
   isOversized: boolean;
   collapsed: boolean;
   allowGitActions: boolean;
+  allowRestore?: boolean;
   statusEntry?: GitFileChange;
   busy: boolean;
   draftComments: readonly DraftDiffComment[];
@@ -58,6 +59,7 @@ export function DiffFileCard({
   isOversized,
   collapsed,
   allowGitActions,
+  allowRestore = true,
   statusEntry,
   busy,
   draftComments,
@@ -144,11 +146,12 @@ export function DiffFileCard({
               <Minus size={13} />
             </button>
           )}
-          {allowGitActions && (
+          {allowGitActions && allowRestore && (
             <button
               type="button"
               className="pid-wb-icon-btn"
-              title="放弃此文件更改"
+              title="选择要撤销的未暂存改动"
+                disabled={!statusEntry?.unstaged || statusEntry.untracked}
               onClick={onRestoreFile}
             >
               <RotateCcw size={13} />

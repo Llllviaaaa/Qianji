@@ -1,5 +1,5 @@
-import { inferDevServerPort, normalizePreviewUrl, sanitizePreviewUrl } from "@qianji/protocol";
-import { useEffect, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { normalizePreviewUrl, sanitizePreviewUrl } from "@qianji/protocol";
+import { useEffect, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   ChevronLeft,
@@ -21,11 +21,12 @@ import { agent } from "../../lib/agent";
 import { useAppStore } from "../../store";
 import { dispatchWorkbenchPrompt } from "../../store/workbenchLayoutStore";
 import { resolveWorkspacePreviewUrl, useWorkbenchStore } from "../../store/workbenchStore";
+import { checkPreviewServer } from "./previewServer";
 
 function looksLikeWorkspaceHtmlPath(raw: string): boolean {
   const trimmed = raw.trim();
   if (!trimmed || /^[a-zA-Z][a-zA-Z\d+.-]*:/.test(trimmed)) return false;
-  if (/^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:\/|$)/i.test(trimmed)) return false;
+  if (/^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:[/?#]|$)/i.test(trimmed)) return false;
   if (trimmed.startsWith("./") || trimmed.startsWith("../")) return true;
   return /\.(?:html?|svg)(?:[?#].*)?$/i.test(trimmed);
 }
@@ -59,6 +60,8 @@ export function BrowserPreviewTab({
   const [feedbackText, setFeedbackText] = useState("");
   const [sendingFeedback, setSendingFeedback] = useState(false);
   const [detectingServer, setDetectingServer] = useState(false);
+  const detection = useRef<AbortController | null>(null);
+  useEffect(() => () => detection.current?.abort(), [cwd, previewUrl, draftUrl]);
 
   useSyncOnChange([previewUrl], () => {
     setDraftUrl(previewUrl);
@@ -132,18 +135,28 @@ export function BrowserPreviewTab({
     if (detectingServer) return;
     setMenuOpen(false);
     setDetectingServer(true);
+    const check = new AbortController();
+    detection.current = check;
     try {
-      let port = 5173;
-      if (cwd) {
-        try {
-          const pkg = await agent.readWorkspaceFile(cwd, "package.json");
-          if (pkg.text) port = inferDevServerPort(pkg.text);
-        } catch {
-          // Non-Node workspace: fall back to Vite default port 5173.
-        }
+      const { url, state } = await checkPreviewServer(
+        async (path) => cwd ? (await agent.readWorkspaceFile(cwd, path)).text ?? "" : "",
+        check.signal,
+      );
+      if (check.signal.aborted) return;
+      const { showToast } = useAppStore.getState();
+      if (state === "responded") {
+        showToast(`本地服务已响应，正在预览 ${url}`, "info");
+        navigateUrl(url);
+      } else if (state === "blocked") {
+        showToast(`推测地址 ${url} 与千机页面同源，请手动输入其他预览地址`, "warning");
+      } else {
+        if (!draftUrl.trim()) setDraftUrl(url);
+        showToast(`无法确认推测地址 ${url}。服务可能未启动或限制跨域检测，可手动输入地址预览`, "warning");
       }
-      navigateUrl(`http://localhost:${port}`);
+    } catch {
+      if (!check.signal.aborted) useAppStore.getState().showToast("检测失败，请手动输入地址", "warning");
     } finally {
+      detection.current = null;
       setDetectingServer(false);
     }
   };

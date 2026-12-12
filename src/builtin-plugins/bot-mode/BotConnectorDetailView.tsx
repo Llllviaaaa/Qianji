@@ -96,8 +96,11 @@ export function BotConnectorDetailView({
   const syncKind = resolveSyncTestKind(entry.id);
 
   const tryInChat = (promptText: string) => {
-    const nextApps = ui.composerApps.includes(entry.id) ? ui.composerApps : [...ui.composerApps, entry.id];
-    patchBotUi({ activeView: "chat", activeSessionId: null, composerApps: nextApps, composerDraft: promptText, modal: null });
+    const main = ui.activeSessionId === null ? ui : ui.savedDrafts.get(null);
+    const apps = main?.composerApps ?? [];
+    const composerApps = apps.includes(entry.id) ? apps : [...apps, entry.id];
+    const composerDraft = [main?.composerDraft, promptText].filter(Boolean).join("\n");
+    patchBotUi({ activeView: "chat", activeSessionId: null, composerApps, composerDraft, modal: null });
   };
 
   const actionRows =

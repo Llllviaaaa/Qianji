@@ -147,7 +147,16 @@ pub(crate) fn git_review_snapshot(cwd: String, filter: String) -> Result<GitSnap
         )
         .unwrap_or_default()
     } else {
-        run_git(&root, &["diff", "--no-ext-diff", "--unified=3", "--"]).unwrap_or_default()
+        run_git(
+            &root,
+            &[
+                "diff",
+                "--no-ext-diff",
+                "--no-textconv",
+                "--unified=3",
+                "--",
+            ],
+        )?
     };
     Ok(GitSnapshot {
         is_repository: true,

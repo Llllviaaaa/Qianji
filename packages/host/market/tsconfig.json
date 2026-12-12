@@ -1,0 +1,4 @@
+{
+  "extends": "../../../tsconfig.json",
+  "include": ["*/client.tsx", "../../../src/vite-env.d.ts", "../../../src/plantuml-core.d.ts"]
+}

@@ -23,7 +23,8 @@ import { agent } from "../../lib/agent";
 import { buildCodeReviewPrompt } from "../../lib/codeReview";
 import { describeError } from "../../lib/errors";
 import { perFileDiffStats } from "../../lib/gitDiffStats";
-import { changesEditedBy, sessionEditedPaths } from "../../lib/sessionEdits";
+import { useSessionEditedFiles } from "../../hooks/useSessionEditedFiles";
+import { RestoreChangesDialog } from "../../components/RestoreChangesDialog";
 import { useAppStore } from "../../store";
 import { useWorkbenchStore } from "../../store/workbenchStore";
 import type { ExtensionUIRequest } from "../../types";
@@ -149,11 +150,9 @@ function HostSessionChangeCardFactory({
   const codeReviewEnabled = useWorkbenchPaneAvailable("review");
 
   const workspaceCwd = (ownerCwd && ownerCwd.trim() !== "" ? ownerCwd : storeCwd).trim();
-  const sessionFiles = useMemo(() => {
-    if (git === null || git.files.length === 0) return [];
-    const edited = sessionEditedPaths(messages);
-    return changesEditedBy(git.files, edited);
-  }, [git, messages]);
+  const sessionFiles = useSessionEditedFiles(workspaceCwd, git, messages);
+  const [restoreTarget, setRestoreTarget] = useState<{ cwd: string; paths: string[] } | null>(null);
+  if (restoreTarget && restoreTarget.cwd !== workspaceCwd) setRestoreTarget(null);
   const stats = useMemo(() => perFileDiffStats(git?.diff), [git?.diff]);
 
   const handleOpenFile = useCallback(
@@ -163,22 +162,6 @@ function HostSessionChangeCardFactory({
     },
     [workspaceCwd],
   );
-
-  const handleRestore = useCallback(async () => {
-    if (workspaceCwd === "" || sessionFiles.length === 0) return;
-    const paths = sessionFiles.map((file) => file.path);
-    const label = paths.length === 1 ? paths[0] : `${paths.length} 个文件`;
-    if (typeof window !== "undefined" && !window.confirm(`撤销对 ${label} 的本地更改？未提交的改动将丢失。`)) {
-      return;
-    }
-    try {
-      await agent.gitRestoreFiles(workspaceCwd, paths);
-      await useAppStore.getState().refreshGit();
-      useAppStore.getState().showToast("已撤销本地更改", "info");
-    } catch (error) {
-      useAppStore.getState().showToast(describeError(error), "error");
-    }
-  }, [sessionFiles, workspaceCwd]);
 
   const handleRequestReview = useCallback(async () => {
     if (settings?.reviewDelivery === "detached") {
@@ -196,13 +179,17 @@ function HostSessionChangeCardFactory({
   if (sessionFiles.length === 0) return null;
 
   return (
-    <SessionChangeCard
-      files={sessionFiles}
-      stats={stats}
-      onOpenFile={handleOpenFile}
-      onRestore={() => void handleRestore()}
-      onReview={codeReviewEnabled ? () => void handleRequestReview() : undefined}
-    />
+    <>
+      <SessionChangeCard
+        files={sessionFiles}
+        stats={stats}
+        onOpenFile={handleOpenFile}
+        onRestore={() => setRestoreTarget({ cwd: workspaceCwd, paths: sessionFiles.map(file => file.path) })}
+        onReview={codeReviewEnabled ? () => void handleRequestReview() : undefined}
+      />
+      {restoreTarget && <RestoreChangesDialog session {...restoreTarget}
+        close={() => setRestoreTarget(null)} refresh={() => useAppStore.getState().refreshGit()} />}
+    </>
   );
 }
 

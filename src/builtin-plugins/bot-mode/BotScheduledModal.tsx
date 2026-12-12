@@ -84,11 +84,12 @@ function formatRowMeta(item: BotScheduledSummary): string {
 function ScheduledRoutineGroups(props: {
   readonly groups: readonly RoutineGroup[];
   readonly serverBusy: boolean;
+  readonly pendingIds: readonly string[];
   readonly onSelectTask: (id: string) => void;
   readonly onToggleTask: (task: BotScheduledSummary) => void;
   readonly onRunTask: (task: BotScheduledSummary) => void;
 }): ReactElement {
-  const { groups, serverBusy, onSelectTask, onToggleTask, onRunTask } = props;
+  const { groups, serverBusy, pendingIds, onSelectTask, onToggleTask, onRunTask } = props;
   return (
     <div className="qj-sched-groups">
       {groups.map((group) => (
@@ -100,7 +101,8 @@ function ScheduledRoutineGroups(props: {
           <div className="qj-sched-group-list">
             {group.items.map((item) => {
               const isHb = item.id === "heartbeat" || item.isHeartbeat === true;
-              const isBusy = isHb ? serverBusy : item.running === true;
+              const pending = pendingIds.includes(item.id);
+              const isBusy = pending || (isHb ? serverBusy : item.running === true);
               return (
                 <div key={item.id} className="qj-sched-row-card">
                   <button type="button" className="qj-sched-row-main" onClick={() => onSelectTask(item.id)}>
@@ -112,7 +114,7 @@ function ScheduledRoutineGroups(props: {
                         <span className="qj-sched-row-title">{item.name}</span>
                         {isBusy && <span className="qj-sched-running-dot" aria-hidden="true" />}
                       </span>
-                      <span className="qj-sched-row-meta">{formatRowMeta(item)}</span>
+                      <span className="qj-sched-row-meta">{pending ? "处理中…" : formatRowMeta(item)}</span>
                     </span>
                   </button>
 
@@ -132,6 +134,7 @@ function ScheduledRoutineGroups(props: {
                       role="switch"
                       aria-checked={item.enabled}
                       aria-label={`${item.enabled ? "暂停" : "启用"} ${item.name}`}
+                      disabled={pending}
                       className="qj-sched-switch"
                       onClick={() => onToggleTask(item)}
                     >
@@ -166,6 +169,7 @@ export function BotScheduledModal({ ctx }: { readonly ctx?: Context }): ReactEle
   const effectiveCwd = snapshot.botCwd;
 
   const quickCreate = async (parsed: NaturalScheduleParseResult) => {
+    if (!parsed.matched || !parsed.cleanPrompt || sched.loading) return;
     const saved = await sched.saveTask({
       name: parsed.nameSuggestion || "新建预定任务",
       prompt: parsed.cleanPrompt || nlText.trim(),
@@ -179,9 +183,10 @@ export function BotScheduledModal({ ctx }: { readonly ctx?: Context }): ReactEle
       permissionMode: "ask",
       enabled: true,
     });
+    if (!saved?.id) return;
     setNlText("");
     setEditingTaskId(null);
-    if (saved?.id) patchBotUi({ selectedScheduledTaskId: saved.id });
+    patchBotUi({ selectedScheduledTaskId: saved.id });
   };
 
   const closeModal = () => {
@@ -228,9 +233,10 @@ export function BotScheduledModal({ ctx }: { readonly ctx?: Context }): ReactEle
                 onCancel={cancelEditor}
                 onSave={async (draft) => {
                   const saved = await sched.saveTask(draft);
+                  if (!saved?.id) return;
                   setEditingTaskId(null);
                   setPrefillNl("");
-                  patchBotUi({ selectedScheduledTaskId: saved?.id ?? editingTask?.id ?? null });
+                  patchBotUi({ selectedScheduledTaskId: saved.id });
                 }}
               />
             </div>
@@ -284,6 +290,7 @@ export function BotScheduledModal({ ctx }: { readonly ctx?: Context }): ReactEle
               />
               <ScheduledRoutineGroups
                 groups={groups}
+                pendingIds={sched.pendingIds}
                 serverBusy={ui.serverBusy}
                 onSelectTask={(id) => patchBotUi({ selectedScheduledTaskId: id })}
                 onToggleTask={(t) => void sched.toggleTaskEnabled(t)}

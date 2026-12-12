@@ -39,8 +39,8 @@ export function BotConnectorModal({
   const [preset, setPreset] = useState<BotEmailPreset>(defaultEmailPreset ?? (cfgs.email.preset === "gmail" || cfgs.email.preset === "outlook" ? "qq" : cfgs.email.preset));
   const [emailAddr, setEmailAddr] = useState(cfgs.email.emailAddress);
   const [emailPass, setEmailPass] = useState("");
-  const [imapHost, setImapHost] = useState(MAIL_PRESETS[preset].imapHost);
-  const [smtpHost, setSmtpHost] = useState(MAIL_PRESETS[preset].smtpHost);
+  const [imapHost, setImapHost] = useState(cfgs.email.preset === preset && cfgs.email.imapHost || MAIL_PRESETS[preset].imapHost);
+  const [smtpHost, setSmtpHost] = useState(cfgs.email.preset === preset && cfgs.email.smtpHost || MAIL_PRESETS[preset].smtpHost);
 
   const [whLabel, setWhLabel] = useState(cfgs.customWebhook?.label ?? "Zapier / Webhook");
   const [whUrl, setWhUrl] = useState(cfgs.customWebhook?.endpointUrl ?? "");
@@ -56,7 +56,7 @@ export function BotConnectorModal({
   const submitImap = async (e: FormEvent) => {
     e.preventDefault();
     const m = MAIL_PRESETS[preset];
-    await ctrl.configureBot({
+    if (!await ctrl.configureBot({
       email: {
         enabled: true,
         preset,
@@ -74,9 +74,8 @@ export function BotConnectorModal({
           ? { [preset]: { connected: true, authKind: "api", accountLabel: emailAddr.trim(), connectedAt: Date.now(), policy: "low-risk-auto", backgroundSync: true } }
           : { imap_email: { connected: true, authKind: "api", accountLabel: emailAddr.trim(), connectedAt: Date.now(), policy: "low-risk-auto", backgroundSync: true } }),
       },
-    });
-    await ctrl.testConnector("email");
-    onClose();
+    })) return;
+    if ((await ctrl.testConnector("email"))?.ok) onClose();
   };
 
   return (
@@ -133,12 +132,11 @@ export function BotConnectorModal({
           <form
             onSubmit={async (e) => {
               e.preventDefault();
-              await ctrl.configureBot({
+              if (!await ctrl.configureBot({
                 customWebhook: { enabled: true, label: whLabel.trim() || "Webhook", endpointUrl: whUrl.trim(), ...(whSecret !== "" ? { bearerToken: whSecret } : {}) },
                 appPolicies: { custom_webhook: { connected: true, authKind: "api", accountLabel: whUrl.trim(), connectedAt: Date.now(), policy: "low-risk-auto" } },
-              });
-              await ctrl.testConnector("custom_webhook");
-              onClose();
+              })) return;
+              if ((await ctrl.testConnector("custom_webhook"))?.ok) onClose();
             }}
             style={{ display: "flex", flexDirection: "column", gap: 10 }}
           >
@@ -156,12 +154,11 @@ export function BotConnectorModal({
           <form
             onSubmit={async (e) => {
               e.preventDefault();
-              await ctrl.configureBot({
+              if (!await ctrl.configureBot({
                 github: { enabled: true, ...(ghToken !== "" ? { token: ghToken } : {}) },
                 appPolicies: { github: { connected: true, authKind: "api", connectedAt: Date.now(), policy: "low-risk-auto", backgroundSync: true } },
-              });
-              await ctrl.testConnector("github");
-              onClose();
+              })) return;
+              if ((await ctrl.testConnector("github"))?.ok) onClose();
             }}
             style={{ display: "flex", flexDirection: "column", gap: 10 }}
           >
@@ -178,12 +175,11 @@ export function BotConnectorModal({
           <form
             onSubmit={async (e) => {
               e.preventDefault();
-              await ctrl.configureBot({
+              if (!await ctrl.configureBot({
                 calendar: { enabled: true, icsUrl: icsUrl.trim() },
                 appPolicies: { calendar: { connected: true, authKind: "api", accountLabel: "ICS 日历订阅", connectedAt: Date.now(), policy: "read-only-auto", backgroundSync: true } },
-              });
-              await ctrl.testConnector("calendar");
-              onClose();
+              })) return;
+              if ((await ctrl.testConnector("calendar"))?.ok) onClose();
             }}
             style={{ display: "flex", flexDirection: "column", gap: 10 }}
           >

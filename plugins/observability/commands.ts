@@ -1,4 +1,4 @@
-import { formatBytesMb, formatUptime } from "./format.ts";
+import { formatBytesMb, formatUptime, summarizeIncidents } from "./format.ts";
 import type { Context } from "@deepseek-ai/cordis";
 import "@qianji/commands";
 import { textOutput, type ToolEnv } from "@qianji/tools";
@@ -230,11 +230,12 @@ export function registerObservabilityToolsAndCommands(
       };
 
       if (lower === "crashes" || lower === "crash") {
+        const events = summarizeIncidents(overview);
         const lines: string[] = [
           `### 闪退与异常取证报告`,
           ``,
           `- **日志目录**：\`${overview.host.logsDir}\``,
-          `- **累计捕获事件**：**${overview.counts.totalIncidents}** 条（未读告警 **${overview.counts.unackedCrashes}** 条）`,
+          `- **最近异常**：**${overview.counts.totalIncidents}** 组，累计 **${events.occurrences}** 次（今日未读 ${events.todayUnread} 组，历史未读 ${events.historyUnread} 组）`,
           ``,
         ];
         if (overview.recentIncidents.length === 0) {
@@ -320,6 +321,7 @@ export function registerObservabilityToolsAndCommands(
       }
 
       // Default `/logs` summary (used in CLI / headless or direct command invocation)
+      const events = summarizeIncidents(overview);
       const recentProblems = service.queryLogs({ minLevel: "warn", limit: 10 });
       const live = await service.queryLivePluginsViaTool(toolEnv);
       const unhealthyCount = live.items.filter(
@@ -331,7 +333,8 @@ export function registerObservabilityToolsAndCommands(
         ``,
         `- **Host 运行状态**：v${overview.host.version} · PID \`${overview.host.pid}\` · 已运行 \`${formatUptime(overview.host.uptimeMs)}\` · 内存 \`${formatBytesMb(overview.host.memoryRssBytes)}\``,
         `- **日志目录**：\`${overview.host.logsDir}\`（文件 ${overview.logFiles.length} 个）`,
-        `- **异常统计**：未读闪退/崩溃 **${overview.counts.unackedCrashes}** 条（总计 ${overview.counts.totalIncidents}） · 今日错误 **${overview.counts.errorLogsToday}** 条 · 今日警告 **${overview.counts.warnLogsToday}** 条 · 工具失败 **${overview.counts.toolFailuresSession}** 次`,
+        `- **异常统计**：最近 ${overview.counts.totalIncidents} 组，累计 ${events.occurrences} 次 · 今日未读 ${events.todayUnread} 组 · 历史未读 ${events.historyUnread} 组`,
+        `- **日志与工具**：今日错误 **${overview.counts.errorLogsToday}** 条 · 今日警告 **${overview.counts.warnLogsToday}** 条 · 工具失败 **${overview.counts.toolFailuresSession}** 次`,
         `- **插件健康**：当前异常插件 **${unhealthyCount}** 个 · 历史报错归因 **${Object.keys(overview.pluginErrorCounts).length}** 个`,
       ];
 

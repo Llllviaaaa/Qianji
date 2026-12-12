@@ -1,13 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import type { PluginInfo } from "@qianji/protocol";
-import { Boxes, ChevronDown, ShieldAlert, ShieldCheck, X } from "lucide-react";
+import { Blocks, Boxes, ChevronDown, ShieldAlert, ShieldCheck, Store, X } from "lucide-react";
 import { clientSlotsRegistry } from "@qianji/client-slots";
 import { describeError } from "../lib/errors";
 import { useAppStore } from "../store";
+import { useSyncOnChange } from "../hooks/useSyncOnChange";
 import type { AppSettings } from "../types";
 import { InstallPluginDialog } from "./plugins/InstallPluginDialog";
 import { PluginCard } from "./plugins/PluginCard";
+import { PluginMarketPanel } from "./plugins/PluginMarketPanel";
 import type { PluginFilter } from "./plugins/pluginHelpers";
 import { PluginsEmptyHub } from "./plugins/PluginsEmptyHub";
 import { PluginsHeaderBar } from "./plugins/PluginsHeaderBar";
@@ -50,6 +52,26 @@ export function PluginsSettingsPanel({
   );
 
   const state = usePluginsPanelState(cwd, effectiveForm, initialExpandPluginId);
+  const botMode = effectiveForm.uiShellMode === "bot";
+  const [market, setMarket] = useState(botMode);
+  useSyncOnChange([initialExpandPluginId], () => {
+    if (initialExpandPluginId) setMarket(false);
+  });
+  const changeView = (next: boolean) => {
+    state.setNotice(null);
+    state.setConfirmRemoveId(null);
+    setMarket(next);
+  };
+  const manage = (id: string) => {
+    changeView(false);
+    state.setFilter("all");
+    state.setSearch(id);
+    requestAnimationFrame(() => {
+      const card = panelRef.current?.querySelector<HTMLElement>(`[data-plugin-id="${CSS.escape(id)}"]`);
+      card?.scrollIntoView({ block: "nearest" });
+      card?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus({ preventScroll: true });
+    });
+  };
   const slotsVersion = useSyncExternalStore(
     clientSlotsRegistry.subscribe,
     clientSlotsRegistry.getVersion,
@@ -129,7 +151,15 @@ export function PluginsSettingsPanel({
 
   return (
     <div ref={panelRef} className="plugins-panel">
-      <PluginsHeaderBar
+      <nav className="plugin-market-nav" aria-label="插件中心">
+        <button type="button" aria-pressed={!market} onClick={() => changeView(false)}>
+          <Blocks size={16} />插件管理
+        </button>
+        <button type="button" aria-pressed={market} onClick={() => changeView(true)}>
+          <Store size={16} />插件市场
+        </button>
+      </nav>
+      {!market && <PluginsHeaderBar
         cwd={cwd}
         busy={busy}
         search={state.search}
@@ -137,13 +167,22 @@ export function PluginsSettingsPanel({
         filter={state.filter}
         onChangeFilter={state.setFilter}
         filterTabs={filterTabs}
+        total={state.total}
+        onSkills={state.pluginsQuery.data?.some(item => item.id === "prompt-context") ? () => {
+          state.setSearch("技能管理");
+          state.setFilter("all");
+          state.setEditingConfigId("prompt-context");
+          requestAnimationFrame(() => panelRef.current?.querySelector<HTMLInputElement>(
+            '[aria-label="搜索 Agent 技能"]',
+          )?.focus());
+        } : undefined}
         updatableCount={state.updatableCount}
         onOpenInstall={(ch) => {
           state.setNotice(null);
           state.setInstallChannel(ch);
         }}
         onRunTask={(task) => state.actionMutation.mutate(task)}
-      />
+      />}
 
           <AnimatePresence initial={false}>
             {state.notice !== null && (
@@ -163,6 +202,13 @@ export function PluginsSettingsPanel({
             )}
           </AnimatePresence>
 
+          {market ? (
+            <PluginMarketPanel key={cwd} cwd={cwd} botMode={botMode}
+              plugins={state.pluginsQuery.data} clientErrors={state.clientErrors}
+              onManage={manage} onInstallOther={() => state.setInstallChannel("local")}
+              onResult={state.applyMutationResult} onDismiss={onDismissHub}
+              onSyncAppSetting={handleSyncAppSetting} />
+          ) : <>
           {showTrustCard && currentTrust !== undefined && (
             <div className={`plugins-trust-banner${currentTrust.trusted ? " trusted" : ""}`}>
               <div className="plugins-trust-body">
@@ -255,6 +301,7 @@ export function PluginsSettingsPanel({
             </div>
           )}
 
+          </>}
       <AnimatePresence>
         {state.installChannel !== null && (
           <InstallPluginDialog

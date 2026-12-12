@@ -136,7 +136,7 @@ export function isWorkspaceCheckpoint(value: unknown): value is WorkspaceCheckpo
     && typeof item.ref === "string";
 }
 
-export async function diffWorkspaceCheckpoint(checkpoint: WorkspaceCheckpoint): Promise<WorkspaceCheckpointDiff> {
+export async function diffWorkspaceCheckpoint(checkpoint: WorkspaceCheckpoint, previewPaths?: string[]): Promise<WorkspaceCheckpointDiff> {
   const currentTree = await worktreeTree(checkpoint.root);
   const currentIndex = await indexTree(checkpoint.root);
   const result = await runGit(checkpoint.root, [
@@ -148,7 +148,18 @@ export async function diffWorkspaceCheckpoint(checkpoint: WorkspaceCheckpoint): 
     "--",
   ]);
   const files = result.stdout.toString("utf8").split(/\r?\n/).map((item) => item.trim()).filter(Boolean);
+  let preview: WorkspaceCheckpointDiff["preview"];
+  if (previewPaths?.length && currentIndex === checkpoint.indexTree && /^[a-f0-9]{40,64}$/.test(checkpoint.tree)) {
+    const patch = await runGit(checkpoint.root, [
+      "--literal-pathspecs", "-c", "core.quotePath=false", "diff", "--no-renames", "--no-ext-diff",
+      "--no-textconv", "--unified=3", checkpoint.tree, currentTree, "--", ...previewPaths,
+    ]);
+    if (patch.stdout.length <= 4 * 1024 * 1024) {
+      preview = { root: checkpoint.root, diff: patch.stdout.toString("utf8") };
+    }
+  }
   return {
+    ...(preview ? { preview } : {}),
     changed: currentTree !== checkpoint.tree || currentIndex !== checkpoint.indexTree,
     files,
     indexChanged: currentIndex !== checkpoint.indexTree,

@@ -1,0 +1,48 @@
+@layer components {
+  .schedule-dialog {
+    width: min(560px, calc(100vw - 32px));
+    padding: 0;
+    margin: auto;
+    border: 0;
+    border-radius: 8px;
+    color: var(--qj-text-primary);
+    background: transparent;
+    overflow: visible;
+  }
+
+  .schedule-dialog::backdrop {
+    background: color-mix(in srgb, var(--qj-bg-sidebar) 55%, transparent);
+  }
+
+  .schedule-dialog form.schedule-editor {
+    padding-block-end: 0;
+    scroll-padding-block-end: 76px;
+  }
+
+  .schedule-dialog form.schedule-editor > footer {
+    position: sticky;
+    bottom: 0;
+    padding-block-end: 16px;
+    background: inherit;
+  }
+
+  .schedule-dialog .schedule-once {
+    grid-column: span 2;
+  }
+
+  .schedule-dialog [role="alert"] {
+    font-size: var(--qj-font-size-sm, 13px);
+    color: var(--qj-status-danger);
+    margin-bottom: 12px;
+  }
+
+  @media (max-width: 480px) {
+    .schedule-dialog .schedule-editor-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .schedule-dialog .schedule-once {
+      grid-column: auto;
+    }
+  }
+}

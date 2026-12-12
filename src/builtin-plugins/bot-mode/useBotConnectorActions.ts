@@ -14,6 +14,8 @@ import type {
 import type { ConnectorCatalogEntry, ResolvedConnectorState } from "./botConnectorCatalog";
 import type { ConnectorModalKind } from "./BotConnectorModals";
 import type { GitHubDeviceFlowStartResult } from "@qianji/protocol";
+import { reconnectBotMcp } from "./botMcpConnection";
+import { useBotMutation } from "./botMutation";
 import { botDataStore, useBotController } from "./botStore";
 
 const nowMs = (): number => Date.now();
@@ -34,6 +36,7 @@ export function useBotConnectorActions({
   const workspaceService = useFrontendService("workspaceService", ctx);
   const navigationService = useFrontendService("navigationService", ctx);
 
+  const mutate = useBotMutation(navigationService);
   const [oauthBusy, setOauthBusy] = useState(false);
   const [githubModalOpen, setGithubModalOpen] = useState(false);
   const [githubDeviceFlow, setGithubDeviceFlow] = useState<GitHubDeviceFlowStartResult | null>(null);
@@ -43,22 +46,21 @@ export function useBotConnectorActions({
   const deviceFlowSessionRef = useRef(0);
 
   const saveMcpServerConfig = async (serverConfig: McpServerConfig) => {
-    if (!rpcService) return;
-    const saved = await rpcService.call("bot.mcp.save", {
+    const saved = await mutate("保存 MCP", () => rpcService?.call("bot.mcp.save", {
       server: serverConfig,
-    });
-    if (saved?.snapshot) botDataStore.set(saved.snapshot);
-    await rpcService.call("mcp.reconnect", { serverId: serverConfig.id }).catch(() => undefined);
+    }), (r) => !!r.snapshot);
+    if (!saved || !rpcService) return false;
+    botDataStore.set(saved.snapshot);
+    const connected = await reconnectBotMcp(rpcService, serverConfig.id);
     await ctrl.refresh();
+    if (!connected) navigationService?.showToast("MCP 配置已保存，未能连接，请检查服务后重试", "warning");
+    return connected;
   };
 
-  const removeMcpServerConfig = async (serverId?: string) => {
-    if (!rpcService || !serverId) return;
-    const removed = await rpcService.call("bot.mcp.remove", {
-      serverId,
-    });
-    if (removed?.snapshot) botDataStore.set(removed.snapshot);
-    await rpcService.call("mcp.reconnect", {}).catch(() => undefined);
+  const removeMcpServerConfig = async (serverId: string) => {
+    const removed = await mutate("移除 MCP", () => rpcService?.call("bot.mcp.remove", { serverId }), (r) => !!r.snapshot);
+    if (removed) botDataStore.set(removed.snapshot);
+    return !!removed;
   };
 
   const cancelGitHubDeviceFlow = () => {
@@ -80,7 +82,10 @@ export function useBotConnectorActions({
       .call("bot.connector.githubDeviceFlowPoll", { flowId: flow.flowId })
       .then(async (pollRes) => {
         if (deviceFlowSessionRef.current !== sessionToken) return;
-        if (pollRes.serverConfig) await saveMcpServerConfig(pollRes.serverConfig);
+        if (pollRes.serverConfig && !await saveMcpServerConfig(pollRes.serverConfig)) {
+          cancelGitHubDeviceFlow();
+          return;
+        }
         if (pollRes.snapshot) botDataStore.set(pollRes.snapshot);
         setGithubDeviceFlow(null);
         setOauthBusy(false);
@@ -109,7 +114,7 @@ export function useBotConnectorActions({
           forceInteractive,
         });
         if (res.status === "connected") {
-          if (res.serverConfig) await saveMcpServerConfig(res.serverConfig);
+          if (res.serverConfig && !await saveMcpServerConfig(res.serverConfig)) return;
           if (res.snapshot) botDataStore.set(res.snapshot);
           navigationService?.showToast(
             `已登录授权并连接 GitHub${res.accountLabel ? `（${res.accountLabel}）` : ""}`,
@@ -152,8 +157,7 @@ export function useBotConnectorActions({
           mcpUrl: entry.mcpPreset.url,
           trustedReadOnly: entry.mcpPreset.trustedReadOnly,
         });
-        await saveMcpServerConfig(res.serverConfig);
-        if (res.snapshot) botDataStore.set(res.snapshot);
+        if (!await saveMcpServerConfig(res.serverConfig)) return;
         navigationService?.showToast(`已完成官方 OAuth 2.1 授权并连接 ${entry.name}`, "info");
       } catch (err) {
         navigationService?.showToast(err instanceof Error ? err.message : "OAuth 授权未完成", "warning");
@@ -164,7 +168,7 @@ export function useBotConnectorActions({
     }
 
     if (entry.authMode === "mcp-direct" && entry.mcpPreset) {
-      await saveMcpServerConfig({
+      if (!await saveMcpServerConfig({
         id: entry.mcpPreset.serverId,
         name: entry.mcpPreset.name,
         enabled: true,
@@ -177,8 +181,8 @@ export function useBotConnectorActions({
         url: entry.mcpPreset.url,
         headers: {},
         trustedReadOnly: entry.mcpPreset.trustedReadOnly,
-      });
-      await ctrl.configureBot({
+      })) return;
+      if (!await ctrl.configureBot({
         appPolicies: {
           [entry.id]: {
             connected: true,
@@ -188,7 +192,7 @@ export function useBotConnectorActions({
             policy: entry.mcpPreset.trustedReadOnly ? "read-only-auto" : "low-risk-auto",
           },
         },
-      });
+      })) return;
       navigationService?.showToast(`已连接 ${entry.name}`, "info");
       return;
     }
@@ -223,7 +227,7 @@ export function useBotConnectorActions({
     if (entry.authMode === "folder-picker") {
       const picked = await workspaceService?.pickFolder().catch(() => null);
       if (!picked?.trim()) return;
-      await ctrl.configureBot({
+      if (!await ctrl.configureBot({
         meetingsIm: { meetingNotesEnabled: true, meetingNotesDir: picked.trim() },
         appPolicies: {
           [entry.id]: {
@@ -234,7 +238,7 @@ export function useBotConnectorActions({
             policy: "read-only-auto",
           },
         },
-      });
+      })) return;
       await ctrl.testConnector("meeting_notes");
       return;
     }
@@ -245,33 +249,28 @@ export function useBotConnectorActions({
   const handleDisconnect = async () => {
     if (!entry) return;
     if ((entry.authMode === "plugin" || entry.authMode === "browser") && entry.pluginItem) {
-      await rpcService?.call("bot.connector.pluginDisconnect", { connectorId: entry.id }).catch(() => undefined);
+      if (!await mutate("断开插件", () => rpcService?.call("bot.connector.pluginDisconnect", { connectorId: entry.id }), (r) => r.ok)) return;
       onPluginMutated?.();
       navigationService?.showToast(`已断开「${entry.name}」`, "info");
       return;
     }
     if (entry.authMode === "github-mcp") {
-      const res = await rpcService
-        ?.call("bot.connector.githubOAuthDisconnect", {})
-        .catch(() => undefined);
-      if (entry.mcpPreset) {
-        await removeMcpServerConfig(entry.mcpPreset.serverId);
-      }
-      if (res?.snapshot) botDataStore.set(res.snapshot);
+      const res = await mutate("断开 GitHub", () => rpcService?.call("bot.connector.githubOAuthDisconnect", {}), (r) => r.ok);
+      if (!res) return;
+      if (entry.mcpPreset && !await removeMcpServerConfig(entry.mcpPreset.serverId)) return;
+      if (res.snapshot && !entry.mcpPreset) botDataStore.set(res.snapshot);
       await ctrl.refresh();
       navigationService?.showToast(`已断开「${entry.name}」`, "info");
       return;
     }
     if (entry.mcpPreset) {
-      await rpcService
-        ?.call("bot.connector.oauthDisconnect", {
-          serverId: entry.mcpPreset.serverId,
-          connectorId: entry.id,
-        })
-        .catch(() => undefined);
-      await removeMcpServerConfig(entry.mcpPreset.serverId);
+      const serverId = entry.mcpPreset.serverId;
+      if (!await mutate("断开授权", () => rpcService?.call("bot.connector.oauthDisconnect", {
+        serverId, connectorId: entry.id,
+      }), (r) => r.ok)) return;
+      if (!await removeMcpServerConfig(serverId)) return;
     }
-    await ctrl.configureBot({
+    if (!await ctrl.configureBot({
       appPolicies: { [entry.id]: null },
       ...(entry.id === "github" ? { github: { enabled: false } } : {}),
       ...(entry.id === "notion" ? { notion: { enabled: false } } : {}),
@@ -280,7 +279,7 @@ export function useBotConnectorActions({
       ...(entry.id === "meeting_notes" ? { meetingsIm: { meetingNotesEnabled: false } } : {}),
       ...(entry.id === "custom_webhook" ? { customWebhook: { enabled: false } } : {}),
       ...(entry.id === "gmail" || entry.id === "outlook" || entry.id === "imap_email" ? { email: { enabled: false } } : {}),
-    });
+    })) return;
     navigationService?.showToast(`已断开「${entry.name}」`, "info");
   };
 

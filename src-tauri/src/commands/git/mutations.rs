@@ -1,7 +1,7 @@
 //! Staging, unstaging, restoring files, and applying hunk patches to the index or worktree.
 
 use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Stdio;
 
 use super::{repository_toplevel, run_git_path_command, validate_git_paths};
@@ -10,54 +10,39 @@ use crate::platform::hidden_command;
 
 #[tauri::command(async)]
 pub(crate) fn git_restore_files(cwd: String, paths: Vec<String>) -> Result<(), AppError> {
-    let root = PathBuf::from(&cwd);
-    if !root.is_dir() {
-        return Err(AppError::NotFound("workspace no longer exists".to_string()));
-    }
-    if paths.is_empty() {
-        return Err(AppError::InvalidInput("no paths to restore".to_string()));
-    }
-    let mut restore_args = vec!["restore".to_string(), "--".to_string()];
-    restore_args.extend(paths.iter().cloned());
-    let output = hidden_command("git")
-        .args(&restore_args)
+    let root = repository_toplevel(&validate_git_paths(&cwd, &paths)?)?;
+    // Even a literal directory pathspec would restore all descendants.
+    let listed = hidden_command("git")
+        .args(["--literal-pathspecs", "ls-files", "-z", "--"])
+        .args(&paths)
         .current_dir(&root)
         .output()
-        .map_err(|err| AppError::Process(format!("failed to run git restore: {err}")))?;
-    if output.status.success() {
-        return Ok(());
+        .map_err(|err| AppError::Process(format!("failed to list paths: {err}")))?;
+    let tracked: std::collections::HashSet<_> = listed
+        .stdout
+        .split(|byte| *byte == 0)
+        .filter(|path| !path.is_empty())
+        .collect();
+    if !listed.status.success()
+        || tracked.len() != paths.len()
+        || !paths.iter().all(|path| tracked.contains(path.as_bytes()))
+    {
+        return Err(AppError::InvalidInput(
+            "select exact tracked file paths relative to the repository".to_string(),
+        ));
     }
-    // Older Git: fall back to checkout --
-    let mut checkout_args = vec!["checkout".to_string(), "--".to_string()];
-    checkout_args.extend(paths);
-    let retry = hidden_command("git")
-        .args(&checkout_args)
-        .current_dir(&root)
-        .output()
-        .map_err(|err| AppError::Process(format!("failed to run git checkout: {err}")))?;
-    if retry.status.success() {
-        return Ok(());
-    }
-    let err = String::from_utf8_lossy(&output.stderr).trim().to_string();
-    let err2 = String::from_utf8_lossy(&retry.stderr).trim().to_string();
-    Err(AppError::Git(if !err.is_empty() {
-        err
-    } else if !err2.is_empty() {
-        err2
-    } else {
-        "git restore failed".to_string()
-    }))
+    run_git_path_command(&root, &["restore", "--worktree"], &paths)
 }
 
 #[tauri::command(async)]
 pub(crate) fn git_stage_files(cwd: String, paths: Vec<String>) -> Result<(), AppError> {
-    let root = validate_git_paths(&cwd, &paths)?;
+    let root = repository_toplevel(&validate_git_paths(&cwd, &paths)?)?;
     run_git_path_command(&root, &["add"], &paths)
 }
 
 #[tauri::command(async)]
 pub(crate) fn git_unstage_files(cwd: String, paths: Vec<String>) -> Result<(), AppError> {
-    let root = validate_git_paths(&cwd, &paths)?;
+    let root = repository_toplevel(&validate_git_paths(&cwd, &paths)?)?;
     match run_git_path_command(&root, &["restore", "--staged"], &paths) {
         Ok(()) => Ok(()),
         Err(first_error) => run_git_path_command(&root, &["reset", "HEAD"], &paths)
@@ -129,6 +114,26 @@ mod tests {
         git_commit_snapshot, git_list_commits, git_review_snapshot, git_snapshot,
     };
     use crate::commands::git::{fixture_repository, run_git};
+
+    #[test]
+    fn restore_is_root_relative_and_never_expands_directory_or_glob() {
+        let repo = fixture_repository("restore", "original\n");
+        let nested = repo.join("docs");
+        fs::create_dir(&nested).unwrap();
+        let cwd = nested.to_string_lossy().to_string();
+        fs::write(nested.join("notes.txt"), "initial\n").unwrap();
+        git_stage_files(cwd.clone(), vec!["docs/notes.txt".into()]).unwrap();
+        fs::write(repo.join("notes.txt"), "mine\n").unwrap();
+        fs::write(nested.join("notes.txt"), "changed\n").unwrap();
+        for path in ["docs", ".", "*.txt", ":(glob)**", "docs/../notes.txt"] {
+            assert!(git_restore_files(cwd.clone(), vec![path.into()]).is_err());
+        }
+        assert_eq!(fs::read(nested.join("notes.txt")).unwrap(), b"changed\n");
+        git_restore_files(cwd, vec!["docs/notes.txt".into()]).unwrap();
+        assert_eq!(fs::read(nested.join("notes.txt")).unwrap(), b"initial\n");
+        assert_eq!(fs::read(repo.join("notes.txt")).unwrap(), b"mine\n");
+        fs::remove_dir_all(repo).unwrap();
+    }
 
     #[test]
     fn stages_and_unstages_selected_files() {

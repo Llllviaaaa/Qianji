@@ -4,6 +4,7 @@
  */
 import {
   useCallback,
+  useContext,
   useEffect,
   useRef,
   useState,
@@ -21,6 +22,7 @@ import {
 } from "lucide-react";
 import {
   useFrontendService,
+  useNavigationState,
   useSessionState,
   useWorkbenchState,
   useWorkspaceState,
@@ -39,7 +41,9 @@ import {
   listAvailableWorkbenchPanes,
   MIN_SIDE_BY_SIDE_WIDTH,
   resolvePaneTitle,
+  splitAction,
   stackTree,
+  WorkSurfaceWidth,
   useSlotRegistryVersion,
   type WorkbenchTileSash,
 } from "./tilingHelpers";
@@ -98,7 +102,9 @@ export function CoreWorkbenchTilingGrid({
   const maximizedPaneId = propMaximizedPaneId !== undefined ? propMaximizedPaneId : (workbench?.maximizedPaneId ?? null);
   const rightMaximized = workbench?.rightMaximized ?? false;
   const inspectorOpen = workbench?.inspectorOpen ?? false;
-  const twoPaneDirection = workbench?.twoPaneDirection ?? "vertical";
+  const surfaceWidth = useContext(WorkSurfaceWidth);
+  const navigation = useNavigationState(ctx);
+  const navigationService = useFrontendService("navigationService", ctx);
   const fileDrawerOpen = workbench?.fileDrawerOpen ?? true;
   const git = workspace?.git ?? null;
 
@@ -106,6 +112,7 @@ export function CoreWorkbenchTilingGrid({
   const [sideChatVisited, setSideChatVisited] = useState(false);
   const [prevSessionFile, setPrevSessionFile] = useState<string | null>(sessionFile);
   const [dragState, setDragState] = useState<ActivePaneDrag | null>(null);
+  const [switcherId, setSwitcherId] = useState<string | null>(null);
   const gridRef = useRef<HTMLDivElement | null>(null);
   const [gridElement, setGridElement] = useState<HTMLDivElement | null>(null);
   const attachGrid = useCallback((node: HTMLDivElement | null) => {
@@ -139,6 +146,32 @@ export function CoreWorkbenchTilingGrid({
     : fullMaximized && activePanes.length > 0
       ? (activePanes[0] ?? null)
       : null;
+  if (switcherId !== null && (!activePanes.includes(switcherId) || (visibleMaximizedId && visibleMaximizedId !== switcherId))) {
+    setSwitcherId(null);
+  }
+  // A pinned sidebar can already be out of flow on a narrow window.
+  const occupied = typeof window === "undefined" ? 0 : Math.max(0, window.innerWidth - surfaceWidth);
+  const sidebarWidth = navigation?.sidebarVisible ? Math.min(occupied, navigation.sidebarWidth) : 0;
+  const split = splitAction(tileLayout.hasHorizontalSplit, surfaceWidth, sidebarWidth);
+  const splitControl = activePanes.length === 2 && !fullMaximized ? (
+    <button
+      type="button"
+      className="pid-wb-icon-btn"
+      title={split.label}
+      aria-label={split.label}
+      aria-disabled={split.action === "narrow"}
+      onClick={() => {
+        if (split.action === "narrow") {
+          navigationService?.showToast(split.label, "info");
+          return;
+        }
+        if (split.action === "collapse") navigationService?.setSidebarVisible(false);
+        workbenchService?.setTwoPaneDirection(split.action === "stack" ? "vertical" : "horizontal");
+      }}
+    >
+      {tileLayout.hasHorizontalSplit ? <Rows2 size={13} /> : <Columns2 size={13} />}
+    </button>
+  ) : null;
 
   const beginSashDrag = useCallback((sash: WorkbenchTileSash, event: ReactPointerEvent<HTMLDivElement>) => {
     const el = gridRef.current;
@@ -200,6 +233,7 @@ export function CoreWorkbenchTilingGrid({
       if (!activated) {
         if (Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY) < 6) return;
         activated = true;
+        setSwitcherId(null);
         document.body.classList.add("workbench-pane-dragging");
       }
       latestTarget = hitTestPaneTarget(gridRef.current, paneId, moveEvent.clientX, moveEvent.clientY);
@@ -329,7 +363,9 @@ export function CoreWorkbenchTilingGrid({
                   reviewCount={reviewCount}
                   isGitRepository={git?.isRepository === true}
                   fileDrawerOpen={fileDrawerOpen}
-                  twoPaneDirection={twoPaneDirection}
+                  splitControl={splitControl}
+                  menuOpen={switcherId === paneId}
+                  onMenuChange={setSwitcherId}
                   paneMaximized={paneMaximized}
                   maxTitle={maxTitle}
                   closeTitle={closeTitle}
@@ -364,21 +400,7 @@ export function CoreWorkbenchTilingGrid({
                       ? {
                           paneControls: (
                             <>
-                              {activePanes.length === 2 && !paneMaximized && (
-                                <button
-                                  type="button"
-                                  className="pid-wb-icon-btn"
-                                  title={twoPaneDirection === "horizontal" ? "切换为上下分屏" : "切换为左右分屏"}
-                                  aria-label={twoPaneDirection === "horizontal" ? "切换为上下分屏" : "切换为左右分屏"}
-                                  onClick={() =>
-                                    workbenchService?.setTwoPaneDirection(
-                                      twoPaneDirection === "horizontal" ? "vertical" : "horizontal",
-                                    )
-                                  }
-                                >
-                                  {twoPaneDirection === "horizontal" ? <Rows2 size={13} /> : <Columns2 size={13} />}
-                                </button>
-                              )}
+                              {splitControl}
                               <button
                                 type="button"
                                 className="pid-wb-icon-btn"

@@ -782,6 +782,7 @@ export interface WorkbenchServiceBridge extends FrontendSubscribableService {
 }
 
 export interface ComposerServiceBridge extends FrontendSubscribableService {
+  prepareDraftCommit(sessionKey?: string): () => void;
   onFocusInput(listener: (sessionKey: string) => boolean | void): () => void;
   focusInput(sessionKey?: string): boolean;
   registerSlashInterceptor(interceptor: ClientSlashInterceptorContribution): () => void;

@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import type { McpServerStatus } from "@qianji/protocol";
 import { Check, Pencil, RefreshCw, Trash2 } from "lucide-react";
 import type { AppSettings, McpServerConfig } from "../../types";
-import { parseKeyValuePairs, parseShellArgLine, type Notice } from "./pluginHelpers";
+import { formatShellArgLine, parseKeyValuePairs, parseShellArgLine, type Notice } from "./pluginHelpers";
 import { McpAddServerSection } from "./McpAddServerSection";
 import { McpInspectorPanel } from "./McpInspectorPanel";
 
@@ -68,7 +68,7 @@ export function McpCapabilityDrawer({
     }
     setEditingId(srv.id);
     setEditName(srv.name);
-    setEditTarget(srv.transport === "http" ? srv.url : [srv.command, ...srv.args].join(" "));
+    setEditTarget(srv.transport === "http" ? srv.url : formatShellArgLine([srv.command, ...srv.args]));
     setEditCwd(srv.cwd);
     setEditEnvLine("");
     setEditReadOnly(srv.trustedReadOnly);
@@ -100,7 +100,7 @@ export function McpCapabilityDrawer({
     const tokens = parseShellArgLine(editTarget.trim());
     const [command, ...args] = tokens;
     if (!command) {
-      onNotify({ kind: "error", text: "STDIO 启动命令不能为空。" });
+      onNotify({ kind: "error", text: "请填写启动命令，检查路径和参数的引号是否成对。" });
       return;
     }
     upsertServer(
@@ -154,7 +154,7 @@ export function McpCapabilityDrawer({
           onClick={() => onReconnectMcp(undefined)}
         >
           <RefreshCw size={12.5} />
-          <span>重连全部</span>
+          <span>{mcpReconnecting ? "正在连接…" : "重连全部"}</span>
         </button>
       </div>
 
@@ -172,7 +172,7 @@ export function McpCapabilityDrawer({
           <div className="plugin-mcp-server-list">
             {servers.map((srv) => {
               const st = statusMap.get(srv.id);
-              const cmdSummary = srv.transport === "http" ? srv.url : [srv.command, ...srv.args].join(" ");
+              const cmdSummary = srv.transport === "http" ? srv.url : formatShellArgLine([srv.command, ...srv.args]);
               const isEditing = editingId === srv.id;
               return (
                 <div key={srv.id} className="mcp-server-card" data-mcp-server-id={srv.id}>

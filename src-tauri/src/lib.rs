@@ -5,6 +5,7 @@ mod commands;
 #[cfg(windows)]
 mod computer;
 mod config;
+mod desktop_update;
 mod error;
 mod extensions;
 mod harness_host;
@@ -302,6 +303,8 @@ pub fn run() {
 
     let app = builder
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(desktop_update::UpdateState::default())
         .plugin(tauri_plugin_dialog::init())
         .manage(AppState {
             settings: Mutex::new(settings),
@@ -351,6 +354,9 @@ pub fn run() {
             _ => {}
         })
         .invoke_handler(tauri::generate_handler![
+            desktop_update::desktop_update_check,
+            desktop_update::desktop_update_download,
+            desktop_update::desktop_update_install,
             quit_app,
             set_streaming_guard,
             desktop_log::log_frontend_error,

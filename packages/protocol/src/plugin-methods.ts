@@ -75,8 +75,37 @@ export interface PluginClientError {
 /** How an external plugin was installed. */
 export type PluginInstallChannel = "local" | "archive" | "git" | "npm";
 
+export interface PluginMarketItem {
+  id: string;
+  name: string;
+  description: string;
+  author: string;
+  sourceUrl: string;
+  version: string;
+  category: string;
+  keywords: string[];
+  capabilities: string[];
+  compatibility: string;
+  targets: PluginTargetMode[];
+  kind: "builtin" | "market";
+  status: "available" | "installed" | "update" | "blocked" | "builtin";
+  installedVersion?: string;
+  reason?: string;
+}
+
+export interface PluginMarketListResult {
+  items: PluginMarketItem[];
+}
+
+/** Only an ID and exact version from the packaged catalog. No arbitrary source or destination. */
+export interface PluginMarketInstallParams {
+  id: string;
+  version: string;
+  workspace?: string;
+}
+
 export interface PluginInstallOrigin {
-  channel: PluginInstallChannel;
+  channel: PluginInstallChannel | "market";
   /** Original path, package specifier, or repository URL. */
   spec: string;
   installedAt: string;
@@ -268,6 +297,8 @@ export interface WorkspaceTrustChangedNotification {
 /** Declared shapes of the plugin and workspace-trust methods. */
 export interface PluginRpcMethodMap {
   "plugin.list": { params: PluginListParams; result: PluginListResult };
+  "plugin.market.list": { params: PluginListParams; result: PluginMarketListResult };
+  "plugin.market.install": { params: PluginMarketInstallParams; result: PluginMutationResult };
   "plugin.enable": { params: PluginToggleParams; result: PluginMutationResult };
   "plugin.disable": { params: PluginToggleParams; result: PluginMutationResult };
   "plugin.configure": { params: PluginConfigureParams; result: PluginMutationResult };

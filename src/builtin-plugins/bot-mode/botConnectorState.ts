@@ -54,7 +54,7 @@ export function resolveConnectorState(
     const customMcpCfg = mcpServers.find((s) => s.id === "preset-mcp-gmail");
     const customMcpSt = mcpStatus.find((s) => s.id === "preset-mcp-gmail");
     const mcpEnabled = Boolean(customMcpCfg?.enabled);
-    const connected = Boolean(appPol?.connected) || mcpEnabled || isImap;
+    const connected = !!customMcpSt?.connected || Boolean(appPol?.connected && appPol.authKind === "oauth") || (isImap && !!em.lastSyncAt && !em.lastError);
     const lastSyncAt = appPol?.lastSyncAt ?? (isImap ? em.lastSyncAt : undefined);
     const syncTime = formatSyncShort(lastSyncAt);
     const statusLabel = customMcpSt?.connected
@@ -62,7 +62,7 @@ export function resolveConnectorState(
       : syncTime
         ? `已同步 ${syncTime}`
         : connected
-          ? "已同步"
+          ? "已授权，待同步"
           : "未连接";
     return {
       connected,
@@ -137,7 +137,7 @@ export function resolveConnectorState(
     const gh = cfgs.github ?? { enabled: false, permission: "read-only" as const, watchedRepos: [], hasToken: false };
     const isNative = gh.enabled && (gh.watchedRepos.length > 0 || Boolean(gh.hasToken));
     const mcpEnabled = Boolean(presetCfg?.enabled);
-    const connected = Boolean(appPol?.connected) || mcpEnabled || isNative;
+    const connected = Boolean(presetSt?.connected) || isNative || (!mcpEnabled && !!appPol?.connected);
     const lastSyncAt = gh.lastSyncAt ?? appPol?.lastSyncAt;
     return {
       connected,
@@ -169,7 +169,7 @@ export function resolveConnectorState(
     const sl = cfgs.slack ?? { enabled: false, permission: "ask-write" as const, channelLabel: "", hasWebhookUrl: false };
     const isWebhook = sl.enabled && Boolean(sl.hasWebhookUrl);
     const mcpEnabled = Boolean(presetCfg?.enabled);
-    const connected = Boolean(appPol?.connected) || mcpEnabled || isWebhook;
+    const connected = Boolean(presetSt?.connected) || isWebhook;
     return {
       connected,
       statusLabel: presetSt?.connected ? `已连接 · ${presetSt.toolCount} 工具` : connected ? "已连接" : "未连接",
@@ -186,9 +186,8 @@ export function resolveConnectorState(
   }
 
   if (preset) {
-    const mcpConnected = Boolean(presetCfg?.enabled);
+    const mcpConnected = Boolean(presetCfg?.enabled && presetSt?.connected);
     const connected =
-      Boolean(appPol?.connected) ||
       mcpConnected ||
       (entry.id === "notion" && Boolean(cfgs.notion?.enabled && cfgs.notion.hasToken));
     const policyTier = appPol?.policy ?? (presetCfg?.trustedReadOnly ? "strict-read-only" : "low-risk-auto");

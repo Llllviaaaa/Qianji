@@ -2,7 +2,7 @@
  * Reactive UI & Snapshot state atoms for `bot-mode` (`src/builtin-plugins/bot-mode/botUiAtoms.ts`).
  */
 import type { UnattendedPermission } from "@qianji/protocol";
-import type { SessionServiceSnapshot } from "@qianji/client";
+import type { AttachmentPayload, SessionServiceSnapshot } from "@qianji/client";
 import { createReactiveStore, useStoreValue } from "@qianji/client-store";
 import type {
   Frequency,
@@ -117,7 +117,24 @@ export interface BotDismissedIdeaSummary {
   readonly title: string;
 }
 
-export interface BotUiState {
+export interface BotDraft {
+  readonly composerDraft: string;
+  readonly quotedText: string | null;
+  readonly composerApps: readonly string[];
+  readonly composerAttachments: readonly AttachmentPayload[];
+  readonly stagingCount: number;
+  readonly pendingAutoSendPrompt: string | null;
+  readonly sending: boolean;
+  readonly sendFailed: boolean;
+}
+
+export const EMPTY_BOT_DRAFT: BotDraft = {
+  composerDraft: "", quotedText: null, composerApps: [], composerAttachments: [],
+  stagingCount: 0, pendingAutoSendPrompt: null, sending: false, sendFailed: false,
+};
+
+export interface BotUiState extends BotDraft {
+  readonly savedDrafts: ReadonlyMap<string | null, BotDraft>;
   readonly activeView: BotRailView;
   readonly chatDrawerOpen: boolean;
   readonly chatDrawerPinned: boolean;
@@ -135,8 +152,6 @@ export interface BotUiState {
   readonly suspendedForHostSettings: boolean;
   readonly modalNonce: number;
   readonly moreMenuOpen: boolean;
-  readonly composerDraft: string;
-  readonly quotedText: string | null;
   readonly voiceCallActive: boolean;
   readonly scheduledExpanded: boolean;
   readonly scheduledTasks: readonly BotScheduledSummary[];
@@ -145,18 +160,17 @@ export interface BotUiState {
   readonly memoryContent: string;
   readonly serverFeedback: string | null;
   readonly serverBusy: boolean;
+  readonly pendingActions: readonly string[];
   readonly activeConnectorId: string | null;
   readonly pluginConnectors: readonly BotPluginConnectorCatalogItem[];
   readonly mcpStatus: readonly McpServerStatus[];
   readonly availableModels: readonly BotCatalogModel[];
   readonly liveViewTargetUrl: string | null;
-  readonly composerApps: readonly string[];
   readonly activeDoc: BotDocumentItem | null;
   readonly activeFilePreview: BotActiveFilePreviewTarget | null;
   readonly activeSpace: BotSpaceSummary | null;
   readonly splitChatOpen: boolean;
   readonly splitChatWidth: number;
-  readonly pendingAutoSendPrompt: string | null;
   readonly activeIdeaId: string | null;
   readonly lastDismissedIdea: BotDismissedIdeaSummary | null;
   readonly activeGoalId: string | null;
@@ -170,6 +184,7 @@ export interface BotUiState {
 }
 
 export const INITIAL_BOT_UI_STATE: BotUiState = {
+  ...EMPTY_BOT_DRAFT, savedDrafts: new Map(),
   activeView: "chat",
   chatDrawerOpen: false,
   chatDrawerPinned: false,
@@ -187,8 +202,6 @@ export const INITIAL_BOT_UI_STATE: BotUiState = {
   suspendedForHostSettings: false,
   modalNonce: 0,
   moreMenuOpen: false,
-  composerDraft: "",
-  quotedText: null,
   voiceCallActive: false,
   scheduledExpanded: true,
   scheduledTasks: [
@@ -208,18 +221,17 @@ export const INITIAL_BOT_UI_STATE: BotUiState = {
   memoryContent: "",
   serverFeedback: null,
   serverBusy: false,
+  pendingActions: [],
   activeConnectorId: null,
   pluginConnectors: [],
   mcpStatus: [],
   availableModels: [],
   liveViewTargetUrl: null,
-  composerApps: [],
   activeDoc: null,
   activeFilePreview: null,
   activeSpace: null,
   splitChatOpen: false,
   splitChatWidth: DEFAULT_SPLIT_CHAT_WIDTH,
-  pendingAutoSendPrompt: null,
   activeIdeaId: null,
   lastDismissedIdea: null,
   activeGoalId: null,
@@ -243,10 +255,37 @@ export function useBotSnapshot(): BotSnapshotResult {
   return useStoreValue(botDataStore);
 }
 
+function switchDraft(prev: BotUiState, target: string | null | undefined): Partial<BotUiState> {
+  if (target === undefined || target === prev.activeSessionId) return {};
+  const savedDrafts = new Map(prev.savedDrafts);
+  const { composerDraft, quotedText, composerApps, composerAttachments, stagingCount,
+    pendingAutoSendPrompt, sending, sendFailed } = prev;
+  savedDrafts.set(prev.activeSessionId, { composerDraft, quotedText, composerApps,
+    composerAttachments, stagingCount, pendingAutoSendPrompt, sending, sendFailed });
+  const next = savedDrafts.get(target) ?? EMPTY_BOT_DRAFT;
+  savedDrafts.delete(target);
+  return { ...next, savedDrafts };
+}
+
+// Uploads and sends can finish after switching chats. Never apply them to the new chat.
+export function updateBotDraft(session: string | null, update: (draft: BotDraft) => Partial<BotDraft>): void {
+  botUiStore.set((prev) => {
+    if (session === prev.activeSessionId) return { ...prev, ...update(prev) };
+    const draft = prev.savedDrafts.get(session);
+    if (!draft) return prev;
+    const savedDrafts = new Map(prev.savedDrafts);
+    savedDrafts.set(session, { ...draft, ...update(draft) });
+    return { ...prev, savedDrafts };
+  });
+}
+
 export function patchBotUi(patch: Partial<BotUiState>): void {
+  const activeSessionId = patch.activeSessionId === botDataStore.get().mainSessionId ? null : patch.activeSessionId;
   botUiStore.set((prev) => ({
     ...prev,
+    ...switchDraft(prev, activeSessionId),
     ...patch,
+    ...(activeSessionId !== undefined ? { activeSessionId } : {}),
     ...(patch.splitChatWidth !== undefined
       ? { splitChatWidth: clampSplitChatWidth(patch.splitChatWidth) }
       : {}),
