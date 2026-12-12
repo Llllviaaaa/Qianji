@@ -1,3 +1,5 @@
+// Establish the cascade before App and its plugin views import component styles.
+import "./styles/index.css";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -9,7 +11,6 @@ import { queryClient } from "./lib/queryClient";
 import "@fontsource-variable/inter/wght.css";
 import "@fontsource-variable/noto-serif/wght.css";
 import "@fontsource-variable/jetbrains-mono/wght.css";
-import "./styles/index.css";
 
 // tokens.css defaults to the dark palette; until App reads settings, follow the system so the
 // first frames of a light window do not draw dark chips. App overwrites this once settings load.

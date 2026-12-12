@@ -17,6 +17,7 @@ import type {
   ConversationTurnSlotProps,
   SlotComponentProps,
 } from "@qianji/client-slots";
+import { useSlotScope } from "@qianji/client-slots";
 import { groupMessagesIntoTurns, singleLineExcerpt } from "./conversationHelpers";
 
 const EMPTY_MESSAGES: readonly UiMessage[] = [];
@@ -39,7 +40,9 @@ export function CoreConversationTurn({
   const composerService = useFrontendService("composerService");
   const navigationService = useFrontendService("navigationService");
   const { handle } = useSessionHandle(sessionId);
-  const canRewind = composerService?.hasRewindHandler() === true;
+  // The smart rewind controller and its checkpoint restore act on the main workspace.
+  const { isolated } = useSlotScope();
+  const canRewind = !isolated && composerService?.hasRewindHandler() === true;
 
   const handleRewind = useCallback(
     (message: UiMessage) => {
@@ -111,7 +114,7 @@ export function CoreConversationTurn({
           isLast: isLastTurn && assistantMessages.length === 0,
           isLastUserTurn,
           ...(canRewind ? { onRewind: handleRewind } : {}),
-          onEditAndResend: handleEditAndResend,
+          ...(!isolated ? { onEditAndResend: handleEditAndResend } : {}),
         })}
 
       {assistantMessages.map((msg, idx) => (

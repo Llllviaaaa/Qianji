@@ -5,16 +5,27 @@ import { changesEditedBy, sessionEditedPaths } from "../lib/sessionEdits";
 import type { GitSnapshot, UiMessage } from "../types";
 
 export function useSessionEditedFiles(cwd: string, git: GitSnapshot | null, messages: readonly UiMessage[]) {
+  return useSessionEdits(cwd, git, messages).files;
+}
+
+export function useSessionEdits(cwd: string, git: GitSnapshot | null, messages: readonly UiMessage[]) {
   const edited = useMemo(() => sessionEditedPaths(messages), [messages]);
-  const { data: root } = useQuery({
+  const enabled = Boolean(cwd && git?.isRepository && git.files.length && edited.length);
+  const query = useQuery({
     queryKey: ["session-git-root", cwd],
-    queryFn: () => agent.gitRepositoryRoot(cwd),
-    enabled: Boolean(cwd && git?.isRepository && git.files.length && edited.length),
+    queryFn: async () => {
+      const root = await agent.gitRepositoryRoot(cwd);
+      if (!root) throw new Error("无法定位 Git 仓库根目录");
+      return root;
+    },
+    enabled,
     staleTime: 60_000,
     retry: false,
   });
-  return useMemo(
+  const root = enabled && !query.isError ? query.data : null;
+  const files = useMemo(
     () => root && git?.isRepository ? changesEditedBy(git.files, edited, root, cwd) : [],
     [cwd, edited, git, root],
   );
+  return { files, error: enabled ? query.error : null, refetch: query.refetch, loading: enabled && query.isLoading };
 }

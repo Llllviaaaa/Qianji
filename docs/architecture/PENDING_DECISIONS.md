@@ -14,9 +14,8 @@
 - **Decision Needed**: Define selector stability policy for `global-skin` plugins (CSS custom property tokens `--qj-*` only vs class-name stability guarantees) before retiring `.pid-*` or remaining `@layer legacy` rules.
 
 ### PD-08: `window.__qianjiDiagramComponent` Global Bridge
-- **Location**: `src/lib/clientPluginBootstrap.ts` -> `plugins/diagram-viewer/client.tsx`.
-- **Why Deferred**: Bundled `diagram-viewer` currently consumes this window global; external diagram plugins could also rely on it if treated as public.
-- **Decision Needed**: Confirm migrating `plugins/diagram-viewer` to a typed `@qianji/client-slots` factory/component export and whether `window.__qianjiDiagramComponent` can be deprecated afterward.
+- The bundled viewer now uses the typed `host.diagram.block` factory for both engines. It displays the source when a renderer is unavailable. The offline SDK includes the same factory signature.
+- The compatibility bridge in `src/lib/clientPluginBootstrap.ts` remains available to external plugins. Deprecating or removing it still requires a compatibility decision.
 
 ---
 

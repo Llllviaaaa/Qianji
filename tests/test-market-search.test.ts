@@ -33,6 +33,14 @@ describe("market search", () => {
     expect(localMarketSearch(catalog, "  ")).toEqual(catalog);
   });
 
+  it("ranks a declared synonym above a literal fragment in an unrelated feature description", () => {
+    const flow = item("flow", "效率", ["工作流"], { capabilities: ["分步运行可重复工作流"] });
+    for (const list of [[flow, cleanup], [cleanup, flow]]) {
+      expect(localMarketSearch(list, "帮我把重复的行删掉")[0]).toBe(cleanup);
+      expect(localMarketSearch(list, "可重复工作流")[0]).toBe(flow);
+    }
+  });
+
   it("recommends compatible alternatives by favorites or installation, grounding reasons in the catalog", () => {
     const blocked = { ...cleanup, status: "blocked" } as const;
     const existing = item("tasks", "效率", ["里程碑"], { status: "installed" });

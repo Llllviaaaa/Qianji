@@ -1,3 +1,4 @@
+import { featuresOf, heroActionAvailable } from "../botFeatures";
 /** Task-Aware Live2D Co-Pilot Choreographer (`botTaskChoreographer.ts`). */
 import { createReactiveStore, useStoreValue } from "@qianji/client-store";
 import type { BotSnapshotResult } from "@qianji/protocol";
@@ -215,7 +216,13 @@ function buildIdleCheckInActions(snapshot: BotSnapshotResult, runningCount: numb
   return chips;
 }
 
-export function resolveTaskCompanionPresence(params: {
+export function resolveTaskCompanionPresence(params: Parameters<typeof resolvePresence>[0]): ResolvedTaskCompanionPresence {
+  const presence = resolvePresence(params);
+  const flags = featuresOf(params.snapshot);
+  return { ...presence, quickActions: presence.quickActions.filter(action => heroActionAvailable(flags, action.id)) };
+}
+
+function resolvePresence(params: {
   readonly ui: BotUiState;
   readonly snapshot: BotSnapshotResult;
   readonly isStreaming?: boolean;
@@ -235,7 +242,7 @@ export function resolveTaskCompanionPresence(params: {
   } = params;
   const activeHover = params.hoveredPreview !== undefined ? params.hoveredPreview : hoveredHeroTaskStore.get();
 
-  if (activeHover !== null) {
+  if (activeHover !== null && heroActionAvailable(featuresOf(snapshot), activeHover.id)) {
     return {
       phase: "hover-preview", badgeLabelZh: activeHover.badgeLabelZh, statusTone: "active",
       expression: activeHover.expression, action: activeHover.action,
@@ -284,7 +291,7 @@ export function resolveTaskCompanionPresence(params: {
     }
     return { phase: "thinking-stream", badgeLabelZh: "正在推演整理…", statusTone: "active", expression: "focused", action: "think", speechText: "正在综合上下文为你推演执行方案…", activeToolLabel: null, quickActions: [] };
   }
-  if (ui.serverBusy) {
+  if (featuresOf(snapshot).patrol && ui.pendingActions.includes("patrol-now")) {
     return { phase: "patrol-running", badgeLabelZh: "巡检运行中", statusTone: "active", expression: "patrol", action: "scan", speechText: "正在主动扫描工作区变更、待办与环境健康…", activeToolLabel: "正在执行 · 主动巡检", quickActions: [] };
   }
   if (justReplied) {
@@ -304,14 +311,14 @@ export function resolveTaskCompanionPresence(params: {
     return {
       phase: "idle-ready", badgeLabelZh: "任务协作待命", statusTone: "active",
       expression: ui.characterExpression || "happy", action: ui.characterAction || "wave",
-      speechText: ui.characterSpeech ?? "工作区状态正常，需要我现在跑一次主动巡检，还是梳理今日目标？",
+      speechText: ui.characterSpeech ?? "工作区已就绪，今天先做什么？",
       activeToolLabel: null, quickActions: buildIdleCheckInActions(snapshot, runningWorkbenchCount),
     };
   }
   if (ui.voiceCallActive) return { phase: "listening-draft", badgeLabelZh: "实时语音连线中", statusTone: "active", expression: "happy", action: "wave", speechText: "语音连线倾听中，请直接交办任务", activeToolLabel: null, quickActions: [] };
   if (ui.composerDraft.trim().length > 0) return { phase: "listening-draft", badgeLabelZh: "倾听任务输入中", statusTone: "active", expression: "curious", action: "nod", speechText: "正在听你整理需求，发送后我立即跟进", activeToolLabel: null, quickActions: [] };
   const unread = snapshot.inboxItems.filter((item) => item.unread).length;
-  if (unread > 0) {
+  if (unread > 0 && featuresOf(snapshot).feed && featuresOf(snapshot).inbox) {
     return {
       phase: "unread-briefing", badgeLabelZh: `${unread} 条未读消息`, statusTone: "warning",
       expression: "calm", action: "idle", speechText: `收件箱有 ${unread} 条未读动态，需要我帮你浓缩摘要吗？`,
@@ -328,7 +335,7 @@ export function resolveTaskCompanionPresence(params: {
     phase: "idle-ready", badgeLabelZh: idleBadge, statusTone: runningWorkbenchCount > 0 ? "active" : "neutral",
     expression: hoveringStage || idleLookAround ? "curious" : "calm",
     action: hoveringStage || idleLookAround ? "nod" : "idle",
-    speechText: hoveringStage ? "点我可以快捷发起工作区巡检或梳理今日重点目标" : snapshot.pacing.heartbeatEnabled ? `工作区盯守中 · 每 ${snapshot.pacing.heartbeatIntervalMinutes}m 自动巡检` : "工作区待命守候中，随时准备执行任务",
+    speechText: hoveringStage ? "点我查看快捷操作" : snapshot.pacing.heartbeatEnabled ? `工作区盯守中 · 每 ${snapshot.pacing.heartbeatIntervalMinutes}m 自动巡检` : "工作区待命守候中，随时准备执行任务",
     activeToolLabel: null, quickActions: buildIdleCheckInActions(snapshot, runningWorkbenchCount),
   };
 }

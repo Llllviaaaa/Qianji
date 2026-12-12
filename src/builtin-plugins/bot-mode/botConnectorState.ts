@@ -10,6 +10,7 @@ import type {
 } from "@qianji/protocol";
 import type { ConnectorCatalogEntry } from "./botConnectorCatalog";
 import { formatClock } from "@qianji/protocol";
+import { availableAccounts, providerForCard } from "./botAccountConnectors";
 
 export interface ResolvedConnectorState {
   readonly connected: boolean;
@@ -41,220 +42,20 @@ export function resolveConnectorState(
   mcpServers: readonly McpServerConfig[],
 ): ResolvedConnectorState {
   const cfgs = snapshot.connectorConfigs;
-  const appPol = cfgs.appPolicies?.[entry.id];
+  const policy = cfgs.appPolicies?.[entry.id];
+  // A custom connector replacing a native id cannot inherit the native account.
+  const appPol = entry.pluginItem && !entry.pluginItem.nativeOAuth && providerForCard(entry.id) &&
+    (policy?.authKind === "oauth" || policy?.authKind === "api") ? undefined : policy;
   const hasWriteCaps = entry.capabilities.some((c) => c.kind === "write");
 
   const preset = entry.mcpPreset;
   const presetCfg = preset ? mcpServers.find((s) => s.id === preset.serverId) : undefined;
   const presetSt = preset ? mcpStatus.find((s) => s.id === preset.serverId) : undefined;
 
-  if (entry.id === "gmail") {
-    const em = cfgs.email;
-    const isImap = em.enabled && em.preset === "gmail" && (Boolean(em.emailAddress) || Boolean(em.hasPassword));
-    const customMcpCfg = mcpServers.find((s) => s.id === "preset-mcp-gmail");
-    const customMcpSt = mcpStatus.find((s) => s.id === "preset-mcp-gmail");
-    const mcpEnabled = Boolean(customMcpCfg?.enabled);
-    const connected = !!customMcpSt?.connected || Boolean(appPol?.connected && appPol.authKind === "oauth") || (isImap && !!em.lastSyncAt && !em.lastError);
-    const lastSyncAt = appPol?.lastSyncAt ?? (isImap ? em.lastSyncAt : undefined);
-    const syncTime = formatSyncShort(lastSyncAt);
-    const statusLabel = customMcpSt?.connected
-      ? `已同步 · ${customMcpSt.toolCount} 工具`
-      : syncTime
-        ? `已同步 ${syncTime}`
-        : connected
-          ? "已授权，待同步"
-          : "未连接";
-    return {
-      connected,
-      statusLabel,
-      accountLabel: appPol?.accountLabel || (isImap ? em.emailAddress : customMcpCfg ? `${customMcpCfg.name}` : undefined),
-      connectedAt: appPol?.connectedAt,
-      lastSyncAt,
-      authMethodUsed:
-        isImap && !appPol?.connected
-          ? "标准 IMAP / 授权码"
-          : mcpEnabled && !appPol?.connected
-            ? "Gmail MCP"
-            : "Google 官方 OAuth 2.0",
-      policyTier: appPol?.policy ?? (isImap ? legacyPermToTier(em.permission) : "low-risk-auto"),
-      appPolicy: appPol,
-      readOnlyOnly: false,
-      lastError: customMcpSt?.error ?? appPol?.lastError ?? (isImap ? em.lastError : undefined),
-      mcpToolCount: customMcpSt?.toolCount,
-    };
-  }
-
-  if (entry.id === "calendar") {
-    const cal = cfgs.calendar;
-    const isIcs = cal.enabled && (Boolean(cal.icsUrl.trim()) || Boolean(cal.localIcsPath.trim()));
-    const customMcpCfg = mcpServers.find((s) => s.id === "preset-mcp-calendar");
-    const customMcpSt = mcpStatus.find((s) => s.id === "preset-mcp-calendar");
-    const mcpEnabled = Boolean(customMcpCfg?.enabled);
-    const connected = Boolean(appPol?.connected) || mcpEnabled || isIcs;
-    const lastSyncAt = appPol?.lastSyncAt ?? (isIcs ? cal.lastSyncAt : undefined);
-    const statusLabel = connected && (Boolean(appPol?.connected) || customMcpSt?.connected)
-      ? `已同步 · 今日 ${snapshot.awareness.todayEvents.length} 项`
-      : isIcs
-        ? `今日 ${snapshot.awareness.todayEvents.length} 项日程`
-        : connected
-          ? "已连接"
-          : "未连接";
-    return {
-      connected,
-      statusLabel,
-      accountLabel: appPol?.accountLabel || (isIcs ? "ICS 日历订阅" : customMcpCfg?.name),
-      connectedAt: appPol?.connectedAt,
-      lastSyncAt,
-      authMethodUsed:
-        isIcs && !appPol?.connected && !mcpEnabled
-          ? "ICS 订阅同步"
-          : "Google 官方 OAuth 2.0",
-      policyTier: appPol?.policy ?? "read-only-auto",
-      appPolicy: appPol,
-      readOnlyOnly: true,
-      lastError: customMcpSt?.error ?? appPol?.lastError ?? cal.lastError,
-      mcpToolCount: customMcpSt?.toolCount,
-    };
-  }
-
-  if (entry.id === "google_drive") {
-    const connected = Boolean(appPol?.connected);
-    return {
-      connected,
-      statusLabel: connected ? "已授权" : "未连接",
-      accountLabel: appPol?.accountLabel,
-      connectedAt: appPol?.connectedAt,
-      lastSyncAt: appPol?.lastSyncAt,
-      authMethodUsed: "Google 官方 OAuth 2.0",
-      policyTier: appPol?.policy ?? "read-only-auto",
-      appPolicy: appPol,
-      readOnlyOnly: true,
-      lastError: appPol?.lastError,
-    };
-  }
-
-  if (entry.id === "github") {
-    const gh = cfgs.github ?? { enabled: false, permission: "read-only" as const, watchedRepos: [], hasToken: false };
-    const isNative = gh.enabled && (gh.watchedRepos.length > 0 || Boolean(gh.hasToken));
-    const mcpEnabled = Boolean(presetCfg?.enabled);
-    const connected = Boolean(presetSt?.connected) || isNative || (!mcpEnabled && !!appPol?.connected);
-    const lastSyncAt = gh.lastSyncAt ?? appPol?.lastSyncAt;
-    return {
-      connected,
-      statusLabel: presetSt?.connected
-        ? `已连接 · ${presetSt.toolCount} 工具`
-        : connected
-          ? gh.watchedRepos.length > 0
-            ? `盯守 ${gh.watchedRepos.length} 个仓库`
-            : "已连接"
-          : "未连接",
-      accountLabel: appPol?.accountLabel || gh.watchedRepos.join(", ") || undefined,
-      connectedAt: appPol?.connectedAt,
-      lastSyncAt,
-      authMethodUsed:
-        appPol?.authKind === "oauth"
-          ? "GitHub 官方 OAuth"
-          : mcpEnabled
-            ? "GitHub 官方 MCP / CLI"
-            : "GitHub Token Sync",
-      policyTier: appPol?.policy ?? (isNative ? legacyPermToTier(gh.permission) : "low-risk-auto"),
-      appPolicy: appPol,
-      readOnlyOnly: false,
-      lastError: presetSt?.error ?? gh.lastError,
-      mcpToolCount: presetSt?.toolCount,
-    };
-  }
-
-  if (entry.id === "slack") {
-    const sl = cfgs.slack ?? { enabled: false, permission: "ask-write" as const, channelLabel: "", hasWebhookUrl: false };
-    const isWebhook = sl.enabled && Boolean(sl.hasWebhookUrl);
-    const mcpEnabled = Boolean(presetCfg?.enabled);
-    const connected = Boolean(presetSt?.connected) || isWebhook;
-    return {
-      connected,
-      statusLabel: presetSt?.connected ? `已连接 · ${presetSt.toolCount} 工具` : connected ? "已连接" : "未连接",
-      accountLabel: appPol?.accountLabel || sl.channelLabel || (mcpEnabled ? "Slack MCP" : undefined),
-      connectedAt: appPol?.connectedAt,
-      lastSyncAt: sl.lastSyncAt ?? appPol?.lastSyncAt,
-      authMethodUsed: isWebhook && !mcpEnabled ? "Incoming Webhook" : "官方 OAuth 2.1 (MCP)",
-      policyTier: appPol?.policy ?? (isWebhook ? legacyPermToTier(sl.permission) : "low-risk-auto"),
-      appPolicy: appPol,
-      readOnlyOnly: false,
-      lastError: presetSt?.error ?? sl.lastError,
-      mcpToolCount: presetSt?.toolCount,
-    };
-  }
-
-  if (preset) {
-    const mcpConnected = Boolean(presetCfg?.enabled && presetSt?.connected);
-    const connected =
-      mcpConnected ||
-      (entry.id === "notion" && Boolean(cfgs.notion?.enabled && cfgs.notion.hasToken));
-    const policyTier = appPol?.policy ?? (presetCfg?.trustedReadOnly ? "strict-read-only" : "low-risk-auto");
-    return {
-      connected,
-      statusLabel: presetSt?.connected
-        ? `已连接 · ${presetSt.toolCount} 工具`
-        : connected
-          ? "已连接"
-          : "未连接",
-      accountLabel: appPol?.accountLabel || (mcpConnected ? `${preset.name} MCP` : undefined),
-      connectedAt: appPol?.connectedAt,
-      lastSyncAt: appPol?.lastSyncAt ?? (entry.id === "notion" ? cfgs.notion?.lastSyncAt : undefined),
-      authMethodUsed:
-        presetCfg?.transport === "stdio"
-          ? "Google Workspace CLI (gws MCP)"
-          : entry.authMode === "mcp-direct"
-            ? "MCP 免密钥直连"
-            : "官方 OAuth 2.1 (MCP)",
-      policyTier,
-      appPolicy: appPol,
-      readOnlyOnly: !hasWriteCaps,
-      lastError: presetSt?.error ?? appPol?.lastError ?? (entry.id === "notion" ? cfgs.notion?.lastError : undefined),
-      mcpToolCount: presetSt?.toolCount,
-    };
-  }
-
-  if (entry.id === "outlook" || entry.id === "imap_email") {
-    const em = cfgs.email;
-    const isMatched =
-      entry.id === "outlook"
-        ? em.enabled && em.preset === "outlook" && Boolean(em.emailAddress)
-        : em.enabled && (em.preset === "qq" || em.preset === "163" || em.preset === "custom") && Boolean(em.emailAddress);
-    const connected = Boolean(appPol?.connected) || isMatched;
-    return {
-      connected,
-      statusLabel: connected ? "已同步" : "未连接",
-      accountLabel: appPol?.accountLabel || (isMatched ? em.emailAddress : undefined),
-      connectedAt: appPol?.connectedAt,
-      lastSyncAt: em.lastSyncAt,
-      authMethodUsed: "标准 ImapFlow / SMTP",
-      policyTier: appPol?.policy ?? legacyPermToTier(em.permission),
-      appPolicy: appPol,
-      readOnlyOnly: false,
-      lastError: em.lastError,
-    };
-  }
-
-  if (entry.id === "meeting_notes") {
-    const m = cfgs.meetingsIm;
-    const connected = m.meetingNotesEnabled && m.meetingNotesDir.trim() !== "";
-    return {
-      connected,
-      statusLabel: connected ? "正在监听目录" : "未连接",
-      accountLabel: m.meetingNotesDir || undefined,
-      connectedAt: appPol?.connectedAt,
-      lastSyncAt: m.lastSyncAt,
-      authMethodUsed: "本地目录监听",
-      policyTier: "read-only-auto",
-      appPolicy: appPol,
-      readOnlyOnly: true,
-    };
-  }
-
   if (entry.authMode === "plugin" && entry.pluginItem) {
     const pItem = entry.pluginItem;
-    const connected = Boolean(appPol?.connected) && pItem.pluginEnabled && pItem.pluginBotEnabled;
+    const connected = Boolean(appPol?.connected) && pItem.pluginEnabled && pItem.pluginBotEnabled &&
+      pItem.runtimeConnected !== false && !pItem.runtimeError;
     const toolCount = pItem.tools.length;
     return {
       connected,
@@ -271,32 +72,92 @@ export function resolveConnectorState(
     };
   }
 
-  if (entry.authMode === "browser") {
-    const connected = Boolean(appPol?.connected);
+  if (entry.authMode === "google-oauth") {
+    const account = appPol?.authKind === "oauth" ? appPol : undefined;
+    const connected = availableAccounts(snapshot).google && account?.connected === true &&
+      entry.pluginItem?.runtimeConnected !== false && !entry.pluginItem?.runtimeError;
+    const sync = formatSyncShort(account?.lastSyncAt);
     return {
       connected,
-      statusLabel: connected ? "已连接" : "未连接",
-      accountLabel: appPol?.accountLabel,
-      connectedAt: appPol?.connectedAt,
+      statusLabel: connected ? (sync ? `已同步 ${sync}` : "已授权") : "未连接",
+      accountLabel: connected ? account?.accountLabel : undefined,
+      connectedAt: connected ? account?.connectedAt : undefined,
+      lastSyncAt: connected ? account?.lastSyncAt : undefined,
       authMethodUsed: entry.authLabel,
-      policyTier: appPol?.policy ?? (hasWriteCaps ? "low-risk-auto" : "read-only-auto"),
-      appPolicy: appPol,
+      policyTier: account?.policy ?? (hasWriteCaps ? "low-risk-auto" : "read-only-auto"),
+      appPolicy: account,
       readOnlyOnly: !hasWriteCaps,
+      lastError: entry.pluginItem?.runtimeError ?? account?.lastError,
     };
   }
 
-  const wh = cfgs.customWebhook ?? { enabled: false, permission: "ask-write" as const, label: "", endpointUrl: "" };
-  const connected = wh.enabled && Boolean(wh.endpointUrl.trim());
+  // A third-party connector can share a product name with a native adapter.
+  // It must not inherit an IMAP address, a Slack webhook or a Notion token.
+  if (entry.authMode !== "github-mcp" && preset) {
+    const connected = Boolean(presetCfg?.enabled && presetSt?.connected);
+    return {
+      connected,
+      statusLabel: connected ? `已连接 · ${presetSt?.toolCount ?? 0} 工具` : "未连接",
+      accountLabel: appPol?.accountLabel || (connected ? preset.name + " MCP" : undefined),
+      connectedAt: appPol?.connectedAt,
+      lastSyncAt: appPol?.lastSyncAt,
+      authMethodUsed: entry.authLabel,
+      policyTier: appPol?.policy ?? (presetCfg?.trustedReadOnly ? "strict-read-only" : "low-risk-auto"),
+      appPolicy: appPol,
+      readOnlyOnly: !hasWriteCaps,
+      lastError: presetSt?.error ?? appPol?.lastError,
+      mcpToolCount: presetSt?.toolCount,
+    };
+  }
+
+  if (entry.authMode === "github-mcp") {
+    const gh = cfgs.github ?? { enabled: false, permission: "read-only" as const, watchedRepos: [], hasToken: false };
+    const account = appPol?.authKind === "oauth" || appPol?.authKind === "api" ? appPol : undefined;
+    const isNative = gh.enabled && Boolean(gh.hasToken);
+    const mcpEnabled = Boolean(presetCfg?.enabled);
+    const mcpOnline = mcpEnabled && presetSt?.connected === true;
+    const connected = availableAccounts(snapshot).github && entry.pluginItem?.runtimeConnected !== false &&
+      !entry.pluginItem?.runtimeError && (mcpOnline || isNative || account?.connected === true);
+    const lastSyncAt = gh.lastSyncAt ?? account?.lastSyncAt;
+    return {
+      connected,
+      statusLabel: connected && mcpOnline
+        ? `已连接 · ${presetSt.toolCount} 工具`
+        : connected
+          ? gh.watchedRepos.length > 0
+            ? `盯守 ${gh.watchedRepos.length} 个仓库`
+            : "已连接"
+          : "未连接",
+      accountLabel: connected ? account?.accountLabel || gh.watchedRepos.join(", ") || undefined : undefined,
+      connectedAt: account?.connectedAt,
+      lastSyncAt,
+      authMethodUsed:
+        account?.authKind === "oauth"
+          ? "GitHub 官方 OAuth"
+          : mcpEnabled
+            ? "GitHub 官方 MCP / CLI"
+            : "GitHub Token Sync",
+      policyTier: account?.policy ?? (isNative ? legacyPermToTier(gh.permission) : "low-risk-auto"),
+      appPolicy: account,
+      readOnlyOnly: false,
+      lastError: entry.pluginItem?.runtimeError ?? (mcpEnabled ? presetSt?.error : undefined) ?? gh.lastError ?? account?.lastError,
+      mcpToolCount: presetSt?.toolCount,
+    };
+  }
+
+  // Remaining entries are generic plugin/browser records. Direct adapters are
+  // resolved by their own sections and must never leak configuration into them.
+  const connected = Boolean(appPol?.connected && entry.pluginItem?.pluginEnabled && entry.pluginItem?.pluginBotEnabled &&
+    entry.pluginItem.runtimeConnected !== false && !entry.pluginItem.runtimeError);
   return {
     connected,
     statusLabel: connected ? "已连接" : "未连接",
-    accountLabel: wh.endpointUrl || undefined,
+    accountLabel: connected ? appPol?.accountLabel : undefined,
     connectedAt: appPol?.connectedAt,
-    lastSyncAt: wh.lastSyncAt,
-    authMethodUsed: "HTTPS Webhook",
-    policyTier: appPol?.policy ?? legacyPermToTier(wh.permission),
+    authMethodUsed: entry.authLabel,
+    policyTier: appPol?.policy ?? (hasWriteCaps ? "low-risk-auto" : "read-only-auto"),
     appPolicy: appPol,
-    readOnlyOnly: false,
-    lastError: wh.lastError,
+    readOnlyOnly: !hasWriteCaps,
+    lastError: entry.pluginItem?.runtimeError ?? appPol?.lastError,
   };
 }

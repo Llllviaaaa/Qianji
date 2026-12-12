@@ -1,5 +1,6 @@
 import type { Context } from "@deepseek-ai/cordis";
-import { sendChatPrompt, showToast, usePluginConfig } from "@qianji/client";
+import { showToast, useFrontendService, usePluginConfig } from "@qianji/client";
+import { useSlotScope } from "@qianji/client-slots";
 import { Link2, Quote, Share2 } from "lucide-react";
 
 export const name = "message-actions";
@@ -25,6 +26,8 @@ function AssistantMessageTools({
   contentText: string;
 }) {
   const cfg = usePluginConfig<MessageActionsConfig>("message-actions", DEFAULT_CONFIG);
+  const { sessionId } = useSlotScope();
+  const composer = useFrontendService("composerService");
   const enableShare = cfg.enableShare !== false;
   const enablePermalink = cfg.enablePermalink !== false;
   const enableQuoteReply = cfg.enableQuoteReply !== false;
@@ -65,7 +68,9 @@ function AssistantMessageTools({
       .map((line) => `> ${line}`)
       .join("\n");
     if (!excerpt) return;
-    void sendChatPrompt(`${excerpt}\n\n请基于以上内容继续说明：`, { prefillOnly: true });
+    if (!composer || !sessionId) return;
+    const previous = composer.getDraft(sessionId);
+    composer.prefill([previous, `${excerpt}\n\n请基于以上内容继续说明：`].filter(Boolean).join("\n\n"), sessionId);
   };
 
   return (
@@ -93,8 +98,10 @@ export function apply(ctx: Context): void {
   ctx.slots.register("conversation.message.actions", {
     id: "message-actions:assistant",
     order: 20,
-    component: ({ message, contentText }) =>
-      message.role === "assistant" ? <AssistantMessageTools messageId={message.id} contentText={contentText} /> : null,
+    component: ({ message, contentText }) => {
+      if (message.role !== "assistant") return null;
+      return <AssistantMessageTools messageId={message.id} contentText={contentText} />;
+    },
   });
 }
 

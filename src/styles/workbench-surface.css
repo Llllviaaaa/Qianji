@@ -312,7 +312,22 @@ body.workspace-is-resizing .pid-right-resizer::after { background: var(--qj-bran
   line-height: 20px;
 }
 
-.codex-shot .pid-right-workbench .side-chat-composer-dock {
+.codex-shot .pid-right-workbench .side-chat-surface {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.codex-shot .pid-right-workbench .side-chat-surface.is-empty { flex: 0 1 auto; }
+.codex-shot .pid-right-workbench .side-chat-surface.is-empty .conversation-scroll { flex: 0 0 auto; }
+.codex-shot .pid-right-workbench .side-chat-surface.is-empty .conversation { padding: 0; }
+.codex-shot .pid-right-workbench .side-chat-surface:not(.is-empty) .conversation { padding: 12px 14px 16px; }
+
+.codex-shot .pid-right-workbench .side-chat-composer-dock .composer-dock {
   padding: 6px 10px 10px;
   background: transparent;
   border-top: 1px solid var(--qj-border-subtle);

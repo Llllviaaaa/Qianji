@@ -14,7 +14,8 @@ import {
 } from "../../lib/transcript";
 import { useAppStore } from "../../store";
 import { IsolatedExtensionQueue } from "../../store/extensionQueue";
-import type { ModelInfo, SlashCommand } from "../../types";
+import type { ModelInfo } from "../../types";
+import { initializeSessionRuntime, pickFallbackModel } from "./sessionRuntimeStart";
 import {
   buildActiveHandleSnapshot, createActivePoolEntry, createBoundSessionHandle, dispatchIsolatedSessionPrompt,
   type RetainSessionOptions, type SessionHandle, type SessionHandleSnapshot, type SessionPoolEntry,
@@ -31,20 +32,6 @@ function toSessionFile(sessionId: string, isBot: boolean): string {
   return `${isBot ? BOT_HARNESS_SESSION_PREFIX : HARNESS_SESSION_PREFIX}${sessionId}`;
 }
 
-function pickFallbackModel(explicit: ModelInfo | null, available: readonly ModelInfo[], isBot: boolean): ModelInfo | null {
-  if (explicit !== null) return explicit;
-  if (!isBot) {
-    const app = useAppStore.getState();
-    if (app.model !== null) return app.model;
-    const prefProvider = app.settings?.provider?.trim() ?? "";
-    const prefModel = app.settings?.model?.trim() ?? "";
-    if (prefProvider !== "" && prefModel !== "") {
-      const matched = available.find((m) => m.provider === prefProvider && m.id === prefModel);
-      if (matched !== undefined) return matched;
-    }
-  }
-  return available[0] ?? null;
-}
 
 export function createIsolatedPoolEntry(
   key: string,
@@ -65,6 +52,7 @@ export function createIsolatedPoolEntry(
   let pendingExplicitModel: ModelInfo | null = options.model ?? null;
   let startPromise: Promise<string | null> | null = null;
   let activeTurnStartedAt: number | null = null;
+  let explicitPermission = false;
 
   let snapshot: SessionHandleSnapshot = {
     sessionId,
@@ -185,6 +173,10 @@ export function createIsolatedPoolEntry(
         patch({ isCompacting: false });
         return;
       case "ui-request":
+        if (options.parentSessionFile && event.request.method === "notify") {
+          useAppStore.getState().showToast(event.request.message, event.request.notifyType ?? "info");
+          return;
+        }
         if (event.request.method === "notify" || isSilentUiRequest(event.request.method)) return;
         patch({ extensionRequest: extensionQueue.enqueue(event.request) });
         return;
@@ -211,63 +203,32 @@ export function createIsolatedPoolEntry(
     patch({ phase: "starting", error: null });
     const seedFile = options.parentSessionFile ?? snapshot.sessionFile ?? undefined;
     startPromise = (async () => {
+      let startingId: string | null = null;
       try {
-        const started = await runtimes.start(snapshot.cwd, seedFile, sideFork);
-        if (disposed) {
-          void runtimes.stop(started.runtimeId).catch(() => undefined);
-          return null;
-        }
-        const stateInfo = await runtimes.state(started.runtimeId).catch(() => null);
-        const [models, cmds, initialHistory] = await Promise.all([
-          runtimes.models().catch(() => snapshot.availableModels as ModelInfo[]),
-          runtimes.commands(snapshot.cwd).catch(() => snapshot.commands as SlashCommand[]),
-          snapshot.messages.length === 0
-            ? runtimes.messages(started.runtimeId).catch(() => snapshot.messages)
-            : Promise.resolve(snapshot.messages),
-        ]);
-        let resolvedModel = stateInfo?.model ?? null;
-        if (pendingExplicitModel !== null) {
-          const desired = pendingExplicitModel;
-          pendingExplicitModel = null;
-          if (
-            resolvedModel === null ||
-            resolvedModel.provider !== desired.provider ||
-            resolvedModel.id !== desired.id
-          ) {
-            resolvedModel = await runtimes
-              .setModel(started.runtimeId, desired.provider, desired.id)
-              .catch(() => resolvedModel ?? desired);
-          }
-        } else if (resolvedModel === null) {
-          const fallback = pickFallbackModel(snapshot.model, models, isBot);
-          if (fallback !== null) {
-            resolvedModel = await runtimes
-              .setModel(started.runtimeId, fallback.provider, fallback.id)
-              .catch(() => fallback);
+        const { runtimeId, sessionForked } = await runtimes.start(snapshot.cwd, seedFile, sideFork);
+        startingId = runtimeId;
+        if (options.parentSessionFile && !sessionForked) throw new Error("无法创建独立的侧边聊天会话");
+        if (!disposed) {
+          const ready = await initializeSessionRuntime(runtimes, runtimeId, snapshot, options, isBot, () => {
+            const desired = pendingExplicitModel;
+            pendingExplicitModel = null;
+            return desired;
+          });
+          if (!disposed) {
+            patch(ready);
+            void runtimes.syncPendingUi(runtimeId).catch(() => undefined);
+            if (options.parentSessionFile) {
+              void runtimes.stats(runtimeId).then((stats) => {
+                if (runtimeId === snapshot.runtimeId) patch({ stats });
+              }).catch(() => undefined);
+            }
+            return runtimeId;
           }
         }
-        patch({
-          runtimeId: started.runtimeId,
-          sessionFile: stateInfo?.sessionFile ?? runtimes.sessionFileOf(started.runtimeId) ?? snapshot.sessionFile,
-          sessionId: stateInfo?.sessionId ?? snapshot.sessionId,
-          sessionName: stateInfo?.sessionName ?? snapshot.sessionName,
-          messages: snapshot.messages.length === 0 ? initialHistory : snapshot.messages,
-          isStreaming: stateInfo?.isStreaming === true || snapshot.isStreaming,
-          isCompacting: stateInfo?.isCompacting === true || snapshot.isCompacting,
-          model: resolvedModel,
-          thinkingLevel: stateInfo?.thinkingLevel ?? snapshot.thinkingLevel,
-          availableModels: models,
-          availableThinkingLevels: runtimes.thinkingLevels(resolvedModel),
-          commands: cmds,
-          phase: "ready",
-          error: null,
-        });
-        await runtimes
-          .setPermission(started.runtimeId, { permission: snapshot.permissionMode, agentMode: snapshot.agentMode })
-          .catch(() => undefined);
-        void runtimes.syncPendingUi(started.runtimeId).catch(() => undefined);
-        return started.runtimeId;
+        void runtimes.stop(runtimeId).catch(() => undefined);
+        return null;
       } catch (error) {
+        if (startingId) void runtimes.stop(startingId).catch(() => undefined);
         patch({ phase: "error", error: describeError(error) });
         return null;
       } finally {
@@ -327,7 +288,8 @@ export function createIsolatedPoolEntry(
     async sendMessage(text, attachments = [], behavior) {
       if (!text.trim() && attachments.length === 0) return false;
       const runtimeId = await ensureRuntime();
-      if (!runtimeId) return false;
+      if (!runtimeId || disposed) return false;
+      patch({ error: null });
       if (snapshot.model === null) {
         const latestModels =
           snapshot.availableModels.length > 0
@@ -349,6 +311,18 @@ export function createIsolatedPoolEntry(
         snapshot,
         patch,
         compact: () => this.compact(),
+        skipClientCommands: sideFork,
+        clearFork: options.parentSessionFile ? async () => {
+          if (disposed || snapshot.runtimeId !== runtimeId) return;
+          extensionQueue.clear();
+          explicitPermission = false;
+          patch({
+            runtimeId: null, sessionFile: null, messages: [], stats: null, extensionRequest: null,
+            phase: "starting", permissionMode: "read-only", agentMode: "ask",
+          });
+          await runtimes.stop(runtimeId).catch(() => undefined);
+          await ensureRuntime();
+        } : undefined,
         onTurnStart: (ts) => {
           activeTurnStartedAt = ts;
         },
@@ -427,15 +401,22 @@ export function createIsolatedPoolEntry(
     },
 
     async setPermissionMode(mode) {
-      patch({ permissionMode: mode });
+      if (disposed || (sideFork && snapshot.isStreaming)) return;
       const runtimeId = snapshot.runtimeId;
-      if (runtimeId) await runtimes.setPermission(runtimeId, { permission: mode });
+      const agentMode = options.parentSessionFile && mode !== "read-only" ? "agent" : snapshot.agentMode;
+      if (runtimeId) await runtimes.setPermission(runtimeId, { permission: mode, agentMode });
+      explicitPermission = true;
+      patch({ permissionMode: mode, agentMode });
     },
 
     async setAgentMode(mode) {
-      patch({ agentMode: mode });
+      if (disposed || (sideFork && snapshot.isStreaming)) return;
       const runtimeId = snapshot.runtimeId;
-      if (runtimeId) await runtimes.setPermission(runtimeId, { agentMode: mode });
+      const permissionMode = options.parentSessionFile && !explicitPermission
+        ? mode === "agent" ? (useAppStore.getState().settings?.permissionMode ?? "ask") : "read-only"
+        : snapshot.permissionMode;
+      if (runtimeId) await runtimes.setPermission(runtimeId, { agentMode: mode, permission: permissionMode });
+      patch({ agentMode: mode, permissionMode });
     },
 
     async compact() {
@@ -458,14 +439,26 @@ export function createIsolatedPoolEntry(
     },
 
     async answerExtension(response, requestId) {
+      if (disposed) return;
       const { target, head } = extensionQueue.take(requestId);
       if (target === null) return;
       patch({ extensionRequest: head });
-      await runtimes.respond(target, response);
+      const runtimeId = snapshot.runtimeId;
+      try {
+        await runtimes.respond(target, response);
+      } catch (error) {
+        // The server may have consumed the answer before the connection failed.
+        // Reconcile with its queue, never resurrect a cancelled or completed prompt.
+        if (!disposed && runtimeId && snapshot.runtimeId === runtimeId) {
+          await runtimes.syncPendingUi(runtimeId).catch(() => undefined);
+        }
+        throw error;
+      }
     },
 
     dispose() {
       disposed = true;
+      extensionQueue.clear();
       offHostStatus();
       offRuntime();
       emitter.clear();

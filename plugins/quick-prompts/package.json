@@ -2,7 +2,16 @@
   "name": "quick-prompts",
   "version": "0.1.0",
   "description": "新会话首页快捷指令胶囊：提供架构梳理、缺陷排查、Git 变更审查及可自定义的开场提示词。",
+  "author": "千机",
+  "keywords": ["提示词", "快捷指令"],
+  "market": {
+    "category": "对话辅助",
+    "capabilities": ["在新会话首页提供快捷指令", "自定义开场提示词和发送方式"],
+    "compatibility": "随当前版本提供",
+    "order": 220
+  },
   "qianji": {
+    "targets": ["agent"],
     "id": "quick-prompts",
     "name": "首页快捷指令",
     "description": "可开关与自定义的新会话首页快捷指令胶囊，支持「点击回填」或「一键立即发送」。",

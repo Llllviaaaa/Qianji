@@ -12,12 +12,15 @@ import {
 import { errorMessage, redactSensitiveText, type PluginTargetMode } from "@qianji/protocol";
 import type { BuiltinPluginDefinition } from "./agent-plugins.ts";
 import type { ClientBundleRegistry } from "./client-bundles.ts";
+import { connectorProcessPlugin } from "./connector-process.ts";
 import { importExternalModule, installHostModuleBridge } from "./plugin-bridge.ts";
 import { resolveCandidates, type ResolvedCandidate } from "./plugin-candidates.ts";
 import { pathComparisonKey } from "./plugin-paths.ts";
 import type { MountedFiber, PluginRuntimeState } from "./plugin-runtime-state.ts";
 import { runWithPluginId } from "@qianji/kernel";
 import { errorDetailWithStack, flushImmediate, resolveCordisPluginExport, signatureOf } from "./plugin-util.ts";
+
+function missingCard(): never { throw new Error("连接器进程缺少声明"); }
 
 interface PreparedCandidate {
   candidate: ResolvedCandidate;
@@ -140,6 +143,20 @@ async function prepareCandidate(
   replacedMounted: ReadonlyMap<string, MountedFiber>,
   changed: string[],
 ): Promise<PreparedCandidate | undefined> {
+  if (candidate.versionError && candidate.enabled) {
+    // The old host Fiber may keep serving after a failed HMR, but never publish
+    // client code from the incompatible directory, even for a protected override.
+    candidate.hasClient = false;
+    input.state.clientEtags.delete(candidate.id);
+    const current = input.state.mounted.get(candidate.id);
+    if (current) {
+      candidate.inject = current.inject;
+      candidate.provides = current.provides;
+      input.state.errors.set(candidate.id, candidate.versionError + " 已保留原有 Host 服务。");
+    } else candidate.manifestError = candidate.versionError;
+    if (!changed.includes(candidate.id)) changed.push(candidate.id);
+    if (current) return undefined;
+  }
   if (candidate.manifestError !== undefined) {
     const rollback = !candidate.canDisable ? resolveRollbackFiber(input.ctx, candidate, undefined, replacedMounted) : undefined;
     const restored = await tryRestoreRollback(
@@ -156,9 +173,10 @@ async function prepareCandidate(
   if (!candidate.enabled) return undefined;
 
   const sourceKey = `${candidate.tier}:${candidate.dir ?? "builtin"}:${candidate.hostEntry ?? ""}:${candidate.clientEntry ?? ""}:${candidate.skillsDir ?? ""}`;
-  const sig = signatureOf(candidate.effectiveConfig);
+  const sig = signatureOf(candidate.connectorProcess ? [candidate.connectorProcess, candidate.connectors, candidate.version, candidate.effectiveConfig] : candidate.effectiveConfig);
   const pinnedGateway = candidate.tier === "builtin" && !candidate.canDisable && !candidate.canOverride;
-  const force = !pinnedGateway && input.forceIds?.has(candidate.id) === true;
+  const recovered = input.state.latestCandidates.some(item => item.id === candidate.id && item.versionError);
+  const force = !pinnedGateway && (input.forceIds?.has(candidate.id) === true || recovered);
   if (input.state.circuitBroken.has(candidate.id) && !force) return undefined;
   if (force) input.state.circuitBroken.delete(candidate.id);
   const current = input.state.mounted.get(candidate.id);
@@ -224,7 +242,9 @@ async function prepareCandidate(
 
   let nextPlugin: Plugin;
   try {
-    const mod = await importExternalModule(candidate.hostEntry, input.nextImportTag(), candidate.dir);
+    const mod = candidate.connectorProcess
+      ? connectorProcessPlugin(candidate.id, candidate.hostEntry, candidate.connectorProcess, candidate.connectors?.[0] ?? missingCard())
+      : await importExternalModule(candidate.hostEntry, input.nextImportTag(), candidate.dir);
     nextPlugin = resolveCordisPluginExport(mod, candidate.id, candidate.inject);
     const depMeta = extractPluginDependencyMeta(mod, { inject: candidate.inject, provides: candidate.provides });
     candidate.inject = depMeta.inject;
@@ -318,6 +338,9 @@ async function mountPreparedFibers(
         targetCtx.plugin(pluginToMount, candidate.effectiveConfig),
       );
       await nextFiber;
+      if (candidate.overridesBuiltin) {
+        input.builtins.find((entry) => entry.id === candidate.id)?.validateOverride?.(input.ctx);
+      }
       input.state.mounted.set(candidate.id, {
         id: candidate.id,
         tier: candidate.tier,
@@ -365,11 +388,18 @@ export async function reconcilePluginFibers(
     warn: (format, ...args) => input.ctx.logger("plugins").warn(format, ...args),
   });
 
+  for (const builtin of input.builtins) {
+    if (!builtin.validateOverride) continue;
+    const candidate = candidates.find((c) => c.id === builtin.id && c.overridesBuiltin);
+    if (candidate && (!candidate.hasHost || !candidate.scopes[input.hostMode ?? "agent"])) {
+      candidate.manifestError ??= "Required Host provider cannot be replaced by a client-only or wrong-mode plugin";
+    }
+  }
   const changed: string[] = [];
   const replacedMounted = await unmountStaleFibers(input, candidates, activeWsKey, changed);
 
   const externalNeeded = candidates.some(
-    (c) => c.enabled && c.builtinPlugin === undefined && c.hasHost && c.hostEntry !== undefined,
+    (c) => c.enabled && !c.versionError && c.builtinPlugin === undefined && c.hasHost && c.hostEntry !== undefined,
   );
   if (externalNeeded) await installHostModuleBridge();
 

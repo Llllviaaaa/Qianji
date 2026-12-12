@@ -211,8 +211,8 @@ export function CoreComposerDock({
       ? ownerSessionFile
       : (handleSnap?.sessionFile ?? sessionState?.sessionFile ?? null);
   const resolvedSessionKey = sessionId ?? resolvedSessionFile ?? "__draft__";
-  const isStreaming = handleSnap !== null ? handleSnap.isStreaming : (sessionState?.isStreaming ?? false);
-  const pendingApproval = isolated !== true && navigationState?.extensionRequest != null;
+  const isStreaming = handleSnap?.isStreaming ?? (isolated ? false : (sessionState?.isStreaming ?? false));
+  const pendingApproval = isolated ? handleSnap?.extensionRequest != null : navigationState?.extensionRequest != null;
 
   return (
     <div

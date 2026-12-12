@@ -2,7 +2,11 @@ import { useEffect } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { useBotRpcService, useFrontendService, type BotRpcClient } from "@qianji/client";
 import { applyScheduleRunNotification, applyScheduleTaskNotification } from "./botScheduleStore";
-import { patchBotUi, useBotController } from "./botStore";
+import { needsBotSnapshot, refreshBotSnapshot, suspendBotFeatures, withdrawAccount, withdrawBotFeature, withdrawConnector } from "./botFeatureRpc";
+import { providerForPlugin } from "./botAccountConnectors";
+import { connectorKey } from "./botConnectorPlugins";
+import { featureName, featuresOf } from "./botFeatures";
+import { botDataStore, FALLBACK_BOT_SNAPSHOT, patchBotUi, useBotController } from "./botStore";
 
 const seen = new Set<string>();
 
@@ -15,6 +19,8 @@ export function subscribeBotRuntime(
   let stopped = false;
   let running = false;
   let queued = false;
+  let retry: ReturnType<typeof setTimeout> | undefined;
+  let delay = 1000;
   const schedule = () => {
     if (stopped) return;
     if (running) { queued = true; return; }
@@ -24,22 +30,60 @@ export function subscribeBotRuntime(
       running = true;
       try {
         await refresh();
+        clearTimeout(retry);
+        if (needsBotSnapshot() && !stopped && rpc.getSnapshot?.().connected) {
+          retry = setTimeout(schedule, delay);
+          delay = Math.min(30000, delay * 2);
+        } else delay = 1000;
       } finally {
         running = false;
         if (queued) { queued = false; schedule(); }
       }
     }, 50);
   };
+  let offTasks: (() => void) | undefined;
+  const syncTasks = () => {
+    const enabled = featuresOf(botDataStore.get()).schedule;
+    if (enabled === Boolean(offTasks)) return;
+    if (!enabled) {
+      offTasks?.();
+      offTasks = undefined;
+      return;
+    }
+    const task = rpc.onNotification("schedule/task", applyScheduleTaskNotification);
+    const run = rpc.onNotification("schedule/run", applyScheduleRunNotification);
+    offTasks = () => { task(); run(); };
+  };
+  const connectionChanged = () => {
+    if (rpc.getSnapshot().connected) schedule();
+    else suspendBotFeatures();
+  };
+  if (botDataStore.get() === FALLBACK_BOT_SNAPSHOT) suspendBotFeatures();
+  syncTasks();
   schedule();
   const off = [
-    rpc.onNotification("bot/updated", schedule),
-    rpc.onNotification("plugin/changed", schedule),
+    botDataStore.subscribe(syncTasks),
+    rpc.subscribe?.(connectionChanged) ?? (() => {}),
+    () => offTasks?.(),
+    rpc.onNotification("bot/updated", event => {
+      if ((event?.reason === "feature-unmounted" || event?.reason === "connector-unmounted") && typeof event.pluginId === "string") {
+        const key = featureName(event.pluginId);
+        if (key) withdrawBotFeature(key);
+        const connector = connectorKey(event.pluginId);
+        if (connector) withdrawConnector(connector);
+        const account = providerForPlugin(event.pluginId);
+        if (account) withdrawAccount(account);
+      }
+      schedule();
+    }),
+    rpc.onNotification("plugin/changed", () => {
+      if (running) void refreshBotSnapshot(rpc);
+      schedule();
+    }),
     rpc.onNotification("mcp/changed", (payload) => {
       if (Array.isArray(payload?.servers)) patchBotUi({ mcpStatus: payload.servers });
       else schedule();
     }),
-    rpc.onNotification("schedule/task", applyScheduleTaskNotification),
-    rpc.onNotification("schedule/run", applyScheduleRunNotification),
     rpc.onNotification("bot/desktopNotification", (payload) => {
       if (!payload?.title || (payload.id && seen.has(payload.id))) return;
       if (payload.id) {
@@ -61,6 +105,7 @@ export function subscribeBotRuntime(
   return () => {
     stopped = true;
     clearTimeout(timer);
+    clearTimeout(retry);
     for (const dispose of off) dispose();
   };
 }

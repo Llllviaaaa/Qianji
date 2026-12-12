@@ -14,10 +14,13 @@ import type {
   PluginMarketItem,
   PluginMarketListResult,
   PluginMarketInstallParams,
+  PluginMarketUpdatePreview,
   PluginReloadParams,
   PluginRemoveParams,
   PluginReportClientErrorParams,
   PluginSetScopeParams,
+  PluginSwitchParams,
+  PluginSwitchPlan,
   PluginToggleParams,
   PluginUpdateParams,
   WorkspaceTrustChangedNotification,
@@ -71,6 +74,10 @@ export const pluginClient = {
     return harnessRuntimes.call("plugin.market.install", withWorkspace(params));
   },
 
+  marketUpdatePreview(params: PluginMarketInstallParams): Promise<PluginMarketUpdatePreview> {
+    return harnessRuntimes.call("plugin.market.previewUpdate", withWorkspace(params));
+  },
+
   enable(params: PluginToggleParams): Promise<PluginMutationResult> {
     return harnessRuntimes.call("plugin.enable", withWorkspace(params));
   },
@@ -81,6 +88,14 @@ export const pluginClient = {
 
   setScope(params: PluginSetScopeParams): Promise<PluginMutationResult> {
     return harnessRuntimes.call("plugin.setScope", withWorkspace(params));
+  },
+
+  planSwitch(params: PluginSwitchParams): Promise<PluginSwitchPlan> {
+    return harnessRuntimes.call("plugin.planSwitch", withWorkspace(params));
+  },
+
+  applySwitch(params: PluginSwitchParams & { key: string }): Promise<PluginMutationResult> {
+    return harnessRuntimes.call("plugin.applySwitch", withWorkspace(params));
   },
 
   configure(params: PluginConfigureParams): Promise<PluginMutationResult> {

@@ -2,7 +2,16 @@
   "name": "question",
   "version": "0.1.0",
   "description": "结构化交互追问插件：提供 question 工具（支持单选、多选、推荐项、自由补充输入与多题分步审阅）、/question 指令以及专属问卷弹窗与对话内联问答摘要卡。",
+  "author": "千机",
+  "keywords": ["问卷", "追问"],
+  "market": {
+    "category": "对话辅助",
+    "capabilities": ["展示多项结构化问题", "汇总并提交选择和补充说明"],
+    "compatibility": "随当前版本提供",
+    "order": 10
+  },
   "qianji": {
+    "targets": ["agent"],
     "id": "question",
     "name": "结构化追问问卷",
     "description": "对标主流 Harness 的交互追问能力：提供 question 工具（单选 / 多选 / 推荐项标注 / 自由输入 / 多题分步审阅）、/question 指令、专属审批区问卷卡片与对话流内联问答摘要卡。",

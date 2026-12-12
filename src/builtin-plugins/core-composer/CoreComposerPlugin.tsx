@@ -94,7 +94,7 @@ export function CoreComposerMain({
   const isStreaming =
     ownerStreaming ??
     (handleSnap !== null ? handleSnap.isStreaming : (sessionState?.isStreaming ?? false));
-  const isSwitchingModel = sessionState?.isSwitchingModel ?? false;
+  const isSwitchingModel = !isolated && (sessionState?.isSwitchingModel ?? false);
   const [streamingBehavior, setStreamingBehavior] = useState<"steer" | "followUp">(defaultFollowUpBehavior);
   const [syncedFollowUpDefault, setSyncedFollowUpDefault] = useState(defaultFollowUpBehavior);
   const [streamingMenuOpen, setStreamingMenuOpen] = useState(false);
@@ -132,7 +132,7 @@ export function CoreComposerMain({
     const commit = composerService?.prepareDraftCommit(resolvedSessionKey);
     try {
       const slash = parseSlashCommandText(currentDraft);
-      if (slash !== null && composerService !== undefined) {
+      if (!isolated && slash !== null && composerService !== undefined) {
         const intercepted = await composerService.tryHandleSlashCommand(slash.command, slash.args, {
           cwd: resolvedCwd,
           sessionFile: resolvedSessionFile,
@@ -146,13 +146,15 @@ export function CoreComposerMain({
         }
       }
 
-      const sender = handle ?? sessionService;
+      const sender = handle ?? (isolated ? undefined : sessionService);
       const sent = ownerOnSend !== undefined
         ? (await ownerOnSend(currentDraft, currentAttachments)) !== false
         : await sender?.sendMessage(currentDraft, currentAttachments, isStreaming ? streamingBehavior : undefined);
       if (sent) {
         commit?.();
-        rewindController.notifyDraftSent();
+        if (!isolated) rewindController.notifyDraftSent();
+      } else if (isolated) {
+        showToast(handle?.getSnapshot().error ?? "发送失败，草稿已保留，请重试", "error");
       }
     } catch {
       showToast("发送失败，草稿已保留，请重试", "error");
@@ -164,6 +166,7 @@ export function CoreComposerMain({
     composerService,
     draft,
     handle,
+    isolated,
     isStreaming,
     isSwitchingModel,
     ownerOnSend,
@@ -179,10 +182,10 @@ export function CoreComposerMain({
   const handleStop = useCallback(() => {
     if (handle !== null) {
       void handle.abort();
-    } else {
+    } else if (!isolated) {
       void sessionService?.abort();
     }
-  }, [handle, sessionService]);
+  }, [handle, isolated, sessionService]);
 
   const placeholder = buildComposerPlaceholder({
     disabled: false,
@@ -318,7 +321,7 @@ export function CoreComposerMain({
           <div className="composer-toolbar-right">
             {renderSlot("composer.status", { ...baseChildProps, position: "before-model" })}
 
-            {renderFactory("host.composer.modelPicker", { handle, sessionId })}
+            {(!isolated || handle !== null) && renderFactory("host.composer.modelPicker", { handle, sessionId })}
 
             {renderSlot("composer.status", { ...baseChildProps, position: "after-model" })}
 

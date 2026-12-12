@@ -12,32 +12,28 @@ import { useEffect, useState, type FormEvent, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { Check, Copy, ExternalLink, Eye, EyeOff, Trash2, X } from "lucide-react";
 import { useBotRpcService, useFrontendService } from "@qianji/client";
-import type { McpServerConfig } from "@qianji/protocol";
+import { useEscapeToClose } from "./botUiActions";
+import { useFeatureRpc } from "./botFeatureRpc";
 import { ConnectorBrandIcon } from "./BotConnectorLogos";
 import {
   GitHubCredentialSetupGuide,
 } from "./BotGitHubOAuthConfigCard";
 import { clearGitHubCredentials, saveGitHubCredentials } from "./githubOAuthCredentials";
-import { botDataStore } from "./botStore";
 
 export function BotGitHubOAuthModal({
   open,
   deviceFlow,
   ctx,
-  onConnected,
-  onDeviceFlowStarted,
-  onCancelDeviceFlow,
+  onConnect,
   onClose,
 }: {
   readonly open: boolean;
   readonly deviceFlow: GitHubDeviceFlowStartResult | null;
   readonly ctx?: Context;
-  readonly onConnected?: (serverConfig?: McpServerConfig) => Promise<void> | void;
-  readonly onDeviceFlowStarted?: (flow: GitHubDeviceFlowStartResult) => void;
-  readonly onCancelDeviceFlow?: () => void;
+  readonly onConnect: (credentials: { clientId: string; clientSecret?: string }) => Promise<void>;
   readonly onClose: () => void;
 }): ReactElement | null {
-  const rpcService = useBotRpcService(ctx);
+  const rpcService = useFeatureRpc(useBotRpcService(ctx));
   const navigationService = useFrontendService("navigationService", ctx);
 
   const [status, setStatus] = useState<GitHubOAuthConfigStatus | null>(null);
@@ -68,18 +64,7 @@ export function BotGitHubOAuthModal({
     };
   }, [open, rpcService]);
 
-  useEffect(() => {
-    if (!visible || typeof window === "undefined") return undefined;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.stopPropagation();
-        if (deviceFlow) onCancelDeviceFlow?.();
-        else onClose();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown, true);
-    return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [deviceFlow, onCancelDeviceFlow, onClose, visible]);
+  useEscapeToClose(onClose, visible);
 
   if (!visible) return null;
 
@@ -98,7 +83,7 @@ export function BotGitHubOAuthModal({
       <div
         className="qj-bot-modal-backdrop"
         data-escape-layer=""
-        onClick={() => onCancelDeviceFlow?.()}
+        onClick={() => onClose()}
         style={{ zIndex: 380 }}
       >
         <div
@@ -120,7 +105,7 @@ export function BotGitHubOAuthModal({
               type="button"
               aria-label="取消授权"
               className="qj-muse-modal-close"
-              onClick={() => onCancelDeviceFlow?.()}
+              onClick={() => onClose()}
             >
               <X size={16} />
             </button>
@@ -164,7 +149,7 @@ export function BotGitHubOAuthModal({
               <button
                 type="button"
                 className="qj-soft-btn qj-conn-pill-btn"
-                onClick={() => onCancelDeviceFlow?.()}
+                onClick={() => onClose()}
               >
                 取消
               </button>
@@ -198,31 +183,10 @@ export function BotGitHubOAuthModal({
     }
     setBusyMode("connect");
     try {
-      const res = await rpcService.call("bot.connector.githubOAuthConnect", {
-        forceInteractive: true,
+      await onConnect({
         clientId: cleanId,
         ...(clientSecret.trim() ? { clientSecret: clientSecret.trim() } : {}),
       });
-      if (res.status === "connected") {
-        if (res.snapshot) botDataStore.set(res.snapshot);
-        await onConnected?.(res.serverConfig);
-        navigationService?.showToast(
-          `已登录授权并连接 GitHub${res.accountLabel ? `（${res.accountLabel}）` : ""}`,
-          "info",
-        );
-        onClose();
-      } else if (res.status === "device_flow" && res.flowId && res.userCode && res.verificationUri) {
-        onClose();
-        onDeviceFlowStarted?.({
-          flowId: res.flowId,
-          userCode: res.userCode,
-          verificationUri: res.verificationUri,
-          expiresIn: res.expiresIn ?? 900,
-          interval: res.interval ?? 5,
-        });
-      }
-    } catch (err) {
-      navigationService?.showToast(err instanceof Error ? err.message : "GitHub 账号授权未完成", "warning");
     } finally {
       setBusyMode(null);
     }
@@ -280,6 +244,7 @@ export function BotGitHubOAuthModal({
             <div className="qj-gcred-secret-wrap">
               <input
                 type={showSecret ? "text" : "password"}
+                autoComplete="off"
                 aria-label="GitHub OAuth Client Secret"
                 placeholder={
                   status?.hasClientSecret

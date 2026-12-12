@@ -5,6 +5,7 @@
  * detects same-day schedule conflicts, identifies upcoming meetings within `leadMinutes`,
  * and calculates open focus blocks.
  */
+import { operationSignal } from "../bot-features.ts";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { BotCalendarConnectorConfig, BotCalendarEventSummary } from "@qianji/protocol";
@@ -122,11 +123,12 @@ function readLocalIcsSources(pathOrDir: string): string[] {
 export async function syncCalendarEvents(
   config: BotCalendarConnectorConfig,
   nowMs = Date.now(),
+  signal?: AbortSignal,
 ): Promise<CalendarSyncResult> {
   const payloads: string[] = [...readLocalIcsSources(config.localIcsPath)];
   const rawUrl = config.icsUrl.trim().replace(/^webcal:\/\//i, "https://");
   if (rawUrl !== "") {
-    const res = await fetch(rawUrl, { signal: AbortSignal.timeout(10_000) });
+    const res = await fetch(rawUrl, { signal: operationSignal(10_000, signal) });
     if (!res.ok) {
       throw new Error(`日历订阅拉取失败：HTTP ${res.status}`);
     }

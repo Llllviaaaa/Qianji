@@ -1,0 +1,38 @@
+.se-pane {
+  box-sizing: border-box; height: 100%; width: 100%; min-width: 0; overflow: auto;
+  color: var(--qj-text-primary); background: var(--qj-bg-canvas);
+  font: 13px/1.65 var(--qj-font-sans); overflow-wrap: anywhere;
+  scrollbar-gutter: stable; container-type: inline-size;
+}
+.se-pane header, .se-preview { padding: 14px 18px; max-width: 860px; margin-inline: auto; }
+.se-pane header { border-bottom: 1px solid var(--qj-border-default); background: var(--qj-bg-surface); }
+.se-pane h2, .se-pane h3 { margin: 0; line-height: 1.5; font-weight: 600; font-size: 15px; }
+.se-pane h3 { font-size: 17px; user-select: text; }
+.se-pane p, .se-pane time, .se-pane span { color: var(--qj-text-secondary); font-size: 12px; }
+.se-pane p { margin: 6px 0; }
+.se-pane [role="alert"] { color: var(--qj-status-warning); margin-top: 10px; }
+.se-actions, .se-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.se-row { justify-content: space-between; }
+.se-actions, .se-pane nav { margin-top: 10px; }
+.se-pane button, .se-pane input, .se-pane textarea {
+  box-sizing: border-box; color: inherit; background: var(--qj-bg-canvas); min-width: 0; max-width: 100%;
+  border: 1px solid var(--qj-border-strong); border-radius: var(--qj-radius-sm); padding: 5px 9px;
+  font: 12px/1.5 var(--qj-font-sans);
+}
+.se-pane textarea { font-family: var(--qj-font-mono); width: 100%; }
+.se-pane input { flex: 1 1 134px; }
+.se-pane button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; cursor: pointer; }
+.se-pane button:disabled { cursor: default; opacity: .48; }
+.se-pane button:hover:enabled { background: var(--qj-bg-hover); }
+.se-pane .se-primary { background: var(--qj-brand-primary); color: var(--qj-brand-contrast); border-color: transparent; }
+.se-pane .se-primary:hover:enabled { background: var(--qj-brand-hover); }
+.se-pane :focus-visible { outline: 2px solid var(--qj-brand-primary); outline-offset: 1px; }
+.se-pane article { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--qj-border-default); }
+.se-part { margin-top: 10px; user-select: text; }
+.se-part strong { color: var(--qj-text-secondary); }
+.se-part time { margin-inline-start: 10px; }
+.se-text { margin-top: 4px; font-size: 13px; line-height: 1.8; white-space: pre-wrap; tab-size: 4; }
+@container (max-width: 360px) {
+  .se-pane header, .se-preview { padding: 10px; }
+  .se-pane button { padding: 5px 7px; }
+}

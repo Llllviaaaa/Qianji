@@ -13,7 +13,7 @@ import {
   syncGmailMessages,
 } from "./google-workspace-api.ts";
 
-export function registerGoogleWorkspaceTools(tools: Tools, oauthStore: McpOAuthTokenStore): () => void {
+export function registerGoogleWorkspaceTools(tools: Pick<Tools, "register">, oauthStore: McpOAuthTokenStore): () => void {
   const disposers: Array<() => void> = [];
 
   disposers.push(
@@ -30,10 +30,10 @@ export function registerGoogleWorkspaceTools(tools: Tools, oauthStore: McpOAuthT
           limit: { type: "number", description: "返回邮件数量上限（1-25，默认 8）" },
         },
       },
-      async execute(args) {
+      async execute(args, { signal }) {
         const query = typeof args.query === "string" && args.query.trim() ? args.query.trim() : "in:inbox";
         const limit = typeof args.limit === "number" ? args.limit : 8;
-        const list = await syncGmailMessages(oauthStore, { query, limit });
+        const list = await syncGmailMessages(oauthStore, { query, limit, signal });
         return {
           content: [{ type: "text", text: JSON.stringify(list, null, 2) }],
         };
@@ -55,9 +55,9 @@ export function registerGoogleWorkspaceTools(tools: Tools, oauthStore: McpOAuthT
           messageId: { type: "string", description: "Gmail 邮件 ID" },
         },
       },
-      async execute(args) {
+      async execute(args, { signal }) {
         const messageId = typeof args.messageId === "string" ? args.messageId.trim() : "";
-        const detail = await getGmailMessageById(oauthStore, messageId);
+        const detail = await getGmailMessageById(oauthStore, messageId, { signal });
         return {
           content: [{ type: "text", text: JSON.stringify(detail, null, 2) }],
         };
@@ -82,13 +82,13 @@ export function registerGoogleWorkspaceTools(tools: Tools, oauthStore: McpOAuthT
           threadId: { type: "string", description: "可选的原会话 threadId" },
         },
       },
-      async execute(args) {
+      async execute(args, { signal }) {
         const created = await createGmailDraft(oauthStore, {
           to: String(args.to ?? ""),
           subject: String(args.subject ?? ""),
           body: String(args.body ?? ""),
           ...(typeof args.threadId === "string" ? { threadId: args.threadId } : {}),
-        });
+        }, { signal });
         return {
           content: [{ type: "text", text: `已在 Gmail 草稿箱创建草稿（ID: ${created.draftId}）` }],
         };
@@ -112,11 +112,12 @@ export function registerGoogleWorkspaceTools(tools: Tools, oauthStore: McpOAuthT
           maxResults: { type: "number", description: "返回条数上限（默认 20）" },
         },
       },
-      async execute(args) {
+      async execute(args, { signal }) {
         const now = new Date();
         const defaultMin = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0).toISOString();
         const defaultMax = new Date(now.getTime() + 7 * 86_400_000).toISOString();
         const events = await listGoogleCalendarEvents(oauthStore, {
+          signal,
           timeMin: typeof args.timeMin === "string" && args.timeMin.trim() ? args.timeMin.trim() : defaultMin,
           timeMax: typeof args.timeMax === "string" && args.timeMax.trim() ? args.timeMax.trim() : defaultMax,
           ...(typeof args.query === "string" ? { query: args.query } : {}),
@@ -143,8 +144,9 @@ export function registerGoogleWorkspaceTools(tools: Tools, oauthStore: McpOAuthT
           pageSize: { type: "number", description: "返回数量上限（默认 10）" },
         },
       },
-      async execute(args) {
+      async execute(args, { signal }) {
         const files = await searchGoogleDriveFiles(oauthStore, {
+          signal,
           ...(typeof args.query === "string" ? { query: args.query } : {}),
           ...(typeof args.pageSize === "number" ? { pageSize: args.pageSize } : {}),
         });
@@ -169,9 +171,9 @@ export function registerGoogleWorkspaceTools(tools: Tools, oauthStore: McpOAuthT
           fileId: { type: "string", description: "Google Drive 文件 ID" },
         },
       },
-      async execute(args) {
+      async execute(args, { signal }) {
         const fileId = typeof args.fileId === "string" ? args.fileId.trim() : "";
-        const doc = await readGoogleDriveFileText(oauthStore, fileId);
+        const doc = await readGoogleDriveFileText(oauthStore, fileId, { signal });
         return {
           content: [{ type: "text", text: `# ${doc.name} (${doc.mimeType})\n\n${doc.content}` }],
         };

@@ -11,6 +11,7 @@ import {
   type PluginInstallChannel,
   type PluginListResult,
   type PluginMutationResult,
+  type PluginSwitchParams,
   type PluginMarketListResult,
   type WorkspaceTrustListResult,
 } from "@qianji/protocol";
@@ -26,6 +27,22 @@ export interface PluginsRpcConfig {
 
 const CHANNELS: readonly PluginInstallChannel[] = ["local", "archive", "git", "npm"];
 
+function switchRequest(params: unknown): PluginSwitchParams {
+  const p = asObject(params);
+  const mode = reqString(p, "mode");
+  if (mode !== "agent" && mode !== "bot") throw new RpcError(ErrorCode.InvalidParams, "插件模式无效");
+  if (!Array.isArray(p.changes) || !p.changes.length || p.changes.length > 256) {
+    throw new RpcError(ErrorCode.InvalidParams, "请一次选择 1 到 256 个插件");
+  }
+  const changes = p.changes.map(item => {
+    const raw = asObject(item);
+    const id = reqString(raw, "id");
+    if (typeof raw.enabled !== "boolean") throw new RpcError(ErrorCode.InvalidParams, "启停状态应为布尔值");
+    return { id, enabled: raw.enabled };
+  });
+  return { mode, changes, workspace: optString(p, "workspace") };
+}
+
 async function wrapPluginAction<T>(fn: () => Promise<T>): Promise<T> {
   try {
     return await fn();
@@ -38,6 +55,13 @@ async function wrapPluginAction<T>(fn: () => Promise<T>): Promise<T> {
 
 export function apply(ctx: Context, config: PluginsRpcConfig): void {
   const { manager } = config;
+  const marketRequest = (params: unknown) => {
+    const p = asObject(params);
+    return {
+      id: reqString(p, "id"), version: reqString(p, "version"), workspace: optString(p, "workspace"),
+      sourceId: optString(p, "sourceId"), revision: optString(p, "revision"), updateKey: optString(p, "updateKey"),
+    };
+  };
 
   const methods: RpcMethodTable<[params: unknown]> = {
     "plugin.list": async (params): Promise<PluginListResult> => {
@@ -78,15 +102,8 @@ export function apply(ctx: Context, config: PluginsRpcConfig): void {
       }));
     },
 
-    "plugin.market.install": (params): Promise<PluginMutationResult> => {
-      const p = asObject(params);
-      const id = reqString(p, "id");
-      const version = reqString(p, "version");
-      const workspace = optString(p, "workspace");
-      const sourceId = optString(p, "sourceId");
-      const revision = optString(p, "revision");
-      return wrapPluginAction(() => manager.install({ id, version, workspace, sourceId, revision }));
-    },
+    "plugin.market.previewUpdate": params => wrapPluginAction(() => manager.marketUpdatePreview(marketRequest(params))),
+    "plugin.market.install": params => wrapPluginAction(() => manager.install(marketRequest(params))),
 
     "plugin.enable": (params): Promise<PluginMutationResult> => {
       const p = asObject(params);
@@ -109,6 +126,11 @@ export function apply(ctx: Context, config: PluginsRpcConfig): void {
         ...(watch === undefined ? {} : { watch }),
       }));
     },
+
+    "plugin.planSwitch": params => wrapPluginAction(() => manager.planSwitch(switchRequest(params))),
+    "plugin.applySwitch": params => wrapPluginAction(() => manager.applySwitch({
+      ...switchRequest(params), key: reqString(asObject(params), "key"),
+    })),
 
     "plugin.setScope": (params): Promise<PluginMutationResult> => {
       const p = asObject(params);

@@ -262,12 +262,18 @@ export function createSafeModeGatedTransport<T extends SafeModeTransportLike>(
   transport: T,
   controller: SafeModeController = safeModeController,
   onPluginsListed?: (plugins: readonly PluginInfo[]) => void,
-): T {
+): T & { isSafeModeEnabled(): boolean } {
+  let listing = 0;
   return {
     ...transport,
+    isSafeModeEnabled: () => controller.isEnabled(),
     async list(workspace?: string): Promise<PluginInfo[]> {
+      const token = ++listing;
+      const mode = controller.getSnapshot();
       const plugins = await transport.list(workspace);
-      onPluginsListed?.(plugins);
+      if (listing === token && mode === controller.getSnapshot()) {
+        onPluginsListed?.(controller.isEnabled() ? plugins.filter(item => item.tier === "builtin") : plugins);
+      }
       if (!controller.isEnabled()) {
         return plugins;
       }

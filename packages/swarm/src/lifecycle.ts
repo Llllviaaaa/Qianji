@@ -180,6 +180,13 @@ export async function deliverMemberDoorbell(
 export function attachSwarmLifecycleListeners(deps: LifecycleBridgeDeps): () => void {
   const { ctx, swarms, sessionToSwarm, persistAndNotify } = deps;
   const thinkingBuffers = new Map<string, string>();
+  const offRecovery = ctx.on("agent/read-only-block", (session) => {
+    const ref = sessionToSwarm.get(session.id);
+    if (ref && swarms.get(ref.swarmId)?.run.status === "running") {
+      return "该会话仍由蜂群调度，请在蜂群面板中核对成员状态。";
+    }
+    return undefined;
+  });
 
   const offEvent = ctx.on("session/event", (session, event) => {
     let ref = sessionToSwarm.get(session.id);
@@ -351,6 +358,7 @@ export function attachSwarmLifecycleListeners(deps: LifecycleBridgeDeps): () => 
   });
 
   return () => {
+    offRecovery();
     offEvent();
     offDelta();
     offSettled();

@@ -72,8 +72,13 @@ pub(crate) fn git_compare(cwd: String, base: String) -> Result<GitSnapshot, AppE
     let branch = run_git(&root, &["rev-parse", "--abbrev-ref", "HEAD"])
         .ok()
         .map(|value| value.trim().to_string());
-    let range = format!("{base}...HEAD");
-    let name_status = run_git(&root, &["diff", "--name-status", &range]).unwrap_or_default();
+    let revision = format!("{base}^{{commit}}");
+    let resolved = run_git(
+        &root,
+        &["rev-parse", "--verify", "--end-of-options", &revision],
+    )?;
+    let range = format!("{}...HEAD", resolved.trim());
+    let name_status = run_git(&root, &["diff", "--name-status", &range, "--"])?;
     let files = name_status
         .lines()
         .filter_map(|line| {
@@ -101,8 +106,17 @@ pub(crate) fn git_compare(cwd: String, base: String) -> Result<GitSnapshot, AppE
             })
         })
         .collect();
-    let diff =
-        run_git(&root, &["diff", "--no-ext-diff", "--unified=3", &range]).unwrap_or_default();
+    let diff = run_git(
+        &root,
+        &[
+            "diff",
+            "--no-ext-diff",
+            "--no-textconv",
+            "--unified=3",
+            &range,
+            "--",
+        ],
+    )?;
     Ok(GitSnapshot {
         is_repository: true,
         branch,
@@ -132,8 +146,7 @@ pub(crate) fn git_review_snapshot(cwd: String, filter: String) -> Result<GitSnap
     let status = run_git(
         &root,
         &["status", "--porcelain=v1", "--untracked-files=all"],
-    )
-    .unwrap_or_default();
+    )?;
     let mut files = parse_git_status(&status);
     if filter == "staged" {
         files.retain(|file| file.staged);
@@ -143,9 +156,15 @@ pub(crate) fn git_review_snapshot(cwd: String, filter: String) -> Result<GitSnap
     let diff = if filter == "staged" {
         run_git(
             &root,
-            &["diff", "--cached", "--no-ext-diff", "--unified=3", "--"],
-        )
-        .unwrap_or_default()
+            &[
+                "diff",
+                "--cached",
+                "--no-ext-diff",
+                "--no-textconv",
+                "--unified=3",
+                "--",
+            ],
+        )?
     } else {
         run_git(
             &root,
@@ -287,15 +306,20 @@ pub(crate) fn git_snapshot(cwd: String) -> Result<GitSnapshot, AppError> {
         return Err(AppError::NotFound("workspace no longer exists".to_string()));
     }
 
-    let branch_output = run_git(&root, &["rev-parse", "--abbrev-ref", "HEAD"]);
-    let Ok(branch) = branch_output else {
-        return Ok(GitSnapshot {
-            is_repository: false,
-            branch: None,
-            files: Vec::new(),
-            diff: String::new(),
-            sync: None,
-        });
+    // A new repository may have staged and untracked changes before its first commit.
+    let branch = match run_git(&root, &["branch", "--show-current"]) {
+        Ok(name) if name.trim().is_empty() => "HEAD".to_string(),
+        Ok(name) => name,
+        Err(AppError::Git(message)) if message.contains("not a git repository") => {
+            return Ok(GitSnapshot {
+                is_repository: false,
+                branch: None,
+                files: Vec::new(),
+                diff: String::new(),
+                sync: None,
+            });
+        }
+        Err(error) => return Err(error),
     };
 
     let (status, working, staged, remotes) = std::thread::scope(|scope| {
@@ -309,26 +333,41 @@ pub(crate) fn git_snapshot(cwd: String) -> Result<GitSnapshot, AppError> {
                     "--untracked-files=all",
                 ],
             )
-            .unwrap_or_default()
         });
         let remotes = scope.spawn(|| run_git(&root, &["remote"]).unwrap_or_default());
         let working = scope.spawn(|| {
-            run_git(&root, &["diff", "--no-ext-diff", "--unified=3", "--"]).unwrap_or_default()
+            run_git(
+                &root,
+                &[
+                    "diff",
+                    "--no-ext-diff",
+                    "--no-textconv",
+                    "--unified=3",
+                    "--",
+                ],
+            )
         });
         let staged = scope.spawn(|| {
             run_git(
                 &root,
-                &["diff", "--cached", "--no-ext-diff", "--unified=3", "--"],
+                &[
+                    "diff",
+                    "--cached",
+                    "--no-ext-diff",
+                    "--no-textconv",
+                    "--unified=3",
+                    "--",
+                ],
             )
-            .unwrap_or_default()
         });
-        (
-            status.join().unwrap_or_default(),
-            working.join().unwrap_or_default(),
-            staged.join().unwrap_or_default(),
+        let failed = |_| AppError::Process("Git snapshot worker stopped".to_string());
+        Ok::<_, AppError>((
+            status.join().map_err(failed)??,
+            working.join().map_err(failed)??,
+            staged.join().map_err(failed)??,
             remotes.join().unwrap_or_default(),
-        )
-    });
+        ))
+    })?;
     let (header, entries) = match status.split_once('\n') {
         Some((first, rest)) if first.starts_with("## ") => (first, rest),
         _ if status.starts_with("## ") => (status.as_str(), ""),
@@ -358,6 +397,35 @@ mod tests {
 
     use super::*;
     use crate::commands::git::fixture_repository;
+
+    #[test]
+    fn comparison_and_staging_errors_are_not_empty_snapshots() {
+        let root = fixture_repository("review-errors", "alpha\n");
+        let cwd = root.to_string_lossy().to_string();
+        assert!(git_compare(cwd.clone(), "missing-ref".into()).is_err());
+        assert!(git_compare(cwd.clone(), "HEAD".into())
+            .unwrap()
+            .files
+            .is_empty());
+        fs::write(root.join(".git/index"), b"invalid index").unwrap();
+        assert!(git_review_snapshot(cwd.clone(), "staged".into()).is_err());
+        assert!(git_snapshot(cwd).is_err());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn lists_changes_before_the_first_commit() {
+        let root = fixture_repository("review-unborn", "alpha\n");
+        run_git(&root, &["checkout", "--orphan", "review-empty"]).unwrap();
+        let snapshot = git_snapshot(root.to_string_lossy().to_string()).unwrap();
+        assert!(snapshot.is_repository);
+        assert_eq!(snapshot.branch.as_deref(), Some("review-empty"));
+        assert!(snapshot
+            .files
+            .iter()
+            .any(|item| item.staged && item.path == "notes.txt"));
+        fs::remove_dir_all(root).unwrap();
+    }
 
     #[test]
     fn reports_non_ascii_paths_as_utf8() {

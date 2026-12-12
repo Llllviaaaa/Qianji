@@ -3,6 +3,7 @@
  */
 import type { GitHubDeviceFlowStartResult } from "@qianji/protocol";
 import { randomBytes } from "node:crypto";
+import { operationSignal } from "../bot-features.ts";
 import { fetchGitHubViewerLogin } from "./cloud-connectors.ts";
 import { defaultOpenSystemBrowser, type BrowserOpener, type McpOAuthResult } from "./mcp-oauth.ts";
 import { base64Url } from "./oauth-shared.ts";
@@ -17,6 +18,8 @@ export interface GitHubOAuthEndpoints {
 }
 
 interface PendingGitHubDeviceFlow {
+  readonly lifetime?: AbortSignal;
+  readonly dispose: () => void;
   readonly clientId: string;
   readonly deviceCode: string;
   readonly interval: number;
@@ -64,11 +67,15 @@ export async function startGitHubDeviceFlow(
   clientId: string,
   options?: {
     openBrowser?: BrowserOpener;
+    signal?: AbortSignal;
+    lifetime?: AbortSignal;
     fetchImpl?: typeof fetch;
     endpoints?: GitHubOAuthEndpoints;
   },
 ): Promise<GitHubDeviceFlowStartResult> {
   const cleanId = clientId.trim();
+  options?.signal?.throwIfAborted();
+  options?.lifetime?.throwIfAborted();
   if (!cleanId) throw new Error("缺少 GitHub OAuth Client ID");
   const fetchImpl = options?.fetchImpl ?? fetch;
   const deviceCodeUrl = options?.endpoints?.deviceCodeEndpoint ?? "https://github.com/login/device/code";
@@ -82,7 +89,7 @@ export async function startGitHubDeviceFlow(
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
     body: body.toString(),
-    signal: AbortSignal.timeout(12_000),
+    signal: operationSignal(12_000, options?.signal),
   });
   if (!res.ok) {
     const text = await res.text().catch(() => "");
@@ -104,13 +111,22 @@ export async function startGitHubDeviceFlow(
   }
 
   const now = Date.now();
-  for (const [key, item] of pendingDeviceFlows) {
-    if (item.expiresAt <= now) pendingDeviceFlows.delete(key);
+  options?.signal?.throwIfAborted();
+  options?.lifetime?.throwIfAborted();
+  for (const item of pendingDeviceFlows.values()) {
+    if (item.expiresAt <= now) item.dispose();
   }
   const expiresIn = typeof json.expires_in === "number" && json.expires_in > 0 ? json.expires_in : 900;
   const interval = typeof json.interval === "number" && json.interval > 0 ? json.interval : 5;
   const flowId = base64Url(randomBytes(16));
+  const lifetime = options?.lifetime;
+  const dispose = () => {
+    lifetime?.removeEventListener("abort", dispose);
+    pendingDeviceFlows.delete(flowId);
+  };
+  lifetime?.addEventListener("abort", dispose, { once: true });
   pendingDeviceFlows.set(flowId, {
+    lifetime, dispose,
     clientId: cleanId,
     deviceCode: json.device_code,
     interval,
@@ -120,7 +136,11 @@ export async function startGitHubDeviceFlow(
   });
 
   const opener = options?.openBrowser ?? defaultOpenSystemBrowser;
-  await opener(json.verification_uri);
+  try {
+    await opener(json.verification_uri);
+    options?.signal?.throwIfAborted();
+    lifetime?.throwIfAborted();
+  } catch (error) { dispose(); throw error; }
 
   return {
     flowId,
@@ -154,20 +174,23 @@ export async function pollGitHubDeviceFlow(
   flowId: string,
   options?: {
     signal?: AbortSignal;
+    lifetime?: AbortSignal;
     fetchImpl?: typeof fetch;
     pollIntervalMs?: number;
   },
 ): Promise<{ token: McpOAuthResult; accountLogin?: string }> {
   const pending = pendingDeviceFlows.get(flowId);
-  if (!pending) {
+  if (!pending || pending.lifetime !== options?.lifetime) {
     throw new Error("GitHub 授权会话不存在或已过期，请重新点击连接");
   }
   const fetchImpl = options?.fetchImpl ?? fetch;
+  const signal = pending.lifetime && options?.signal ? AbortSignal.any([pending.lifetime, options.signal])
+    : pending.lifetime ?? options?.signal;
   let waitMs = options?.pollIntervalMs ?? Math.max(1, pending.interval) * 1_000;
 
   try {
     while (Date.now() < pending.expiresAt) {
-      await sleepAbortable(waitMs, options?.signal);
+      await sleepAbortable(waitMs, signal);
       const body = new URLSearchParams({
         client_id: pending.clientId,
         device_code: pending.deviceCode,
@@ -177,7 +200,7 @@ export async function pollGitHubDeviceFlow(
         method: "POST",
         headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
         body: body.toString(),
-        signal: options?.signal ?? AbortSignal.timeout(12_000),
+        signal: operationSignal(12_000, signal),
       });
       if (!res.ok) {
         const text = await res.text().catch(() => "");
@@ -199,7 +222,9 @@ export async function pollGitHubDeviceFlow(
           pending.tokenEndpoint,
           pending.clientId,
         );
-        const accountLogin = await fetchGitHubViewerLogin(pending.apiBase, token.accessToken).catch(() => undefined);
+        signal?.throwIfAborted();
+        const accountLogin = await fetchGitHubViewerLogin(pending.apiBase, token.accessToken, signal).catch(() => undefined);
+        signal?.throwIfAborted();
         return { token, ...(accountLogin ? { accountLogin } : {}) };
       }
       if (json.error === "authorization_pending") continue;
@@ -217,6 +242,6 @@ export async function pollGitHubDeviceFlow(
     }
     throw new Error("GitHub 授权等待超时，请重新点击连接");
   } finally {
-    pendingDeviceFlows.delete(flowId);
+    pending.dispose();
   }
 }

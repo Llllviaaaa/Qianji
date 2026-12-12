@@ -1,11 +1,16 @@
-import { execFile } from "node:child_process";
 import type { Context } from "@deepseek-ai/cordis";
 import "@qianji/commands";
+import {
+  buildCodeReviewPrompt, CODE_REVIEW_MODES, CODE_REVIEW_VERSION, errorMessage,
+  fileEditKind, parseReviewArgs, toolFilePath, type CodeReviewDiffArgs,
+} from "@qianji/protocol";
 import "@qianji/rpc";
+import { currentBranch, type SessionEvent } from "@qianji/session";
 import { textOutput } from "@qianji/tools";
+import { git, readReviewDiff, relativeReviewFile, reviewRoot } from "./gitReview.ts";
 
 export const name = "code-review";
-export const inject = ["tools", "commands", "rpc"];
+export const inject = ["tools", "commands", "rpc", "sessions"];
 
 export interface CodeReviewConfig {
   maxDiffChars?: number;
@@ -18,42 +23,29 @@ export interface CodeReviewSummary {
   changedFiles: number;
 }
 
-function execGit(args: string[], cwd: string): Promise<{ ok: boolean; stdout: string; stderr: string }> {
-  return new Promise((resolve) => {
-    execFile(
-      "git",
-      args,
-      { cwd, maxBuffer: 4 * 1024 * 1024, windowsHide: true },
-      (error, stdout, stderr) => {
-        resolve({
-          ok: !error,
-          stdout: typeof stdout === "string" ? stdout : "",
-          stderr: typeof stderr === "string" ? stderr : "",
-        });
-      },
-    );
-  });
-}
-
 function clampMaxChars(raw: unknown): number {
   if (typeof raw !== "number" || !Number.isFinite(raw)) return 24000;
   return Math.max(4000, Math.min(100000, Math.round(raw)));
 }
 
-function buildReviewPrompt(baseBranch: string, strictSeverity: boolean): string {
-  const scopeText = baseBranch
-    ? `当前分支相对基准分支 \`${baseBranch}\` 的变更（${baseBranch}...HEAD）`
-    : "当前工作区的全部未提交变更（含暂存区与未跟踪文件）";
-  return [
-    `请对${scopeText}进行专业代码审查：`,
-    ``,
-    `1. 先调用 \`code_review_diff\` 查看变更统计与完整 Diff（如文件较多可结合文件读取工具核实上下文）。`,
-    `2. 重点关注正确性 Bug、并发或边界条件、类型/空值隐患、安全与权限漏洞，以及明显的架构/资源泄漏问题。`,
-    strictSeverity
-      ? `3. 仅提出能从代码上下文直接证实的具体问题，避免泛泛而谈或纯粹风格偏好。`
-      : `3. 同时列出潜在风险点与可维护性改进建议。`,
-    `4. 针对每条具体代码问题，可使用 \`::code-comment{file="相对路径" start=起始行 end=结束行 severity="critical|warning|suggestion" title="问题简述"}\` 输出内联定位批注，并在最后给出简要总体结论。`,
-  ].join("\n");
+/** Match successful edit calls on the active branch only, excluding failed and rewound calls. */
+export function sessionReviewPaths(events: readonly SessionEvent[], root: string, cwd: string): string[] {
+  const pending = new Map<string, string>();
+  const paths = new Set<string>();
+  for (const event of currentBranch([...events])) {
+    if (event.type === "tool-call") {
+      pending.delete(event.data.callId);
+      if (fileEditKind(event.data.name) === null) continue;
+      const path = toolFilePath(event.data.args);
+      if (path) pending.set(event.data.callId, path);
+    }
+    if (event.type === "tool-result") {
+      const path = pending.get(event.data.callId);
+      pending.delete(event.data.callId);
+      if (path && !event.data.isError) paths.add(relativeReviewFile(root, cwd, path));
+    }
+  }
+  return [...paths];
 }
 
 export function apply(ctx: Context, rawConfig: CodeReviewConfig = {}): void {
@@ -61,111 +53,87 @@ export function apply(ctx: Context, rawConfig: CodeReviewConfig = {}): void {
   const strictSeverity = rawConfig.strictSeverityFilter !== false;
 
   ctx.effect(
-    () =>
-      ctx.tools.register<{
-        base?: string;
-        filePath?: string;
-        stagedOnly?: boolean;
-      }>({
-        name: "code_review_diff",
-        description: "只读获取工作区 Git 状态摘要与 Diff 内容（支持指定文件或对比基准分支）。",
-        readOnly: true,
-        parameters: {
-          type: "object",
-          properties: {
-            base: {
-              type: "string",
-              description: "可选：对比的基准分支名，例如 main / origin/main；留空则查看工作区未提交变更",
-            },
-            filePath: {
-              type: "string",
-              description: "可选：仅查看特定文件的 Diff",
-            },
-            stagedOnly: {
-              type: "boolean",
-              description: "仅查看已暂存区（--cached）变更",
-            },
-          },
+    () => ctx.tools.register<CodeReviewDiffArgs & Record<string, unknown>>({
+      name: "code_review_diff",
+      description: "只读查看 Git 变更。默认分别读取暂存、未暂存和未跟踪差异。按提示词传入审查范围，遗漏时加 filePath 补查。",
+      readOnly: true,
+      parameters: {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+          version: { type: "integer", enum: [CODE_REVIEW_VERSION] },
+          mode: { type: "string", enum: [...CODE_REVIEW_MODES], description: "unstaged 包含未跟踪文件。session 必须同时提供 files。" },
+          base: { type: "string", description: "base-branch 指定的基准分支或提交号" },
+          files: { type: "array", items: { type: "string" }, description: "本会话改动的仓库相对路径列表" },
+          filePath: { type: "string", description: "在当前范围内仅查看此仓库相对路径" },
+          stagedOnly: { type: "boolean", description: "兼容旧版，仅查看已暂存区" },
         },
-        async execute(args, env) {
-          const check = await execGit(["rev-parse", "--is-inside-work-tree"], env.cwd);
-          if (!check.ok) {
-            return textOutput("当前工作区不是有效的 Git 仓库。", true);
-          }
-          const base = typeof args.base === "string" ? args.base.trim() : "";
-          const filePath = typeof args.filePath === "string" ? args.filePath.trim() : "";
-          const statusRes = await execGit(["status", "--short"], env.cwd);
-          const diffArgs = ["diff", "--no-color"];
-          if (base) {
-            diffArgs.push(`${base}...HEAD`);
-          } else if (args.stagedOnly === true) {
-            diffArgs.push("--cached");
-          }
-          if (filePath) {
-            diffArgs.push("--", filePath);
-          }
-          const diffRes = await execGit(diffArgs, env.cwd);
-          const combined = [
-            "=== git status --short ===",
-            statusRes.stdout.trim() || "(工作区干净)",
-            "",
-            `=== git ${diffArgs.join(" ")} ===`,
-            diffRes.stdout.trim() || "(无文本差异)",
-          ].join("\n");
-          const truncated =
-            combined.length > maxDiffChars
-              ? `${combined.slice(0, maxDiffChars)}\n\n... [Diff 已截断至 ${maxDiffChars} 字符，可传入 filePath 分文件查看]`
-              : combined;
-          return textOutput(truncated);
-        },
-      }),
+      },
+      async execute(args, env) {
+        try {
+          const result = await readReviewDiff(env.cwd, args, maxDiffChars, env.signal);
+          return {
+            ...textOutput(result.text),
+            details: { version: CODE_REVIEW_VERSION, mode: result.mode, files: result.files, omitted: result.omitted, spans: result.spans },
+          };
+        } catch (error) {
+          return textOutput("未能读取审查范围，" + errorMessage(error), true);
+        }
+      },
+    }),
     "code-review: code_review_diff",
   );
 
   ctx.effect(
-    () =>
-      ctx.commands.register({
-        name: "review",
-        argsHint: "[base-branch]",
-        description: "对未提交变更或对比指定分支发起 AI 代码审查",
-        source: "plugin",
-        execute(rawArgs) {
-          return {
-            prompt: buildReviewPrompt(rawArgs.trim(), strictSeverity),
-          };
-        },
-      }),
+    () => ctx.commands.register({
+      name: "review",
+      argsHint: "[--staged | --unstaged | --untracked | --session | --file 路径 | --base 分支]",
+      description: "按 Git 范围审查代码，默认包括全部未提交变更。也可直接指定基线分支。",
+      source: "plugin",
+      async execute(rawArgs, env) {
+        try {
+          let sessionPaths: string[] | undefined;
+          if (rawArgs.trim() === "--session") {
+            const session = env.sessionId ? await ctx.sessions.get(env.sessionId) : undefined;
+            if (!session) throw new Error("请先选择已有会话。");
+            sessionPaths = sessionReviewPaths(session.events, await reviewRoot(env.cwd, env.signal), env.cwd);
+          }
+          let args = rawArgs.trim();
+          if (args.startsWith("--file ")) {
+            const raw = args.slice(7).trim();
+            const path = raw.startsWith('"') ? JSON.parse(raw) : raw;
+            const relative = relativeReviewFile(await reviewRoot(env.cwd, env.signal), env.cwd, path);
+            args = "--file " + JSON.stringify(relative);
+          }
+          const scope = parseReviewArgs(args, sessionPaths);
+          return { prompt: buildCodeReviewPrompt(scope, strictSeverity) };
+        } catch (error) {
+          return { output: "无法发起审查，" + errorMessage(error), isError: true };
+        }
+      },
+    }),
     "code-review: /review command",
   );
 
   ctx.effect(
-    () =>
-      ctx.rpc.method("codeReview.summary", async (rawParams): Promise<CodeReviewSummary> => {
-        const p = typeof rawParams === "object" && rawParams !== null ? (rawParams as Record<string, unknown>) : {};
-        const cwd = typeof p.cwd === "string" && p.cwd.trim() !== "" ? p.cwd.trim() : process.cwd();
-        const inside = await execGit(["rev-parse", "--is-inside-work-tree"], cwd);
-        if (!inside.ok) {
-          return { isRepo: false, branch: "", changedFiles: 0 };
-        }
-        const [branchRes, statusRes] = await Promise.all([
-          execGit(["rev-parse", "--abbrev-ref", "HEAD"], cwd),
-          execGit(["status", "--porcelain"], cwd),
-        ]);
-        const changedFiles = statusRes.stdout
-          .split(/\r?\n/)
-          .filter((line) => line.trim() !== "").length;
-        return {
-          isRepo: true,
-          branch: branchRes.stdout.trim() || "HEAD",
-          changedFiles,
-        };
-      }),
+    () => ctx.rpc.method("codeReview.summary", async (rawParams): Promise<CodeReviewSummary> => {
+      const p = typeof rawParams === "object" && rawParams !== null ? rawParams as Record<string, unknown> : {};
+      const cwd = typeof p.cwd === "string" && p.cwd.trim() !== "" ? p.cwd.trim() : process.cwd();
+      let root: string;
+      try {
+        root = await reviewRoot(cwd);
+      } catch (error) {
+        if (!errorMessage(error).includes("not a git repository")) throw error;
+        return { isRepo: false, branch: "", changedFiles: 0 };
+      }
+      const [branch, status] = await Promise.all([
+        git(root, ["branch", "--show-current"]),
+        git(root, ["status", "--porcelain", "--untracked-files=all"]),
+      ]);
+      return { isRepo: true, branch: branch.trim() || "HEAD", changedFiles: status.split(/\r?\n/).filter(Boolean).length };
+    }),
     "code-review: codeReview.summary",
   );
 }
 
-export default {
-  name,
-  inject,
-  apply,
-};
+export default { name, inject, apply };

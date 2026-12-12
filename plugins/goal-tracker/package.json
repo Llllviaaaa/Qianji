@@ -2,7 +2,16 @@
   "name": "goal-tracker",
   "version": "0.1.0",
   "description": "DSH 风格长程目标追踪与自动轮次驱动（create_goal / get_goal / update_goal、/goal 控制面与 GoalBar 控制条）。",
+  "author": "千机",
+  "keywords": ["目标", "跟踪"],
+  "market": {
+    "category": "效率工具",
+    "capabilities": ["查看目标进度与里程碑", "在对话中追踪任务状态"],
+    "compatibility": "随当前版本提供",
+    "order": 40
+  },
   "qianji": {
+    "targets": ["agent"],
     "id": "goal-tracker",
     "name": "目标追踪器",
     "description": "DSH 风格长程目标追踪：支持 active/paused/blocked/complete 四态、CAS 版本控制、agent/settled <goal_round> 自动续跑驱动（默认 256 轮）、/goal 控制面命令与极简 GoalBar 状态条。",

@@ -1,0 +1,28 @@
+{
+  "name": "code-insights",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "查询 TypeScript 和 JavaScript 符号，预览跨文件重命名并通过编辑工具应用。",
+  "main": "./host.ts",
+  "author": "千机",
+  "keywords": ["TypeScript", "引用", "重命名"],
+  "market": {
+    "category": "代码开发",
+    "capabilities": ["查询符号定义与引用", "预览跨文件重命名"],
+    "compatibility": "随当前版本提供",
+    "order": 120
+  },
+  "qianji": {
+    "id": "code-insights",
+    "name": "代码符号导航",
+    "description": "用 /symbol 查看定义、引用或重命名预览。应用预览时逐个文件检查版本和编辑权限。",
+    "targets": ["agent"],
+    "inject": ["tools", "commands"],
+    "host": "./host.ts",
+    "contributes": {
+      "tools": ["code_symbol", "symbol_rename_apply"],
+      "commands": ["symbol"]
+    }
+  }
+}

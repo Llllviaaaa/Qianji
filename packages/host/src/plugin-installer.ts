@@ -4,7 +4,8 @@
  */
 import { leavesDirectory } from "@qianji/kernel";
 import { spawn } from "node:child_process";
-import { atomicReplaceDir, managedPluginDirName, managedPluginsRoot, makeStagingDir } from "./plugin-files.ts";
+import { discardPluginStage, managedPluginsRoot, makeStagingDir } from "./plugin-files.ts";
+import { guardInstalledPlugin } from "./plugin-update-guard.ts";
 import { installMarketPlugin } from "./plugin-market.ts";
 import {
   cpSync,
@@ -13,16 +14,17 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
-  rmSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import type { PluginInstallOrigin, PluginInstallParams } from "@qianji/protocol";
 import { HOST_SHARED_MODULES } from "./plugin-bridge.ts";
 import { readPluginManifest, type DiscoveredPluginManifest } from "./plugin-manifest.ts";
 import { tarCommand } from "./system-tar.ts";
-import { canonicalPath } from "./plugin-paths.ts";
-import { readPluginsStore, updatePluginsStore } from "./plugin-store.ts";
+import { canonicalPath, pathComparisonKey } from "./plugin-paths.ts";
+import { readPluginsStore } from "./plugin-store.ts";
+import { checkPluginIdentity, commitPluginInstall, type PluginActivation } from "./plugin-transaction.ts";
+export { removeUserPluginFiles } from "./plugin-transaction.ts";
 
 export interface InstalledPluginRecord {
   manifest: DiscoveredPluginManifest;
@@ -166,128 +168,36 @@ export function parseGitSpec(spec: string): { url: string; ref?: string } {
   return { url: cleaned };
 }
 
-function installFromLocal(dataDir: string, spec: string, link: boolean, watchFlag?: boolean): InstalledPluginRecord {
-  const sourceDir = canonicalPath(spec);
-  const manifest = readPluginManifest(sourceDir, "user");
-  const now = new Date().toISOString();
-  const origin: PluginInstallOrigin = { channel: "local", spec: sourceDir, installedAt: now };
-
-  if (link) {
-    const watch = watchFlag ?? true;
-    updatePluginsStore(dataDir, (store) => {
-      const prev = store.plugins[manifest.id];
-      store.plugins[manifest.id] = {
-        ...prev,
-        enabled: true,
-        watch,
-        linkedDir: sourceDir,
-        origin,
-      };
-    });
-    return { manifest, origin, watch };
-  }
-
-  const staging = makeStagingDir(dataDir);
-  try {
-    cpSync(sourceDir, staging, {
-      recursive: true,
-      filter: (src) => {
-        const rel = relative(sourceDir, src).replace(/\\/g, "/");
-        return rel !== ".git" && !rel.startsWith(".git/");
-      },
-    });
-    const validated = readPluginManifest(staging, "user");
-    const dest = join(managedPluginsRoot(dataDir), managedPluginDirName(validated.id));
-    atomicReplaceDir(staging, dest);
-    const finalManifest = readPluginManifest(dest, "user");
-    const watch = watchFlag ?? false;
-    updatePluginsStore(dataDir, (store) => {
-      const prev = store.plugins[finalManifest.id];
-      const next = { ...prev, enabled: true, watch, origin };
-      delete next.linkedDir;
-      store.plugins[finalManifest.id] = next;
-    });
-    return { manifest: finalManifest, origin, watch };
-  } finally {
-    rmSync(staging, { recursive: true, force: true });
-  }
+async function stageArchive(staging: string, archivePath: string) {
+  if (!existsSync(archivePath)) throw new Error(`Archive file does not exist: ${archivePath}`);
+  const extractRoot = join(staging, "extracted");
+  mkdirSync(extractRoot, { recursive: true });
+  const listing = await runChecked(tarCommand(), ["-tf", archivePath], { label: "tar list" });
+  validateArchiveEntries(listing);
+  await runChecked(tarCommand(), ["-xf", archivePath, "-C", extractRoot], { label: "tar extract" });
+  assertNoEscapingLinks(extractRoot);
+  return unwrapSingleTopDirectory(extractRoot);
 }
 
-async function installFromArchive(dataDir: string, spec: string, watchFlag?: boolean): Promise<InstalledPluginRecord> {
-  const archivePath = resolve(spec);
-  if (!existsSync(archivePath)) throw new Error(`Archive file does not exist: ${spec}`);
-
-  const staging = makeStagingDir(dataDir);
-  try {
-    const extractRoot = join(staging, "extracted");
-    mkdirSync(extractRoot, { recursive: true });
-    const listing = await runChecked(tarCommand(), ["-tf", archivePath], { label: "tar list" });
-    validateArchiveEntries(listing);
-    await runChecked(tarCommand(), ["-xf", archivePath, "-C", extractRoot], { label: "tar extract" });
-    assertNoEscapingLinks(extractRoot);
-
-    const unwrapped = unwrapSingleTopDirectory(extractRoot);
-    await installExternalDependenciesIfNeeded(unwrapped);
-    const validated = readPluginManifest(unwrapped, "user");
-    const dest = join(managedPluginsRoot(dataDir), managedPluginDirName(validated.id));
-    atomicReplaceDir(unwrapped, dest);
-    const finalManifest = readPluginManifest(dest, "user");
-    const origin: PluginInstallOrigin = {
-      channel: "archive",
-      spec: archivePath,
-      installedAt: new Date().toISOString(),
-    };
-    const watch = watchFlag ?? false;
-    updatePluginsStore(dataDir, (store) => {
-      const prev = store.plugins[finalManifest.id];
-      const next = { ...prev, enabled: true, watch, origin };
-      delete next.linkedDir;
-      store.plugins[finalManifest.id] = next;
-    });
-    return { manifest: finalManifest, origin, watch };
-  } finally {
-    rmSync(staging, { recursive: true, force: true });
-  }
-}
-
-async function installFromGit(
-  dataDir: string,
-  spec: string,
-  watchFlag?: boolean,
-  previousInstalledAt?: string,
-): Promise<InstalledPluginRecord> {
-  const { url, ref } = parseGitSpec(spec);
-  const staging = makeStagingDir(dataDir);
-  try {
-    const cloneDir = join(staging, "repo");
+async function stageGitCheckout(staging: string, spec: string, current?: string) {
+  const cloneDir = join(staging, "repo");
+  const env = { ...process.env, GIT_TERMINAL_PROMPT: "0" };
+  if (current && existsSync(join(current, ".git"))) {
+    if (!lstatSync(current).isDirectory() || !lstatSync(join(current, ".git")).isDirectory()) {
+      throw new Error("Git 插件目录不是独立的托管仓库");
+    }
+    // Keep the live HEAD, dependency tree and local files intact if merge, validation or activation fails.
+    cpSync(current, cloneDir, { recursive: true, verbatimSymlinks: true });
+    const git = (...args: string[]) => runChecked("git", ["-C", cloneDir, ...args], { env, label: "git pull" });
+    await git("fetch");
+    const revision = (await git("rev-parse", "--verify", "@{upstream}^{commit}")).trim();
+    await git("merge", "--ff-only", revision);
+  } else {
+    const { url, ref } = parseGitSpec(spec);
     const args = ["clone", "--depth", "1", ...(ref !== undefined ? ["--branch", ref] : []), "--", url, cloneDir];
-    await runChecked("git", args, {
-      env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
-      label: "git clone",
-    });
-    await installExternalDependenciesIfNeeded(cloneDir);
-    const validated = readPluginManifest(cloneDir, "user");
-    const dest = join(managedPluginsRoot(dataDir), managedPluginDirName(validated.id));
-    atomicReplaceDir(cloneDir, dest);
-    const finalManifest = readPluginManifest(dest, "user");
-    const now = new Date().toISOString();
-    const origin: PluginInstallOrigin = {
-      channel: "git",
-      spec,
-      installedAt: previousInstalledAt ?? now,
-      ...(previousInstalledAt !== undefined ? { updatedAt: now } : {}),
-    };
-    const watch = watchFlag ?? false;
-    updatePluginsStore(dataDir, (store) => {
-      const prev = store.plugins[finalManifest.id];
-      const next = { ...prev, enabled: true, watch, origin };
-      delete next.linkedDir;
-      store.plugins[finalManifest.id] = next;
-    });
-    return { manifest: finalManifest, origin, watch };
-  } finally {
-    rmSync(staging, { recursive: true, force: true });
+    await runChecked("git", args, { env, label: "git clone" });
   }
+  return cloneDir;
 }
 
 export async function stageNpmPlugin(staging: string, trimmed: string, expectedPackage?: string) {
@@ -339,128 +249,85 @@ export async function stageNpmPlugin(staging: string, trimmed: string, expectedP
   return assembledDir;
 }
 
-async function installFromNpm(
-  dataDir: string,
-  spec: string,
-  watchFlag?: boolean,
-  previousInstalledAt?: string,
+interface UpdateSource {
+  id: string;
+  origin: PluginInstallOrigin;
+}
+
+async function prepareInstall(
+  dataDir: string, params: PluginInstallParams, hostVersion?: string, activate?: PluginActivation, update?: UpdateSource,
 ): Promise<InstalledPluginRecord> {
-  const trimmed = spec.trim();
-  if (trimmed === "") throw new Error("npm package specifier is required");
-
-  const staging = makeStagingDir(dataDir);
+  const { channel } = params;
+  const link = channel === "local" && params.link !== false;
+  const current = update && !link ? guardInstalledPlugin(dataDir, update.id) : undefined;
+  const staging = link ? undefined : makeStagingDir(dataDir);
   try {
-    const assembledDir = await stageNpmPlugin(staging, trimmed);
-    const validated = readPluginManifest(assembledDir, "user");
-    const dest = join(managedPluginsRoot(dataDir), managedPluginDirName(validated.id));
-    atomicReplaceDir(assembledDir, dest);
-    const finalManifest = readPluginManifest(dest, "user");
+    let spec = params.spec;
+    let source: string;
+    let expected = update?.id;
+    if (!staging || channel === "local") {
+      spec = canonicalPath(spec);
+      const local = readPluginManifest(spec, "user", undefined, hostVersion);
+      checkPluginIdentity(local.id, expected);
+      expected = local.id;
+      const root = pathComparisonKey(managedPluginsRoot(dataDir));
+      const sourceKey = pathComparisonKey(spec);
+      if (sourceKey === root || sourceKey.startsWith(root + "/")) {
+        throw new Error("不能把托管安装目录作为本地来源");
+      }
+      source = spec;
+      if (staging) {
+        // A package without package.json inherits its directory name.
+        source = join(staging, basename(spec));
+        cpSync(spec, source, { recursive: true, filter: path => relative(spec, path) !== ".git" });
+      }
+    } else if (channel === "git") {
+      source = await stageGitCheckout(staging, spec, current?.directory);
+    } else if (channel === "archive") {
+      spec = resolve(spec);
+      source = await stageArchive(staging, spec);
+    } else if (channel === "npm") {
+      spec = spec.trim();
+      if (!spec) throw new Error("npm package specifier is required");
+      source = await stageNpmPlugin(staging, spec);
+    } else throw new Error("未知插件安装来源");
+    const manifest = readPluginManifest(source, "user", undefined, hostVersion);
+    checkPluginIdentity(manifest.id, expected);
+    if (channel === "archive" || channel === "git") await installExternalDependenciesIfNeeded(source);
     const now = new Date().toISOString();
-    const origin: PluginInstallOrigin = {
-      channel: "npm",
-      spec: trimmed,
-      installedAt: previousInstalledAt ?? now,
-      ...(previousInstalledAt !== undefined ? { updatedAt: now } : {}),
-    };
-    const watch = watchFlag ?? false;
-    updatePluginsStore(dataDir, (store) => {
-      const prev = store.plugins[finalManifest.id];
-      const next = { ...prev, enabled: true, watch, origin };
-      delete next.linkedDir;
-      store.plugins[finalManifest.id] = next;
-    });
-    return { manifest: finalManifest, origin, watch };
+    const origin: PluginInstallOrigin = update
+      ? { ...update.origin, updatedAt: now }
+      : { channel, spec, installedAt: now };
+    current?.check();
+    return await commitPluginInstall(dataDir, manifest.id, {
+      source, link, origin, watch: params.watch ?? link, hostVersion,
+      expectedVersion: manifest.version, expectedOrigin: update?.origin,
+    }, activate);
   } finally {
-    rmSync(staging, { recursive: true, force: true });
+    if (staging) discardPluginStage(staging);
   }
 }
 
-export async function installPlugin(dataDir: string, params: PluginInstallParams): Promise<InstalledPluginRecord> {
-  switch (params.channel) {
-    case "local":
-      return installFromLocal(dataDir, params.spec, params.link !== false, params.watch);
-    case "archive":
-      return installFromArchive(dataDir, params.spec, params.watch);
-    case "git":
-      return installFromGit(dataDir, params.spec, params.watch);
-    case "npm":
-      return installFromNpm(dataDir, params.spec, params.watch);
-  }
+export function installPlugin(
+  dataDir: string, params: PluginInstallParams, hostVersion?: string, activate?: PluginActivation,
+): Promise<InstalledPluginRecord> {
+  return prepareInstall(dataDir, params, hostVersion, activate);
 }
 
-export async function updateInstalledPlugin(dataDir: string, pluginId: string): Promise<InstalledPluginRecord> {
+export async function updateInstalledPlugin(
+  dataDir: string, id: string, hostVersion?: string, activate?: PluginActivation,
+): Promise<InstalledPluginRecord> {
   const store = readPluginsStore(dataDir);
-  const patch = store.plugins[pluginId];
+  if (store.readError) throw new Error(store.readError);
+  const patch = store.plugins[id];
   const origin = patch?.origin;
-  if (origin === undefined) {
-    throw new Error(`Plugin "${pluginId}" has no recorded installation source to update from`);
+  if (!origin) throw new Error(`Plugin "${id}" has no recorded installation source to update from`);
+  if (origin.channel === "market") {
+    if (origin.sourceId) throw new Error("请在插件市场确认在线版本后再更新");
+    return installMarketPlugin(dataDir, id, undefined, [], undefined, activate);
   }
-  switch (origin.channel) {
-    case "market":
-      if (origin.sourceId) throw new Error("请在插件市场确认在线版本后再更新");
-      return installMarketPlugin(dataDir, pluginId);
-    case "git": {
-      const managedDir = join(managedPluginsRoot(dataDir), managedPluginDirName(pluginId));
-      if (existsSync(join(managedDir, ".git"))) {
-        await runChecked("git", ["-C", managedDir, "pull", "--ff-only"], {
-          env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
-          label: `git pull (${pluginId})`,
-        });
-        await installExternalDependenciesIfNeeded(managedDir);
-        const manifest = readPluginManifest(managedDir, "user");
-        const updatedOrigin: PluginInstallOrigin = { ...origin, updatedAt: new Date().toISOString() };
-        updatePluginsStore(dataDir, (draft) => {
-          const current = draft.plugins[pluginId];
-          draft.plugins[pluginId] = { ...current, origin: updatedOrigin };
-        });
-        return { manifest, origin: updatedOrigin, watch: patch?.watch === true };
-      }
-      return installFromGit(dataDir, origin.spec, patch?.watch, origin.installedAt);
-    }
-    case "npm":
-      return installFromNpm(dataDir, origin.spec, patch?.watch, origin.installedAt);
-    case "local": {
-      if (patch?.linkedDir !== undefined) {
-        const manifest = readPluginManifest(patch.linkedDir, "user");
-        const updatedOrigin: PluginInstallOrigin = { ...origin, updatedAt: new Date().toISOString() };
-        updatePluginsStore(dataDir, (draft) => {
-          const current = draft.plugins[pluginId];
-          draft.plugins[pluginId] = { ...current, origin: updatedOrigin };
-        });
-        return { manifest, origin: updatedOrigin, watch: patch.watch === true };
-      }
-      return installFromLocal(dataDir, origin.spec, false, patch?.watch);
-    }
-    case "archive":
-      return installFromArchive(dataDir, origin.spec, patch?.watch);
-  }
-}
-
-export function removeUserPluginFiles(dataDir: string, pluginId: string, discoveredDir?: string): void {
-  const store = readPluginsStore(dataDir);
-  const patch = store.plugins[pluginId];
-  const isLinked = patch?.linkedDir !== undefined;
-
-  updatePluginsStore(dataDir, (draft) => {
-    delete draft.plugins[pluginId];
-  });
-
-  if (isLinked) {
-    // Linked local directories belong to the user; never delete their contents.
-    return;
-  }
-
-  const managedRoot = canonicalPath(managedPluginsRoot(dataDir));
-  const candidates = [
-    join(managedPluginsRoot(dataDir), managedPluginDirName(pluginId)),
-    ...(discoveredDir !== undefined ? [discoveredDir] : []),
-  ];
-  for (const dir of candidates) {
-    if (!existsSync(dir)) continue;
-    const real = canonicalPath(dir);
-    const rel = relative(managedRoot, real);
-    if (!leavesDirectory(rel) && rel !== "") {
-      rmSync(real, { recursive: true, force: true });
-    }
-  }
+  const link = origin.channel === "local" && patch.linkedDir !== undefined;
+  return prepareInstall(dataDir, {
+    channel: origin.channel, spec: link ? patch.linkedDir ?? origin.spec : origin.spec, link, watch: patch.watch,
+  }, hostVersion, activate, { id, origin });
 }

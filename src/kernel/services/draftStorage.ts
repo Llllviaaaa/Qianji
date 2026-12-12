@@ -5,6 +5,7 @@ function storageKey(key: string) {
 }
 
 export function loadDraft(key: string): string {
+  if (key.startsWith("side-chat:")) return "";
   try {
     return window.sessionStorage.getItem(storageKey(key)) ?? "";
   } catch {
@@ -13,6 +14,8 @@ export function loadDraft(key: string): string {
 }
 
 export function saveDraft(key: string, text: string): boolean {
+  // Temporary branches have no recoverable session after a WebView reload.
+  if (key.startsWith("side-chat:")) return true;
   try {
     if (text === "") window.sessionStorage.removeItem(storageKey(key));
     else window.sessionStorage.setItem(storageKey(key), text);

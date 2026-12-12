@@ -215,6 +215,10 @@ export async function executeBotWorkspaceTool(params: {
 }): Promise<ToolOutput | undefined> {
   const { call, env, activeBox, localExec } = params;
   if (!BOT_WORKSPACE_INTERCEPTED_TOOLS.has(call.name)) return undefined;
+  const shellOutput = (out: { stdout: string; stderr: string; exitCode: number | null }): ToolOutput => ({
+    ...textOutput([out.stdout, out.stderr].filter(Boolean).join("\n") || `(exit ${out.exitCode})`, out.exitCode !== 0),
+    ...(call.id.startsWith("bot-diag:") ? { details: out } : {}),
+  });
 
   if (activeBox) {
     if (call.name === "bash" || call.name === "powershell") {
@@ -222,10 +226,7 @@ export async function executeBotWorkspaceTool(params: {
         cwd: typeof call.args.cwd === "string" ? call.args.cwd : "/workspace",
         signal: env.signal,
       });
-      return textOutput(
-        [out.stdout, out.stderr].filter(Boolean).join("\n") || `(exit ${out.exitCode})`,
-        out.exitCode !== 0,
-      );
+      return shellOutput(out);
     }
     if (call.name === "read") {
       const res = await activeBox.readFile(String(call.args.path ?? ""), { signal: env.signal });
@@ -349,7 +350,7 @@ export async function executeBotWorkspaceTool(params: {
       cwd: typeof call.args.cwd === "string" ? call.args.cwd : undefined,
       signal: env.signal,
     });
-    return textOutput([out.stdout, out.stderr].filter(Boolean).join("\n") || `(exit ${out.exitCode})`, out.exitCode !== 0);
+    return shellOutput(out);
   }
   const gate = await localExec.evaluateAccessGate({
     sessionId: env.sessionId,

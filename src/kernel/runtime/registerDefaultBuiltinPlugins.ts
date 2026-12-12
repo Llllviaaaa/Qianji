@@ -7,7 +7,7 @@
  * strict ESLint no-sibling-import boundary on `src/builtin-plugins/**` stays
  * 100% intact without any exception.
  */
-import { BOT_MODE_PLUGIN_ID, botModePlugin } from "../../builtin-plugins/bot-mode";
+import { BOT_ENTRY_PLUGIN_ID, botModePlugin } from "../../builtin-plugins/bot-mode";
 import { CODE_REVIEW_PLUGIN_ID, codeReviewPlugin } from "../../builtin-plugins/code-review";
 import { CORE_COMPOSER_PLUGIN_ID, coreComposerPlugin } from "../../builtin-plugins/core-composer";
 import { CORE_CONVERSATION_PLUGIN_ID, coreConversationPlugin } from "../../builtin-plugins/core-conversation";
@@ -49,7 +49,7 @@ export const DEFAULT_BUILTIN_FEATURE_PLUGINS: readonly BuiltinCorePluginDescript
     defaultConfig: { enableMermaid: true, enablePlantUml: true },
   },
   { id: INTELLIGENT_UI_PLUGIN_ID, plugin: intelligentUiPlugin, canDisable: true, defaultEnabled: true },
-  { id: BOT_MODE_PLUGIN_ID, plugin: botModePlugin, canDisable: true, defaultEnabled: true },
+  { id: BOT_ENTRY_PLUGIN_ID, plugin: botModePlugin, canDisable: true, defaultEnabled: true },
   { id: SWARM_PLUGIN_ID, plugin: swarmBuiltinPlugin, canDisable: true, defaultEnabled: true },
 ];
 

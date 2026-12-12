@@ -21,6 +21,7 @@ import {
 import { formatByteSize } from "@qianji/protocol";
 
 export interface BotStoreConfig {
+  managedFeatures?: boolean;
   dataDir: string;
   workspaceDir?: string;
   storageDir?: string;

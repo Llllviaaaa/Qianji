@@ -34,7 +34,7 @@ import * as botPlugin from "../packages/bot/src/index";
 import { createHost, type Host } from "../packages/host/src/host";
 import { WebServer } from "../packages/host/src/web-server";
 import { BOT_VIEW_KEYS, loadLazyViews } from "./helpers/lazyViews";
-import { BOT_MODE_PLUGIN_ID, botModePlugin } from "../src/builtin-plugins/bot-mode";
+import { BOT_ENTRY_PLUGIN_ID, botModePlugin } from "../src/builtin-plugins/bot-mode";
 import { BotChatMessageStream } from "../src/builtin-plugins/bot-mode/BotChatMessageStream";
 import { filterVisibleBotMessages } from "../src/builtin-plugins/bot-mode/botChatMessageFilter";
 import {
@@ -335,7 +335,7 @@ describe("Bot Mode rich-media paste, clickable deliverable file cards & in-Bot p
     const botFiber = await root.plugin(botModePlugin);
     await loadLazyViews(registry, BOT_VIEW_KEYS);
     cleanups.push(async () => { await botFiber.dispose(); await shellFiber.dispose(); });
-    expect(registry.getFactoryCandidates("bot.stage")[0]?.pluginId).toBe(BOT_MODE_PLUGIN_ID);
+    expect(registry.getFactoryCandidates("bot.stage")[0]?.pluginId).toBe(BOT_ENTRY_PLUGIN_ID);
     root.navigationService.setShellMode("bot");
 
     openBotFilePreview({ path: "/workspace/q4-report.md", title: "Q4 复盘报告", inlineText: "# Q4 复盘报告\n直接在 Bot 内查看。" });

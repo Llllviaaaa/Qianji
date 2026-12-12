@@ -59,6 +59,7 @@ interface Run {
   followUp: UserContent[][];
   streaming: StreamChunk[];
   runningTools: Map<string, string>;
+  releaseLimit?: () => void;
 }
 
 const IDLE_QUEUE = { steer: 0, followUp: 0 };
@@ -89,10 +90,24 @@ export class AgentLoop extends Service implements Agents {
   }
 
   prompt(session: Session, content: UserContent[]): EventOf<"user"> {
+    return this.submit(session, content);
+  }
+
+  promptReadOnly(session: Session, content: UserContent[], tools: readonly string[]): EventOf<"user"> {
+    const reason = this.readOnlyBlockReason(session);
+    if (reason) throw new Error(reason);
+    return this.submit(session, content, tools);
+  }
+
+  readOnlyBlockReason(session: Session): string | undefined {
+    return this.ctx.bail("agent/read-only-block", session);
+  }
+
+  private submit(session: Session, content: UserContent[], tools?: readonly string[]): EventOf<"user"> {
     if (this.runs.has(session.id)) throw new AgentBusyError(session.id);
     if (session.state().model === undefined) throw new NoModelError(session.id);
     const event = session.append("user", { content });
-    this.start(session);
+    this.start(session, tools);
     return event;
   }
 
@@ -138,6 +153,7 @@ export class AgentLoop extends Service implements Agents {
     if (run === undefined) return { running: false, streaming: [], runningTools: [], queue: { ...IDLE_QUEUE } };
     return {
       running: true,
+      ...(run.releaseLimit ? { readOnly: true } : {}),
       streaming: [...run.streaming],
       runningTools: [...run.runningTools].map(([callId, name]) => ({ callId, name })),
       queue: { steer: run.steer.length, followUp: run.followUp.length },
@@ -169,7 +185,7 @@ export class AgentLoop extends Service implements Agents {
     this.delta(session, { type: "queue", steer: run.steer.length, followUp: run.followUp.length });
   }
 
-  private start(session: Session): void {
+  private start(session: Session, readOnlyTools?: readonly string[]): void {
     const run: Run = {
       controller: new AbortController(),
       steeringController: new AbortController(),
@@ -179,9 +195,15 @@ export class AgentLoop extends Service implements Agents {
       streaming: [],
       runningTools: new Map(),
     };
+    if (readOnlyTools !== undefined) {
+      run.releaseLimit = this.ctx.tools.restrict(session.id, readOnlyTools, { readOnly: true });
+    }
     this.runs.set(session.id, run);
     const release = this.ctx.sessions.hold(session.id);
-    run.done = this.drive(session, run).finally(release);
+    run.done = this.drive(session, run).finally(() => {
+      run.releaseLimit?.();
+      release();
+    });
   }
 
   private async drive(session: Session, run: Run): Promise<void> {
@@ -223,6 +245,8 @@ export class AgentLoop extends Service implements Agents {
       this.queueDelta(session, run);
     }
     this.runs.delete(session.id);
+    run.releaseLimit?.();
+    run.releaseLimit = undefined;
     this.delta(session, { type: "agent-end", outcome });
     await this.ctx.parallel("agent/settled", session, outcome);
   }

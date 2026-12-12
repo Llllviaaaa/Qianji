@@ -31,7 +31,7 @@ import type {
   SlashCommand,
   UiMessage,
 } from "../../types";
-import { ServiceEmitter, shallowEqualObject, trackContextEffect } from "./shared";
+import { registerContextEffect, ServiceEmitter, shallowEqualObject, trackContextEffect } from "./shared";
 import { isTauriDesktop } from "../../lib/tauriRuntime";
 
 declare module "@deepseek-ai/cordis" {
@@ -351,6 +351,7 @@ export class ComposerService extends Service {
   addAttachments(items: readonly AttachmentPayload[], sessionKey?: string): void {
     if (items.length === 0) return;
     const { key } = this.resolveKey(sessionKey);
+    if (key.startsWith("side-chat:") && !this.loadedKeys.has(key)) return;
     const bucket = this.getOrCreateBucket(key);
     const merged = mergeAttachments(bucket.attachments, [...items]);
     if (merged.length === bucket.attachments.length) return;
@@ -366,6 +367,14 @@ export class ComposerService extends Service {
     if (filtered.length === bucket.attachments.length) return;
     bucket.attachments = filtered;
     this.invalidateAndEmit(key);
+  }
+
+  /** A file picker may still be open when a temporary session is destroyed. */
+  releaseTemporaryDraft(key: string): void {
+    if (!key.startsWith("side-chat:")) return;
+    this.internal.buckets.delete(key);
+    this.internal.snapshotCache.delete(key);
+    this.loadedKeys.delete(key);
   }
 
   clearAttachments(sessionKey?: string): void {
@@ -430,8 +439,7 @@ export class ComposerService extends Service {
     const tagged = pluginId !== undefined && interceptor.pluginId === undefined
       ? { ...interceptor, pluginId }
       : interceptor;
-    const dispose = this.internal.registry.registerSlashInterceptor(tagged);
-    return trackContextEffect(this.ctx, dispose);
+    return registerContextEffect(this.ctx, () => this.internal.registry.registerSlashInterceptor(tagged));
   }
 
   registerRewindHandler(handler: ClientRewindHandlerContribution): () => void {
@@ -439,8 +447,7 @@ export class ComposerService extends Service {
     const tagged = pluginId !== undefined && handler.pluginId === undefined
       ? { ...handler, pluginId }
       : handler;
-    const dispose = this.internal.registry.registerRewindHandler(tagged);
-    return trackContextEffect(this.ctx, dispose);
+    return registerContextEffect(this.ctx, () => this.internal.registry.registerRewindHandler(tagged));
   }
 
   async tryHandleSlashCommand(

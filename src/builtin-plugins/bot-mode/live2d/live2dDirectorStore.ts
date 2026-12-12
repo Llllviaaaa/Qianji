@@ -411,7 +411,7 @@ export function clearCustomLive2DPackage(): void {
 const ZONE_REACTIONS: Readonly<Record<Live2DHitZone, { readonly labelZh: string; readonly speechZh: string }>> = {
   head: { labelZh: "轻触问候", speechZh: "收到信号，工作区状态正常，随时听候调遣。" },
   face: { labelZh: "视线聚焦", speechZh: "我在盯着当前任务进度呢，有新指令请直接交办。" },
-  accessory: { labelZh: "信物唤醒", speechZh: "巡检与记忆链路均在线，需要现在核查待办吗？" },
+  accessory: { labelZh: "信物唤醒", speechZh: "需要现在核查待办吗？" },
   body: { labelZh: "即时响应", speechZh: "随时待命中，点快捷任务卡即可直接派发工作。" },
 };
 

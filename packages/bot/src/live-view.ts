@@ -1,22 +1,16 @@
 /**
  * Real Live View & Manual Takeover controller for Qianji Bot Mode.
  *
- * Bridges:
- * 1. Dedicated Bot-isolated `BrowserSession` (`profileDir: <dataDir>/bot/browser-profile`, `1280×900`)
- *    shared between Bot `browser_*` tools and the Live View interactive takeover modal.
- * 2. Live container diagnostic terminal (`execDiag`) against the active WSL2 or Remote SSH environment.
+ * Owns the isolated browser for the legacy live-view RPCs.
  */
-import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { BrowserSession, grokSnapshotText, parseElementRef, tabsText } from "@qianji/browser";
 import type {
-  BotLiveViewExecDiagResult,
   BotLiveViewSnapshot,
   BotVirtualServerStatus,
 } from "@qianji/protocol";
 import { textOutput, type ToolCall, type ToolOutput } from "@qianji/tools";
-import type { VirtualComputerManager } from "./computer/manager.ts";
 
 export const WELCOME_HTML_DATA_URL = `data:text/html;charset=utf-8,${encodeURIComponent(`<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><style>
@@ -35,13 +29,12 @@ export class BotLiveViewController {
     private readonly options: {
       botDir: string;
       botWorkspaceDir: string;
-      getComputer?: () => VirtualComputerManager | undefined;
+      signal?: AbortSignal;
       browserFactory?: (opts: { workspace: string; profileDir: string }) => BrowserSession;
     },
   ) {
     this.profileDir = join(options.botDir, "browser-profile");
     this.botWorkspaceDir = options.botWorkspaceDir;
-    mkdirSync(this.profileDir, { recursive: true });
   }
 
   getBrowserSessionForInput(): BrowserSession {
@@ -59,7 +52,9 @@ export class BotLiveViewController {
   }
 
   private ensureBrowser(): BrowserSession {
+    this.options.signal?.throwIfAborted();
     if (this.browser === null) {
+      mkdirSync(this.profileDir, { recursive: true });
       this.browser = this.options.browserFactory
         ? this.options.browserFactory({ workspace: this.botWorkspaceDir, profileDir: this.profileDir })
         : new BrowserSession({
@@ -95,15 +90,16 @@ export class BotLiveViewController {
 
   async getSnapshot(vs: BotVirtualServerStatus): Promise<BotLiveViewSnapshot> {
     const containerSummary = this.buildContainerSummary(vs);
-    const browser = this.ensureBrowser();
-    await browser.ensureStarted(true);
+    const browser = await this.readyBrowser();
     if (!this.initializedBlank) {
       this.initializedBlank = true;
       const cur = await browser.inspect().catch(() => null);
+      this.options.signal?.throwIfAborted();
       if (!cur || cur.url === "about:blank") {
         await browser.navigate(WELCOME_HTML_DATA_URL).catch(() => undefined);
       }
     }
+    this.options.signal?.throwIfAborted();
     const capture = await browser.screenshot(false);
     return {
       url: capture.snapshot.url.startsWith("data:text/html") ? "about:qianji-live-view" : capture.snapshot.url,
@@ -115,8 +111,7 @@ export class BotLiveViewController {
   }
 
   async navigate(url: string, vs: BotVirtualServerStatus): Promise<BotLiveViewSnapshot> {
-    const browser = this.ensureBrowser();
-    await browser.ensureStarted(true);
+    const browser = await this.readyBrowser();
     this.initializedBlank = true;
     const targetUrl = url.trim() === "about:qianji-live-view" ? WELCOME_HTML_DATA_URL : url;
     await browser.navigate(targetUrl);
@@ -124,15 +119,13 @@ export class BotLiveViewController {
   }
 
   async click(x: number, y: number, vs: BotVirtualServerStatus): Promise<BotLiveViewSnapshot> {
-    const browser = this.ensureBrowser();
-    await browser.ensureStarted(true);
+    const browser = await this.readyBrowser();
     await browser.clickAt(x, y);
     return this.getSnapshot(vs);
   }
 
   async scroll(deltaX: number, deltaY: number, vs: BotVirtualServerStatus): Promise<BotLiveViewSnapshot> {
-    const browser = this.ensureBrowser();
-    await browser.ensureStarted(true);
+    const browser = await this.readyBrowser();
     await browser.scroll(deltaX, deltaY);
     return this.getSnapshot(vs);
   }
@@ -141,11 +134,11 @@ export class BotLiveViewController {
     input: { text?: string; key?: string },
     vs: BotVirtualServerStatus,
   ): Promise<BotLiveViewSnapshot> {
-    const browser = this.ensureBrowser();
-    await browser.ensureStarted(true);
+    const browser = await this.readyBrowser();
     if (input.text !== undefined && input.text !== "") {
       await browser.type(undefined, ":focus", input.text);
     }
+    this.options.signal?.throwIfAborted();
     if (input.key !== undefined && input.key.trim() !== "") {
       await browser.press(input.key.trim());
     }
@@ -153,8 +146,7 @@ export class BotLiveViewController {
   }
 
   async executeBrowserTool(call: ToolCall): Promise<ToolOutput> {
-    const browser = this.ensureBrowser();
-    await browser.ensureStarted(true);
+    const browser = await this.readyBrowser();
     this.initializedBlank = true;
     const args = call.args;
     const tabId = typeof args.tabId === "string" ? args.tabId : undefined;
@@ -219,36 +211,14 @@ export class BotLiveViewController {
     };
   }
 
-  async execDiag(command: string, _vs: BotVirtualServerStatus): Promise<BotLiveViewExecDiagResult> {
-    const activeBox = this.options.getComputer?.()?.getActiveBox();
-    if (activeBox) {
-      const res = await activeBox.exec(command, { cwd: "/workspace", timeoutMs: 20_000 });
-      return { stdout: res.stdout, stderr: res.stderr, exitCode: res.exitCode };
+  private async readyBrowser(): Promise<BrowserSession> {
+    const browser = this.ensureBrowser();
+    await browser.ensureStarted(true);
+    if (this.options.signal?.aborted) {
+      await browser.close().catch(() => undefined);
+      this.options.signal.throwIfAborted();
     }
-    mkdirSync(this.botWorkspaceDir, { recursive: true });
-    return new Promise<BotLiveViewExecDiagResult>((resolveDiag) => {
-      const shell = process.platform === "win32" ? "powershell.exe" : "/bin/sh";
-      const args =
-        process.platform === "win32"
-          ? ["-NoLogo", "-NoProfile", "-Command", command]
-          : ["-lc", command];
-      const child = spawn(shell, args, { cwd: this.botWorkspaceDir, windowsHide: true });
-      let stdout = "";
-      let stderr = "";
-      const timer = setTimeout(() => {
-        try { child.kill(); } catch { /* ignore */ }
-      }, 20_000);
-      child.stdout.on("data", (d: Buffer) => { stdout += d.toString("utf8"); });
-      child.stderr.on("data", (d: Buffer) => { stderr += d.toString("utf8"); });
-      child.once("error", (err) => {
-        clearTimeout(timer);
-        resolveDiag({ stdout, stderr: err.message, exitCode: 1 });
-      });
-      child.once("close", (code) => {
-        clearTimeout(timer);
-        resolveDiag({ stdout, stderr, exitCode: code });
-      });
-    });
+    return browser;
   }
 
   async close(): Promise<void> {

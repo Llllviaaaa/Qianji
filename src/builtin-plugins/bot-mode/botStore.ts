@@ -3,6 +3,9 @@
  */
 import { useCallback } from "react";
 import type { Context } from "@deepseek-ai/cordis";
+import { featuresOf } from "./botFeatures";
+import { isConnectorKey } from "./botConnectorPlugins";
+import { useFeatureRpc, refreshBotSnapshot, refreshBotConnectorCatalog } from "./botFeatureRpc";
 import { useBotRpcService, useFrontendService } from "@qianji/client";
 import type {
   BotServerConfigParams,
@@ -16,7 +19,7 @@ import {
 } from "./botScheduleStore";
 import { useBotDiscoveryActions } from "./botDiscoveryActions";
 import { useBotMutation } from "./botMutation";
-import { botDataStore, botUiStore, patchBotUi, EMPTY_BOT_DRAFT } from "./botUiAtoms";
+import { applyBotActionSnapshot, botDataStore, botFeatureEpoch, botUiStore, patchBotUi, EMPTY_BOT_DRAFT } from "./botUiAtoms";
 
 export { DEFAULT_FEED_INSTRUCTIONS, FALLBACK_BOT_SNAPSHOT } from "./botFallbackData";
 export * from "./botUiAtoms";
@@ -42,7 +45,7 @@ export {
 } from "./botScheduleStore";
 
 export function useBotController(ctx?: Context) {
-  const rpcService = useBotRpcService(ctx);
+  const rpcService = useFeatureRpc(useBotRpcService(ctx));
   const navigationService = useFrontendService("navigationService", ctx);
   const workbenchService = useFrontendService("workbenchService", ctx);
   const workspaceService = useFrontendService("workspaceService", ctx);
@@ -50,13 +53,14 @@ export function useBotController(ctx?: Context) {
   const refresh = useCallback(async () => {
     if (rpcService === undefined) return;
     try {
-      const [snap, memRes, schedRes, pluginCatRes, mcpRes, provRes] = await Promise.all([
-        rpcService.call("bot.getSnapshot", {}),
-        rpcService.call("bot.memory.get", {}).catch(() => null),
-        rpcService.call("schedule.list", {}).catch(() => null),
-        rpcService
-          .call("bot.connector.pluginCatalog", {})
-          .catch(() => null),
+      const snap = await refreshBotSnapshot(rpcService);
+      if (!snap) return;
+      const scheduleEpoch = botFeatureEpoch("schedule");
+      const memoryEpoch = botFeatureEpoch("memory");
+      const [memRes, schedRes, , mcpRes, provRes] = await Promise.all([
+        featuresOf(snap).memory ? rpcService.call("bot.memory.get", {}).catch(() => null) : null,
+        featuresOf(snap).schedule ? rpcService.call("schedule.list", {}).catch(() => null) : null,
+        refreshBotConnectorCatalog(rpcService),
         rpcService.call("mcp.status", {}).catch(() => null),
         rpcService.call("provider.list", {}).catch(() => null),
       ]);
@@ -78,16 +82,12 @@ export function useBotController(ctx?: Context) {
             )
           ).flat()
         : undefined;
-      if (snap && typeof snap.mainSessionId === "string") {
-        botDataStore.set(snap);
-      }
       patchBotUi({
-        ...(memRes && typeof memRes.content === "string" ? { memoryContent: memRes.content } : {}),
-        ...(Array.isArray(pluginCatRes?.items) ? { pluginConnectors: pluginCatRes.items } : {}),
+        ...(memoryEpoch === botFeatureEpoch("memory") && memRes && typeof memRes.content === "string" ? { memoryContent: memRes.content } : {}),
         ...(Array.isArray(mcpRes?.servers) ? { mcpStatus: mcpRes.servers } : {}),
         ...(availableModels !== undefined ? { availableModels } : {}),
       });
-      syncBotScheduledTasks(schedRes?.tasks ?? null, snap?.pacing ?? botDataStore.get().pacing);
+      if (scheduleEpoch === botFeatureEpoch("schedule")) syncBotScheduledTasks(schedRes?.tasks);
     } catch {
       // Offline before Host finishes connecting.
     }
@@ -219,28 +219,34 @@ export function useBotController(ctx?: Context) {
     async (patch: Record<string, unknown>) => {
       const res = await mutate("保存设置", () => rpcService?.call("bot.configure", patch), (r) => !!r.snapshot);
       if (!res) return false;
-      botDataStore.set(res.snapshot);
-      syncBotScheduledTasks(null, res.snapshot.pacing);
+      applyBotActionSnapshot(res.snapshot);
+      syncBotScheduledTasks(null);
       return true;
     }, [mutate, rpcService],
   );
 
   const testConnector = useCallback(
-    async (kind: BotConnectorTestKind) => {
+    async (kind: BotConnectorTestKind, source: "native" | "account" = "native") => {
       patchBotUi({ serverBusy: true });
+      const account = kind === "github" ? "github" : source === "account" ? "google" : undefined;
+      const epoch = account && botFeatureEpoch(account);
+      const expired = () => account && botFeatureEpoch(account) !== epoch;
       try {
-        const res = await rpcService?.call(
-          "bot.connector.test",
-          { kind },
-        );
+        const modern = botDataStore.get().connectorPlugins !== undefined;
+        const google = modern && source === "account" && (kind === "email" || kind === "calendar");
+        const res = modern && source === "native" && isConnectorKey(kind)
+          ? await rpcService?.call(`bot.connector.${kind}.test` as const, {})
+          : await rpcService?.call("bot.connector.test", google ? { kind, provider: "google" } : { kind });
+        if (expired()) return null;
         if (!res) throw new Error("后台未连接，请稍后重试");
-        if (res.snapshot) botDataStore.set(res.snapshot);
+        if (res.snapshot) applyBotActionSnapshot(res.snapshot);
         if (res?.message) {
           patchBotUi({ serverFeedback: res.message });
           navigationService?.showToast(res.message, res.ok ? "info" : "warning");
         }
         return res ?? null;
       } catch (err) {
+        if (expired()) return null;
         const msg = err instanceof Error ? err.message : "连接器检测失败";
         patchBotUi({ serverFeedback: msg });
         navigationService?.showToast(msg, "error");
@@ -253,18 +259,12 @@ export function useBotController(ctx?: Context) {
   );
 
   const runPatrolNow = useCallback(async () => {
-    if (botUiStore.get().serverBusy) return null;
-    patchBotUi({ serverBusy: true });
-    try {
-      const res = await mutate("巡检结果", () => rpcService?.call("bot.patrol.runNow", { force: true }),
-        (r) => !!r.snapshot && typeof r.triggered === "boolean");
-      if (!res) return null;
-      botDataStore.set(res.snapshot);
-      navigationService?.showToast(res.triggered ? "巡检完成，已整理简报与建议" : res.summary || "本次没有新动态", "info");
-      return res;
-    } finally {
-      patchBotUi({ serverBusy: false });
-    }
+    const res = await mutate("巡检结果", () => rpcService?.call("bot.patrol.runNow", { force: true }),
+      (r) => !!r.snapshot && typeof r.triggered === "boolean", "patrol-now");
+    if (!res) return null;
+    applyBotActionSnapshot(res.snapshot);
+    navigationService?.showToast(res.triggered ? "巡检完成" : res.summary || "本次没有新动态", "info");
+    return res;
   }, [mutate, navigationService, rpcService]);
 
   const configureServer = useCallback(
@@ -301,7 +301,7 @@ export function useBotController(ctx?: Context) {
   const resetAllData = useCallback(async () => {
     const snap = await rpcService?.call("bot.data.reset", {}).catch(() => null);
     if (snap) {
-      botDataStore.set(snap);
+      applyBotActionSnapshot(snap);
       patchBotUi({ ...EMPTY_BOT_DRAFT, activeSessionId: null, savedDrafts: new Map(), modal: null });
       navigationService?.showToast("已清空所有 Bot 对话与动态记录", "info");
     }

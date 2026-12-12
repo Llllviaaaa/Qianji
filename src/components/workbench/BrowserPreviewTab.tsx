@@ -1,5 +1,6 @@
 import { normalizePreviewUrl, sanitizePreviewUrl } from "@qianji/protocol";
 import { useEffect, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { SlotHost, type SlotPropsOf } from "@qianji/client-slots";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   ChevronLeft,
@@ -49,6 +50,8 @@ export function BrowserPreviewTab({
   const previewUrl = useWorkbenchStore((state) => state.previewUrl);
   const setPreviewUrl = useWorkbenchStore((state) => state.setPreviewUrl);
   const agentBrowser = useAppStore((state) => state.agentBrowser);
+  const sessionId = useAppStore((state) => state.sessionId ?? state.runtimeId);
+  const sessionKey = JSON.stringify([cwd, sessionId]);
 
   const [draftUrl, setDraftUrl] = useState(() => previewUrl);
   const [urlHistory, setUrlHistory] = useState<string[]>(() => (previewUrl.trim() ? [previewUrl.trim()] : []));
@@ -376,7 +379,12 @@ export function BrowserPreviewTab({
         </div>
       )}
 
-      {agentBrowser?.screenshot && (
+      <SlotHost
+        key={sessionKey} slotKey="webPreview.review" kind="single" scope="root"
+        props={{
+          sessionKey, snapshot: agentBrowser ?? null, activeUrl, viewport: viewportMode, onLoadUrl: navigateUrl,
+        } satisfies SlotPropsOf<"webPreview.review">}
+        fallback={agentBrowser?.screenshot && /^image\/(png|jpeg|webp)$/i.test(agentBrowser.screenshot.mimeType) && (
         <div className="pid-wb-browser-snapshot">
           <div className="pid-wb-section-header">
             <span>Agent 浏览器最新快照：{agentBrowser.title}</span>
@@ -396,7 +404,8 @@ export function BrowserPreviewTab({
             alt={agentBrowser.title}
           />
         </div>
-      )}
+        )}
+      />
 
       <div className={`pid-wb-preview-stage is-${viewportMode}`}>
         {isBlockedCandidate ? (

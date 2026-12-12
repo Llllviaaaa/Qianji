@@ -21,6 +21,10 @@ Qianji installers include the Harness Host as one executable compiled with Bun, 
 
 The Harness Host uses [Playwright Core](https://github.com/microsoft/playwright) by Microsoft Corporation under Apache-2.0 for background browser actions. The single-file build inlines the package and browser metadata. The installer includes the upstream notices and licenses in `harness/playwright-notices.txt`. The browser executable is supplied by the user’s system.
 
+## TypeScript
+
+The bundled `code-insights` plugin includes the [TypeScript](https://github.com/microsoft/TypeScript) language service and standard library declarations from Microsoft Corporation, distributed under Apache-2.0. The plugin's `vendor` directory includes the upstream `LICENSE.txt` and `ThirdPartyNoticeText.txt`.
+
 ## Open Vetta
 
 - Upstream: https://github.com/openvetta/open-vetta

@@ -1,3 +1,8 @@
+import { featureName, featuresOf } from "./botFeatures";
+import { isAccountCard, providerForPlugin } from "./botAccountConnectors";
+import { connectorKey, connectorRoute, mountedConnectors } from "./botConnectorPlugins";
+import { useBotSnapshot, botDataStore } from "./botUiAtoms";
+import { refreshBotSnapshot } from "./botFeatureRpc";
 /**
  * Bot Mode `设置 → 插件` management pane + reusable `BotPluginConfigModal`
  * (`src/builtin-plugins/bot-mode/BotPluginsSettingsPane.tsx`).
@@ -5,13 +10,13 @@
  * Implements 2-layer Agent ⇄ Bot scope controls (`qianji.targets` ceiling +
  * independent user `Agent` / `Bot` toggles) and jumps to plugin-contributed Connectors.
  */
-import { useCallback, useEffect, useState, type FormEvent, type ReactElement } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { ArrowUpRight, Blocks, RefreshCw, Settings2, X } from "lucide-react";
 import { useBotRpcService, useFrontendService } from "@qianji/client";
 import { Switch } from "@qianji/client-primitives";
 import type { PluginInfo } from "@qianji/protocol";
-import { openBotConnector, openHostSettingsFromBot } from "./botStore";
+import { openBotConnector, openHostSettingsFromBot, patchBotUi, useBotUiState } from "./botStore";
 import { useEscapeToClose } from "./botUiActions";
 
 type FilterTab = "bot-capable" | "bot-active" | "connectors";
@@ -185,6 +190,10 @@ const CORE_INFRA_IDS = new Set([
 ]);
 
 export function BotPluginsSettingsPane({ ctx }: { readonly ctx?: Context }): ReactElement {
+  const snapshot = useBotSnapshot();
+  const flags = featuresOf(snapshot);
+  const mounted = mountedConnectors(snapshot);
+  const { pluginConnectors } = useBotUiState();
   const rpcService = useBotRpcService(ctx);
   const navigationService = useFrontendService("navigationService", ctx);
   const [plugins, setPlugins] = useState<readonly PluginInfo[]>([]);
@@ -192,38 +201,40 @@ export function BotPluginsSettingsPane({ ctx }: { readonly ctx?: Context }): Rea
   const [busyId, setBusyId] = useState<string | null>(null);
   const [editingPlugin, setEditingPlugin] = useState<PluginInfo | null>(null);
 
+  const epoch = useRef(0);
   const load = useCallback(async () => {
     if (!rpcService) return;
+    const ticket = ++epoch.current;
     const res = await rpcService.call("plugin.list", {}).catch(() => null);
-    if (Array.isArray(res?.plugins)) setPlugins(res.plugins);
+    if (ticket === epoch.current && Array.isArray(res?.plugins)) setPlugins(res.plugins);
   }, [rpcService]);
 
   useEffect(() => {
-    if (!rpcService) return undefined;
-    let cancelled = false;
-    rpcService
-      .call("plugin.list", {})
-      .then((res) => {
-        if (!cancelled && Array.isArray(res?.plugins)) setPlugins(res.plugins);
-      })
-      .catch(() => undefined);
-    const off = rpcService.onNotification("plugin/changed", () => {
-      if (!cancelled) void load();
-    });
-    return () => {
-      cancelled = true;
-      off();
-    };
+    if (!rpcService) return;
+    void load();
+    const off = rpcService.onNotification("plugin/changed", () => void load());
+    return off;
   }, [load, rpcService]);
 
   const toggleBotEnabled = async (p: PluginInfo, next: boolean) => {
     if (!rpcService) return;
     setBusyId(p.id);
     try {
-      await rpcService.call("plugin.setScope", { id: p.id, mode: "bot", enabled: next });
-      await load();
+      const result = await rpcService.call("plugin.setScope", { id: p.id, mode: "bot", enabled: next });
+      const feature = featureName(p.id);
+      const adapter = connectorKey(p.id);
+      const plugin = result.plugins?.find(info => info.id === p.id) ?? result.plugin;
+      const applied = plugin && plugin.enabled && plugin.scopes?.bot === true;
+      epoch.current++;
+      if (Array.isArray(result.plugins)) setPlugins(result.plugins);
+      if (feature || adapter) await refreshBotSnapshot(rpcService);
+      if (!plugin || applied !== next || (feature && featuresOf(botDataStore.get())[feature] !== next)
+        || (adapter && mountedConnectors(botDataStore.get())[adapter] !== next)) {
+        navigationService?.showToast("插件状态尚未生效，请检查插件错误或连接后重试", "warning");
+        return;
+      }
       navigationService?.showToast(
-        `已${next ? "启用" : "停用"}「${p.name}」的 Bot 分身权限`,
+        `已${next ? "启用" : "停用"}分身插件「${p.name}」`,
         "info",
       );
     } catch (err) {
@@ -234,11 +245,18 @@ export function BotPluginsSettingsPane({ ctx }: { readonly ctx?: Context }): Rea
   };
 
   const userFacing = plugins.filter((p) => !CORE_INFRA_IDS.has(p.id));
+  const connectorsOf = (p: PluginInfo) => pluginConnectors
+    .filter(item => item.pluginId === p.id && item.pluginEnabled && item.pluginBotEnabled &&
+      (!item.nativeOAuth || isAccountCard(item, snapshot)))
+    .map((item) => item.connector);
   const filtered = userFacing.filter((p) => {
     const targets = p.targets ?? ["agent", "bot"];
     if (!targets.includes("bot")) return false;
     if (tab === "bot-active") return p.enabled && p.scopes?.bot === true;
-    if (tab === "connectors") return (p.connectors?.length ?? 0) > 0;
+    if (tab === "connectors") {
+      return (p.connectors?.length ?? 0) > 0 || connectorsOf(p).length > 0 ||
+        !!connectorKey(p.id) || (p.tier === "builtin" && !!providerForPlugin(p.id));
+    }
     return true;
   });
 
@@ -273,16 +291,24 @@ export function BotPluginsSettingsPane({ ctx }: { readonly ctx?: Context }): Rea
         </button>
       </div>
 
+      <div className="qj-conn-row-sub">
+        分身引擎是必需组件。可在工作台的插件管理中隐藏或恢复「Bot 分身入口」，后台任务会继续运行。
+      </div>
       <div className="qj-conn-list">
         {filtered.map((p) => {
           const targets = p.targets ?? ["agent", "bot"];
           const supportsAgent = targets.includes("agent");
           const supportsBot = targets.includes("bot");
+          const feature = featureName(p.id);
+          const adapter = connectorKey(p.id);
           const botOn = p.enabled && p.scopes?.bot === true;
+          const connectors = botOn && p.status === "active" ? connectorsOf(p) : [];
+          const ready = adapter && botOn && mounted[adapter] && p.status === "active";
+          const needsPatrol = adapter === "processes" && !flags.patrol;
           const scopeLabel = supportsAgent && supportsBot ? "Agent + Bot 兼容" : "仅 Bot 分身";
 
           return (
-            <div key={p.id} className="qj-conn-section-card" style={{ gap: 8 }}>
+            <div key={p.id} data-bot-plugin={p.id} className="qj-conn-section-card" style={{ gap: 8 }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
                 <div style={{ display: "flex", gap: 10, minWidth: 0 }}>
                   <span className="qj-conn-icon-tile" style={{ width: 38, height: 38, borderRadius: 11, background: "var(--qj-bg-surface)" }}>
@@ -294,6 +320,10 @@ export function BotPluginsSettingsPane({ ctx }: { readonly ctx?: Context }): Rea
                       <span className="qj-conn-row-perm">{scopeLabel}</span>
                       {p.tier !== "builtin" && <span className="qj-conn-meta-pill">{p.tier === "workspace" ? "工作区插件" : "外部插件"}</span>}
                     </div>
+                    {botOn && ((feature && !flags[feature]) || (adapter && !ready)) && (
+                      <div className="qj-conn-row-sub" role="status">插件暂不可用，请检查运行状态或重新启用</div>
+                    )}
+                    {ready && needsPatrol && <div className="qj-conn-row-sub" role="status">启用巡检后可设置进程感知</div>}
                     {p.description && <div className="qj-conn-row-sub" style={{ whiteSpace: "normal" }}>{p.description}</div>}
                   </div>
                 </div>
@@ -304,7 +334,7 @@ export function BotPluginsSettingsPane({ ctx }: { readonly ctx?: Context }): Rea
                       <span>在分身启用</span>
                       <Switch
                         checked={botOn}
-                        disabled={busyId === p.id}
+                        disabled={busyId !== null}
                         aria-label={`在分身启用 ${p.name}`}
                         onCheckedChange={(checked) => void toggleBotEnabled(p, checked)}
                       />
@@ -313,10 +343,20 @@ export function BotPluginsSettingsPane({ ctx }: { readonly ctx?: Context }): Rea
                 </div>
               </div>
 
-              {((p.connectors && p.connectors.length > 0) || p.tier !== "builtin" || p.configSchema) && (
+              {(connectors.length > 0 || (ready && !needsPatrol) || p.tier !== "builtin" || p.configSchema) && (
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                   <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                    {(p.connectors ?? []).map((c) => (
+                    {adapter && ready && !needsPatrol && (
+                      <button type="button" className="qj-soft-btn qj-conn-pill-btn" onClick={() => {
+                        if (adapter === "processes") patchBotUi({ settingsTab: "general" });
+                        else if (adapter === "feishu" || adapter === "telegram" || adapter === "email") {
+                          patchBotUi({ settingsTab: "channels" });
+                        } else openBotConnector(connectorRoute(adapter), "plugins");
+                      }}>
+                        连接设置 <ArrowUpRight size={12} />
+                      </button>
+                    )}
+                    {connectors.map((c) => (
                       <button
                         key={c.id}
                         type="button"

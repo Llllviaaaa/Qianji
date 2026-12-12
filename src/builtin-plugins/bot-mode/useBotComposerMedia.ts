@@ -1,3 +1,5 @@
+import { featuresOf } from "./botFeatures";
+import { useFeatureRpc } from "./botFeatureRpc";
 /**
  * Rich-media paste, HTML5 drag-drop, Tauri webview drop, and upload-staging hook
  * extracted from `BotChatComposer` (`useBotComposerMedia.ts`).
@@ -19,14 +21,15 @@ import {
   convertFilesToBotAttachments,
   extractRichPastePayload,
 } from "./botComposerAttachments";
-import { isDesktopShell, updateBotDraft, useBotUiState } from "./botUiAtoms";
+import { botDataStore, botFeatureEpoch, useBotSnapshot, isDesktopShell, updateBotDraft, useBotUiState } from "./botUiAtoms";
 
 export function useBotComposerMedia(options: {
   readonly ctx?: Context;
   readonly formRef: RefObject<HTMLFormElement | null>;
 }) {
   const { ctx, formRef } = options;
-  const rpcService = useBotRpcService(ctx);
+  const enabled = featuresOf(useBotSnapshot()).files;
+  const rpcService = useFeatureRpc(useBotRpcService(ctx));
   const navigationService = useFrontendService("navigationService", ctx);
   const { activeSessionId, composerAttachments: attachments, stagingCount, sending, sendFailed } = useBotUiState();
   const setStagingCount = useCallback((change: (current: number) => number) => {
@@ -46,16 +49,17 @@ export function useBotComposerMedia(options: {
 
   const ingestFiles = useCallback(
     async (files: readonly File[]) => {
-      if (files.length === 0) return;
+      if (files.length === 0 || !featuresOf(botDataStore.get()).files) return;
+      const epoch = botFeatureEpoch("files");
       setStagingCount((c) => c + 1);
       try {
         const loaded = await convertFilesToBotAttachments(files, {
           rpcService,
           onError: notifyError,
         });
-        if (loaded.length > 0) setAttachments((prev) => [...prev, ...loaded]);
+        if (loaded.length > 0 && botFeatureEpoch("files") === epoch) setAttachments((prev) => [...prev, ...loaded]);
       } finally {
-        setStagingCount((c) => Math.max(0, c - 1));
+        if (botFeatureEpoch("files") === epoch) setStagingCount((c) => Math.max(0, c - 1));
       }
     },
     [notifyError, rpcService, setAttachments, setStagingCount],
@@ -63,16 +67,17 @@ export function useBotComposerMedia(options: {
 
   const ingestDataUrls = useCallback(
     async (dataUrls: readonly string[]) => {
-      if (dataUrls.length === 0) return;
+      if (dataUrls.length === 0 || !featuresOf(botDataStore.get()).files) return;
+      const epoch = botFeatureEpoch("files");
       setStagingCount((c) => c + 1);
       try {
         const loaded = await convertDataUrlsToBotAttachments(dataUrls, {
           rpcService,
           onError: notifyError,
         });
-        if (loaded.length > 0) setAttachments((prev) => [...prev, ...loaded]);
+        if (loaded.length > 0 && botFeatureEpoch("files") === epoch) setAttachments((prev) => [...prev, ...loaded]);
       } finally {
-        setStagingCount((c) => Math.max(0, c - 1));
+        if (botFeatureEpoch("files") === epoch) setStagingCount((c) => Math.max(0, c - 1));
       }
     },
     [notifyError, rpcService, setAttachments, setStagingCount],
@@ -80,20 +85,22 @@ export function useBotComposerMedia(options: {
 
   const ingestLocalPaths = useCallback(
     async (paths: readonly string[]) => {
-      if (paths.length === 0) return;
+      if (paths.length === 0 || !featuresOf(botDataStore.get()).files) return;
+      const epoch = botFeatureEpoch("files");
       setStagingCount((c) => c + 1);
       try {
         const loaded: AttachmentPayload[] = [];
         for (const p of paths) {
+          if (epoch !== botFeatureEpoch("files")) return;
           try {
             loaded.push(await agent.readAttachment(p));
           } catch {
             notifyError(`无法读取拖入的文件：${p.split(/[\\/]/).pop() ?? p}`);
           }
         }
-        if (loaded.length > 0) setAttachments((prev) => [...prev, ...loaded]);
+        if (loaded.length > 0 && botFeatureEpoch("files") === epoch) setAttachments((prev) => [...prev, ...loaded]);
       } finally {
-        setStagingCount((c) => Math.max(0, c - 1));
+        if (botFeatureEpoch("files") === epoch) setStagingCount((c) => Math.max(0, c - 1));
       }
     },
     [notifyError, setAttachments, setStagingCount],
@@ -105,7 +112,7 @@ export function useBotComposerMedia(options: {
   }, [ingestLocalPaths]);
 
   useEffect(() => {
-    if (!isDesktopShell()) return undefined;
+    if (!enabled || !isDesktopShell()) return undefined;
     const isOverComposer = (position: { x: number; y: number }) => {
       const rect = formRef.current?.getBoundingClientRect();
       if (!rect) return false;
@@ -143,7 +150,7 @@ export function useBotComposerMedia(options: {
       cancelled = true;
       unlisten?.();
     };
-  }, [formRef]);
+  }, [enabled, formRef]);
 
   const handleFilesSelected = async (event: ChangeEvent<HTMLInputElement>) => {
     const files = event.target.files;
@@ -154,6 +161,7 @@ export function useBotComposerMedia(options: {
   };
 
   const handlePaste = (event: ClipboardEvent<HTMLElement>) => {
+    if (!enabled) return;
     const rich = extractRichPastePayload(event.clipboardData);
     if (rich.kind === "none") return;
     event.preventDefault();
@@ -167,7 +175,8 @@ export function useBotComposerMedia(options: {
   const handleDragOver = (event: DragEvent<HTMLFormElement>) => {
     if (!event.dataTransfer?.types.includes("Files")) return;
     event.preventDefault();
-    event.dataTransfer.dropEffect = "copy";
+    event.dataTransfer.dropEffect = enabled ? "copy" : "none";
+    if (!enabled) return;
     if (!dragOver) setDragOver(true);
   };
 
@@ -190,11 +199,12 @@ export function useBotComposerMedia(options: {
   };
 
   return {
-    attachments,
+    enabled,
+    attachments: enabled ? attachments : [],
     sending,
     sendFailed,
-    stagingCount,
-    dragOver,
+    stagingCount: enabled ? stagingCount : 0,
+    dragOver: enabled && dragOver,
     handleFilesSelected,
     handlePaste,
     handleDragOver,

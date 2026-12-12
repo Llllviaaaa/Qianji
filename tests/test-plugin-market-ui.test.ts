@@ -1,7 +1,24 @@
-import type { PluginInfo, PluginMarketItem } from "@qianji/protocol";
+import type { PluginInfo, PluginMarketItem, PluginMarketUpdatePreview } from "@qianji/protocol";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { MarketUpdateComparison } from "../src/components/plugins/MarketUpdateComparison";
 import { describe, expect, it } from "vitest";
 import { favoriteKey, filterMarket, initialMarketView, marketAction, marketGroups, marketTargets, marketVersion, sameListing } from "../src/components/plugins/pluginMarket";
 import { originLabel } from "../src/components/plugins/pluginHelpers";
+
+it("shows source, entry, mode, service and direct dependency changes without treating undisclosed paths as absent", () => {
+  const preview: PluginMarketUpdatePreview = {
+    current: { version: "1.0.1", source: "随附安装包", host: null, client: "client.js", targets: ["agent"], inject: [],
+      dependencies: [{ name: "old-tool", kind: "dependencies", range: "^1" }] },
+    next: { version: "1.1.0", source: "示例目录", host: "host.js", targets: ["agent", "bot"], inject: ["tools"],
+      dependencies: [{ name: "new-tool", kind: "peerDependencies", range: "~2" }] },
+    key: "private-approval-key", notes: ["未解包"],
+  };
+  const html = renderToStaticMarkup(createElement(MarketUpdateComparison, { preview }));
+  for (const label of ["随附安装包", "示例目录", "host.js", "client.js", "清单未指定", "待核对", "Agent、Bot",
+    "tools", "old-tool", "移除", "new-tool", "新增", "未解包"]) expect(html).toContain(label);
+  expect(html).not.toContain(preview.key);
+});
 
 const item: PluginMarketItem = {
   id: "text-workshop",

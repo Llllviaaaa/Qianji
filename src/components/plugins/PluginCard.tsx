@@ -13,6 +13,8 @@ import { agent } from "../../lib/agent";
 import { pluginClient } from "../../lib/pluginClient";
 import type { AppSettings } from "../../types";
 import { PluginCardDrawer } from "./PluginCardDrawer";
+import { PluginSlotDetails } from "./PluginSlotDetails";
+import { usePluginSwitch } from "./PluginSwitch";
 import { hasRenderableConfigSchema } from "./PluginConfigSchemaForm";
 import {
   canCheckUpdate,
@@ -22,7 +24,6 @@ import {
   iconAccentTone,
   isBundledFeaturePlugin,
   originLabel,
-  PLUGIN_TO_APP_SETTING,
   PluginCategoryIcon,
   shouldShowVersion,
   statusState,
@@ -89,7 +90,8 @@ export function PluginCard({
   const channel = originLabel(plugin);
   const combinedError = plugin.error ?? clientError;
   const cannotDisable = plugin.canDisable === false;
-  const switchDisabled = busy || plugin.status === "untrusted" || cannotDisable;
+  const switching = usePluginSwitch({ plugin, onNotify, onRunTask, onSyncAppSetting });
+  const switchDisabled = busy || switching.pending || plugin.status === "untrusted" || cannotDisable;
   const isExternal = plugin.tier === "user" || plugin.tier === "workspace";
   const isStructuredCore = !isExternal && CORE_EXTENSION_SET.has(plugin.id);
   const hasSchema = hasRenderableConfigSchema(plugin.configSchema);
@@ -140,31 +142,11 @@ export function PluginCard({
           type="button"
           role="switch"
           aria-checked={plugin.enabled}
-          aria-label={`${plugin.enabled ? "停用" : "启用"} ${plugin.name}`}
-          title={cannotDisable ? "核心网关模块需保持启用" : undefined}
+          aria-label={cannotDisable ? `${plugin.name}（必需）` : `${plugin.enabled ? "停用" : "启用"} ${plugin.name}`}
+          title={cannotDisable ? "运行所需的组件，需保持启用" : undefined}
           disabled={switchDisabled}
           className={`settings-switch ${plugin.enabled ? "on" : ""}`}
-          onClick={() => {
-            if (cannotDisable) return;
-            const nextEnabled = !plugin.enabled;
-            const params = {
-              id: plugin.id,
-              ...(scopeWorkspace === undefined ? {} : { workspace: scopeWorkspace }),
-            };
-            onRunTask({
-              run: async () => {
-                const result = nextEnabled
-                  ? await pluginClient.enable(params)
-                  : await pluginClient.disable(params);
-                const syncedKey = PLUGIN_TO_APP_SETTING[plugin.id];
-                if (syncedKey !== undefined && plugin.tier !== "workspace") {
-                  onSyncAppSetting?.(syncedKey, nextEnabled as AppSettings[typeof syncedKey]);
-                }
-                return result;
-              },
-              label: `${nextEnabled ? "已启用" : "已停用"} "${title}"。`,
-            });
-          }}
+          onClick={() => switching.request(!plugin.enabled)}
         >
           <span />
         </button>
@@ -342,6 +324,8 @@ export function PluginCard({
               ? `：${plugin.missingInject.join("、")}`
               : "…"}
           </span>
+          <button type="button" className="plugin-ghost-btn" disabled={busy || switching.pending}
+            onClick={() => switching.request(true)}>检查依赖</button>
         </div>
       )}
 
@@ -364,6 +348,9 @@ export function PluginCard({
           </button>
         </div>
       )}
+
+      <PluginSlotDetails plugin={plugin} />
+      {switching.dialog}
 
       <AnimatePresence initial={false}>
         {canConfigureInline && isEditing && (

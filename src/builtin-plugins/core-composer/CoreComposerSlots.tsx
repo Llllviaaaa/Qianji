@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import {
+  showToast,
   useFrontendService,
   useSessionHandle,
   useSessionState,
@@ -78,6 +79,7 @@ export function CoreComposerAttachments({
 /* ── composer.toolbar ── */
 
 export function CoreComposerToolbar({
+  isolated,
   sessionFile = null,
   sessionKey,
   sessionId,
@@ -129,15 +131,15 @@ export function CoreComposerToolbar({
     };
   }, [actionsOpen, permissionOpen]);
 
-  const permissionMode = handleSnap?.permissionMode ?? sessionState?.permissionMode ?? "ask";
-  const agentMode = handleSnap?.agentMode ?? sessionState?.agentMode ?? "agent";
+  const permissionMode = handleSnap?.permissionMode ?? (isolated ? "read-only" : (sessionState?.permissionMode ?? "ask"));
+  const agentMode = handleSnap?.agentMode ?? (isolated ? "ask" : (sessionState?.agentMode ?? "agent"));
   const activePermission = PERMISSION_OPTIONS.find((opt) => opt.value === permissionMode) ?? PERMISSION_OPTIONS[1];
 
   const setPermission = (mode: (typeof PERMISSION_OPTIONS)[number]["value"]) => {
     setPermissionOpen(false);
     if (handle !== null) {
-      void handle.setPermissionMode(mode);
-    } else {
+      void handle.setPermissionMode(mode).catch(() => showToast("切换权限失败", "error"));
+    } else if (!isolated) {
       void sessionService?.setPermissionMode(mode);
     }
   };
@@ -145,8 +147,8 @@ export function CoreComposerToolbar({
   const setAgentMode = (mode: (typeof AGENT_MODE_OPTIONS)[number]["value"]) => {
     setActionsOpen(false);
     if (handle !== null) {
-      void handle.setAgentMode(mode);
-    } else {
+      void handle.setAgentMode(mode).catch(() => showToast("切换工作模式失败", "error"));
+    } else if (!isolated) {
       void sessionService?.setAgentMode(mode);
     }
   };
@@ -277,7 +279,7 @@ export function CoreComposerStatus({
   const sessionState = useSessionState();
   const { snapshot: handleSnap } = useSessionHandle(sessionId);
 
-  const stats = variant === "follow-up" ? (handleSnap?.stats ?? sessionState?.stats ?? null) : null;
+  const stats = variant === "follow-up" ? (handleSnap?.stats ?? (isolated ? null : sessionState?.stats) ?? null) : null;
   const metrics = computeContextUsageMetrics(stats?.contextUsage);
   const registry = ctx?.get("slots")?.registry;
   // The built-in cost and context readout steps aside for a plugin's own status entry.

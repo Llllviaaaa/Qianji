@@ -21,7 +21,11 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Context } from "@deepseek-ai/cordis";
 import type { UiMessage } from "@qianji/client";
-import type { ExtensionUIRequest } from "../src/types";
+import { useSessionHandle } from "@qianji/client";
+import { SideChatPanel } from "../src/components/SideChatPanel";
+import { harnessRuntimes } from "../src/lib/harnessRuntime";
+import type { TranscriptEvent } from "../src/lib/transcript";
+import { DEFAULT_SETTINGS, type ExtensionUIRequest } from "../src/types";
 import {
   ClientSlotsService,
   SessionArea,
@@ -723,6 +727,30 @@ describe("ADR 0023 Wave 2B: core-conversation & core-composer built-in plugins",
     await env.dispose();
   });
 
+  it("renders the active composer input and send shortcut from requireCtrlEnter", async () => {
+    const original = useAppStore.getState().settings;
+    useAppStore.setState({ settings: { ...DEFAULT_SETTINGS, requireCtrlEnter: false } });
+    const env = await bootCoreChatKernel();
+    const mounted = mountDom(
+      <SlotKernelProvider registry={env.registry} ctx={env.root}>
+        <SessionConversationSurface sessionId="sess-main-1" isolated={false} />
+      </SlotKernelProvider>,
+    );
+    const title = () => mounted.container.findOne(el => el.getAttribute("aria-label") === "发送")?.getAttribute("title");
+    const placeholder = () => mounted.container.findOne(el => el.getAttribute("data-testid") === "composer-textarea")?.getAttribute("placeholder");
+    try {
+      expect(title()).toBe("发送 (Enter)");
+      expect(placeholder()).not.toContain("Ctrl+Enter 发送");
+      act(() => { useAppStore.setState({ settings: { ...DEFAULT_SETTINGS, requireCtrlEnter: true } }); });
+      expect(title()).toBe("发送 (Ctrl+Enter)");
+      expect(placeholder()).toContain("Ctrl+Enter 发送…");
+    } finally {
+      mounted.unmount();
+      useAppStore.setState({ settings: original });
+      await env.dispose();
+    }
+  });
+
   it("preserves typed composer draft under display:none during higher-priority overlay:true takeover on composer.main", async () => {
     const env = await bootCoreChatKernel();
 
@@ -1039,6 +1067,144 @@ describe("ADR 0023 Wave 2B: core-conversation & core-composer built-in plugins",
     disposeProbe();
     betaSeedHandle?.release();
     await env.dispose();
+  });
+
+  it("routes replacement inputs, attachments and approval replies across main, side and swarm surfaces", async () => {
+    const events = new Set<(runtimeId: string, event: TranscriptEvent) => void>();
+    vi.spyOn(harnessRuntimes, "subscribe").mockImplementation((listener) => {
+      events.add(listener);
+      return () => events.delete(listener);
+    });
+    let fork = 0;
+    const start = vi.spyOn(harnessRuntimes, "start").mockImplementation(async (_cwd, file) => ({
+      runtimeId: file === "harness:worker" ? "rt-worker" : `rt-side-${++fork}`,
+      sessionLoaded: true, sessionForked: true,
+    }));
+    vi.spyOn(harnessRuntimes, "state").mockImplementation(async (id) => ({
+      sessionId: id, sessionFile: `harness:${id}`, isStreaming: false, isCompacting: false,
+      model: { provider: "test", name: "test", id: "test" },
+    }));
+    vi.spyOn(harnessRuntimes, "models").mockResolvedValue([]);
+    vi.spyOn(harnessRuntimes, "commands").mockResolvedValue([]);
+    vi.spyOn(harnessRuntimes, "stats").mockRejectedValue(new Error("unavailable"));
+    vi.spyOn(harnessRuntimes, "syncPendingUi").mockResolvedValue();
+    const history = vi.spyOn(harnessRuntimes, "messages").mockResolvedValue([]);
+    const stop = vi.spyOn(harnessRuntimes, "stop").mockResolvedValue();
+    const permission = vi.spyOn(harnessRuntimes, "setPermission").mockResolvedValue();
+    const respond = vi.spyOn(harnessRuntimes, "respond").mockResolvedValue();
+    const prompt = vi.spyOn(harnessRuntimes, "prompt").mockResolvedValue();
+    const mainAnswer = vi.spyOn(useAppStore.getState(), "answerExtension").mockResolvedValue();
+    const mainSend = vi.spyOn(useAppStore.getState(), "sendMessage").mockResolvedValue(true);
+    const env = await bootCoreChatKernel();
+    const composer = env.root.composerService;
+    const worker = env.root.sessionService.retain("worker", { isolated: true, cwd: "/worker", autoStart: true });
+    const submits = new Map<string, () => void>();
+    const answers = new Map<string, (id: string, value: unknown) => void>();
+    const runtimes = new Map<string, string | null>();
+    env.registry.register("composer.input", {
+      id: "replace-input", pluginId: "isolation-test", tier: "user", priority: 100,
+      component: function ReplacementInput({ sessionId, sessionKey, onSubmit }) {
+        // A plugin calling useSessionHandle(sessionId) must bind to the surface's existing pool.
+        const { snapshot } = useSessionHandle(sessionId);
+        if (sessionKey && onSubmit) {
+          submits.set(sessionKey, onSubmit);
+          runtimes.set(sessionKey, snapshot?.runtimeId ?? null);
+        }
+        return createElement("span", null, `input:${sessionKey}`);
+      },
+    });
+    env.registry.register("conversation.approvalDialog", {
+      id: "replace-approval", pluginId: "isolation-test", tier: "user", priority: 100,
+      component: ({ sessionId, request, onAnswer }) => {
+        answers.set(sessionId, onAnswer);
+        return createElement("span", null, `answer:${sessionId}/${request.id}`);
+      },
+    });
+    const request = (id: string): ExtensionUIRequest => ({
+      id, type: "extension_ui_request", method: "confirm", title: "审批", message: id,
+    });
+    const render = (count: number) => (
+      <SlotKernelProvider registry={env.registry} ctx={env.root}>
+        <SlotHost slotKey="shell.stage" kind="chain" scope="session-maybe" props={{ cwd: "/repo/core-chat" }} />
+        <SideChatPanel chatId="side" parentSessionFile="harness:sess-main-1" cwd="/repo/core-chat" parentMessageCount={count} />
+        <SlotFactoryHost factoryKey="conversation.surface" occurrenceKey="swarm:worker"
+          props={{ sessionId: "worker", isolated: true, compact: true, cwd: "/worker" }} />
+      </SlotKernelProvider>
+    );
+    const mounted = mountDom(render(1));
+    try {
+      await act(async () => {});
+      const side = [...submits.keys()].find((key) => key.startsWith("side-chat:"));
+      if (!side) throw new Error("side-chat did not mount the replacement input slot");
+      const main = "sess-main-1";
+      expect(runtimes.get(side)).toBe("rt-side-1");
+      expect(runtimes.get("worker")).toBe("rt-worker");
+      expect(start).toHaveBeenCalledWith("/repo/core-chat", "harness:sess-main-1", true);
+      expect(history).toHaveBeenCalledTimes(1);
+      expect(history).toHaveBeenCalledWith("rt-worker");
+      expect(permission).toHaveBeenCalledWith("rt-side-1", { permission: "read-only", agentMode: "ask" });
+      act(() => {
+        for (const key of [main, side, "worker"]) {
+          composer.setDraft(`draft:${key}`, key);
+          composer.addAttachments([{
+            path: `/${key}.txt`, fileName: `${key}.txt`, size: 4, mimeType: "text/plain", kind: "text", text: `file:${key}`,
+          }], key);
+        }
+      });
+      mounted.rerender(render(2)); // Parent activity must not discard an unsent side draft.
+      expect(start).toHaveBeenCalledTimes(2);
+      await act(async () => { submits.get(side)?.(); });
+      expect(mainSend).not.toHaveBeenCalled();
+      expect(prompt).toHaveBeenCalledWith("rt-side-1", expect.objectContaining({ message: expect.stringContaining(`/${side}.txt`) }));
+      expect(prompt.mock.calls[0]?.[1].message).not.toContain("/worker.txt");
+      expect(prompt.mock.calls[0]?.[1].message).not.toContain(`/${main}.txt`);
+      expect(composer.getSnapshot(side).attachments).toHaveLength(0);
+      expect(composer.getDraft(side)).toBe("");
+      expect(composer.getDraft(main)).toBe(`draft:${main}`);
+      expect(composer.getSnapshot(main).attachments).toHaveLength(1);
+      expect(composer.getDraft("worker")).toBe("draft:worker");
+      expect(composer.getSnapshot("worker").attachments).toHaveLength(1);
+      act(() => {
+        useAppStore.setState({ extensionRequest: request("ask-main") });
+        for (const emit of events) {
+          emit("rt-side-1", { type: "ui-request", request: request("ask-side") });
+          emit("rt-side-1", { type: "ui-request", request: request("ask-next") });
+          emit("rt-worker", { type: "ui-request", request: request("ask-worker") });
+        }
+      });
+      expect(mounted.container.textContent).toContain(`answer:${side}/ask-side`);
+      expect(mounted.container.textContent).toContain("answer:worker/ask-worker");
+      const sideAnswer = answers.get(side);
+      await act(async () => {
+        sideAnswer?.("ask-worker", { confirmed: true });
+        sideAnswer?.("ask-next", { confirmed: true });
+        sideAnswer?.("ask-side", { confirmed: false });
+      });
+      expect(respond).toHaveBeenCalledTimes(1);
+      expect(respond).toHaveBeenCalledWith(request("ask-side"), { confirmed: false });
+      expect(mounted.container.textContent).toContain(`answer:${side}/ask-next`);
+      expect(mainAnswer).not.toHaveBeenCalled();
+      await act(async () => {
+        answers.get(main)?.("ask-main", { confirmed: false });
+        answers.get("worker")?.("ask-worker", { confirmed: true });
+      });
+      expect(mainAnswer).toHaveBeenCalledWith({ confirmed: false }, "ask-main");
+      expect(respond).toHaveBeenLastCalledWith(request("ask-worker"), { confirmed: true });
+      mounted.unmount();
+      sideAnswer?.("ask-next", { confirmed: true });
+      composer.addAttachments([{
+        path: "/late.txt", fileName: "late.txt", size: 4, mimeType: "text/plain", kind: "text", text: "late",
+      }], side);
+      expect(composer.getSnapshot(side).attachments).toHaveLength(0);
+      expect(composer.getSnapshot(main).attachments).toHaveLength(1);
+      expect(respond).toHaveBeenCalledTimes(2);
+      expect(stop).toHaveBeenCalledWith("rt-side-1");
+      expect(env.root.sessionService.getRetainCount(side, { isolated: true })).toBe(0);
+    } finally {
+      mounted.unmount();
+      worker.release();
+      await env.dispose();
+    }
   });
 
   it("routes keyed conversation.toolCall, conversation.markdown.codeBlock, and composer child slots to external plugins and cleans up on Fiber disposal", async () => {

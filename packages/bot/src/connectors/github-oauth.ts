@@ -2,9 +2,11 @@
  * Official GitHub OAuth 2.0 (Loopback S256 PKCE + Optional Cloud Broker)
  * & Authenticated GitHub REST API Engine.
  */
+import { operationSignal } from "../bot-features.ts";
 import type { BotOAuthClientParams } from "@qianji/protocol";
 import type { GitHubDeviceFlowStartResult, GitHubOAuthConfigSource, GitHubOAuthConfigStatus } from "@qianji/protocol";
 export type { GitHubDeviceFlowStartResult, GitHubOAuthConfigSource };
+import { oauthProfiles } from "./oauth-profiles.ts";
 import { cloudApiBase } from "./api-base.ts";
 import type { Credentials } from "@qianji/llm";
 import type { McpOAuthTokenStore } from "../mcp-oauth-store.ts";
@@ -45,7 +47,7 @@ declare const QIANJI_BUILTIN_GITHUB_BROKER_URL: string | undefined;
 export const GITHUB_CLIENT_ID_VAULT_KEY = "github-oauth/client-id";
 export const GITHUB_CLIENT_SECRET_VAULT_KEY = "github-oauth/client-secret";
 export const GITHUB_BROKER_URL_VAULT_KEY = "github-oauth/broker-url";
-export const GITHUB_OAUTH_SERVER_ID = "preset-mcp-github";
+export const GITHUB_OAUTH_SERVER_ID = oauthProfiles.github.cards[0].vault;
 export const GITHUB_LOOPBACK_PORTS: readonly number[] = [47188, 47189, 47190];
 
 export interface GitHubOAuthClientConfig {
@@ -188,6 +190,7 @@ export async function runGitHubLoopbackOAuthFlow(
     authUrl.searchParams.set("code_challenge_method", "S256");
 
     const opener = options?.openBrowser ?? defaultOpenSystemBrowser;
+    options?.signal?.throwIfAborted();
     await opener(authUrl.toString());
 
     const { code } = await loopback.codePromise;
@@ -199,11 +202,12 @@ export async function runGitHubLoopbackOAuthFlow(
     if (clientId) tokenBody.set("client_id", clientId);
     if (clientConfig.clientSecret) tokenBody.set("client_secret", clientConfig.clientSecret);
 
+    options?.signal?.throwIfAborted();
     const tokenRes = await fetchImpl(tokenEndpoint, {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
       body: tokenBody.toString(),
-      signal: AbortSignal.timeout(12_000),
+      signal: operationSignal(12_000, options?.signal),
     });
     if (!tokenRes.ok) {
       const text = await tokenRes.text().catch(() => "");
@@ -228,7 +232,7 @@ export async function runGitHubLoopbackOAuthFlow(
       clientId || "qianji-github-broker",
       clientConfig.clientSecret,
     );
-    const accountLogin = await fetchGitHubViewerLogin(options?.endpoints?.apiBase, token.accessToken).catch(
+    const accountLogin = await fetchGitHubViewerLogin(options?.endpoints?.apiBase, token.accessToken, options?.signal).catch(
       () => undefined,
     );
     return { token, ...(accountLogin ? { accountLogin } : {}) };

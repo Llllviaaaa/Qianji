@@ -166,6 +166,21 @@ describe("ADR 0023 Phase 6: qianji_inspect core topics & core-override/global-sk
       return parseToolJson<T>(res);
     };
 
+    const slots = await inspect<{
+      clientSlots: {
+        slots: unknown[];
+        featureSlots: { id: string; routes?: { key: string; pluginId: string }[] }[];
+        featureFactories: { id: string; scope: string }[];
+      };
+    }>("client_slots");
+    expect(slots.clientSlots.slots).toHaveLength(CORE_SLOT_CATALOG.length);
+    expect(slots.clientSlots.featureFactories).toContainEqual(expect.objectContaining({ id: "host.diagram.block", scope: "root" }));
+    const botViews = slots.clientSlots.featureSlots.find(slot => slot.id === "bot.feature.views");
+    expect(botViews?.routes).toEqual(expect.arrayContaining([
+      expect.objectContaining({ key: "file-preview", pluginId: "bot-files" }),
+      expect.objectContaining({ key: "patrol", pluginId: "bot-patrol" }),
+      expect.objectContaining({ key: "schedule", pluginId: "schedule" }),
+    ]));
     // 1. slot_tree
     const slotTreeRes = await inspect<{
       slotTree: {

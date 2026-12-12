@@ -1,22 +1,26 @@
 import { useId, useState } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type { PluginInfo, PluginMarketItem, PluginMutationResult } from "@qianji/protocol";
 import { ArrowUpRight, X } from "lucide-react";
 import { describeError } from "../../lib/errors";
 import { useMarketDialog } from "./useMarketDialog";
+import { PluginSlotDetails } from "./PluginSlotDetails";
 import { pluginClient } from "../../lib/pluginClient";
 import type { AppSettings } from "../../types";
 import { MarketIcon, MarketScreenshot } from "./PluginMarketCard";
-import { originLabel, PLUGIN_TO_APP_SETTING, statusState } from "./pluginHelpers";
+import { originLabel, statusState } from "./pluginHelpers";
+import { applySwitchPlan, switchParams, SwitchPreview } from "./PluginSwitch";
 import { marketTargets, marketVersion, type MarketAction } from "./pluginMarket";
 import { PluginTrustNotice } from "./PluginTrustNotice";
+import { MarketUpdateComparison } from "./MarketUpdateComparison";
 
 export interface MarketSelection {
   item: PluginMarketItem;
   action: MarketAction;
   plugin?: PluginInfo;
   clientError?: string;
+  inspectUpdate?: boolean;
 }
 
 export interface MarketActions {
@@ -39,17 +43,32 @@ export function PluginMarketDetail({
   const [preview, setPreview] = useState("");
   const [sourceError, setSourceError] = useState("");
   const write = action === "blocked" || action === "manage" ? null : action;
+  const params = { id, version, workspace: cwd, sourceId: item.sourceId, revision: item.revision };
+  const comparison = useQuery({
+    queryKey: ["market-update-preview", params, item.installedVersion],
+    queryFn: () => pluginClient.marketUpdatePreview(params),
+    // Only the user's Update button requests remote manifests. Opening a suggestion or a detail link cannot.
+    enabled: write === "update" && !!selection.inspectUpdate && !stale,
+    retry: false, gcTime: 0, refetchOnWindowFocus: false, refetchOnReconnect: false,
+  });
+  const approval = !comparison.isFetching && comparison.isSuccess ? comparison.data : undefined;
+  const request = switchParams(id, true, plugin);
+  const switching = useQuery({
+    queryKey: ["market-enable-preview", request, plugin?.version, plugin?.tier],
+    queryFn: () => pluginClient.planSwitch(request),
+    enabled: write === "enable" && !stale,
+    retry: false, gcTime: 0, refetchOnWindowFocus: false, refetchOnReconnect: false,
+  });
+  const plan = !switching.isFetching && switching.isSuccess ? switching.data : undefined;
   const change = useMutation({
     mutationFn: async (operation: NonNullable<typeof write>) => {
-      if (operation !== "enable") return pluginClient.marketInstall({
-        id, version, workspace: cwd, sourceId: item.sourceId, revision: item.revision,
-      });
-      const result = await pluginClient.enable({ id });
-      const setting = PLUGIN_TO_APP_SETTING[id];
-      if (setting && plugin?.tier === "builtin" && result.plugin?.enabled) {
-        onSyncAppSetting(setting, true as AppSettings[typeof setting]);
+      if (operation === "update") {
+        if (!approval || stale) throw new Error("请重新核对更新差异。");
+        return pluginClient.marketInstall({ ...params, updateKey: approval.key });
       }
-      return result;
+      if (operation === "install") return pluginClient.marketInstall(params);
+      if (!plan || stale) throw new Error("请重新检查插件依赖。");
+      return applySwitchPlan(request, plan, onSyncAppSetting);
     },
     onSuccess: (result, operation) => {
       onResult(result, `${completed[operation]}「${item.name}」 v${version}。`);
@@ -85,6 +104,17 @@ export function PluginMarketDetail({
           </button>
         </header>
         <div className="plugin-market-body">
+          {write === "enable" && (plan ? <SwitchPreview plan={plan} />
+            : switching.isError ? <p role="alert">无法检查依赖。{describeError(switching.error)}</p>
+              : <p role="status">正在检查插件依赖…</p>)}
+          {write === "update" && (approval
+            ? <MarketUpdateComparison preview={approval} />
+            : comparison.isFetching ? <p role="status">正在读取新版清单，尚未安装或运行新版代码…</p>
+              : <div>
+                {comparison.isError && <p role="alert">无法核对新版清单，已暂停更新。{describeError(comparison.error)}</p>}
+                <button type="button" className="secondary-button" disabled={stale || busy}
+                  onClick={() => void comparison.refetch()}>查看更新差异</button>
+              </div>)}
           <div className={item.kind === "theme" ? "market-summary theme" : "market-summary"}>
             {item.screenshots?.length ? <div className="market-gallery">
               {item.screenshots.map((url, index) => <button key={url} type="button"
@@ -132,12 +162,12 @@ export function PluginMarketDetail({
               {source} · v{item.installedVersion ?? plugin.version} · {statusState(plugin, clientError).label}
             </dd></>}
           </dl>
+          {plugin && <PluginSlotDetails plugin={plugin} />}
           {problem && <p role="alert">{problem}</p>}
           {action === "blocked" && <p role="alert">{item.reason || "插件来源或安装状态与目录不一致。请刷新或在插件管理中检查同名插件。"}</p>}
           {write && item.kind === "theme" && write !== "update" &&
             <p>启用后会切换到这款主题。可在「插件管理」里停用它，恢复默认外观。</p>}
           {write === "install" && <p>首次安装会自动启用。{item.targets.length === 1 && `${marketTargets(item)} 可用。`}</p>}
-          {write === "update" && <p>更新会保留现有启用状态和适用范围。</p>}
         </div>
         {change.isError && <p className="market-action-error" role="alert">{describeError(change.error)}</p>}
         {stale && !busy && <p className="market-action-error" role="alert">插件信息有变化，请关闭详情后重新查看。</p>}
@@ -148,7 +178,8 @@ export function PluginMarketDetail({
           <button type="button" className="secondary-button" disabled={busy} onClick={close}>
             {write ? "取消" : "关闭"}
           </button>
-          {write && <button type="button" className="primary-button" disabled={busy || stale}
+          {write && <button type="button" className="primary-button"
+            disabled={busy || stale || (write === "update" && !approval) || (write === "enable" && (!plan || !!plan.blockers.length))}
             onClick={() => change.mutate(write)}>
             {busy ? "正在处理…" : confirmLabels[write]}
           </button>}

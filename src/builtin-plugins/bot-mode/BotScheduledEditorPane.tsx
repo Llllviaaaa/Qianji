@@ -289,7 +289,7 @@ export function BotScheduledTaskDetailPane(props: {
   const isHeartbeat = task.id === "heartbeat" || task.isHeartbeat === true;
   const isEnabled = isHeartbeat ? snapshot.pacing.heartbeatEnabled : task.enabled;
   const pending = sched.pendingIds.includes(task.id);
-  const isRunning = isHeartbeat ? ui.serverBusy : task.running === true;
+  const isRunning = isHeartbeat ? ui.pendingActions.includes("patrol-now") : task.running === true;
 
   useEffect(() => {
     let cancelled = false;
@@ -299,7 +299,7 @@ export function BotScheduledTaskDetailPane(props: {
 
   const patrolRuns: readonly UnifiedRunItem[] = isHeartbeat
     ? snapshot.activityGroups.flatMap((g) => g.items)
-        .filter((it) => it.kind === "patrol" || /heartbeat|巡检|简报/i.test(it.title))
+        .filter((it) => it.kind === "patrol")
         .slice(0, 12)
         .map((it) => ({
           id: `patrol-${it.id}`, status: "activity" as const, trigger: "scheduled" as const,
@@ -359,7 +359,7 @@ export function BotScheduledTaskDetailPane(props: {
 
         <div className="qj-sched-prompt-box">
           {isHeartbeat
-            ? `按每 ${snapshot.pacing.heartbeatIntervalMinutes} 分钟静默唤醒分身，巡检收件箱、连接器通知与活跃目标，仅在有价值发现时主动推送动态简报。`
+            ? `按每 ${snapshot.pacing.heartbeatIntervalMinutes} 分钟静默唤醒分身，检查已连接的服务。`
             : task.prompt || "按设定周期自动在后台运行并留存会话记录。"}
         </div>
 

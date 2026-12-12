@@ -1,13 +1,32 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import type { PluginClientBundleResult } from "@qianji/protocol";
+import type { PluginClientBundleResult, PluginMarketUpdatePreview } from "@qianji/protocol";
 import { ClientBundleRegistry } from "../src/client-bundles.ts";
-import { atomicReplaceDir } from "../src/plugin-files.ts";
+import * as pluginStore from "../src/plugin-store.ts";
 import { readPluginsStore } from "../src/plugin-store.ts";
 import { harness } from "./plugin-market-fixture.ts";
 
 describe("packaged plugin marketplace", () => {
+  it("preserves new files written to the installed version while an update is compiling", async () => {
+    const { install, manager, dataDir, rpc } = await harness();
+    const id = "quick-notes";
+    await install(id);
+    const dir = join(dataDir, "plugins", id);
+    const manifest = join(dir, "package.json");
+    writeFileSync(manifest, JSON.stringify({ ...JSON.parse(readFileSync(manifest, "utf8")), version: "0.9.9" }));
+    const params = { id, version: "1.0.0" };
+    const preview = await rpc<PluginMarketUpdatePreview>("plugin.market.previewUpdate", params);
+    const local = join(dir, "local.txt");
+    const compile = ClientBundleRegistry.prototype.compile;
+    vi.spyOn(ClientBundleRegistry.prototype, "compile").mockImplementationOnce(function (this: ClientBundleRegistry, ...args) {
+      writeFileSync(local, "keep");
+      return compile.apply(this, args);
+    });
+    await expect(manager.install({ ...params, updateKey: preview.key })).rejects.toThrow("原目录已变化");
+    expect(readFileSync(local, "utf8")).toBe("keep");
+  });
+
   it("lists optional plugins without enabling them and classifies bundled official entries", async () => {
     const { list, manager } = await harness();
     manager.addBundledPluginsDir(resolve("plugins"));
@@ -47,7 +66,20 @@ describe("packaged plugin marketplace", () => {
     await manager.setEnabled(id, false);
     writeFileSync(manifestPath, JSON.stringify({ ...original, version: "0.9.9" }));
     expect((await list()).find((item) => item.id === id)?.status).toBe("update");
-    const updated = await install(id);
+    const params = { id, version: "1.0.0" };
+    await expect(install(id)).rejects.toThrow("先查看更新差异");
+    await expect(manager.update(id)).rejects.toThrow("先查看更新差异");
+    await manager.update();
+    expect(JSON.parse(readFileSync(manifestPath, "utf8")).version).toBe("0.9.9");
+    const preview = () => rpc<PluginMarketUpdatePreview>("plugin.market.previewUpdate", params);
+    const first = await preview();
+    expect(first.current).toMatchObject({ version: "0.9.9", host: null, client: "client.tsx" });
+    expect(first.next).toMatchObject({ version: "1.0.0", host: null, client: "client.tsx", dependencies: [], targets: ["agent"] });
+    writeFileSync(manifestPath, JSON.stringify({ ...original, version: "0.9.9", dependencies: { example: "^1" } }));
+    await expect(manager.install({ ...params, updateKey: first.key })).rejects.toThrow("重新确认");
+    const second = await preview();
+    expect(second.current.dependencies).toEqual([{ kind: "dependencies", name: "example", range: "^1" }]);
+    const updated = await manager.install({ ...params, updateKey: second.key });
     expect(updated.plugin).toMatchObject({ status: "disabled", enabled: false, version: "1.0.0" });
     expect(readPluginsStore(dataDir).plugins[id]?.config).toEqual({ sample: "preserved" });
     expect(updated.plugin?.origin?.installedAt).toEqual(result.plugin?.origin?.installedAt);
@@ -88,9 +120,8 @@ describe("packaged plugin marketplace", () => {
     vi.spyOn(ClientBundleRegistry.prototype, "compile").mockRejectedValueOnce(new Error("fixture compilation failed"));
     await expect(install("quick-notes")).rejects.toThrow("fixture compilation failed");
     expect(readFileSync(client, "utf8")).toBe(before);
-    const stage = join(dataDir, "staged");
-    mkdirSync(stage);
-    expect(() => atomicReplaceDir(stage, dir, () => { throw new Error("disk full"); })).toThrow("disk full");
+    vi.spyOn(pluginStore, "writePluginsStore").mockImplementationOnce(() => { throw new Error("disk full"); });
+    await expect(install("quick-notes")).rejects.toThrow("disk full");
     expect(readFileSync(client, "utf8")).toBe(before);
   });
 });

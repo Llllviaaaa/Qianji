@@ -41,6 +41,7 @@ export interface ManagedSkillEntry {
 }
 
 export interface SkillsConfig {
+  excludeBundledSkills?: readonly string[];
   dataDir: string;
   bundledSkillsDirs?: readonly string[] | (() => readonly string[]);
   pluginSkills?: (cwd?: string) => readonly PluginSkillSource[];
@@ -313,16 +314,19 @@ function slugifySkillName(raw: string): string {
     .slice(0, 64);
 }
 
-function listSkills(
-  dataDir: string,
-  cwd: string | undefined,
-  bundledSkillsDirs?: readonly string[] | (() => readonly string[]),
-  pluginSkills?: SkillsConfig["pluginSkills"],
-): SkillInfo[] {
-  return discoverSkillEntries(dataDir, cwd, bundledSkillsDirs, pluginSkills).map((entry) => ({
-    ...entry,
-    trusted: true,
-  }));
+export function runtimeSkills(config: SkillsConfig, cwd: string): Skill[] {
+  const disabled = readDisabledSkillKeys(config.dataDir);
+  for (const root of resolveBundledSkillRoots(config.bundledSkillsDirs)) {
+    for (const id of config.excludeBundledSkills ?? []) disabled.add(normalizeSkillPathKey(join(root, id, "SKILL.md")));
+  }
+  return findSkills(skillDirs(config.dataDir, cwd, config.bundledSkillsDirs, config.pluginSkills), { disabled });
+}
+
+function listSkills(config: SkillsConfig, cwd: string | undefined): SkillInfo[] {
+  const { dataDir, bundledSkillsDirs, pluginSkills } = config;
+  return discoverSkillEntries(dataDir, cwd, bundledSkillsDirs, pluginSkills)
+    .filter((entry) => entry.scope !== "builtin" || entry.pluginId || !config.excludeBundledSkills?.includes(basename(dirname(entry.path))))
+    .map((entry) => ({ ...entry, trusted: true }));
 }
 
 function buildSkillMarkdown(skillName: string, description: string, body?: string): string {
@@ -357,7 +361,7 @@ export function registerSkillRpc(rpcCtx: Context, pluginName: string, config: Sk
   const methods: RpcMethodTable<[raw: unknown]> = {
     "skill.list": (raw): SkillListResult => {
       const p = asObject(raw);
-      return { skills: listSkills(dataDir, optCwd(p), config.bundledSkillsDirs, config.pluginSkills) };
+      return { skills: listSkills(config, optCwd(p)) };
     },
     "skill.read": (raw): SkillReadResult => {
       const p = asObject(raw);
@@ -406,7 +410,7 @@ export function registerSkillRpc(rpcCtx: Context, pluginName: string, config: Sk
       }
       writeFileAtomic(file, p.content);
       notifyCommands();
-      return { skills: listSkills(dataDir, cwd, config.bundledSkillsDirs, config.pluginSkills) };
+      return { skills: listSkills(config, cwd) };
     },
     "skill.toggle": (raw): SkillListResult => {
       const p = asObject(raw);
@@ -415,7 +419,7 @@ export function registerSkillRpc(rpcCtx: Context, pluginName: string, config: Sk
       if (typeof p.enabled !== "boolean") throw new RpcError(ErrorCode.InvalidParams, "enabled must be a boolean");
       setSkillEnabledState(dataDir, file, p.enabled);
       notifyCommands();
-      return { skills: listSkills(dataDir, cwd, config.bundledSkillsDirs, config.pluginSkills) };
+      return { skills: listSkills(config, cwd) };
     },
     "skill.delete": (raw): SkillListResult => {
       const p = asObject(raw);
@@ -424,7 +428,7 @@ export function registerSkillRpc(rpcCtx: Context, pluginName: string, config: Sk
       rmSync(dirname(file), { recursive: true, force: true });
       setSkillEnabledState(dataDir, file, true);
       notifyCommands();
-      return { skills: listSkills(dataDir, cwd, config.bundledSkillsDirs, config.pluginSkills) };
+      return { skills: listSkills(config, cwd) };
     },
   };
 

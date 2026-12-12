@@ -15,6 +15,7 @@ export interface RewindInspection {
   sessionId: string;
   userSeq: number;
   hasCheckpoint: boolean;
+  checkpointUnavailable?: boolean;
   changed: boolean;
   files: string[];
 }
@@ -72,11 +73,12 @@ export async function inspectSessionRewind(
   entryId: string,
 ): Promise<RewindInspection> {
   const userSeq = Number(entryId);
-  let checkpoints: CheckpointListResult["checkpoints"] = [];
+  let checkpoints: CheckpointListResult["checkpoints"];
   try {
     ({ checkpoints } = await rpc.call("checkpoint.list", { sessionId }));
   } catch (error) {
     if (!isRpcMethodNotFound(error)) throw error;
+    return { entryId, sessionId, userSeq, hasCheckpoint: false, checkpointUnavailable: true, changed: false, files: [] };
   }
   if (!checkpoints.some((checkpoint) => checkpoint.userSeq === userSeq)) {
     return { entryId, sessionId, userSeq, hasCheckpoint: false, changed: false, files: [] };
@@ -100,6 +102,11 @@ export async function executeSessionRewind(
 ): Promise<RewindExecutionResult> {
   const inspected = await inspectSessionRewind(rpc, sessionId, entryId);
   const { userSeq } = inspected;
+  if ((mode === "both" || mode === "code") && !inspected.hasCheckpoint) {
+    throw new Error(inspected.checkpointUnavailable
+      ? "代码检查点插件不可用，请启用 checkpoints 或选择仅回退对话。"
+      : "本轮没有代码快照，请选择仅回退对话。");
+  }
   let restoredFiles: string[] = [];
   if ((mode === "both" || mode === "code") && inspected.hasCheckpoint && inspected.changed) {
     const restored = await rpc.call("checkpoint.restore", { sessionId, userSeq });
@@ -141,6 +148,6 @@ export async function confirmAndRewindSession(
     );
     if (!confirmed) return false;
   }
-  const result = await executeSessionRewind(rpc, sessionId, entryId, "both");
+  const result = await executeSessionRewind(rpc, sessionId, entryId, inspected.hasCheckpoint ? "both" : "conversation");
   return result.ok;
 }

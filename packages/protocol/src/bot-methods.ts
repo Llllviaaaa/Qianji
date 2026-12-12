@@ -6,7 +6,7 @@
  * and cross-mode Agent Workbench handoff.
  */
 import type { BotComputerStudioSnapshot } from "./bot-computer.ts";
-import type { BotConnectorItem, BotConnectorsConfig } from "./bot-connectors.ts";
+import type { BotConnectorAvailability, BotConnectorItem, BotConnectorPluginKey, BotConnectorsConfig } from "./bot-connectors.ts";
 import type {
   BotFeedItem,
   BotGoalItem,
@@ -168,7 +168,11 @@ export const BOT_ACTION_KINDS: readonly BotActionKind[] = ["send-email", "send-t
 
 export interface PendingBotApproval {
   id: string;
-  kind?: BotActionKind;
+  kind?: BotActionKind | "connector-tool";
+  /** Captured when queued. A change of transport must never redirect an approved operation. */
+  connectorSource?: BotConnectorPluginKey | "gmail" | "github";
+  /** Host-generated MAC for the exact draft, authenticated account and destination. */
+  connectorBinding?: string;
   title: string;
   commandSignature: string;
   summary: string;
@@ -277,6 +281,8 @@ export interface BotLiveAwarenessSummary {
   busyState: BotBusyState;
   activeWindowTitle?: string;
   runningWatched: string[];
+  /** Source of the cached calendar data, independent of which account is selected now. */
+  calendarSource?: "ics" | "google";
   todayEvents: BotCalendarEventSummary[];
   conflictCount: number;
   nextMeetingLabel?: string;
@@ -292,7 +298,43 @@ export interface BotDesktopNotificationPayload {
   createdAt: number;
 }
 
+export interface BotFeatureAvailability {
+  inbox: boolean;
+  liveView: boolean;
+  soul: boolean;
+  memory: boolean;
+  patrol: boolean;
+  files: boolean;
+  feed: boolean;
+  ideas: boolean;
+  goals: boolean;
+  spaces: boolean;
+  reflection: boolean;
+  schedule: boolean;
+}
+
+export const BOT_FEATURE_IDS = {
+  inbox: "bot-inbox", liveView: "bot-live-view",
+  soul: "bot-soul", memory: "memory", files: "bot-files",
+  patrol: "bot-patrol", feed: "bot-feed", ideas: "bot-ideas", goals: "bot-goals",
+  spaces: "bot-spaces", schedule: "schedule", reflection: "bot-reflection",
+} as const satisfies Record<keyof BotFeatureAvailability, string>;
+
+/** Route keys of the optional bot.feature.views slot and the owning Bot Host feature. */
+export const BOT_FEATURE_VIEW_ROUTES = {
+  inbox: "inbox", "live-view": "liveView", "live-card": "liveView", "desktop-viewer": "liveView",
+  soul: "soul", memory: "memory", feed: "feed", ideas: "ideas", goals: "goals",
+  spaces: "spaces", "space-list": "spaces", files: "files", "file-preview": "files",
+  patrol: "patrol", schedule: "schedule",
+} as const satisfies Record<string, keyof BotFeatureAvailability>;
+
+export type BotFeatureViewKey = keyof typeof BOT_FEATURE_VIEW_ROUTES;
+
 export interface BotSnapshotResult {
+  /** Live registrations. Absent on older hosts. */
+  features?: BotFeatureAvailability;
+  /** Mounted connector implementations, independent of saved account preferences. */
+  connectorPlugins?: BotConnectorAvailability;
   mainSessionId: string;
   mainSessionFile: string;
   botCwd: string;

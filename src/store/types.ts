@@ -66,6 +66,7 @@ export interface RuntimeSlice {
   stats: SessionStats | null;
   settings: AppSettings | null;
   git: GitSnapshot | null;
+  gitReadError: string | null;
   connect: (cwd: string, sessionFile?: string) => Promise<void>;
   prewarmWorkspace: (cwd: string) => Promise<void>;
   restoreRuntimes: (preferredRuntimeId?: string | null) => Promise<boolean>;

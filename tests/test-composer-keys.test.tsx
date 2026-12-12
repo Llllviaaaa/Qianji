@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { Composer } from "../src/components/Composer";
 import { Message } from "../src/components/Message";
 import {
   formatSendShortcutHint,
@@ -108,34 +107,10 @@ describe("insertNewlineAtSelection & UI shortcut hints", () => {
     });
   });
 
-  it("renders Composer and Message edit shortcut hints matching requireCtrlEnter", () => {
+  it("renders Message edit shortcut hints matching requireCtrlEnter", () => {
     expect(formatSendShortcutHint(false)).toBe("Enter");
     expect(formatSendShortcutHint(true)).toBe("Ctrl+Enter");
 
-    const baseProps = {
-      isStreaming: false,
-      attachments: [],
-      commands: [],
-      models: [],
-      model: null,
-      thinkingLevel: "medium",
-      thinkingLevels: ["medium"],
-      pendingCount: 0,
-      onSend: () => true,
-      onStop: () => undefined,
-      onPickAttachments: () => undefined,
-      onRemoveAttachment: () => undefined,
-      onModelChange: () => undefined,
-      onThinkingChange: () => undefined,
-    };
-
-    const defaultComposer = renderToStaticMarkup(createElement(Composer, { ...baseProps, requireCtrlEnter: false }));
-    expect(defaultComposer).toContain('title="发送 (Enter)"');
-    expect(defaultComposer).not.toContain("Ctrl+Enter 发送");
-
-    const ctrlEnterComposer = renderToStaticMarkup(createElement(Composer, { ...baseProps, requireCtrlEnter: true }));
-    expect(ctrlEnterComposer).toContain('title="发送 (Ctrl+Enter)"');
-    expect(ctrlEnterComposer).toContain("Ctrl+Enter 发送…");
 
     const editMessage = (requireCtrlEnter: boolean) =>
       renderToStaticMarkup(

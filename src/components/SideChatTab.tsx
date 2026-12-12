@@ -14,10 +14,8 @@ interface SideChatTabProps {
 
 /** The right sidebar's Side Chat tab: one side chat of the conversation on screen per tab. */
 export function SideChatTab({ sessionFile, fallbackCwd = "", tabId, visible }: SideChatTabProps) {
-  const settings = useAppStore((state) => state.settings);
   const parentModel = useAppStore((state) => state.model);
   const parentThinkingLevel = useAppStore((state) => state.thinkingLevel);
-  const parentCommands = useAppStore((state) => state.commands);
   const parentMessageCount = useAppStore((state) => state.messages.length);
   const parentIsStreaming = useAppStore((state) => state.isStreaming);
   const cwd = useAppStore((state) => state.sessions.find((session) => sameLocalPath(session.file, sessionFile))?.cwd
@@ -45,12 +43,9 @@ export function SideChatTab({ sessionFile, fallbackCwd = "", tabId, visible }: S
       parentSessionFile={sessionFile}
       parentModel={parentModel}
       parentThinkingLevel={parentThinkingLevel}
-      parentCommands={parentCommands}
       parentMessageCount={parentMessageCount}
       parentIsStreaming={parentIsStreaming}
       hidden={!visible}
-      showThinking={settings?.showThinking ?? true}
-      settings={settings}
     />
   );
 }

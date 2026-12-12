@@ -1,3 +1,4 @@
+import { featuresOf } from "./botFeatures";
 /**
  * Muse `预定任务` Dialog (`<BotScheduledModal>`, `src/builtin-plugins/bot-mode/BotScheduledModal.tsx`).
  */
@@ -159,12 +160,13 @@ export function BotScheduledModal({ ctx }: { readonly ctx?: Context }): ReactEle
   const [prefillNl, setPrefillNl] = useState("");
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
 
+  const flags = featuresOf(snapshot);
   const allTasks = buildCanonicalTasks(
     sched.tasks,
     snapshot.pacing.heartbeatEnabled,
     snapshot.pacing.heartbeatIntervalMinutes,
     snapshot.awareness.lastPatrolAt,
-  );
+  ).filter(task => task.isHeartbeat ? flags.patrol : flags.schedule);
   const groups = groupRoutines(allTasks);
   const effectiveCwd = snapshot.botCwd;
 
@@ -194,7 +196,7 @@ export function BotScheduledModal({ ctx }: { readonly ctx?: Context }): ReactEle
     closeActiveBotModal();
   };
   const selectedId = ui.selectedScheduledTaskId;
-  const isCreateMode = selectedId === "create";
+  const isCreateMode = flags.schedule && selectedId === "create";
   const editingTask = editingTaskId !== null ? (allTasks.find((t) => t.id === editingTaskId) ?? null) : null;
   const detailTask = selectedId !== null && selectedId !== "create" ? (allTasks.find((t) => t.id === selectedId) ?? null) : null;
 
@@ -261,7 +263,7 @@ export function BotScheduledModal({ ctx }: { readonly ctx?: Context }): ReactEle
                 <p className="qj-sched-subtitle">由千机在后台按计划自动执行并留存每次记录</p>
               </div>
               <div className="qj-sched-head-actions">
-                <button
+                {flags.schedule && (<button
                   type="button"
                   data-testid="bot-scheduled-new-btn"
                   className="qj-sched-new-pill"
@@ -269,7 +271,7 @@ export function BotScheduledModal({ ctx }: { readonly ctx?: Context }): ReactEle
                 >
                   <Plus size={14} strokeWidth={2.1} />
                   <span>新建任务</span>
-                </button>
+                </button>)}
                 <button type="button" aria-label="关闭预定任务" className="qj-muse-modal-close" onClick={closeModal}>
                   <X size={16} strokeWidth={1.85} />
                 </button>
@@ -277,7 +279,7 @@ export function BotScheduledModal({ ctx }: { readonly ctx?: Context }): ReactEle
             </div>
 
             <div className="qj-sched-body">
-              <BotScheduledNlQuickBar
+              {flags.schedule && (<BotScheduledNlQuickBar
                 nlText={nlText}
                 onChangeNlText={setNlText}
                 busy={sched.loading}
@@ -287,11 +289,11 @@ export function BotScheduledModal({ ctx }: { readonly ctx?: Context }): ReactEle
                   setNlText("");
                   patchBotUi({ selectedScheduledTaskId: "create" });
                 }}
-              />
+              />)}
               <ScheduledRoutineGroups
                 groups={groups}
                 pendingIds={sched.pendingIds}
-                serverBusy={ui.serverBusy}
+                serverBusy={ui.pendingActions.includes("patrol-now")}
                 onSelectTask={(id) => patchBotUi({ selectedScheduledTaskId: id })}
                 onToggleTask={(t) => void sched.toggleTaskEnabled(t)}
                 onRunTask={(t) => void sched.runTaskNow(t)}

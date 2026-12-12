@@ -7,6 +7,7 @@ import { bindCallerEffect, getCurrentMountingPluginId } from "@qianji/kernel";
 import type { ConnectorAuthMode, ConnectorCategory } from "@qianji/protocol";
 import { Context, Service } from "@deepseek-ai/cordis";
 import type { PluginConnectorManifest } from "@qianji/protocol";
+import { isOAuthMount } from "./connectors/oauth-profiles.ts";
 
 export interface HostConnectorPatrolDelta {
   title: string;
@@ -16,6 +17,10 @@ export interface HostConnectorPatrolDelta {
 
 export interface HostConnectorRegistration {
   id: string;
+  /** A dedicated settings entry replaces the generic account card. */
+  dedicatedSettings?: boolean;
+  /** Mount subscriptions and background adapters for exactly this registration. */
+  mount?: (signal: AbortSignal) => void;
   pluginId?: string;
   name?: string;
   tagline?: string;
@@ -23,6 +28,7 @@ export interface HostConnectorRegistration {
   category?: ConnectorCategory;
   publisher?: string;
   authLabel?: string;
+  nativeOAuth?: "github" | "google";
   authMode?: ConnectorAuthMode;
   browserAuthUrl?: string;
   mcpUrl?: string;
@@ -38,14 +44,15 @@ export interface HostConnectorRegistration {
     message?: string;
   }>;
   disconnect?: () => Promise<void> | void;
-  status?: () =>
+  status?: (signal?: AbortSignal) =>
     | Promise<{ connected: boolean; accountLabel?: string; error?: string }>
     | { connected: boolean; accountLabel?: string; error?: string };
-  patrol?: () => Promise<HostConnectorPatrolDelta[]>;
+  patrol?: (signal?: AbortSignal) => Promise<HostConnectorPatrolDelta[]>;
 }
 
 export interface StoredHostConnector extends HostConnectorRegistration {
   readonly pluginId: string;
+  readonly signal: AbortSignal;
 }
 
 declare module "@deepseek-ai/cordis" {
@@ -66,7 +73,12 @@ export class HostConnectorsService extends Service {
     const id = registration.id.trim();
     if (!id) throw new Error("Connector id must be non-empty");
     const pluginId = registration.pluginId?.trim() || getCurrentMountingPluginId() || "external";
-    const stored: StoredHostConnector = { ...registration, id, pluginId };
+    if (this.entries.has(id)) throw new Error("Connector is already registered: " + id);
+    const owner = new AbortController();
+    const stored: StoredHostConnector = { ...registration, id, pluginId, signal: owner.signal };
+    try { registration.mount?.(owner.signal); }
+    catch (error) { owner.abort(); throw error; }
+    if (stored.nativeOAuth && !isOAuthMount(owner.signal)) delete stored.nativeOAuth;
     this.entries.set(id, stored);
     this.notify();
     return bindCallerEffect(
@@ -74,6 +86,7 @@ export class HostConnectorsService extends Service {
       () => {
         if (this.entries.get(id) === stored) {
           this.entries.delete(id);
+          owner.abort();
           this.notify();
         }
       },

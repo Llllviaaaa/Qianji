@@ -100,6 +100,7 @@ export function apply(ctx: Context): void {
   const inFlight = new Map<string, Promise<CheckpointRecord | undefined>>();
 
   const isReadOnlySession = (targetCtx: Context, session: Session): boolean => {
+    if (targetCtx.get("agents")?.status?.(session.id)?.readOnly) return true;
     const permissions = targetCtx.get("permissions");
     return permissions?.modes(session).effective === "read-only";
   };

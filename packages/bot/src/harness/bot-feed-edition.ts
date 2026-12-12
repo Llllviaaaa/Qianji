@@ -7,7 +7,9 @@ import type { Context } from "@deepseek-ai/cordis";
 import { BlockAssembler } from "@qianji/llm";
 import type { BotFeedAttachment, BotFeedCreateParams, BotFeedEditionKind, BotFeedItem } from "@qianji/protocol";
 import type { ModelRef, Sessions } from "@qianji/session";
+import { operationSignal, untilUnmount, type BotFeatures } from "../bot-features.ts";
 import { DEFAULT_FEED_INSTRUCTIONS, type PersistedBotState } from "../defaults.ts";
+import type { NativeConnectors } from "../connectors/native.ts";
 import { appendActivityRecord, createRichFeedRecord } from "../store-discovery.ts";
 import { upsertPersonalizedIdeas } from "../store-ideas.ts";
 import { stripThinkAndConnectorNoise } from "../store-turn-namer.ts";
@@ -130,10 +132,10 @@ async function readBoundedHtml(res: Response): Promise<string> {
   return out;
 }
 
-export async function scrapeOgImageUrl(pageUrl: string, fetchFn: typeof fetch): Promise<string | undefined> {
+export async function scrapeOgImageUrl(pageUrl: string, fetchFn: typeof fetch, signal?: AbortSignal): Promise<string | undefined> {
   if (!/^https?:\/\//i.test(pageUrl)) return undefined;
   try {
-    const res = await fetchFn(pageUrl, { headers: { Accept: "text/html,application/xhtml+xml", "User-Agent": "QianjiBot/2.0" }, signal: AbortSignal.timeout(4500) });
+    const res = await fetchFn(pageUrl, { headers: { Accept: "text/html,application/xhtml+xml", "User-Agent": "QianjiBot/2.0" }, signal: operationSignal(4500, signal) });
     if (!res.ok) return undefined;
     const html = await readBoundedHtml(res);
     for (const re of [
@@ -150,7 +152,7 @@ export async function scrapeOgImageUrl(pageUrl: string, fetchFn: typeof fetch): 
   } catch { return undefined; }
 }
 
-export async function scoutExternalSignals(topics: readonly FocusTopic[], fetchFn: typeof fetch = globalThis.fetch): Promise<ExternalScoutHit[]> {
+export async function scoutExternalSignals(topics: readonly FocusTopic[], fetchFn: typeof fetch = globalThis.fetch, signal?: AbortSignal): Promise<ExternalScoutHit[]> {
   const hits: ExternalScoutHit[] = [];
   const seenUrls = new Set<string>();
   const primaryTopic = topics[0];
@@ -159,7 +161,7 @@ export async function scoutExternalSignals(topics: readonly FocusTopic[], fetchF
   await Promise.all([
     primaryTopic ? (async () => {
       try {
-        const res = await fetchFn(`https://hn.algolia.com/api/v1/search_by_date?query=${encodeURIComponent(primaryTopic.query)}&tags=story&hitsPerPage=4`, { signal: AbortSignal.timeout(4500) });
+        const res = await fetchFn(`https://hn.algolia.com/api/v1/search_by_date?query=${encodeURIComponent(primaryTopic.query)}&tags=story&hitsPerPage=4`, { signal: operationSignal(4500, signal) });
         if (!res.ok) return;
         const data = (await res.json()) as { hits?: Array<{ objectID?: string; title?: string; url?: string; points?: number; num_comments?: number }> };
         for (const h of data.hits ?? []) {
@@ -177,7 +179,7 @@ export async function scoutExternalSignals(topics: readonly FocusTopic[], fetchF
     secondaryTopic ? (async () => {
       try {
         const res = await fetchFn(`https://api.github.com/search/repositories?q=${encodeURIComponent(secondaryTopic.query)}&sort=updated&per_page=3`, {
-          headers: { Accept: "application/vnd.github+json", "User-Agent": "QianjiBot/2.0" }, signal: AbortSignal.timeout(4500),
+          headers: { Accept: "application/vnd.github+json", "User-Agent": "QianjiBot/2.0" }, signal: operationSignal(4500, signal),
         });
         if (!res.ok) return;
         const data = (await res.json()) as { items?: Array<{ full_name?: string; html_url?: string; description?: string; stargazers_count?: number; language?: string }> };
@@ -196,15 +198,18 @@ export async function scoutExternalSignals(topics: readonly FocusTopic[], fetchF
     })() : Promise.resolve(),
   ]);
 
+  signal?.throwIfAborted();
   await Promise.all(hits.slice(0, 2).map(async (hit) => {
-    const ogImg = await scrapeOgImageUrl(hit.url, fetchFn);
+    const ogImg = await scrapeOgImageUrl(hit.url, fetchFn, signal);
     if (ogImg !== undefined) hit.heroImageUrl = ogImg;
   }));
   return hits;
 }
 
-function collectLocalOpportunityUnit(st: PersistedBotState, editionKind: BotFeedEditionKind): BotFeedCreateParams | null {
-  const latestMail = st.inboxItems[0];
+function collectLocalOpportunityUnit(
+  st: PersistedBotState, editionKind: BotFeedEditionKind, goals: boolean, inbox: boolean, connectors?: NativeConnectors,
+): BotFeedCreateParams | null {
+  const latestMail = inbox ? st.inboxItems.find(mail => !connectors || connectors.messageSignal(mail)) : undefined;
   if (latestMail !== undefined) {
     const ideaTitle = `我可以帮你核查并处理来自 ${latestMail.sender} 的「${truncateCodepoints(latestMail.subject, 18)}」`;
     const added = upsertPersonalizedIdeas(st, [{
@@ -224,6 +229,7 @@ function collectLocalOpportunityUnit(st: PersistedBotState, editionKind: BotFeed
     };
   }
 
+  if (!goals) return null;
   const waitingGoal = st.goals.find((g) => g.status === "active" && g.momentumStatus === "waiting_user") ?? st.goals.find((g) => g.status === "active");
   if (waitingGoal !== undefined) {
     const ideaTitle = `我可以帮你推进目标「${truncateCodepoints(waitingGoal.title, 18)}」的当前卡点`;
@@ -253,6 +259,7 @@ interface LlmEditionUnitDraft {
 }
 
 async function synthesizeEditionWithLlm(options: {
+  signal?: AbortSignal;
   ctx?: Context; model?: ModelRef; editionKind: BotFeedEditionKind;
   feedInstructions: string; topics: readonly FocusTopic[]; hits: readonly ExternalScoutHit[];
 }): Promise<BotFeedCreateParams[]> {
@@ -277,7 +284,7 @@ async function synthesizeEditionWithLlm(options: {
         provider: options.model.provider, model: options.model.model, sessionId: "bot-feed-edition", system,
         messages: [{ role: "user", content: [{ type: "text", text: `刊次：${options.editionKind}\n实时信源：\n${hitText}\n请编发 2 条高信噪比资讯卡。` }] }],
       },
-      controller.signal,
+      options.signal ? AbortSignal.any([options.signal, controller.signal]) : controller.signal,
     )) {
       assembler.push(chunk);
     }
@@ -389,21 +396,31 @@ function buildFallbackEditorialUnits(
 }
 
 export async function generateFeedEditionForState(options: {
+  signal?: AbortSignal; features?: BotFeatures;
+  connectors?: NativeConnectors;
   st: PersistedBotState; ctx?: Context; sessions?: Sessions; memoryMarkdown?: string;
   model?: ModelRef; editionKind?: BotFeedEditionKind; force?: boolean; fetchFn?: typeof fetch; nowMs?: number;
 }): Promise<BotFeedItem[]> {
+  const active = options.features?.capture() ?? (() => true);
+  const feedSignal = options.features?.require("feed");
+  const signal = options.signal && feedSignal ? AbortSignal.any([options.signal, feedSignal]) : options.signal ?? feedSignal;
+  signal?.throwIfAborted();
   const nowMs = options.nowMs ?? Date.now();
   const editionKind = resolveEditionKind(options.editionKind, nowMs);
   const feedInstructions = (options.st.feedInstructions ?? DEFAULT_FEED_INSTRUCTIONS).trim();
+  const view = options.connectors?.forPrompt(options.st) ?? options.st;
   const topics = await extractFeedFocusTopics({
-    st: options.st, memoryMarkdown: options.memoryMarkdown, sessions: options.sessions ?? options.ctx?.get("sessions"),
+    st: options.features?.view(view) ?? view, memoryMarkdown: options.memoryMarkdown, sessions: options.sessions ?? options.ctx?.get("sessions"),
   });
-  const hits = await scoutExternalSignals(topics, options.fetchFn ?? globalThis.fetch);
+  signal?.throwIfAborted();
+  const hits = await untilUnmount(signal, scoutExternalSignals(topics, options.fetchFn ?? globalThis.fetch, signal));
+  signal?.throwIfAborted();
 
-  let editorialUnits = await synthesizeEditionWithLlm({
+  let editorialUnits = await untilUnmount(signal, synthesizeEditionWithLlm({
     ctx: options.ctx, model: options.model ?? options.st.modelConfig?.patrol ?? options.st.modelConfig?.primary,
-    editionKind, feedInstructions, topics, hits,
-  });
+    editionKind, feedInstructions, topics, hits, signal,
+  }));
+  signal?.throwIfAborted();
   if (editorialUnits.length === 0) {
     editorialUnits = buildFallbackEditorialUnits(editionKind, topics, hits);
   } else if (hits.length >= 2 && !editorialUnits.some((u) => u.attachment?.kind === "widget")) {
@@ -420,7 +437,8 @@ export async function generateFeedEditionForState(options: {
     }
   }
 
-  const localOpportunity = collectLocalOpportunityUnit(options.st, editionKind);
+  const localOpportunity = active("ideas")
+    ? collectLocalOpportunityUnit(options.st, editionKind, active("goals"), active("inbox"), options.connectors) : null;
   const candidateUnits: BotFeedCreateParams[] = [
     ...editorialUnits.slice(0, 3),
     ...(localOpportunity !== null ? [localOpportunity] : []),

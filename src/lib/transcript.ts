@@ -139,7 +139,7 @@ export function assistantMessageOf(event: PersistedEvent, durationMs?: number): 
       : []
   ));
   return {
-    id: `host-${event.seq}`, role: "assistant", content: textOf(blocks) || parsedError?.message || "",
+    id: `host-${event.seq}`, entryId: String(event.seq), role: "assistant", content: textOf(blocks) || parsedError?.message || "",
     thinking: thinking || undefined, model: data.model?.model, usage: usageOf(data.usage),
     toolCalls: toolCalls.length > 0 ? toolCalls : undefined, isStreaming: false,
     isError: data.stop === "error", ...(parsedError === undefined ? {} : { error: parsedError }),

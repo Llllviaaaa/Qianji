@@ -1,4 +1,5 @@
-import { useState, type ComponentType } from "react";
+import { useState } from "react";
+import type { BoundRenderFactoryFn } from "@qianji/client-slots";
 import type { Context } from "@deepseek-ai/cordis";
 import { usePluginConfig } from "@qianji/client";
 import { Code2, Eye, Workflow } from "lucide-react";
@@ -11,8 +12,6 @@ export interface DiagramViewerConfig {
   enablePlantUml?: boolean;
 }
 
-type HostDiagramComponent = ComponentType<{ kind: "mermaid" | "plantuml"; source: string }>;
-
 function resolveKind(filePath: string): "mermaid" | "plantuml" {
   const lower = filePath.toLowerCase();
   if (lower.endsWith(".puml") || lower.endsWith(".plantuml") || lower.endsWith(".wsd")) {
@@ -21,7 +20,11 @@ function resolveKind(filePath: string): "mermaid" | "plantuml" {
   return "mermaid";
 }
 
-function DiagramFileViewer({ path, content }: { path: string; content: string }) {
+function DiagramFileViewer({ path, content, renderFactory }: {
+  path: string;
+  content: string;
+  renderFactory?: BoundRenderFactoryFn;
+}) {
   const cfg = usePluginConfig<DiagramViewerConfig>("diagram-viewer", {
     enableMermaid: true,
     enablePlantUml: true,
@@ -29,10 +32,7 @@ function DiagramFileViewer({ path, content }: { path: string; content: string })
   const [viewMode, setViewMode] = useState<"preview" | "source">("preview");
   const kind = resolveKind(path);
   const engineEnabled = kind === "mermaid" ? cfg.enableMermaid !== false : cfg.enablePlantUml !== false;
-  const HostDiagram = (window as unknown as { __qianjiDiagramComponent?: HostDiagramComponent })
-    .__qianjiDiagramComponent;
-
-  const canRenderDiagram = engineEnabled && HostDiagram !== undefined;
+  const fallback = <pre className="dv-source">{content}</pre>;
 
   return (
     <div className="dv-wrap">
@@ -62,11 +62,9 @@ function DiagramFileViewer({ path, content }: { path: string; content: string })
       </div>
 
       <div className="dv-body">
-        {viewMode === "preview" && canRenderDiagram ? (
-          <HostDiagram kind={kind} source={content} />
-        ) : (
-          <pre className="dv-source">{content}</pre>
-        )}
+        {viewMode === "preview" && engineEnabled && renderFactory
+          ? renderFactory("host.diagram.block", { kind, source: content }, { fallback })
+          : fallback}
       </div>
     </div>
   );
@@ -138,7 +136,9 @@ export function apply(ctx: Context): void {
     id: "diagram-viewer:file",
     matchKey: (path) => /\.(mmd|mermaid|puml|plantuml|wsd)$/i.test(path),
     priority: -1,
-    component: ({ path, content }) => <DiagramFileViewer path={path} content={content} />,
+    component: ({ path, content, renderFactory }) => (
+      <DiagramFileViewer path={path} content={content} renderFactory={renderFactory} />
+    ),
   });
 }
 

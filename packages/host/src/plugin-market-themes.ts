@@ -17,10 +17,10 @@ export function selectTheme(store: PluginsStoreData, id: string): void {
 }
 
 /** Revalidate a disabled theme before it can displace the active one. */
-export async function preflightTheme(dir: string, id: string): Promise<void> {
+export async function preflightTheme(dir: string, id: string, hostVersion: string): Promise<void> {
   if (readPluginsStore(dir).plugins[id]?.origin?.kind !== "theme") return;
   const folder = destination(dir, id);
-  const manifest = readPluginManifest(folder, "user");
+  const manifest = readPluginManifest(folder, "user", undefined, hostVersion);
   if (manifest.id !== id || !manifest.clientEntry || manifest.hostEntry) throw new Error("主题文件无效，请重新安装");
   await new ClientBundleRegistry().compile(id, folder, manifest.clientEntry);
 }

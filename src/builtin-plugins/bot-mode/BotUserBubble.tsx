@@ -188,7 +188,8 @@ export function BotUserBubbleRow(props: {
                 key={`img-${idx}`}
                 type="button"
                 className="qj-bot-user-image-btn"
-                title="点击查看大图"
+                title={onOpenFile ? "点击查看大图" : "图片附件"}
+                disabled={!onOpenFile}
                 onClick={() =>
                   onOpenFile?.({
                     path: `pasted:user-img-${idx + 1}`,
@@ -210,7 +211,8 @@ export function BotUserBubbleRow(props: {
                 key={`${file.path}-${idx}`}
                 type="button"
                 className="dshc-file-attachment-chip"
-                title={`点击预览 ${file.path}`}
+                title={onOpenFile ? `点击预览 ${file.path}` : file.fileName}
+                disabled={!onOpenFile}
                 onClick={() => onOpenFile?.({ path: file.path, title: file.fileName })}
               >
                 <FileText size={13.5} strokeWidth={1.8} className="dshc-file-attachment-icon" aria-hidden="true" />

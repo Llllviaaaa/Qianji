@@ -1,3 +1,5 @@
+import { featuresOf } from "./botFeatures";
+import { useBotSnapshot } from "./botUiAtoms";
 /**
  * Meta Muse & ChatGPT style 4-tier Default Policy + Granular per-action permissions
  * section for a connected Connector (`BotConnectorPermissionSection.tsx`).
@@ -45,6 +47,7 @@ export function BotConnectorPermissionSection({
   readonly onResetDefaults: () => void;
   readonly onToggleBackgroundSync: (enabled: boolean) => void;
 }): ReactElement {
+  const { patrol } = featuresOf(useBotSnapshot());
   const readRows = actionRows.filter((r) => r.kind === "read");
   const writeRows = actionRows.filter((r) => r.kind === "write");
 
@@ -121,7 +124,7 @@ export function BotConnectorPermissionSection({
         {renderGroup("读取权限", readRows, false)}
         {renderGroup("写入和删除权限", writeRows, true)}
 
-        <div className="qj-conn-perm-group">
+        {patrol && (<div className="qj-conn-perm-group">
           <div className="qj-conn-cap-head">后台操作</div>
           <div className="qj-conn-cap-row">
             <span>后台自动同步（Heartbeat 巡检）</span>
@@ -135,7 +138,7 @@ export function BotConnectorPermissionSection({
               <option value="off">暂停</option>
             </select>
           </div>
-        </div>
+        </div>)}
       </div>
     </>
   );

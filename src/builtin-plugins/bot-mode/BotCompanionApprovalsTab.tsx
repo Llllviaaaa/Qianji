@@ -7,7 +7,8 @@ import type { Context } from "@deepseek-ai/cordis";
 import { ShieldCheck } from "lucide-react";
 import { useBotController, useBotSnapshot, useBotUiState } from "./botStore";
 
-const KIND_LABELS: Record<BotActionKind, string> = {
+const KIND_LABELS: Record<BotActionKind | "connector-tool", string> = {
+  "connector-tool": "连接器工具 · 仅本次",
   "send-email": "邮件回复草稿（待发出）",
   "send-telegram": "Telegram 外发草稿",
   "send-feishu": "飞书推送草稿",

@@ -17,6 +17,9 @@ test("browse offline plugins, filter in Chinese, review source and cancel before
   await app.screenshot({ path: info.outputPath("plugin-market.png") });
   const query = app.getByLabel("搜索插件市场");
   await query.fill("逐行去重 json");
+  // The catalog now includes JSON workflows and JSONL imports. The exact match still ranks first.
+  await expect(app.locator("[data-market-id]").first()).toHaveAttribute("data-market-id", "text-workshop");
+  await query.fill("清除空行 行首尾空格");
   await expect(app.locator("[data-market-id]")).toHaveCount(1);
   await app.getByRole("button", { name: "效率工具", exact: true }).click();
   await expect(app.getByText("没有匹配的插件")).toBeVisible();
@@ -63,6 +66,17 @@ test("market install, open, manage, update an older disabled copy, enable and un
   writeFileSync(manifest, JSON.stringify({ ...source, version: "0.0.1" }));
   await app.getByRole("button", { name: "插件市场", exact: true }).click();
   await expect(workshop).toContainText(`v0.0.1 → v${source.version}`);
+  await workshop.getByRole("button", { name: "更新 文本工坊" }).click();
+  const changes = app.getByRole("region", { name: "更新差异" });
+  await expect(changes).toContainText("本机已安装");
+  await expect(changes).toContainText("0.0.1");
+  await expect(changes).toContainText("Host 入口");
+  await expect(changes).toContainText("client.tsx");
+  await expect(changes).toContainText("运行模式");
+  await expect(changes).toContainText("包依赖");
+  await expect(app.getByRole("dialog", { name: "文本工坊" })).toContainText("没有沙箱或权限隔离");
+  await app.getByRole("button", { name: "取消", exact: true }).click();
+  expect(JSON.parse(readFileSync(manifest, "utf8")).version).toBe("0.0.1");
   await workshop.getByRole("button", { name: "更新 文本工坊" }).click();
   await app.getByRole("button", { name: "信任并更新" }).click();
   await expect(workshop).not.toContainText("0.0.1");

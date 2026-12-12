@@ -218,7 +218,7 @@ export function VirtualServerConsole({ ctx }: { readonly ctx?: Context }): React
                     {activeMode === "remote" ? <><Check size={11.5} strokeWidth={2.4} /><span>已选中</span></> : <span>切换</span>}
                   </span>
                 </div>
-                <p className="qj-vdesk-env-desc">连接自托管远程 Linux 桌面节点（HTTPS + Bearer 密钥，支持 VNC 实时屏幕与人工接管）</p>
+                <p className="qj-vdesk-env-desc">连接自托管远程 Linux 节点（HTTPS + Bearer 密钥）</p>
               </button>
             </div>
 

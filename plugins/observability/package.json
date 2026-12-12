@@ -2,12 +2,22 @@
   "name": "observability",
   "version": "1.0.0",
   "description": "官方全链路可观测与诊断插件：捕获桌面端异常终止、Sidecar 崩溃、WebView 故障与插件加载/渲染堆栈，提供状态栏健康胶囊、右侧观测面板、/logs 命令与 Agent 自诊断工具。",
+  "author": "千机",
+  "keywords": ["诊断", "日志"],
+  "market": {
+    "category": "系统工具",
+    "capabilities": ["在工作台查看运行状态", "检查系统日志和异常信息"],
+    "compatibility": "随当前版本提供",
+    "order": 240
+  },
   "qianji": {
+    "targets": ["agent"],
     "id": "observability",
     "name": "系统可观测与诊断",
     "description": "全链路闪退取证、三端日志实时观测与插件健康诊断：捕获桌面端异常终止、Sidecar 崩溃、WebView 故障与插件加载/渲染堆栈，提供状态栏健康胶囊、右侧观测面板、/logs 命令与 Agent 自诊断工具。",
     "host": "./host.ts",
     "client": "./client.tsx",
+    "contributes": { "slots": ["shell.statusbar", "workbench.panes"] },
     "inject": ["hostInfo", "tools", "commands"],
     "defaultConfig": {
       "showStatusBarPill": true,

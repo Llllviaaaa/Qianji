@@ -1,8 +1,11 @@
 import { LayoutGroup, motion } from "motion/react";
+import { useState } from "react";
 import type { PluginInstallChannel, PluginMutationResult } from "@qianji/protocol";
 import { CloudDownload, Plus, RefreshCw, Search, X } from "lucide-react";
 import { pluginClient } from "../../lib/pluginClient";
 import { PILL_SPRING, type PluginFilter } from "./pluginHelpers";
+import { PluginTrustNotice } from "./PluginTrustNotice";
+import { useMarketDialog } from "./useMarketDialog";
 
 export interface PluginsHeaderBarProps {
   cwd: string;
@@ -33,6 +36,7 @@ export function PluginsHeaderBar({
   onOpenInstall,
   onRunTask,
 }: PluginsHeaderBarProps) {
+  const [confirmBatch, setConfirmBatch] = useState(false);
   return (
     <div className="plugins-header-stack">
       <div className="plugins-top-search-row">
@@ -68,13 +72,11 @@ export function PluginsHeaderBar({
               type="button"
               className="secondary-button"
               disabled={busy}
-              onClick={() => onRunTask({
-                run: () => pluginClient.update({}),
-                label: "已完成全部可更新插件的更新检查。",
-              })}
+              title="仅更新其他来源的插件，市场插件需逐个确认"
+              onClick={() => setConfirmBatch(true)}
             >
               <CloudDownload size={13} />
-              <span>更新</span>
+              <span>批量更新</span>
             </button>
           )}
           <button
@@ -129,6 +131,29 @@ export function PluginsHeaderBar({
           })}
         </div>
       </LayoutGroup>
+      {confirmBatch && <BatchUpdateDialog busy={busy} close={() => setConfirmBatch(false)} run={() => {
+        setConfirmBatch(false);
+        onRunTask({ run: () => pluginClient.update({}), label: "已更新其他来源的插件。市场插件请在「更新管理」中逐个确认。" });
+      }} />}
     </div>
+  );
+}
+
+function BatchUpdateDialog({ close, run, busy }: { close: () => void; run: () => void; busy: boolean }) {
+  const ref = useMarketDialog();
+  return (
+    <dialog ref={ref} className="plugin-market-detail" data-escape-layer="" aria-label="批量更新" onCancel={close}>
+      <div className="plugin-market-sheet">
+        <header><h2>批量更新其他来源的插件</h2></header>
+        <div className="plugin-market-body">
+          <p>将按原安装来源更新 Git、npm 和本地插件。市场插件请到「插件市场 → 更新管理」核对差异后逐个确认。</p>
+        </div>
+        <PluginTrustNotice />
+        <footer>
+          <button type="button" className="secondary-button" onClick={close}>取消</button>
+          <button type="button" className="primary-button" disabled={busy} onClick={run}>信任并批量更新</button>
+        </footer>
+      </div>
+    </dialog>
   );
 }

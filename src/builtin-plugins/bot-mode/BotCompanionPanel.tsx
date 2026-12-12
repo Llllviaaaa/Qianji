@@ -1,3 +1,4 @@
+import { featuresOf } from "./botFeatures";
 /**
  * 1:1 Meta Muse Right `360px` Companion Sheet (`BotCompanionPanel`).
  *
@@ -16,8 +17,8 @@ import {
 import type { BotActivityKind, BotActivityStatus } from "@qianji/protocol";
 import { BotCharacterStage, useCompanionTaskRuntime } from "./BotCharacterStage";
 import { BotCompanionApprovalsTab } from "./BotCompanionApprovalsTab";
-import { BotCompanionIdentityTab, BotCompanionInboxTab } from "./BotCompanionIdentityAndInbox";
-import { BotLiveScreenCard } from "./computer-studio/BotLiveScreenCard";
+import { BotCompanionIdentityTab } from "./BotCompanionIdentityAndInbox";
+import { BotFeatureView } from "./botFeatureViews";
 import { isRemoteDesktopMode, useComputerStudioSnapshot } from "./computer-studio/computerStudioStore";
 import { formatBotScheduleCadence, formatRelativeNextRun, useBotScheduleManager } from "./botScheduleStore";
 import {
@@ -84,14 +85,16 @@ export function BotCompanionPanel({ ctx }: { readonly ctx?: Context }): ReactEle
   const { taskPresence } = useCompanionTaskRuntime(ctx);
   const [collapsedDates, setCollapsedDates] = useState<Readonly<Record<string, boolean>>>({});
 
-  const tabIdx = Math.max(0, RIGHT_TABS.findIndex((t) => t.id === ui.rightTab));
+  const flags = featuresOf(snapshot);
+  const tabs = RIGHT_TABS.filter(tab => flags.inbox || tab.id !== "inbox");
+  const tabIdx = Math.max(0, tabs.findIndex((t) => t.id === ui.rightTab));
   const pendingCount = snapshot.pendingApprovals.length;
   const serverStatus = formatVirtualServerStatus(snapshot.virtualServer);
-  const showRemoteScreenCard = isRemoteDesktopMode(snapshot, studioSnap);
+  const showRemoteScreenCard = flags.liveView && isRemoteDesktopMode(snapshot, studioSnap);
   const isPanelVisible = ui.rightPanelOpen && ui.activeView === "chat";
 
   const customTasks = ui.scheduledTasks.filter((t) => t.id !== "heartbeat" && !t.isHeartbeat);
-  const totalScheduledCount = 1 + customTasks.length;
+  const totalScheduledCount = Number(flags.patrol) + customTasks.length;
 
   const isIdlePhase = taskPresence.phase === "idle-ready";
   const statusDotColor = isIdlePhase
@@ -116,7 +119,7 @@ export function BotCompanionPanel({ ctx }: { readonly ctx?: Context }): ReactEle
       patchBotUi({ rightPanelOpen: true, rightTab: "approvals" });
       return;
     }
-    if (taskPresence.phase === "unread-briefing") {
+    if (flags.inbox && taskPresence.phase === "unread-briefing") {
       patchBotUi({ rightPanelOpen: true, rightTab: "inbox" });
       return;
     }
@@ -180,10 +183,10 @@ export function BotCompanionPanel({ ctx }: { readonly ctx?: Context }): ReactEle
           className="qj-sheet-tab-pill"
           role="tablist"
           aria-label="陪伴面板分栏"
-          style={{ ["--tab-idx" as string]: String(tabIdx) }}
+          style={{ ["--tab-idx" as string]: String(tabIdx), ["--tab-count" as string]: String(tabs.length) }}
         >
           <div id="right-tab-thumb" className="qj-sheet-tab-thumb" aria-hidden="true" />
-          {RIGHT_TABS.map(({ id, label, Icon }) => {
+          {tabs.map(({ id, label, Icon }) => {
             const active = ui.rightTab === id;
             return (
               <button
@@ -209,10 +212,10 @@ export function BotCompanionPanel({ ctx }: { readonly ctx?: Context }): ReactEle
         {ui.rightTab === "activity" && (
           <div className="qj-animate-page-in qj-sheet-pane">
             {showRemoteScreenCard && (
-              <BotLiveScreenCard ctx={ctx} displayName={snapshot.profile.displayName} />
+              <BotFeatureView view="live-card" ctx={ctx} />
             )}
 
-            <div className="qj-sheet-scheduled-section">
+            {(flags.patrol || flags.schedule) && (<div className="qj-sheet-scheduled-section">
               <div className="qj-sheet-section-head">
                 <button
                   type="button"
@@ -223,7 +226,7 @@ export function BotCompanionPanel({ ctx }: { readonly ctx?: Context }): ReactEle
                   <span className="qj-tabular">{`${totalScheduledCount} 项预定任务`}</span>
                   <ChevronDown size={15} className={ui.scheduledExpanded ? "" : "collapsed"} />
                 </button>
-                <button
+                {flags.schedule && (<button
                   type="button"
                   className="qj-sheet-sched-add-btn"
                   title="新建预定任务"
@@ -232,12 +235,12 @@ export function BotCompanionPanel({ ctx }: { readonly ctx?: Context }): ReactEle
                   onClick={() => openBotScheduledModal("create")}
                 >
                   <Plus size={15} strokeWidth={1.9} aria-hidden="true" />
-                </button>
+                </button>)}
               </div>
 
               {ui.scheduledExpanded && (
                 <div className="qj-sheet-patrol-body">
-                  <div className="qj-sheet-sched-item">
+                  {flags.patrol && (<div className="qj-sheet-sched-item">
                     <button
                       type="button"
                       className="qj-sheet-patrol-toggle"
@@ -260,12 +263,12 @@ export function BotCompanionPanel({ ctx }: { readonly ctx?: Context }): ReactEle
                       className="qj-sheet-quick-run-btn"
                       title="立即运行一次巡检"
                       aria-label="立即运行 Heartbeat"
-                      disabled={ui.serverBusy}
+                      disabled={ui.pendingActions.includes("patrol-now")}
                       onClick={() => void ctrl.runPatrolNow()}
                     >
                       <Play size={13} />
                     </button>
-                  </div>
+                  </div>)}
 
                   {customTasks.map((task) => {
                     const nextRel = task.enabled ? formatRelativeNextRun(task.nextRunAt) : "";
@@ -307,7 +310,7 @@ export function BotCompanionPanel({ ctx }: { readonly ctx?: Context }): ReactEle
                   </button>
                 </div>
               )}
-            </div>
+            </div>)}
 
             {snapshot.activityGroups.length > 0 && (
               <div className="qj-sheet-activity-groups">
@@ -385,7 +388,7 @@ export function BotCompanionPanel({ ctx }: { readonly ctx?: Context }): ReactEle
 
         {ui.rightTab === "approvals" && <BotCompanionApprovalsTab ctx={ctx} />}
         {ui.rightTab === "identity" && <BotCompanionIdentityTab ctx={ctx} />}
-        {ui.rightTab === "inbox" && <BotCompanionInboxTab ctx={ctx} />}
+        {flags.inbox && ui.rightTab === "inbox" && <BotFeatureView view="inbox" ctx={ctx} />}
       </div>
     </aside>
   );

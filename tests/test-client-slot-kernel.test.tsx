@@ -1051,7 +1051,7 @@ describe("ADR 0023 Phase 1: Typed Client Slot Kernel, Store, Runtime & Guardrail
 
       // HMR snapshot + prune + rollback covers BOTH scoped and global bundle styles
       injectPluginScopedStyle("hmr-skin", ".widget { color: blue; }", "widget.css");
-      injectPluginGlobalStyle("hmr-skin", ":root { --skin-v: 1; }", "theme.global.css");
+      const disposeV1 = injectPluginGlobalStyle("hmr-skin", ":root { --skin-v: 1; }", "theme.global.css");
       const snap = snapshotBundleStyles("hmr-skin");
       const seqBefore = currentStyleSeq();
 
@@ -1069,6 +1069,7 @@ describe("ADR 0023 Phase 1: Typed Client Slot Kernel, Store, Runtime & Guardrail
       // Simulate successful v3 reload pruning stale bundle styles
       const seqBeforeV3 = currentStyleSeq();
       injectPluginGlobalStyle("hmr-skin", ":root { --skin-v: 3; }", "theme.global.css");
+      disposeV1();
       pruneStaleBundleStyles("hmr-skin", seqBeforeV3);
       expect(env.styles).toHaveLength(1);
       expect(env.styles[0]?.textContent).toContain("--skin-v: 3");

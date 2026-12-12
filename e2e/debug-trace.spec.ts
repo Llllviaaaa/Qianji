@@ -1,0 +1,31 @@
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { answer, composer, expect, openHubPlugin, send, settled, test, textReply } from "./fixtures.ts";
+
+test("trace review maps local paths, compares a retest and prefills only checked locations", async ({ app, harness }) => {
+  writeFileSync(join(harness.workspace, "source.ts"), "test\nsecond\nthird\n");
+  harness.provider.push(textReply("已进入项目"));
+  await send(app, "打开调试");
+  await expect(answer(app, "已进入项目")).toBeVisible();
+  await settled(app);
+  await openHubPlugin(app, "报错定位");
+  const page = app.getByRole("region", { name: "报错定位" });
+  await page.getByLabel("初次报错").fill("Error: SECRET\n    at start (source.ts:2:1)\nother.ts:1\nnotes.txt:1");
+  await page.getByRole("button", { name: "定位报错" }).click();
+  await expect(page).toContainText("初次复现 · 2");
+  await expect(page).toContainText("跳过 1 个");
+  await page.getByLabel("复测日志").fill("source.ts:2:1\nsource.ts:3:1");
+  await page.getByRole("button", { name: "对比复测" }).click();
+  await expect(page).toContainText("再次出现 · 1");
+  await expect(page).toContainText("本次没看到 · 1");
+  await page.getByRole("button", { name: "source.ts:2:1", exact: true }).click();
+  await expect(page).toHaveCount(0);
+  await openHubPlugin(app, "报错定位");
+  await page.getByRole("checkbox", { name: "选入草稿 source.ts:2:1" }).check();
+  await page.getByLabel(/复现步骤/).fill("点击后崩溃");
+  await page.getByRole("button", { name: "准备排查草稿" }).click();
+  await expect(composer(app)).toHaveValue(/source\.ts:2:1/);
+  await expect(composer(app)).toHaveValue(/点击后崩溃/);
+  await expect(composer(app)).not.toHaveValue(/SECRET|notes\.txt|source\.ts:3/);
+  expect(harness.provider.requests).toHaveLength(1);
+});

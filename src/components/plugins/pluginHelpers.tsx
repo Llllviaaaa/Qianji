@@ -1,4 +1,4 @@
-import type { McpServerStatus, PluginInfo, SkillInfo } from "@qianji/protocol";
+import { escapeRegExp, sameLocalPath, type McpServerStatus, type PluginInfo, type SkillInfo } from "@qianji/protocol";
 import {
   Activity,
   Blocks,
@@ -28,7 +28,6 @@ import {
   Terminal,
   Workflow,
 } from "lucide-react";
-import { escapeRegExp, sameLocalPath } from "@qianji/protocol";
 import type { AppSettings, DesktopHookConfig } from "../../types";
 
 export type PluginFilter = "all" | "bundled" | "builtin" | "user" | "workspace";
@@ -69,39 +68,19 @@ export const CORE_EXTENSION_ORDER: readonly string[] = [
 
 export const CORE_EXTENSION_SET = new Set<string>(CORE_EXTENSION_ORDER);
 
-export const BUNDLED_FEATURE_ORDER: readonly string[] = [
-  "question",
-  "permission",
-  "smart-rewind",
-  "goal-tracker",
-  "code-review",
-  "web-preview",
-  "side-chat",
-  "diagram-viewer",
-  "message-actions",
-  "quick-prompts",
-  "session-usage",
-  "observability",
-];
-
-export const BUNDLED_FEATURE_SET = new Set<string>(BUNDLED_FEATURE_ORDER);
-
 export function isBundledFeaturePlugin(plugin: PluginInfo): boolean {
   return (
     plugin.tier === "builtin" &&
     !CORE_EXTENSION_SET.has(plugin.id) &&
-    (plugin.dir !== undefined || BUNDLED_FEATURE_SET.has(plugin.id))
+    (plugin.dir !== undefined || plugin.bundledListing !== undefined)
   );
 }
 
 export function sortBundledExtensions(items: readonly PluginInfo[]): PluginInfo[] {
   return [...items].sort((a, b) => {
-    const ai = BUNDLED_FEATURE_ORDER.indexOf(a.id);
-    const bi = BUNDLED_FEATURE_ORDER.indexOf(b.id);
-    if (ai >= 0 && bi >= 0) return ai - bi;
-    if (ai >= 0) return -1;
-    if (bi >= 0) return 1;
-    return a.name.localeCompare(b.name, "zh-CN");
+    const ai = a.bundledListing?.order ?? Number.MAX_SAFE_INTEGER;
+    const bi = b.bundledListing?.order ?? Number.MAX_SAFE_INTEGER;
+    return ai - bi || a.name.localeCompare(b.name, "zh-CN");
   });
 }
 
@@ -180,28 +159,24 @@ export function shouldShowVersion(version: string, tier: PluginInfo["tier"]): bo
 
 export function iconAccentTone(id: string): string {
   if (id === "text-workshop") return "blue";
-  if (id === "quick-notes") return "amber";
+  if (["quick-notes", "permission", "quick-prompts", "checkpoints", "memory"].includes(id)) return "amber";
   if (id === "question") return "indigo";
-  if (id === "permission") return "amber";
   if (id === "smart-rewind") return "violet";
   if (id === "goal-tracker") return "emerald";
   if (id === "code-review") return "indigo";
   if (id === "web-preview") return "sky";
-  if (id === "side-chat") return "teal";
+  if (id === "side-chat" || id === "bot-entry") return "teal";
   if (id === "diagram-viewer") return "violet";
   if (id === "message-actions") return "blue";
-  if (id === "quick-prompts") return "amber";
   if (id === "session-usage") return "sky";
   if (id === "observability") return "teal";
   if (id === "intelligent-ui") return "indigo";
-  if (id === "checkpoints") return "amber";
   if (id === "mcp") return "blue";
   if (id === "prompt-context") return "teal";
   if (id === "browser") return "sky";
   if (id === "computer") return "slate";
   if (id === "subagents") return "violet";
   if (id === "plan") return "emerald";
-  if (id === "memory") return "amber";
   if (id === "schedule") return "teal";
   if (id === "hooks") return "neutral";
   if (id === "sandbox") return "rose";
@@ -217,7 +192,7 @@ export function PluginCategoryIcon({ id, tier }: { id: string; tier: PluginInfo[
   if (id === "goal-tracker") return <Target size={18} strokeWidth={1.8} />;
   if (id === "code-review") return <GitCompare size={18} strokeWidth={1.8} />;
   if (id === "web-preview") return <Globe size={18} strokeWidth={1.8} />;
-  if (id === "side-chat") return <MessageSquare size={18} strokeWidth={1.8} />;
+  if (id === "side-chat" || id === "bot-entry") return <MessageSquare size={18} strokeWidth={1.8} />;
   if (id === "diagram-viewer") return <Workflow size={18} strokeWidth={1.8} />;
   if (id === "message-actions") return <Quote size={18} strokeWidth={1.8} />;
   if (id === "quick-prompts") return <Sparkles size={18} strokeWidth={1.8} />;

@@ -4,6 +4,7 @@
  */
 import { type ReactNode } from "react";
 import { useWorkspaceState } from "@qianji/client";
+import { useSlotScope } from "@qianji/client-slots";
 import type {
   ConversationApprovalDialogSlotProps,
   ConversationTurnFooterSlotProps,
@@ -37,5 +38,6 @@ export function CoreSessionChangeCard({
   renderFactory,
 }: SlotComponentProps<ConversationTurnFooterSlotProps, "session">): ReactNode {
   const workspaceState = useWorkspaceState();
+  if (useSlotScope().isolated) return null;
   return renderFactory("host.conversation.sessionChangeCard", { cwd: ownerCwd ?? workspaceState?.cwd ?? "" });
 }

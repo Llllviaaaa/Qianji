@@ -302,7 +302,7 @@ export function BotAssistantBubbleRow(props: {
           <Markdown
             content={displayBody}
             isStreaming={isStreaming}
-            onOpenFile={(path) => onOpenFile?.({ path })}
+            onOpenFile={onOpenFile ? (path) => onOpenFile({ path }) : undefined}
           />
         )}
         <BotDeliverableCardList files={deliverables} ctx={ctx} onOpenFile={onOpenFile} />

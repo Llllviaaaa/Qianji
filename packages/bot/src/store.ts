@@ -5,6 +5,7 @@ import type { BotProactivePatch, BotVirtualServerPatch } from "@qianji/protocol"
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { Context } from "@deepseek-ai/cordis";
+import { pluginBinding } from "./connectors/plugin-identity.ts";
 import { writeFileAtomic, writeJsonAtomic } from "@qianji/kernel";
 import type { Credentials } from "@qianji/llm";
 import type {
@@ -18,16 +19,19 @@ import type {
 import type { Schedule, ScheduledRun } from "@qianji/schedule";
 import type { ModelRef, Session, Sessions } from "@qianji/session";
 import type { ToolCall, ToolEnv, ToolOutput } from "@qianji/tools";
-import { ConnectorHub, type ConnectorDelta, type ConnectorSecrets } from "./connectors/connector-hub.ts";
+import type { ConnectorHub, ConnectorDelta, ConnectorSecrets } from "./connectors/connector-hub.ts";
+import { createConnectorHub } from "./connector-plugins.ts";
+import { bindConnectorSource, executeConnectorApproval } from "./approval-binding.ts";
+import { syncGoogleAccount, testBotConnector, toggleBotConnector } from "./store-connectors.ts";
 import { VirtualComputerManager } from "./computer/manager.ts";
-import { buildDefaultAwareness, buildDefaultConnectorsConfig, normalizeAvatarPreset, type PersistedBotState } from "./defaults.ts";
+import { buildDefaultAwareness, normalizeAvatarPreset, type PersistedBotState } from "./defaults.ts";
 import { generateFeedEditionForState } from "./harness/bot-feed-edition.ts";
-import { BotLiveViewController } from "./live-view.ts";
+import type { BotLiveViewController } from "./live-view.ts";
 import { resolveBotStorageDir, resolveBotWorkspaceDir, syncBotRuntimePaths } from "./storage-paths.ts";
 import {
   appendActivityRecord, buildBotSnapshotResult, completeBotHandoffRecord, createSideChatRecord,
   createSpaceRecord, deleteSideChatRecord, deleteSpaceRecord, ensureBotFullAccessPermission,
-  ensureMainBotSession, loadOrCreatePersistedBotState, syncBotSessionsModel,
+  loadOrCreatePersistedBotState, syncBotSessionsModel,
 } from "./store-actions.ts";
 import {
   approvePendingSessionApprovals, clearBotApprovalHistoryRecord, enqueueBotApprovalRecord,
@@ -42,8 +46,8 @@ import {
   upsertPersonalizedIdeas, type IdeaLaunchOutcome, type PersonalizedIdeaDraft,
 } from "./store-ideas.ts";
 import {
-  applyBotProactivePatch, applyConnectorSecretPatch, BotSecretVault, populateConnectorSecretFlags,
-  readConnectorSecrets, readPersistedAppConnectedSync, seedPersistedBotSessionIds,
+  applyBotProactivePatch, applyConnectorSecretPatch, BotSecretVault, EMAIL_SECRET_ID, updateSecretFlags, type CredentialSource,
+  readConnectorSecrets, readPersistedAppPolicySync, seedPersistedBotSessionIds,
 } from "./store-proactive.ts";
 import {
   bridgeScheduledRunToBotState, buildBotActivityTrace, isUntitledSideChatTitle, normalizeBotPath,
@@ -51,32 +55,31 @@ import {
 } from "./store-threads.ts";
 import { applyVirtualServerPatch, refreshLiveLocalMetrics, runVirtualServerAction, type ServerRuntimeDeps } from "./virtual-server.ts";
 import { applyBotConfigOverlay, readBotMemoryFile, readBotSoulFile, readFileMtimeShortDate, writeBotSoulFile, type BotStoreConfig } from "./workspace-scanner.ts";
-
+import { BotFeatures, isFileTransferApproval, untilUnmount, type BotFeature } from "./bot-features.ts";
 export type { BotStoreConfig };
-
 const REMOTE_SECRET_ID = "bot/remote-ssh-password";
-
 export class BotStateStore {
+  readonly features: BotFeatures;
   readonly botDir: string;
   readonly stateFile: string;
   readonly soulFile: string;
   readonly memoryFile: string;
-  readonly liveView: BotLiveViewController;
+  liveView?: BotLiveViewController;
+  get browserFactory() { return this.config.browserFactory; }
   readonly computer: VirtualComputerManager;
   readonly connectorsHub: ConnectorHub;
   readonly vault: BotSecretVault;
-
   private state: PersistedBotState | undefined;
   private readonly botSessionIds = new Set<string>();
   private readonly pendingCommands = new Map<string, string>();
   private approvalListener: ((reason: string, extra?: Record<string, unknown>) => void) | undefined;
   private localContinuationListener: ((cont: LocalApprovalContinuation) => void) | undefined;
-
   constructor(
     private readonly sessions: Sessions,
     private config: BotStoreConfig,
     credentials?: Credentials,
   ) {
+    this.features = new BotFeatures(config.managedFeatures);
     this.botDir = join(config.dataDir, "bot");
     this.stateFile = join(this.botDir, "state.json");
     this.soulFile = join(this.botDir, "SOUL.md");
@@ -85,11 +88,10 @@ export class BotStateStore {
     mkdirSync(this.botStorageDir, { recursive: true });
     mkdirSync(this.botWorkspaceDir, { recursive: true });
     seedPersistedBotSessionIds(this.stateFile, this.botSessionIds);
-
     this.vault = new BotSecretVault(credentials);
-    this.connectorsHub = new ConnectorHub(config.processProbe);
+    this.connectorsHub = createConnectorHub(config.processProbe, this.features.managed);
     this.computer = new VirtualComputerManager({
-      dataDir: config.dataDir,
+      dataDir: config.dataDir, managedLiveView: this.features.managed,
       ensureLoaded: () => this.ensureLoaded(),
       persist: () => this.persistState(),
       getBotWorkspaceDir: () => this.botWorkspaceDir,
@@ -100,12 +102,6 @@ export class BotStateStore {
         retireApprovals: (ids, reason) => this.retireApprovals(ids, reason),
       },
       fetchFn: config.fetchFn,
-    });
-    this.liveView = new BotLiveViewController({
-      botDir: this.botStorageDir,
-      botWorkspaceDir: this.botWorkspaceDir,
-      getComputer: () => this.computer,
-      browserFactory: config.browserFactory,
     });
   }
 
@@ -129,15 +125,17 @@ export class BotStateStore {
   setRemotePassword(pw: string | undefined): Promise<void> { return this.vault.set(REMOTE_SECRET_ID, pw); }
   getRemotePassword(): Promise<string | undefined> { return this.vault.get(REMOTE_SECRET_ID); }
   hasRemotePassword(): Promise<boolean> { return this.vault.has(REMOTE_SECRET_ID); }
-  getConnectorSecrets(): Promise<ConnectorSecrets> { return readConnectorSecrets(this.vault); }
+  getConnectorSecrets(source: CredentialSource): Promise<ConnectorSecrets> { return readConnectorSecrets(this.vault, this.connectorsHub.native, source); }
   persist(): void { this.persistState(); }
   get isPrimaryAgentHost(): boolean { return this.config.asPrimaryAgent === true; }
+  get isRemoteBoxEnabled(): boolean { return this.state?.executionNode?.enabled === true; }
   isBotSession(sessionId: string): boolean { return this.botSessionIds.has(sessionId); }
   registerBotSession(sessionId: string): void { if (sessionId) this.botSessionIds.add(sessionId); }
   matchesBotWorkspace(cwd?: string): boolean { return Boolean(cwd && normalizeBotPath(cwd) === normalizeBotPath(this.botWorkspaceDir)); }
-  readSoul(): string { return readBotSoulFile(this.soulFile); }
-  readMemory(): string { return readBotMemoryFile(this.memoryFile); }
+  readSoul(): string { return this.features.active("soul") ? readBotSoulFile(this.soulFile) : ""; }
+  readMemory(): string { return this.features.active("memory") ? readBotMemoryFile(this.memoryFile) : ""; }
   saveMemory(content: string): { content: string; updatedAt: string } {
+    this.features.require("memory");
     if (Buffer.byteLength(content, "utf8") > 256 * 1024) throw new Error("MEMORY.md cannot exceed 256 KB");
     writeFileAtomic(this.memoryFile, content, { mode: 0o600 });
     return { content, updatedAt: readFileMtimeShortDate(this.memoryFile) };
@@ -154,13 +152,12 @@ export class BotStateStore {
       botSessionIds: this.botSessionIds,
       resolveModel: () => st.modelConfig?.primary ?? this.config.defaultModel?.(),
       ensureFullAccess: ensureBotFullAccessPermission,
-      setLiveViewPaths: (n) => this.liveView.setPaths(n),
+      setLiveViewPaths: async (n) => this.liveView?.setPaths(n),
     });
   }
 
   updateConfig(next: Partial<BotStoreConfig>): void {
-    const prevWs = this.botWorkspaceDir;
-    const prevStorage = this.botStorageDir;
+    const prevWs = this.botWorkspaceDir, prevStorage = this.botStorageDir;
     this.config = { ...this.config, ...next };
     if (this.state !== undefined) {
       const st = this.state;
@@ -181,6 +178,7 @@ export class BotStateStore {
   }
 
   saveSoul(content: string): { content: string; updatedAt: string } {
+    this.features.require("soul");
     const res = writeBotSoulFile(this.soulFile, content);
     if (this.state !== undefined) {
       this.state.soulUpdatedAt = res.updatedAt;
@@ -189,39 +187,40 @@ export class BotStateStore {
     return res;
   }
 
-  isAppPolicyConnectedSync(connectorId: string): boolean {
-    return this.state !== undefined
-      ? this.state.connectorConfigs?.appPolicies?.[connectorId]?.connected === true
-      : readPersistedAppConnectedSync(this.stateFile, connectorId);
+  isAppPolicyConnectedSync(connectorId: string, pluginId?: string): boolean {
+    const policy = this.state ? this.state.connectorConfigs?.appPolicies?.[connectorId] : readPersistedAppPolicySync(this.stateFile, connectorId);
+    if (!policy?.connected) return false;
+    if (policy.authKind !== "plugin") return this.connectorsHub.native.allowsAccount(connectorId, pluginId);
+    if (this.connectorsHub.native.ownsAccount(connectorId)) return false;
+    return !!pluginId && policy.pluginBinding === pluginBinding(pluginId, this.config.pluginManager?.()?.getCandidate(pluginId)?.publicConfig);
   }
 
   private persistState(): void {
     if (this.state !== undefined) writeJsonAtomic(this.stateFile, this.state);
   }
 
-  async ensureLoaded(): Promise<PersistedBotState> {
-    if (this.state !== undefined) {
-      const st = this.state;
-      const mainSess = await ensureMainBotSession(
-        this.sessions, this.botWorkspaceDir, this.botSessionIds, st.mainSessionId,
-        () => st.modelConfig?.primary ?? this.config.defaultModel?.(),
-      );
-      if (st.mainSessionId !== mainSess.id) {
-        st.mainSessionId = mainSess.id;
-        this.persistState();
-      }
-      return st;
-    }
-
-    this.readSoul();
+  private loading?: Promise<PersistedBotState>;
+  ensureLoaded(): Promise<PersistedBotState> {
+    // Install the shared promise before session creation can trigger another reader.
+    return this.loading ??= Promise.resolve().then(() => this.loadState()).finally(() => { this.loading = undefined; });
+  }
+  private async loadState(): Promise<PersistedBotState> {
+    const current = this.state, mainId = current?.mainSessionId;
     const loaded = await loadOrCreatePersistedBotState({
-      stateFile: this.stateFile, sessions: this.sessions, botWorkspaceDir: this.botWorkspaceDir,
+      current, stateFile: this.stateFile, sessions: this.sessions, botWorkspaceDir: this.botWorkspaceDir,
       botSessionIds: this.botSessionIds, config: this.config,
     });
+    if (current !== this.state) throw new Error("分身数据已重置，请重试");
+    if (current) {
+      if (mainId !== loaded.mainSessionId) this.persistState();
+      return loaded;
+    }
     this.state = loaded;
-    await this.syncRuntimePaths(loaded, this.botWorkspaceDir, this.botStorageDir, false);
-    this.persistState();
-    return loaded;
+    try {
+      await this.syncRuntimePaths(loaded, this.botWorkspaceDir, this.botStorageDir, false);
+      this.persistState();
+      return loaded;
+    } catch (error) { this.state = undefined; throw error; }
   }
 
   async snapshot(): Promise<BotSnapshotResult> {
@@ -229,26 +228,31 @@ export class BotStateStore {
     await refreshLiveLocalMetrics(st, this.getServerDeps());
     const computerStudio = this.computer.buildEmbeddedSnapshot(st);
     this.connectorsHub.ensureConfig(st);
-    const cfg = st.connectorConfigs ?? buildDefaultConnectorsConfig();
-    await populateConnectorSecretFlags(this.vault, cfg);
     if (!st.awareness) st.awareness = buildDefaultAwareness();
-    return buildBotSnapshotResult({
-      st, botWorkspaceDir: this.botWorkspaceDir, memoryFile: this.memoryFile,
-      soulContent: this.readSoul(), memoryUpdatedAt: readFileMtimeShortDate(this.memoryFile),
+    const snapshot = buildBotSnapshotResult({
+      includeFiles: this.features.active("files"),
+      st, botWorkspaceDir: this.botWorkspaceDir, memoryFile: this.features.active("memory") ? this.memoryFile : undefined,
+      soulContent: this.readSoul(), memoryUpdatedAt: this.features.active("memory") ? readFileMtimeShortDate(this.memoryFile) : "",
       defaultModel: this.config.defaultModel?.(),
       computerStudio,
     });
+    return this.features.snapshot(this.connectorsHub.native.snapshot(snapshot));
   }
 
-  async configureProactive(patch: BotProactivePatch): Promise<BotSnapshotResult> {
+  async configureProactive(patch: BotProactivePatch, caller?: AbortSignal): Promise<BotSnapshotResult> {
+    const owner = this.connectorsHub.native.guardPatch(patch, caller, this.state?.connectorConfigs);
+    const patrol = patch.pacing || patch.processSensor ? this.features.require("patrol") : undefined;
     const st = await this.ensureLoaded();
-    const prevWs = this.botWorkspaceDir;
-    const prevStorage = this.botStorageDir;
-    await applyConnectorSecretPatch(this.vault, patch);
+    const prevWs = this.botWorkspaceDir, prevStorage = this.botStorageDir;
+    const lifetime = patrol ? AbortSignal.any([owner, patrol]) : owner;
+    lifetime.throwIfAborted();
+    await applyConnectorSecretPatch(this.vault, patch, st.connectorConfigs, lifetime);
+    lifetime.throwIfAborted();
     if (typeof patch.workspaceDir === "string" && patch.workspaceDir.trim() === "") {
       this.config = { ...this.config, workspaceDir: undefined };
     }
     applyBotProactivePatch(st, patch);
+    updateSecretFlags(st.connectorConfigs, patch);
     await this.syncRuntimePaths(st, prevWs, prevStorage);
     await syncBotSessionsModel(this.sessions, st, this.resolvePrimaryModel(st), patch.modelConfig !== undefined);
     this.persistState();
@@ -258,17 +262,21 @@ export class BotStateStore {
     return this.snapshot();
   }
 
-  async testConnector(kind: BotConnectorTestKind): Promise<{ ok: boolean; message: string; snapshot: BotSnapshotResult }> {
-    const st = await this.ensureLoaded();
-    const res = await this.connectorsHub.testConnector(kind, st, await this.getConnectorSecrets());
-    this.persistState();
-    return { ...res, snapshot: await this.snapshot() };
+  testConnector(kind: BotConnectorTestKind | "gmail" | "google_calendar", signal?: AbortSignal) {
+    return testBotConnector(this, kind, signal);
   }
 
-  async collectConnectorDelta(nowMs = Date.now()): Promise<ConnectorDelta> {
+  async collectConnectorDelta(nowMs = Date.now(), owner?: AbortSignal, only?: BotConnectorTestKind): Promise<ConnectorDelta> {
+    const patrol = this.features.require("patrol");
+    const signal = owner && owner !== patrol ? AbortSignal.any([owner, patrol]) : patrol;
     const st = await this.ensureLoaded();
-    return this.connectorsHub.collectDelta(st, await this.getConnectorSecrets(), nowMs);
+    const mailbox = this.vault.lease(EMAIL_SECRET_ID);
+    const delta = await untilUnmount(signal, this.connectorsHub.collectDelta(st, (source) => this.getConnectorSecrets(source), nowMs, signal, only));
+    if (delta.newEmails.length) (delta.owners ??= []).push(mailbox);
+    return delta;
   }
+
+  syncConnectedAccount(id: "gmail" | "calendar"): Promise<void> { return syncGoogleAccount(this, id); }
 
   async executeToolInVm(call: ToolCall, env: ToolEnv): Promise<ToolOutput | undefined> {
     if (!this.isBotSession(env.sessionId)) return undefined;
@@ -312,7 +320,7 @@ export class BotStateStore {
     return buildBotActivityTrace({ sessions: this.sessions, st: await this.ensureLoaded(), botWorkspaceDir: this.botWorkspaceDir, activityId: params.activityId, sessionId: params.sessionId });
   }
   async recordScheduledRun(run: ScheduledRun, taskCwd?: string, taskScope?: string): Promise<boolean> {
-    const bridged = await bridgeScheduledRunToBotState({ sessions: this.sessions, st: await this.ensureLoaded(), botSessionIds: this.botSessionIds, botWorkspaceDir: this.botWorkspaceDir, run, taskCwd, taskScope, allowAllScopes: this.isPrimaryAgentHost });
+    const bridged = await bridgeScheduledRunToBotState({ sessions: this.sessions, features: this.features, st: await this.featureState("schedule"), botSessionIds: this.botSessionIds, botWorkspaceDir: this.botWorkspaceDir, run, taskCwd, taskScope, allowAllScopes: this.isPrimaryAgentHost });
     if (bridged) this.persistState();
     return bridged;
   }
@@ -323,8 +331,14 @@ export class BotStateStore {
     entry: Omit<PendingBotApproval, "id" | "createdAt" | "expiresAt">,
     rawCommand?: string,
     ttlMs = 86_400_000 * 3,
+    signal?: AbortSignal,
   ): Promise<PendingBotApproval> {
-    const created = enqueueBotApprovalRecord(await this.ensureLoaded(), this.pendingCommands, entry, rawCommand, ttlMs);
+    const state = await this.ensureLoaded();
+    signal?.throwIfAborted();
+    if (isFileTransferApproval(entry.commandSignature)) this.features.require("files");
+    const bound = await bindConnectorSource(this, state, entry, signal);
+    signal?.throwIfAborted();
+    const created = enqueueBotApprovalRecord(state, this.pendingCommands, bound.entry, rawCommand, ttlMs, bound.sign);
     this.persistState();
     this.approvalListener?.("approval-queued", { approvalId: created.id });
     return created;
@@ -336,7 +350,8 @@ export class BotStateStore {
     }
   }
   async approvePendingForSession(sessionId: string): Promise<ResolvedBotApproval[]> {
-    const resolved = approvePendingSessionApprovals(await this.ensureLoaded(), sessionId, this.pendingCommands, this.computer);
+    const resolved = approvePendingSessionApprovals(await this.ensureLoaded(), sessionId, this.pendingCommands, this.computer,
+      (item) => this.features.active("files") || !isFileTransferApproval(item.commandSignature));
     if (resolved.length > 0) {
       this.persistState();
       this.approvalListener?.("approval-resolved");
@@ -345,11 +360,11 @@ export class BotStateStore {
   }
   async resolveApproval(id: string, decision: "approved" | "denied"): Promise<ResolvedBotApproval> {
     const st = await this.ensureLoaded();
-    const secrets = await this.getConnectorSecrets();
+    if (decision === "approved" && isFileTransferApproval(st.pendingApprovals.find((item) => item.id === id)?.commandSignature)) this.features.require("files");
     const { resolved, continuation } = await resolveBotApprovalRecord({
       st, id, decision, rawCmd: this.pendingCommands.get(id), botWorkspaceDir: this.botWorkspaceDir,
       pendingCommands: this.pendingCommands, computer: this.computer,
-      executeOutbound: (approval) => this.connectorsHub.executeApprovedOutbound(approval, st, secrets),
+      executeOutbound: (approval) => executeConnectorApproval(this, st, approval),
     });
     this.pendingCommands.delete(id);
     this.persistState();
@@ -360,77 +375,86 @@ export class BotStateStore {
   async clearApprovalHistory(): Promise<number> {
     const count = clearBotApprovalHistoryRecord(await this.ensureLoaded()); this.persistState(); return count;
   }
-  async createSpace(title: string, description?: string): Promise<BotSpaceSummary> {
-    const created = createSpaceRecord(await this.ensureLoaded(), this.botWorkspaceDir, title, description); this.persistState(); return created;
+  async featureState(key: BotFeature): Promise<PersistedBotState> {
+    const signal = this.features.require(key);
+    const state = await this.ensureLoaded();
+    signal.throwIfAborted();
+    return state;
   }
-  async deleteSpace(id: string): Promise<void> { deleteSpaceRecord(await this.ensureLoaded(), this.botWorkspaceDir, id); this.persistState(); }
+  async createSpace(title: string, description?: string): Promise<BotSpaceSummary> {
+    const created = createSpaceRecord(await this.featureState("spaces"), this.botWorkspaceDir, title, description); this.persistState(); return created;
+  }
+  async deleteSpace(id: string): Promise<void> { deleteSpaceRecord(await this.featureState("spaces"), this.botWorkspaceDir, id); this.persistState(); }
   async createGoal(titleOrParams: string | BotGoalCreateParams, category = "通用", options?: { recordActivity?: boolean }): Promise<BotGoalItem> {
-    const created = createRichGoalRecord(await this.ensureLoaded(), this.botWorkspaceDir, typeof titleOrParams === "string" ? { title: titleOrParams, category } : titleOrParams, options);
+    const created = createRichGoalRecord(await this.featureState("goals"), this.botWorkspaceDir, typeof titleOrParams === "string" ? { title: titleOrParams, category } : titleOrParams, options);
     this.persistState(); return created;
   }
   async updateGoal(params: BotGoalUpdateParams): Promise<BotGoalItem | null> {
-    const updated = updateGoalRecord(await this.ensureLoaded(), params); if (updated !== null) this.persistState(); return updated;
+    const updated = updateGoalRecord(await this.featureState("goals"), params); if (updated !== null) this.persistState(); return updated;
   }
-  async deleteGoal(id: string): Promise<void> { const st = await this.ensureLoaded(); st.goals = st.goals.filter((g) => g.id !== id); this.persistState(); }
+  async deleteGoal(id: string): Promise<void> { const st = await this.featureState("goals"); st.goals = st.goals.filter((g) => g.id !== id); this.persistState(); }
   async saveGoalPrefs(patch: Partial<BotGoalViewPrefs>): Promise<BotGoalViewPrefs> {
-    const prefs = saveGoalViewPrefsRecord(await this.ensureLoaded(), patch); this.persistState(); return prefs;
+    const prefs = saveGoalViewPrefsRecord(await this.featureState("goals"), patch); this.persistState(); return prefs;
   }
-  async createFeedItem(titleOrParams: string | BotFeedCreateParams, body = "", seedPrompt?: string): Promise<BotFeedItem> {
-    const item = createRichFeedRecord(await this.ensureLoaded(), typeof titleOrParams === "string" ? { title: titleOrParams, body, seedPrompt } : titleOrParams);
+  async createFeedItem(titleOrParams: string | BotFeedCreateParams, body = "", seedPrompt?: string, signal?: AbortSignal): Promise<BotFeedItem> {
+    const state = await this.featureState("feed");
+    signal?.throwIfAborted();
+    const item = createRichFeedRecord(state, typeof titleOrParams === "string" ? { title: titleOrParams, body, seedPrompt } : titleOrParams);
     this.persistState(); return item;
   }
   async generateFeedEdition(params?: BotFeedGenerateEditionParams & { ctx?: Context; fetchFn?: typeof fetch; nowMs?: number }): Promise<BotFeedItem[]> {
-    const st = await this.ensureLoaded();
+    const st = await this.featureState("feed");
     const items = await generateFeedEditionForState({
-      st, ctx: params?.ctx, sessions: this.sessions, memoryMarkdown: this.readMemory(),
+      st, ctx: params?.ctx, sessions: this.sessions, memoryMarkdown: this.readMemory(), features: this.features,
+      connectors: this.connectorsHub.native,
       model: st.modelConfig?.patrol ?? st.modelConfig?.primary ?? this.config.defaultModel?.(),
       editionKind: params?.editionKind, force: params?.force, fetchFn: params?.fetchFn, nowMs: params?.nowMs,
     });
     if (items.length > 0) this.persistState(); return items;
   }
   async toggleFeedLike(params: BotFeedToggleLikeParams): Promise<BotFeedItem | null> {
-    const item = toggleFeedLikeRecord(await this.ensureLoaded(), this.memoryFile, params); if (item !== null) this.persistState(); return item;
+    const memory = this.features.capture();
+    const item = toggleFeedLikeRecord(await this.featureState("feed"), memory("memory") ? this.memoryFile : undefined, params);
+    if (item !== null) this.persistState(); return item;
   }
   async deleteFeedItem(id: string): Promise<boolean> {
-    const removed = deleteFeedRecord(await this.ensureLoaded(), id); if (removed) this.persistState(); return removed;
+    const removed = deleteFeedRecord(await this.featureState("feed"), id); if (removed) this.persistState(); return removed;
   }
   async saveFeedInstructions(instructions: string): Promise<string> {
-    const saved = saveFeedInstructionsRecord(await this.ensureLoaded(), instructions); this.persistState(); return saved;
+    const saved = saveFeedInstructionsRecord(await this.featureState("feed"), instructions); this.persistState(); return saved;
   }
   async proposeIdeas(drafts: readonly PersonalizedIdeaDraft[]): Promise<BotIdeaItem[]> {
-    const added = upsertPersonalizedIdeas(await this.ensureLoaded(), drafts); if (added.length > 0) this.persistState(); return added;
+    const added = upsertPersonalizedIdeas(await this.featureState("ideas"), drafts); if (added.length > 0) this.persistState(); return added;
   }
   async feedbackIdea(id: string, sentiment: BotIdeaSentiment, ctx?: Context, model?: ModelRef): Promise<{ generated: BotIdeaItem[] }> {
-    const st = await this.ensureLoaded();
-    const res = await applyIdeaFeedbackRecord({ ctx, st, memoryFile: this.memoryFile, model: model ?? st.modelConfig?.patrol ?? st.modelConfig?.primary, id, sentiment });
+    const st = await this.featureState("ideas");
+    const res = await applyIdeaFeedbackRecord({ ctx, st, features: this.features, memoryFile: this.memoryFile, model: model ?? st.modelConfig?.patrol ?? st.modelConfig?.primary, id, sentiment });
     this.persistState(); return res;
   }
   async restoreIdea(id: string): Promise<boolean> {
-    const restored = restoreDismissedIdeaRecord(await this.ensureLoaded(), id); if (restored) this.persistState(); return restored;
+    const restored = restoreDismissedIdeaRecord(await this.featureState("ideas"), id); if (restored) this.persistState(); return restored;
   }
   async launchIdea(id: string, scheduleSvc?: Schedule): Promise<IdeaLaunchOutcome> {
-    const out = launchIdeaRecord({ st: await this.ensureLoaded(), botWorkspaceDir: this.botWorkspaceDir, id, scheduleSvc });
+    const out = launchIdeaRecord({ features: this.features, st: await this.featureState("ideas"), botWorkspaceDir: this.botWorkspaceDir, id, scheduleSvc });
     if (out.idea !== null) this.persistState(); return out;
   }
   async refreshIdeas(ctx?: Context, model?: ModelRef): Promise<BotIdeaItem[]> {
-    const st = await this.ensureLoaded();
-    const added = await refreshPersonalizedIdeas({ ctx, st, sessions: this.sessions, model: model ?? st.modelConfig?.patrol ?? st.modelConfig?.primary });
+    const st = await this.featureState("ideas");
+    const added = await refreshPersonalizedIdeas({
+      ctx, st, features: this.features, connectors: this.connectorsHub.native, sessions: this.sessions,
+      model: model ?? st.modelConfig?.patrol ?? st.modelConfig?.primary,
+    });
     if (added.length > 0) this.persistState(); return added;
   }
   async enableInbox(): Promise<{ inboxEnabled: boolean; inboxAddress: string }> {
-    const st = await this.ensureLoaded(); st.inboxEnabled = true;
+    const st = await this.featureState("inbox"); st.inboxEnabled = true;
     appendActivityRecord(st, { title: "启用专属收件箱", description: st.inboxAddress });
     this.persistState(); return { inboxEnabled: true, inboxAddress: st.inboxAddress };
   }
-  async toggleConnector(id: string): Promise<void> {
-    const st = await this.ensureLoaded();
-    const target = st.connectors.find((item) => item.id === id);
-    if (target !== undefined) { target.enabled = !target.enabled; this.persistState(); }
-  }
+  toggleConnector(id: string): Promise<void> { return toggleBotConnector(this, id); }
   async configureVirtualServer(patch: BotVirtualServerPatch): Promise<BotSnapshotResult["virtualServer"]> {
     const st = await this.ensureLoaded();
-    const prevWs = this.botWorkspaceDir;
-    const prevStorage = this.botStorageDir;
+    const prevWs = this.botWorkspaceDir, prevStorage = this.botStorageDir;
     if (typeof patch.storageDir === "string" && patch.storageDir.trim() === "") this.config = { ...this.config, storageDir: undefined };
     applyVirtualServerPatch(st, patch, this.botWorkspaceDir);
     await this.syncRuntimePaths(st, prevWs, prevStorage);
@@ -446,9 +470,18 @@ export class BotStateStore {
     this.persistState();
     return res;
   }
+  clearLiveView(): void {
+    this.liveView = undefined;
+    if (this.state) {
+      this.state.boxHandoff = { status: "idle" };
+      this.state.virtualServer.takeoverRequired = false;
+      this.state.virtualServer.computerStudio = this.computer.buildEmbeddedSnapshot(this.state);
+      this.persistState();
+    }
+  }
   async resetAllBotData(): Promise<BotSnapshotResult> {
     const prev = await this.ensureLoaded();
-    await this.computer.dispose();
+    this.computer.reset();
     await this.sessions.delete(prev.mainSessionId).catch(() => false);
     for (const side of prev.sideThreads) await this.sessions.delete(side.sessionId).catch(() => false);
     this.botSessionIds.clear();

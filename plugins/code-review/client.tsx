@@ -1,5 +1,5 @@
 import type { Context } from "@deepseek-ai/cordis";
-import { openWorkbenchTab, sendChatPrompt } from "@qianji/client";
+import { getActiveSessionSnapshot, openWorkbenchTab, sendChatPrompt, showToast } from "@qianji/client";
 import { GitCompare, Sparkles } from "lucide-react";
 
 export const name = "code-review";
@@ -24,6 +24,10 @@ export function apply(ctx: Context): void {
     icon: <Sparkles size={13} />,
     order: 21,
     onSelect: () => {
+      if (getActiveSessionSnapshot().isStreaming) {
+        showToast("请等待当前任务完成后再发起审查。", "info");
+        return;
+      }
       void sendChatPrompt("/review");
     },
   });
@@ -44,11 +48,8 @@ export function apply(ctx: Context): void {
     label: "请 AI 审查此文件",
     order: 30,
     when: ({ path }) => path.trim() !== "",
-    onSelect: ({ path }) => {
-      void sendChatPrompt(
-        `请使用 code_review_diff 或读取工具重点审查文件 \`${path}\` 的变更与潜在问题，并给出可落地的修复建议。`,
-        { prefillOnly: true },
-      );
+    onSelect: ({ absolutePath }) => {
+      void sendChatPrompt("/review --file " + JSON.stringify(absolutePath), { prefillOnly: true });
     },
   });
 }

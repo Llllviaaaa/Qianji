@@ -271,7 +271,6 @@ const PARALLEL_NAMES: Readonly<Record<string, string>> = {
   insertPaneIntoTree: "PD-13: pane tiling.",
   pruneTreeToAllowed: "PD-13: pane tiling.",
   hasPaneInTree: "PD-13: pane tiling.",
-  buildComposerPlaceholder: "PD-13: only the host composer mentions `@` file references.",
   formatRunDuration: "PD-13: the host returns styled parts with hours, the built-in a string in minutes and seconds.",
   formatMessageClock: "PD-13: the host adds the date for earlier days, the built-in shows the time only.",
   describeSafeModeReason: "PD-13: same cases, worded differently in the banner and the settings panel.",

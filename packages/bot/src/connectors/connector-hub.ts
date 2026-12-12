@@ -1,481 +1,205 @@
-/**
- * Coordinates Bot connectors (ImapFlow/Nodemailer Email, Standard Gmail/Calendar MCP Sync,
- * ICS Calendar, Process Sensor, Meeting Notes & Telegram/Feishu/GitHub/Notion) and
- * executes approved outbound actions.
- */
+/** Coordinates active Bot connectors. Each provider owns its reads, diagnostics, sends and cursors. */
 import type { Mcp } from "@qianji/mcp";
-import type {
-  BotCalendarEventSummary,
-  BotConnectorTestKind,
-  BotInboxItem,
-  BotLiveAwarenessSummary,
-  PendingBotApproval,
+import {
+  BOT_CONNECTOR_PLUGIN_IDS, type BotConnectorPluginKey, type BotConnectorsConfig,
+  type BotConnectorTestKind, type BotLiveAwarenessSummary, type PendingBotApproval,
 } from "@qianji/protocol";
-import type { McpOAuthTokenStore } from "../mcp-oauth-store.ts";
+import { takeDeliveryGuard } from "../approval-binding.ts";
+import { untilUnmount } from "../bot-features.ts";
+import { mergeInboxItems } from "../bot-inbox.ts";
 import { buildDefaultAwareness, buildDefaultConnectorsConfig, type PersistedBotState } from "../defaults.ts";
 import { ensureBotWorkspaceDefaults } from "../store-actions.ts";
 import { isConnectorWriteAllowed } from "../store-proactive.ts";
-import { syncCalendarEvents } from "./calendar-connector.ts";
-import {
-  dispatchApprovedConnectorAction,
-  syncGitHubRepos,
-  syncNotionPages,
-  type GitHubIssueEntry,
-  type NotionPageEntry,
-} from "./cloud-connectors.ts";
-import { runConnectorDiagnosticTest } from "./connector-test-runner.ts";
-import { fetchRecentEmails, type FetchedEmail } from "./email-connector.ts";
-import { googleOAuthVaultServerId } from "./google-oauth.ts";
-import { sendGmailMessage, syncGmailMessages, syncGoogleCalendarToday } from "./google-workspace-api.ts";
-import { syncCalendarViaMcp, syncGmailViaMcp } from "./mcp-sync.ts";
-import {
-  pollTelegramUpdates,
-  scanMeetingNotes,
-  type MeetingNoteEntry,
-  type TelegramMessageEntry,
-} from "./meetings-and-im.ts";
-import { ProcessSensor, type ProcessProbeFn } from "./process-sensor.ts";
-import { formatClock, errorMessage } from "@qianji/protocol";
+import type { ConnectorDelta, ConnectorProvider, ConnectorSecrets, MountedConnector, PublishInbox } from "./connector-provider.ts";
+import { readConnector, type CredentialReader, type DiagnosticResult } from "./connector-test-runner.ts";
+import { NativeConnectors, outboundSource } from "./native.ts";
+import { profiles, messageKeys as meetings } from "./legacy-profiles.ts";
+import { githubProvider, googleProviders } from "./oauth-providers.ts";
+import type { ProcessProbeFn } from "./process-sensor.ts";
 
-export interface ConnectorSecrets {
-  emailPassword?: string;
-  telegramToken?: string;
-  feishuWebhook?: string;
-  githubToken?: string;
-  notionToken?: string;
-  slackWebhook?: string;
-  customWebhookToken?: string;
+export type { ConnectorDelta, ConnectorSecrets } from "./connector-provider.ts";
+
+type Source = BotConnectorPluginKey | "github" | "gmail" | "google_calendar";
+type Factory = (probe?: ProcessProbeFn) => ConnectorProvider;
+const keys = Object.keys(BOT_CONNECTOR_PLUGIN_IDS) as BotConnectorPluginKey[];
+
+function resetFocus(awareness: BotLiveAwarenessSummary): void {
+  if (awareness.busyState !== "quiet-hours") awareness.busyState = "normal";
+  awareness.runningWatched = [];
+  awareness.activeWindowTitle = undefined;
 }
 
-export interface ConnectorDelta {
-  newEmails: FetchedEmail[];
-  conflicts: Array<{ first: string; second: string; overlapLabel: string }>;
-  upcomingMeetings: BotCalendarEventSummary[];
-  freeBlocks: Array<{ startLabel: string; endLabel: string; minutes: number }>;
-  completedProcesses: string[];
-  newMeetingNotes: MeetingNoteEntry[];
-  newTelegramMsgs: TelegramMessageEntry[];
-  newGitHubItems: GitHubIssueEntry[];
-  newNotionPages: NotionPageEntry[];
-  lateNightReminderNeeded: boolean;
-  awareness: BotLiveAwarenessSummary;
+function emptyDelta(awareness: BotLiveAwarenessSummary): ConnectorDelta {
+  return {
+    newEmails: [], conflicts: [], upcomingMeetings: [], freeBlocks: [], completedProcesses: [],
+    newMeetingNotes: [], newTelegramMsgs: [], newGitHubItems: [], newNotionPages: [],
+    lateNightReminderNeeded: false, awareness,
+  };
 }
 
 export class ConnectorHub {
-  readonly processSensor: ProcessSensor;
-  private getMcp: (() => Mcp | undefined) | undefined;
-  private oauthStore: McpOAuthTokenStore | undefined;
-  private readonly seenEmailKeys = new Set<string>();
-  private readonly seenGitHubIds = new Set<string>();
-  private readonly seenNotionIds = new Set<string>();
-  private readonly notifiedMeetingIds = new Set<string>();
-  private lastMeetingMtimeMs = 0;
-  private telegramOffset = 0;
-  private lastLateNightCareDate = "";
+  readonly native: NativeConnectors;
+  inbox?: typeof mergeInboxItems;
+  private getMcp?: () => Mcp | undefined;
+  private readonly providers = new Map<BotConnectorPluginKey, MountedConnector>();
+  private readonly github = new WeakMap<AbortSignal, MountedConnector>();
+  private readonly google = new WeakMap<AbortSignal, ReturnType<typeof googleProviders>>();
+  private normalized?: BotConnectorsConfig;
+  private awareness?: BotLiveAwarenessSummary;
 
-  constructor(probeFn?: ProcessProbeFn) {
-    this.processSensor = new ProcessSensor(probeFn);
+  constructor(private readonly probeFn?: ProcessProbeFn, standalone?: Record<BotConnectorPluginKey, Factory>) {
+    this.native = new NativeConnectors(!standalone);
+    if (standalone) {
+      this.inbox = mergeInboxItems;
+      for (const key of keys) this.mount(key, this.native.require(key), standalone[key]);
+    }
+  }
+
+  mount(key: BotConnectorPluginKey, signal: AbortSignal, create: Factory): void {
+    signal.throwIfAborted();
+    const provider = create(this.probeFn);
+    this.native.mount(key, signal);
+    this.providers.set(key, { ...provider, signal });
+    signal.addEventListener("abort", () => {
+      if (this.providers.get(key)?.signal !== signal) return;
+      this.providers.delete(key);
+      if (key === "processes" && this.awareness) resetFocus(this.awareness);
+    }, { once: true });
   }
 
   setMcpGetter(getter: (() => Mcp | undefined) | undefined): void {
     this.getMcp = getter;
   }
 
-  setOAuthStore(store: McpOAuthTokenStore | undefined): void {
-    this.oauthStore = store;
-  }
-
   ensureConfig(st: PersistedBotState): void {
-    st.connectorConfigs = ensureBotWorkspaceDefaults(st.connectorConfigs ?? buildDefaultConnectorsConfig());
-    if (!st.awareness) st.awareness = buildDefaultAwareness();
+    // A snapshot during a sync must not detach the settings object held by the pending operation.
+    if (!st.connectorConfigs || st.connectorConfigs !== this.normalized) {
+      this.normalized = ensureBotWorkspaceDefaults(st.connectorConfigs ?? buildDefaultConnectorsConfig());
+      st.connectorConfigs = this.normalized;
+    }
+    this.awareness = st.awareness ??= buildDefaultAwareness();
+    if (!this.native.active("processes") || !st.connectorConfigs.processSensor.enabled) resetFocus(this.awareness);
   }
 
-  private mergeInboxItems(st: PersistedBotState, items: BotInboxItem[]): void {
-    if (items.length === 0) return;
-    st.inboxEnabled = true;
-    const existingIds = new Set(st.inboxItems.map((it) => it.id));
-    const fresh = items.filter((it) => !existingIds.has(it.id));
-    if (fresh.length > 0) {
-      st.inboxItems = [...fresh, ...st.inboxItems].slice(0, 40);
+  private provider(source: Source): MountedConnector | undefined {
+    if (source === "github") {
+      const native = this.native.github;
+      if (!native || native.signal.aborted) return;
+      const provider = this.github.get(native.signal) ?? githubProvider(native);
+      this.github.set(native.signal, provider);
+      return provider;
     }
+    if (source === "gmail" || source === "google_calendar") {
+      const native = this.native.google;
+      if (!native || native.signal.aborted) return;
+      const providers = this.google.get(native.signal) ?? googleProviders(native, () => this.getMcp?.());
+      this.google.set(native.signal, providers);
+      return providers[source];
+    }
+    return this.providers.get(source);
   }
 
-  private ingestEmails(st: PersistedBotState, delta: ConnectorDelta, namespace: string, fetched: FetchedEmail[]): void {
-    const inboxAdded: BotInboxItem[] = [];
-    for (const mail of fetched) {
-      const key = `${namespace}:${mail.uid}`;
-      if (!this.seenEmailKeys.has(key)) {
-        this.seenEmailKeys.add(key);
-        delta.newEmails.push(mail);
-      }
-      inboxAdded.push({
-        id: `mail-${key}`,
-        source: "email",
-        sender: mail.sender,
-        subject: mail.subject,
-        preview: mail.preview,
-        fullBody: mail.fullBody,
-        replyTo: mail.replyTo,
-        timeLabel: formatClock(mail.receivedAt),
-        unread: true,
-        createdAt: mail.receivedAt,
-      });
-    }
-    this.mergeInboxItems(st, inboxAdded);
+  // Resolve against stored settings, never the filtered UI view. Removing a provider
+  // must not select a different account for a scheduled sync or a pending reply.
+  private selected(source: Source, cfg: BotConnectorsConfig): Source {
+    if (source === "email" && !cfg.email.enabled) return "gmail";
+    if (source === "calendar" && !cfg.calendar.enabled) return "google_calendar";
+    return source;
+  }
+
+  private publisher(st: PersistedBotState, delta: ConnectorDelta): PublishInbox {
+    const inbox = this.inbox;
+    return (items) => {
+      (delta.observedMessages ??= []).push(...items);
+      inbox?.(st, items);
+    };
   }
 
   async collectDelta(
-    st: PersistedBotState,
-    secrets: ConnectorSecrets,
-    nowMs = Date.now(),
+    st: PersistedBotState, secrets: CredentialReader, nowMs = Date.now(), signal?: AbortSignal,
+    only?: BotConnectorTestKind | "gmail" | "google_calendar",
   ): Promise<ConnectorDelta> {
+    signal?.throwIfAborted();
     this.ensureConfig(st);
     const cfg = st.connectorConfigs ?? buildDefaultConnectorsConfig();
-    const mcp = this.getMcp?.();
-
-    const delta: ConnectorDelta = {
-      newEmails: [],
-      conflicts: [],
-      upcomingMeetings: [],
-      freeBlocks: [],
-      completedProcesses: [],
-      newMeetingNotes: [],
-      newTelegramMsgs: [],
-      newGitHubItems: [],
-      newNotionPages: [],
-      lateNightReminderNeeded: false,
-      awareness: st.awareness ?? buildDefaultAwareness(),
-    };
-
-    const tasks: Array<Promise<void>> = [];
-
-    if (cfg.email.enabled) {
-      tasks.push(
-        fetchRecentEmails(cfg.email, secrets.emailPassword ?? "", 8)
-          .then((fetched) => {
-            cfg.email.lastSyncAt = nowMs;
-            cfg.email.lastError = undefined;
-            this.ingestEmails(st, delta, cfg.email.emailAddress, fetched);
-          })
-          .catch((err) => {
-            cfg.email.lastError = errorMessage(err);
-          }),
-      );
+    const delta = emptyDelta(st.awareness ?? buildDefaultAwareness());
+    const publish = this.publisher(st, delta);
+    const sources: readonly Source[] = !only ? [...keys, "github"] : only === "meetings_im" ? meetings : [only];
+    const request = { cfg, secrets, nowMs, diagnostic: false, automatic: !only };
+    const pending = sources.map(async (source) => {
+      const selected = this.selected(source, cfg);
+      const provider = this.provider(selected);
+      if (!provider?.enabled?.(cfg)) return;
+      const commit = await readConnector(selected, provider, request, signal);
+      return () => {
+        if (this.selected(source, cfg) === selected && provider.enabled?.(cfg)) commit(delta, publish);
+      };
+    });
+    const results = await Promise.all(pending);
+    signal?.throwIfAborted();
+    if (cfg === st.connectorConfigs && delta.awareness === st.awareness) {
+      for (const commit of results) commit?.();
     }
-
-    const gmailPolicy = cfg.appPolicies?.gmail;
-    const oauthStore = this.oauthStore;
-    const gmailOAuthRec = oauthStore
-      ? await oauthStore.load(googleOAuthVaultServerId("gmail"))
-      : undefined;
-    const gmailMcpOnline = Boolean(mcp?.statuses().some((s) => s.config.id === "preset-mcp-gmail" && s.connected));
-    if (oauthStore && gmailOAuthRec && !cfg.email.enabled && gmailPolicy?.backgroundSync !== false) {
-      tasks.push(
-        syncGmailMessages(oauthStore, { limit: 8 })
-          .then((fetched) => {
-            if (!cfg.appPolicies) cfg.appPolicies = {};
-            cfg.appPolicies.gmail = {
-              policy: gmailPolicy?.policy ?? "low-risk-auto",
-              ...gmailPolicy,
-              connected: true,
-              lastSyncAt: nowMs,
-              lastError: undefined,
-            };
-            this.ingestEmails(st, delta, "gmail-oauth", fetched);
-          })
-          .catch((err) => {
-            if (gmailPolicy) {
-              gmailPolicy.lastError = errorMessage(err);
-            }
-          }),
-      );
-    } else if (mcp && gmailMcpOnline && gmailPolicy?.backgroundSync !== false) {
-      tasks.push(
-        syncGmailViaMcp(mcp, "preset-mcp-gmail", 8)
-          .then((fetched) => {
-            if (!cfg.appPolicies) cfg.appPolicies = {};
-            cfg.appPolicies.gmail = {
-              policy: gmailPolicy?.policy ?? "low-risk-auto",
-              ...gmailPolicy,
-              connected: true,
-              lastSyncAt: nowMs,
-              lastError: undefined,
-            };
-            this.ingestEmails(st, delta, "gmail-mcp", fetched);
-          })
-          .catch((err) => {
-            if (gmailPolicy) {
-              gmailPolicy.lastError = errorMessage(err);
-            }
-          }),
-      );
-    }
-
-    if (cfg.calendar.enabled) {
-      tasks.push(
-        syncCalendarEvents(cfg.calendar, nowMs)
-          .then((cal) => {
-            cfg.calendar.lastSyncAt = nowMs;
-            cfg.calendar.lastError = undefined;
-            delta.awareness.todayEvents = cal.todayEvents;
-            delta.awareness.conflictCount = cal.conflicts.length;
-            delta.conflicts = cal.conflicts;
-            delta.freeBlocks = cal.freeBlocks;
-            for (const ev of cal.upcomingSoon) {
-              if (!this.notifiedMeetingIds.has(ev.id)) {
-                this.notifiedMeetingIds.add(ev.id);
-                delta.upcomingMeetings.push(ev);
-              }
-            }
-            const nextEv = cal.todayEvents.find((ev) => ev.endAt > nowMs);
-            delta.awareness.nextMeetingLabel = nextEv ? `${nextEv.timeRangeLabel} ${nextEv.title}` : undefined;
-          })
-          .catch((err) => {
-            cfg.calendar.lastError = errorMessage(err);
-          }),
-      );
-    }
-
-    const calPolicy = cfg.appPolicies?.calendar;
-    const calOAuthRec = oauthStore
-      ? await oauthStore.load(googleOAuthVaultServerId("calendar"))
-      : undefined;
-    const calMcpOnline = Boolean(mcp?.statuses().some((s) => s.config.id === "preset-mcp-calendar" && s.connected));
-    if (oauthStore && calOAuthRec && !cfg.calendar.enabled && calPolicy?.backgroundSync !== false) {
-      tasks.push(
-        syncGoogleCalendarToday(oauthStore, nowMs, cfg.calendar.leadMinutes)
-          .then((cal) => {
-            if (!cfg.appPolicies) cfg.appPolicies = {};
-            cfg.appPolicies.calendar = {
-              policy: calPolicy?.policy ?? "read-only-auto",
-              ...calPolicy,
-              connected: true,
-              lastSyncAt: nowMs,
-              lastError: undefined,
-            };
-            delta.awareness.todayEvents = cal.todayEvents;
-            delta.awareness.conflictCount = cal.conflicts.length;
-            delta.conflicts = cal.conflicts;
-            delta.freeBlocks = cal.freeBlocks;
-            for (const ev of cal.upcomingSoon) {
-              if (!this.notifiedMeetingIds.has(ev.id)) {
-                this.notifiedMeetingIds.add(ev.id);
-                delta.upcomingMeetings.push(ev);
-              }
-            }
-            const nextEv = cal.todayEvents.find((ev) => ev.endAt > nowMs);
-            delta.awareness.nextMeetingLabel = nextEv ? `${nextEv.timeRangeLabel} ${nextEv.title}` : undefined;
-          })
-          .catch((err) => {
-            if (calPolicy) {
-              calPolicy.lastError = errorMessage(err);
-            }
-          }),
-      );
-    } else if (mcp && calMcpOnline && !cfg.calendar.enabled && calPolicy?.backgroundSync !== false) {
-      tasks.push(
-        syncCalendarViaMcp(mcp, "preset-mcp-calendar", nowMs, cfg.calendar.leadMinutes)
-          .then((cal) => {
-            if (!cfg.appPolicies) cfg.appPolicies = {};
-            cfg.appPolicies.calendar = {
-              policy: calPolicy?.policy ?? "read-only-auto",
-              ...calPolicy,
-              connected: true,
-              lastSyncAt: nowMs,
-              lastError: undefined,
-            };
-            delta.awareness.todayEvents = cal.todayEvents;
-            delta.awareness.conflictCount = cal.conflicts.length;
-            delta.conflicts = cal.conflicts;
-            delta.freeBlocks = cal.freeBlocks;
-            for (const ev of cal.upcomingSoon) {
-              if (!this.notifiedMeetingIds.has(ev.id)) {
-                this.notifiedMeetingIds.add(ev.id);
-                delta.upcomingMeetings.push(ev);
-              }
-            }
-            const nextEv = cal.todayEvents.find((ev) => ev.endAt > nowMs);
-            delta.awareness.nextMeetingLabel = nextEv ? `${nextEv.timeRangeLabel} ${nextEv.title}` : undefined;
-          })
-          .catch((err) => {
-            if (calPolicy) {
-              calPolicy.lastError = errorMessage(err);
-            }
-          }),
-      );
-    }
-
-    if (cfg.processSensor.enabled) {
-      tasks.push(
-        this.processSensor.sample(cfg.processSensor, nowMs).then((sample) => {
-          delta.awareness.busyState = sample.busyState;
-          delta.awareness.activeWindowTitle = sample.activeWindowTitle;
-          delta.awareness.runningWatched = sample.runningWatched;
-          delta.completedProcesses = sample.completedProcesses;
-          const todayKey = new Date(nowMs).toDateString();
-          if (sample.busyState === "late-night" && this.lastLateNightCareDate !== todayKey) {
-            this.lastLateNightCareDate = todayKey;
-            delta.lateNightReminderNeeded = true;
-          }
-        }),
-      );
-    }
-
-    if (cfg.meetingsIm.meetingNotesEnabled && cfg.meetingsIm.meetingNotesDir.trim() !== "") {
-      tasks.push(
-        Promise.resolve().then(() => {
-          const scanned = scanMeetingNotes(cfg.meetingsIm.meetingNotesDir, this.lastMeetingMtimeMs);
-          this.lastMeetingMtimeMs = scanned.maxMtimeMs;
-          delta.newMeetingNotes = scanned.notes;
-          cfg.meetingsIm.lastSyncAt = nowMs;
-        }),
-      );
-    }
-
-    if (cfg.meetingsIm.telegramEnabled && secrets.telegramToken) {
-      tasks.push(
-        pollTelegramUpdates(cfg.meetingsIm.telegramApiBase, secrets.telegramToken, this.telegramOffset)
-          .then((tg) => {
-            cfg.meetingsIm.lastSyncAt = nowMs;
-            cfg.meetingsIm.lastError = undefined;
-            this.telegramOffset = tg.nextOffset;
-            delta.newTelegramMsgs = tg.messages;
-            const added = tg.messages.map((m): BotInboxItem => ({
-              id: `tg-${m.updateId}`,
-              source: "telegram",
-              sender: m.sender,
-              subject: "Telegram 消息",
-              preview: m.text.slice(0, 180),
-              fullBody: m.text,
-              replyTo: m.chatId,
-              timeLabel: formatClock(m.receivedAt),
-              unread: true,
-              createdAt: m.receivedAt,
-            }));
-            this.mergeInboxItems(st, added);
-          })
-          .catch((err) => {
-            cfg.meetingsIm.lastError = errorMessage(err);
-          }),
-      );
-    }
-
-    if (cfg.github?.enabled && cfg.github.watchedRepos.length > 0) {
-      const ghCfg = cfg.github;
-      tasks.push(
-        syncGitHubRepos(ghCfg, secrets.githubToken)
-          .then((gh) => {
-            ghCfg.lastSyncAt = nowMs;
-            ghCfg.lastError = undefined;
-            const added: BotInboxItem[] = [];
-            for (const it of gh.items) {
-              if (!this.seenGitHubIds.has(it.id)) {
-                this.seenGitHubIds.add(it.id);
-                delta.newGitHubItems.push(it);
-              }
-              added.push({
-                id: it.id,
-                source: "github",
-                sender: `${it.repo} · @${it.author}`,
-                subject: `${it.isPullRequest ? "PR" : "Issue"} #${it.number}: ${it.title}`,
-                preview: it.url,
-                fullBody: `${it.title}\n${it.url}`,
-                replyTo: `${it.repo}#${it.number}`,
-                timeLabel: formatClock(it.updatedAt),
-                unread: true,
-                createdAt: it.updatedAt,
-              });
-            }
-            this.mergeInboxItems(st, added);
-          })
-          .catch((err) => {
-            ghCfg.lastError = errorMessage(err);
-          }),
-      );
-    }
-
-    if (cfg.notion?.enabled && secrets.notionToken) {
-      const notionCfg = cfg.notion;
-      const notionToken = secrets.notionToken;
-      tasks.push(
-        syncNotionPages(notionCfg, notionToken)
-          .then((pages) => {
-            notionCfg.lastSyncAt = nowMs;
-            notionCfg.lastError = undefined;
-            const added: BotInboxItem[] = [];
-            for (const pg of pages) {
-              if (!this.seenNotionIds.has(pg.id)) {
-                this.seenNotionIds.add(pg.id);
-                delta.newNotionPages.push(pg);
-              }
-              added.push({
-                id: `notion-${pg.id}`,
-                source: "notion",
-                sender: "Notion",
-                subject: pg.title,
-                preview: pg.url,
-                fullBody: `${pg.title}\n${pg.url}`,
-                replyTo: pg.id,
-                timeLabel: formatClock(pg.lastEditedAt),
-                unread: true,
-                createdAt: pg.lastEditedAt,
-              });
-            }
-            this.mergeInboxItems(st, added);
-          })
-          .catch((err) => {
-            notionCfg.lastError = errorMessage(err);
-          }),
-      );
-    }
-
-    await Promise.all(tasks);
-    st.awareness = delta.awareness;
     return delta;
   }
 
   async testConnector(
-    kind: BotConnectorTestKind,
-    st: PersistedBotState,
-    secrets: ConnectorSecrets,
-  ): Promise<{ ok: boolean; message: string }> {
+    kind: BotConnectorTestKind | "gmail" | "google_calendar", st: PersistedBotState, secrets: CredentialReader, owner?: AbortSignal,
+    signal: AbortSignal | undefined = owner,
+  ): Promise<DiagnosticResult> {
+    signal?.throwIfAborted();
     this.ensureConfig(st);
-    return runConnectorDiagnosticTest(kind, st, secrets, {
-      getMcp: this.getMcp,
-      oauthStore: this.oauthStore,
-      processSensor: this.processSensor,
-      getTelegramOffset: () => this.telegramOffset,
-      setTelegramOffset: (next) => {
-        this.telegramOffset = next;
-      },
-      collectDelta: (targetState, targetSecrets) => this.collectDelta(targetState, targetSecrets),
+    const cfg = st.connectorConfigs ?? buildDefaultConnectorsConfig();
+    const request = { cfg, secrets, nowMs: Date.now(), diagnostic: true };
+    const delta = emptyDelta(st.awareness ?? buildDefaultAwareness());
+    const publish = this.publisher(st, delta);
+    const sources: Source[] = kind === "meetings_im" ? meetings.filter((key) => {
+      if (!this.providers.has(key)) return false;
+      return profiles[key].summary(cfg).enabled;
+    }) : [owner ? kind : this.selected(kind, cfg)];
+    if (!sources.length) return { ok: false, message: "未启用会议纪要或消息渠道，请检查对应插件和配置" };
+    const pending = sources.map(async (source) => {
+      const provider = this.provider(source);
+      if (!provider || (owner && provider.signal !== owner)) {
+        const name = source === "github" ? "GitHub" : source === "gmail" || source === "google_calendar"
+          ? "Google Workspace" : BOT_CONNECTOR_PLUGIN_IDS[source];
+        return () => ({ ok: false, message: name + " 插件未启用" });
+      }
+      return readConnector(source, provider, request, signal);
     });
+    const commits = await Promise.all(pending);
+    signal?.throwIfAborted();
+    if (cfg !== st.connectorConfigs || (!owner && kind !== "meetings_im" && this.selected(kind, cfg) !== sources[0])) {
+      return { ok: false, message: "连接器配置已变更，请重新测试" };
+    }
+    const results = commits.flatMap((commit) => commit(delta, publish) ?? []);
+    if (!results.length) return { ok: false, message: "插件未启用或配置已变更，请重新测试" };
+    return { ok: results.every((result) => result.ok), message: results.map((item) => item.message).join(" · ") };
   }
 
   async executeApprovedOutbound(
-    approval: PendingBotApproval,
-    st: PersistedBotState,
-    secrets: ConnectorSecrets,
+    approval: PendingBotApproval, st: PersistedBotState, secrets: ConnectorSecrets,
   ): Promise<string> {
     this.ensureConfig(st);
     const cfg = st.connectorConfigs ?? buildDefaultConnectorsConfig();
-    if (approval.kind && !isConnectorWriteAllowed(st, approval.kind)) {
+    const source = outboundSource(approval.kind, cfg);
+    if (!source || !approval.kind) throw new Error("未识别的连接器批准项");
+    if (this.native.managed && approval.kind === "send-email" && !approval.connectorSource) {
+      throw new Error("邮件来源未确认，请重新创建草稿");
+    }
+    const unavailable = this.native.unavailable(approval.kind, cfg, approval.connectorSource);
+    if (unavailable) throw new Error(unavailable);
+    if (!isConnectorWriteAllowed(st, approval.kind)) {
       throw new Error("该连接器当前处于「仅只读 (read-only)」权限模式，已拒绝外发操作");
     }
-    if (approval.kind === "send-email" && !cfg.email.enabled && this.oauthStore) {
-      const gmailOAuthRec = await this.oauthStore.load(googleOAuthVaultServerId("gmail"));
-      if (gmailOAuthRec) {
-        if (!approval.recipient || !approval.draftBody) {
-          throw new Error("邮件批准项缺少收件人或正文草稿");
-        }
-        await sendGmailMessage(this.oauthStore, {
-          to: approval.recipient,
-          subject: approval.subject || "Re: 回复",
-          body: approval.draftBody,
-        });
-        return `刚刚 · 已通过 Gmail 发送邮件至 ${approval.recipient}`;
-      }
-    }
-    return dispatchApprovedConnectorAction(approval, cfg, secrets);
+    const provider = this.provider(source);
+    if (!provider?.send) throw new Error("外发插件未启用");
+    const { signal, verify } = takeDeliveryGuard(approval, st, secrets);
+    signal.throwIfAborted();
+    const result = await untilUnmount(signal, provider.send({
+      cfg, secrets, signal, nowMs: Date.now(), diagnostic: false, verifyAccount: verify,
+    }, approval));
+    signal.throwIfAborted();
+    return result;
   }
 }

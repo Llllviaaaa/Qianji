@@ -1,5 +1,6 @@
 /** Only this module resolves online confirmations. The renderer never supplies an install recipe. */
 import { existsSync, readFileSync, rmSync } from "node:fs";
+import { stableHostVersion } from "./plugin-host-version.ts";
 import { join } from "node:path";
 import { writeJsonAtomic } from "@qianji/kernel";
 import {
@@ -138,19 +139,11 @@ async function load(dir: string, src: Source, options: MarketOptions, enabled: b
 
 declare const QIANJI_HOST_VERSION: string | undefined;
 
-function stableVersion(version: string) {
-  if (typeof QIANJI_HOST_VERSION === "undefined" && version.startsWith("0.0.0")) {
-    const pkg = new URL("../../../package.json", import.meta.url);
-    return String(JSON.parse(readFileSync(pkg, "utf8")).version);
-  }
-  return version.split("-")[0];
-}
-
 function evaluate(dir: string, version: string, plugins: PluginInfo[], local: PluginMarketItem[]) {
   const store = readPluginsStore(dir);
   const byId = new Map(plugins.map((plugin) => [plugin.id, plugin]));
   const built = new Map(local.map((item) => [item.id, item]));
-  const host = stableVersion(version);
+  const host = stableHostVersion(version);
   return (item: RemoteMarketItem): RemoteMarketItem => {
     const bundled = built.get(item.id);
     const patch = store.plugins[item.id];

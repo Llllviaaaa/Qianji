@@ -66,6 +66,8 @@ export function createBotHarnessHost(
   };
 
   return {
+    features: store.features,
+    connectors: store.connectorsHub.native,
     get botWorkspaceDir() {
       return store.botWorkspaceDir;
     },
@@ -74,6 +76,7 @@ export function createBotHarnessHost(
     },
     isBotSession: (sessionId) => store.isBotSession(sessionId),
     ensureLoaded: () => store.ensureLoaded(),
+    forPrompt: (state) => store.features.view(store.connectorsHub.native.forPrompt(state)),
     readSoul: () => store.readSoul(),
     readMemory: () => store.readMemory(),
     persist: () => store.persist(),
@@ -100,13 +103,21 @@ export function createBotHarnessHost(
     notifyUpdated,
 
     async senseApps(source) {
-      const st = await store.ensureLoaded();
-      const delta = await store.collectConnectorDelta();
+      const signal = store.features.require("patrol");
+      const native = store.connectorsHub.native;
+      if (source === "github" && !native.github) return "GitHub 插件未启用";
+      const cfg = (await store.ensureLoaded()).connectorConfigs;
+      if (!native.canSense(source, cfg)) throw new Error("对应的连接器插件未启用");
+      const delta = await store.collectConnectorDelta(Date.now(), signal, source === "all" ? undefined : source);
+      const state = await store.ensureLoaded();
+      const st = native.forPrompt(store.features.active("inbox") ? state :
+        { ...state, inboxItems: delta.observedMessages ?? [] });
+      signal.throwIfAborted();
       store.persist();
       notifyUpdated("apps-sensed");
 
       const sections: string[] = [];
-      if (source === "all" || source === "email") {
+      if (native.canSense("email", cfg) && (source === "all" || source === "email")) {
         const items = st.inboxItems.filter((m) => !m.source || m.source === "email").slice(0, 6);
         const mailConnected = Boolean(
           st.connectorConfigs?.email.enabled || st.connectorConfigs?.appPolicies?.gmail?.connected,
@@ -120,8 +131,8 @@ export function createBotHarnessHost(
               : "[Email Inbox] No email / Gmail MCP connector connected yet.",
         );
       }
-      if (source === "all" || source === "calendar") {
-        const evs = delta.awareness.todayEvents;
+      if (native.canSense("calendar", cfg) && (source === "all" || source === "calendar")) {
+        const evs = st.awareness?.todayEvents ?? [];
         sections.push(
           `[Calendar Today (${evs.length} events, ${delta.conflicts.length} conflicts)]\n` +
             (evs.length > 0
@@ -132,12 +143,12 @@ export function createBotHarnessHost(
               : ""),
         );
       }
-      if (source === "all" || source === "processes") {
+      if (native.active("processes") && (source === "all" || source === "processes")) {
         sections.push(
           `[OS Work & Process Sensor]\nBusy State: ${delta.awareness.busyState}\nActive Window: ${delta.awareness.activeWindowTitle ?? "(unknown)"}\nRunning Watched: ${delta.awareness.runningWatched.join(", ") || "(none)"}\nNewly Completed: ${delta.completedProcesses.join(", ") || "(none)"}`,
         );
       }
-      if (source === "all" || source === "meetings_im") {
+      if (native.canSense("meetings_im") && (source === "all" || source === "meetings_im")) {
         const notes = delta.newMeetingNotes
           .map((n) => `- Transcript ${n.fileName}:\n${n.excerpt.slice(0, 400)}`)
           .join("\n");
@@ -146,9 +157,10 @@ export function createBotHarnessHost(
           .slice(0, 5)
           .map((m) => `- Telegram from ${m.sender} (chat ${m.replyTo ?? ""}): ${m.preview}`)
           .join("\n");
-        sections.push(`[Meetings & IM]\n${notes || "- No new meeting transcripts."}\n${tgs || "- No recent Telegram messages."}`);
+        sections.push(["[Meetings & IM]", native.active("meeting_notes") && (notes || "- No new meeting transcripts."),
+          native.active("telegram") && (tgs || "- No recent Telegram messages.")].filter(Boolean).join("\n"));
       }
-      if (source === "all" || source === "github") {
+      if (native.github && (source === "all" || source === "github")) {
         const ghs = st.inboxItems
           .filter((m) => m.source === "github")
           .slice(0, 6)
@@ -156,7 +168,7 @@ export function createBotHarnessHost(
           .join("\n");
         sections.push(`[GitHub]\n${ghs || "- No GitHub issues/PRs synced yet (or GitHub connector disabled)."}`);
       }
-      if (source === "all" || source === "notion") {
+      if (native.active("notion") && (source === "all" || source === "notion")) {
         const notions = st.inboxItems
           .filter((m) => m.source === "notion")
           .slice(0, 6)
@@ -167,8 +179,10 @@ export function createBotHarnessHost(
       return sections.join("\n\n");
     },
 
-    async stageOutboundApproval(input) {
+    async stageOutboundApproval(input, signal) {
       const st = await store.ensureLoaded();
+      const unavailable = store.connectorsHub.native.unavailable(input.kind, st.connectorConfigs, input.connectorSource);
+      if (unavailable) throw new Error(unavailable);
       if (!isConnectorWriteAllowed(st, input.kind)) {
         throw new Error(`连接器权限受限：当前对应连接器设置为「仅只读 (read-only)」，禁止生成 ${input.kind} 外发草稿。`);
       }
@@ -184,6 +198,7 @@ export function createBotHarnessHost(
       const approval = await store.enqueueApproval(
         {
           kind: input.kind,
+          connectorSource: input.connectorSource,
           title: input.title,
           commandSignature: sigMap[input.kind] ?? input.command ?? input.title,
           summary: input.summary,
@@ -191,15 +206,16 @@ export function createBotHarnessHost(
           ...(input.subject ? { subject: input.subject } : {}),
           ...(input.draftBody ? { draftBody: input.draftBody } : {}),
         } satisfies Omit<PendingBotApproval, "id" | "createdAt" | "expiresAt">,
-        input.command,
+        input.command, undefined, signal,
       );
       notifyUpdated("approval-queued", { approvalId: approval.id });
       return approval;
     },
 
     async manageSchedule(input) {
-      const st = await store.ensureLoaded();
+      const st = await store.featureState("schedule");
       if (input.id?.trim().toLowerCase() === "heartbeat" || input.name?.trim().toLowerCase() === "heartbeat") {
+        store.features.require("patrol");
         if (input.action === "toggle" || input.action === "update") {
           const nextEnabled = typeof input.enabled === "boolean" ? input.enabled : !(st.pacing?.heartbeatEnabled ?? true);
           const nextInterval = typeof input.intervalMinutes === "number" ? input.intervalMinutes : st.pacing?.heartbeatIntervalMinutes ?? 30;
@@ -218,14 +234,15 @@ export function createBotHarnessHost(
 
       const botTasks = listBotTasks();
       if (input.action === "list") {
-        if (botTasks.length === 0) {
-          return `Heartbeat: ${st.pacing?.heartbeatEnabled !== false ? "enabled" : "paused"} (${st.pacing?.heartbeatIntervalMinutes ?? 30}m)\nCustom Bot scheduled tasks: (none)`;
-        }
+        const heartbeat = store.features.active("patrol")
+          ? [`Heartbeat: ${st.pacing?.heartbeatEnabled !== false ? "enabled" : "paused"} (${st.pacing?.heartbeatIntervalMinutes ?? 30}m)`]
+          : [];
+        if (botTasks.length === 0) return [...heartbeat, "Custom Bot scheduled tasks: (none)"].join("\n");
         const lines = botTasks.map(
           (t) =>
             `- [${t.id}] "${t.name}" | frequency=${t.frequency} | enabled=${t.enabled} | nextRunAt=${t.nextRunAt ? new Date(t.nextRunAt).toLocaleString("zh-CN", { hour12: false }) : "none"}`,
         );
-        return [`Heartbeat: ${st.pacing?.heartbeatEnabled !== false ? "enabled" : "paused"}`, ...lines].join("\n");
+        return [...heartbeat, ...lines].join("\n");
       }
 
       if (input.action === "create") {
@@ -319,7 +336,7 @@ export function createBotHarnessHost(
         notifyUpdated("goal-created", { goalId: created.id });
         return `Created Goal (id: ${created.id}): ${created.title} (${created.category})`;
       }
-      const st = await store.ensureLoaded();
+      const st = await store.featureState("goals");
       const titleQuery = input.title?.trim().toLowerCase() ?? "";
       const target = st.goals.find(
         (g) =>
@@ -364,7 +381,7 @@ export function createBotHarnessHost(
     },
 
     async manageSpace(input) {
-      const st = await store.ensureLoaded();
+      const st = await store.featureState("spaces");
       const existing = st.spaces.find((s) => s.title.toLowerCase().includes(input.title.toLowerCase()));
       if (input.action === "append" && existing) {
         if (input.note) existing.description = `${existing.description} · ${input.note.slice(0, 120)}`;
@@ -412,7 +429,7 @@ export function createBotHarnessHost(
     },
 
     async rememberPreference(preference) {
-      const st = await store.ensureLoaded();
+      const st = await store.featureState("memory");
       const added = rememberPreferenceEntry(st, store.memoryFile, preference);
       if (added) {
         store.persist();
@@ -422,7 +439,9 @@ export function createBotHarnessHost(
     },
 
     async watchProcess(processName, remove = false) {
-      const st = await store.ensureLoaded();
+      const signal = store.connectorsHub.native.require("processes");
+      const st = await store.featureState("patrol");
+      signal.throwIfAborted();
       const updated = mutateWatchedProcessList(st, processName, remove);
       store.persist();
       notifyUpdated("watch-process-updated");

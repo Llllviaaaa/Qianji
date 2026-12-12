@@ -2,8 +2,21 @@
   "name": "smart-rewind",
   "version": "1.0.0",
   "description": "竞品级对话与代码检查点时光机：回退消息自动回填输入框与附件、支持三态回退（对话+代码 / 仅对话 / 仅代码）、原草稿防丢暂存、一键撤销回退及双击 Esc 时间线。",
+  "author": "千机",
+  "keywords": ["回退", "检查点"],
+  "market": {
+    "category": "代码开发",
+    "capabilities": ["查看历史检查点", "选择回退范围"],
+    "compatibility": "随当前版本提供",
+    "order": 30
+  },
   "qianji": {
+    "targets": ["agent"],
     "id": "smart-rewind",
+    "builtinDependencies": [
+      { "id": "checkpoints", "required": false, "reason": "恢复代码需要代码快照，回退对话仍可使用" }
+    ],
+    "contributes": { "slots": ["composer.banners", "shell.overlays"], "menus": ["thread.more"] },
     "name": "智能检查点回退",
     "description": "竞品级检查点时光机（对标 Cursor / Claude Code）：回退消息自动回填输入框与图片附件，支持「回退对话与代码 / 仅回退对话 / 仅恢复代码」三态选择、变更文件预览、未发送草稿暂存保护、一键撤销回退及双击 Esc 时间线。",
     "host": "./host.ts",

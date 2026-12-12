@@ -1,9 +1,19 @@
 {
   "name": "code-review",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "AI 代码审查助手：提供 /review 指令、Git 差异检视工具、文件右键审查与代码审查工作台面板门控。",
+  "author": "千机",
+  "keywords": ["审查", "Git", "diff"],
+  "market": {
+    "category": "代码开发",
+    "capabilities": ["通过 /review 发起代码审查", "从文件菜单检查变更和 Git 差异"],
+    "compatibility": "随当前版本提供",
+    "order": 110
+  },
   "qianji": {
     "id": "code-review",
+    "targets": ["agent"],
+    "inject": ["tools", "commands", "rpc", "sessions"],
     "name": "AI 代码审查助手",
     "description": "提供 /review 斜杠指令、只读 Git 差异检视工具 code_review_diff、文件树右键 AI 审查、工具栏入口及右侧「审查」工作台面板。",
     "host": "./host.ts",
@@ -11,7 +21,7 @@
     "contributes": {
       "tools": ["code_review_diff"],
       "commands": ["review"],
-      "slots": ["menubar.tools", "thread.more", "file.context"]
+      "menus": ["menubar.tools", "thread.more", "file.context"]
     },
     "defaultConfig": {
       "maxDiffChars": 24000,

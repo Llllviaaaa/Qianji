@@ -234,7 +234,10 @@ export async function fetchWithOAuthRetry(options: {
 }): Promise<Response> {
   const { oauthStore, serverId, url, missingAuthError, defaultHeaders, init } = options;
   const fetchImpl = options.fetchImpl ?? fetch;
+  const signal = init?.signal ? AbortSignal.any([init.signal, AbortSignal.timeout(12_000)]) : AbortSignal.timeout(12_000);
+  signal.throwIfAborted();
   const authHeaders = await oauthStore.headers(serverId, url);
+  signal.throwIfAborted();
   if (!authHeaders) {
     throw new Error(missingAuthError);
   }
@@ -263,15 +266,17 @@ export async function fetchWithOAuthRetry(options: {
   const firstRes = await fetchImpl(url, {
     ...init,
     headers: mergedHeaders(authHeaders),
-    signal: init?.signal ?? AbortSignal.timeout(12_000),
+    signal,
   });
+  signal.throwIfAborted();
   if (firstRes.status !== 401) return firstRes;
 
   const retryAuth = await oauthStore.onUnauthorized(serverId, url);
+  signal.throwIfAborted();
   if (!retryAuth) return firstRes;
   return fetchImpl(url, {
     ...init,
     headers: mergedHeaders(retryAuth),
-    signal: init?.signal ?? AbortSignal.timeout(12_000),
+    signal,
   });
 }

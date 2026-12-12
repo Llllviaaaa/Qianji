@@ -361,7 +361,7 @@ export interface SlotScopeAdapter {
   /** Subscribe to active session ID changes for reactive re-renders. */
   subscribeActiveSession?(listener: () => void): () => void;
   /** Optional lifecycle hook invoked when a `<SessionArea sessionId>` mounts/unmounts. */
-  onScopeMount?(scopeKey: string, sessionId: string): (() => void) | void;
+  onScopeMount?(scopeKey: string, sessionId: string, isolated?: boolean): (() => void) | void;
 }
 
 export interface SlotCandidateSummary {

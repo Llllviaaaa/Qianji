@@ -91,6 +91,7 @@ export async function syncGmailViaMcp(
   mcp: Mcp,
   serverId = "preset-mcp-gmail",
   limit = 8,
+  signal?: AbortSignal,
 ): Promise<FetchedEmail[]> {
   const status = mcp.statuses().find((s) => s.config.id === serverId);
   if (!status || !status.connected) {
@@ -112,7 +113,7 @@ export async function syncGmailViaMcp(
     tools.find((t) => /^(?:gmail_)?(?:get|read)_(?:gmail_)?(?:message|email)$/i.test(t.name)) ??
     tools.find((t) => /messages_get|get_message|read_email/i.test(t.name));
 
-  const listResult = await mcp.callServerTool(serverId, listTool.name, buildListMailArgs(listTool, limit));
+  const listResult = await mcp.callServerTool(serverId, listTool.name, buildListMailArgs(listTool, limit), signal);
   if (listResult.isError) {
     const errText = listResult.content?.map((c) => (typeof c.text === "string" ? c.text : "")).join(" ").trim();
     throw new Error(`Gmail MCP 拉取列表失败：${errText || "tool error"}`);
@@ -128,7 +129,7 @@ export async function syncGmailViaMcp(
     const hasRichFields = Boolean(stub.subject || stub.from || stub.sender || stub.payload || stub.snippet);
     if (!hasRichFields && getTool && (typeof stub.id === "string" || typeof stub.messageId === "string")) {
       const msgId = String(stub.id ?? stub.messageId);
-      const detailRes = await mcp.callServerTool(serverId, getTool.name, buildGetMailArgs(getTool, msgId)).catch(() => null);
+      const detailRes = await mcp.callServerTool(serverId, getTool.name, buildGetMailArgs(getTool, msgId), signal).catch(() => null);
       const detailJson = detailRes && !detailRes.isError ? parseMcpJsonPayload(detailRes) : undefined;
       if (detailJson && typeof detailJson === "object" && !Array.isArray(detailJson)) {
         out.push(normalizeGmailMessage(detailJson as Record<string, unknown>, i, "mcp"));
@@ -145,6 +146,7 @@ export async function syncCalendarViaMcp(
   serverId = "preset-mcp-calendar",
   nowMs = Date.now(),
   leadMinutes = 15,
+  signal?: AbortSignal,
 ): Promise<CalendarSyncResult> {
   const status = mcp.statuses().find((s) => s.config.id === serverId);
   if (!status || !status.connected) {
@@ -178,7 +180,7 @@ export async function syncCalendarViaMcp(
         ...(schemaHasProperty(listTool, "time_max") ? { time_max: timeMax } : {}),
       };
 
-  const res = await mcp.callServerTool(serverId, listTool.name, args);
+  const res = await mcp.callServerTool(serverId, listTool.name, args, signal);
   if (res.isError) {
     const errText = res.content?.map((c) => (typeof c.text === "string" ? c.text : "")).join(" ").trim();
     throw new Error(`Google 日历 MCP 同步失败：${errText || "tool error"}`);

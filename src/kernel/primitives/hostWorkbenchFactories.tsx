@@ -10,7 +10,7 @@
 import { createElement, useCallback, useState, type PointerEvent as ReactPointerEvent, type ReactElement, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, Circle, Clock } from "lucide-react";
-import type { PlanGetResult } from "@qianji/protocol";
+import { sameLocalPath, type PlanGetResult } from "@qianji/protocol";
 import type {
   ClientSlotsService,
   SlotComponentProps,
@@ -24,7 +24,8 @@ import { ReviewDiffTab as HostReviewDiffTab } from "../../components/workbench/R
 import { TerminalPanel as HostTerminalPanel } from "../../components/workbench/TerminalPanel";
 import { WorkbenchContextCard } from "../../components/workbench/WorkbenchContextCard";
 import { RestoreChangesDialog } from "../../components/RestoreChangesDialog";
-import { buildCodeReviewPrompt, type CodeReviewScope } from "../../lib/codeReview";
+import type { CodeReviewScope } from "../../lib/codeReview";
+import { requestCodeReview } from "./hostCodeReview";
 import { deriveSubagentActivities, deriveTaskPlan } from "../../lib/envSources";
 import {
   HARNESS_SESSION_PREFIX,
@@ -188,8 +189,10 @@ function HostReviewFactory({
 }: SlotComponentProps<HostReviewFactoryProps, "root">): ReactElement {
   const storeCwd = useAppStore((s) => s.cwd);
   const git = useAppStore((s) => s.git);
-  const settings = useAppStore((s) => s.settings);
+  const gitReadError = useAppStore((s) => s.gitReadError);
+  const reviewSession = useAppStore((s) => s.sessionId ?? s.runtimeId);
   const workspaceCwd = (ownerCwd && ownerCwd.trim() !== "" ? ownerCwd : storeCwd).trim();
+  const mismatched = Boolean(storeCwd && workspaceCwd && !sameLocalPath(storeCwd, workspaceCwd));
 
   const onRefreshGit = useCallback(async () => {
     const ws = ctx?.get("workspaceService");
@@ -208,25 +211,16 @@ function HostReviewFactory({
 
   const onRequestReview = useCallback(
     (target: CodeReviewScope = { mode: "uncommitted" }) => {
-      void (async () => {
-        if (settings?.reviewDelivery === "detached") {
-          const current = useAppStore.getState();
-          const wsTarget = current.cwd || workspaceCwd;
-          current.prepareNewTask();
-          if (wsTarget !== "") await useAppStore.getState().connect(wsTarget);
-        }
-        const sent = await useAppStore.getState().sendMessage(buildCodeReviewPrompt(target));
-        if (sent) {
-          ctx?.get("navigationService")?.setDraftMode(false);
-        }
-      })();
+      void requestCodeReview(workspaceCwd, target, () => ctx?.get("navigationService")?.setDraftMode(false));
     },
-    [ctx, settings?.reviewDelivery, workspaceCwd],
+    [ctx, workspaceCwd],
   );
 
   return (
     <>
-      <HostReviewDiffTab cwd={workspaceCwd} git={git} onRefreshGit={onRefreshGit}
+      <HostReviewDiffTab key={JSON.stringify([workspaceCwd, reviewSession])} cwd={workspaceCwd}
+        git={mismatched ? null : git} gitError={mismatched ? "审查目录与当前会话不一致，请切换到该项目后重试。" : gitReadError}
+        onRefreshGit={onRefreshGit}
         onRestoreFiles={onRestoreFiles} onRequestReview={onRequestReview} />
       {restoreTarget && <RestoreChangesDialog {...restoreTarget}
         close={() => setRestoreTarget(null)} refresh={onRefreshGit} />}

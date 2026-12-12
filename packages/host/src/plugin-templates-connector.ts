@@ -17,6 +17,33 @@ export interface ConnectorTemplateSpec {
   files: Array<{ relPath: string; content: string }>;
 }
 
+export function buildProcessConnectorSpec({ pluginId, title, description, toolPrefix }: ConnectorTemplateInput): ConnectorTemplateSpec {
+  const id = ("app_" + toolPrefix.toLowerCase()).slice(0, 52);
+  const connector = {
+    id: pluginId, name: title, targets: ["bot"], inject: ["connectors", "tools"],
+    host: "./worker.mjs", client: false, connectors: [{ id, name: title, tagline: description, authMode: "plugin" }],
+    configSchema: { type: "object", properties: { label: { type: "string", title: "账户名称" } } },
+    connectorProcess: {
+      version: 1, timeoutMs: 5000, patrol: true,
+      tools: [{ name: id + "_status", readOnly: true, description, parameters: { type: "object", properties: {} } }],
+    },
+  };
+  return {
+    pkgJson: { name: pluginId, version: "0.1.0", private: true, type: "module", description, qianji: connector },
+    tsconfigInclude: ["worker.mjs"],
+    files: [{ relPath: "worker.mjs", content: `/** @param {{method: string, config: {label?: string}}} request */
+export default async function handle({ method, config }) {
+  const accountLabel = config.label || ${JSON.stringify(title)};
+  if (method === "connect" || method === "status") return { connected: true, accountLabel };
+  if (method === "disconnect") return true;
+  if (method === "patrol") return [];
+  if (method === "tool") return accountLabel;
+  throw new Error("Unsupported connector request");
+}
+` }],
+  };
+}
+
 export function buildConnectorTemplateSpec(input: ConnectorTemplateInput): ConnectorTemplateSpec {
   const { pluginId, title, description, toolPrefix } = input;
   const connectorId = toolPrefix;

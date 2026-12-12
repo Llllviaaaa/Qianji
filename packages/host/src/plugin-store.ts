@@ -41,6 +41,8 @@ export interface PluginsStoreData {
   version: 1;
   plugins: Record<string, StoredPluginPatch>;
   workspacePlugins: Record<string, StoredWorkspacePluginPatch>;
+  /** Read-only fallback. Never persist or interpret this as a fresh installation. */
+  readError?: string;
 }
 
 interface TrustedWorkspacesFile {
@@ -81,14 +83,24 @@ function sanitizeOrigin(raw: unknown): PluginInstallOrigin | undefined {
 export function readPluginsStore(dataDir: string): PluginsStoreData {
   const file = pluginsStorePath(dataDir);
   const empty: PluginsStoreData = { version: 1, plugins: {}, workspacePlugins: {} };
-  if (!existsSync(file)) return empty;
+  const damaged = () => ({ ...empty, readError: `无法读取插件配置 ${file}，已暂停外部插件。请修复或还原此文件后重试。` });
   let parsed: unknown;
   try {
-    parsed = JSON.parse(readFileSync(file, "utf8"));
-  } catch {
-    return empty;
+    parsed = JSON.parse(readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "ENOENT" ? empty : damaged();
   }
-  if (!isRecord(parsed)) return empty;
+  if (!isRecord(parsed) || (parsed.version !== undefined && parsed.version !== 1)) return damaged();
+  for (const group of [parsed.plugins, parsed.workspacePlugins]) {
+    if (group === undefined) continue; // Older files can omit workspacePlugins or version.
+    if (!isRecord(group)) return damaged();
+    for (const [id, entry] of Object.entries(group)) {
+      if (id === "__proto__" || !isRecord(entry) || (entry.enabled !== undefined && typeof entry.enabled !== "boolean")) return damaged();
+      if (entry.linkedDir !== undefined && (typeof entry.linkedDir !== "string" || !entry.linkedDir.trim())) return damaged();
+      if (entry.scopes !== undefined && (!isRecord(entry.scopes) ||
+        [entry.scopes.agent, entry.scopes.bot].some(value => value !== undefined && typeof value !== "boolean"))) return damaged();
+    }
+  }
 
   const plugins: Record<string, StoredPluginPatch> = {};
   if (isRecord(parsed.plugins)) {
@@ -126,11 +138,14 @@ export function readPluginsStore(dataDir: string): PluginsStoreData {
 }
 
 export function writePluginsStore(dataDir: string, store: PluginsStoreData): void {
+  const issue = store.readError ?? readPluginsStore(dataDir).readError;
+  if (issue) throw new Error(issue);
   writeJsonAtomic(pluginsStorePath(dataDir), store);
 }
 
 export function updatePluginsStore(dataDir: string, mutator: (draft: PluginsStoreData) => void): PluginsStoreData {
   const store = readPluginsStore(dataDir);
+  if (store.readError) throw new Error(store.readError);
   mutator(store);
   writePluginsStore(dataDir, store);
   return store;

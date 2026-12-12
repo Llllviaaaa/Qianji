@@ -35,6 +35,7 @@
     "test:coverage": "vitest run --coverage",
     "test:harness-host": "npm run prepare:harness-host && node scripts/test-harness-host.mjs",
     "test:browser-background": "node --import tsx scripts/test-browser-background.ts",
+    "test:plugin-switches": "bun run scripts/test-plugin-switches.ts",
     "test:public-hygiene": "node scripts/test-public-repo-hygiene.mjs",
     "test:doc-links": "node scripts/test-doc-links.mjs",
     "test:github-config": "node scripts/test-github-config.mjs",

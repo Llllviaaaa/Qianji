@@ -276,6 +276,7 @@ export function buildSlotOwnersInspection(
       storageKey: "qianji:safe-mode",
       summary: "Un-overridable window capture-phase emergency channel that pauses all user and workspace external client plugins while keeping the built-in core layer active and rendering SafeModeBanner outside <SlotRoot />.",
     },
+    runtimeInspection: "Host lists defaults and active plugins. For actual rendered entries, session scope and fallback history, open 运行详情与槽位 in the desktop plugin details.",
     defaultCoreOwners,
     activeExternalClientPlugins,
   };

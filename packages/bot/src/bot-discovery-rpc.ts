@@ -20,11 +20,11 @@ function parseEditionKind(raw: unknown): BotFeedEditionKind | undefined {
   return raw === "morning" || raw === "midday" || raw === "evening" || raw === "adhoc" ? raw : undefined;
 }
 
-export function registerBotDiscoveryRpc(
+export function registerBotFeedRpc(
   rpcCtx: Context,
   store: BotStateStore,
-  pulse: ProactivePulseEngine,
   notifyUpdated: (reason: string) => void,
+  pulse?: ProactivePulseEngine,
 ): void {
   rpcCtx.rpc.method("bot.feed.create", async (raw) => {
     const p = asObject(raw);
@@ -79,9 +79,12 @@ export function registerBotDiscoveryRpc(
     if (typeof p.instructions !== "string") {
       throw new RpcError(ErrorCode.InvalidParams, "instructions must be a string");
     }
+    const signal = store.features.require("feed");
     const instructions = await store.saveFeedInstructions(p.instructions);
     if (p.refreshNow === true) {
-      await pulse.runPatrol({ force: true });
+      signal.throwIfAborted();
+      if (pulse) await pulse.runPatrol({ force: true });
+      else await store.generateFeedEdition({ force: true, ctx: rpcCtx });
     }
     const snapshot = await store.snapshot();
     notifyUpdated("feed-instructions-saved");
@@ -100,7 +103,13 @@ export function registerBotDiscoveryRpc(
     if (items.length > 0) notifyUpdated("feed-edition-generated");
     return { added: items.length, items, snapshot };
   });
+}
 
+export function registerBotIdeasRpc(
+  rpcCtx: Context,
+  store: BotStateStore,
+  notifyUpdated: (reason: string) => void,
+): void {
   rpcCtx.rpc.method("bot.ideas.feedback", async (raw) => {
     const p = asObject(raw);
     const id = reqString(p, "id");
@@ -109,9 +118,7 @@ export function registerBotDiscoveryRpc(
     if (sentiment === undefined) {
       throw new RpcError(ErrorCode.InvalidParams, 'sentiment must be "more_like_this" or "not_interested"');
     }
-    const st = await store.ensureLoaded();
-    const model = st.modelConfig?.patrol ?? st.modelConfig?.primary;
-    const { generated } = await store.feedbackIdea(id, sentiment, rpcCtx, model);
+    const { generated } = await store.feedbackIdea(id, sentiment, rpcCtx);
     const snapshot = await store.snapshot();
     notifyUpdated("ideas-feedback");
     return { ok: true as const, generated, snapshot };
@@ -135,14 +142,18 @@ export function registerBotDiscoveryRpc(
   });
 
   rpcCtx.rpc.method("bot.ideas.refresh", async () => {
-    const st = await store.ensureLoaded();
-    const model = st.modelConfig?.patrol ?? st.modelConfig?.primary;
-    const addedItems = await store.refreshIdeas(rpcCtx, model);
+    const addedItems = await store.refreshIdeas(rpcCtx);
     const snapshot = await store.snapshot();
     notifyUpdated("ideas-refreshed");
     return { added: addedItems.length, snapshot };
   });
+}
 
+export function registerBotGoalsRpc(
+  rpcCtx: Context,
+  store: BotStateStore,
+  notifyUpdated: (reason: string) => void,
+): void {
   rpcCtx.rpc.method("bot.goals.create", async (raw) => {
     const p = asObject(raw);
     const subGoals = Array.isArray(p.subGoals)
@@ -220,5 +231,37 @@ export function registerBotDiscoveryRpc(
     });
     notifyUpdated("goal-prefs-saved");
     return { goalViewPrefs };
+  });
+}
+
+export function registerBotSpacesRpc(
+  rpcCtx: Context,
+  store: BotStateStore,
+  notifyUpdated: (reason: string) => void,
+): void {
+  rpcCtx.rpc.method("bot.spaces.create", async (raw) => {
+    const p = asObject(raw);
+    const space = await store.createSpace(
+      reqString(p, "title"),
+      typeof p.description === "string" ? p.description : undefined,
+    );
+    notifyUpdated("space-created");
+    return { space };
+  });
+
+  rpcCtx.rpc.method("bot.spaces.delete", async (raw) => {
+    const p = asObject(raw);
+    await store.deleteSpace(reqString(p, "id"));
+    notifyUpdated("space-deleted");
+    return { ok: true };
+  });
+}
+
+export function registerBotPatrolRpc(rpcCtx: Context, store: BotStateStore, pulse: ProactivePulseEngine): void {
+  rpcCtx.rpc.method("bot.patrol.runNow", async (raw) => {
+    const p = asObject(raw);
+    const res = await pulse.runPatrol({ force: p.force !== false });
+    const snapshot = await store.snapshot();
+    return { ...res, snapshot };
   });
 }

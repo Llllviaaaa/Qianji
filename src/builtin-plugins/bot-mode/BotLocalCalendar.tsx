@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { useFrontendService } from "@qianji/client";
-import { useBotController, useBotSnapshot } from "./botStore";
+import { botFeatureEpoch, useBotController, useBotSnapshot } from "./botStore";
 import { useEscapeToClose } from "./botUiActions";
 
 export function BotLocalCalendar({ ctx, onBack }: { ctx?: Context; onBack: () => void }) {
@@ -22,6 +22,7 @@ export function BotLocalCalendar({ ctx, onBack }: { ctx?: Context; onBack: () =>
   const sync = async () => {
     const localIcsPath = path.trim().replace(/^"(.+)"$/, "$1");
     if (!localIcsPath || busy) return;
+    const generation = botFeatureEpoch("calendar");
     setBusy(true);
     setError("");
     setFeedback("");
@@ -31,7 +32,9 @@ export function BotLocalCalendar({ ctx, onBack }: { ctx?: Context; onBack: () =>
         setError("保存日历路径失败，请重试。");
         return;
       }
+      if (generation !== botFeatureEpoch("calendar")) return;
       const result = await ctrl.testConnector("calendar");
+      if (generation !== botFeatureEpoch("calendar")) return;
       if (!result?.ok) {
         const message = result?.message || "同步失败，请检查路径后重试。";
         // Configuration patches merge keys. Explicitly restore the previous

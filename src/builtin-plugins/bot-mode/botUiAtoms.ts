@@ -1,18 +1,15 @@
 /**
  * Reactive UI & Snapshot state atoms for `bot-mode` (`src/builtin-plugins/bot-mode/botUiAtoms.ts`).
  */
-import type { UnattendedPermission } from "@qianji/protocol";
+import type {
+  BotConnectorPluginKey, UnattendedPermission, Frequency, BotActivityEntry, BotDocumentItem,
+  BotPluginConnectorCatalogItem, BotSnapshotResult, BotSpaceSummary, McpServerStatus,
+} from "@qianji/protocol";
+import { availableConnectors, connectorKeys, mountedConnectors, visibleConnectorUi } from "./botConnectorPlugins";
+import { accountKeys, availableAccounts, visibleAccountUi, type AccountProvider } from "./botAccountConnectors";
+import { featuresOf, visibleBotUi, visibleSnapshot, type BotFeature, type BotSnapshot } from "./botFeatures";
 import type { AttachmentPayload, SessionServiceSnapshot } from "@qianji/client";
 import { createReactiveStore, useStoreValue } from "@qianji/client-store";
-import type {
-  Frequency,
-  BotActivityEntry,
-  BotDocumentItem,
-  BotPluginConnectorCatalogItem,
-  BotSnapshotResult,
-  BotSpaceSummary,
-  McpServerStatus,
-} from "@qianji/protocol";
 import { FALLBACK_BOT_SNAPSHOT } from "./botFallbackData";
 
 export type BotCatalogModel = SessionServiceSnapshot["availableModels"][number];
@@ -58,6 +55,7 @@ export interface BotActiveFilePreviewTarget {
 }
 export type BotSettingsTab =
   | "general"
+  | "features"
   | "models"
   | "server"
   | "browser"
@@ -208,7 +206,7 @@ export const INITIAL_BOT_UI_STATE: BotUiState = {
     {
       id: "heartbeat",
       name: "Heartbeat",
-      prompt: "按节奏静默巡检收件箱、仓库动态与待办事项，仅在有价值发现时汇报。",
+      prompt: "按设定间隔检查已连接的服务与待办事项。",
       frequency: "interval",
       intervalMinutes: 30,
       cronOrInterval: "每30分钟",
@@ -244,14 +242,68 @@ export const INITIAL_BOT_UI_STATE: BotUiState = {
   dismissedApprovalIds: [],
 };
 
-export const botUiStore = createReactiveStore<BotUiState>(INITIAL_BOT_UI_STATE);
-export const botDataStore = createReactiveStore<BotSnapshotResult>(FALLBACK_BOT_SNAPSHOT);
+const rawUi = createReactiveStore<BotUiState>(INITIAL_BOT_UI_STATE);
+const rawData = createReactiveStore<BotSnapshot>(FALLBACK_BOT_SNAPSHOT);
+type Activation = BotFeature | BotConnectorPluginKey | AccountProvider;
+const epochs = new Map<Activation, number>();
+export function botFeatureEpoch(feature: Activation) { return epochs.get(feature) ?? 0; }
+export const botUiStore: typeof rawUi = {
+  ...rawUi,
+  set(next) {
+    const state = typeof next === "function" ? next(rawUi.get()) : next;
+    const flags = featuresOf(rawData.get());
+    const visible = visibleConnectorUi(Object.values(flags).every(Boolean) ? state : visibleBotUi(state, flags), rawData.get());
+    rawUi.set(visibleAccountUi(visible, rawData.get(), rawUi.get()));
+  },
+};
+export const botDataStore: typeof rawData = {
+  ...rawData,
+  set(next) {
+    const prev = rawData.get();
+    const state = typeof next === "function" ? next(prev) : next;
+    if (state === prev) return;
+    const before = featuresOf(prev);
+    const flags = featuresOf(state);
+    const changed = (Object.keys(flags) as BotFeature[]).filter(key => flags[key] !== before[key]);
+    for (const feature of changed) epochs.set(feature, botFeatureEpoch(feature) + 1);
+    const previous = availableConnectors(prev);
+    const current = availableConnectors(state);
+    const adapters = connectorKeys.filter(key => previous[key] !== current[key]);
+    for (const key of adapters) epochs.set(key, botFeatureEpoch(key) + 1);
+    const oldAccounts = availableAccounts(prev);
+    const accounts = availableAccounts(state);
+    const providers = accountKeys.filter(key => oldAccounts[key] !== accounts[key]);
+    for (const key of providers) epochs.set(key, botFeatureEpoch(key) + 1);
+    if (changed.length || adapters.length || providers.length) {
+      const ui = visibleConnectorUi(visibleBotUi(rawUi.get(), flags), state);
+      const pluginConnectors = providers.length && state.connectorPlugins !== undefined
+        ? ui.pluginConnectors.filter(item => !item.nativeOAuth || accounts[item.nativeOAuth]) : ui.pluginConnectors;
+      rawUi.set(visibleAccountUi({ ...ui, pluginConnectors }, state, rawUi.get()));
+    }
+    rawData.set(visibleSnapshot(state));
+  },
+};
+
+/** Only the fresh bot.getSnapshot response owns availability. Mutation replies can arrive out of order. */
+export function applyBotActionSnapshot(snapshot: BotSnapshot) {
+  const current = botDataStore.get();
+  const before = featuresOf(current);
+  const flags = featuresOf(snapshot);
+  if ((Object.keys(flags) as BotFeature[]).some(key => before[key] !== flags[key])) return;
+  const connectors = mountedConnectors(current);
+  const next = mountedConnectors(snapshot);
+  if (connectorKeys.some(key => connectors[key] !== next[key])) return;
+  const accounts = availableAccounts(current);
+  const received = availableAccounts(snapshot);
+  if (accountKeys.some(key => accounts[key] !== received[key])) return;
+  botDataStore.set({ ...snapshot, features: current.features, connectorPlugins: current.connectorPlugins });
+}
 
 export function useBotUiState(): BotUiState {
   return useStoreValue(botUiStore);
 }
 
-export function useBotSnapshot(): BotSnapshotResult {
+export function useBotSnapshot(): BotSnapshot {
   return useStoreValue(botDataStore);
 }
 

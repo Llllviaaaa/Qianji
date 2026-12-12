@@ -26,6 +26,8 @@ import {
 } from "./plugin-dev-actions.ts";
 import {
   CORDIS_EVENTS_CATALOG,
+  FEATURE_FACTORY_CATALOG,
+  FEATURE_SLOT_CATALOG,
   HOST_SERVICE_CATALOG,
   INSPECT_TOPICS,
   THEME_TOKENS_CATALOG,
@@ -110,7 +112,10 @@ export function apply(ctx: Context, config: PluginDevToolsConfig): void {
         };
       }
       if (topic === "all" || topic === "client_slots") {
-        payload.clientSlots = { slots: CORE_SLOT_CATALOG, sdk: CLIENT_SDK_EXPORTS };
+        payload.clientSlots = {
+          slots: CORE_SLOT_CATALOG, featureSlots: FEATURE_SLOT_CATALOG,
+          featureFactories: FEATURE_FACTORY_CATALOG, sdk: CLIENT_SDK_EXPORTS,
+        };
       }
       if (topic === "slot_tree") payload.slotTree = buildSlotTreeInspection();
       if (topic === "frontend_services") payload.frontendServices = buildFrontendServicesInspection();

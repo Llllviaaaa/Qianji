@@ -1,6 +1,7 @@
 /**
  * The tool registry and execution pipeline (ADR 0003, 0008):
  *
+ * 0. A registered policy must explicitly approve. Agent hosts require a live policy.
  * 1. `tools/pre-execute` (async bail): the first listener to return a
  *    decision wins; none means allow.
  * 2. `tools/execute` (waterfall): wraps the call, e.g. checkpoints, timeouts,
@@ -44,6 +45,8 @@ export interface ToolEnv {
   sessionId: string;
   cwd: string;
   signal: AbortSignal;
+  /** Suppress implicit project-executable diagnostics after writes. Observation and authorization still apply. */
+  skipWorkspaceDiagnostics?: boolean;
   /** Optional cooperative signal aborted when the user queues a mid-turn `steer` message. */
   steeringSignal?: AbortSignal;
   /** The call being executed; set by `Tools.execute`. */
@@ -118,20 +121,37 @@ const ACTIVATE_TOOLS_PARAMETERS: ToolDefinition["parameters"] = {
   required: ["names"],
 };
 
+export type ToolPolicy = (call: ToolCall, env: ToolEnv) => ToolDecision | Promise<ToolDecision>;
+
 export class Tools extends Service {
+  private policy?: { id: symbol; decide: ToolPolicy };
   private readonly definitions = new Map<string, ToolDefinition>();
-  /** sessionId → the only tools that session may see and call. */
-  private readonly restrictions = new Map<string, ReadonlySet<string>>();
+  /** Independent limits intersect. Disposing a temporary limit never drops another owner's policy. */
+  private readonly restrictions = new Map<string, Set<(toolName: string) => boolean>>();
   /** sessionId → deferred tool names activated for that session. */
   private readonly activated = new Map<string, Set<string>>();
   private pluginIdResolver: (() => string | undefined) | undefined;
   private sessionFilter: ((sessionId: string, definition: ToolDefinition) => boolean) | undefined;
 
-  constructor(ctx: Context) {
+  constructor(ctx: Context, private readonly config: { requirePolicy?: boolean } = {}) {
     super(ctx, "tools");
     ctx.on("session/deleted" as never, ((sessionId: string) => {
       this.activated.delete(sessionId);
     }) as never);
+  }
+
+  /** One policy owns the mandatory decision. Its lifetime follows the caller's fiber. */
+  registerPolicy(policy: ToolPolicy): () => void {
+    if (this.policy) throw new Error("A tool policy is already registered");
+    const slot = { id: Symbol("tool policy"), decide: policy };
+    this.policy = slot;
+    return bindCallerEffect(this.ctx, () => {
+      if (this.policy?.id === slot.id) this.policy = undefined;
+    }, "tools.registerPolicy");
+  }
+
+  hasPolicy(): boolean {
+    return typeof this.policy?.decide === "function";
   }
 
   /** Set ambient plugin-ID resolver used to stamp `definition.pluginId` during `register()`. */
@@ -212,13 +232,18 @@ export class Tools extends Service {
    * Limit `sessionId` to the tools named in `names` (a subagent's toolbox).
    * Returns the disposer.
    */
-  restrict(sessionId: string, names: Iterable<string>): () => void {
+  restrict(sessionId: string, names: Iterable<string>, options: { readOnly?: boolean } = {}): () => void {
     const allowed = new Set(names);
-    this.restrictions.set(sessionId, allowed);
+    const readOnly = options.readOnly === true;
+    const accepts = (name: string) => allowed.has(name) && (!readOnly || this.definitions.get(name)?.readOnly === true);
+    const limits = this.restrictions.get(sessionId) ?? new Set<(toolName: string) => boolean>();
+    limits.add(accepts);
+    this.restrictions.set(sessionId, limits);
     return bindCallerEffect(
       this.ctx,
       () => {
-        if (this.restrictions.get(sessionId) === allowed) this.restrictions.delete(sessionId);
+        limits.delete(accepts);
+        if (!limits.size && this.restrictions.get(sessionId) === limits) this.restrictions.delete(sessionId);
       },
       `tools.restrict:${sessionId}`,
     );
@@ -226,8 +251,8 @@ export class Tools extends Service {
 
   /** Whether `sessionId` may use `name`. */
   allows(sessionId: string | undefined, name: string): boolean {
-    const allowed = sessionId === undefined ? undefined : this.restrictions.get(sessionId);
-    if (allowed !== undefined && !allowed.has(name)) return false;
+    const limits = sessionId === undefined ? undefined : this.restrictions.get(sessionId);
+    if (limits) for (const accepts of limits) if (!accepts(name)) return false;
     if (sessionId !== undefined && this.sessionFilter !== undefined) {
       const def = this.definitions.get(name);
       if (def !== undefined && !this.sessionFilter(sessionId, def)) return false;
@@ -344,6 +369,22 @@ export class Tools extends Service {
     return [...this.definitions.values()].filter((def) => def.deferred && this.allows(sessionId, def.name));
   }
 
+  private async checkPolicyAndHooks(call: ToolCall, env: ToolEnv): Promise<ToolDecision | undefined> {
+    const policy = this.policy;
+    if (policy) {
+      const decision = await policy.decide(call, env);
+      if (decision && "deny" in decision) return decision;
+      if (decision?.allow !== true) return { deny: true, reason: "Tool policy did not approve this call" };
+    } else if (this.config.requirePolicy) {
+      return { deny: true, reason: "Tool permission policy is unavailable" };
+    }
+    const result = await this.ctx.serial("tools/pre-execute", call, env);
+    if (policy?.id !== this.policy?.id || env.signal.aborted) {
+      return { deny: true, reason: "Tool policy changed or call was cancelled" };
+    }
+    return result;
+  }
+
   private async run(call: ToolCall, env: ToolEnv): Promise<ToolOutput> {
     if (call.name === ACTIVATE_TOOLS_NAME) {
       const availableDeferred = this.deferredCatalogFor(env.sessionId);
@@ -355,7 +396,7 @@ export class Tools extends Service {
       const preProblem = argumentProblem(schema.parameters as ToolDefinition["parameters"], call.args);
       if (preProblem !== undefined) return textOutput(`Invalid arguments for ${call.name}: ${preProblem}.`, true);
       try {
-        const decision = await this.ctx.serial("tools/pre-execute", call, env);
+        const decision = await this.checkPolicyAndHooks(call, env);
         if (decision !== undefined && "deny" in decision) return textOutput(`Denied: ${decision.reason}`, true);
         const postProblem = argumentProblem(schema.parameters as ToolDefinition["parameters"], call.args);
         if (postProblem !== undefined) return textOutput(`Invalid arguments for ${call.name}: ${postProblem}.`, true);
@@ -390,7 +431,7 @@ export class Tools extends Service {
       this.activate(env.sessionId, [definition.group ?? definition.name]);
     }
     try {
-      const decision = await this.ctx.serial("tools/pre-execute", call, env);
+      const decision = await this.checkPolicyAndHooks(call, env);
       if (decision !== undefined && "deny" in decision) return textOutput(`Denied: ${decision.reason}`, true);
       const postProblem = argumentProblem(definition.parameters, call.args);
       if (postProblem !== undefined) return textOutput(`Invalid arguments for ${call.name}: ${postProblem}.`, true);

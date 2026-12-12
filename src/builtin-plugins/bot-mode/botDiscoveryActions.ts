@@ -16,7 +16,7 @@ import type {
   BotIdeaSentiment,
 } from "@qianji/protocol";
 import { useBotMutation } from "./botMutation";
-import { botDataStore, botUiStore, patchBotUi, type BotRailView } from "./botUiAtoms";
+import { applyBotActionSnapshot, botDataStore, botUiStore, patchBotUi, type BotRailView } from "./botUiAtoms";
 
 const WEEKDAY_ZH = ["日", "一", "二", "三", "四", "五", "六"] as const;
 
@@ -162,19 +162,13 @@ export function useBotDiscoveryActions({ rpcService, navigationService, refresh 
   );
 
   const generateFeedEdition = useCallback(async (editionKind?: BotFeedEditionKind) => {
-    if (botUiStore.get().serverBusy) return null;
-    patchBotUi({ serverBusy: true });
-    try {
-      const res = await mutate("生成动态刊", () => rpcService?.call("bot.feed.generateEdition", {
-        ...(editionKind !== undefined ? { editionKind } : {}), force: true,
-      }), (r) => !!r.snapshot && Number.isFinite(r.added));
-      if (!res) return null;
-      botDataStore.set(res.snapshot);
-      navigationService?.showToast(res.added ? "已生成今日专属动态刊" : "本次没有新动态", "info");
-      return res;
-    } finally {
-      patchBotUi({ serverBusy: false });
-    }
+    const res = await mutate("生成动态刊", () => rpcService?.call("bot.feed.generateEdition", {
+      ...(editionKind !== undefined ? { editionKind } : {}), force: true,
+    }), (r) => !!r.snapshot && Number.isFinite(r.added), "feed-generate");
+    if (!res) return null;
+    applyBotActionSnapshot(res.snapshot);
+    navigationService?.showToast(res.added ? "已生成今日专属动态刊" : "本次没有新动态", "info");
+    return res;
   }, [mutate, navigationService, rpcService]);
 
   const toggleFeedLike = useCallback(async (id: string) => {
@@ -194,7 +188,7 @@ export function useBotDiscoveryActions({ rpcService, navigationService, refresh 
       instructions: instructions.trim(), refreshNow,
     }), (r) => !!r.snapshot);
     if (!res) return false;
-    botDataStore.set(res.snapshot);
+    applyBotActionSnapshot(res.snapshot);
     navigationService?.showToast("已保存动态版块说明", "info");
     return true;
   }, [mutate, navigationService, rpcService]);
@@ -204,7 +198,7 @@ export function useBotDiscoveryActions({ rpcService, navigationService, refresh 
     const res = await mutate("更新点子偏好", () => rpcService?.call("bot.ideas.feedback", { id, sentiment }),
       (r) => r.ok && !!r.snapshot);
     if (!res) return;
-    botDataStore.set(res.snapshot);
+    applyBotActionSnapshot(res.snapshot);
     if (sentiment === "not_interested") {
       patchBotUi({
         lastDismissedIdea: { id, title: title ?? "该点子" },
@@ -220,7 +214,7 @@ export function useBotDiscoveryActions({ rpcService, navigationService, refresh 
     const res = await mutate("恢复点子", () => rpcService?.call("bot.ideas.restore", { id }), (r) => r.ok && !!r.snapshot);
     if (!res) return;
     patchBotUi({ lastDismissedIdea: null });
-    botDataStore.set(res.snapshot);
+    applyBotActionSnapshot(res.snapshot);
     navigationService?.showToast("已恢复该点子", "info");
   }, [mutate, navigationService, rpcService]);
 
@@ -229,7 +223,7 @@ export function useBotDiscoveryActions({ rpcService, navigationService, refresh 
     const res = await mutate("启动点子", () => rpcService?.call("bot.ideas.launch", { id }),
       (r) => r.ok && !!r.snapshot, "launch:" + id);
     if (!res) return null;
-    botDataStore.set(res.snapshot);
+    applyBotActionSnapshot(res.snapshot);
     const promptToSend = res.launchPrompt?.trim() || fallbackPrompt || existing?.seedPrompt || "";
     patchBotUi({ activeIdeaId: null });
     if (promptToSend.trim() !== "") startInBotNow(promptToSend);
@@ -239,7 +233,7 @@ export function useBotDiscoveryActions({ rpcService, navigationService, refresh 
   const refreshIdeas = useCallback(async () => {
     const res = await mutate("刷新点子", () => rpcService?.call("bot.ideas.refresh", {}), (r) => !!r.snapshot);
     if (!res) return;
-    botDataStore.set(res.snapshot);
+    applyBotActionSnapshot(res.snapshot);
     navigationService?.showToast(res.added ? "已更新点子建议" : "暂无新点子", "info");
   }, [mutate, navigationService, rpcService]);
 

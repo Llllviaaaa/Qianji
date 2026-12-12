@@ -219,11 +219,11 @@ export function PluginMarketPanel({
           <div className="plugin-market-grid">
             {group.items.map(item => <PluginMarketCard key={marketKey(item)} selection={selection(item)}
               saved={saved.includes(favoriteKey(item))} toggle={() => toggle(item)}
-              detail={() => select(selection(item))} manage={() => actions.onManage(item.id)}
+              detail={inspectUpdate => select({ ...selection(item), inspectUpdate })} manage={() => actions.onManage(item.id)}
               botMode={botMode} onDismiss={onDismiss} />)}
           </div>
         </div>)}
-      {selected && <PluginMarketDetail {...actions} selection={selected} stale={stale}
+      {selected && <PluginMarketDetail key={marketKey(selected.item)} {...actions} selection={selected} stale={stale}
         onResult={(result, label) => {
           actions.onResult(result, label);
           void query.refetch();

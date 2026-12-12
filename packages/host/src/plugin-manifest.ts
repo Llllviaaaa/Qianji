@@ -3,14 +3,17 @@
  * folders) under `<dataDir>/plugins/*` and trusted `<workspace>/.qianji/plugins/*`
  * (ADR 0016).
  */
+import { parseConnectorProcess, type ConnectorProcess } from "./connector-process.ts";
 import { leavesDirectory } from "@qianji/kernel";
+import { hostVersionIssue, type HostRequirements } from "./plugin-host-version.ts";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, isAbsolute, join, parse, relative, resolve } from "node:path";
-import { errorMessage, isRecord, type PluginConnectorManifest, type PluginTargetMode, type PluginTier } from "@qianji/protocol";
+import { errorMessage, isRecord, type PluginConnectorManifest, type PluginDependency, type PluginInfo, type PluginTargetMode, type PluginTier } from "@qianji/protocol";
 import { parseManifestConnectors, parseManifestTargets } from "./plugin-scope-parse.ts";
 import { canonicalPath, pathComparisonKey } from "./plugin-paths.ts";
 
 export interface DiscoveredPluginManifest {
+  hostRequirements?: HostRequirements;
   id: string;
   name: string;
   version: string;
@@ -19,7 +22,11 @@ export interface DiscoveredPluginManifest {
   dir: string;
   workspace?: string;
   hostEntry?: string;
+  connectorProcess?: ConnectorProcess;
   clientEntry?: string;
+  clientSlots?: string[];
+  bundledListing?: PluginInfo["bundledListing"];
+  builtinDependencies?: PluginDependency[];
   skillsDir?: string;
   assetsDir?: string;
   dshClientCompat: boolean;
@@ -29,6 +36,35 @@ export interface DiscoveredPluginManifest {
   provides?: string[];
   targets?: PluginTargetMode[];
   connectors?: PluginConnectorManifest[];
+}
+
+/** Optional display metadata must never prevent an otherwise valid plugin from loading. */
+function readBundledListing(pkg: Record<string, unknown>): PluginInfo["bundledListing"] {
+  const { market, author, keywords } = pkg;
+  const label = (value: unknown): value is string =>
+    typeof value === "string" && value.length <= 512 && value.trim().length > 0;
+  const labels = (value: unknown): value is string[] =>
+    Array.isArray(value) && value.length > 0 && value.length <= 64 && value.every(label);
+  if (!isRecord(market) || !label(author) || !labels(keywords)) return;
+  const { category, capabilities, compatibility, order } = market;
+  if (!label(category) || !label(compatibility) || !labels(capabilities)) return;
+  return {
+    author, keywords, category, capabilities, compatibility,
+    ...(typeof order === "number" && Number.isSafeInteger(order) ? { order } : {}),
+  };
+}
+
+/** A bundled package can require a trusted peer without importing its implementation. */
+function readBuiltinDependencies(id: string, value: unknown): PluginDependency[] | undefined {
+  if (value === undefined) return;
+  if (!Array.isArray(value)) throw new Error(id + " has invalid builtinDependencies");
+  return value.map((entry) => {
+    if (!isRecord(entry) || typeof entry.id !== "string" || !entry.id.trim() || entry.id === id ||
+      typeof entry.required !== "boolean" || typeof entry.reason !== "string" || !entry.reason.trim()) {
+      throw new Error(id + " has invalid builtinDependencies");
+    }
+    return { id: entry.id, required: entry.required, reason: entry.reason };
+  });
 }
 
 const HOST_CANDIDATES = [
@@ -165,7 +201,7 @@ function isDshEcosystemPackage(pkg: Record<string, unknown>): boolean {
 }
 
 /** Read a single plugin directory into a validated manifest, or throw a descriptive Error. */
-export function readPluginManifest(dir: string, tier: PluginTier, workspace?: string): DiscoveredPluginManifest {
+export function readPluginManifest(dir: string, tier: PluginTier, workspace?: string, hostVersion?: string): DiscoveredPluginManifest {
   const rootDir = canonicalPath(dir);
   let stat;
   try {
@@ -201,6 +237,11 @@ export function readPluginManifest(dir: string, tier: PluginTier, workspace?: st
   if (!isValidPluginId(rawId)) {
     throw new Error(`Invalid plugin id "${rawId}" in ${rootDir}`);
   }
+  const { minHostVersion, maxHostVersion } = qianjiField ?? {};
+  const hostRequirements = minHostVersion === undefined && maxHostVersion === undefined
+    ? undefined : { minHostVersion, maxHostVersion };
+  const issue = hostVersion && hostVersionIssue(rawId, hostVersion, hostRequirements);
+  if (issue) throw new Error(issue);
 
   const name = typeof qianjiField?.name === "string" && qianjiField.name.trim() !== ""
     ? qianjiField.name.trim()
@@ -312,6 +353,9 @@ export function readPluginManifest(dir: string, tier: PluginTier, workspace?: st
 
   const configSchema = isRecord(qianjiField?.configSchema) ? qianjiField.configSchema : undefined;
   const defaultConfig = isRecord(qianjiField?.defaultConfig) ? qianjiField.defaultConfig : undefined;
+  const contributions = qianjiField?.contributes;
+  const clientSlots = clientEntry && isRecord(contributions) && Array.isArray(contributions.slots)
+    ? [...new Set(contributions.slots.filter((slot): slot is string => typeof slot === "string" && !!slot.trim()))] : [];
   const inject = Array.isArray(qianjiField?.inject)
     ? qianjiField.inject.filter((item): item is string => typeof item === "string" && item.trim() !== "")
     : undefined;
@@ -319,10 +363,17 @@ export function readPluginManifest(dir: string, tier: PluginTier, workspace?: st
     ? qianjiField.provides.filter((item): item is string => typeof item === "string" && item.trim() !== "")
     : undefined;
   const targets = parseManifestTargets(qianjiField?.targets);
+  const bundledListing = tier === "builtin" ? readBundledListing(pkg) : undefined;
+  const builtinDependencies = tier === "builtin" ? readBuiltinDependencies(rawId, qianjiField?.builtinDependencies) : undefined;
   const connectors = parseManifestConnectors(qianjiField?.connectors, name);
+  const connectorProcess = parseConnectorProcess(qianjiField?.connectorProcess, hostEntry, connectors, !!clientEntry);
+  if (connectorProcess && (provides?.length || targets?.some(mode => mode !== "bot"))) {
+    throw new Error("进程连接器限 Bot 使用，不可提供 Host 内部服务");
+  }
 
   return {
     id: rawId,
+    ...(hostRequirements ? { hostRequirements } : {}),
     name,
     version,
     ...(description === undefined ? {} : { description }),
@@ -331,6 +382,9 @@ export function readPluginManifest(dir: string, tier: PluginTier, workspace?: st
     ...(workspace === undefined ? {} : { workspace: canonicalPath(workspace) }),
     ...(hostEntry === undefined ? {} : { hostEntry }),
     ...(clientEntry === undefined ? {} : { clientEntry }),
+    ...(clientSlots.length ? { clientSlots } : {}),
+    ...(bundledListing ? { bundledListing } : {}),
+    ...(builtinDependencies ? { builtinDependencies } : {}),
     ...(skillsDir === undefined ? {} : { skillsDir }),
     ...(assetsDir === undefined ? {} : { assetsDir }),
     dshClientCompat: dshCompat,
@@ -340,6 +394,7 @@ export function readPluginManifest(dir: string, tier: PluginTier, workspace?: st
     ...(provides === undefined || provides.length === 0 ? {} : { provides }),
     ...(targets === undefined ? {} : { targets }),
     ...(connectors === undefined ? {} : { connectors }),
+    ...(connectorProcess ? { connectorProcess, targets: ["bot" as const], inject: ["tools", "connectors"] } : {}),
   };
 }
 

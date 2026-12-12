@@ -412,6 +412,8 @@ describe("Industry-Standard MCP Connectors, OAuth 2.1 Refresh & Gmail Inbox Sync
         [AgentLoop],
         [Mcp, { confirmTools: false }],
         [botPlugin, { dataDir, distroName: "qianji-bot-unit-noop" }],
+        [botPlugin.botGitHub],
+        [botPlugin.botGoogleWorkspace],
       ],
     });
     await host.start();
@@ -734,6 +736,8 @@ describe("Industry-Standard MCP Connectors, OAuth 2.1 Refresh & Gmail Inbox Sync
         [AgentLoop],
         [Mcp, { confirmTools: false }],
         [botPlugin, { dataDir, distroName: "qianji-bot-unit-noop" }],
+        [botPlugin.botGitHub],
+        [botPlugin.botGoogleWorkspace],
       ],
     });
     await host.start();
@@ -1046,6 +1050,8 @@ describe("Industry-Standard MCP Connectors, OAuth 2.1 Refresh & Gmail Inbox Sync
         [AgentLoop],
         [Mcp, { confirmTools: false }],
         [botPlugin, { dataDir, distroName: "qianji-bot-unit-noop" }],
+        [botPlugin.botGitHub],
+        [botPlugin.botGoogleWorkspace],
       ],
     });
     await host.start();

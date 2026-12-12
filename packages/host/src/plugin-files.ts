@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { readDirectoryIdentity } from "@qianji/kernel";
 
 export function managedPluginsRoot(dataDir: string): string {
   return join(dataDir, "plugins");
@@ -18,23 +19,46 @@ export function makeStagingDir(dataDir: string): string {
   return dir;
 }
 
-/** Keep the old directory until the metadata write has also succeeded. */
-export function atomicReplaceDir(sourceDir: string, targetDir: string, commit?: () => void): void {
-  mkdirSync(dirname(targetDir), { recursive: true });
-  const backupDir = join(dirname(targetDir), ".backup-" + randomBytes(10).toString("hex"));
-  const hasOld = existsSync(targetDir);
-  if (hasOld) renameSync(targetDir, backupDir);
+/** Cleanup after a successful swap must not turn it into an apparent failed install. */
+export function discardPluginStage(path: string): void {
   try {
-    renameSync(sourceDir, targetDir);
-    try {
-      commit?.();
-    } catch (error) {
-      renameSync(targetDir, sourceDir);
-      throw error;
-    }
+    rmSync(path, { recursive: true, force: true, maxRetries: 3 });
+  } catch {
+    process.emitWarning(`无法清理插件暂存目录 ${path}`);
+  }
+}
+
+/** Keep the old directory out of discovery, but available until activation has also succeeded. */
+export function beginDirectorySwap(targetDir: string, sourceDir?: string) {
+  mkdirSync(dirname(targetDir), { recursive: true });
+  const backup = join(dirname(targetDir), ".backup-" + randomBytes(10).toString("hex"));
+  const previous = readDirectoryIdentity(targetDir);
+  const incoming = sourceDir ? readDirectoryIdentity(sourceDir) : undefined;
+  const hasOld = previous !== undefined;
+  if (hasOld) renameSync(targetDir, backup);
+  try {
+    if (sourceDir) renameSync(sourceDir, targetDir);
   } catch (error) {
-    if (hasOld && !existsSync(targetDir)) renameSync(backupDir, targetDir);
+    if (hasOld) renameSync(backup, targetDir);
     throw error;
   }
-  if (hasOld) rmSync(backupDir, { recursive: true, force: true });
+  function assertOwnership() {
+    if (readDirectoryIdentity(targetDir) !== incoming || readDirectoryIdentity(backup) !== previous) {
+      throw new Error("插件目录在操作期间已被其他程序更换，已保留文件，请检查 " + targetDir +
+        (hasOld ? " 和 " + backup : ""));
+    }
+  }
+  return {
+    assertOwnership,
+    finish() {
+      assertOwnership();
+      if (hasOld) discardPluginStage(backup);
+    },
+    restore() {
+      assertOwnership();
+      // A locked directory must never cause the old backup to be deleted.
+      if (sourceDir && existsSync(targetDir)) renameSync(targetDir, sourceDir);
+      if (hasOld) renameSync(backup, targetDir);
+    },
+  };
 }

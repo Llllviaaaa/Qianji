@@ -1,74 +1,22 @@
 /** 1:1 Meta Muse Modal Overlays (`src/builtin-plugins/bot-mode/BotModals.tsx`). */
-import { useEffect, useState, type ReactElement } from "react";
+import { useEffect, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
-import { X } from "lucide-react";
+import { CloseCircleBtn } from "./BotPersonalizationEditor";
 import type { BoundRenderFactoryFn } from "@qianji/client-slots";
 import { BotActivityDetailModal } from "./BotActivityDetailModal";
 import { BotIssueForm } from "./BotIssueForm";
-import { BotFilePreviewModal } from "./BotFilePreviewModal";
-import { BotLiveViewModal } from "./BotLiveViewModal";
-import { BotScheduledModal } from "./BotScheduledModal";
+import { BotFeatureView } from "./botFeatureViews";
+import { featuresOf } from "./botFeatures";
 import { BotSearchDialog } from "./BotSearchDialog";
 import { BotSettingsShell } from "./BotSettingsShell";
 import {
   closeActiveBotModal,
-  botUiStore,
   useBotController,
   useBotSnapshot,
   useBotUiState,
 } from "./botStore";
 import { useLive2DDirectorState } from "./live2d/live2dDirectorStore";
 import { Live2DShowcaseModal } from "./live2d/Live2DShowcaseModal";
-
-function CloseCircleBtn({ label, onClick }: { readonly label: string; readonly onClick: () => void }): ReactElement {
-  return (
-    <button type="button" aria-label={label} className="qj-muse-modal-close" onClick={onClick}>
-      <X size={16} strokeWidth={1.85} />
-    </button>
-  );
-}
-
-function MarkdownContractEditor({
-  title,
-  initialValue,
-  onSave,
-  onClose,
-  saving,
-}: {
-  readonly title: string;
-  readonly initialValue: string;
-  readonly onSave: (next: string) => void;
-  readonly saving: boolean;
-  readonly onClose: () => void;
-}): ReactElement {
-  const [draft, setDraft] = useState(initialValue);
-
-  return (
-    <div className="qj-bot-dialog qj-muse-editor-modal" onClick={(e) => e.stopPropagation()}>
-      <div className="qj-muse-modal-head">
-        <div className="qj-muse-modal-title">{title}</div>
-        <CloseCircleBtn label="关闭编辑器" onClick={onClose} />
-      </div>
-
-      <textarea
-        rows={10}
-        disabled={saving}
-        value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-        className="qj-muse-contract-textarea"
-      />
-
-      <div className="qj-muse-modal-foot">
-        <button type="button" className="qj-soft-btn qj-sheet-pill-xs" onClick={onClose}>
-          取消
-        </button>
-        <button type="button" className="qj-muse-blue-pill-btn sm" disabled={saving} onClick={() => onSave(draft)}>
-          {saving ? "保存中…" : "保存"}
-        </button>
-      </div>
-    </div>
-  );
-}
 
 export function BotModals({
   ctx,
@@ -111,7 +59,8 @@ export function BotModals({
   }
 
   if (ui.modal === "scheduled") {
-    return <BotScheduledModal key={`sched-${ui.modalNonce}`} ctx={ctx} />;
+    const view = ui.selectedScheduledTaskId === "heartbeat" || !featuresOf(snapshot).schedule ? "patrol" : "schedule";
+    return <BotFeatureView view={view} key={`sched-${ui.modalNonce}`} ctx={ctx} />;
   }
 
   if (ui.modal === "activity-detail") {
@@ -119,23 +68,7 @@ export function BotModals({
   }
 
   if (ui.modal === "soul" || ui.modal === "memory") {
-    const isSoul = ui.modal === "soul";
-    return (
-      <div className="qj-bot-modal-backdrop" onClick={closeModal}>
-        <MarkdownContractEditor
-          key={`${ui.modal}-${ui.modalNonce}`}
-          title={isSoul ? "SOUL.md" : "记忆 (MEMORY.md)"}
-          initialValue={isSoul ? snapshot.soulContent : ui.memoryContent}
-          onClose={closeModal}
-          saving={ui.pendingActions.includes(ui.modal)}
-          onSave={async (next) => {
-            const saved = await (isSoul ? ctrl.saveSoul(next) : ctrl.saveMemory(next));
-            const current = botUiStore.get();
-            if (saved && current.modal === ui.modal && current.modalNonce === ui.modalNonce) closeModal();
-          }}
-        />
-      </div>
-    );
+    return <BotFeatureView view={ui.modal} key={ui.modalNonce} ctx={ctx} />;
   }
 
   if (ui.modal === "shortcuts") {
@@ -168,34 +101,11 @@ export function BotModals({
   }
 
   if (ui.modal === "live-view") {
-    return <BotLiveViewModal ctx={ctx} onClose={closeModal} />;
+    return <BotFeatureView view="live-view" ctx={ctx} />;
   }
 
-  if (ui.modal === "file-preview" && ui.activeFilePreview !== null) {
-    return (
-      <BotFilePreviewModal
-        ctx={ctx}
-        target={ui.activeFilePreview}
-        modalKey={`file-${ui.activeFilePreview.path}-${ui.modalNonce}`}
-      />
-    );
-  }
-
-  if (ui.modal === "doc-preview" && ui.activeDoc !== null) {
-    const doc = ui.activeDoc;
-    return (
-      <BotFilePreviewModal
-        ctx={ctx}
-        target={{
-          path: doc.path || doc.name,
-          title: doc.name,
-          inlineText: doc.content,
-          sizeLabel: doc.sizeLabel,
-          updatedLabel: doc.updatedLabel,
-        }}
-        modalKey={`doc-${doc.id}-${ui.modalNonce}`}
-      />
-    );
+  if (ui.modal === "file-preview" || ui.modal === "doc-preview") {
+    return <BotFeatureView ctx={ctx} view="file-preview" />;
   }
 
   if (ui.modal === "space-detail" && ui.activeSpace !== null) {

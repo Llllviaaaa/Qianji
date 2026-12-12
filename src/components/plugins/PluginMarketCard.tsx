@@ -30,7 +30,7 @@ interface CardProps {
   selection: MarketSelection;
   saved: boolean;
   toggle: () => void;
-  detail: () => void;
+  detail: (inspectUpdate?: boolean) => void;
   manage: () => void;
   botMode: boolean;
   onDismiss?: () => void;
@@ -49,7 +49,7 @@ export function PluginMarketCard({ selection, saved, toggle, detail, manage, bot
   const preview = item.screenshots?.[0];
   return (
     <article data-market-id={id} className={"plugin-market-item" + (builtin ? " is-builtin" : "")}>
-      <button type="button" className="plugin-market-intro" aria-label={"查看" + name + "详情"} onClick={detail}>
+      <button type="button" className="plugin-market-intro" aria-label={"查看" + name + "详情"} onClick={() => detail()}>
         {preview && <span className="market-preview-frame">
           <MarketScreenshot key={preview} url={preview} name={name} />
         </span>}
@@ -82,7 +82,7 @@ export function PluginMarketCard({ selection, saved, toggle, detail, manage, bot
             }}>打开</button>}
           <button type="button" aria-label={label + " " + name}
             className={action === "manage" || action === "blocked" ? "plugin-ghost-btn" : "plugin-market-get"}
-            onClick={action === "manage" ? manage : detail}>
+            onClick={action === "manage" ? manage : () => detail(action === "update")}>
             {label}
           </button>
         </span>

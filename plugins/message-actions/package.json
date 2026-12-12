@@ -1,14 +1,23 @@
 {
   "name": "message-actions",
-  "version": "0.1.0",
-  "description": "助手消息操作扩展：一键分享回复、复制消息定位锚点与引用摘录追问。",
+  "version": "0.2.0",
+  "description": "分享、定位与引用追问，按所在会话分别保存草稿。",
+  "author": "千机",
+  "keywords": ["消息", "分享"],
+  "market": {
+    "category": "对话辅助",
+    "capabilities": ["在消息旁显示快捷操作", "复制和分享消息"],
+    "compatibility": "随当前版本提供",
+    "order": 190
+  },
   "qianji": {
     "id": "message-actions",
     "name": "消息快捷操作与分享",
-    "description": "为助手消息操作栏挂载分享回复、锚点定位高亮与引用追问按钮，每项操作均可独立开关。",
+    "description": "分享、定位与引用追问，每项操作均可单独关闭。",
+    "targets": ["agent"],
     "client": "./client.tsx",
     "contributes": {
-      "slots": ["message.actions"]
+      "slots": ["conversation.message.actions"]
     },
     "defaultConfig": {
       "enableShare": true,

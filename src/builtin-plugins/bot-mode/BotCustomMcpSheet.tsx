@@ -10,7 +10,8 @@ import { Switch } from "@qianji/client-primitives";
 import type { McpServerConfig, McpServerStatus } from "@qianji/protocol";
 import { reconnectBotMcp, stdioFields } from "./botMcpConnection";
 import { ConnectorBrandIcon } from "./BotConnectorLogos";
-import { botDataStore, useBotController } from "./botStore";
+import { applyBotActionSnapshot } from "./botUiAtoms";
+import { useBotController } from "./botStore";
 
 interface HeaderPair {
   readonly id: string;
@@ -120,7 +121,7 @@ export function BotCustomMcpSheet({
         server: nextServer,
       });
       if (!saved?.snapshot) throw new Error("未收到保存确认，请检查后台连接");
-      botDataStore.set(saved.snapshot);
+      applyBotActionSnapshot(saved.snapshot);
       const connected = await reconnectBotMcp(rpcService, serverId);
       await ctrl.refresh();
       if (!connected) {
@@ -145,7 +146,7 @@ export function BotCustomMcpSheet({
       navigationService?.showToast("未确认移除 MCP，请检查连接后重试", "error");
       return;
     }
-    botDataStore.set(removed.snapshot);
+    applyBotActionSnapshot(removed.snapshot);
     await rpcService.call("bot.connector.oauthDisconnect", { serverId }).catch(() => {
       navigationService?.showToast("配置已移除，但未确认授权已解除", "warning");
     });

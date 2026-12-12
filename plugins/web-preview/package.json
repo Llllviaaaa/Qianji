@@ -2,7 +2,16 @@
   "name": "web-preview",
   "version": "0.1.0",
   "description": "Web 浏览器预览：自动识别工作区前端工程，提供 /preview 指令与右侧浏览器预览门控。",
+  "author": "千机",
+  "keywords": ["网页", "预览"],
+  "market": {
+    "category": "代码开发",
+    "capabilities": ["在工作台打开网页", "预览本地开发页面"],
+    "compatibility": "随当前版本提供",
+    "order": 140
+  },
   "qianji": {
+    "targets": ["agent", "bot"],
     "id": "web-preview",
     "name": "Web 浏览器预览",
     "description": "自动识别工作区中的 Web 框架与开发启动脚本，提供 /preview 斜杠指令以及右侧「预览 (Ctrl+T)」浏览器面板。",

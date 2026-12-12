@@ -5,6 +5,7 @@
  */
 import type { PluginInfo } from "@qianji/protocol";
 import { resolveContextPluginId, tagFiberPluginId } from "../kernel/runtime/fiberIdentity";
+import { setPluginTier } from "../kernel/runtime/slotOverrides";
 import {
   currentStyleSeq,
   injectPluginScopedStyle,
@@ -45,6 +46,7 @@ import {
   unbindClientErrorReporting,
 } from "./clientPluginState";
 import { errorMessage } from "@qianji/protocol";
+import { ClientPluginActivations } from "./clientPluginActivations";
 
 export { injectPluginScopedStyle, removeAllPluginScopedStyles, wrapPluginScopedCss } from "../kernel/runtime/pluginStyles";
 export { resolveContextPluginId, tagFiberPluginId };
@@ -128,7 +130,9 @@ export function createClientPluginRuntime<P = unknown>(
   const seenPluginIds = new Set<string>();
   let workspace: string | undefined;
   let disposed = false;
-  let syncChain: Promise<void> = Promise.resolve();
+  const activations = new ClientPluginActivations(root, mounted);
+  const owners = new Map<string, PluginInfo["tier"]>();
+  let listing = 0;
 
   const mountTaggedFiber = (pluginId: string, plugin: P, config: Record<string, unknown>): ClientFiberLike => {
     mountingPluginId = pluginId;
@@ -150,32 +154,54 @@ export function createClientPluginRuntime<P = unknown>(
     configKey: string,
     reloadEpoch: number,
     current: MountedClientPlugin<P> | undefined,
+    sourceWorkspace: string | undefined,
+    signal: AbortSignal,
   ): Promise<void> => {
     const bundleStyleSnap = snapshotBundleScopedStyles(item.id);
     const seqBefore = currentStyleSeq();
     let loadedEtag = item.clientEtag;
+    let pending: ClientFiberLike | undefined;
+    const cancel = () => {
+      if (pending) void activations.retire(item.id, pending);
+      evaluator.invalidatePlugin(item.id);
+      if (current && mounted.get(sourceKey) === current) {
+        rollbackBundleScopedStyles(item.id, bundleStyleSnap, seqBefore);
+      } else {
+        setClientRuntimeMeta(item.id, undefined);
+        removeAllPluginScopedStyles(item.id);
+      }
+    };
+    signal.addEventListener("abort", cancel, { once: true });
 
     try {
-      const loaded = await evaluator.loadFactory(item, sourceKey, workspace);
+      const loaded = await evaluator.loadFactory(item, sourceKey, sourceWorkspace, signal);
       loadedEtag = loaded.etag;
-      if (disposed) return;
+      if (signal.aborted) return;
       const exported = loaded.factory(evaluator.requireShared);
       const nextPlugin = resolveCordisPlugin<P>(item.id, exported);
+      if (signal.aborted) return;
 
       if (current !== undefined) {
-        await current.fiber.dispose().catch(() => undefined);
+        mounted.delete(sourceKey);
+        await activations.retire(item.id, current.fiber);
+        if (signal.aborted) return;
       }
       let nextFiber: ClientFiberLike | undefined;
       try {
+        setPluginTier(item.id, item.tier);
         nextFiber = mountTaggedFiber(item.id, nextPlugin, config);
+        pending = nextFiber;
+        if (signal.aborted) return void activations.retire(item.id, nextFiber);
         if (typeof nextFiber.then === "function") {
           if (nextFiber.state === 0) {
             const asyncFiber = nextFiber;
             nextFiber.then(undefined, (err: unknown) => {
-              void asyncFiber.dispose().catch(() => undefined);
-              if (mounted.get(sourceKey)?.fiber === asyncFiber) {
-                mounted.delete(sourceKey);
-              }
+              if (disposed || signal.aborted || mounted.get(sourceKey)?.fiber !== asyncFiber) return;
+              mounted.delete(sourceKey);
+              void activations.retire(item.id, asyncFiber);
+              setClientRuntimeMeta(item.id, undefined);
+              removeAllPluginScopedStyles(item.id);
+              evaluator.invalidatePlugin(item.id);
               const msg = errorMessage(err);
               const stack = err instanceof Error ? err.stack : undefined;
               setClientActivationError(item.id, {
@@ -191,6 +217,8 @@ export function createClientPluginRuntime<P = unknown>(
             await (nextFiber as PromiseLike<unknown>);
           }
         }
+        if (signal.aborted) return;
+        pending = undefined;
         if (loaded.executedFreshScript) {
           pruneStaleBundleStyles(item.id, seqBefore);
         }
@@ -199,6 +227,7 @@ export function createClientPluginRuntime<P = unknown>(
           sourceKey,
           etag: loaded.etag,
           configKey,
+          reloadEpoch,
           config,
           plugin: nextPlugin,
           fiber: nextFiber,
@@ -211,16 +240,22 @@ export function createClientPluginRuntime<P = unknown>(
         });
         setClientActivationError(item.id, undefined);
       } catch (mountError) {
-        await nextFiber?.dispose().catch(() => undefined);
+        if (nextFiber) await activations.retire(item.id, nextFiber);
+        if (signal.aborted) return;
         rollbackBundleScopedStyles(item.id, bundleStyleSnap, seqBefore);
         if (current !== undefined) {
           try {
             const restoredFiber = mountTaggedFiber(item.id, current.plugin, current.config);
+            pending = restoredFiber;
             if (typeof restoredFiber.then === "function" && restoredFiber.state !== 0) {
               await (restoredFiber as PromiseLike<unknown>);
             }
+            if (signal.aborted) return void activations.retire(item.id, restoredFiber);
+            pending = undefined;
             mounted.set(sourceKey, { ...current, fiber: restoredFiber });
           } catch {
+            if (pending) await activations.retire(item.id, pending);
+            if (signal.aborted) return;
             mounted.delete(sourceKey);
             setClientRuntimeMeta(item.id, undefined);
           }
@@ -228,7 +263,10 @@ export function createClientPluginRuntime<P = unknown>(
         throw mountError;
       }
     } catch (error) {
-      rollbackBundleScopedStyles(item.id, bundleStyleSnap, seqBefore);
+      if (disposed || signal.aborted) return;
+      if (!mounted.has(sourceKey)) removeAllPluginScopedStyles(item.id);
+      else if (mounted.get(sourceKey) === current) rollbackBundleScopedStyles(item.id, bundleStyleSnap, seqBefore);
+      evaluator.invalidatePlugin(item.id);
       const message = errorMessage(error);
       const stack = error instanceof Error ? error.stack : undefined;
       setClientActivationError(item.id, {
@@ -240,112 +278,116 @@ export function createClientPluginRuntime<P = unknown>(
         failedReloadEpoch: reloadEpoch,
       });
       console.error(`[qianji-client-plugins] failed to load "${item.id}":`, error);
+    } finally {
+      signal.removeEventListener("abort", cancel);
     }
   };
 
-  const reconcileOnce = async (): Promise<void> => {
+  const withdraw = (id: string) => {
+    activations.cancel(id);
+    owners.delete(id);
+    evaluator.invalidatePlugin(id);
+    for (const [key, active] of mounted) {
+      if (active.id !== id) continue;
+      mounted.delete(key);
+      void activations.retire(id, active.fiber);
+    }
+    setClientActivationError(id, undefined);
+    clearClientRenderError(id, false);
+    setClientRuntimeMeta(id, undefined);
+    removeAllPluginScopedStyles(id);
+  };
+
+  const sync = async (): Promise<void> => {
     if (disposed) return;
+    const token = ++listing;
+    const sourceWorkspace = workspace;
+    // Safe Mode must take effect locally even with a disconnected or hung Host.
+    if (transport.isSafeModeEnabled?.()) {
+      for (const [id, tier] of owners) if (tier !== "builtin") withdraw(id);
+    }
     let plugins: PluginInfo[];
     try {
-      plugins = await transport.list(workspace);
+      plugins = await transport.list(sourceWorkspace);
     } catch {
       return;
     }
-    if (disposed) return;
+    if (disposed || token !== listing) return;
 
-    const validIds = new Set(plugins.map((item) => item.id));
+    const validIds = new Set(plugins.map(item => item.id));
     for (const id of validIds) seenPluginIds.add(id);
-    const validKeys = new Set(plugins.map((item) => pluginSourceKey(item, workspace)));
     clearMissingClientPluginErrors(validIds);
-
-    const desired = plugins.filter(
-      (item) =>
-        item.hasClient &&
-        item.status === "active" &&
-        (item.tier !== "builtin" || item.clientPath !== undefined || item.clientEtag !== undefined),
-    );
-    const desiredKeys = new Set(desired.map((item) => pluginSourceKey(item, workspace)));
-    const desiredIds = new Set(desired.map((item) => item.id));
-
-    for (const [key, active] of [...mounted.entries()]) {
-      if (!desiredKeys.has(key)) {
-        mounted.delete(key);
-        if (!desiredIds.has(active.id)) {
-          setClientActivationError(active.id, undefined);
-          clearClientRenderError(active.id, false);
-          setClientRuntimeMeta(active.id, undefined);
-          removeAllPluginScopedStyles(active.id);
-        }
-        await active.fiber.dispose().catch(() => undefined);
-      }
-    }
-    evaluator.pruneCache(validKeys);
-
-    if (desired.length === 0) return;
-    await evaluator.ensureSharedModules();
-    if (disposed) return;
-
-    for (const item of desired) {
-      const sourceKey = pluginSourceKey(item, workspace);
+    const desired = new Map(plugins.filter(item =>
+      item.hasClient && item.enabled !== false && item.status === "active" &&
+      (item.tier === "builtin" ? item.clientPath !== undefined || item.clientEtag !== undefined : !transport.isSafeModeEnabled?.())
+    ).map(item => [item.id, item]));
+    const sourceKeys = new Set([...desired.values()].map(item => pluginSourceKey(item, sourceWorkspace)));
+    for (const [id, tier] of owners) if (desired.get(id)?.tier !== tier) withdraw(id);
+    for (const [key, active] of mounted) if (!sourceKeys.has(key)) withdraw(active.id);
+    evaluator.pruneCache(sourceKeys);
+    const work: Promise<void>[] = [];
+    for (const [id, item] of desired) {
+      const sourceKey = pluginSourceKey(item, sourceWorkspace);
       const config = item.config ?? {};
       const configKey = JSON.stringify(config);
-      const reloadEpoch = getPluginReloadEpoch(item.id);
-
-      const actErr = getClientActivationError(item.id);
-      if (
-        actErr !== undefined &&
-        item.clientEtag !== undefined &&
-        item.clientEtag !== "" &&
-        actErr.failedSourceKey === sourceKey &&
-        actErr.failedEtag === item.clientEtag &&
-        actErr.failedConfigKey === configKey &&
-        actErr.failedReloadEpoch === reloadEpoch
-      ) {
-        continue;
-      }
-
+      const reloadEpoch = getPluginReloadEpoch(id);
+      const actErr = getClientActivationError(id);
       const current = mounted.get(sourceKey);
-      if (
-        current !== undefined &&
-        item.clientEtag !== undefined &&
-        current.etag === item.clientEtag &&
-        current.configKey === configKey &&
-        !hasClientActivationError(item.id)
-      ) {
+      if (item.clientEtag && (
+        (actErr && actErr.failedSourceKey === sourceKey && actErr.failedEtag === item.clientEtag &&
+          actErr.failedConfigKey === configKey && actErr.failedReloadEpoch === reloadEpoch) ||
+        (current && current.etag === item.clientEtag && current.configKey === configKey &&
+          current.reloadEpoch === reloadEpoch && !hasClientActivationError(id))
+      )) {
+        activations.cancel(id);
         continue;
       }
-
-      await swapMountedPlugin(item, sourceKey, config, configKey, reloadEpoch, current);
+      owners.set(id, item.tier);
+      const identity = JSON.stringify([sourceKey, item.clientEtag, configKey, reloadEpoch]);
+      work.push(activations.run(id, identity, async signal => {
+        try {
+          await evaluator.ensureSharedModules();
+        } catch (error) {
+          if (!signal.aborted) setClientActivationError(id, { message: errorMessage(error) });
+          return;
+        }
+        if (signal.aborted) return;
+        await swapMountedPlugin(item, sourceKey, config, configKey, reloadEpoch, mounted.get(sourceKey), sourceWorkspace, signal);
+      }));
     }
+    await Promise.all([...work, activations.drain()]);
+    await ClientPluginActivations.settled(root);
   };
 
-  const sync = (): Promise<void> => {
-    syncChain = syncChain.then(reconcileOnce, reconcileOnce);
-    return syncChain;
+  const invalidateWorkspace = () => {
+    for (const [id, tier] of owners) if (tier === "workspace") withdraw(id);
   };
-
   const unsubscribers = [
     transport.onChanged((payload) => {
-      if (payload?.reason === "clientError") return;
-      if (payload?.reason === "reloaded") {
+      if (payload?.reason === "clientError" || disposed) return;
+      if (payload) {
         const ids = payload.changedIds.length > 0 ? payload.changedIds : [...seenPluginIds];
         for (const id of ids) {
-          clearClientRenderError(id, true);
-          evaluator.invalidatePlugin(id);
+          if (payload.reason === "reloaded") {
+            clearClientRenderError(id, true);
+            evaluator.invalidatePlugin(id);
+          }
+          // Do not let a stale response commit while waiting for the updated list.
+          activations.cancel(id);
         }
       }
       void sync();
     }),
     transport.onTrustChanged(() => {
+      invalidateWorkspace();
       void sync();
     }),
   ];
   if (transport.onHostReconnect !== undefined) {
-    unsubscribers.push(
-      transport.onHostReconnect(() => {
-        void sync();
-      }),
-    );
+    unsubscribers.push(transport.onHostReconnect(() => {
+      activations.cancelExcept(new Set());
+      void sync();
+    }));
   }
 
   void sync();
@@ -353,22 +395,20 @@ export function createClientPluginRuntime<P = unknown>(
   return {
     setWorkspace(nextWorkspace: string | undefined) {
       const normalized = nextWorkspace?.trim() || undefined;
-      if (workspace === normalized) return;
+      if (workspace === normalized || disposed) return;
       workspace = normalized;
+      invalidateWorkspace();
       void sync();
     },
     sync,
     async dispose() {
+      if (disposed) return activations.drain();
       disposed = true;
       offInternalPlugin?.();
       for (const unsub of unsubscribers) unsub();
+      activations.cancelExcept(new Set());
+      for (const id of [...owners.keys()].reverse()) withdraw(id);
       evaluator.dispose();
-      const activeList = [...mounted.values()].reverse();
-      mounted.clear();
-      for (const active of activeList) {
-        removeAllPluginScopedStyles(active.id);
-        await active.fiber.dispose().catch(() => undefined);
-      }
       for (const id of seenPluginIds) {
         setClientActivationError(id, undefined);
         clearClientRenderError(id, false);
@@ -377,6 +417,7 @@ export function createClientPluginRuntime<P = unknown>(
       }
       seenPluginIds.clear();
       unbindClientErrorReporting(options.frontendErrorSink, options.frontendErrorLimiter);
+      await activations.drain();
     },
   };
 }

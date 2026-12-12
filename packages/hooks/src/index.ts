@@ -193,6 +193,9 @@ export function apply(ctx: Context, config: Config): void {
     return undefined;
   };
   const has = (event: DesktopHookEvent) => enabledFor(event).length > 0;
+  if (hooks.some((hook) => hook.enabled && hook.event !== "session_start")) {
+    ctx.on("agent/read-only-block", () => "当前启用了会执行外部命令的钩子。请回到原会话核对后手动继续。");
+  }
 
   if (has("session_start")) {
     ctx.on("session/created", (session) => {

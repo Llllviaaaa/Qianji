@@ -1,3 +1,4 @@
+import { featuresOf, heroActionAvailable } from "./botFeatures";
 /**
  * Quiet Muse Starter Capsules (`BotHeroTaskDeck.tsx`).
  *
@@ -103,7 +104,7 @@ export function BotHeroTaskDeck(): ReactElement {
         expression: "happy",
         action: "wave",
         badgeLabelZh: "准备浓缩 · 动态简报",
-        speechText: "替你浓缩最新动态简报与收件箱重点",
+        speechText: featuresOf(snapshot).inbox ? "替你浓缩最新动态简报与收件箱重点" : "替你整理最新动态简报",
       },
       onTrigger: () => dispatchTaskPrompt(CO_PILOT_TASK_PROMPTS.summarizeBriefing),
     },
@@ -161,7 +162,7 @@ export function BotHeroTaskDeck(): ReactElement {
       )}
 
       <div className="qj-hero-starter-row" data-testid="hero-task-grid">
-        {capsules.map(({ id, testId, labelZh, Icon, countSuffix, preview, onTrigger }) => (
+        {capsules.filter(({ id }) => heroActionAvailable(featuresOf(snapshot), id)).map(({ id, testId, labelZh, Icon, countSuffix, preview, onTrigger }) => (
           <button
             key={id}
             type="button"

@@ -1,3 +1,5 @@
+import { featuresOf } from "./botFeatures";
+import { useFeatureRpc } from "./botFeatureRpc";
 /**
  * Meta Muse + Grok Bot Clickable Deliverable File & Image Cards (`BotDeliverableCards.tsx`).
  *
@@ -14,7 +16,7 @@ import {
 import { useBotRpcService } from "@qianji/client";
 import type { BotDeliverableFileCard, BotFileReadResult } from "@qianji/protocol";
 import { botFileKindLabel } from "./botDeliverableFiles";
-import type { BotActiveFilePreviewTarget } from "./botUiAtoms";
+import { useBotSnapshot, type BotActiveFilePreviewTarget } from "./botUiAtoms";
 import { formatBotFileBytes, renderBotFileKindIcon } from "./botFileDisplay";
 
 function BotImageDeliverableCard({
@@ -26,7 +28,7 @@ function BotImageDeliverableCard({
   readonly ctx?: Context;
   readonly onOpenFile: (target: BotActiveFilePreviewTarget) => void;
 }): ReactElement {
-  const rpcService = useBotRpcService(ctx);
+  const rpcService = useFeatureRpc(useBotRpcService(ctx));
   const [loaded, setLoaded] = useState<BotFileReadResult | null>(null);
 
   useEffect(() => {
@@ -121,7 +123,8 @@ export function BotDeliverableCardList({
   readonly ctx?: Context;
   readonly onOpenFile?: (target: BotActiveFilePreviewTarget) => void;
 }): ReactElement | null {
-  if (!files || files.length === 0) return null;
+  const enabled = featuresOf(useBotSnapshot()).files;
+  if (!enabled || !files || files.length === 0) return null;
   const handleOpen = onOpenFile ?? (() => undefined);
 
   return (

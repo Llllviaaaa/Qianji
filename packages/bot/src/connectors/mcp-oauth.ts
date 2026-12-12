@@ -4,6 +4,7 @@
  * `refresh_token` rotation for Remote MCP servers.
  */
 import { spawn } from "node:child_process";
+import { operationSignal } from "../bot-features.ts";
 import { createPkceChallenge, startOAuthLoopbackServer } from "./oauth-shared.ts";
 
 export interface McpOAuthMetadata {
@@ -172,6 +173,7 @@ export async function runMcpOAuthFlow(
 ): Promise<McpOAuthResult> {
   const fetchImpl = options?.fetchImpl ?? fetch;
   const meta = await discoverMcpOAuthMetadata(mcpUrl, fetchImpl);
+  options?.signal?.throwIfAborted();
   const { verifier, challenge, state } = createPkceChallenge();
   const loopback = await startOAuthLoopbackServer({
     state,
@@ -208,7 +210,7 @@ export async function runMcpOAuthFlow(
           response_types: ["code"],
           token_endpoint_auth_method: "none",
         }),
-        signal: AbortSignal.timeout(10_000),
+        signal: operationSignal(10_000, options?.signal),
       });
       if (!regRes.ok) {
         throw new Error(`OAuth 客户端注册失败：HTTP ${regRes.status}`);
@@ -241,6 +243,7 @@ export async function runMcpOAuthFlow(
     }
 
     const opener = options?.openBrowser ?? defaultOpenSystemBrowser;
+    options?.signal?.throwIfAborted();
     await opener(authUrl.toString());
 
     const { code } = await loopback.codePromise;
@@ -258,7 +261,7 @@ export async function runMcpOAuthFlow(
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
       body: tokenBody.toString(),
-      signal: AbortSignal.timeout(12_000),
+      signal: operationSignal(12_000, options?.signal),
     });
     if (!tokenRes.ok) {
       const text = await tokenRes.text().catch(() => "");
@@ -295,6 +298,7 @@ export async function runMcpOAuthFlow(
 export async function refreshMcpOAuthToken(
   record: McpOAuthTokenRecord,
   fetchImpl: typeof fetch = fetch,
+  signal?: AbortSignal,
 ): Promise<McpOAuthTokenRecord> {
   if (!record.refreshToken || !record.tokenEndpoint || !record.clientId) {
     throw new Error("缺少 refresh_token 或 token_endpoint，无法自动续期");
@@ -312,7 +316,7 @@ export async function refreshMcpOAuthToken(
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
     body: body.toString(),
-    signal: AbortSignal.timeout(12_000),
+    signal: operationSignal(12_000, signal),
   });
   if (!res.ok) {
     const text = await res.text().catch(() => "");

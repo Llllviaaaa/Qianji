@@ -1,3 +1,5 @@
+import { featuresOf } from "./botFeatures";
+import { botDataStore } from "./botUiAtoms";
 /**
  * 1:1 Meta Muse Search Modal (`Ctrl+K`) for Qianji Bot Mode.
  */
@@ -24,6 +26,7 @@ interface SearchHit {
 }
 
 export function openBotSpaceHit(space: BotSpaceSummary) {
+  if (!featuresOf(botDataStore.get()).spaces) return;
   patchBotUi({ modal: "space-detail", activeView: "library", libSection: "spaces", activeSpace: space });
 }
 

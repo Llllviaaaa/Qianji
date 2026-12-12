@@ -13,9 +13,10 @@ import type { SlotComponentProps } from "@qianji/client-slots";
 import { applyStageGazeMove } from "./BotCharacterRig";
 import { BotChatColumn } from "./BotChatView";
 import { BotCompanionPanel } from "./BotCompanionPanel";
-import { BotCreateSpaceView } from "./BotCreateSpaceView";
-import { BotFeedView, BotGoalsView, BotIdeasView } from "./BotDiscoveryViews";
-import { BotLibraryView } from "./BotLibraryAndSpaces";
+import { BotFeatureView } from "./botFeatureViews";
+export { installBotFeatureViews } from "./botFeatureViews";
+export { installNativeConnectorSections } from "./BotNativeConnectorSections";
+import { featuresOf } from "./botFeatures";
 import { BotModals } from "./BotModals";
 import {
   botUiStore,
@@ -25,14 +26,16 @@ import {
   openBotModal,
   patchBotUi,
   useBotUiState,
+  useBotSnapshot,
 } from "./botStore";
-import { BotDesktopViewerModal, useComputerStudioRuntimeSync, useComputerStudioUi } from "./computer-studio";
+import { useComputerStudioRuntimeSync, useComputerStudioUi } from "./computer-studio";
 
 export function BotStage(
   props: SlotComponentProps<{ readonly active?: boolean; readonly cwd?: string }, "root">,
 ): ReactElement {
   const { ctx, cwd = "", renderFactory } = props;
   const ui = useBotUiState();
+  const features = featuresOf(useBotSnapshot());
   const studioUi = useComputerStudioUi();
   const navigationService = useFrontendService("navigationService", ctx);
   const navState = useNavigationState(ctx);
@@ -123,11 +126,10 @@ export function BotStage(
             </>
           )}
           {ui.activeView === "chat" && <BotChatColumn ctx={ctx} cwd={cwd} />}
-          {ui.activeView === "feed" && <BotFeedView ctx={ctx} />}
-          {ui.activeView === "ideas" && <BotIdeasView ctx={ctx} />}
-          {ui.activeView === "goals" && <BotGoalsView ctx={ctx} />}
-          {ui.activeView === "library" && <BotLibraryView ctx={ctx} />}
-          {ui.activeView === "spaces" && <BotCreateSpaceView ctx={ctx} cwd={cwd} />}
+          {ui.activeView !== "chat" && ui.activeView !== "library" && (
+            <BotFeatureView ctx={ctx} view={ui.activeView} cwd={cwd} />
+          )}
+          {ui.activeView === "library" && <BotFeatureView ctx={ctx} view={features.files ? "files" : "space-list"} />}
         </div>
 
         <div id="bot-right-wrap" className={showRight ? "qj-bot-right-wrap" : "qj-bot-right-wrap closed"}>
@@ -135,7 +137,7 @@ export function BotStage(
         </div>
       </div>
 
-      {studioUi.expandedDesktop && <BotDesktopViewerModal ctx={ctx} />}
+      {features.liveView && studioUi.expandedDesktop && <BotFeatureView view="desktop-viewer" ctx={ctx} />}
       <BotModals ctx={ctx} renderFactory={renderFactory} />
     </section>
   );

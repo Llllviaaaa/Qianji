@@ -9,6 +9,7 @@
  *   OAuth Broker (`QIANJI_GOOGLE_OAUTH_BROKER_URL`) to open `accounts.google.com`
  *   directly in the user's browser and store refreshable tokens in OS Keychain.
  */
+import { operationSignal } from "../bot-features.ts";
 import type { BotOAuthClientParams } from "@qianji/protocol";
 import type { GoogleOAuthConfigSource, GoogleOAuthConfigStatus } from "@qianji/protocol";
 import { existsSync, readFileSync } from "node:fs";
@@ -16,6 +17,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import type { Credentials } from "@qianji/llm";
 import type { McpOAuthTokenStore } from "../mcp-oauth-store.ts";
+import { nativeVaultKey, type GoogleConnectorId } from "./oauth-profiles.ts";
 import {
   defaultOpenSystemBrowser,
   type BrowserOpener,
@@ -35,7 +37,7 @@ declare const QIANJI_BUILTIN_GOOGLE_CLIENT_ID: string | undefined;
 declare const QIANJI_BUILTIN_GOOGLE_CLIENT_SECRET: string | undefined;
 declare const QIANJI_BUILTIN_GOOGLE_BROKER_URL: string | undefined;
 
-export type GoogleConnectorId = "gmail" | "calendar" | "google_drive";
+export type { GoogleConnectorId };
 
 export const GOOGLE_CLIENT_ID_VAULT_KEY = "google-oauth/client-id";
 export const GOOGLE_CLIENT_SECRET_VAULT_KEY = "google-oauth/client-secret";
@@ -78,7 +80,9 @@ export interface GoogleOAuthEndpoints {
 }
 
 export function googleOAuthVaultServerId(connectorId: GoogleConnectorId): string {
-  return `google-oauth/${connectorId}`;
+  const key = nativeVaultKey(connectorId);
+  if (!key) throw new Error("Google 账号类型无效");
+  return key;
 }
 
 function readInstalledGoogleSecretFile(): { clientId?: string; clientSecret?: string } {
@@ -212,12 +216,13 @@ async function resolveGoogleAccountEmail(
   accessToken: string,
   endpoints?: GoogleOAuthEndpoints,
   fetchImpl: typeof fetch = fetch,
+  signal?: AbortSignal,
 ): Promise<string | undefined> {
   const userInfoUrl = endpoints?.userInfoEndpoint ?? "https://openidconnect.googleapis.com/v1/userinfo";
   try {
     const res = await fetchImpl(userInfoUrl, {
       headers: { Authorization: `Bearer ${accessToken}` },
-      signal: AbortSignal.timeout(8_000),
+      signal: operationSignal(8_000, signal),
     });
     if (res.ok) {
       const json = (await res.json()) as { email?: string };
@@ -228,11 +233,12 @@ async function resolveGoogleAccountEmail(
   } catch {
     // Fall through to Gmail profile endpoint.
   }
+  signal?.throwIfAborted();
   const profileUrl = endpoints?.gmailProfileEndpoint ?? "https://gmail.googleapis.com/gmail/v1/users/me/profile";
   try {
     const res = await fetchImpl(profileUrl, {
       headers: { Authorization: `Bearer ${accessToken}` },
-      signal: AbortSignal.timeout(8_000),
+      signal: operationSignal(8_000, signal),
     });
     if (res.ok) {
       const json = (await res.json()) as { emailAddress?: string };
@@ -304,6 +310,7 @@ export async function runGoogleOAuthFlow(
     if (brokerBase) authUrl.searchParams.set("connector", connectorId);
 
     const opener = options?.openBrowser ?? defaultOpenSystemBrowser;
+    options?.signal?.throwIfAborted();
     await opener(authUrl.toString());
 
     const { code } = await loopback.codePromise;
@@ -316,11 +323,12 @@ export async function runGoogleOAuthFlow(
     if (clientId) tokenBody.set("client_id", clientId);
     if (clientConfig.clientSecret) tokenBody.set("client_secret", clientConfig.clientSecret);
 
+    options?.signal?.throwIfAborted();
     const tokenRes = await fetchImpl(tokenEndpoint, {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
       body: tokenBody.toString(),
-      signal: AbortSignal.timeout(12_000),
+      signal: operationSignal(12_000, options?.signal),
     });
     if (!tokenRes.ok) {
       const text = await tokenRes.text().catch(() => "");
@@ -340,7 +348,9 @@ export async function runGoogleOAuthFlow(
     const expiresIn =
       typeof tokenJson.expires_in === "number" && tokenJson.expires_in > 0 ? tokenJson.expires_in : undefined;
     const resolvedClientId = tokenJson.client_id || clientId || "qianji-broker";
-    const accountEmail = await resolveGoogleAccountEmail(tokenJson.access_token, options?.endpoints, fetchImpl);
+    options?.signal?.throwIfAborted();
+    const accountEmail = await resolveGoogleAccountEmail(tokenJson.access_token, options?.endpoints, fetchImpl, options?.signal);
+    options?.signal?.throwIfAborted();
 
     return {
       token: {

@@ -4,6 +4,7 @@
  * Executes standard Google REST API requests directly with OS-Keychain-managed OAuth 2.0
  * tokens (`google-oauth/<connectorId>`), matching ChatGPT / Grok / Meta Muse native connectors.
  */
+import { operationSignal } from "../bot-features.ts";
 import { cloudApiBase } from "./api-base.ts";
 import type { McpOAuthTokenStore } from "../mcp-oauth-store.ts";
 import { summarizeCalendarDay, type CalendarSyncResult } from "./calendar-connector.ts";
@@ -16,6 +17,7 @@ export interface GoogleApiBaseOverrides {
   readonly calendarApiBase?: string;
   readonly driveApiBase?: string;
   readonly fetchImpl?: typeof fetch;
+  readonly signal?: AbortSignal;
 }
 
 export interface GoogleDriveFileSummary {
@@ -51,7 +53,7 @@ export async function syncGmailMessages(
   const query = options?.query?.trim() || "in:inbox";
   const listUrl = `${base}/users/me/messages?maxResults=${limit}&q=${encodeURIComponent(query)}`;
 
-  const listRes = await googleApiFetch(oauthStore, "gmail", listUrl, undefined, options?.fetchImpl);
+  const listRes = await googleApiFetch(oauthStore, "gmail", listUrl, { signal: operationSignal(12_000, options?.signal) }, options?.fetchImpl);
   if (!listRes.ok) {
     const text = await listRes.text().catch(() => "");
     throw new Error(`Gmail API 拉取收件箱失败：HTTP ${listRes.status} ${text.slice(0, 160)}`);
@@ -63,7 +65,7 @@ export async function syncGmailMessages(
   const details = await Promise.all(
     stubs.map(async (stub, idx) => {
       const detailUrl = `${base}/users/me/messages/${encodeURIComponent(stub.id)}?format=full`;
-      const res = await googleApiFetch(oauthStore, "gmail", detailUrl, undefined, options?.fetchImpl);
+      const res = await googleApiFetch(oauthStore, "gmail", detailUrl, { signal: operationSignal(12_000, options?.signal) }, options?.fetchImpl);
       if (!res.ok) return null;
       const json = (await res.json()) as Record<string, unknown>;
       return normalizeGmailMessage(json, idx, "gmail");
@@ -79,7 +81,7 @@ export async function getGmailMessageById(
 ): Promise<FetchedEmail> {
   const base = cloudApiBase("gmail", overrides?.gmailApiBase);
   const url = `${base}/users/me/messages/${encodeURIComponent(messageId.trim())}?format=full`;
-  const res = await googleApiFetch(oauthStore, "gmail", url, undefined, overrides?.fetchImpl);
+  const res = await googleApiFetch(oauthStore, "gmail", url, { signal: overrides?.signal }, overrides?.fetchImpl);
   if (!res.ok) {
     const text = await res.text().catch(() => "");
     throw new Error(`Gmail 读取邮件失败：HTTP ${res.status} ${text.slice(0, 160)}`);
@@ -101,6 +103,7 @@ export async function createGmailDraft(
     `${base}/users/me/drafts`,
     {
       method: "POST",
+      signal: overrides?.signal,
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         message: {
@@ -132,6 +135,7 @@ export async function sendGmailMessage(
     `${base}/users/me/messages/send`,
     {
       method: "POST",
+      signal: operationSignal(12_000, overrides?.signal),
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         raw,
@@ -166,7 +170,7 @@ export async function listGoogleCalendarEvents(
     oauthStore,
     "calendar",
     `${base}/calendars/primary/events?${params.toString()}`,
-    undefined,
+    { signal: operationSignal(12_000, options?.signal) },
     options?.fetchImpl,
   );
   if (!res.ok) {
@@ -233,7 +237,7 @@ export async function searchGoogleDriveFiles(
     orderBy: "modifiedTime desc",
     fields: "files(id,name,mimeType,modifiedTime,webViewLink)",
   });
-  const res = await googleApiFetch(oauthStore, "google_drive", `${base}/files?${params.toString()}`, undefined, options?.fetchImpl);
+  const res = await googleApiFetch(oauthStore, "google_drive", `${base}/files?${params.toString()}`, { signal: options?.signal }, options?.fetchImpl);
   if (!res.ok) {
     const text = await res.text().catch(() => "");
     throw new Error(`Google Drive 搜索文件失败：HTTP ${res.status} ${text.slice(0, 160)}`);
@@ -255,7 +259,7 @@ export async function readGoogleDriveFileText(
 ): Promise<{ name: string; mimeType: string; content: string }> {
   const base = cloudApiBase("drive", overrides?.driveApiBase);
   const cleanId = encodeURIComponent(fileId.trim());
-  const metaRes = await googleApiFetch(oauthStore, "google_drive", `${base}/files/${cleanId}?fields=id,name,mimeType`, undefined, overrides?.fetchImpl);
+  const metaRes = await googleApiFetch(oauthStore, "google_drive", `${base}/files/${cleanId}?fields=id,name,mimeType`, { signal: overrides?.signal }, overrides?.fetchImpl);
   if (!metaRes.ok) {
     throw new Error(`Google Drive 获取文件元数据失败：HTTP ${metaRes.status}`);
   }
@@ -270,7 +274,7 @@ export async function readGoogleDriveFileText(
   const contentUrl = exportMime
     ? `${base}/files/${cleanId}/export?mimeType=${encodeURIComponent(exportMime)}`
     : `${base}/files/${cleanId}?alt=media`;
-  const bodyRes = await googleApiFetch(oauthStore, "google_drive", contentUrl, undefined, overrides?.fetchImpl);
+  const bodyRes = await googleApiFetch(oauthStore, "google_drive", contentUrl, { signal: overrides?.signal }, overrides?.fetchImpl);
   if (!bodyRes.ok) {
     throw new Error(`Google Drive 读取文件正文失败：HTTP ${bodyRes.status}`);
   }

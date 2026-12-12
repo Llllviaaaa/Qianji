@@ -1,3 +1,5 @@
+import { featuresOf } from "./botFeatures";
+import { botFeatureEpoch, botDataStore, botUiStore } from "./botUiAtoms";
 /**
  * Clean 1:1+ Meta Muse & OpenMausBot Conversational Canvas (`BotChatColumn`).
  *
@@ -231,7 +233,8 @@ export function BotChatColumn(props: {
     patchBotUi({ pendingAutoSendPrompt: trimmed });
   };
 
-  const mergedCatalog = getMergedConnectorCatalog(ui.pluginConnectors);
+  const mergedCatalog = getMergedConnectorCatalog(ui.pluginConnectors, snapshot);
+  const selectedApps = ui.composerApps.filter((id) => mergedCatalog.some((entry) => entry.id === id));
   const botMcpServers = snapshot.connectorConfigs.mcpServers ?? [];
   const composerAvailableApps = mergedCatalog.map((entry) => ({
     id: entry.id,
@@ -274,13 +277,14 @@ export function BotChatColumn(props: {
     const trimmed = ui.composerDraft.trim();
     if (trimmed === "" && queuedAttachments.length === 0) return;
 
-    const appLabels = ui.composerApps
+    const appLabels = selectedApps
       .map((id) => mergedCatalog.find((c) => c.id === id)?.name ?? id)
       .join("、");
     const prefixed = appLabels !== "" ? `[已关联连接器上下文: ${appLabels}]\n${trimmed}` : trimmed;
     const fullText = ui.quotedText ? `> ${ui.quotedText}\n\n${prefixed}` : prefixed;
     const handle = retained.handle;
-    const sent = await sendBotDraft(ui, async () => {
+    const epoch = botFeatureEpoch("files");
+    const sent = await sendBotDraft({ ...ui, composerAttachments: queuedAttachments }, async () => {
       if (!handle) return false;
       if (desiredProvider && desiredModelId && (currentProvider !== desiredProvider || currentModelId !== desiredModelId)) {
         await handle.setModel({
@@ -288,6 +292,12 @@ export function BotChatColumn(props: {
           name: resolvedBotModel.label || desiredModelId,
           provider: desiredProvider,
         });
+      }
+      if (queuedAttachments.length && (!featuresOf(botDataStore.get()).files || botFeatureEpoch("files") !== epoch)) return false;
+      if (selectedApps.length) {
+        const latest = botUiStore.get();
+        const draft = latest.activeSessionId === ui.activeSessionId ? latest : latest.savedDrafts.get(ui.activeSessionId);
+        if (selectedApps.some(id => !draft?.composerApps.includes(id))) return false;
       }
       return handle.sendMessage(fullText, queuedAttachments);
     });
@@ -303,7 +313,7 @@ export function BotChatColumn(props: {
     visibleMessages.length === 0 &&
     !isStreaming;
   const isEmptyChat = !isHydratingHistory && visibleMessages.length === 0 && !isStreaming;
-  const showRemoteComputerToggle = isRemoteDesktopMode(snapshot, studioSnap);
+  const showRemoteComputerToggle = featuresOf(snapshot).liveView && isRemoteDesktopMode(snapshot, studioSnap);
 
   return (
     <div className={`qj-bot-chat-shell${compactSplit ? " is-compact-split" : ""}`}>
@@ -316,7 +326,7 @@ export function BotChatColumn(props: {
           drawerVisible={drawerVisible}
           compactSplit={compactSplit}
           rightPanelOpen={ui.rightPanelOpen}
-          computerOpen={studioUi.expandedDesktop}
+          computerOpen={showRemoteComputerToggle && studioUi.expandedDesktop}
           computerTakeoverAlert={showRemoteComputerToggle && studioSnap.handoff.status !== "idle"}
           pendingApprovalsCount={pendingApprovalsCount}
           modelLabel={resolvedBotModel.label}
@@ -388,7 +398,7 @@ export function BotChatColumn(props: {
                   targetCwd: cwd || effectiveCwd,
                 });
               }}
-              onOpenFile={(target) => openBotFilePreview(target)}
+              onOpenFile={featuresOf(snapshot).files ? (target) => openBotFilePreview(target) : undefined}
               onSelectQuickOption={handleSelectQuickOption}
               onResolveApproval={(id, decision) => void ctrl.resolveApproval(id, decision)}
               onTriggerHandoff={(task) => ctrl.triggerHandoff(task)}
@@ -418,7 +428,7 @@ export function BotChatColumn(props: {
             isStreaming={isStreaming}
             commands={availableCommands}
             availableApps={composerAvailableApps}
-            selectedApps={ui.composerApps}
+            selectedApps={selectedApps}
             onToggleApp={toggleComposerApp}
             onOpenConnectors={() => openBotConnector(null)}
             onPreviewFile={(target) => openBotFilePreview(target)}

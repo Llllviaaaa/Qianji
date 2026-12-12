@@ -201,7 +201,7 @@ export function upsertPersonalizedIdeas(st: PersistedBotState, drafts: readonly 
   return added;
 }
 
-async function synthesizeIdeasViaLlm(ctx: Context | undefined, model: ModelRef | undefined, prompt: string): Promise<PersonalizedIdeaDraft[]> {
+async function synthesizeIdeasViaLlm(ctx: Context | undefined, model: ModelRef | undefined, prompt: string, signal?: AbortSignal): Promise<PersonalizedIdeaDraft[]> {
   const llm = ctx?.get("llm");
   if (!llm || !model) return [];
   const controller = new AbortController();
@@ -215,7 +215,7 @@ async function synthesizeIdeasViaLlm(ctx: Context | undefined, model: ModelRef |
     ].join("\n");
     for await (const chunk of llm.stream(
       { provider: model.provider, model: model.model, sessionId: "bot-ideas-synth", system, messages: [{ role: "user", content: [{ type: "text", text: prompt }] }] },
-      controller.signal,
+      signal ? AbortSignal.any([signal, controller.signal]) : controller.signal,
     )) {
       assembler.push(chunk);
     }
@@ -241,22 +241,25 @@ async function synthesizeIdeasViaLlm(ctx: Context | undefined, model: ModelRef |
 }
 
 export async function applyIdeaFeedbackRecord(options: {
+  features?: import("./bot-features.ts").BotFeatures;
   ctx?: Context; st: PersistedBotState; memoryFile: string; model?: ModelRef; id: string; sentiment: BotIdeaSentiment;
 }): Promise<{ generated: BotIdeaItem[] }> {
   const { ctx, st, memoryFile, model, id, sentiment } = options;
+  const active = options.features?.capture() ?? (() => true);
+  const signal = options.features?.require("ideas");
   reconcileIdeaSectionsInState(st);
   const found = st.ideaSections.flatMap((s) => s.items).find((it) => it.id === id);
   if (sentiment === "not_interested") {
     if (!(st.dismissedIdeaIds ?? []).includes(id)) st.dismissedIdeaIds = [...(st.dismissedIdeaIds ?? []), id];
-    if (found !== undefined) rememberPreferenceEntry(st, memoryFile, `不感兴趣的点子方向：${found.title.slice(0, 28)}`);
+    if (found !== undefined && active("memory")) rememberPreferenceEntry(st, memoryFile, `不感兴趣的点子方向：${found.title.slice(0, 28)}`);
     reconcileIdeaSectionsInState(st);
     return { generated: [] };
   }
   if (found === undefined) return { generated: [] };
-  rememberPreferenceEntry(st, memoryFile, `偏好点子方向：${found.title.slice(0, 28)}`);
 
-  const activeGoal = st.goals.find((g) => g.status === "active");
-  const firstSpace = st.spaces[0];
+  const view = options.features?.view(st) ?? st;
+  const activeGoal = view.goals.find((g) => g.status === "active");
+  const firstSpace = view.spaces[0];
   const existingTitles = st.ideaSections.flatMap((s) => s.items.map((i) => i.title)).join("；");
   const llmDrafts = await synthesizeIdeasViaLlm(
     ctx, model,
@@ -267,7 +270,10 @@ export async function applyIdeaFeedbackRecord(options: {
       `已有列表（避免重复）：${existingTitles}`,
       "请延伸构思 2 条更贴近用户上下文、带完整交付物清单的类似点子方案包。",
     ].filter(Boolean).join("\n"),
+    signal,
   );
+  signal?.throwIfAborted();
+  if (active("memory")) rememberPreferenceEntry(st, memoryFile, `偏好点子方向：${found.title.slice(0, 28)}`);
   if (llmDrafts.length > 0) return { generated: upsertPersonalizedIdeas(st, llmDrafts.slice(0, 2)) };
 
   const shortTopic = truncateCodepoints(found.title.replace(/^(?:我可以(?:为你|帮你|按)?|给你一份)/u, "").trim(), 16) || found.title.slice(0, 16);
@@ -312,21 +318,31 @@ export function restoreDismissedIdeaRecord(st: PersistedBotState, id: string): b
 }
 
 export async function refreshPersonalizedIdeas(options: {
+  features?: import("./bot-features.ts").BotFeatures;
+  connectors?: import("./connectors/native.ts").NativeConnectors;
   ctx?: Context; st: PersistedBotState; sessions: Sessions; model?: ModelRef;
 }): Promise<BotIdeaItem[]> {
   const { ctx, st, sessions, model } = options;
+  let signal = options.features?.require("ideas");
   reconcileIdeaSectionsInState(st);
   const mainSess = await sessions.get(st.mainSessionId).catch(() => undefined);
+  signal?.throwIfAborted();
   const chatSnippets = (mainSess?.state().messages ?? []).slice(-6).flatMap((m) => {
     if (m.role !== "user" && m.role !== "assistant") return [];
     const txt = stripThinkAndConnectorNoise(m.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join(" "), m.role === "user");
     return txt !== "" ? [`${m.role === "user" ? "用户" : "分身"}: ${truncateCodepoints(txt, 120)}`] : [];
   });
   const recentThreads = st.sideThreads.filter((t) => !t.archived).slice(0, 3).map((t) => `${t.title}${t.snippet ? `（${truncateCodepoints(t.snippet, 50)}）` : ""}`);
-  const activeGoals = st.goals.filter((g) => g.status === "active").slice(0, 4);
-  const recentInbox = st.inboxItems.slice(0, 3);
-  const spaces = st.spaces.slice(0, 3);
-  const prefs = st.learnedPreferences.slice(0, 8);
+  const view = options.features?.view(st) ?? st;
+  const activeGoals = view.goals.filter((g) => g.status === "active").slice(0, 4);
+  const recentInbox = (options.connectors?.forPrompt(view) ?? view).inboxItems.slice(0, 3);
+  if (recentInbox.length && options.connectors) {
+    const owners = recentInbox.map(mail => options.connectors?.messageSignal(mail));
+    const signals = [signal, options.features?.require("inbox"), ...owners].filter((s): s is AbortSignal => s !== undefined);
+    signal = AbortSignal.any(signals);
+  }
+  const spaces = view.spaces.slice(0, 3);
+  const prefs = view.learnedPreferences.slice(0, 8);
   if (chatSnippets.length === 0 && recentThreads.length === 0 && activeGoals.length === 0 && recentInbox.length === 0 && spaces.length === 0) return [];
 
   const existingTitles = st.ideaSections.flatMap((s) => s.items.map((i) => i.title)).join("；");
@@ -342,7 +358,9 @@ export async function refreshPersonalizedIdeas(options: {
       `已有点子（请勿重复）：${existingTitles}`,
       "请合成 3 条高度贴合上述真实上下文、以「我可以...」或「给你一份...」开头的点子方案包。",
     ].filter(Boolean).join("\n\n"),
+    signal,
   );
+  signal?.throwIfAborted();
   if (llmDrafts.length > 0) return upsertPersonalizedIdeas(st, llmDrafts.slice(0, 4));
 
   const fallback: PersonalizedIdeaDraft[] = [];
@@ -389,12 +407,24 @@ export async function refreshPersonalizedIdeas(options: {
 }
 
 export function launchIdeaRecord(options: {
+  features?: import("./bot-features.ts").BotFeatures;
   st: PersistedBotState; botWorkspaceDir: string; id: string; scheduleSvc?: Schedule;
 }): IdeaLaunchOutcome {
   const { st, botWorkspaceDir, id, scheduleSvc } = options;
   reconcileIdeaSectionsInState(st);
   const found = st.ideaSections.flatMap((s) => s.items).find((it) => it.id === id);
   if (found === undefined) return { idea: null, launchPrompt: "" };
+
+  // Validate the whole blueprint before marking a capability ready or writing anything.
+  for (const cap of found.capabilities ?? []) {
+    if (cap.kind === "doc" || cap.docPreset) options.features?.require("files");
+    if (cap.kind === "space" || cap.spacePreset) options.features?.require("spaces");
+    if (cap.kind === "goal") options.features?.require("goals");
+    if (cap.kind === "schedule" || cap.kind === "reminder" || cap.schedulePreset) {
+      options.features?.require("schedule");
+      if (options.features?.managed && !scheduleSvc) throw new Error("schedule unavailable");
+    }
+  }
 
   let createdSpaceId: string | undefined;
   let createdScheduleId: string | undefined;

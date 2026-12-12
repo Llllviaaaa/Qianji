@@ -102,6 +102,7 @@ export function gatewayRpcDefinitions(
     },
     gateway !== undefined && {
       id: "workbench",
+      targets: ["agent"],
       name: "原生工作台联动 (workbench)",
       description: "提供 sidebar_open 工具与 workbench/open 工作台面板联动通知",
       enabled: true,

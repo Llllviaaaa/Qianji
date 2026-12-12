@@ -1,0 +1,28 @@
+@layer components {
+  .market-update-comparison {
+    display: grid;
+    gap: 7px;
+    min-width: 0;
+    font-size: 12px;
+    line-height: 1.55;
+    color: var(--qj-text-secondary);
+    overflow-wrap: anywhere;
+  }
+  .market-update-comparison table {
+    border-collapse: collapse;
+    table-layout: fixed;
+    width: 100%;
+    color: var(--qj-text-primary);
+  }
+  .market-update-comparison caption { text-align: start; font-weight: 600; font-size: 14px; margin-bottom: 8px; }
+  .market-update-comparison th, .market-update-comparison td {
+    text-align: start;
+    vertical-align: top;
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--qj-border-default);
+  }
+  .market-update-comparison thead { background: var(--qj-bg-subtle); }
+  .market-update-comparison th { font-weight: 520; }
+  .market-update-comparison th:first-child { width: 27%; }
+  .market-update-comparison th span { margin-inline-start: 6px; white-space: nowrap; color: var(--qj-brand-primary); }
+}

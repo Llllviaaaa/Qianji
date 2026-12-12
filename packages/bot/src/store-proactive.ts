@@ -12,6 +12,10 @@ import type {
   PendingBotApproval,
 } from "@qianji/protocol";
 import type { ConnectorSecrets } from "./connectors/connector-hub.ts";
+import type { NativeConnectors } from "./connectors/native.ts";
+import { cloudApiBase } from "./connectors/api-base.ts";
+import { checkGitHubOAuthTarget } from "./connectors/oauth-profiles.ts";
+import { CredentialWrites } from "./credential-writes.ts";
 import { resolveEmailPreset } from "./connectors/email-connector.ts";
 import {
   buildDefaultConnectorsConfig,
@@ -29,25 +33,40 @@ export const WEBHOOK_SECRET_ID = "bot/custom-webhook-token";
 
 export class BotSecretVault {
   private readonly cache = new Map<string, string>();
+  private readonly revisions = new Map<string, AbortController>();
+  private readonly writes = new CredentialWrites();
+
+  lease(id: string): AbortSignal {
+    const controller = this.revisions.get(id) ?? new AbortController();
+    this.revisions.set(id, controller);
+    return controller.signal;
+  }
 
   constructor(private readonly credentials?: Credentials) {}
 
-  async set(id: string, value: string | undefined): Promise<void> {
+  invalidate(id: string): void {
+    this.revisions.get(id)?.abort();
+    this.revisions.delete(id);
+  }
+
+  async set(id: string, value: string | undefined, signal?: AbortSignal): Promise<void> {
     if (value === undefined) return;
-    if (value === "") {
-      this.cache.delete(id);
-      if (this.credentials?.writable) {
-        await this.credentials.delete(id).catch(() => false);
-      }
-      return;
-    }
-    this.cache.set(id, value);
-    if (this.credentials?.writable) {
-      await this.credentials.set(id, value).catch(() => undefined);
-    }
+    signal?.throwIfAborted();
+    this.invalidate(id);
+    const credentials = this.credentials;
+    this.cache.delete(id);
+    if (credentials?.writable) {
+      await this.writes.run(id, async () => {
+        signal?.throwIfAborted();
+        if (value === "") await credentials.delete(id);
+        else await credentials.set(id, value);
+      });
+    } else if (value !== "") this.cache.set(id, value);
   }
 
   async get(id: string): Promise<string | undefined> {
+    const writing = this.writes.pending(id);
+    if (writing) await writing;
     const cached = this.cache.get(id);
     if (cached !== undefined) return cached;
     if (this.credentials) {
@@ -62,47 +81,67 @@ export class BotSecretVault {
   }
 }
 
-export async function readConnectorSecrets(vault: BotSecretVault): Promise<ConnectorSecrets> {
-  const [emailPassword, telegramToken, feishuWebhook, githubToken, notionToken, slackWebhook, customWebhookToken] =
-    await Promise.all([
-      vault.get(EMAIL_SECRET_ID),
-      vault.get(TELEGRAM_SECRET_ID),
-      vault.get(FEISHU_SECRET_ID),
-      vault.get(GITHUB_SECRET_ID),
-      vault.get(NOTION_SECRET_ID),
-      vault.get(SLACK_SECRET_ID),
-      vault.get(WEBHOOK_SECRET_ID),
-    ]);
-  return { emailPassword, telegramToken, feishuWebhook, githubToken, notionToken, slackWebhook, customWebhookToken };
+export type CredentialSource = NonNullable<PendingBotApproval["connectorSource"]> | "google_calendar";
+const credentialsBySource: Partial<Record<CredentialSource, readonly [keyof ConnectorSecrets, string]>> = {
+  email: ["emailPassword", EMAIL_SECRET_ID], telegram: ["telegramToken", TELEGRAM_SECRET_ID],
+  feishu: ["feishuWebhook", FEISHU_SECRET_ID], github: ["githubToken", GITHUB_SECRET_ID],
+  notion: ["notionToken", NOTION_SECRET_ID], slack: ["slackWebhook", SLACK_SECRET_ID],
+  custom_webhook: ["customWebhookToken", WEBHOOK_SECRET_ID],
+};
+
+export function secretId(source: CredentialSource): string | undefined {
+  return credentialsBySource[source]?.[1];
 }
 
-export async function applyConnectorSecretPatch(vault: BotSecretVault, patch: BotProactivePatch): Promise<void> {
-  if (typeof patch.email?.password === "string") await vault.set(EMAIL_SECRET_ID, patch.email.password);
-  if (typeof patch.meetingsIm?.telegramToken === "string") await vault.set(TELEGRAM_SECRET_ID, patch.meetingsIm.telegramToken);
-  if (typeof patch.meetingsIm?.feishuWebhook === "string") await vault.set(FEISHU_SECRET_ID, patch.meetingsIm.feishuWebhook);
-  if (typeof patch.github?.token === "string") await vault.set(GITHUB_SECRET_ID, patch.github.token);
-  if (typeof patch.notion?.token === "string") await vault.set(NOTION_SECRET_ID, patch.notion.token);
-  if (typeof patch.slack?.webhookUrl === "string") await vault.set(SLACK_SECRET_ID, patch.slack.webhookUrl);
-  if (typeof patch.customWebhook?.bearerToken === "string") await vault.set(WEBHOOK_SECRET_ID, patch.customWebhook.bearerToken);
+export function selectConnectorSecret(source: CredentialSource, credentials: ConnectorSecrets): ConnectorSecrets {
+  const field = credentialsBySource[source]?.[0];
+  return field ? { [field]: credentials[field] } : {};
 }
 
-export async function populateConnectorSecretFlags(vault: BotSecretVault, cfg: BotConnectorsConfig): Promise<void> {
-  const [hasPw, hasTg, hasFeishu, hasGh, hasNotion, hasSlack, hasWh] = await Promise.all([
-    vault.has(EMAIL_SECRET_ID),
-    vault.has(TELEGRAM_SECRET_ID),
-    vault.has(FEISHU_SECRET_ID),
-    vault.has(GITHUB_SECRET_ID),
-    vault.has(NOTION_SECRET_ID),
-    vault.has(SLACK_SECRET_ID),
-    vault.has(WEBHOOK_SECRET_ID),
-  ]);
-  cfg.email.hasPassword = hasPw;
-  cfg.meetingsIm.hasTelegramToken = hasTg;
-  cfg.meetingsIm.hasFeishuWebhook = hasFeishu;
-  if (cfg.github) cfg.github.hasToken = hasGh;
-  if (cfg.notion) cfg.notion.hasToken = hasNotion;
-  if (cfg.slack) cfg.slack.hasWebhookUrl = hasSlack;
-  if (cfg.customWebhook) cfg.customWebhook.hasBearerToken = hasWh;
+export async function readConnectorSecrets(
+  vault: BotSecretVault, native: NativeConnectors, source: CredentialSource,
+): Promise<ConnectorSecrets> {
+  const field = credentialsBySource[source];
+  if (!field || source === "gmail" || source === "google_calendar") return {};
+  const owner = source === "github" ? native.github?.signal : native.signal(source);
+  if (!owner || owner.aborted) return {};
+  const [key, id] = field;
+  const lease = vault.lease(id);
+  const secret = await vault.get(id);
+  lease.throwIfAborted();
+  return owner.aborted ? {} : { [key]: secret };
+}
+
+export async function applyConnectorSecretPatch(
+  vault: BotSecretVault, patch: BotProactivePatch, cfg?: BotConnectorsConfig, signal?: AbortSignal,
+): Promise<void> {
+  const github = patch.github;
+  const target = github?.apiBase ?? cfg?.github?.apiBase;
+  if (patch.appPolicies?.github?.authKind === "oauth") checkGitHubOAuthTarget(target);
+  if (github && github.token === undefined && cfg?.github?.hasToken &&
+    cloudApiBase("github", target) !== cloudApiBase("github", cfg.github.apiBase)) {
+    throw new Error("GitHub 服务地址已变更，请同时提供新地址的令牌或清除旧令牌");
+  }
+  if (patch.email || patch.appPolicies?.gmail) vault.invalidate(EMAIL_SECRET_ID);
+  const updates: [string, string | undefined][] = [
+    [EMAIL_SECRET_ID, patch.email?.password], [TELEGRAM_SECRET_ID, patch.meetingsIm?.telegramToken],
+    [FEISHU_SECRET_ID, patch.meetingsIm?.feishuWebhook], [GITHUB_SECRET_ID, patch.github?.token],
+    [NOTION_SECRET_ID, patch.notion?.token], [SLACK_SECRET_ID, patch.slack?.webhookUrl],
+    [WEBHOOK_SECRET_ID, patch.customWebhook?.bearerToken],
+  ];
+  for (const [id, value] of updates) if (typeof value === "string") await vault.set(id, value, signal);
+}
+
+/** Presence hints are non-secret metadata. A snapshot never opens every connector's vault. */
+export function updateSecretFlags(cfg: BotConnectorsConfig | undefined, patch: BotProactivePatch): void {
+  if (!cfg) return;
+  if (typeof patch.email?.password === "string") cfg.email.hasPassword = !!patch.email.password;
+  if (typeof patch.meetingsIm?.telegramToken === "string") cfg.meetingsIm.hasTelegramToken = !!patch.meetingsIm.telegramToken;
+  if (typeof patch.meetingsIm?.feishuWebhook === "string") cfg.meetingsIm.hasFeishuWebhook = !!patch.meetingsIm.feishuWebhook;
+  if (cfg.github && typeof patch.github?.token === "string") cfg.github.hasToken = !!patch.github.token;
+  if (cfg.notion && typeof patch.notion?.token === "string") cfg.notion.hasToken = !!patch.notion.token;
+  if (cfg.slack && typeof patch.slack?.webhookUrl === "string") cfg.slack.hasWebhookUrl = !!patch.slack.webhookUrl;
+  if (cfg.customWebhook && typeof patch.customWebhook?.bearerToken === "string") cfg.customWebhook.hasBearerToken = !!patch.customWebhook.bearerToken;
 }
 
 export function seedPersistedBotSessionIds(stateFile: string, target: Set<string>): void {
@@ -118,13 +157,13 @@ export function seedPersistedBotSessionIds(stateFile: string, target: Set<string
   }
 }
 
-export function readPersistedAppConnectedSync(stateFile: string, connectorId: string): boolean {
-  if (!existsSync(stateFile)) return false;
+export function readPersistedAppPolicySync(stateFile: string, connectorId: string) {
+  if (!existsSync(stateFile)) return;
   try {
     const raw = JSON.parse(readFileSync(stateFile, "utf8")) as Partial<PersistedBotState>;
-    return raw.connectorConfigs?.appPolicies?.[connectorId]?.connected === true;
+    return raw.connectorConfigs?.appPolicies?.[connectorId];
   } catch {
-    return false;
+    return undefined;
   }
 }
 
@@ -149,6 +188,8 @@ export function isConnectorWriteAllowed(
       return cfg.notion?.permission !== "read-only" && !policyBlocks("notion");
     case "trigger-webhook":
       return cfg.customWebhook?.permission !== "read-only" && !policyBlocks("custom_webhook");
+    case "connector-tool":
+      return false;
     case "shell":
       return true;
   }
@@ -272,7 +313,12 @@ export function applyBotProactivePatch(st: PersistedBotState, patch: BotProactiv
         delete curMap[id];
         continue;
       }
-      const prev = curMap[id] ?? { policy: "low-risk-auto" };
+      const previous = curMap[id];
+      // A different plugin or destination must not inherit previous per-tool grants.
+      const reset = (entry.pluginBinding !== undefined && entry.pluginBinding !== previous?.pluginBinding) ||
+        (entry.authKind !== undefined && previous?.authKind !== entry.authKind) ||
+        (entry.authKind === "oauth" && entry.accountLabel !== undefined && entry.accountLabel !== previous?.accountLabel);
+      const prev = (!reset && previous) || { policy: "low-risk-auto" };
       curMap[id] = {
         ...prev,
         ...entry,

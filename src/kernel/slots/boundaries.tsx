@@ -30,6 +30,7 @@ export interface SlotKernelContextValue {
 export interface SlotScopeContextValue {
   readonly sessionId: string | null;
   readonly hasExplicitArea: boolean;
+  readonly isolated?: boolean;
 }
 
 export const SlotKernelContext = createContext<SlotKernelContextValue>({
@@ -64,6 +65,8 @@ export function SlotKernelProvider({
 
 export interface SessionAreaProps {
   readonly sessionId: string | null;
+  /** Bind descendant session handles to this isolated surface, including plugin overrides. */
+  readonly isolated?: boolean;
   /** When true, disposes per-slot & per-factory stores bound to `session:<id>` on unmount. */
   readonly disposeStoresOnUnmount?: boolean;
   readonly children?: ReactNode;
@@ -72,27 +75,28 @@ export interface SessionAreaProps {
 /** Bind a concrete `sessionId` scope to all descendant `"session"` / `"session-maybe"` slots. */
 export function SessionArea({
   sessionId,
+  isolated = false,
   disposeStoresOnUnmount = false,
   children,
 }: SessionAreaProps): ReactNode {
   const { registry } = useContext(SlotKernelContext);
   const value = useMemo<SlotScopeContextValue>(
-    () => ({ sessionId, hasExplicitArea: true }),
-    [sessionId],
+    () => ({ sessionId, hasExplicitArea: true, ...(isolated ? { isolated: true } : {}) }),
+    [sessionId, isolated],
   );
 
   useEffect(() => {
     if (sessionId === null || sessionId === "") return undefined;
     const scopeKey = `session:${sessionId}`;
     const adapter = registry.getScopeAdapter();
-    const cleanupAdapter = adapter?.onScopeMount?.(scopeKey, sessionId);
+    const cleanupAdapter = adapter?.onScopeMount?.(scopeKey, sessionId, isolated);
     return () => {
       if (typeof cleanupAdapter === "function") cleanupAdapter();
       if (disposeStoresOnUnmount) {
         registry.stores.disposeScope(scopeKey);
       }
     };
-  }, [registry, sessionId, disposeStoresOnUnmount]);
+  }, [registry, sessionId, isolated, disposeStoresOnUnmount]);
 
   return <SlotScopeContext.Provider value={value}>{children}</SlotScopeContext.Provider>;
 }

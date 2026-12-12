@@ -190,6 +190,32 @@ describe("Permission & Question approval pipeline regressions", () => {
     expect(emittedIdle).toEqual([]);
   });
 
+  it.each(["same-file", "policy-denied"])("keeps side chats closed when the fork is unsafe (%s)", async (failure) => {
+    const stop = vi.fn(async () => undefined);
+    const prompt = vi.fn(async () => undefined);
+    const setPermission = vi.fn(async () => { throw new Error("policy denied"); });
+    const runtimes = {
+      subscribe: () => () => undefined,
+      onHostStatus: () => () => undefined,
+      thinkingLevels: () => [],
+      start: async () => ({ runtimeId: "side-runtime", sessionForked: true }),
+      state: async () => ({ sessionFile: failure === "same-file" ? "harness:main" : "harness:side" }),
+      stop, prompt, setPermission,
+    } as unknown as HarnessRuntimes;
+    const entry = createIsolatedPoolEntry("isolated:side", "side", {
+      cwd: resolve("."), parentSessionFile: "harness:main", isolated: true,
+    }, runtimes);
+    try {
+      expect(await entry.sendMessage("must not send")).toBe(false);
+      expect(entry.getSnapshot()).toMatchObject({ phase: "error", runtimeId: null, sessionFile: null });
+      expect(prompt).not.toHaveBeenCalled();
+      expect(setPermission).toHaveBeenCalledTimes(failure === "same-file" ? 0 : 1);
+      expect(stop).toHaveBeenCalledWith("side-runtime");
+    } finally {
+      entry.dispose();
+    }
+  });
+
   it("supports ui-request queuing, syncPendingUi, answerExtension, and ui-cancel on isolated SessionHandle", async () => {
     const isolatedQueue = new IsolatedExtensionQueue();
     const r1 = makeInputRequest("iso-1");
@@ -252,6 +278,12 @@ describe("Permission & Question approval pipeline regressions", () => {
     expect(entry.getSnapshot().extensionRequest?.id).toBe("iso-2");
 
     emit({ type: "ui-cancel", requestId: "iso-2" });
+    expect(entry.getSnapshot().extensionRequest).toBeNull();
+
+    emit({ type: "ui-request", request: makeInputRequest("lost-receipt") });
+    vi.spyOn(mockRuntimes, "respond").mockRejectedValueOnce(new Error("lost connection"));
+    await expect(entry.answerExtension({ confirmed: false }, "lost-receipt")).rejects.toThrow("lost connection");
+    expect(syncPendingCalls).toEqual(["iso-rt-1", "iso-rt-1"]);
     expect(entry.getSnapshot().extensionRequest).toBeNull();
 
     entry.dispose();

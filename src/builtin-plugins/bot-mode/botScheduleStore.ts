@@ -4,6 +4,9 @@
  */
 import { useCallback, useEffect, useState } from "react";
 import type { Context } from "@deepseek-ai/cordis";
+import { FALLBACK_BOT_SNAPSHOT } from "./botFallbackData";
+import { featuresOf } from "./botFeatures";
+import { useFeatureRpc } from "./botFeatureRpc";
 import { useBotRpcService, useFrontendService } from "@qianji/client";
 import { createReactiveStore, useStoreValue } from "@qianji/client-store";
 import type {
@@ -12,7 +15,7 @@ import type {
   ScheduleTaskNotification,
   ScheduledTaskInfo,
 } from "@qianji/protocol";
-import { botDataStore, botUiStore, patchBotUi, useBotSnapshot, useBotUiState, type BotScheduledSummary } from "./botUiAtoms";
+import { applyBotActionSnapshot, botDataStore, botUiStore, patchBotUi, useBotSnapshot, useBotUiState, type BotScheduledSummary } from "./botUiAtoms";
 import { formatClock } from "@qianji/protocol";
 import { pad2, WEEKDAY_NAMES_ZH, type BotScheduleFrequency } from "./botScheduleParser";
 export { parseNaturalScheduleInput, type NaturalScheduleParseResult, type BotScheduleFrequency } from "./botScheduleParser";
@@ -36,12 +39,19 @@ type ExtendedTaskWire = Omit<Partial<BotScheduledSummary>, "id" | "name" | "cron
 
 const botScheduleRunsStore = createReactiveStore<readonly ScheduledRunInfo[]>([]);
 const botScheduleLoadingStore = createReactiveStore<boolean>(false);
+let scheduleRefresh = 0;
+botDataStore.subscribe(() => {
+  if (featuresOf(botDataStore.get()).schedule) return;
+  scheduleRefresh++;
+  if (botScheduleRunsStore.get().length) botScheduleRunsStore.set([]);
+  botScheduleLoadingStore.set(false);
+});
 function buildHeartbeatSummary(pacing: BotSnapshotResult["pacing"]): BotScheduledSummary {
   const mins = Math.max(5, pacing.heartbeatIntervalMinutes || 30);
   return {
     id: "heartbeat",
     name: "Heartbeat",
-    prompt: "按节奏静默巡检收件箱、仓库动态与待办事项，仅在有价值发现时汇报。",
+    prompt: "按设定间隔检查已连接的服务与待办事项。",
     frequency: "interval",
     intervalMinutes: mins,
     cronOrInterval: `每${mins}分钟`,
@@ -118,15 +128,15 @@ export function syncBotScheduledTasks(
   wireTasks: readonly ExtendedTaskWire[] | null | undefined,
   pacing: BotSnapshotResult["pacing"] = botDataStore.get().pacing,
 ): void {
-  const heartbeat = buildHeartbeatSummary(pacing);
+  const heartbeat = featuresOf(botDataStore.get()).patrol ? [buildHeartbeatSummary(pacing)] : [];
   if (!Array.isArray(wireTasks)) {
     const existingCustom = botUiStore.get().scheduledTasks.filter((t) => !t.isHeartbeat && t.id !== "heartbeat");
-    patchBotUi({ scheduledTasks: [heartbeat, ...existingCustom] });
+    patchBotUi({ scheduledTasks: [...heartbeat, ...existingCustom] });
     return;
   }
   patchBotUi({
     scheduledTasks: [
-      heartbeat,
+      ...heartbeat,
       ...wireTasks
         .filter((t) => t.id !== "heartbeat" && (t as { scope?: string }).scope !== "agent")
         .map(mapWireTaskToSummary),
@@ -135,6 +145,7 @@ export function syncBotScheduledTasks(
 }
 
 export function applyScheduleTaskNotification(payload: ScheduleTaskNotification): void {
+  if (!featuresOf(botDataStore.get()).schedule) return;
   if (typeof payload?.id !== "string") return;
   const current = botUiStore.get().scheduledTasks;
   if ("deleted" in payload) {
@@ -149,6 +160,7 @@ export function applyScheduleTaskNotification(payload: ScheduleTaskNotification)
 }
 
 export function applyScheduleRunNotification(run: ScheduledRunInfo): void {
+  if (!featuresOf(botDataStore.get()).schedule) return;
   if (typeof run?.id !== "string" || typeof run.taskId !== "string") return;
   botScheduleRunsStore.set((prev) =>
     prev.some((r) => r.id === run.id) ? prev.map((r) => (r.id === run.id ? run : r)) : [run, ...prev].slice(0, 100),
@@ -170,11 +182,12 @@ export function applyScheduleRunNotification(run: ScheduledRunInfo): void {
 }
 
 export function useBotScheduleManager(ctx?: Context) {
-  const rpcService = useBotRpcService(ctx);
+  const rpcService = useFeatureRpc(useBotRpcService(ctx));
   const navigationService = useFrontendService("navigationService", ctx);
   const workspaceService = useFrontendService("workspaceService", ctx);
   const ui = useBotUiState();
   const snapshot = useBotSnapshot();
+  const enabled = snapshot !== FALLBACK_BOT_SNAPSHOT && featuresOf(snapshot).schedule;
   const runs = useStoreValue(botScheduleRunsStore);
   const loading = useStoreValue(botScheduleLoadingStore);
 
@@ -194,25 +207,27 @@ export function useBotScheduleManager(ctx?: Context) {
   }, [rpcService]);
 
   const refreshSchedules = useCallback(async () => {
-    if (rpcService === undefined) return;
+    if (!rpcService || !featuresOf(botDataStore.get()).schedule) return;
+    const generation = ++scheduleRefresh;
     botScheduleLoadingStore.set(true);
     try {
       const [tasks, history] = await Promise.allSettled([
         rpcService.call("schedule.list", {}),
         rpcService.call("schedule.runs", { limit: 40 }),
       ]);
+      if (generation !== scheduleRefresh) return;
       if (tasks.status === "fulfilled") syncBotScheduledTasks(tasks.value.tasks);
       else reportError("刷新预定任务失败", tasks.reason);
       if (history.status === "fulfilled") botScheduleRunsStore.set(history.value.runs);
       else reportError("读取任务历史失败", history.reason);
     } finally {
-      botScheduleLoadingStore.set(false);
+      if (generation === scheduleRefresh) botScheduleLoadingStore.set(false);
     }
   }, [rpcService, reportError]);
 
   useEffect(() => {
-    if (rpcService !== undefined) void refreshSchedules();
-  }, [refreshSchedules, rpcService]);
+    if (enabled && rpcService) void refreshSchedules();
+  }, [enabled, refreshSchedules, rpcService]);
 
   const saveTask = useCallback(
     async (draft: BotScheduleSaveDraft): Promise<ScheduledTaskInfo | null> => {
@@ -245,7 +260,7 @@ export function useBotScheduleManager(ctx?: Context) {
         if (task.isHeartbeat || task.id === "heartbeat") {
           const res = await rpc.call("bot.configure", { pacing: { heartbeatEnabled: !snapshot.pacing.heartbeatEnabled } });
           if (!res?.snapshot) throw new Error("后台未返回巡检状态");
-          botDataStore.set(res.snapshot);
+          applyBotActionSnapshot(res.snapshot);
           syncBotScheduledTasks(null, res.snapshot.pacing);
         } else {
           const res = await rpc.call("schedule.save", { task: { ...task, enabled: !task.enabled, scope: "bot" } });
@@ -268,7 +283,7 @@ export function useBotScheduleManager(ctx?: Context) {
         const rpc = requireRpc();
         if (task.isHeartbeat || task.id === "heartbeat") {
           const res = await rpc.call("bot.patrol.runNow", { force: true });
-          if (res?.snapshot) botDataStore.set(res.snapshot);
+          if (res?.snapshot) applyBotActionSnapshot(res.snapshot);
           if (!res?.triggered) throw new Error(res?.summary || "巡检未触发");
           navigationService?.showToast("已立即触发 Heartbeat 巡检", "info");
           return null;
@@ -318,6 +333,7 @@ export function useBotScheduleManager(ctx?: Context) {
   }, [navigationService, pending, reportError, requireRpc]);
 
   const fetchRunsForTask = useCallback(async (taskId?: string, limit: number = 30): Promise<readonly ScheduledRunInfo[]> => {
+    if (!featuresOf(botDataStore.get()).schedule || taskId === "heartbeat") return [];
     try {
       const { runs } = await requireRpc().call("schedule.runs", { ...(taskId ? { taskId } : {}), limit });
       if (!taskId) botScheduleRunsStore.set(runs);

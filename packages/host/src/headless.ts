@@ -115,7 +115,7 @@ export async function runHeadless(argv: readonly string[], out: NodeJS.WritableS
   const host = createHost({
     version: "headless",
     dataDir: options.dataDir,
-    plugins: corePlugins(),
+    plugins: corePlugins(undefined, { requireToolPolicy: true }),
   });
   const exporter: Exporter = {
     colors: false,

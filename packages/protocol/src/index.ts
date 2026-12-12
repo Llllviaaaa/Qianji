@@ -17,6 +17,7 @@ export * from "./plugin-search.ts";
 export * from "./bot-methods.ts";
 export * from "./bot-files.ts";
 export * from "./message-formats.ts";
+export * from "./code-review.ts";
 export * from "./user-message.ts";
 export * from "./tool-calls.ts";
 export * from "./task-plan.ts";

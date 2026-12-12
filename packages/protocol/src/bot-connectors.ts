@@ -22,6 +22,8 @@ export type BotActionPermissionLevel = "allow" | "ask" | "deny";
 
 export interface BotConnectedAppPolicy {
   connected?: boolean;
+  /** Registration and configuration selected when a custom plugin connected. */
+  pluginBinding?: string;
   authKind?: "oauth" | "browser" | "mcp" | "local" | "api" | "plugin";
   accountLabel?: string;
   connectedAt?: number;
@@ -40,6 +42,8 @@ export interface BotMcpDiscoveredTool {
 }
 
 export interface BotPluginConnectorCatalogItem {
+  /** Live provider owning the dedicated OAuth RPCs. Absent for manifest-only and generic connectors. */
+  nativeOAuth?: "github" | "google";
   pluginId: string;
   pluginName: string;
   pluginEnabled: boolean;
@@ -65,6 +69,21 @@ export type BotConnectorTestKind =
   | "notion"
   | "slack"
   | "custom_webhook";
+
+/** These are application adapters. Calendar and email here mean ICS and IMAP/SMTP, never Google OAuth. */
+export const BOT_CONNECTOR_PLUGIN_IDS = {
+  email: "bot-email",
+  calendar: "bot-ics-calendar",
+  meeting_notes: "bot-meeting-notes",
+  telegram: "bot-telegram",
+  feishu: "bot-feishu",
+  notion: "bot-notion",
+  slack: "bot-slack",
+  custom_webhook: "bot-custom-webhook",
+  processes: "bot-process-sensor",
+} as const satisfies Record<Exclude<BotConnectorTestKind, "github" | "meetings_im">, string>;
+export type BotConnectorPluginKey = keyof typeof BOT_CONNECTOR_PLUGIN_IDS;
+export type BotConnectorAvailability = Record<BotConnectorPluginKey, boolean>;
 
 export interface BotConnectorItem {
   id: string;

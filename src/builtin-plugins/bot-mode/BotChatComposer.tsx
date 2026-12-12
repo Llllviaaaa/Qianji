@@ -239,21 +239,21 @@ export function BotChatComposer({
         )}
 
         <div className="qj-muse-composer-row">
-          <input
+          {media.enabled && (<input
             ref={fileInputRef}
             type="file"
             multiple
             hidden
             onChange={(e) => void media.handleFilesSelected(e)}
-          />
+          />)}
 
           <div ref={plusAnchorRef} className="qj-composer-plus-anchor">
             <button
               type="button"
               data-testid="composer-plus-btn"
               className="qj-muse-composer-icon-btn"
-              title="添加文件与连接器"
-              aria-label="添加文件与连接器"
+              title={media.enabled ? "添加文件与连接器" : "添加连接器"}
+              aria-label={media.enabled ? "添加文件与连接器" : "添加连接器"}
               aria-expanded={plusMenuOpen}
               onClick={() => setPlusMenuOpen((v) => !v)}
             >
@@ -262,7 +262,7 @@ export function BotChatComposer({
 
             {plusMenuOpen && (
               <div className="qj-composer-plus-popover" role="menu" aria-label="添加内容与连接器">
-                <button
+                {media.enabled && (<button
                   type="button"
                   role="menuitem"
                   className="qj-composer-plus-item"
@@ -273,7 +273,7 @@ export function BotChatComposer({
                 >
                   <Paperclip size={15} />
                   <span>添加图片、影音与本地文件</span>
-                </button>
+                </button>)}
 
                 {commands.length > 0 && (
                   <button
@@ -361,7 +361,7 @@ export function BotChatComposer({
             aria-activedescendant={slashOpen ? `${slashListboxId}-${clampedSlashIdx}` : undefined}
             aria-label="消息输入框"
             className="qj-sanctuary-composer-input"
-            placeholder={placeholder}
+            placeholder={media.enabled ? placeholder : "输入消息，或输入 / 调用技能"}
             value={draft}
             onChange={(e) => {
               setDismissedSlashDraft(null);

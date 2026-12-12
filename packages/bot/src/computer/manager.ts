@@ -18,7 +18,7 @@ import type {
   LocalSandboxMode, LocalToolPermission,
 } from "@qianji/protocol";
 import type { ModelRef } from "@qianji/session";
-import type { ToolCall, ToolEnv, ToolOutput } from "@qianji/tools";
+import { textOutput, type ToolCall, type ToolEnv, type ToolOutput } from "@qianji/tools";
 import type { BotUpgradeServer } from "../host-ports.ts";
 import type { PersistedBotState } from "../defaults.ts";
 import type { BotSecretVault } from "../store-proactive.ts";
@@ -48,6 +48,7 @@ export function buildDefaultExecutionNodeRecord(): PersistedExecutionNodeRecord 
 }
 
 export interface VirtualComputerManagerDeps {
+  managedLiveView?: boolean;
   dataDir: string;
   ensureLoaded: () => Promise<PersistedBotState>;
   persist: () => void;
@@ -60,7 +61,7 @@ export interface VirtualComputerManagerDeps {
 }
 
 export class VirtualComputerManager {
-  readonly vnc: VncWsGateway;
+  private vnc?: VncWsGateway;
   readonly localExec: LocalExecController;
 
   private broadcaster: ((channel: string, payload: unknown) => void) | undefined;
@@ -77,11 +78,7 @@ export class VirtualComputerManager {
 
   constructor(private readonly deps: VirtualComputerManagerDeps) {
     this.harnessBusyProbe = deps.isHarnessBusy;
-    this.vnc = new VncWsGateway();
-    this.vnc.setUpstreamResolver(async () => {
-      await this.getSnapshot();
-      return this.vnc.currentUpstreamTarget;
-    });
+    if (!deps.managedLiveView) this.mountLiveView();
     this.localExec = new LocalExecController({
       dataDir: deps.dataDir,
       getWorkspaceDir: deps.getBotWorkspaceDir,
@@ -105,7 +102,30 @@ export class VirtualComputerManager {
   }
 
   attachBroadcaster(fn: ((channel: string, payload: unknown) => void) | undefined): void { this.broadcaster = fn; }
-  attachWebServer(webServer: BotUpgradeServer | undefined): void { this.vnc.attachWebServer(webServer); }
+  mountLiveView(): VncWsGateway {
+    if (this.vnc) return this.vnc;
+    const gateway = new VncWsGateway();
+    this.vnc = gateway;
+    gateway.setUpstreamResolver(async () => {
+      if (gateway.signal.aborted) return null;
+      await this.getSnapshot();
+      return gateway.currentUpstreamTarget;
+    });
+    gateway.signal.addEventListener("abort", () => {
+      if (gateway !== this.vnc) return;
+      this.vnc = undefined;
+      this.latestScreenshotBase64 = undefined;
+      this.lastSnapshot = null;
+    }, { once: true });
+    return gateway;
+  }
+
+  private requireLiveView(): AbortSignal {
+    if (!this.vnc) throw new Error("bot-live-view unavailable");
+    return this.vnc.signal;
+  }
+
+  attachWebServer(webServer: BotUpgradeServer | undefined): void { this.vnc?.attachWebServer(webServer); }
   setHarnessBusyProbe(fn: (() => boolean) | undefined): void { this.harnessBusyProbe = fn; }
   getActiveBox(): RemoteBox | null { return this.activeRemoteBox; }
   private emitComputerEvent(event: BotComputerEventNotification): void { this.broadcaster?.("bot/computer", event); }
@@ -141,6 +161,7 @@ export class VirtualComputerManager {
 
   private async resolveBoxRuntime(st: PersistedBotState): Promise<BotBoxStatus> {
     const rec = this.ensureNodeRecord(st);
+    const gateway = this.vnc;
     if (rec.enabled) {
       const token = (await this.deps.vault.get(EXECUTION_NODE_TOKEN_SECRET_ID)) ?? "";
       const health = await testExecutionNodeHealth({
@@ -156,8 +177,13 @@ export class VirtualComputerManager {
         this.appliedRevision = rec.revision;
         this.activeName = rec.name;
         this.pendingReload = false;
-        this.vnc.setUpstreamTarget({ kind: "ws", wsUrl: remoteBox.vncUpstreamWsUrl, bearerToken: token });
-        const vncUrl = services.desktop ? await this.vnc.ensureUrl() : null;
+        let vncUrl: string | null = null;
+        if (gateway && gateway === this.vnc && services.desktop) {
+          gateway.setUpstreamTarget({ kind: "ws", wsUrl: remoteBox.vncUpstreamWsUrl, bearerToken: token });
+          vncUrl = await gateway.ensureUrl();
+        } else if (gateway === this.vnc) {
+          gateway?.setUpstreamTarget(null);
+        }
         return {
           source: "execution-node",
           state: "running",
@@ -169,7 +195,7 @@ export class VirtualComputerManager {
         };
       }
       this.activeRemoteBox = null;
-      this.vnc.setUpstreamTarget(null);
+      this.vnc?.setUpstreamTarget(null);
       return {
         source: "execution-node",
         state: "error",
@@ -186,7 +212,7 @@ export class VirtualComputerManager {
     this.appliedRevision = rec.revision;
     this.activeName = null;
     this.pendingReload = false;
-    this.vnc.setUpstreamTarget(null);
+    this.vnc?.setUpstreamTarget(null);
     return {
       source: "none",
       state: "stopped",
@@ -201,7 +227,7 @@ export class VirtualComputerManager {
   buildEmbeddedSnapshot(st: PersistedBotState): BotComputerSnapshot {
     const rec = this.ensureNodeRecord(st);
     const localComputer = this.localExec.getInfo();
-    const handoff = st.boxHandoff ?? { status: "idle" };
+    const handoff = this.vnc && st.boxHandoff ? st.boxHandoff : { status: "idle" as const };
     if (this.lastSnapshot) {
       return {
         ...this.lastSnapshot,
@@ -231,13 +257,14 @@ export class VirtualComputerManager {
 
   async getSnapshot(): Promise<BotComputerSnapshot> {
     const st = await this.deps.ensureLoaded();
+    const gateway = this.vnc;
     const box = await this.resolveBoxRuntime(st);
     const executionNode = await this.getExecutionNodePublicConfig(st);
     const snapshot: BotComputerSnapshot = {
-      box,
+      box: gateway && gateway === this.vnc ? box : { ...box, desktopReady: false, vncUrl: null },
       executionNode,
       localComputer: this.localExec.getInfo(),
-      handoff: st.boxHandoff ?? { status: "idle" },
+      handoff: this.vnc && st.boxHandoff ? st.boxHandoff : { status: "idle" },
       ...(this.latestScreenshotBase64 ? { latestScreenshotBase64: this.latestScreenshotBase64 } : {}),
     };
     syncVirtualServerFromSnapshot(st, snapshot);
@@ -286,7 +313,7 @@ export class VirtualComputerManager {
       return { executionNode, snapshot };
     }
 
-    this.vnc.revokeAll();
+    this.vnc?.revokeAll();
     const snapshot = await this.getSnapshot();
     this.emitComputerEvent({ kind: "snapshot", snapshot });
     return { executionNode: snapshot.executionNode, snapshot };
@@ -295,7 +322,7 @@ export class VirtualComputerManager {
   async applyPendingReloadIfIdle(): Promise<void> {
     if (!this.pendingReload || this.harnessBusyProbe?.() === true) return;
     this.pendingReload = false;
-    this.vnc.revokeAll();
+    this.vnc?.revokeAll();
     const snapshot = await this.getSnapshot();
     this.emitComputerEvent({ kind: "snapshot", snapshot });
   }
@@ -326,10 +353,12 @@ export class VirtualComputerManager {
   }
 
   async handoff(params: BotBoxHandoffActionParams): Promise<{ handoff: BotBoxHandoffState; snapshot: BotComputerSnapshot }> {
+    const signal = this.requireLiveView();
     const st = await this.deps.ensureLoaded();
-    this.ensureNodeRecord(st);
+    signal.throwIfAborted();
     // A live viewer already has a connected node. Don't wait for another health probe to yield control.
     const snapshot = this.lastSnapshot?.box.vncUrl ? this.buildEmbeddedSnapshot(st) : await this.getSnapshot();
+    signal.throwIfAborted();
     if (params.action === "request" && st.boxHandoff?.status === "active") {
       throw new Error("用户已接管远程桌面，请等待交还控制权。");
     }
@@ -406,7 +435,7 @@ export class VirtualComputerManager {
   }
 
   async boxScreenshot(signal?: AbortSignal): Promise<{ mimeType: string; dataBase64: string; width: number; height: number }> {
-    const operation = signal ? AbortSignal.any([signal, this.automation.signal]) : this.automation.signal;
+    const operation = AbortSignal.any([this.requireLiveView(), this.automation.signal, ...(signal ? [signal] : [])]);
     const box = await this.automationBox(operation, true);
     operation.throwIfAborted();
     const shot = await box.screenshot(operation);
@@ -416,7 +445,7 @@ export class VirtualComputerManager {
   }
 
   async runComputerUse(params: { llm: Pick<LlmAdapter, "stream">; model: ModelRef; sessionId: string; task: string; signal: AbortSignal }): Promise<string> {
-    const signal = AbortSignal.any([params.signal, this.automation.signal]);
+    const signal = AbortSignal.any([params.signal, this.requireLiveView(), this.automation.signal]);
     const box = await this.automationBox(signal);
     signal.throwIfAborted();
     const result = await runComputerUseSubagent({
@@ -438,15 +467,27 @@ export class VirtualComputerManager {
   /** Intercepts workspace bash/file tools in Bot sessions: routes to remote `box` when enabled, else local computer. */
   async executeBotTool(call: ToolCall, env: ToolEnv, st: PersistedBotState): Promise<ToolOutput | undefined> {
     const rec = this.ensureNodeRecord(st);
-    if (!this.activeRemoteBox && rec.enabled && BOT_WORKSPACE_INTERCEPTED_TOOLS.has(call.name)) {
-      await this.getSnapshot();
+    if (!this.activeRemoteBox && (rec.enabled || st.virtualServer.mode === "remote") && BOT_WORKSPACE_INTERCEPTED_TOOLS.has(call.name)) {
+      if (rec.enabled) await this.getSnapshot();
+      if (!this.activeRemoteBox) return textOutput("Remote execution node unavailable", true);
     }
+    env.signal.throwIfAborted();
     return executeBotWorkspaceTool({ call, env, activeBox: this.activeRemoteBox, localExec: this.localExec });
   }
 
-  async dispose(): Promise<void> {
+  reset(): void {
     this.stopAutomation();
     this.activeRemoteBox = null;
-    await this.vnc.close();
+    this.latestScreenshotBase64 = undefined;
+    this.lastSnapshot = null;
+    this.activeName = null;
+    this.appliedRevision = "";
+    this.pendingReload = false;
+    this.vnc?.setUpstreamTarget(null);
+  }
+
+  async dispose(): Promise<void> {
+    this.reset();
+    await this.vnc?.close();
   }
 }

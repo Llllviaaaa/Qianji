@@ -61,6 +61,8 @@ export interface ClientPluginActivationError {
 }
 
 export interface ClientPluginTransport {
+  /** Local circuit breaker. A paused extension must not depend on Host connectivity. */
+  isSafeModeEnabled?(): boolean;
   list(workspace?: string): Promise<PluginInfo[]>;
   clientBundle(params: PluginClientBundleParams): Promise<PluginClientBundleResult>;
   reportClientError?(params: PluginReportClientErrorParams): Promise<unknown>;
@@ -87,6 +89,7 @@ export interface MountedClientPlugin<P> {
   sourceKey: string;
   etag: string;
   configKey: string;
+  reloadEpoch?: number;
   config: Record<string, unknown>;
   plugin: P;
   fiber: ClientFiberLike;
@@ -207,7 +210,7 @@ export async function executeBrowserBundleScript(code: string, pluginId: string)
 export interface ClientBundleEvaluator {
   ensureSharedModules(): Promise<void>;
   requireShared(specifier: string): unknown;
-  loadFactory(plugin: PluginInfo, sourceKey: string, workspace: string | undefined): Promise<LoadedBundleResult>;
+  loadFactory(plugin: PluginInfo, sourceKey: string, workspace: string | undefined, signal?: AbortSignal): Promise<LoadedBundleResult>;
   pruneCache(validKeys: ReadonlySet<string>): void;
   invalidatePlugin(pluginId: string): void;
   dispose(): void;
@@ -229,24 +232,24 @@ export function createClientBundleEvaluator(params: {
 }): ClientBundleEvaluator {
   const { transport, moduleLoaders, executeScript, styleInjector, targetGlobal } = params;
   const resolvedModules = new Map<string, unknown>();
-  const factories = new Map<string, ModuleFactory>();
   const bundleCache = new Map<string, CachedBundle>();
-  const capture: { payload?: ModuleLoaderPayload } = {};
-  const latestCapturedFactory = (): ModuleFactory | undefined => capture.payload?.factory;
+  let capture: Map<string, ModuleFactory> | undefined;
+  let scripts = Promise.resolve();
+  let disposed = false;
   let preloadPromise: Promise<void> | undefined;
 
   const previousLoader = targetGlobal.__ModuleLoader__;
   const previousStyleInjector = targetGlobal.__qianjiInjectPluginStyle;
   targetGlobal.__qianjiInjectPluginStyle = styleInjector;
-  targetGlobal.__ModuleLoader__ = {
+  const loader: ModuleLoaderGlobal = {
     load(payload: ModuleLoaderPayload) {
       if (typeof payload?.id === "string" && typeof payload.factory === "function") {
-        factories.set(payload.id, payload.factory);
-        capture.payload = payload;
+        capture?.set(payload.id, payload.factory);
       }
       previousLoader?.load(payload);
     },
   };
+  targetGlobal.__ModuleLoader__ = loader;
 
   return {
     ensureSharedModules() {
@@ -259,7 +262,10 @@ export function createClientBundleEvaluator(params: {
         for (const [specifier, value] of entries) {
           resolvedModules.set(specifier, value);
         }
-      })();
+      })().catch(error => {
+        preloadPromise = undefined;
+        throw error;
+      });
       return preloadPromise;
     },
 
@@ -270,7 +276,11 @@ export function createClientBundleEvaluator(params: {
       throw new Error(`客户端插件请求了未注册的共享模块 "${specifier}"`);
     },
 
-    async loadFactory(plugin, sourceKey, workspace) {
+    async loadFactory(plugin, sourceKey, workspace, signal) {
+      const check = () => {
+        if (disposed || signal?.aborted) throw new Error("插件加载已取消");
+      };
+      check();
       const cached = bundleCache.get(sourceKey);
       if (cached !== undefined && plugin.clientEtag !== undefined && cached.etag === plugin.clientEtag) {
         return { ...cached, executedFreshScript: false };
@@ -281,6 +291,7 @@ export function createClientBundleEvaluator(params: {
         ...(effectiveWorkspace === undefined || effectiveWorkspace === "" ? {} : { workspace: effectiveWorkspace }),
         ...(cached === undefined ? {} : { ifNoneMatch: cached.etag }),
       });
+      check();
       if (response.notModified === true && cached !== undefined) {
         return { ...cached, executedFreshScript: false };
       }
@@ -288,14 +299,28 @@ export function createClientBundleEvaluator(params: {
       if (typeof code !== "string" || code.trim() === "") {
         throw new Error(`客户端插件 "${plugin.id}" 返回了空脚本内容`);
       }
-      capture.payload = undefined;
-      factories.delete(plugin.id);
-      await executeScript(code, plugin.id);
-      const factory = factories.get(plugin.id) ?? latestCapturedFactory();
+      // A browser window has one __ModuleLoader__. Only script registration is
+      // exclusive. Downloads and plugin startup remain independent.
+      const evaluate = async () => {
+        check();
+        const registrations = new Map<string, ModuleFactory>();
+        capture = registrations;
+        try {
+          await executeScript(code, plugin.id);
+          check();
+          // Legacy DSH bundles sometimes embed a package-internal id.
+          return registrations.get(plugin.id) ?? (registrations.size === 1 ? registrations.values().next().value : undefined);
+        } finally {
+          capture = undefined;
+        }
+      };
+      const result = scripts.then(evaluate);
+      scripts = result.then(() => undefined, () => undefined);
+      const factory = await result;
+      check();
       if (factory === undefined) {
         throw new Error(`客户端插件 "${plugin.id}" 未通过 window.__ModuleLoader__.load 注册模块工厂`);
       }
-      factories.set(plugin.id, factory);
       const entry: CachedBundle = { etag: response.etag, code, factory };
       bundleCache.set(sourceKey, entry);
       return { ...entry, executedFreshScript: true };
@@ -314,7 +339,12 @@ export function createClientBundleEvaluator(params: {
     },
 
     dispose() {
-      if (targetGlobal.__ModuleLoader__ !== undefined && previousLoader === undefined) {
+      disposed = true;
+      capture = undefined;
+      bundleCache.clear();
+      resolvedModules.clear();
+      if (targetGlobal.__ModuleLoader__ !== loader) return;
+      if (previousLoader === undefined) {
         delete targetGlobal.__ModuleLoader__;
       } else if (previousLoader !== undefined) {
         targetGlobal.__ModuleLoader__ = previousLoader;

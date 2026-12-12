@@ -1,0 +1,36 @@
+{
+  "name": "task-recovery",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "找回中断的任务，核对工具执行记录并从原会话只读继续。",
+  "author": "千机",
+  "keywords": ["恢复", "中断", "续跑"],
+  "market": {
+    "category": "效率工具",
+    "capabilities": ["核对中断前的工具记录", "在原会话中只读接续任务"],
+    "compatibility": "随当前版本提供",
+    "order": 50
+  },
+  "qianji": {
+    "id": "task-recovery",
+    "name": "任务恢复",
+    "host": "./host.ts",
+    "client": "./client.tsx",
+    "targets": ["agent"],
+    "inject": ["hostInfo", "rpc", "sessions", "agents", "tools"],
+    "contributes": { "slots": ["hub.pages"] },
+    "defaultConfig": { "autoResumeReadOnly": false },
+    "configSchema": {
+      "type": "object",
+      "properties": {
+        "autoResumeReadOnly": {
+          "type": "boolean",
+          "title": "重启后自动接续只读任务",
+          "description": "仅对开启后启动、最近一天内意外中断且只使用本地读取工具的任务生效。每项最多自动接续一次，会调用原模型并产生费用。写入、失败或执行结果未知时仍需人工核对。",
+          "default": false
+        }
+      }
+    }
+  }
+}

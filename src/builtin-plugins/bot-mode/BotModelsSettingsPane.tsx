@@ -1,3 +1,4 @@
+import { backgroundModelAvailable, featuresOf } from "./botFeatures";
 /**
  * Native Bot Mode Model Routing & Provider Key Configuration Pane
  * (`src/builtin-plugins/bot-mode/BotModelsSettingsPane.tsx`).
@@ -70,7 +71,7 @@ export function BotModelsSettingsPane({
 
         <div className="qj-bset-card qj-bset-card-pad">
           <div className="qj-bset-row-desc" style={{ marginBottom: 12 }}>
-            可为分身单独指定主力对话模型与后台轻巡检/秒级总结模型，与 Agent 编码工作台互不干扰；切换后对当前主聊天与空闲旁聊立即生效。
+            可为分身单独指定对话模型。切换后对当前主聊天与空闲旁聊立即生效。
           </div>
 
           <div className="qj-bset-grid-2">
@@ -106,22 +107,22 @@ export function BotModelsSettingsPane({
               </select>
             </label>
 
-            <label className="qj-bset-field">
+            {backgroundModelAvailable(featuresOf(snapshot)) && (<label className="qj-bset-field">
               <span className="qj-bset-field-label">
                 <Cpu size={12.5} style={{ display: "inline", marginRight: 5, verticalAlign: "-2px" }} />
-                后台轻巡检与任务总结模型
+                {featuresOf(snapshot).patrol ? "后台轻巡检与任务总结模型" : "后台总结模型"}
               </span>
               <select
-                aria-label="分身后台轻巡检模型"
-                data-testid="bot-patrol-model-select"
+                aria-label={featuresOf(snapshot).patrol ? "分身后台轻巡检模型" : "分身后台总结模型"}
+                data-testid={featuresOf(snapshot).patrol ? "bot-patrol-model-select" : "bot-background-model-select"}
                 value={encodeBotModelKey(modelCfg.patrol)}
                 onChange={async (e) => {
                   const nextPatrol = decodeBotModelKey(e.target.value);
                   if (!await ctrl.configureBot({ modelConfig: { patrol: nextPatrol } })) return;
                   navigationService?.showToast(
                     nextPatrol
-                      ? `后台轻巡检与总结模型已设为 ${nextPatrol.model}`
-                      : "后台轻巡检与总结已恢复跟随主力模型",
+                      ? `后台模型已设为 ${nextPatrol.model}`
+                      : "后台模型已恢复跟随主力模型",
                     "info",
                   );
                 }}
@@ -134,7 +135,7 @@ export function BotModelsSettingsPane({
                   </option>
                 ))}
               </select>
-            </label>
+            </label>)}
           </div>
         </div>
       </section>

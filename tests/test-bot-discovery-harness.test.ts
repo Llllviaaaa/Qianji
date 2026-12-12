@@ -289,6 +289,8 @@ describe("Bot V2 Discovery Backend, Edition Engine, Idea Blueprints & Companion 
     expect(JSON.stringify(snapAfterForce.feed)).not.toContain("当前工作状态为");
 
     // Verify actionable patrol emits [[options: ...]] on mainSession assistant bubble + Feed like/delete
+    // This standalone harness feeds a mock independent mailbox, without the Google plugin.
+    await store.configureProactive({ email: { enabled: true, emailAddress: "inbox@example.test", permission: "ask-write" } });
     setCustomDelta({
       newEmails: [{ uid: "88", sender: "lin@acme.dev", replyTo: "lin@acme.dev", subject: "v2.4 发布窗口确认", dateHeader: new Date().toUTCString(), preview: "请确认灰度批次", fullBody: "请今天下午前确认灰度批次。", receivedAt: now }],
       upcomingMeetings: [],

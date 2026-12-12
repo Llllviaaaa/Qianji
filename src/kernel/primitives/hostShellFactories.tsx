@@ -20,7 +20,7 @@ import { GitActionButton } from "../../components/GitActionButton";
 import { LivePlanBar } from "../../components/LivePlanBar";
 import { SessionChangeCard } from "../../components/SessionChangeCard";
 import { agent } from "../../lib/agent";
-import { buildCodeReviewPrompt } from "../../lib/codeReview";
+import { requestCodeReview } from "./hostCodeReview";
 import { describeError } from "../../lib/errors";
 import { perFileDiffStats } from "../../lib/gitDiffStats";
 import { useSessionEditedFiles } from "../../hooks/useSessionEditedFiles";
@@ -146,7 +146,6 @@ function HostSessionChangeCardFactory({
   const storeCwd = useAppStore((s) => s.cwd);
   const git = useAppStore((s) => s.git);
   const messages = useAppStore((s) => s.messages);
-  const settings = useAppStore((s) => s.settings);
   const codeReviewEnabled = useWorkbenchPaneAvailable("review");
 
   const workspaceCwd = (ownerCwd && ownerCwd.trim() !== "" ? ownerCwd : storeCwd).trim();
@@ -163,18 +162,10 @@ function HostSessionChangeCardFactory({
     [workspaceCwd],
   );
 
-  const handleRequestReview = useCallback(async () => {
-    if (settings?.reviewDelivery === "detached") {
-      const current = useAppStore.getState();
-      const targetWs = current.cwd || workspaceCwd;
-      current.prepareNewTask();
-      if (targetWs !== "") await useAppStore.getState().connect(targetWs);
-    }
-    const sent = await useAppStore.getState().sendMessage(buildCodeReviewPrompt());
-    if (sent) {
-      ctx?.get("navigationService")?.setDraftMode(false);
-    }
-  }, [ctx, settings?.reviewDelivery, workspaceCwd]);
+  const handleRequestReview = useCallback(() => {
+    void requestCodeReview(workspaceCwd, { mode: "session", files: sessionFiles.map(file => file.path) },
+      () => ctx?.get("navigationService")?.setDraftMode(false));
+  }, [ctx, sessionFiles, workspaceCwd]);
 
   if (sessionFiles.length === 0) return null;
 

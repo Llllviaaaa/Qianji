@@ -15,6 +15,19 @@ import { E2E_ORIGIN } from "../playwright.config.ts";
 export { expect };
 export { textReply, toolReply } from "@qianji/testkit";
 
+export async function openHubPlugin(app: Page, name: string) {
+  const page = app.getByRole("button", { name, exact: true });
+  const more = app.getByRole("button", { name: /^更多扩展/ });
+  // Plugins register asynchronously. A visible item may move into the overflow
+  // while Playwright waits for a stable click, especially after a Host restart.
+  await app.addLocatorHandler(more, async () => { await more.click(); });
+  try {
+    await page.click({ timeout: 15_000 });
+  } finally {
+    await app.removeLocatorHandler(more);
+  }
+}
+
 export interface Harness {
   provider: ScriptedProvider;
   workspace: string;

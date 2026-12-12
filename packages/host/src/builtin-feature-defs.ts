@@ -106,12 +106,23 @@ export function builtinFeatureDefinitions(dataDir: string, config: HarnessConfig
     },
     {
       id: "permissions",
+      targets: ["agent"],
       name: "工具权限策略 (permissions)",
       description: "执行会话读写、命令白名单与自定义工具审批门禁",
       enabled: true,
+      canDisable: false,
+      canOverride: true,
       hasHost: true,
       hasClient: false,
       plugin: Permissions,
+      validateOverride(ctx) {
+        const service = ctx.get("permissions");
+        if (!ctx.tools.hasPolicy() || !service || typeof service.modes !== "function" ||
+            typeof service.defaultModes !== "function" || typeof service.set !== "function" ||
+            typeof service.registerConfirmHandler !== "function" || typeof service.rules?.blockWriteOutsideWorkspace !== "boolean") {
+          throw new Error("A permissions override must provide the permissions service and register a tool policy");
+        }
+      },
       inject: ["sessions", "tools", "ui", "systemPrompt"],
       provides: ["permissions"],
       config: permissions,
@@ -135,6 +146,7 @@ export function builtinFeatureDefinitions(dataDir: string, config: HarnessConfig
     },
     {
       id: "plugin-dev-tools",
+      targets: ["agent"],
       name: "Agent 插件自省与开发工具 (plugin-dev-tools)",
       description: "提供免审运行时自省工具 qianji_inspect 与按需加载的插件生命周期管理工具 plugin_manager",
       enabled: true,
@@ -171,6 +183,7 @@ export function builtinFeatureDefinitions(dataDir: string, config: HarnessConfig
     },
     {
       id: "plan",
+      targets: ["agent"],
       name: "任务计划追踪 (plan)",
       description: "提供 update_plan 工具并在对话提示词中维护分步计划状态",
       enabled: config.plan.enabled,
@@ -208,6 +221,7 @@ export function builtinFeatureDefinitions(dataDir: string, config: HarnessConfig
     },
     {
       id: "subagents",
+      targets: ["agent"],
       name: "并行子代理 (subagents)",
       description: "支持派发受并发控制的子会话代理执行独立探索或编码子任务",
       enabled: config.subagents.enabled,
@@ -219,6 +233,7 @@ export function builtinFeatureDefinitions(dataDir: string, config: HarnessConfig
     },
     {
       id: "swarm",
+      targets: ["agent"],
       name: "多智能体蜂群协同 (swarm)",
       description: "提供协调者与具名成员编排、零轮询消息板门铃唤醒、共享任务看板、角色级 Git Worktree 隔离与卡死看门狗",
       enabled: true,
@@ -267,6 +282,7 @@ export function builtinFeatureDefinitions(dataDir: string, config: HarnessConfig
     },
     {
       id: "hooks",
+      targets: ["agent"],
       name: "生命周期命令钩子 (hooks)",
       description: "在会话轮次与工具执行前后触发用户自定义脚本",
       enabled: true,

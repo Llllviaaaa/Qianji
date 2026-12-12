@@ -64,6 +64,7 @@ export async function startE2eHost(options: E2eHostOptions): Promise<E2eHost> {
     dataDir,
     version: "0.0.0-e2e",
     hostMode: "agent",
+    onCatalogMutation: async change => botHandleRef.current?.pluginManager.sync(change),
     bundledPluginsDirs: () => resolveDesktopBundledPluginRoots(),
     builtins: (trustedWorkspace) => builtinPluginDefinitions(
       dataDir,

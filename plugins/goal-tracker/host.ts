@@ -236,6 +236,11 @@ export function apply(ctx: Context, rawConfig: GoalTrackerConfig = {}): void {
     "goal-tracker: rewind disarm",
   );
 
+  ctx.on("agent/read-only-block", (session) => {
+    const goal = reconstructSessionGoal(session, engine.getDefaultMaxRounds());
+    return goal?.phase === "active" && engine.isArmed(session.id, goal)
+      ? "该会话的目标仍在自动推进。请先暂停目标，再只读接续。" : undefined;
+  });
   ctx.effect(
     () =>
       ctx.on("agent/before-start", (session) => {

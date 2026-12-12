@@ -89,8 +89,11 @@ function matchText(query: string) {
       english.some(word => !text.includes(word) && closeSpelling(word, candidate))) : undefined;
     const hits = [...new Set([...related, ...matches, spelling].filter(Boolean))];
     if (!exact && !hits.length) return;
+    // An explicit keyword such as 去重 is stronger than incidental prose such as 可重复工作流.
+    // Apply the title preference to synonyms as well as literal tokens.
+    const relatedTitles = related.filter(word => word && title.includes(word)).length;
     const score = (exact ? 1000 : 0) + (query === normalize(item.id) || query === normalize(item.name) ? 500 : 0) +
-      (title.includes(query) ? 120 : 0) + related.length * 40 + (spelling ? 24 : 0) +
+      (title.includes(query) ? 120 : 0) + related.length * 40 + relatedTitles * 12 + (spelling ? 24 : 0) +
       matches.reduce((sum, term) => sum + (title.includes(term) ? 12 : 4), 0);
     const detail = item.capabilities.find(line => hits.some(hit => hit && normalize(line).includes(hit)));
     return { score, reason: detail || item.description || item.category };

@@ -150,6 +150,18 @@ describe("Bot acknowledgement and recovery", () => {
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
+  it("rejects a mixed outbound request before sending and still lets the user dismiss it", async () => {
+    const state = buildDefaultBotState({ mainSessionId: request.sessionId, defaultCwd: "" });
+    state.pendingApprovals = [{ ...request, commandSignature: "Telegram", kind: "send-telegram" }];
+    const executeOutbound = vi.fn(async () => "sent");
+    const params = { st: state, id: request.id, rawCmd: "echo fixture", botWorkspaceDir: "", executeOutbound };
+    await expect(resolveBotApprovalRecord({ ...params, decision: "approved" })).rejects.toThrow(/分开申请/);
+    expect(state.pendingApprovals).toHaveLength(1);
+    await resolveBotApprovalRecord({ ...params, decision: "denied" });
+    expect(executeOutbound).not.toHaveBeenCalled();
+    expect(state.pendingApprovals).toHaveLength(0);
+  });
+
   it("returns the latest command output to its caller without placing it in the history", async () => {
     const state = buildDefaultBotState({ mainSessionId: request.sessionId, defaultCwd: "" });
     state.pendingApprovals = [{ ...request, commandSignature: "local_exec://fake" }];

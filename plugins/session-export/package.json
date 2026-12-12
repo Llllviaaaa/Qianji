@@ -1,0 +1,22 @@
+{
+  "name": "session-export",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "预览并遮盖敏感文字，按轮次导出当前对话为可离线阅读和打印的 HTML。支持 /export。",
+  "author": "千机",
+  "keywords": ["会话", "导出", "HTML", "分享"],
+  "market": {
+    "category": "效率工具",
+    "capabilities": ["选择要保留的对话轮次", "预览并导出本地 HTML"],
+    "compatibility": "随当前版本提供",
+    "order": 80
+  },
+  "qianji": {
+    "id": "session-export",
+    "name": "会话导出",
+    "client": "./client.tsx",
+    "targets": ["agent"],
+    "contributes": { "slots": ["workbench.panes"], "menus": ["menubar.file", "thread.more"] }
+  }
+}

@@ -1,6 +1,7 @@
 /** `bot.connector.*`: the apps and MCP servers the Bot can sign in to. */
 import type { McpServerConfig } from "./app-settings.ts";
 import type {
+  BotConnectorPluginKey,
   BotConnectorTestKind,
   BotMcpDiscoveredTool,
   BotPluginConnectorCatalogItem,
@@ -41,9 +42,18 @@ export interface BotGitHubConnectResult extends Partial<GitHubDeviceFlowStartRes
 type Empty = Record<string, never>;
 type Disconnected = { ok: true; snapshot: BotSnapshotResult };
 
-export interface BotConnectorRpcMethodMap {
+type AdapterDiagnostics = Record<`bot.connector.${BotConnectorPluginKey}.test`, {
+  params: Empty;
+  result: { ok: boolean; message: string; snapshot: BotSnapshotResult };
+}>;
+
+export interface BotConnectorRpcMethodMap extends AdapterDiagnostics {
   "bot.connector.toggle": { params: { id: string }; result: { ok: true } };
-  "bot.connector.test": { params: { kind: BotConnectorTestKind }; result: { ok: boolean; message: string; snapshot: BotSnapshotResult } };
+  "bot.connector.test": {
+    /** Omit provider for legacy auto-selection. A Google-specific action must never probe local credentials. */
+    params: { kind: BotConnectorTestKind; provider?: "google" };
+    result: { ok: boolean; message: string; snapshot: BotSnapshotResult };
+  };
   "bot.connector.mcpTools": { params: { serverId?: string; connectorId?: string }; result: { tools: BotMcpDiscoveredTool[] } };
 
   "bot.connector.oauth": {

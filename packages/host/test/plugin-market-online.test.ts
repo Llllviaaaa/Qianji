@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import type { PluginMarketItem, PluginMarketListResult, PluginMutationResult } from "@qianji/protocol";
+import type { PluginMarketItem, PluginMarketListResult, PluginMarketUpdatePreview, PluginMutationResult } from "@qianji/protocol";
 import { harness } from "./plugin-market-fixture.ts";
 import * as network from "../src/plugin-market-network.ts";
 import * as installer from "../src/plugin-installer.ts";
@@ -42,11 +42,13 @@ async function setup() {
     if (!found) throw new Error("Missing entry " + id);
     return found;
   };
-  const confirm = ({ id, version, revision, sourceId }: PluginMarketItem) =>
-    rpc<PluginMutationResult>("plugin.market.install", { id, version, revision, sourceId });
+  const preview = ({ id, version, revision, sourceId }: PluginMarketItem) =>
+    rpc<PluginMarketUpdatePreview>("plugin.market.previewUpdate", { id, version, revision, sourceId });
+  const confirm = ({ id, version, revision, sourceId }: PluginMarketItem, updateKey?: string) =>
+    rpc<PluginMutationResult>("plugin.market.install", { id, version, revision, sourceId, updateKey });
   const source = (method: string, key: string) => rpc<PluginMarketListResult>("plugin.market." + method + "Source",
     method === "add" ? { url: key } : { sourceId: key });
-  return { manager, request, pages, publish, list, dataDir, get, confirm, source, local: install };
+  return { manager, request, pages, publish, list, dataDir, get, preview, confirm, source, local: install };
 }
 
 describe("online plugin catalogs", () => {
@@ -101,7 +103,7 @@ describe("online plugin catalogs", () => {
   });
 
   it("deduplicates local and official copies, enforces host range, and preserves disabled state during migration", async () => {
-    const { publish, list, local, get, confirm, manager } = await setup();
+    const { publish, list, local, get, preview, confirm, manager } = await setup();
     const newer = make("future");
     newer.item.minHostVersion = "0.10.0";
     publish(official, make("quick-notes"), newer);
@@ -117,7 +119,12 @@ describe("online plugin catalogs", () => {
     publish(official, make("quick-notes", "1.0.10"));
     const updated = await get("quick-notes");
     expect(updated).toMatchObject({ status: "update", sourceId: "official" });
-    expect((await confirm(updated)).plugin).toMatchObject({
+    await expect(confirm(updated)).rejects.toThrow("先查看更新差异");
+    const comparison = await preview(updated);
+    expect(comparison.current.source).toBe("千机随附安装包");
+    expect(comparison.next.source).toContain("示例目录");
+    expect(comparison.next.client).toBe("client.ts");
+    expect((await confirm(updated, comparison.key)).plugin).toMatchObject({
       version: "1.0.10", enabled: false, config: { keep: true }, origin: { spec: "quick-notes", sourceId: "official" },
     });
     await expect(local("quick-notes")).rejects.toThrow();
@@ -205,7 +212,7 @@ describe("online plugin catalogs", () => {
   });
 
   it("uses an exact npm pin and a detached GitHub commit, ignores catalog commands and restores a failed activation", async () => {
-    const { publish, pages, get, confirm, dataDir } = await setup();
+    const { publish, pages, get, preview, confirm, dataDir } = await setup();
     const makePage = (version: string, source: unknown) => {
       publish(official);
       pages.set(official, Buffer.from(JSON.stringify({
@@ -225,7 +232,17 @@ describe("online plugin catalogs", () => {
     await confirm(await get("pin"));
     expect(npm).toHaveBeenCalledWith(expect.any(String), "pin@1.0.0", "pin");
     makePage("1.1.0", { type: "npm", package: "pin" });
-    await expect(confirm(await get("pin"))).rejects.toThrow();
+    const candidate = await get("pin");
+    const registry = "https://registry.npmjs.org/pin/1.1.0";
+    const manifest = { name: "pin", version: "1.1.0", qianji: { id: "pin", host: "./host.js", targets: ["agent"] } };
+    pages.set(registry, Buffer.from(JSON.stringify({ ...manifest, dependencies: { different: "^3" } })));
+    const drifted = await preview(candidate);
+    expect(npm).toHaveBeenCalledTimes(1);
+    expect(drifted.next.dependencies).toHaveLength(1);
+    await expect(confirm(candidate, drifted.key)).rejects.toThrow("重新确认");
+    pages.set(registry, Buffer.from(JSON.stringify(manifest)));
+    const checked = await preview(candidate);
+    await expect(confirm(candidate, checked.key)).rejects.toThrow(/simulated|正常加载/);
     const path = join(dataDir, "plugins/pin/package.json");
     expect(JSON.parse(readFileSync(path, "utf8")).version).toBe("1.0.0");
     expect(readPluginsStore(dataDir).plugins.pin.origin?.sourceSpec).toBe("npm:pin");
@@ -243,6 +260,31 @@ describe("online plugin catalogs", () => {
       await git.confirm(await git.get("pin"));
       expect(run.mock.calls.find(([, args]) => args.includes("fetch"))?.[1]).toContain("https://github.com/org/repo.git");
       expect(run.mock.calls.find(([, args]) => args.includes("checkout"))?.[1]).toContain(commit);
+      const nextCommit = "b".repeat(40);
+      const source = { type: "github", repository: "org/repo", commit: nextCommit, path: "a/pin" };
+      git.pages.set(official, Buffer.from(JSON.stringify({
+        schemaVersion: 1, items: [{ ...make("pin", "1.2.0").item, source, targets: ["agent", "bot"] }],
+      })));
+      const raw = "https://raw.githubusercontent.com/org/repo/" + nextCommit + "/a/pin/package.json";
+      git.pages.set(raw, Buffer.from(JSON.stringify({
+        name: "pin", version: "1.2.0", qianji: { id: "pin", client: "./ui.js", targets: ["agent", "bot"], inject: ["rpc"] },
+        dependencies: { demo: "~1.2.3" }, optionalDependencies: { optional: "file:local-secret" }, peerDependencies: { peer: "*" },
+      })));
+      const commandCount = run.mock.calls.length;
+      const update = await git.get("pin");
+      expect(git.request.mock.calls.map(args => args[0])).not.toContain(raw);
+      const preview = await git.preview(update);
+      expect(git.request.mock.calls.at(-1)?.[0]).toBe(raw);
+      expect(run).toHaveBeenCalledTimes(commandCount);
+      expect(preview.current.host).toBe("host.js");
+      expect(preview.next).toMatchObject({ client: "ui.js", targets: ["agent", "bot"], inject: ["rpc"] });
+      expect(preview.next.host).toBeUndefined();
+      expect(preview.notes.join(" ")).toContain("未显式指定");
+      expect(preview.next.dependencies).toHaveLength(3);
+      expect(JSON.stringify(preview)).not.toContain("local-secret");
+      git.pages.delete(raw);
+      await expect(git.preview(update)).rejects.toThrow("offline");
+      expect(run).toHaveBeenCalledTimes(commandCount);
     }
   });
 });

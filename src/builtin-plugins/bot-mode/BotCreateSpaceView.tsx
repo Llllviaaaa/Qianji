@@ -23,7 +23,7 @@ export function BotCreateSpaceView({
       const created = await ctrl.createSpace(trimmed);
       if (created) {
         setSpaceDraft("");
-        patchBotUi({ activeSpace: created });
+        patchBotUi({ activeSpace: created, libSection: "spaces" });
       }
     } finally {
       setCreating(false);
