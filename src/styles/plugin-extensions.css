@@ -284,20 +284,6 @@
   gap: 18px;
 }
 
-.plugins-hub-header h1 {
-  margin: 0 0 4px;
-  font-size: 20.5px;
-  font-weight: 650;
-  letter-spacing: -0.02em;
-  color: var(--qj-text-primary);
-}
-
-.plugins-hub-header p {
-  margin: 0;
-  font-size: 13px;
-  color: var(--qj-text-secondary);
-}
-
 /* ── Collapsible & Searchable "扩展" Group in Settings Left Rail ───── */
 
 .settings-nav-group-header {

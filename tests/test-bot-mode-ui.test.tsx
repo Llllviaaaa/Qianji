@@ -343,7 +343,7 @@ describe("Bot Mode Frontend Microkernel & 1:1 Muse Integration", () => {
     expect(localServerHtml).not.toContain("一键重置环境");
     expect(localServerHtml).not.toContain("本地工作区与缓存存储位置（释放 C 盘空间）");
     expect(localServerHtml).not.toContain("WSL2");
-    expect(localServerHtml).toContain("声音和虚拟形象");
+    expect(localServerHtml).toContain("虚拟形象");
 
     botDataStore.set((prev) => ({
       ...prev,

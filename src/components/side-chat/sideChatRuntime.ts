@@ -9,6 +9,7 @@ import { parseSlashCommandText, sameLocalPath } from "@qianji/protocol";
 import type { Dispatch, MutableRefObject, SetStateAction } from "react";
 import { agent } from "../../lib/agent";
 import { harnessRuntimes } from "../../lib/harnessRuntime";
+import { slashReply } from "../../lib/pluginSearchReply";
 import {
   completeAssistant,
   endToolCall,
@@ -266,7 +267,7 @@ export async function tryRunSideChatSlashCommand(
       {
         id: `side-slash-assistant-${nonce}`,
         role: "assistant",
-        content: outputText,
+        ...slashReply(slash.command, outputText, nonce),
         ...(commandResult.isError ? { isError: true } : {}),
         timestamp: now,
       },

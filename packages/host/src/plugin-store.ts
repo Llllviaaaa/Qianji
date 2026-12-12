@@ -20,6 +20,7 @@ import { canonicalPath, pathComparisonKey } from "./plugin-paths.ts";
 import { sanitizeStoredScopes } from "./plugin-scope-parse.ts";
 
 export interface StoredPluginPatch {
+  previousThemeId?: string;
   enabled?: boolean;
   watch?: boolean;
   scopes?: Partial<PluginModeScopes>;
@@ -62,11 +63,16 @@ export function workspacePluginKey(workspace: string, pluginId: string): string 
 function sanitizeOrigin(raw: unknown): PluginInstallOrigin | undefined {
   if (!isRecord(raw)) return undefined;
   const channel = raw.channel;
-  if (channel !== "local" && channel !== "archive" && channel !== "git" && channel !== "npm") return undefined;
+  if (channel !== "local" && channel !== "archive" && channel !== "git" && channel !== "npm" && channel !== "market") return undefined;
   if (typeof raw.spec !== "string" || typeof raw.installedAt !== "string") return undefined;
   return {
     channel,
     spec: raw.spec,
+    ...(typeof raw.sourceId === "string" ? { sourceId: raw.sourceId } : {}),
+    ...(typeof raw.sourceSpec === "string" ? { sourceSpec: raw.sourceSpec } : {}),
+    ...(typeof raw.sourceName === "string" ? { sourceName: raw.sourceName } : {}),
+    ...(typeof raw.revision === "string" ? { revision: raw.revision } : {}),
+    ...(raw.kind === "theme" || raw.kind === "market" ? { kind: raw.kind } : {}),
     installedAt: raw.installedAt,
     ...(typeof raw.updatedAt === "string" ? { updatedAt: raw.updatedAt } : {}),
   };
@@ -91,6 +97,7 @@ export function readPluginsStore(dataDir: string): PluginsStoreData {
       const origin = sanitizeOrigin(entry.origin);
       const scopes = sanitizeStoredScopes(entry.scopes);
       plugins[id] = {
+        ...(typeof entry.previousThemeId === "string" ? { previousThemeId: entry.previousThemeId } : {}),
         ...(typeof entry.enabled === "boolean" ? { enabled: entry.enabled } : {}),
         ...(typeof entry.watch === "boolean" ? { watch: entry.watch } : {}),
         ...(scopes === undefined ? {} : { scopes }),

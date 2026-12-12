@@ -8,6 +8,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { useBotRpcService, useFrontendService } from "@qianji/client";
 import { Switch } from "@qianji/client-primitives";
 import type { McpServerConfig, McpServerStatus } from "@qianji/protocol";
+import { reconnectBotMcp, stdioFields } from "./botMcpConnection";
 import { ConnectorBrandIcon } from "./BotConnectorLogos";
 import { botDataStore, useBotController } from "./botStore";
 
@@ -38,9 +39,10 @@ export function BotCustomMcpSheet({
   );
   const [name, setName] = useState(existingServer?.name ?? "");
   const [url, setUrl] = useState(existingServer?.url ?? "");
-  const [command, setCommand] = useState(
-    existingServer ? [existingServer.command, ...existingServer.args].filter(Boolean).join(" ") : "",
-  );
+  const [command, setCommand] = useState(existingServer?.command ?? "");
+  const [args, setArgs] = useState<string[]>(existingServer?.args ?? []);
+  const [serverId] = useState(() => existingServer?.id ?? "bot-mcp-" + Date.now().toString(36));
+  const [savedOffline, setSavedOffline] = useState(false);
   const [oauthClientId, setOauthClientId] = useState("");
   const [oauthClientSecret, setOauthClientSecret] = useState("");
   const [bearerToken, setBearerToken] = useState("");
@@ -57,7 +59,11 @@ export function BotCustomMcpSheet({
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const cleanName = name.trim();
-    if (!cleanName || !rpcService) return;
+    if (!cleanName || busy) return;
+    if (!rpcService) {
+      navigationService?.showToast("后台未连接，配置尚未保存", "error");
+      return;
+    }
     if (transport === "http" && !/^https?:\/\//i.test(url.trim())) {
       navigationService?.showToast("请填写有效的 https:// MCP 服务器 URL", "warning");
       return;
@@ -69,7 +75,6 @@ export function BotCustomMcpSheet({
 
     setBusy(true);
     try {
-      const serverId = existingServer?.id ?? `bot-mcp-${Date.now().toString(36)}`;
       const nextHeaders: Record<string, string> = {};
       if (transport === "http" && authType === "oauth" && rpcService) {
         await rpcService.call("bot.connector.oauth", {
@@ -97,29 +102,34 @@ export function BotCustomMcpSheet({
         }
       }
 
-      const cmdParts = command.trim().split(/\s+/);
       const nextServer: McpServerConfig = {
         id: serverId,
         name: cleanName,
         enabled: true,
         transport,
-        command: transport === "stdio" ? (cmdParts[0] ?? "") : "",
-        args: transport === "stdio" ? cmdParts.slice(1) : [],
+        ...(transport === "stdio" ? stdioFields(command, args) : { command: "", args: [] }),
         cwd: existingServer?.cwd ?? "",
         env: existingServer?.env ?? {},
-        inheritEnvironment: true,
+        inheritEnvironment: existingServer?.inheritEnvironment ?? true,
         url: transport === "http" ? url.trim() : "",
-        headers: nextHeaders,
+        headers: transport === "stdio" ? existingServer?.headers ?? {} : nextHeaders,
         trustedReadOnly,
       };
 
       const saved = await rpcService.call("bot.mcp.save", {
         server: nextServer,
       });
-      if (saved?.snapshot) botDataStore.set(saved.snapshot);
-      await rpcService.call("mcp.reconnect", { serverId }).catch(() => undefined);
+      if (!saved?.snapshot) throw new Error("未收到保存确认，请检查后台连接");
+      botDataStore.set(saved.snapshot);
+      const connected = await reconnectBotMcp(rpcService, serverId);
       await ctrl.refresh();
-      navigationService?.showToast(`已保存并连接 MCP 服务「${cleanName}」`, "info");
+      if (!connected) {
+        setSavedOffline(true);
+        navigationService?.showToast("MCP 配置已保存，连接未成功，请检查服务后重试", "warning");
+        return;
+      }
+      setSavedOffline(false);
+      navigationService?.showToast("已保存并连接 MCP 服务「" + cleanName + "」", "info");
       onBack();
     } catch (err) {
       navigationService?.showToast(err instanceof Error ? err.message : "MCP 连接或 OAuth 授权失败", "warning");
@@ -129,12 +139,16 @@ export function BotCustomMcpSheet({
   };
 
   const handleDelete = async () => {
-    if (!existingServer || !rpcService) return;
-    await rpcService.call("bot.connector.oauthDisconnect", { serverId: existingServer.id }).catch(() => undefined);
-    const removed = await rpcService.call("bot.mcp.remove", {
-      serverId: existingServer.id,
+    if (!existingServer || !rpcService || busy) return;
+    const removed = await rpcService.call("bot.mcp.remove", { serverId }).catch(() => null);
+    if (!removed?.snapshot) {
+      navigationService?.showToast("未确认移除 MCP，请检查连接后重试", "error");
+      return;
+    }
+    botDataStore.set(removed.snapshot);
+    await rpcService.call("bot.connector.oauthDisconnect", { serverId }).catch(() => {
+      navigationService?.showToast("配置已移除，但未确认授权已解除", "warning");
     });
-    if (removed?.snapshot) botDataStore.set(removed.snapshot);
     await rpcService.call("mcp.reconnect", {}).catch(() => undefined);
     await ctrl.refresh();
     navigationService?.showToast(`已移除自定义 MCP「${existingServer.name}」`, "info");
@@ -229,10 +243,26 @@ export function BotCustomMcpSheet({
             )}
           </>
         ) : (
-          <label className="qj-conn-field">
-            <span>启动命令 (STDIO)</span>
-            <input type="text" required aria-label="MCP STDIO 启动命令" placeholder="npx -y @modelcontextprotocol/server-filesystem D:/Notes" value={command} onChange={(e) => setCommand(e.target.value)} className="qj-conn-input mono" />
-          </label>
+          <>
+            <label className="qj-conn-field">
+              <span>程序路径 (STDIO)</span>
+              <input type="text" required aria-label="MCP STDIO 程序路径" placeholder="例如 D:/My Programs/mock.exe"
+                value={command} onChange={(e) => setCommand(e.target.value)} className="qj-conn-input mono" />
+            </label>
+            <div className="qj-conn-field">
+              <span>启动参数（每行一个，保留空格和引号）</span>
+              {args.map((arg, index) => (
+                <div key={index} className="qj-bset-inline-controls">
+                  <input aria-label={"启动参数 " + (index + 1)} value={arg} className="qj-conn-input mono"
+                    onChange={(e) => setArgs(args.map((value, i) => i === index ? e.target.value : value))} />
+                  <button type="button" className="qj-soft-btn" aria-label={"删除参数 " + (index + 1)}
+                    onClick={() => setArgs(args.filter((_, i) => i !== index))}><Trash2 size={13} /></button>
+                </div>
+              ))}
+              <button type="button" className="qj-soft-btn qj-conn-pill-btn"
+                onClick={() => setArgs([...args, ""])}><Plus size={14} /> 添加参数</button>
+            </div>
+          </>
         )}
 
         <div className="qj-conn-toggle-row">
@@ -243,10 +273,11 @@ export function BotCustomMcpSheet({
           <Switch checked={trustedReadOnly} onCheckedChange={setTrustedReadOnly} aria-label="视为只读低风险工具" />
         </div>
 
+        {savedOffline && <div role="alert" className="qj-connector-card-err">配置已保存，连接未成功。请检查服务地址或程序路径后重试。</div>}
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
           <button type="button" className="qj-soft-btn qj-conn-pill-btn" onClick={onBack}>取消</button>
           <button type="submit" disabled={busy} className="qj-primary-pill-btn qj-conn-pill-btn">
-            {busy ? "正在连接…" : authType === "oauth" && transport === "http" ? "打开浏览器授权并连接" : "添加并连接 MCP"}
+            {busy ? "正在连接…" : savedOffline ? "保存并重试连接" : authType === "oauth" && transport === "http" ? "打开浏览器授权并连接" : "添加并连接 MCP"}
           </button>
         </div>
       </form>

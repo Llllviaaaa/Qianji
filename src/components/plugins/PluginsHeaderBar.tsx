@@ -7,6 +7,8 @@ import { PILL_SPRING, type PluginFilter } from "./pluginHelpers";
 export interface PluginsHeaderBarProps {
   cwd: string;
   busy: boolean;
+  onSkills?: () => void;
+  total?: number;
   search: string;
   onChangeSearch: (next: string) => void;
   filter: PluginFilter;
@@ -20,6 +22,8 @@ export interface PluginsHeaderBarProps {
 export function PluginsHeaderBar({
   cwd,
   busy,
+  onSkills,
+  total,
   search,
   onChangeSearch,
   filter,
@@ -37,8 +41,17 @@ export function PluginsHeaderBar({
           <input
             placeholder="搜索官方插件、核心能力或扩展模块…"
             value={search}
+            onKeyDown={event => {
+              if (event.key !== "Escape" || event.nativeEvent.isComposing || !search) return;
+              event.preventDefault();
+              event.stopPropagation();
+              onChangeSearch("");
+            }}
             onChange={(event) => onChangeSearch(event.target.value)}
           />
+          {search.trim() && total !== undefined && (
+            <small role="status">匹配 {filterTabs.find(tab => tab.id === filter)?.count ?? 0}/{total}</small>
+          )}
           {search !== "" && (
             <button type="button" aria-label="清空搜索" onClick={() => onChangeSearch("")}>
               <X size={12} />
@@ -47,6 +60,9 @@ export function PluginsHeaderBar({
         </label>
 
         <div className="plugins-toolbar-right">
+          {onSkills && <button type="button" className="secondary-button" disabled={busy} onClick={onSkills}>
+            技能管理
+          </button>}
           {updatableCount > 0 && (
             <button
               type="button"
@@ -69,7 +85,7 @@ export function PluginsHeaderBar({
             aria-label="热重载全部插件"
             onClick={() => onRunTask({
               run: () => pluginClient.reload({ workspace: cwd }),
-              label: "已重新扫描并热重载全部插件。",
+              label: "已刷新插件列表，加载状态见下方。",
             })}
           >
             <RefreshCw size={13.5} />

@@ -19,7 +19,21 @@ describe("files the session edited", () => {
 
   it("matches git's repository-relative paths against absolute and relative tool paths", () => {
     const files = [change("a.txt"), change("src/app.ts"), change("conversation.md")];
-    expect(changesEditedBy(files, ["C:\\work\\repo\\a.txt", "./SRC/app.ts"]).map((file) => file.path)).toEqual(["a.txt", "src/app.ts"]);
+    expect(changesEditedBy(files, ["C:\\work\\repo\\a.txt", "./SRC/app.ts"], "C:/work/repo").map((file) => file.path)).toEqual(["a.txt", "src/app.ts"]);
+  });
+
+  it("never expands one edit to siblings or a matching suffix outside the repository", () => {
+    const files = [change("README.md"), change("docs/README.md")];
+    for (const tool of ["write", "mcp__fs__write_file"]) {
+      const edits = sessionEditedPaths([turn(call(tool, "docs/README.md"))]);
+      expect(changesEditedBy(files, edits)).toEqual([files[1]]);
+    }
+    expect(changesEditedBy(files, ["D:/other/docs/README.md"], "D:/repo")).toEqual([]);
+    expect(changesEditedBy(files, ["D:/repo2/README.md"], "D:/repo")).toEqual([]);
+    expect(changesEditedBy(files, ["../README.md"], "D:/repo")).toEqual([]);
+    expect(changesEditedBy(files, ["README.md"], "D:/repo", "D:/repo/docs")).toEqual([files[1]]);
+    expect(changesEditedBy(files, ["D:\\repo\\docs\\README.md"], "D:/repo")).toEqual([files[1]]);
+    expect(changesEditedBy(files, ["C:/unknown/README.md"])).toEqual([]);
   });
 
   it("shows nothing for a session that wrote no file", () => {

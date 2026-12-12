@@ -1,0 +1,79 @@
+/* Desktop shell lifecycle, shared between the workbench and Bot mode. */
+.qj-update-notice {
+  position: fixed;
+  z-index: 1100;
+  right: 20px;
+  bottom: 34px;
+  width: min(350px, calc(100vw - 40px));
+  padding: 14px;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: start;
+  gap: 10px;
+  border: 1px solid var(--qj-border-strong);
+  border-radius: var(--qj-radius-lg);
+  box-shadow: var(--qj-shadow-md);
+  background: var(--qj-bg-elevated);
+  color: var(--qj-text-primary);
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.qj-update-notice > svg,
+.qj-update-status > svg {
+  color: var(--qj-brand-primary);
+}
+.qj-update-notice > button { margin: -5px; }
+.qj-update-notice div > button,
+.qj-update-notice summary {
+  display: block;
+  margin-top: 6px;
+  background: transparent;
+  color: var(--qj-brand-primary);
+  border: 0;
+  padding: 0;
+  font-size: 12px;
+  cursor: pointer;
+}
+.qj-update-notice div > button:hover,
+.qj-update-notice summary:hover { text-decoration: underline; }
+.qj-update-status {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 16px;
+  font-weight: 600;
+}
+.qj-update-notes {
+  background: var(--qj-bg-subtle);
+  border-radius: var(--qj-radius-md);
+  padding: 14px;
+  margin-top: 14px;
+  font-size: 13px;
+}
+.qj-update-notice p,
+.qj-update-dialog p:not(.qj-dialog-description) {
+  margin: 8px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+  color: var(--qj-text-secondary);
+  font-size: 13px;
+}
+.qj-update-notice p { max-height: 35vh; overflow-y: auto; }
+.qj-update-dialog p.qj-update-error:not(.qj-dialog-description) { color: var(--qj-status-danger); }
+.qj-update-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--qj-text-secondary);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  margin-top: 16px;
+}
+.qj-update-progress progress {
+  accent-color: var(--qj-brand-primary);
+  flex: 1;
+  min-width: 50px;
+  height: 7px;
+}

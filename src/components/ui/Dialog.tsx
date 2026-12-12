@@ -44,6 +44,7 @@ export function Dialog({
 
   const content = (
     <div
+      data-escape-layer=""
       className="qj-dialog-backdrop"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) {

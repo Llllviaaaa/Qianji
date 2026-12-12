@@ -83,9 +83,9 @@ export function BotModelsSettingsPane({
                 aria-label="分身主力对话模型"
                 data-testid="bot-primary-model-select"
                 value={encodeBotModelKey(modelCfg.primary)}
-                onChange={(e) => {
+                onChange={async (e) => {
                   const nextPrimary = decodeBotModelKey(e.target.value);
-                  void ctrl.configureBot({ modelConfig: { primary: nextPrimary } });
+                  if (!await ctrl.configureBot({ modelConfig: { primary: nextPrimary } })) return;
                   navigationService?.showToast(
                     nextPrimary
                       ? `分身主力模型已切换为 ${nextPrimary.model}`
@@ -115,9 +115,9 @@ export function BotModelsSettingsPane({
                 aria-label="分身后台轻巡检模型"
                 data-testid="bot-patrol-model-select"
                 value={encodeBotModelKey(modelCfg.patrol)}
-                onChange={(e) => {
+                onChange={async (e) => {
                   const nextPatrol = decodeBotModelKey(e.target.value);
-                  void ctrl.configureBot({ modelConfig: { patrol: nextPatrol } });
+                  if (!await ctrl.configureBot({ modelConfig: { patrol: nextPatrol } })) return;
                   navigationService?.showToast(
                     nextPatrol
                       ? `后台轻巡检与总结模型已设为 ${nextPatrol.model}`

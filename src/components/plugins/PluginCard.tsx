@@ -294,7 +294,7 @@ export function PluginCard({
                   aria-label="热重载"
                   onClick={() => onRunTask({
                     run: () => pluginClient.reload({ id: plugin.id, workspace: cwd }),
-                    label: `已热重载插件 "${title}"。`,
+                    label: `已请求重载插件 "${title}"。`,
                   })}
                 >
                   <RefreshCw size={12.5} />
@@ -310,7 +310,7 @@ export function PluginCard({
                   aria-label="更新"
                   onClick={() => onRunTask({
                     run: () => pluginClient.update({ id: plugin.id }),
-                    label: `已完成插件 "${title}" 的更新与热加载。`,
+                    label: `已更新插件 "${title}"。`,
                   })}
                 >
                   <CloudDownload size={13} />
@@ -357,7 +357,7 @@ export function PluginCard({
             disabled={busy}
             onClick={() => onRunTask({
               run: () => pluginClient.reload({ id: plugin.id, workspace: cwd }),
-              label: `已重新加载插件 "${title}"。`,
+              label: `已请求重载插件 "${title}"。`,
             })}
           >
             重试

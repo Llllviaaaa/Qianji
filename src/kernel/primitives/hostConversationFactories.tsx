@@ -17,6 +17,8 @@ import { buildProcessSummary, summarizeProcessGroup } from "../../components/mes
 import { ProcessGroup, ReasoningRow } from "../../components/message/MessageProcessBlocks";
 import { UserMessageRow } from "../../components/message/UserMessageRow";
 import { ToolCall } from "../../components/ToolCall";
+import { PluginSearchReply } from "../../components/plugins/PluginMarketSearch";
+import { readPluginSearchResult } from "../../lib/pluginSearchReply";
 import { useAppStore } from "../../store";
 import type { AttachmentPayload, UiMessage, UiToolCall } from "../../types";
 import {
@@ -146,6 +148,8 @@ function HostUserMessageFactory({
 function HostToolCallFactory({
   call,
 }: SlotComponentProps<HostToolCallFactoryProps, "root">): ReactElement {
+  const result = readPluginSearchResult(call);
+  if (result) return <PluginSearchReply {...result} />;
   return createElement(ToolCall, { call });
 }
 

@@ -44,6 +44,22 @@ async function createDiscoveryHarness(
         const custom = rpcResponder(method, params);
         if (custom !== undefined) return custom as T;
       }
+      if (method === "bot.ideas.feedback" || method === "bot.ideas.restore") {
+        const sections = FALLBACK_BOT_SNAPSHOT.ideaSections.map((section) => ({
+          ...section, items: section.items.filter((i) => method.endsWith("restore") || i.id !== params?.id),
+        }));
+        return { ok: true, snapshot: { ...botDataStore.get(), ideaSections: sections } } as T;
+      }
+      if (method === "bot.goals.create" || method === "bot.goals.update") {
+        const existing = botDataStore.get().goals.find((item) => item.id === params?.id);
+        const titles = existing
+          ? [...(existing.subGoals ?? []).map((item) => item.title), params?.addSubGoal]
+          : params?.subGoals as string[];
+        return { goal: {
+          id: "goal-saved", status: "active", updatedAt: Date.now(), ...(existing ?? params),
+          subGoals: titles.map((title, i) => ({ id: String(i), title, done: false, createdAt: Date.now() })),
+        } } as T;
+      }
       return {} as T;
     },
   );
@@ -173,7 +189,7 @@ describe("V2 Meta Muse Discovery (`动态` / `点子` / `目标`), Resizable Spl
     expect(splitHtml).toContain('data-testid="bot-maximize-discovery"');
     expect(splitHtml).toContain('aria-label="最大化"');
     expect(splitHtml).not.toContain('data-testid="bot-topbar-character-badge"');
-    expect(splitHtml).toContain("通话");
+    expect(splitHtml).not.toContain("通话");
 
     patchBotUi({ activeView: "goals", splitChatOpen: false });
     startInBotNow("我想设定一个健康目标");

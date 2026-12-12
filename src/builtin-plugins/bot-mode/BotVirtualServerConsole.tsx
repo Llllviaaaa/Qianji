@@ -14,6 +14,8 @@ import { Check, Laptop, Loader2, Server, Shield, Wifi } from "lucide-react";
 import { Switch } from "@qianji/client-primitives";
 import type {
   BotExecutionNodeTestResult,
+  BotExecutionNodePublicConfig,
+  BotBoxStatus,
   LocalSandboxMode,
   LocalToolPermission,
 } from "@qianji/protocol";
@@ -47,6 +49,14 @@ const LOCAL_PERMISSION_OPTIONS: ReadonlyArray<{
   { value: "always", label: "始终允许", desc: "无需逐次审批，直接在本机执行命令与文件读写" },
 ];
 
+export function remoteNodeStatus(node: BotExecutionNodePublicConfig, box: BotBoxStatus) {
+  if (node.pendingReload) return "等待切换";
+  if (!node.url || !node.hasToken) return "未配置";
+  if (!node.enabled) return "未启用";
+  if (!node.applied || box.source !== "execution-node" || box.state !== "running") return "未连接";
+  return "已连接";
+}
+
 export function VirtualServerConsole({ ctx }: { readonly ctx?: Context }): ReactElement {
   const ui = useBotUiState();
   const snapshot = useBotSnapshot();
@@ -66,7 +76,15 @@ export function VirtualServerConsole({ ctx }: { readonly ctx?: Context }): React
     token?: string;
     clearToken?: boolean;
   }>({});
-  const [testResult, setTestResult] = useState<BotExecutionNodeTestResult | null>(null);
+  const [lastTest, setLastTest] = useState<{
+    draft: typeof nodeDraft;
+    revision: string;
+    result: BotExecutionNodeTestResult;
+  } | null>(null);
+  const testResult = lastTest?.draft === nodeDraft && lastTest.revision === executionNode.revision
+    ? lastTest.result : null;
+  const nodeState = remoteNodeStatus(executionNode, box);
+  const edited = Object.keys(nodeDraft).length > 0;
 
   const showManage = manageOpen || activeMode === "remote";
   const nodeName = nodeDraft.name ?? executionNode.name;
@@ -75,10 +93,10 @@ export function VirtualServerConsole({ ctx }: { readonly ctx?: Context }): React
   const nodeToken = nodeDraft.token ?? "";
   const nodeClearToken = nodeDraft.clearToken === true;
 
-  const handleSelectMode = (mode: "local" | "remote") => {
-    setTestResult(null);
+  const handleSelectMode = async (mode: "local" | "remote") => {
+    setLastTest(null);
     if (vs.mode !== mode) {
-      void ctrl.configureServer({ mode });
+      if (!await ctrl.configureServer({ mode })) return;
     }
     if (mode === "local") {
       patchComputerStudioUi({ expandedDesktop: false });
@@ -99,7 +117,7 @@ export function VirtualServerConsole({ ctx }: { readonly ctx?: Context }): React
       privateNetwork: nodePrivateNet,
       ...(nodeToken !== "" ? { token: nodeToken } : {}),
     });
-    setTestResult(res);
+    setLastTest({ draft: nodeDraft, revision: executionNode.revision, result: res });
   };
 
   const handleSaveNode = async () => {
@@ -113,16 +131,14 @@ export function VirtualServerConsole({ ctx }: { readonly ctx?: Context }): React
     });
     if (res !== null) {
       setNodeDraft({});
-      setTestResult(null);
+      setLastTest(null);
     }
   };
 
   const busy = ui.serverBusy || studio.ui.busyAction !== null;
   const envSummary =
-    executionNode.enabled && executionNode.name
-      ? box.state === "running"
-        ? `远程桌面 · ${executionNode.name}（已连接）`
-        : `远程桌面 · ${executionNode.name}（未连接）`
+    activeMode === "remote"
+      ? "远程桌面 · " + nodeState
       : sandboxMode === "unsandboxed"
         ? "本地电脑 · 无沙箱模式"
         : "本地电脑 · 沙箱模式";
@@ -180,7 +196,7 @@ export function VirtualServerConsole({ ctx }: { readonly ctx?: Context }): React
                   <span className="qj-vdesk-env-icon"><Laptop size={15} strokeWidth={1.85} /></span>
                   <span className="qj-vdesk-env-name">本地电脑</span>
                   <span className={`qj-vdesk-env-check${activeMode === "local" ? " active" : ""}`}>
-                    {activeMode === "local" ? <><Check size={11.5} strokeWidth={2.4} /><span>生效中</span></> : <span>切换</span>}
+                    {activeMode === "local" ? <><Check size={11.5} strokeWidth={2.4} /><span>已选中</span></> : <span>切换</span>}
                   </span>
                 </div>
                 <p className="qj-vdesk-env-desc">直接在这台电脑上执行文件读写与终端命令，可在下方切换沙箱隔离与无沙箱模式</p>
@@ -197,9 +213,9 @@ export function VirtualServerConsole({ ctx }: { readonly ctx?: Context }): React
               >
                 <div className="qj-vdesk-env-head">
                   <span className="qj-vdesk-env-icon"><Server size={15} strokeWidth={1.85} /></span>
-                  <span className="qj-vdesk-env-name">远程桌面</span>
+                  <span className="qj-vdesk-env-name">远程桌面 · {nodeState}</span>
                   <span className={`qj-vdesk-env-check${activeMode === "remote" ? " active" : ""}`}>
-                    {activeMode === "remote" ? <><Check size={11.5} strokeWidth={2.4} /><span>生效中</span></> : <span>切换</span>}
+                    {activeMode === "remote" ? <><Check size={11.5} strokeWidth={2.4} /><span>已选中</span></> : <span>切换</span>}
                   </span>
                 </div>
                 <p className="qj-vdesk-env-desc">连接自托管远程 Linux 桌面节点（HTTPS + Bearer 密钥，支持 VNC 实时屏幕与人工接管）</p>
@@ -292,15 +308,15 @@ export function VirtualServerConsole({ ctx }: { readonly ctx?: Context }): React
                       ? testResult.ok
                         ? `节点健康 (${testResult.protocol ?? "ok"}) · exec=${testResult.services?.exec ? "✓" : "×"} windows=${testResult.services?.windows ? "✓" : "×"} desktop=${testResult.services?.desktop ? "✓" : "×"}`
                         : (testResult.error ?? "连接失败")
-                      : executionNode.enabled && box.state === "running"
-                        ? `当前已连接：${executionNode.name}`
-                        : "配置完成后点击测试连接或直接保存启用"}
+                      : edited
+                        ? "配置已修改，待验证"
+                        : "当前节点：" + nodeState}
                   </span>
                   <div className="qj-bset-inline-controls">
                     <button
                       type="button"
                       data-testid="exec-node-test-btn"
-                      disabled={busy}
+                      disabled={busy || !nodeUrl.trim() || nodeClearToken || (!nodeToken && !executionNode.hasToken)}
                       className="qj-bset-btn soft sm"
                       onClick={() => void handleTestNode()}
                     >

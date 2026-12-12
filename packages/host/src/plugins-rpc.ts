@@ -11,6 +11,7 @@ import {
   type PluginInstallChannel,
   type PluginListResult,
   type PluginMutationResult,
+  type PluginMarketListResult,
   type WorkspaceTrustListResult,
 } from "@qianji/protocol";
 import type { PluginManager } from "./plugin-manager.ts";
@@ -46,6 +47,45 @@ export function apply(ctx: Context, config: PluginsRpcConfig): void {
       }
       const workspace = typeof p.workspace === "string" ? p.workspace.trim() : undefined;
       return { plugins: await manager.list(workspace) };
+    },
+
+    "plugin.market.list": (params): Promise<PluginMarketListResult> => {
+      const p = asObject(params);
+      const refresh = optBool(p, "refresh");
+      return wrapPluginAction(() => manager.marketCatalog({
+        workspace: optString(p, "workspace"), refresh, cacheOnly: refresh === undefined,
+      }));
+    },
+
+    "plugin.market.addSource": (params): Promise<PluginMarketListResult> => {
+      const p = asObject(params);
+      return wrapPluginAction(() => manager.marketCatalog({
+        action: "add", value: reqString(p, "url"), workspace: optString(p, "workspace"),
+      }));
+    },
+
+    "plugin.market.selectSource": (params): Promise<PluginMarketListResult> => {
+      const p = asObject(params);
+      return wrapPluginAction(() => manager.marketCatalog({
+        action: "select", value: reqString(p, "sourceId"), workspace: optString(p, "workspace"),
+      }));
+    },
+
+    "plugin.market.removeSource": (params): Promise<PluginMarketListResult> => {
+      const p = asObject(params);
+      return wrapPluginAction(() => manager.marketCatalog({
+        action: "remove", value: reqString(p, "sourceId"), workspace: optString(p, "workspace"),
+      }));
+    },
+
+    "plugin.market.install": (params): Promise<PluginMutationResult> => {
+      const p = asObject(params);
+      const id = reqString(p, "id");
+      const version = reqString(p, "version");
+      const workspace = optString(p, "workspace");
+      const sourceId = optString(p, "sourceId");
+      const revision = optString(p, "revision");
+      return wrapPluginAction(() => manager.install({ id, version, workspace, sourceId, revision }));
     },
 
     "plugin.enable": (params): Promise<PluginMutationResult> => {

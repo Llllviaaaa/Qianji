@@ -201,6 +201,45 @@ ${stderr}`);
     console.log("harness-host: headless browser navigation, Playwright fill, click and cleanup passed");
   }
 
+  // Exercise the release binary's embedded catalog, including Bun's TSX compiler.
+  // Keep the default smoke test independent of network availability and future catalog versions.
+  const catalog = await call(201, "plugin.market.selectSource", { sourceId: "local" });
+  assert.equal(catalog.result?.activeSourceId, "local", JSON.stringify(catalog.error));
+  let marketRequest = 202;
+  for (const id of ["text-workshop", "quick-notes"]) {
+    const entry = catalog.result?.items?.find(item => item.id === id);
+    assert.equal(entry?.status, "available", "Expected bundled market entry " + id);
+    const install = await call(marketRequest++, "plugin.market.install", { id, version: entry.version });
+    assert.equal(install.result?.plugin?.status, "active", JSON.stringify(install.error ?? install.result));
+    const response = await fetch(`http://127.0.0.1:${port}/plugins/${id}/client.js`, { headers: { origin: pageOrigin } });
+    assert.equal(response.status, 200);
+    assert.match(await response.text(), /window\.__ModuleLoader__\.load/);
+    const removed = await call(marketRequest++, "plugin.remove", { id });
+    assert.equal(removed.error, undefined, JSON.stringify(removed.error));
+  }
+
+  // Opt-in check for the actual packaged Bun runtime, in the disposable profile only.
+  if (process.argv.includes("--online-market")) {
+    const online = await call(marketRequest++, "plugin.market.selectSource", { sourceId: "official" });
+    const entries = online.result?.items;
+    assert.ok(entries?.length, JSON.stringify(online.error ?? online.result?.sources));
+    for (const id of ["markdown-table", "theme-porcelain", "theme-night-harbor"]) {
+      const entry = entries.find(item => item.id === id);
+      assert.equal(entry?.sourceId, "official", "Expected the official listing " + id);
+      assert.equal(entry?.source?.type, "bundle");
+      const { version, sourceId, revision } = entry;
+      const result = await call(marketRequest++, "plugin.market.install", { id, version, sourceId, revision });
+      assert.equal(result.result?.plugin?.status, "active", JSON.stringify(result.error ?? result.result));
+      const asset = await fetch("http://127.0.0.1:" + port + "/plugins/" + id + "/client.js", { headers: { origin: pageOrigin } });
+      assert.equal(asset.status, 200);
+      assert.match(await asset.text(), /window\.__ModuleLoader__\.load/);
+    }
+    const inventory = await call(marketRequest++, "plugin.list", {});
+    const themes = inventory.result.plugins.filter(item => item.enabled && item.origin?.kind === "theme");
+    assert.deepEqual(themes.map(item => item.id), ["theme-night-harbor"]);
+    console.log("harness-host: official HTTPS catalog, table conversion plugin and exclusive themes passed");
+  }
+
   // Re-sending desktop settings must preserve user plugins in plugins.json.
   child.stdin.write(`${JSON.stringify({ desktop: { settings: { permissionMode: "read-only", mcpEnabled: false }, configDir: dataDir } })}\n`);
   await new Promise((resolveWait) => setTimeout(resolveWait, 300));

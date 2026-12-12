@@ -22,7 +22,7 @@ Complete these GitHub settings before changing repository visibility to public.
 ## Releases
 
 - Protect the release environment and restrict who can approve it.
-- Store signing credentials only in protected environment secrets or an external signing service.
+- Protect Actions secrets and release tags as described in the [updater signing setup](RELEASING.md#one-time-signing-setup). Keep Authenticode credentials in a protected environment or an external signing service.
 - Publish SHA-256 hashes with every executable and installer.
 - Clearly label unsigned development artifacts.
 

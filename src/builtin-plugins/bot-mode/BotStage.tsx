@@ -1,3 +1,4 @@
+import { useBotRuntimeSync } from "./useBotRuntimeSync";
 import { followPointer } from "./followPointer";
 import {
   useEffect,
@@ -23,7 +24,6 @@ import {
   MIN_SPLIT_CHAT_WIDTH,
   openBotModal,
   patchBotUi,
-  useBotController,
   useBotUiState,
 } from "./botStore";
 import { BotDesktopViewerModal, useComputerStudioRuntimeSync, useComputerStudioUi } from "./computer-studio";
@@ -36,7 +36,7 @@ export function BotStage(
   const studioUi = useComputerStudioUi();
   const navigationService = useFrontendService("navigationService", ctx);
   const navState = useNavigationState(ctx);
-  useBotController(ctx);
+  useBotRuntimeSync(ctx);
   useComputerStudioRuntimeSync(ctx);
   const [draggingSplit, setDraggingSplit] = useState(false);
   const prevHostSettingsOpenRef = useRef(false);

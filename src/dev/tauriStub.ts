@@ -19,6 +19,7 @@ import {
 type Args = Record<string, unknown> | undefined;
 
 interface E2eStubWindow {
+  __E2E_APP_VERSION__?: string;
   __E2E_SAVE_PATH__?: string;
   __E2E_OPEN_PATH__?: string;
   __E2E_GIT_SNAPSHOT__?: GitSnapshot;
@@ -121,7 +122,10 @@ const commands: Record<string, (args: Args) => unknown> = {
   "plugin:event|listen": () => ++nextCallback,
   "plugin:event|unlisten": () => null,
   "plugin:event|emit": () => null,
-  "plugin:app|version": () => "0.0.0-e2e",
+  "plugin:app|version": () => e2eWin.__E2E_APP_VERSION__ ?? "0.0.0-e2e",
+  desktop_update_check: () => null,
+  desktop_update_download: () => null,
+  desktop_update_install: () => null,
   // `confirm` and `ask` are `message` with buttons; it answers with the label
   // pressed, and the stub always presses the first (OK / Yes).
   "plugin:dialog|message": (args) => {

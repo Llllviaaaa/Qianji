@@ -89,10 +89,9 @@ export function BotGoalsView(props: {
     };
   }, [pageMenuOpen, openGoalMenuId, completedModalOpen, selectedCat]);
 
-  const commitRename = (goalId: string) => {
+  const commitRename = async (goalId: string) => {
     const trimmed = renameDraft.trim();
-    setRenamingGoalId(null);
-    if (trimmed !== "") void ctrl.updateGoal({ id: goalId, title: trimmed });
+    if (!trimmed || await ctrl.updateGoal({ id: goalId, title: trimmed })) setRenamingGoalId(null);
   };
 
   const closeInterviewModal = () => {
@@ -115,8 +114,7 @@ export function BotGoalsView(props: {
     const trimmed = goalTitle.trim();
     if (trimmed === "" || selectedCat === null) return;
     const cat = selectedCat;
-    closeInterviewModal();
-    await ctrl.createGoal(trimmed, cat, { source: "manual" });
+    if (await ctrl.createGoal(trimmed, cat, { source: "manual" })) closeInterviewModal();
   };
 
   const interviewDialogTitle =
@@ -410,11 +408,11 @@ export function BotGoalsView(props: {
                   />
                   <button
                     type="submit"
-                    disabled={goalTitle.trim() === ""}
+                    disabled={goalTitle.trim() === "" || ui.pendingActions.includes("new-goal")}
                     className="qj-muse-pill-primary is-sm"
                     data-testid="goal-create-submit-btn"
                   >
-                    添加
+                    {ui.pendingActions.includes("new-goal") ? "添加中…" : "添加"}
                   </button>
                 </form>
               )}

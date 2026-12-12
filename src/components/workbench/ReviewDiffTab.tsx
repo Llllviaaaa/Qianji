@@ -1,4 +1,4 @@
-import { normalizeReviewPath, displayPath, parseUnifiedDiff, type ParsedDiffFile } from "@qianji/protocol";
+import { displayPath, parseUnifiedDiff, type ParsedDiffFile } from "@qianji/protocol";
 import { useCallback, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronsDownUp, ChevronsUpDown, GitBranch, Minus, Plus, RefreshCw, RotateCcw, Sparkles } from "lucide-react";
@@ -6,7 +6,7 @@ import { agent } from "../../lib/agent";
 import { deriveLatestCodeReviewComments, type CodeReviewScope } from "../../lib/codeReview";
 import { OVERSIZED_DIFF_THRESHOLD, diffStats, unifiedSegments } from "../../lib/diffView";
 import { describeError } from "../../lib/errors";
-import { changesEditedBy, sessionEditedPaths } from "../../lib/sessionEdits";
+import { useSessionEditedFiles } from "../../hooks/useSessionEditedFiles";
 import { useAppStore } from "../../store";
 import {
   selectDraftCommentsForCwd,
@@ -21,7 +21,7 @@ export interface ReviewDiffTabProps {
   cwd: string;
   git: GitSnapshot | null;
   onRefreshGit: () => Promise<void>;
-  onRestoreFiles: (paths?: string[]) => Promise<void>;
+  onRestoreFiles: (paths?: string[], session?: boolean) => Promise<void>;
   onRequestReview: (scope?: CodeReviewScope) => void;
 }
 
@@ -103,12 +103,9 @@ export function ReviewDiffTab({
     staleTime: 3_000,
   });
 
-  const sessionChangedFiles = useMemo(
-    () => changesEditedBy(git?.files ?? [], sessionEditedPaths(messages)),
-    [git?.files, messages],
-  );
+  const sessionChangedFiles = useSessionEditedFiles(cwd, git, messages);
   const sessionPathSet = useMemo(
-    () => new Set(sessionChangedFiles.map((file) => normalizeReviewPath(file.path))),
+    () => new Set(sessionChangedFiles.map((file) => file.path)),
     [sessionChangedFiles],
   );
 
@@ -130,7 +127,7 @@ export function ReviewDiffTab({
       return { file, path, segments, stats, totalRows };
     });
     if (effectiveFilter === "session") {
-      return parsed.filter((item) => sessionPathSet.has(normalizeReviewPath(item.path)));
+      return parsed.filter((item) => sessionPathSet.has(item.path));
     }
     return parsed;
   }, [activeSnapshot?.diff, effectiveFilter, sessionPathSet]);
@@ -384,8 +381,9 @@ export function ReviewDiffTab({
                       <button
                         type="button"
                         className="pid-wb-icon-btn"
-                        title="放弃更改"
-                        onClick={() => void onRestoreFiles([change.path])}
+                        title="选择要撤销的未暂存改动"
+                        disabled={!change.unstaged || change.untracked || effectiveFilter === "staged"}
+                        onClick={() => void onRestoreFiles([change.path], effectiveFilter === "session")}
                       >
                         <RotateCcw size={13} />
                       </button>
@@ -411,6 +409,7 @@ export function ReviewDiffTab({
                   isOversized={totalRows > OVERSIZED_DIFF_THRESHOLD && !expandedOversized[path]}
                   collapsed={Boolean(collapsedPaths[path])}
                   allowGitActions={effectiveFilter !== "base-branch"}
+                  allowRestore={effectiveFilter !== "staged"}
                   statusEntry={fileChangeMap.get(normalized)}
                   busy={busyPath === path}
                   draftComments={draftComments}
@@ -419,7 +418,7 @@ export function ReviewDiffTab({
                   onToggleCollapse={() => setCollapsedPaths((prev) => ({ ...prev, [path]: !prev[path] }))}
                   onExpandOversized={() => setExpandedOversized((prev) => ({ ...prev, [path]: true }))}
                   onStageToggle={(stage) => void handleStageToggle(path, stage)}
-                  onRestoreFile={() => void onRestoreFiles([path])}
+                  onRestoreFile={() => void onRestoreFiles([path], effectiveFilter === "session")}
                   onStartCompose={setComposingTarget}
                   onSaveDraft={(body, rowLine, rowSide, lineText, editingId) => {
                     upsertDraftComment(cwd, {

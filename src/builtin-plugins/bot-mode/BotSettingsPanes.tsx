@@ -52,7 +52,7 @@ export function BotSettingsPaneContent({
   const applyWorkspaceDir = async (nextDir: string) => {
     const clean = nextDir.trim();
     setWsDraft(clean);
-    await ctrl.configureBot({ workspaceDir: clean });
+    if (!await ctrl.configureBot({ workspaceDir: clean })) return;
     if (appSettings !== null) {
       await saveAppSettings({ ...appSettings, botWorkspaceDir: clean });
     }
@@ -118,7 +118,7 @@ export function BotSettingsPaneContent({
             className="qj-bset-text-link"
             onClick={() => patchBotUi({ settingsTab: "voice" })}
           >
-            <span>定制形象与声音</span>
+            <span>定制虚拟形象</span>
             <ArrowRight size={12.5} />
           </button>
         </div>
@@ -132,8 +132,13 @@ export function BotSettingsPaneContent({
             <input
               type="text"
               aria-label="分身名称"
-              value={snapshot.profile.displayName}
-              onChange={(e) => void ctrl.updateProfile({ displayName: e.target.value })}
+              key={snapshot.profile.displayName}
+              defaultValue={snapshot.profile.displayName}
+              onBlur={(e) => {
+                const displayName = e.target.value.trim() || "千机";
+                if (displayName !== snapshot.profile.displayName) void ctrl.updateProfile({ displayName });
+              }}
+              onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) e.currentTarget.blur(); }}
               className="qj-bset-input sm"
             />
           </div>
@@ -185,6 +190,26 @@ export function BotSettingsPaneContent({
                 }
               }}
             />
+          </div>
+          <div className="qj-bset-row">
+            <div className="qj-bset-row-copy">
+              <div className="qj-bset-row-title">千机应用更新</div>
+              <button type="button" className="qj-bset-text-link"
+                onClick={() => window.dispatchEvent(new Event("qianji:open-update-center"))}>
+                检查更新 <ArrowRight size={12} />
+              </button>
+            </div>
+            <select className="qj-bset-select compact" aria-label="应用更新方式"
+              value={appSettings?.desktopUpdateMode ?? "auto"}
+              onChange={({ target: { value } }) => {
+                if (appSettings && (value === "notify" || value === "auto" || value === "manual")) {
+                  void saveAppSettings({ ...appSettings, desktopUpdateMode: value });
+                }
+              }}>
+              <option value="auto">自动下载，提醒安装</option>
+              <option value="notify">仅提醒</option>
+              <option value="manual">手动检查</option>
+            </select>
           </div>
         </div>
       </section>

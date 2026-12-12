@@ -508,6 +508,47 @@ describe("ADR 0023 Phase 2: Frontend Cordis Service Mesh", () => {
     unsub();
   });
 
+  it("retains text across a renderer reload and only clears the acknowledged version", async () => {
+    const saved = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => saved.get(key) ?? null,
+      setItem: (key: string, value: string) => saved.set(key, value),
+      removeItem: (key: string) => saved.delete(key),
+    };
+    vi.stubGlobal("window", { sessionStorage: storage, setTimeout: () => 0 });
+    try {
+      root.composerService.setDraft("first", "thread-123");
+      const commit = root.composerService.prepareDraftCommit("thread-123");
+      root.composerService.setDraft("new draft", "thread-123");
+      commit();
+      expect(root.composerService.getDraft("thread-123")).toBe("new draft");
+      expect([...saved.values()]).toEqual(["new draft"]);
+      const other = new Context();
+      try {
+        await registerFrontendServices(other, { shortcutTarget: null, rpcTransport: mockRpc.transport });
+        expect(other.composerService.getSnapshot("thread-123").draft).toBe("new draft");
+        expect(other.composerService.getSnapshot("thread-456").draft).toBe("");
+        other.composerService.prepareDraftCommit("thread-123")();
+        expect(saved.size).toBe(0);
+      } finally {
+        await other.fiber.dispose();
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("a first send acknowledges the same bucket after a session is allocated", () => {
+    useAppStore.setState({ runtimeId: "new-session" });
+    root.composerService.setDraft("first turn");
+    const commit = root.composerService.prepareDraftCommit();
+    useAppStore.setState({ sessionFile: "harness:assigned", sessionId: "assigned" });
+    expect(root.composerService.getDraft()).toBe("first turn");
+    commit();
+    expect(root.composerService.getDraft()).toBe("");
+    expect(root.composerService.getDraft("__draft__")).toBe("");
+  });
+
   it("manages per-session composer drafts, attachments, prefills, and Fiber-scoped slash/rewind registries", async () => {
     const updates: string[] = [];
     const unsub = root.composerService.subscribe(() => {

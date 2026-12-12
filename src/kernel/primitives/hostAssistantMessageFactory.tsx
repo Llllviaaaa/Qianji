@@ -50,6 +50,7 @@ import type { UiMessage, UiToolCall, WorkStep } from "../../types";
 import { SlotKernelContext } from "../slots/boundaries";
 import { clientSlotsRegistry } from "../slots/registry";
 import { hasCustomToolSlot } from "../runtime/featureSlotQueries";
+import { readPluginSearchResult } from "../../lib/pluginSearchReply";
 
 const DEFAULT_THINKING_ENTRY_ID = "core-conversation:thinking";
 
@@ -74,6 +75,10 @@ function collectInlineUiCalls(
   const byWidgetId = new Map<string, UiToolCall>();
   const anonymous: UiToolCall[] = [];
   for (const call of toolCalls) {
+    if (readPluginSearchResult(call) && hasCustomToolSlot(call.name)) {
+      anonymous.push(call);
+      continue;
+    }
     if (call.name !== "render_ui" && call.name !== "update_ui") continue;
     if (!hasCustomToolSlot(call.name)) continue;
     const rawId = typeof call.args?.id === "string" ? call.args.id.trim() : "";
@@ -141,16 +146,19 @@ export function HostAssistantMessageFactory({
   const normalizedAssistant = extractInlineThinking(message.content, message.thinking);
   const assistantContent = normalizedAssistant.content;
   const toolCalls = (message.toolCalls ?? []).filter((call) => goalToolKind(call.name) !== "get");
+  const inlineUiCalls = !message.isError && renderToolCall
+    ? collectInlineUiCalls(toolCalls, name => hasCustomToolSlot(name, registry)) : [];
+  const inProcess = (call: UiToolCall) => call.name !== "find_plugin" || !inlineUiCalls.some(entry => entry.id === call.id);
   const thinkingText = showThinking ? foldThinking(normalizedAssistant.thinking, assistantContent) : "";
   const steps: WorkStep[] = message.workSteps
     ? message.workSteps.filter((step) =>
         step.kind === "tool"
-          ? goalToolKind(step.call.name) !== "get"
+          ? goalToolKind(step.call.name) !== "get" && inProcess(step.call)
           : step.kind !== "thinking" || showThinking,
       )
     : [
         ...(thinkingText ? [{ kind: "thinking" as const, text: thinkingText }] : []),
-        ...toolCalls.map((call) => ({ kind: "tool" as const, call })),
+        ...toolCalls.filter(inProcess).map((call) => ({ kind: "tool" as const, call })),
       ];
 
   const hasProcess = steps.length > 0;
@@ -177,7 +185,6 @@ export function HostAssistantMessageFactory({
       ? message.durationMs
       : workDurationMs(toolCalls);
   const hadOnlyHiddenTools = (message.toolCalls?.length ?? 0) > 0 && toolCalls.length === 0;
-  const inlineUiCalls = !message.isError ? collectInlineUiCalls(toolCalls, hasCustomToolSlot) : [];
   const hasUiWidgets = inlineUiCalls.length > 0;
   const emptyTurn = settledEmptyTurnHint({
     working,

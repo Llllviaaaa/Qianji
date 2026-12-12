@@ -8,6 +8,7 @@
 import { RegionErrorBoundary } from "./components/common/ErrorBoundary";
 import { WorkspaceFileOpenContext } from "./components/Markdown";
 import { FileActionsProvider } from "./components/WorkspaceOpeners";
+import { DesktopUpdateCenter } from "./components/DesktopUpdateCenter";
 import { SafeModeBanner } from "./kernel/runtime/SafeModeBanner";
 import { useMicrokernelBootstrap } from "./kernel/runtime/useMicrokernelBootstrap";
 import { clientSlotsRegistry, SlotKernelProvider, SlotRoot } from "./kernel/slots";
@@ -38,6 +39,7 @@ export default function App() {
               }}
             >
               <SafeModeBanner />
+              <DesktopUpdateCenter safeMode={safeMode.active} />
               <div style={{ flex: 1, minHeight: 0, overflow: "hidden" }}>
                 <SlotRoot
                   registry={clientSlotsRegistry}

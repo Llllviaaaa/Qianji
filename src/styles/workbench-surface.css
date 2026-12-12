@@ -130,11 +130,14 @@ body.workspace-is-resizing .pid-right-resizer::after { background: var(--qj-bran
 }
 
 .pid-wb-switcher-popover {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
+  position: fixed;
+  inset: auto;
+  margin: 0;
   z-index: 50;
-  min-width: 214px;
+  box-sizing: border-box;
+  width: 214px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 5px;
   border-radius: 10px;
   border: 1px solid var(--qj-border-default);
@@ -145,10 +148,12 @@ body.workspace-is-resizing .pid-right-resizer::after { background: var(--qj-bran
   gap: 2px;
 }
 
-.pid-wb-switcher-row { display: flex; align-items: center; gap: 3px; }
+.pid-wb-switcher-row { display: flex; flex: none; align-items: center; }
+.pid-wb-switcher-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pid-wb-switcher-item > svg { flex: none; }
 
 .pid-wb-switcher-item {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-width: 0;
   height: 28px;
   padding: 0 8px;
@@ -170,6 +175,7 @@ body.workspace-is-resizing .pid-right-resizer::after { background: var(--qj-bran
 .pid-wb-switcher-hint { margin-left: auto; font-size: 10.5px; color: var(--qj-text-muted); flex-shrink: 0; }
 
 .pid-wb-switcher-split-btn {
+  flex: 0 0 26px;
   width: 26px;
   height: 26px;
   padding: 0;
@@ -180,12 +186,16 @@ body.workspace-is-resizing .pid-right-resizer::after { background: var(--qj-bran
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex-shrink: 0;
   cursor: pointer;
   transition: background-color 110ms ease, color 110ms ease;
 }
 
 .pid-wb-switcher-split-btn:hover { background: var(--qj-bg-hover); color: var(--qj-text-primary); }
+
+.pid-wb-pane-actions .pid-wb-icon-btn[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: help;
+}
 
 /* ── 5. Card-Structured Inspector & Output Directory Hint ──────────────── */
 

@@ -365,6 +365,15 @@ export function CoreShellMenubar(props: SlotComponentProps<CoreShellMenubarProps
                   type="button"
                   onClick={() => {
                     closeMenu();
+                    window.dispatchEvent(new Event("qianji:open-update-center"));
+                  }}
+                >
+                  检查更新
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    closeMenu();
                     navigationService?.closeSettings();
                     navigationService?.setHubView(null);
                     workbenchService?.openSummary("diagnostics");

@@ -10,6 +10,7 @@ import type {
 } from "@qianji/protocol";
 import { getClientPluginErrors, subscribeClientPluginErrors } from "../../lib/clientPluginRuntime";
 import { describeError } from "../../lib/errors";
+import { pluginOutcome, reconnectOutcome } from "./pluginOutcomes";
 import { mcpClient } from "../../lib/mcpClient";
 import { pluginClient } from "../../lib/pluginClient";
 import { queryKeys } from "../../lib/queries";
@@ -96,10 +97,7 @@ export function usePluginsPanelState(cwd: string, form?: AppSettings, initialExp
     mutationFn: (serverId?: string) => mcpClient.reconnect(serverId),
     onSuccess: (servers, serverId) => {
       queryClient.setQueryData(queryKeys.mcpStatus(), servers);
-      setNotice({
-        kind: "success",
-        text: serverId ? `已重新连接 MCP 服务 "${serverId}"。` : "已刷新并重连全部 MCP 服务。",
-      });
+      setNotice(reconnectOutcome(servers, serverId));
     },
     onError: (error) => setNotice({ kind: "error", text: describeError(error) }),
   });
@@ -126,7 +124,7 @@ export function usePluginsPanelState(cwd: string, form?: AppSettings, initialExp
     } else {
       void queryClient.invalidateQueries({ queryKey: queryKeys.plugins(cwd) });
     }
-    setNotice({ kind: "success", text: successText });
+    setNotice(pluginOutcome(result.plugin, successText));
   };
 
   const actionMutation = useMutation({
@@ -145,42 +143,46 @@ export function usePluginsPanelState(cwd: string, form?: AppSettings, initialExp
       void queryClient.invalidateQueries({ queryKey: queryKeys.plugins(cwd) });
       setNotice({
         kind: "success",
-        text: trusted ? "已信任当前工作区并加载项目插件。" : "已撤销工作区信任，项目插件已停止加载。",
+        text: trusted ? "已信任当前工作区，请查看下方项目插件状态。" : "已撤销工作区信任，项目插件已停止加载。",
       });
     },
     onError: (error) => setNotice({ kind: "error", text: describeError(error) }),
   });
 
+  const matching = useMemo(() => {
+    const needle = search.trim().toLowerCase();
+    if (!needle) return plugins;
+    return plugins.filter(item => {
+      const extra = item.id === "prompt-context" ? "技能管理 skills /skill" : "";
+      return [item.id, item.name, item.description, item.origin?.spec, extra].join(" ").toLowerCase().includes(needle);
+    });
+  }, [plugins, search]);
+
   const counts = useMemo(() => {
-    const bundledCount = plugins.filter((item) => isBundledFeaturePlugin(item)).length;
-    const coreCount = plugins.filter((item) => item.tier === "builtin" && CORE_EXTENSION_SET.has(item.id)).length;
-    const userCount = plugins.filter((item) => item.tier === "user").length;
-    const wsCount = plugins.filter((item) => item.tier === "workspace").length;
+    const bundledCount = matching.filter((item) => isBundledFeaturePlugin(item)).length;
+    const coreCount = matching.filter((item) => item.tier === "builtin" && CORE_EXTENSION_SET.has(item.id)).length;
+    const userCount = matching.filter((item) => item.tier === "user").length;
+    const wsCount = matching.filter((item) => item.tier === "workspace").length;
     return {
-      all: userCount + wsCount + bundledCount + coreCount,
+      all: matching.length,
       bundled: bundledCount,
       builtin: coreCount,
       user: userCount,
       workspace: wsCount,
     };
-  }, [plugins]);
+  }, [matching]);
 
   const updatableCount = useMemo(() => plugins.filter((item) => canCheckUpdate(item)).length, [plugins]);
 
   const { installedList, bundledList, coreList, systemList } = useMemo(() => {
-    const needle = search.trim().toLowerCase();
     const installed: PluginInfo[] = [];
     const bundled: PluginInfo[] = [];
     const core: PluginInfo[] = [];
     const system: PluginInfo[] = [];
-    for (const item of plugins) {
+    for (const item of matching) {
       if (filter === "bundled" && !isBundledFeaturePlugin(item)) continue;
       else if (filter === "builtin" && (item.tier !== "builtin" || !CORE_EXTENSION_SET.has(item.id))) continue;
       else if ((filter === "user" || filter === "workspace") && item.tier !== filter) continue;
-      if (needle !== "") {
-        const haystack = `${item.id} ${item.name} ${item.description ?? ""} ${item.origin?.spec ?? ""}`.toLowerCase();
-        if (!haystack.includes(needle)) continue;
-      }
       if (item.tier === "user" || item.tier === "workspace") installed.push(item);
       else if (CORE_EXTENSION_SET.has(item.id)) core.push(item);
       else if (isBundledFeaturePlugin(item)) bundled.push(item);
@@ -188,7 +190,7 @@ export function usePluginsPanelState(cwd: string, form?: AppSettings, initialExp
     }
     core.sort((a, b) => CORE_EXTENSION_ORDER.indexOf(a.id) - CORE_EXTENSION_ORDER.indexOf(b.id));
     return { installedList: installed, bundledList: sortBundledExtensions(bundled), coreList: core, systemList: system };
-  }, [filter, plugins, search]);
+  }, [filter, matching]);
 
   const openConfigEditor = (plugin: PluginInfo) => {
     if (editingConfigId === plugin.id) {
@@ -221,10 +223,8 @@ export function usePluginsPanelState(cwd: string, form?: AppSettings, initialExp
         config: parsed,
         ...(ws === undefined ? {} : { workspace: ws }),
       }),
-      label: `已保存插件 "${cleanDisplayName(plugin)}" 的配置并热应用。`,
+      label: `已保存插件 "${cleanDisplayName(plugin)}" 的配置。`,
     });
-    setEditingConfigId(null);
-    setHydratedConfigId(null);
   };
 
   const scheduleMcpRefresh = () => {
@@ -260,6 +260,7 @@ export function usePluginsPanelState(cwd: string, form?: AppSettings, initialExp
     actionMutation,
     trustMutation,
     counts,
+    total: plugins.length,
     updatableCount,
     installedList,
     bundledList,

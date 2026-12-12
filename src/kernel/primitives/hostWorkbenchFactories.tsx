@@ -7,7 +7,7 @@
  * `BrowserPreviewTab`, and `DiagramBlock`) into built-in plugins via
  * `renderFactory(...)` while keeping every slot 100% overridable.
  */
-import { createElement, useCallback, type PointerEvent as ReactPointerEvent, type ReactElement, type ReactNode } from "react";
+import { createElement, useCallback, useState, type PointerEvent as ReactPointerEvent, type ReactElement, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, Circle, Clock } from "lucide-react";
 import type { PlanGetResult } from "@qianji/protocol";
@@ -23,10 +23,9 @@ import { BrowserPreviewTab as HostBrowserPreviewTab } from "../../components/wor
 import { ReviewDiffTab as HostReviewDiffTab } from "../../components/workbench/ReviewDiffTab";
 import { TerminalPanel as HostTerminalPanel } from "../../components/workbench/TerminalPanel";
 import { WorkbenchContextCard } from "../../components/workbench/WorkbenchContextCard";
-import { agent } from "../../lib/agent";
+import { RestoreChangesDialog } from "../../components/RestoreChangesDialog";
 import { buildCodeReviewPrompt, type CodeReviewScope } from "../../lib/codeReview";
 import { deriveSubagentActivities, deriveTaskPlan } from "../../lib/envSources";
-import { describeError } from "../../lib/errors";
 import {
   HARNESS_SESSION_PREFIX,
   harnessRuntimes,
@@ -201,26 +200,11 @@ function HostReviewFactory({
     }
   }, [ctx, workspaceCwd]);
 
-  const onRestoreFiles = useCallback(
-    async (paths?: string[]) => {
-      const snapshot = useAppStore.getState().git;
-      if (workspaceCwd === "" || snapshot === null || snapshot.files.length === 0) return;
-      const targets = paths !== undefined && paths.length > 0 ? paths : snapshot.files.map((f) => f.path);
-      if (targets.length === 0) return;
-      const label = targets.length === 1 ? targets[0] : `${targets.length} 个文件`;
-      if (typeof window !== "undefined" && !window.confirm(`撤销对 ${label} 的本地更改？未提交的改动将丢失。`)) {
-        return;
-      }
-      try {
-        await agent.gitRestoreFiles(workspaceCwd, targets);
-        await onRefreshGit();
-        useAppStore.getState().showToast("已撤销本地更改", "info");
-      } catch (error) {
-        useAppStore.getState().showToast(describeError(error), "error");
-      }
-    },
-    [onRefreshGit, workspaceCwd],
-  );
+  const [restoreTarget, setRestoreTarget] = useState<{ cwd: string; paths: string[]; session: boolean } | null>(null);
+  if (restoreTarget && restoreTarget.cwd !== workspaceCwd) setRestoreTarget(null);
+  const onRestoreFiles = useCallback(async (paths?: string[], session = false) => {
+    if (paths?.length) setRestoreTarget({ cwd: workspaceCwd, paths, session });
+  }, [workspaceCwd]);
 
   const onRequestReview = useCallback(
     (target: CodeReviewScope = { mode: "uncommitted" }) => {
@@ -240,13 +224,14 @@ function HostReviewFactory({
     [ctx, settings?.reviewDelivery, workspaceCwd],
   );
 
-  return createElement(HostReviewDiffTab, {
-    cwd: workspaceCwd,
-    git,
-    onRefreshGit,
-    onRestoreFiles,
-    onRequestReview,
-  });
+  return (
+    <>
+      <HostReviewDiffTab cwd={workspaceCwd} git={git} onRefreshGit={onRefreshGit}
+        onRestoreFiles={onRestoreFiles} onRequestReview={onRequestReview} />
+      {restoreTarget && <RestoreChangesDialog {...restoreTarget}
+        close={() => setRestoreTarget(null)} refresh={onRefreshGit} />}
+    </>
+  );
 }
 
 function HostWebPreviewFactory({

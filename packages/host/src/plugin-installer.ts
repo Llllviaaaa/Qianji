@@ -4,7 +4,8 @@
  */
 import { leavesDirectory } from "@qianji/kernel";
 import { spawn } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { atomicReplaceDir, managedPluginDirName, managedPluginsRoot, makeStagingDir } from "./plugin-files.ts";
+import { installMarketPlugin } from "./plugin-market.ts";
 import {
   cpSync,
   existsSync,
@@ -12,7 +13,6 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
-  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -30,38 +30,7 @@ export interface InstalledPluginRecord {
   watch: boolean;
 }
 
-export function managedPluginsRoot(dataDir: string): string {
-  return join(dataDir, "plugins");
-}
-
-export function managedPluginDirName(pluginId: string): string {
-  return pluginId.replace(/^@/, "at-").replace(/[^a-zA-Z0-9._-]+/g, "__");
-}
-
-function makeStagingDir(dataDir: string): string {
-  const root = managedPluginsRoot(dataDir);
-  mkdirSync(root, { recursive: true });
-  const dir = join(root, `.staging-${Date.now()}-${randomBytes(4).toString("hex")}`);
-  mkdirSync(dir, { recursive: true });
-  return dir;
-}
-
-function atomicReplaceDir(sourceDir: string, targetDir: string): void {
-  mkdirSync(dirname(targetDir), { recursive: true });
-  const backupDir = `${targetDir}.bak-${Date.now()}`;
-  if (existsSync(targetDir)) {
-    renameSync(targetDir, backupDir);
-  }
-  try {
-    renameSync(sourceDir, targetDir);
-  } catch (error) {
-    if (existsSync(backupDir) && !existsSync(targetDir)) {
-      renameSync(backupDir, targetDir);
-    }
-    throw error;
-  }
-  rmSync(backupDir, { recursive: true, force: true });
-}
+export { managedPluginDirName, managedPluginsRoot } from "./plugin-files.ts";
 
 export function validateArchiveEntries(entriesOutput: string): void {
   const lines = entriesOutput.split(/\r?\n/).map((line) => line.trim()).filter((line) => line !== "");
@@ -127,7 +96,7 @@ function resolveBunCommand(): { command: string; env: NodeJS.ProcessEnv } {
   return { command: process.platform === "win32" ? "bun.exe" : "bun", env: { ...process.env } };
 }
 
-function runChecked(command: string, args: readonly string[], options: { cwd?: string; env?: NodeJS.ProcessEnv; label: string }): Promise<string> {
+export function runChecked(command: string, args: readonly string[], options: { cwd?: string; env?: NodeJS.ProcessEnv; label: string }): Promise<string> {
   return new Promise((resolvePromise, reject) => {
     let settled = false;
     let stdout = "";
@@ -156,7 +125,7 @@ function runChecked(command: string, args: readonly string[], options: { cwd?: s
   });
 }
 
-async function installExternalDependenciesIfNeeded(pluginDir: string): Promise<void> {
+export async function installExternalDependenciesIfNeeded(pluginDir: string): Promise<void> {
   const pkgPath = join(pluginDir, "package.json");
   if (!existsSync(pkgPath) || existsSync(join(pluginDir, "node_modules"))) return;
   let pkg: Record<string, unknown>;
@@ -321,6 +290,55 @@ async function installFromGit(
   }
 }
 
+export async function stageNpmPlugin(staging: string, trimmed: string, expectedPackage?: string) {
+  const wrapperDir = join(staging, "wrapper");
+  mkdirSync(wrapperDir, { recursive: true });
+  writeFileSync(join(wrapperDir, "package.json"), `${JSON.stringify({ name: "qianji-plugin-stage", private: true }, null, 2)}\n`, "utf8");
+
+  const bun = resolveBunCommand();
+  await runChecked(bun.command, ["add", "--ignore-scripts", ...(expectedPackage ? ["--registry", "https://registry.npmjs.org"] : []), trimmed], {
+    cwd: wrapperDir,
+    env: bun.env,
+    label: `bun add ${trimmed}`,
+  });
+
+  const wrapperPkg = JSON.parse(readFileSync(join(wrapperDir, "package.json"), "utf8")) as { dependencies?: Record<string, string> };
+  const installedNames = Object.keys(wrapperPkg.dependencies ?? {});
+  const pkgName = installedNames[0];
+  if (pkgName === undefined) {
+    throw new Error(`Could not determine installed package name for "${trimmed}"`);
+  }
+  if (expectedPackage && pkgName !== expectedPackage) throw new Error("安装的 npm 包与所选包不一致");
+  const installedPkgDir = join(wrapperDir, "node_modules", ...pkgName.split("/"));
+  if (!existsSync(installedPkgDir)) {
+    throw new Error(`Installed package directory missing: ${installedPkgDir}`);
+  }
+
+  const assembledDir = join(staging, "assembled");
+  cpSync(installedPkgDir, assembledDir, { recursive: true, dereference: true });
+
+  // Carry over transitive dependencies installed beside the target package.
+  const wrapperNodeModules = join(wrapperDir, "node_modules");
+  const targetNodeModules = join(assembledDir, "node_modules");
+  mkdirSync(targetNodeModules, { recursive: true });
+  for (const entry of readdirSync(wrapperNodeModules, { withFileTypes: true })) {
+    if (entry.name.startsWith(".")) continue;
+    if (entry.name === pkgName) continue;
+    if (pkgName.startsWith("@") && entry.name === pkgName.split("/")[0]) {
+      const scopeSrc = join(wrapperNodeModules, entry.name);
+      const scopeDst = join(targetNodeModules, entry.name);
+      mkdirSync(scopeDst, { recursive: true });
+      for (const scoped of readdirSync(scopeSrc)) {
+        if (`${entry.name}/${scoped}` === pkgName) continue;
+        cpSync(join(scopeSrc, scoped), join(scopeDst, scoped), { recursive: true, dereference: true });
+      }
+      continue;
+    }
+    cpSync(join(wrapperNodeModules, entry.name), join(targetNodeModules, entry.name), { recursive: true, dereference: true });
+  }
+  return assembledDir;
+}
+
 async function installFromNpm(
   dataDir: string,
   spec: string,
@@ -332,51 +350,7 @@ async function installFromNpm(
 
   const staging = makeStagingDir(dataDir);
   try {
-    const wrapperDir = join(staging, "wrapper");
-    mkdirSync(wrapperDir, { recursive: true });
-    writeFileSync(join(wrapperDir, "package.json"), `${JSON.stringify({ name: "qianji-plugin-stage", private: true }, null, 2)}\n`, "utf8");
-
-    const bun = resolveBunCommand();
-    await runChecked(bun.command, ["add", "--ignore-scripts", trimmed], {
-      cwd: wrapperDir,
-      env: bun.env,
-      label: `bun add ${trimmed}`,
-    });
-
-    const wrapperPkg = JSON.parse(readFileSync(join(wrapperDir, "package.json"), "utf8")) as { dependencies?: Record<string, string> };
-    const installedNames = Object.keys(wrapperPkg.dependencies ?? {});
-    const pkgName = installedNames[0];
-    if (pkgName === undefined) {
-      throw new Error(`Could not determine installed package name for "${trimmed}"`);
-    }
-    const installedPkgDir = join(wrapperDir, "node_modules", ...pkgName.split("/"));
-    if (!existsSync(installedPkgDir)) {
-      throw new Error(`Installed package directory missing: ${installedPkgDir}`);
-    }
-
-    const assembledDir = join(staging, "assembled");
-    cpSync(installedPkgDir, assembledDir, { recursive: true, dereference: true });
-
-    // Carry over transitive dependencies installed beside the target package.
-    const wrapperNodeModules = join(wrapperDir, "node_modules");
-    const targetNodeModules = join(assembledDir, "node_modules");
-    mkdirSync(targetNodeModules, { recursive: true });
-    for (const entry of readdirSync(wrapperNodeModules, { withFileTypes: true })) {
-      if (entry.name.startsWith(".")) continue;
-      if (entry.name === pkgName) continue;
-      if (pkgName.startsWith("@") && entry.name === pkgName.split("/")[0]) {
-        const scopeSrc = join(wrapperNodeModules, entry.name);
-        const scopeDst = join(targetNodeModules, entry.name);
-        mkdirSync(scopeDst, { recursive: true });
-        for (const scoped of readdirSync(scopeSrc)) {
-          if (`${entry.name}/${scoped}` === pkgName) continue;
-          cpSync(join(scopeSrc, scoped), join(scopeDst, scoped), { recursive: true, dereference: true });
-        }
-        continue;
-      }
-      cpSync(join(wrapperNodeModules, entry.name), join(targetNodeModules, entry.name), { recursive: true, dereference: true });
-    }
-
+    const assembledDir = await stageNpmPlugin(staging, trimmed);
     const validated = readPluginManifest(assembledDir, "user");
     const dest = join(managedPluginsRoot(dataDir), managedPluginDirName(validated.id));
     atomicReplaceDir(assembledDir, dest);
@@ -422,6 +396,9 @@ export async function updateInstalledPlugin(dataDir: string, pluginId: string): 
     throw new Error(`Plugin "${pluginId}" has no recorded installation source to update from`);
   }
   switch (origin.channel) {
+    case "market":
+      if (origin.sourceId) throw new Error("请在插件市场确认在线版本后再更新");
+      return installMarketPlugin(dataDir, pluginId);
     case "git": {
       const managedDir = join(managedPluginsRoot(dataDir), managedPluginDirName(pluginId));
       if (existsSync(join(managedDir, ".git"))) {

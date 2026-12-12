@@ -2,6 +2,8 @@
  * Channels (`消息渠道`) and Data Control (`数据控制`) panes for Bot Settings
  * (`src/builtin-plugins/bot-mode/BotChannelsAndDataPanes.tsx`).
  */
+import { BotConnectorModal } from "./BotConnectorModals";
+import { resolveBotMailStatus } from "./botMailStatus";
 import { downloadBlob } from "./downloadBlob";
 import { useState, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
@@ -28,6 +30,8 @@ export function BotChannelsSettingsPane({ ctx }: { readonly ctx?: Context }): Re
   const [tgChatId, setTgChatId] = useState(snapshot.connectorConfigs.meetingsIm.telegramChatId);
   const [tgToken, setTgToken] = useState("");
 
+  const mail = resolveBotMailStatus(snapshot, useBotUiState().mcpStatus);
+  const [emailOpen, setEmailOpen] = useState(false);
   const im = snapshot.connectorConfigs.meetingsIm;
   const feishuConnected = im.feishuEnabled && Boolean(im.hasFeishuWebhook);
   const tgConnected = im.telegramEnabled && Boolean(im.hasTelegramToken);
@@ -45,12 +49,12 @@ export function BotChannelsSettingsPane({ ctx }: { readonly ctx?: Context }): Re
             <div className="qj-bset-row-copy">
               <div className="qj-bset-row-title">
                 <span className="qj-bset-status-dot" data-tone={snapshot.inboxEnabled ? "success" : "muted"} />
-                <span>分身专属收件箱</span>
+                <span>本地收件箱</span>
               </div>
               <div className="qj-bset-row-desc">
                 {snapshot.inboxEnabled
-                  ? `专属收件通道已启用（${snapshot.inboxAddress || "local-inbox"}），所有来源摘要集中呈现在右侧「邮箱」标签。`
-                  : "启用专属收件通道，或绑定下方即时通讯与外部邮箱，随时远程派发任务与接收简报。"}
+                  ? `本地收件箱可用（${snapshot.inboxAddress || "local-inbox"}），可在右侧「邮箱」查看本地记录。外部邮箱需单独连接。`
+                  : "启用本地收件箱，可集中查看消息摘要。外部邮箱需单独连接。"}
               </div>
             </div>
             {snapshot.inboxEnabled ? (
@@ -66,7 +70,7 @@ export function BotChannelsSettingsPane({ ctx }: { readonly ctx?: Context }): Re
               </button>
             ) : (
               <button type="button" className="qj-bset-btn primary sm" onClick={() => void ctrl.enableInbox()}>
-                启用专属收件箱
+                启用本地收件箱
               </button>
             )}
           </div>
@@ -110,9 +114,9 @@ export function BotChannelsSettingsPane({ ctx }: { readonly ctx?: Context }): Re
                   data-testid="test-feishu-connector"
                   className="qj-bset-btn primary sm"
                   onClick={async () => {
-                    await ctrl.configureBot({
+                    if (!await ctrl.configureBot({
                       meetingsIm: { feishuEnabled: true, ...(feishuUrl !== "" ? { feishuWebhook: feishuUrl } : {}) },
-                    });
+                    })) return;
                     setFeishuUrl("");
                     await ctrl.testConnector("feishu");
                   }}
@@ -170,13 +174,13 @@ export function BotChannelsSettingsPane({ ctx }: { readonly ctx?: Context }): Re
                     data-testid="test-telegram-connector"
                     className="qj-bset-btn primary sm"
                     onClick={async () => {
-                      await ctrl.configureBot({
+                      if (!await ctrl.configureBot({
                         meetingsIm: {
                           telegramEnabled: true,
                           telegramChatId: tgChatId.trim(),
                           ...(tgToken !== "" ? { telegramToken: tgToken } : {}),
                         },
-                      });
+                      })) return;
                       setTgToken("");
                       await ctrl.testConnector("telegram");
                     }}
@@ -187,6 +191,16 @@ export function BotChannelsSettingsPane({ ctx }: { readonly ctx?: Context }): Re
               </div>
             )}
           </div>
+
+          <button type="button" className="qj-conn-row" onClick={() => setEmailOpen(true)}>
+            <div className="qj-conn-row-copy">
+              <div className="qj-conn-row-name">外部邮箱{mail.method && " · " + mail.method}</div>
+              <div className="qj-conn-row-sub">{mail.status}</div>
+            </div>
+            <span className="qj-conn-action-chip">{mail.configured ? "管理" : "配置"}</span>
+          </button>
+          {emailOpen && <BotConnectorModal kind="imap" ctx={ctx} defaultEmailPreset={snapshot.connectorConfigs.email.preset}
+            onClose={() => setEmailOpen(false)} />}
 
           <button type="button" className="qj-conn-row" onClick={() => openBotConnector("github", "channels")}>
             <ConnectorBrandIcon id="github" size={36} />

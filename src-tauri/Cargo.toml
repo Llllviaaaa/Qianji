@@ -1,6 +1,6 @@
 [package]
 name = "qianji"
-version = "0.4.0"
+version = "0.4.2"
 description = "Qianji (千机) - a local-first desktop environment fusing Agent Workbench, autonomous Bot, and IDE"
 authors = ["Qianji"]
 license = "Apache-2.0"
@@ -25,6 +25,8 @@ tauri = { version = "2", features = ["tray-icon", "devtools"] }
 tauri-plugin-opener = "2"
 tauri-plugin-dialog = "2"
 tauri-plugin-single-instance = "2"
+tauri-plugin-updater = { version = "2.10.1", default-features = false, features = ["rustls-tls"] }
+minisign-verify = "0.2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"

@@ -200,6 +200,14 @@ Type `/` in the composer for live command discovery, `@` to reference workspace 
 
 ## 🔌 Plugins & Connectors
 
+### Find a plugin
+
+Open the plugin marketplace and describe a task, or type `/find-plugin remove duplicate lines` in chat. Search runs locally. The chat command uses bundled and cached listings. Optional model ranking sends the task and candidate descriptions to the selected model.
+
+Preview a plugin, save it as a favorite, switch themes or review available updates by source. The source menu accepts public HTTPS indexes and offers a local-only mode. Bundled plugins work offline. Downloading remote plugins still requires a network connection. Only enable code you trust. Plugins run without a permissions sandbox.
+
+Browse the [official directory](https://github.com/Llllviaaaa/Qianji-Plugins), [submission guide](https://github.com/Llllviaaaa/Qianji-Plugins/blob/main/CONTRIBUTING.md) and [catalog format](https://github.com/Llllviaaaa/Qianji-Plugins/blob/main/CATALOG.md).
+
 Every layer of Qianji is hot-pluggable (`builtin` < `user` < `workspace`) with millisecond TypeScript/TSX hot reload — and file-watch HMR automatically defers while an agent turn is streaming so nothing ever gets interrupted mid-response. With built-in **`qianji_inspect`** and **`plugin_manager`** plus offline `plugin-types/`, **you can even ask Qianji in plain language to author, verify, and hot-mount a new plugin for you on the spot**.
 
 <div align="center">

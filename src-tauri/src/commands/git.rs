@@ -148,6 +148,7 @@ pub(crate) fn run_git_path_command(
     paths: &[String],
 ) -> Result<(), AppError> {
     let output = hidden_command("git")
+        .arg("--literal-pathspecs")
         .args(args)
         .arg("--")
         .args(paths)

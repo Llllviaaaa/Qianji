@@ -1,7 +1,7 @@
 /**
  * Bot approval queue, deduplication, session-grant execution, and history hygiene.
  */
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { PendingBotApproval, ResolvedBotApproval } from "@qianji/protocol";
 import type { VirtualComputerManager } from "./computer/manager.ts";
 import type { PersistedBotState } from "./defaults.ts";
@@ -148,6 +148,25 @@ export function retireBotApprovalsRecord(
   return true;
 }
 
+const ACTIONS = {
+  "send-email": "发送邮件", "send-telegram": "Telegram 消息", "send-feishu": "飞书消息",
+  "send-slack": "Slack 消息", "github-comment": "GitHub 评论", "notion-page": "Notion 页面",
+  "trigger-webhook": "Webhook 请求", shell: "命令执行",
+};
+
+export function approvalSourceLabel(item: PendingBotApproval): string {
+  const local = LOCAL_GATE_PREFIXES.find((prefix) => item.commandSignature?.startsWith(prefix));
+  const action = local ? {
+    "local_exec://": "本机命令", "local_read://": "本机读取", "local_write://": "本机写入",
+    "local_tool://": "本机工具", "local_gui://": "本机界面操作",
+    "copy_to_box://": "复制到远程电脑", "copy_from_box://": "复制到本机",
+  }[local] : ACTIONS[item.kind ?? "shell"];
+  const source = item.sessionId
+    ? "会话 #" + createHash("sha256").update(item.sessionId).digest("hex").slice(0, 8)
+    : "来源未记录";
+  return action + " · " + source;
+}
+
 export async function resolveBotApprovalRecord(params: {
   st: PersistedBotState;
   id: string;
@@ -161,11 +180,13 @@ export async function resolveBotApprovalRecord(params: {
   const { st, id, decision, rawCmd, botWorkspaceDir, pendingCommands, computer, executeOutbound } = params;
   const idx = st.pendingApprovals.findIndex((item) => item.id === id);
   const found = idx >= 0 ? st.pendingApprovals[idx] : undefined;
-  const title = found?.title ?? "外部操作请求";
+  if (!found) throw new Error("该请求已处理或已失效，请刷新审核列表");
+  const title = found.title || "外部操作请求";
   const isLocal = isLocalGateSignature(found?.commandSignature);
   const sessionId = found?.sessionId;
-  let summary = decision === "approved" ? "刚刚 · 用户手动批准执行" : "刚刚 · 用户手动拒绝";
+  let summary = decision === "approved" ? "已批准，等待执行回执" : "已拒绝";
   let continuation: LocalApprovalContinuation | undefined;
+  let outputPreview = "";
 
   if (
     decision === "approved" &&
@@ -204,19 +225,12 @@ export async function resolveBotApprovalRecord(params: {
     const activeBox = isLocal ? null : computer?.getActiveBox() ?? null;
     if (activeBox) {
       const res = await activeBox.exec(rawCmd, { cwd: "/workspace" });
-      summary = res.exitCode === 0 ? "刚刚 · 已批准并在虚拟电脑执行完成" : "刚刚 · 已批准执行";
+      summary = res.exitCode === 0 ? "虚拟电脑执行完成" : "虚拟电脑执行失败，退出码 " + res.exitCode;
     } else if (computer) {
       const res = await computer.localExec.exec(rawCmd, { timeoutMs: 300_000 });
       const combined = [res.stdout, res.stderr].filter(Boolean).join("\n").trim();
-      const preview = combined.slice(0, 120).replace(/\s+/g, " ");
-      summary =
-        res.exitCode === 0
-          ? preview !== ""
-            ? `刚刚 · 已批准并在本机执行完成（${preview}）`
-            : "刚刚 · 已批准并在本机工作区执行完成"
-          : preview !== ""
-            ? `刚刚 · 已批准执行（退出码 ${res.exitCode}：${preview}）`
-            : `刚刚 · 已批准执行（退出码 ${res.exitCode}）`;
+      outputPreview = combined.slice(0, 120).replace(/\s+/g, " ");
+      summary = res.exitCode === 0 ? "本机执行完成" : "本机执行失败，退出码 " + res.exitCode;
       if (sessionId) {
         continuation = {
           sessionId,
@@ -228,7 +242,7 @@ export async function resolveBotApprovalRecord(params: {
       }
     } else {
       const execRes = await executeApprovedShellCommand(rawCmd, botWorkspaceDir);
-      summary = execRes.code === 0 ? "刚刚 · 已批准并在本机工作区执行完成" : "刚刚 · 已批准执行";
+      summary = execRes.code === 0 ? "本机工作区执行完成" : "本机工作区执行失败，退出码 " + execRes.code;
     }
   } else if (decision === "approved" && isLocal && sessionId) {
     summary = "刚刚 · 已批准本会话本机操作权限";
@@ -238,7 +252,7 @@ export async function resolveBotApprovalRecord(params: {
   const resolved: ResolvedBotApproval = {
     id,
     title,
-    summary,
+    summary: approvalSourceLabel(found) + " · " + summary.replace(/^刚刚\s*·\s*/, ""),
     decision,
     timeLabel: decision === "approved" ? "已批准" : "已拒绝",
     resolvedAt: Date.now(),
@@ -249,7 +263,9 @@ export async function resolveBotApprovalRecord(params: {
     title: decision === "approved" ? `已批准：${title}` : `已拒绝：${title}`,
     description: summary,
   });
-  return { resolved, ...(continuation ? { continuation } : {}) };
+  // Preserve the immediate command receipt for the calling session, never persist its output.
+  const receipt = outputPreview ? { ...resolved, summary: resolved.summary + "（" + outputPreview + "）" } : resolved;
+  return { resolved: receipt, ...(continuation ? { continuation } : {}) };
 }
 
 export function approvePendingSessionApprovals(
@@ -273,7 +289,7 @@ export function approvePendingSessionApprovals(
     const resolved: ResolvedBotApproval = {
       id: item.id,
       title: item.title,
-      summary: "刚刚 · 用户在聊天中确认批准本会话本机执行权限",
+      summary: approvalSourceLabel(item) + " · 用户在聊天中批准本机操作权限",
       decision: "approved",
       timeLabel: "已批准",
       resolvedAt: now,

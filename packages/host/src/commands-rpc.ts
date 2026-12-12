@@ -17,6 +17,7 @@ import "@qianji/session";
 import "@qianji/tools";
 import "./host-info.ts";
 import type { PluginManager } from "./plugin-manager.ts";
+import { registerPluginSearchCommand } from "./plugin-search.ts";
 import { asObject, optString, reqString, type RpcCall } from "@qianji/rpc";
 
 export const name = "qianji-commands-rpc";
@@ -31,6 +32,7 @@ function resolveManager(config: Config): PluginManager | undefined {
 }
 
 export function apply(ctx: Context, config: Config = {}): void {
+  registerPluginSearchCommand(ctx, () => resolveManager(config));
   ctx.effect(
     () =>
       ctx.commands.register({

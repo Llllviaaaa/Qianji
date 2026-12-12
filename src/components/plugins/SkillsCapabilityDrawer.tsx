@@ -53,6 +53,12 @@ export function SkillsCapabilityDrawer({
           <input
             type="search"
             value={search}
+            onKeyDown={event => {
+              if (event.key !== "Escape" || event.nativeEvent.isComposing || !search) return;
+              event.preventDefault();
+              event.stopPropagation();
+              setSearch("");
+            }}
             placeholder="搜索技能、/skill 命令或插件来源…"
             aria-label="搜索 Agent 技能"
             onChange={(event) => setSearch(event.target.value)}
@@ -71,6 +77,7 @@ export function SkillsCapabilityDrawer({
       </div>
 
       <SkillsSettingsSection
+        key={cwd}
         cwd={cwd}
         search={search}
         onNotify={onNotify}

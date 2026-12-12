@@ -18,7 +18,8 @@ import type { HarnessConfig } from "./harness-config.ts";
 
 /** One `{"desktop": …}` control line. */
 export interface DesktopMessage {
-  /** `AppSettings` as the desktop serializes it (camelCase). */
+  /** `AppSettings` as the desktop serializes it (camelCase). Desktop-only fields
+   * such as desktopUpdateMode stay out of harness.json. */
   settings: Record<string, unknown>;
   /** The desktop's config directory: memory.md, mcp-secrets.dat, browser-profile. */
   configDir: string;

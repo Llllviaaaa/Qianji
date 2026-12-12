@@ -268,7 +268,7 @@ export function BotPluginsSettingsPane({ ctx }: { readonly ctx?: Context }): Rea
           className="qj-bset-text-link"
           onClick={() => openHostSettingsFromBot(navigationService, "plugins")}
         >
-          <span>工作台扩展管理</span>
+          <span>插件市场与工作台扩展管理</span>
           <ArrowUpRight size={12.5} />
         </button>
       </div>

@@ -1,0 +1,141 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { composer, expect, test } from "./fixtures.ts";
+
+test("pane switcher hits text, row space and only the 26px plus at narrow and wide widths", async ({ app }) => {
+  await app.locator('.pid-wb-topbar-controls [data-wb-tab="files"]').click();
+  const files = app.locator('[data-pane-id="files"]');
+  const review = app.locator('[data-pane-id="review"]');
+  const menu = app.getByRole("menu", { name: "切换右侧面板" });
+  const changes = menu.locator(".pid-wb-switcher-row", { hasText: "代码变更" });
+  const label = changes.locator(".pid-wb-switcher-label");
+  const plus = changes.locator(".pid-wb-switcher-split-btn");
+  for (const width of [800, 1000, 1200, 1280, 1440]) {
+    await app.setViewportSize({ width, height: 800 });
+    await files.locator(".pid-wb-pane-switcher-btn").click();
+    await expect(plus).toBeVisible();
+    expect((await plus.boundingBox())?.width).toBe(26);
+    expect((await label.boundingBox())?.width).toBeGreaterThan(36);
+    expect((await label.boundingBox())?.height).toBeLessThanOrEqual(28);
+    await label.click();
+    await expect(review).toBeVisible();
+    await expect(files).toHaveCount(0);
+    await review.locator(".pid-wb-pane-switcher-btn").click();
+    await menu.locator(".pid-wb-switcher-row", { hasText: "工作区文件" }).click({ position: { x: 145, y: 14 } });
+    await expect(files).toBeVisible();
+    await expect(review).toHaveCount(0);
+    await files.locator(".pid-wb-pane-switcher-btn").click();
+    await plus.click();
+    await expect(files).toBeVisible();
+    await expect(review).toBeVisible();
+    await review.locator(".pid-wb-pane-actions button").last().click();
+    await expect(review).toHaveCount(0);
+  }
+});
+
+test("one pane menu at a time, Esc returns focus, and actual split direction tracks available width", async ({ app }) => {
+  await app.setViewportSize({ width: 1000, height: 860 });
+  for (const tab of ["files", "review"]) {
+    await app.locator(`.pid-wb-topbar-controls [data-wb-tab="${tab}"]`).click();
+  }
+  const files = app.locator('[data-pane-id="files"]');
+  const review = app.locator('[data-pane-id="review"]');
+  const grid = app.locator(".pid-wb-panes-grid");
+  const trigger = review.locator(".pid-wb-pane-switcher-btn");
+  const menus = app.getByRole("menu", { name: "切换右侧面板" });
+  await files.locator(".pid-wb-pane-switcher-btn").click();
+  await expect(menus).toHaveCount(1);
+  await trigger.click();
+  await expect(trigger).toHaveAttribute("aria-expanded", "true");
+  await expect(menus).toHaveCount(1);
+  await menus.getByRole("menuitem").first().focus();
+  await app.keyboard.press("Escape");
+  await expect(menus).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+
+  await expect(grid).toHaveAttribute("data-has-horizontal-split", "false");
+  await app.setViewportSize({ width: 700, height: 860 });
+  await expect(files.getByRole("button", { name: /请拉宽窗口/ })).toBeDisabled();
+  await app.setViewportSize({ width: 1000, height: 860 });
+  await files.getByRole("button", { name: /宽度不足。收起侧栏并切换为左右分屏/ }).click();
+  await expect(grid).toHaveAttribute("data-has-horizontal-split", "true");
+  await expect(files.getByRole("button", { name: "切换为上下分屏" })).toBeVisible();
+  await app.setViewportSize({ width: 800, height: 860 });
+  await expect(grid).toHaveAttribute("data-has-horizontal-split", "false");
+  await expect(files.getByRole("button", { name: /请拉宽窗口/ })).toBeDisabled();
+  await app.setViewportSize({ width: 1280, height: 860 });
+  await expect(grid).toHaveAttribute("data-has-horizontal-split", "true");
+  await files.getByRole("button", { name: "切换为上下分屏" }).click();
+  await expect(grid).toHaveAttribute("data-has-horizontal-split", "false");
+  await expect(files.getByRole("button", { name: "切换为左右分屏" })).toBeVisible();
+});
+
+test("dismissing project search clears its filter by keyboard, explicit reset or outside click", async ({ app }) => {
+  const toggle = app.getByRole("button", { name: "搜索会话与项目" });
+  const search = app.getByPlaceholder("搜索会话标题、正文或项目…");
+  const clear = app.getByRole("button", { name: "清除筛选", exact: true });
+  for (const action of ["Escape", "reset", "outside"]) {
+    await toggle.click();
+    await expect(search).toHaveValue("");
+    await search.fill("missing-project-9cd972487");
+    await expect(clear).toBeVisible();
+    if (action === "Escape") {
+      await search.press("Escape");
+      await expect(toggle).toBeFocused();
+    } else if (action === "reset") await clear.click();
+    else await composer(app).click();
+    await expect(search).toHaveCount(0);
+    await expect(clear).toHaveCount(0);
+    await expect(toggle).toHaveAttribute("title", "搜索会话与项目 (Ctrl+K)");
+  }
+});
+
+test("preview separates an unconfirmed guess from a response and accepts local query URLs", async ({ app }) => {
+  await app.locator('.pid-wb-topbar-controls [data-wb-tab="preview"]').click();
+  const detect = app.getByRole("button", { name: "检测开发服务器", exact: true });
+  const address = app.getByPlaceholder("输入网址（如 localhost:5173）");
+  const frame = app.locator('iframe[title="Web 预览"]');
+  const requests: string[] = [];
+  await app.route("http://127.0.0.1:5173/**", async (route) => {
+    requests.push(route.request().method());
+    if (requests.length === 1) await route.abort();
+    else await route.fulfill({ status: 200, headers: { "Access-Control-Allow-Origin": "*" }, body: "dev" });
+  });
+  await detect.click();
+  await expect(address).toHaveValue("http://127.0.0.1:5173");
+  await expect(frame).toHaveCount(0);
+  await detect.click();
+  await expect(frame).toHaveAttribute("src", "http://127.0.0.1:5173");
+  await expect.poll(() => requests).toEqual(["HEAD", "HEAD", "GET"]);
+  await app.route("http://localhost:5173/**", route => route.fulfill({ status: 200, body: "demo" }));
+  await address.fill("localhost:5173?mode=demo");
+  await address.press("Enter");
+  await expect(frame).toHaveAttribute("src", "http://localhost:5173?mode=demo");
+  await address.fill("tauri.localhost");
+  await address.press("Enter");
+  await expect(frame).toHaveCount(0);
+  await expect(app.getByText(/已拦截不安全的预览地址/)).toBeVisible();
+});
+
+test("a historical burst shows group and occurrence counts without a current failure", async ({ app, harness }) => {
+  const logs = join(harness.dataDir, "logs");
+  mkdirSync(logs, { recursive: true });
+  const records = Array.from({ length: 7 }, (_, index) => JSON.stringify({
+    v: 1,
+    id: `workbench-${index}`,
+    timestamp: new Date(Date.now() - 172_800_000 + index * 30_000).toISOString(),
+    plane: "desktop",
+    kind: "unclean_desktop_exit",
+    summary: `历史异常 ${Math.min(index, 5)}`,
+  }));
+  writeFileSync(join(logs, "desktop-crashes.jsonl"), records.join("\n") + "\n");
+  const pill = app.getByTestId("observability-status-pill");
+  await expect(pill).toContainText("6 组历史未读");
+  await expect(pill).not.toHaveClass(/danger/);
+  await expect(pill).toHaveAttribute("title", /今日发生异常 0 组.*累计 7 次/);
+  await pill.click();
+  const overview = app.getByTestId("obs-overview-tab");
+  await expect(overview).toContainText("最近 6 组，累计 7 次");
+  await overview.getByRole("button", { name: /标为已读/ }).click();
+  await expect(pill).not.toContainText("历史未读");
+});

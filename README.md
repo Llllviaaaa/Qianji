@@ -200,6 +200,17 @@ flowchart TB
 
 ## 🔌 插件与连接器生态
 
+### 在市场中找插件
+
+打开 **扩展插件 → 插件市场**，可以直接输入「把 Excel 转成 Markdown」，或在聊天里输入 `/find-plugin 把重复的行删掉`。默认搜索会在本机匹配目录。聊天命令使用随附和已缓存的条目。点击「用模型增强」时，千机会把需求和候选插件说明发给当前模型。
+
+- 在「发现」里查看预览、作者、用法、版本和安装来源。点击心形按钮可在本机收藏。主题页一次启用一款市场主题，停用后恢复默认外观。
+- 「更新管理」按当前来源检查市场插件。确认新版本后单独更新插件，保留启用状态。原先通过 Git 或 npm 手动安装的插件仍在「插件管理」中维护。
+- 点击来源按钮可添加公开 HTTPS 目录，或选择「仅本地」。离线时可使用随附插件，缓存中的远程插件仍需联网下载。
+- **仅运行你信任的代码。** 插件与应用共享执行环境，没有权限沙箱。请在确认前核对代码和来源。
+
+查看[官方插件及主题](https://github.com/Llllviaaaa/Qianji-Plugins)、[开发者投稿指南](https://github.com/Llllviaaaa/Qianji-Plugins/blob/main/CONTRIBUTING.md)和[自定义目录格式](https://github.com/Llllviaaaa/Qianji-Plugins/blob/main/CATALOG.md)。
+
 在千机里，从模型协议到界面面板都是热插拔插件（`builtin` < `user` < `workspace` 三层覆盖），前后端 TypeScript / TSX 修改毫秒级热替换，且在 Agent 运行期间自动延迟 HMR 绝不撕断流式回复。更酷的是，内置 **`qianji_inspect`** 与 **`plugin_manager`** 工具配合离线 `plugin-types/`，**你可以直接用自然语言让千机现场给你写一个新插件、校验类型并热加载进界面**。
 
 <div align="center">

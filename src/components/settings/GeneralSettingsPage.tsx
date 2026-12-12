@@ -5,6 +5,7 @@ import { agent } from "../../lib/agent";
 import { queryKeys } from "../../lib/queries";
 import type { AppSettings } from "../../types";
 import { NAV_SPRING, Row, Section, SettingsSelect, SettingsSwitch, type Update } from "./settingsPrimitives";
+import { DesktopUpdateSettings } from "../DesktopUpdateCenter";
 import { isTauriDesktop } from "../../lib/tauriRuntime";
 
 export function GeneralPage({ form, update }: { form: AppSettings; update: Update }) {
@@ -87,6 +88,8 @@ export function GeneralPage({ form, update }: { form: AppSettings; update: Updat
           />
         </Row>
       </Section>
+
+      {inTauri && <DesktopUpdateSettings form={form} update={update} />}
 
       <Section title="工作区与系统">
         <Row title="默认工作目录" description="新建会话未选项目或创建通用定时任务时使用的默认目录">

@@ -3,15 +3,14 @@
  * (`src/builtin-plugins/core-workbench/WorkbenchPaneHeader.tsx`, ADR 0023).
  */
 import {
-  useEffect,
-  useState,
+  useLayoutEffect,
+  useRef,
   type PointerEvent as ReactPointerEvent,
   type ReactElement,
 } from "react";
 import {
   Check,
   ChevronDown,
-  Columns2,
   FileCode2,
   GitCompareArrows,
   Globe,
@@ -24,11 +23,10 @@ import {
   Plus,
   Puzzle,
   RefreshCw,
-  Rows2,
   SquareTerminal,
   X,
 } from "lucide-react";
-import type { WorkbenchService, WorkbenchSplitDirection } from "@qianji/client";
+import type { WorkbenchService } from "@qianji/client";
 import type { AvailableWorkbenchPaneItem } from "./tilingHelpers";
 
 export function renderWorkbenchPaneGlyph(paneId: string, size = 13.5): ReactElement {
@@ -62,7 +60,9 @@ export interface WorkbenchPaneHeaderProps {
   readonly reviewCount: number;
   readonly isGitRepository: boolean;
   readonly fileDrawerOpen: boolean;
-  readonly twoPaneDirection: WorkbenchSplitDirection;
+  readonly splitControl: ReactElement | null;
+  readonly menuOpen: boolean;
+  readonly onMenuChange: (id: string | null) => void;
   readonly paneMaximized: boolean;
   readonly maxTitle: string;
   readonly closeTitle: string;
@@ -79,7 +79,9 @@ export function WorkbenchPaneHeader({
   reviewCount,
   isGitRepository,
   fileDrawerOpen,
-  twoPaneDirection,
+  splitControl,
+  menuOpen,
+  onMenuChange,
   paneMaximized,
   maxTitle,
   closeTitle,
@@ -87,38 +89,53 @@ export function WorkbenchPaneHeader({
   onRefreshGit,
   onPointerDown,
 }: WorkbenchPaneHeaderProps): ReactElement {
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [prevPaneId, setPrevPaneId] = useState(paneId);
-
-  if (prevPaneId !== paneId) {
-    setPrevPaneId(paneId);
-    if (menuOpen) setMenuOpen(false);
-  }
-
-  useEffect(() => {
-    if (!menuOpen || typeof document === "undefined" || typeof window === "undefined") {
-      return undefined;
-    }
-    const onOutsidePointerDown = (event: PointerEvent) => {
-      const target = event.target instanceof Element ? event.target : null;
-      if (target !== null && target.closest(".pid-wb-pane-title-anchor") !== null) return;
-      setMenuOpen(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const canSwitch = availablePanes.length > 1 && workbenchService !== undefined;
+  useLayoutEffect(() => {
+    const trigger = triggerRef.current;
+    const menu = menuRef.current;
+    if (!menuOpen || !canSwitch || !trigger || !menu) return;
+    // Keep the menu in the pane's focus order, above the grid's clipping boundaries.
+    menu.showPopover?.();
+    const anchor = trigger.getBoundingClientRect();
+    const box = menu.getBoundingClientRect();
+    const scale = box.width / menu.offsetWidth || 1;
+    const margin = 6;
+    const left = Math.max(margin, Math.min(anchor.left, window.innerWidth - box.width - margin));
+    const below = window.innerHeight - anchor.bottom - margin;
+    const above = anchor.top - margin;
+    const placeAbove = below < box.height + 4 && above > below;
+    menu.style.maxHeight = `${Math.max(0, (placeAbove ? above : below) - 4) / scale}px`;
+    const top = placeAbove ? anchor.top - 4 - menu.getBoundingClientRect().height : anchor.bottom + 4;
+    menu.style.left = `${left / scale}px`;
+    menu.style.top = `${top / scale}px`;
+    const dismiss = () => onMenuChange(null);
+    const onOutside = (event: Event) => {
+      const target = event.target;
+      if (target instanceof Node && !trigger.contains(target) && !menu.contains(target)) dismiss();
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !event.defaultPrevented) {
+      if (event.key === "Escape" && !event.defaultPrevented && !event.isComposing) {
         event.preventDefault();
-        setMenuOpen(false);
+        event.stopPropagation();
+        dismiss();
+        trigger.focus({ preventScroll: true });
       }
     };
-    document.addEventListener("pointerdown", onOutsidePointerDown);
-    window.addEventListener("keydown", onKeyDown);
+    document.addEventListener("pointerdown", onOutside, true);
+    document.addEventListener("focusin", onOutside);
+    document.addEventListener("keydown", onKeyDown, true);
+    window.addEventListener("resize", dismiss);
     return () => {
-      document.removeEventListener("pointerdown", onOutsidePointerDown);
-      window.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("pointerdown", onOutside, true);
+      document.removeEventListener("focusin", onOutside);
+      document.removeEventListener("keydown", onKeyDown, true);
+      window.removeEventListener("resize", dismiss);
+      menu.hidePopover?.();
     };
-  }, [menuOpen]);
+  }, [canSwitch, menuOpen, onMenuChange]);
 
-  const canSwitch = availablePanes.length > 1 && workbenchService !== undefined;
   const canSplitMore = activePanes.length < 4;
 
   return (
@@ -127,12 +144,13 @@ export function WorkbenchPaneHeader({
         <div className="pid-wb-pane-title-anchor">
           {canSwitch ? (
             <button
+              ref={triggerRef}
               type="button"
               className={`pid-wb-pane-switcher-btn${menuOpen ? " active" : ""}`}
               aria-haspopup="menu"
               aria-expanded={menuOpen}
               title="切换当前面板或分屏打开"
-              onClick={() => setMenuOpen((open) => !open)}
+              onClick={() => onMenuChange(menuOpen ? null : paneId)}
             >
               {renderWorkbenchPaneGlyph(paneId)}
               <span className="pid-wb-pane-title">{title}</span>
@@ -147,8 +165,8 @@ export function WorkbenchPaneHeader({
             </span>
           )}
 
-          {menuOpen && (
-            <div className="pid-wb-pane-popover pid-wb-switcher-popover" role="menu" aria-label="切换右侧面板">
+          {menuOpen && canSwitch && (
+            <div ref={menuRef} popover="manual" className="pid-wb-switcher-popover" role="menu" aria-label="切换右侧面板">
               <div className="pid-wb-popover-label">切换当前面板</div>
               {availablePanes.map((item) => {
                 const isCurrent = item.id === paneId;
@@ -160,7 +178,7 @@ export function WorkbenchPaneHeader({
                       role="menuitem"
                       className={`pid-wb-switcher-item${isCurrent ? " active" : ""}`}
                       onClick={() => {
-                        setMenuOpen(false);
+                        onMenuChange(null);
                         if (!isCurrent) workbenchService?.replacePane(paneId, item.id);
                       }}
                     >
@@ -173,10 +191,10 @@ export function WorkbenchPaneHeader({
                       <button
                         type="button"
                         className="pid-wb-switcher-split-btn"
-                        title={`分屏并排打开${item.label}`}
-                        aria-label={`分屏并排打开${item.label}`}
+                        title={`${activePanes.length === 1 ? "在下方分屏打开" : "分屏打开"}${item.label}`}
+                        aria-label={`${activePanes.length === 1 ? "在下方分屏打开" : "分屏打开"}${item.label}`}
                         onClick={() => {
-                          setMenuOpen(false);
+                          onMenuChange(null);
                           workbenchService?.openPane(item.id);
                         }}
                       >
@@ -227,21 +245,7 @@ export function WorkbenchPaneHeader({
             <PanelRight size={13.5} />
           </button>
         )}
-        {activePanes.length === 2 && !paneMaximized && (
-          <button
-            type="button"
-            className="pid-wb-icon-btn"
-            title={twoPaneDirection === "horizontal" ? "切换为上下分屏" : "切换为左右分屏"}
-            aria-label={twoPaneDirection === "horizontal" ? "切换为上下分屏" : "切换为左右分屏"}
-            onClick={() =>
-              workbenchService?.setTwoPaneDirection(
-                twoPaneDirection === "horizontal" ? "vertical" : "horizontal",
-              )
-            }
-          >
-            {twoPaneDirection === "horizontal" ? <Rows2 size={13} /> : <Columns2 size={13} />}
-          </button>
-        )}
+        {splitControl}
         <button
           type="button"
           className="pid-wb-icon-btn"

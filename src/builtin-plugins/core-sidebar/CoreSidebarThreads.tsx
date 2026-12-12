@@ -192,6 +192,11 @@ export function CoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSlotP
       : [];
 
   const showAllRecent = state.recentExpanded || state.trimmedQuery !== "";
+  const noSearchResults = state.trimmedQuery !== "" && (
+    state.workspaceView === "archived"
+      ? !state.archivedLoading && state.filteredArchivedSessions.length === 0
+      : state.groupMode === "recent" ? state.recentSessions.length === 0 : state.groups.length === 0
+  );
   const { visible: visibleRecent, hiddenCount: hiddenRecentCount } = visibleProjectSessions(
     state.recentSessions,
     showAllRecent,
@@ -247,7 +252,18 @@ export function CoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSlotP
           if (state.threadMenu !== null) state.setThreadMenu(null);
         }}
       >
-        {state.workspaceView === "archived" ? (
+        {noSearchResults ? (
+          <div className="sidebar-empty">
+            <span>没有匹配项</span>
+            <button
+              type="button"
+              className="text-link"
+              onClick={() => state.navigationService?.emitSidebarCommand({ type: "clear-search" })}
+            >
+              清除筛选
+            </button>
+          </div>
+        ) : state.workspaceView === "archived" ? (
           <SidebarArchivedList
             loading={state.archivedLoading}
             sessions={state.filteredArchivedSessions}
@@ -283,7 +299,7 @@ export function CoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSlotP
           />
         ) : state.groups.length === 0 ? (
           <div className="sidebar-empty">
-            <span>{state.trimmedQuery !== "" ? "没有匹配项" : "打开项目以开始"}</span>
+            <span>打开项目以开始</span>
             <button
               type="button"
               className="text-link"

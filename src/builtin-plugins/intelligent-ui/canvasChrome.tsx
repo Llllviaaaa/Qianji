@@ -22,13 +22,13 @@ const CANVAS_STARTERS = [
   },
 ] as const;
 
-export const STARTER_FILLED_NOTICE = "已填入输入框，按回车即可生成交互组件";
-
 /** What the canvas shows before the conversation has any widget: starter prompts to fill in. */
 export function CanvasEmptyState({
   onUseStarter,
+  onUndo,
   featurePane,
 }: {
+  readonly onUndo?: () => void;
   readonly onUseStarter: (prompt: string) => void;
   readonly featurePane?: string;
 }): ReactElement {
@@ -46,6 +46,9 @@ export function CanvasEmptyState({
 
       <div className="pi-iui-canvas-starters">
         <span className="pi-iui-canvas-starters-heading">快速填入示例指令</span>
+        {onUndo && <button type="button" className="pi-iui-starter-card" onClick={onUndo}>
+          撤销填入，恢复原稿
+        </button>}
         {CANVAS_STARTERS.map((starter) => (
           <button
             key={starter.title}

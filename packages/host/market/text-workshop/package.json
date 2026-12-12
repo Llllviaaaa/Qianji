@@ -1,0 +1,40 @@
+{
+  "name": "text-workshop",
+  "version": "1.0.0",
+  "description": "在工作台整理多行文本、校对字数和格式化 JSON，预览后再复制结果。",
+  "author": "千机",
+  "keywords": [
+    "文本",
+    "去重",
+    "排序",
+    "清理",
+    "字数",
+    "JSON",
+    "格式化"
+  ],
+  "qianji": {
+    "id": "text-workshop",
+    "name": "文本工坊",
+    "description": "在工作台整理多行文本、校对字数和格式化 JSON，预览后再复制结果。",
+    "client": "./client.tsx",
+    "targets": [
+      "agent"
+    ],
+    "contributes": {
+      "slots": [
+        "workbench.panes",
+        "menubar.tools"
+      ]
+    }
+  },
+  "market": {
+    "category": "文本工具",
+    "capabilities": [
+      "从「工具 → 文本工坊」打开，不调用模型",
+      "逐行去重、排序、清除空行和行首尾空格",
+      "格式化或压缩 JSON，遇到错误保留输入",
+      "查看行数与字符数，复制结果或撤销替换"
+    ],
+    "compatibility": "千机 0.4.0 及以上"
+  }
+}

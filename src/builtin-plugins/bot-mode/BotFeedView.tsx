@@ -114,8 +114,7 @@ export function BotFeedView(props: {
   const handleSaveInstructions = async (refreshNow: boolean) => {
     setSavingInstructions(true);
     try {
-      await ctrl.saveFeedInstructions(instructionsDraft, refreshNow);
-      setInstructionsOpen(false);
+      if (await ctrl.saveFeedInstructions(instructionsDraft, refreshNow)) setInstructionsOpen(false);
     } finally {
       setSavingInstructions(false);
     }

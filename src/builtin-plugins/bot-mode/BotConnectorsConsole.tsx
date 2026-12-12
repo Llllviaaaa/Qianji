@@ -13,6 +13,7 @@ import {
 } from "./botConnectorCatalog";
 import { BotConnectorDetailView } from "./BotConnectorDetailView";
 import { ConnectorBrandIcon } from "./BotConnectorLogos";
+import { BotLocalCalendar } from "./BotLocalCalendar";
 import { BotCustomMcpSheet } from "./BotCustomMcpSheet";
 import { patchBotUi, useBotSnapshot, useBotUiState } from "./botStore";
 import { closeBotConnectorDrilldown } from "./botUiActions";
@@ -52,6 +53,9 @@ export function BotConnectorsConsole({ ctx }: { readonly ctx?: Context }): React
 
   const handleConnectorBack = () => closeBotConnectorDrilldown(ui.connectorOriginTab);
 
+  if (ui.activeConnectorId === "local-ics") {
+    return <BotLocalCalendar ctx={ctx} onBack={handleConnectorBack} />;
+  }
   if (ui.activeConnectorId === "custom-mcp") {
     return <BotCustomMcpSheet ctx={ctx} onBack={handleConnectorBack} />;
   }
@@ -91,9 +95,15 @@ export function BotConnectorsConsole({ ctx }: { readonly ctx?: Context }): React
     state: resolveConnectorState(entry, snapshot, mcpStatus, mcpServers),
   }));
 
-  const connectedCount =
+  const onlineIds = new Set(mcpStatus.filter((item) => item.connected).map((item) => item.id));
+  const calendar = snapshot.connectorConfigs.calendar;
+  const localCalendarEnabled = calendar.enabled && Boolean(calendar.localIcsPath.trim());
+  const localCalendarConnected = localCalendarEnabled && Boolean(calendar.lastSyncAt) && !calendar.lastError;
+  const showLocalCalendar = (category === "all" || category === "office") &&
+    (scopeTab === "available" || localCalendarConnected) && "本地日历 ics calendar".includes(q);
+  const connectedCount = Number(localCalendarConnected) +
     entriesWithState.filter((x) => x.state.connected).length +
-    customMcpServers.filter((s) => s.enabled).length;
+    customMcpServers.filter((s) => s.enabled && onlineIds.has(s.id)).length;
 
   const visibleEntries = entriesWithState.filter(({ entry, state }) => {
     if (scopeTab === "connected" && !state.connected) return false;
@@ -114,7 +124,7 @@ export function BotConnectorsConsole({ ctx }: { readonly ctx?: Context }): React
   const visibleCustomMcpServers =
     category === "all" || category === "automation"
       ? customMcpServers
-          .filter((s) => scopeTab === "available" || s.enabled)
+          .filter((s) => scopeTab === "available" || (s.enabled && onlineIds.has(s.id)))
           .filter((s) => q === "" || `${s.name} ${s.url} ${s.command}`.toLowerCase().includes(q))
       : [];
   const categoryOrder: readonly ConnectorCategoryId[] = ["office", "dev", "automation"];
@@ -257,6 +267,28 @@ export function BotConnectorsConsole({ ctx }: { readonly ctx?: Context }): React
         );
       })}
 
+      {showLocalCalendar && (
+        <section aria-label="本地日历">
+          <div className="qj-conn-group-title">本地文件</div>
+          <div className="qj-conn-list">
+            <button type="button" data-connector-id="local-ics" className="qj-conn-row"
+              onClick={() => patchBotUi({ activeConnectorId: "local-ics", serverFeedback: null })}>
+              <ConnectorBrandIcon id="calendar" size={38} />
+              <div className="qj-conn-row-copy">
+                <div className="qj-conn-row-title-line"><span className="qj-conn-row-name">本地日历 (ICS)</span></div>
+                <div className="qj-conn-row-sub">只读同步本机日历文件，查看今日日程与冲突</div>
+              </div>
+              <div className="qj-conn-row-right">
+                <span className={`qj-conn-action-chip${localCalendarConnected ? " connected" : ""}`}>
+                  {localCalendarConnected ? "已同步" : localCalendarEnabled ? "检查同步" : "选择日历"}
+                </span>
+                <ChevronRight size={14} className="qj-conn-row-chevron" />
+              </div>
+            </button>
+          </div>
+        </section>
+      )}
+
       {visibleCustomMcpServers.length > 0 && (
         <section aria-label="自定义 MCP 服务器">
           <div className="qj-conn-group-title">自定义 MCP 服务器</div>
@@ -280,7 +312,7 @@ export function BotConnectorsConsole({ ctx }: { readonly ctx?: Context }): React
                     </div>
                     <div className="qj-conn-row-right">
                       <span className={`qj-conn-action-chip${st?.connected ? " connected" : ""}`}>
-                        {st?.connected ? `已连接 · ${st.toolCount} 工具` : srv.enabled ? "管理" : "已停用"}
+                        {st?.connected ? `已连接 · ${st.toolCount} 工具` : srv.enabled ? "已保存 · 未连接" : "已停用"}
                       </span>
                       <ChevronRight size={14} className="qj-conn-row-chevron" />
                     </div>
@@ -291,7 +323,7 @@ export function BotConnectorsConsole({ ctx }: { readonly ctx?: Context }): React
         </section>
       )}
 
-      {visibleEntries.length === 0 && visibleCustomMcpServers.length === 0 && (
+      {!showLocalCalendar && visibleEntries.length === 0 && visibleCustomMcpServers.length === 0 && (
         <div className="qj-soft-empty">
           {scopeTab === "connected" ? "暂无已连接的外部应用，切换到「可用」一键连接" : "没有找到匹配的连接器"}
         </div>

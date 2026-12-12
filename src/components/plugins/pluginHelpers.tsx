@@ -6,6 +6,7 @@ import {
   BookOpen,
   Boxes,
   CalendarClock,
+  CaseSensitive,
   ChartPie,
   CircleHelp,
   Cpu,
@@ -16,6 +17,7 @@ import {
   ListChecks,
   MessageSquare,
   Monitor,
+  NotebookPen,
   Package,
   Quote,
   RotateCcw,
@@ -177,6 +179,8 @@ export function shouldShowVersion(version: string, tier: PluginInfo["tier"]): bo
 }
 
 export function iconAccentTone(id: string): string {
+  if (id === "text-workshop") return "blue";
+  if (id === "quick-notes") return "amber";
   if (id === "question") return "indigo";
   if (id === "permission") return "amber";
   if (id === "smart-rewind") return "violet";
@@ -205,6 +209,8 @@ export function iconAccentTone(id: string): string {
 }
 
 export function PluginCategoryIcon({ id, tier }: { id: string; tier: PluginInfo["tier"] }) {
+  if (id === "text-workshop") return <CaseSensitive size={22} strokeWidth={1.8} />;
+  if (id === "quick-notes") return <NotebookPen size={19} strokeWidth={1.8} />;
   if (id === "question") return <CircleHelp size={18} strokeWidth={1.8} />;
   if (id === "permission") return <ShieldCheck size={18} strokeWidth={1.8} />;
   if (id === "smart-rewind") return <RotateCcw size={18} strokeWidth={1.8} />;
@@ -242,6 +248,7 @@ export function isLinkedLocalPlugin(plugin: PluginInfo): boolean {
 export function originLabel(plugin: PluginInfo): string | null {
   const origin = plugin.origin;
   if (origin === undefined) return null;
+  if (origin.channel === "market") return "插件市场";
   if (origin.channel === "local") return isLinkedLocalPlugin(plugin) ? "本地链接" : "本地目录";
   if (origin.channel === "archive") return "离线包";
   if (origin.channel === "git") return "Git 仓库";
@@ -371,31 +378,35 @@ export function coreOperationalChips(
   }
 }
 
+/** Use adjacent quoted parts so backslashes in Windows paths stay literal. */
+export function formatShellArgLine(parts: readonly string[]): string {
+  return parts.map(part => part && !/[\s'"]/.test(part) ? part
+    : '"' + part.replaceAll('"', "\"'\"'\"") + '"').join(" ");
+}
+
 export function parseShellArgLine(raw: string): string[] {
   const tokens: string[] = [];
   let current = "";
+  let started = false;
   let quote: "'" | '"' | null = null;
-  for (let i = 0; i < raw.length; i += 1) {
-    const ch = raw[i];
+  for (const ch of raw) {
     if (quote !== null) {
       if (ch === quote) quote = null;
       else current += ch;
-      continue;
-    }
-    if (ch === "'" || ch === '"') {
+    } else if (ch === "'" || ch === '"') {
       quote = ch;
-      continue;
+      started = true;
+    } else if (/\s/.test(ch)) {
+      if (started) tokens.push(current);
+      started = false;
+      current = "";
+    } else {
+      current += ch;
+      started = true;
     }
-    if (/\s/.test(ch)) {
-      if (current !== "") {
-        tokens.push(current);
-        current = "";
-      }
-      continue;
-    }
-    current += ch;
   }
-  if (current !== "") tokens.push(current);
+  if (quote !== null) return [];
+  if (started) tokens.push(current);
   return tokens;
 }
 
