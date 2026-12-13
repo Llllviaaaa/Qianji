@@ -196,24 +196,32 @@ pub(super) fn repository_toplevel(cwd: &Path) -> Result<PathBuf, AppError> {
     Ok(PathBuf::from(root))
 }
 
-/// The renderer matches this root against paths built from the workspace as it
-/// was opened, so it is spelled the same way: Git resolves junctions and 8.3
-/// short names, which would leave the two without a common prefix.
 #[tauri::command(async)]
 pub(crate) fn git_repository_root(cwd: String) -> Result<Option<String>, AppError> {
     let workspace = PathBuf::from(cwd.trim());
     if !workspace.is_dir() {
         return Ok(None);
     }
-    match run_git(&workspace, &["rev-parse", "--show-toplevel", "--show-cdup"]) {
-        Ok(output) => {
-            let mut lines = output.lines();
-            let root = lines.next().unwrap_or_default().trim();
-            let cdup = lines.next().unwrap_or_default().trim();
-            Ok((!root.is_empty()).then(|| root_as_opened(&workspace, root, cdup)))
+    match run_git(&workspace, &["rev-parse", "--show-toplevel"]) {
+        Ok(root) => {
+            let root = root.trim();
+            Ok((!root.is_empty()).then(|| root.to_string()))
         }
         Err(_) => Ok(None),
     }
+}
+
+/// The same root, spelled like the workspace was opened. Git resolves junctions
+/// and 8.3 short names, so its own spelling shares no prefix with tool paths.
+/// Use `git_repository_root` to compare with roots the Host reports.
+#[tauri::command(async)]
+pub(crate) fn git_repository_root_as_opened(cwd: String) -> Result<Option<String>, AppError> {
+    let workspace = PathBuf::from(cwd.trim());
+    let Some(root) = git_repository_root(cwd)? else {
+        return Ok(None);
+    };
+    let cdup = run_git(&workspace, &["rev-parse", "--show-cdup"])?;
+    Ok(Some(root_as_opened(&workspace, &root, cdup.trim())))
 }
 
 /// Climbs `cdup` from the workspace path. Falls back to Git's spelling when that
@@ -329,7 +337,7 @@ mod tests {
         std::os::unix::fs::symlink(&real, &alias).expect("fixture link");
 
         for opened in [alias.clone(), alias.join("sub")] {
-            let root = git_repository_root(opened.to_string_lossy().into_owned())
+            let root = git_repository_root_as_opened(opened.to_string_lossy().into_owned())
                 .expect("root lookup should succeed")
                 .expect("inside a repository");
             assert_eq!(PathBuf::from(root), alias);

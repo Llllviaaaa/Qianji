@@ -116,6 +116,7 @@ export const agent = {
   readAttachment: (file: string) => invoke<AttachmentPayload>("read_attachment", { file }),
   gitSnapshot: gitClient.snapshot,
   gitRepositoryRoot: gitClient.repositoryRoot,
+  gitRepositoryRootAsOpened: gitClient.repositoryRootAsOpened,
   gitRestoreFiles: gitClient.restoreFiles,
   gitStageFiles: gitClient.stageFiles,
   gitUnstageFiles: gitClient.unstageFiles,

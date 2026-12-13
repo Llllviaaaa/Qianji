@@ -14,7 +14,7 @@ export function useSessionEdits(cwd: string, git: GitSnapshot | null, messages: 
   const query = useQuery({
     queryKey: ["session-git-root", cwd],
     queryFn: async () => {
-      const root = await agent.gitRepositoryRoot(cwd);
+      const root = await agent.gitRepositoryRootAsOpened(cwd);
       if (!root) throw new Error("无法定位 Git 仓库根目录");
       return root;
     },

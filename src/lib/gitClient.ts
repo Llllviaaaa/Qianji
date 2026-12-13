@@ -41,6 +41,7 @@ export const gitClient = {
     return request;
   },
   repositoryRoot: (cwd: string) => invoke<string | null>("git_repository_root", { cwd }),
+  repositoryRootAsOpened: (cwd: string) => invoke<string | null>("git_repository_root_as_opened", { cwd }),
   restoreFiles: (cwd: string, paths: string[]) => mutate(cwd, invoke<void>("git_restore_files", { cwd, paths })),
   stageFiles: (cwd: string, paths: string[]) => mutate(cwd, invoke<void>("git_stage_files", { cwd, paths })),
   unstageFiles: (cwd: string, paths: string[]) => mutate(cwd, invoke<void>("git_unstage_files", { cwd, paths })),
