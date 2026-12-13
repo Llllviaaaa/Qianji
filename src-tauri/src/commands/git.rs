@@ -196,18 +196,42 @@ pub(super) fn repository_toplevel(cwd: &Path) -> Result<PathBuf, AppError> {
     Ok(PathBuf::from(root))
 }
 
+/// The renderer matches this root against paths built from the workspace as it
+/// was opened, so it is spelled the same way: Git resolves junctions and 8.3
+/// short names, which would leave the two without a common prefix.
 #[tauri::command(async)]
 pub(crate) fn git_repository_root(cwd: String) -> Result<Option<String>, AppError> {
     let workspace = PathBuf::from(cwd.trim());
     if !workspace.is_dir() {
         return Ok(None);
     }
-    match run_git(&workspace, &["rev-parse", "--show-toplevel"]) {
-        Ok(root) => {
-            let root = root.trim();
-            Ok((!root.is_empty()).then(|| root.to_string()))
+    match run_git(&workspace, &["rev-parse", "--show-toplevel", "--show-cdup"]) {
+        Ok(output) => {
+            let mut lines = output.lines();
+            let root = lines.next().unwrap_or_default().trim();
+            let cdup = lines.next().unwrap_or_default().trim();
+            Ok((!root.is_empty()).then(|| root_as_opened(&workspace, root, cdup)))
         }
         Err(_) => Ok(None),
+    }
+}
+
+/// Climbs `cdup` from the workspace path. Falls back to Git's spelling when that
+/// lands elsewhere, as it does for a junction that points inside a repository.
+fn root_as_opened(workspace: &Path, root: &str, cdup: &str) -> String {
+    let climbed = cdup
+        .split('/')
+        .filter(|part| *part == "..")
+        .try_fold(workspace, |dir, _| dir.parent());
+    let same = |dir: &Path| {
+        matches!(
+            (std::fs::canonicalize(dir), std::fs::canonicalize(root)),
+            (Ok(left), Ok(right)) if left == right
+        )
+    };
+    match climbed {
+        Some(dir) if same(dir) => dir.to_string_lossy().into_owned(),
+        _ => root.to_string(),
     }
 }
 
@@ -284,6 +308,38 @@ mod tests {
         assert!(changes[2].staged && changes[2].unstaged);
         assert!(changes[3].untracked && changes[3].unstaged);
         assert_eq!(changes[4].path, "renamed.ts");
+    }
+
+    #[test]
+    fn repository_root_keeps_the_spelling_of_the_opened_workspace() {
+        let base = std::env::temp_dir().join(format!("qj-git-root-{}", std::process::id()));
+        let real = base.join("real");
+        let alias = base.join("alias");
+        std::fs::create_dir_all(real.join("sub")).expect("fixture directories");
+        run_git(&real, &["init", "-q"]).expect("fixture repository");
+        #[cfg(windows)]
+        assert!(hidden_command("cmd")
+            .args(["/C", "mklink", "/J"])
+            .args([&alias, &real])
+            .output()
+            .expect("mklink should run")
+            .status
+            .success());
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(&real, &alias).expect("fixture link");
+
+        for opened in [alias.clone(), alias.join("sub")] {
+            let root = git_repository_root(opened.to_string_lossy().into_owned())
+                .expect("root lookup should succeed")
+                .expect("inside a repository");
+            assert_eq!(PathBuf::from(root), alias);
+        }
+        // Remove the link itself first so cleanup never follows it.
+        #[cfg(windows)]
+        std::fs::remove_dir(&alias).expect("remove junction");
+        #[cfg(unix)]
+        std::fs::remove_file(&alias).expect("remove link");
+        std::fs::remove_dir_all(&base).expect("remove fixture");
     }
 
     #[test]

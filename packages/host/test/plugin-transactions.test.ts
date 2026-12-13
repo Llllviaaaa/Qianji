@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -16,7 +16,8 @@ afterEach(async () => {
 });
 
 async function setup(onCatalogMutation?: PluginManagerOptions["onCatalogMutation"]) {
-  const dataDir = mkdtempSync(join(tmpdir(), "qj-install-"));
+  // The Host stores canonical paths; a runner's temp directory may be an 8.3 name.
+  const dataDir = realpathSync.native(mkdtempSync(join(tmpdir(), "qj-install-")));
   const version = "0.4.2";
   const host = createHost({ version, dataDir, plugins: corePlugins() });
   const options: PluginManagerOptions = {

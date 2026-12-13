@@ -419,6 +419,7 @@ describe("Host /mcp and /skills slash commands & companion plugin skills", () =>
       cwd: workspace,
     });
     expect(aliasRead.content).toContain("Check CI and migrations.");
+    expect(aliasRead.path).toBe(aliasSkillFile);
 
     await expect(
       callRpc(host, "skill.save", {

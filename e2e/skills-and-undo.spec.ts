@@ -94,7 +94,6 @@ test("conversation undo excludes an adjacent change already present before this 
     { cwd, encoding: "utf8", windowsHide: true });
   git("init", "-q");
   git("config", "core.autocrlf", "false");
-  const root = git("rev-parse", "--show-toplevel").trim();
   git("add", "--", "notes.txt");
   git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false", "commit", "-qm", "init");
   const notes = join(cwd, "notes.txt");
@@ -105,7 +104,7 @@ test("conversation undo excludes an adjacent change already present before this 
       __E2E_GIT_SNAPSHOT__: { isRepository: true, branch: "main",
         files: [{ path: "notes.txt", status: "M", unstaged: true }], diff: "" },
     });
-  }, root);
+  }, cwd); // Like git_repository_root: the root, spelled as the workspace was opened.
   await app.reload();
   await expect(composer(app)).toBeEnabled();
   harness.provider.push(
