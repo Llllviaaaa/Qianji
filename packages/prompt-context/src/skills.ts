@@ -370,7 +370,8 @@ export function registerSkillRpc(rpcCtx: Context, pluginName: string, config: Sk
       if (!existsSync(file)) throw new RpcError(ErrorCode.InvalidParams, `找不到技能文件：${file}`);
       const content = readFileSync(file, "utf8");
       const fields = readFrontMatter(content);
-      return { path: file, content, name: fields.name || basename(dirname(file)), description: fields.description ?? "" };
+      // Echo the path as asked for: clients match it against `skill.list`, and `file` has junctions and 8.3 names resolved.
+      return { path: String(p.path), content, name: fields.name || basename(dirname(file)), description: fields.description ?? "" };
     },
     "skill.create": (raw): SkillCreateResult => {
       const p = asObject(raw);

@@ -99,13 +99,14 @@ test("conversation undo excludes an adjacent change already present before this 
   git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false", "commit", "-qm", "init");
   const notes = join(cwd, "notes.txt");
   writeFileSync(notes, "personal\n");
-  await app.addInitScript(repo => {
+  await app.addInitScript(({ repo, opened }) => {
     Object.assign(window, {
       __E2E_GIT_REPO_ROOT__: repo,
+      __E2E_GIT_OPENED_ROOT__: opened,
       __E2E_GIT_SNAPSHOT__: { isRepository: true, branch: "main",
         files: [{ path: "notes.txt", status: "M", unstaged: true }], diff: "" },
     });
-  }, root);
+  }, { repo: root, opened: cwd });
   await app.reload();
   await expect(composer(app)).toBeEnabled();
   harness.provider.push(

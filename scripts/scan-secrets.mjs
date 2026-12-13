@@ -1,8 +1,9 @@
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 const rules = [
-  ["private-key", /-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----/i],
+  ["private-key", /-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----(?:[\s\S]{0,8000}?-----END [A-Z ]*PRIVATE KEY-----)?/i],
   ["openai-like", /(?<![a-z0-9])sk-(?:proj-|svcacct-)?[a-z0-9_-]{16,}/i],
   ["anthropic", /sk-ant-[a-z0-9_-]{16,}/i],
   ["openrouter", /sk-or-v1-[a-z0-9]{16,}/i],
@@ -27,6 +28,15 @@ function git(args, encoding = "utf8", input = undefined) {
   });
 }
 
+// Invented values that redaction and approval tests feed in. Each entry is the
+// SHA-256 of "<path>\0<match>", so another value in the same file is still reported.
+const fixtures = new Set([
+  "67ec001c1b05a4c68ba7dd819910dac33cb5e4e62201df001702662e5c998f9d", // bot-approval-binding.test.ts password
+  "2333060fe1e8cfc898e08efbea4be7ae5ced6af95182f2982b60688c69b43ba8", // test-session-export.test.tsx PEM block
+  "340cb6a9fc70e41a7c98883593707f11e5591f6502297983803023bd75b378f9", // test-session-export.test.tsx sk- value
+  "f7a29ca7778df290b1c1356d9404bab0022ce0c6a26050db5dfeb9950e33fe23", // test-session-import.test.ts PEM block
+]);
+
 const findings = new Map();
 
 function pathOf(location) {
@@ -41,7 +51,10 @@ function scan(content, location) {
   const vendored = pathOf(location).startsWith("src/dsh/");
   for (const [name, pattern] of rules) {
     if (vendored && name === "credential-assignment") continue;
-    if (pattern.test(text)) findings.set(`${name}:${location}`, { name, location });
+    for (const [match] of text.matchAll(new RegExp(pattern, `${pattern.flags}g`))) {
+      const fingerprint = createHash("sha256").update(`${pathOf(location)}\0${match}`).digest("hex");
+      if (!fixtures.has(fingerprint)) findings.set(`${name}:${location}`, { name, location, fingerprint });
+    }
   }
 }
 

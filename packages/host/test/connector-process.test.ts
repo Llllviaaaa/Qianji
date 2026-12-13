@@ -1,5 +1,5 @@
-import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { cpSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { readPluginManifest } from "../src/plugin-manifest.ts";
 import { verifyPluginDirectory } from "../src/plugin-verify.ts";
@@ -104,8 +104,11 @@ describe("out-of-process connectors", () => {
     expect((await verifyPluginDirectory(source)).errors).toEqual([]);
     await install();
     const catalog = await h.call("bot.connector.pluginCatalog");
+    // The plugin reports the canonical directory; the journal itself does not exist yet.
+    const reported = join(realpathSync.native(dirname(file)), basename(file));
     expect(catalog).toMatchObject({ items: expect.arrayContaining([expect.objectContaining({
-      pluginId: id, runtimeConnected: true, runtimeAccountLabel: file,
+      pluginId: id, runtimeConnected: true,
+      runtimeAccountLabel: reported,
     })]) });
     expect((await h.invoke("journal_recent", {})).isError).toBe(true);
     await h.call("bot.connector.pluginConnect", connect);
@@ -115,7 +118,7 @@ describe("out-of-process connectors", () => {
     expect(existsSync(file)).toBe(false);
     const state = await h.store.ensureLoaded();
     const item = state.pendingApprovals[0];
-    expect(item).toMatchObject({ kind: "connector-tool", recipient: file });
+    expect(item).toMatchObject({ kind: "connector-tool", recipient: reported });
     expect(await h.store.approvePendingForSession(state.mainSessionId)).toEqual([]);
     const grant = vi.spyOn(h.store.computer.localExec, "grantSession");
     const local = vi.spyOn(h.store.computer.localExec, "exec");

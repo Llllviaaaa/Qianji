@@ -24,6 +24,7 @@ interface E2eStubWindow {
   __E2E_OPEN_PATH__?: string;
   __E2E_GIT_SNAPSHOT__?: GitSnapshot;
   __E2E_GIT_REPO_ROOT__?: string | null;
+  __E2E_GIT_OPENED_ROOT__?: string;
 }
 
 const e2eWin = window as unknown as E2eStubWindow;
@@ -60,6 +61,7 @@ const commands: Record<string, (args: Args) => unknown> = {
   git_snapshot: () => e2eWin.__E2E_GIT_SNAPSHOT__ ?? git,
   git_review_snapshot: () => e2eWin.__E2E_GIT_SNAPSHOT__ ?? git,
   git_repository_root: () => (e2eWin.__E2E_GIT_REPO_ROOT__ !== undefined ? e2eWin.__E2E_GIT_REPO_ROOT__ : null),
+  git_repository_root_as_opened: () => e2eWin.__E2E_GIT_OPENED_ROOT__ ?? e2eWin.__E2E_GIT_REPO_ROOT__ ?? null,
   git_list_branches: () => [],
   git_list_commits: () => [],
   git_default_branch: () => "main",

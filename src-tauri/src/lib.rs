@@ -370,6 +370,7 @@ pub fn run() {
             commands::desktop::read_attachment,
             commands::git::snapshot::git_snapshot,
             commands::git::git_repository_root,
+            commands::git::git_repository_root_as_opened,
             commands::git::mutations::git_restore_files,
             commands::git::mutations::git_stage_files,
             commands::git::mutations::git_unstage_files,
