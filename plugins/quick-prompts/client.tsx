@@ -37,13 +37,13 @@ export function apply(ctx: Context, rawConfig: QuickPromptsConfig = {}): void {
     });
   };
 
-  if (rawConfig.showArchitecture !== false) {
+  if (rawConfig.showArchitecture === true) {
     addStarter("architecture", 10, "梳理项目架构", <Code2 size={13} strokeWidth={1.8} />, ARCH_PROMPT);
   }
-  if (rawConfig.showBugHunt !== false) {
+  if (rawConfig.showBugHunt === true) {
     addStarter("bug-hunt", 20, "排查潜在缺陷", <Sparkles size={13} strokeWidth={1.8} />, BUG_PROMPT);
   }
-  if (rawConfig.showGitReview !== false) {
+  if (rawConfig.showGitReview === true) {
     addStarter("git-review", 30, "审查未提交变更", <GitCompare size={13} strokeWidth={1.8} />, GIT_PROMPT);
   }
 

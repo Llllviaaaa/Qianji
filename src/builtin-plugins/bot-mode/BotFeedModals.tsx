@@ -51,19 +51,19 @@ export function buildFeedWidgetSrcDoc(widgetHtml: string, scheme: "light" | "dar
   const isDark = scheme === "dark";
   const vars = isDark
     ? [
-        "--hatch-widget-text: #fcfcfc;",
-        "--hatch-widget-muted: #989b9e;",
-        "--hatch-widget-border: rgba(255, 255, 255, 0.08);",
-        "--hatch-widget-surface: #222428;",
-        "--hatch-widget-surface-muted: #26282d;",
+        "--hatch-widget-text: #f2f3f5;",
+        "--hatch-widget-muted: #8e929b;",
+        "--hatch-widget-border: rgba(255, 255, 255, 0.11);",
+        "--hatch-widget-surface: #13151b;",
+        "--hatch-widget-surface-muted: #171a21;",
         "--hatch-widget-accent: #4b93ff;",
       ].join("")
     : [
         "--hatch-widget-text: #111214;",
-        "--hatch-widget-muted: #686b70;",
-        "--hatch-widget-border: rgba(15, 23, 42, 0.08);",
+        "--hatch-widget-muted: #636368;",
+        "--hatch-widget-border: rgba(0, 0, 0, 0.09);",
         "--hatch-widget-surface: #ffffff;",
-        "--hatch-widget-surface-muted: #f4f5f7;",
+        "--hatch-widget-surface-muted: #f5f5f7;",
         "--hatch-widget-accent: #006ee4;",
       ].join("");
 

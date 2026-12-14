@@ -1,0 +1,724 @@
+/*
+ * Qianji — Gallery style (`gallery.css`)
+ *
+ * The visual language of `docs/design/qianji-mobile.html` on the desktop.
+ * Colors, hairlines and elevation live in `tokens.css`; this file holds the
+ * shapes and motion that tokens cannot express. Imported last in
+ * `@layer components`.
+ */
+
+/* One decelerating curve, no overshoot. */
+:root {
+  --pi-ease-out: var(--qj-ease);
+  --pi-ease-quart: var(--qj-ease);
+  --pi-ease-spring: var(--qj-ease);
+}
+
+/* ── Buttons: a damped spring and a 0.97 press detent ─────────────────── */
+
+.qj-btn {
+  border-radius: 999px;
+}
+
+.qj-btn,
+.primary-button,
+.secondary-button,
+.send-button,
+.settings-center .primary-button,
+.settings-center .secondary-button {
+  transition:
+    scale var(--qj-dur-release) var(--qj-ease-spring),
+    opacity var(--qj-dur-control) var(--qj-ease),
+    color var(--qj-dur-control) var(--qj-ease),
+    background-color var(--qj-dur-control) var(--qj-ease),
+    border-color var(--qj-dur-control) var(--qj-ease);
+}
+
+.qj-btn:active:not(:disabled),
+.primary-button:active:not(:disabled),
+.secondary-button:active:not(:disabled) {
+  scale: var(--qj-press-scale);
+  transition-duration: var(--qj-dur-press), var(--qj-dur-control), var(--qj-dur-control), var(--qj-dur-control), var(--qj-dur-control);
+  transition-timing-function: ease-out;
+}
+
+.codex-shot .icon-button,
+.codex-shot .dsh-input-add-btn {
+  transition:
+    scale var(--qj-dur-release) var(--qj-ease-spring),
+    color var(--qj-dur-control) var(--qj-ease),
+    background-color var(--qj-dur-control) var(--qj-ease);
+}
+
+.codex-shot .icon-button:active:not(:disabled),
+.codex-shot .dsh-input-add-btn:active:not(:disabled) {
+  scale: var(--qj-press-scale-icon);
+  transition-duration: var(--qj-dur-press), var(--qj-dur-control), var(--qj-dur-control);
+  transition-timing-function: ease-out;
+}
+
+/* ── Segmented controls ────────────────────────────────────────────────── */
+
+.settings-segmented-thumb {
+  background: var(--qj-bg-app);
+  box-shadow: 0 0 0 1px var(--qj-border-default);
+}
+
+:root[data-theme="dark"] .settings-segmented-thumb {
+  background: var(--qj-bg-elevated);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qj-btn:active:not(:disabled),
+  .primary-button:active:not(:disabled),
+  .secondary-button:active:not(:disabled),
+  .codex-shot .icon-button:active:not(:disabled),
+  .codex-shot .dsh-input-add-btn:active:not(:disabled) {
+    scale: 1;
+  }
+}
+
+/* ── Conversation: what a turn changed ─────────────────────────────────── */
+
+.codex-shot .dshc-changes-counts {
+  display: inline-flex;
+  gap: 6px;
+  font-family: var(--dshc-font-code);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+
+.codex-shot .dshc-changes-add,
+.codex-shot .dshc-diff-added {
+  color: var(--dshc-success);
+}
+
+.codex-shot .dshc-changes-del,
+.codex-shot .dshc-diff-removed {
+  color: var(--dshc-error);
+}
+
+/* Edit rows keep their stat coloured at rest; it is the one number worth scanning for. */
+.codex-shot .dshc-diff-stat {
+  margin-left: 8px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  transform: none;
+}
+
+.codex-shot .dshc-turn-process-changes {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: 10px;
+  color: var(--dshc-label-secondary);
+  white-space: nowrap;
+}
+
+.codex-shot .dshc-turn-process-dot {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.55;
+}
+
+.codex-shot .dshc-changes {
+  margin-top: 14px;
+  border: 1px solid var(--qj-border-default);
+  border-radius: 12px;
+  background: var(--qj-bg-app);
+  overflow: hidden;
+}
+
+.codex-shot .dshc-changes-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--qj-border-subtle);
+  background: var(--qj-bg-subtle);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--dshc-label-primary);
+}
+
+.codex-shot .dshc-changes-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.codex-shot .dshc-changes-list > li + li {
+  border-top: 1px solid var(--qj-border-subtle);
+}
+
+.codex-shot .dshc-changes-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  padding: 9px 14px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 160ms var(--qj-ease);
+}
+
+.codex-shot .dshc-changes-row:hover:not(:disabled) {
+  background: var(--qj-bg-hover);
+}
+
+.codex-shot .dshc-changes-row:disabled {
+  cursor: default;
+}
+
+.codex-shot .dshc-changes-icon {
+  flex: none;
+  color: var(--dshc-label-tertiary);
+}
+
+.codex-shot .dshc-changes-path {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.codex-shot .dshc-changes-name {
+  flex: none;
+  color: var(--dshc-label-primary);
+  font-weight: 600;
+}
+
+.codex-shot .dshc-changes-dir {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--dshc-label-tertiary);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+  text-align: left;
+}
+
+.codex-shot .dshc-changes-new {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--dshc-success) 14%, transparent);
+  color: var(--dshc-success);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.codex-shot .dshc-changes-more {
+  padding: 8px 14px;
+  border-top: 1px solid var(--qj-border-subtle);
+  color: var(--dshc-label-tertiary);
+  font-size: 12px;
+}
+
+/* ── Conversation: code, diff and read cards match the change card ─────── */
+
+.codex-shot .dshc-code-card,
+.codex-shot .dshc-io-card {
+  border-color: var(--qj-border-default);
+  border-radius: 12px;
+  background: var(--qj-bg-app);
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.codex-shot .dshc-code-card-header {
+  padding: 8px 14px;
+  border-bottom-color: var(--qj-border-subtle);
+  background: var(--qj-bg-subtle);
+  font-size: 12px;
+}
+
+.codex-shot .dshc-code-card-title {
+  color: var(--dshc-label-secondary);
+  font-weight: 520;
+}
+
+/* Only the marker and a faint tint say "added" or "removed"; the code itself stays ink. */
+.codex-shot .dshc-diff-line.is-add,
+.codex-shot .dshc-diff-line.is-del {
+  color: var(--dshc-label-primary);
+  box-shadow: none;
+}
+
+.codex-shot .dshc-diff-line.is-add {
+  background: color-mix(in srgb, var(--dshc-success) 9%, transparent);
+}
+
+.codex-shot .dshc-diff-line.is-del {
+  background: color-mix(in srgb, var(--dshc-error) 8%, transparent);
+}
+
+.codex-shot .dshc-diff-line.is-add::before {
+  color: var(--dshc-success);
+  font-weight: 600;
+}
+
+.codex-shot .dshc-diff-line.is-del::before {
+  color: var(--dshc-error);
+  font-weight: 600;
+}
+
+/* ── Home: one heading, one input, room around both ────────────────────── */
+
+.codex-shot .minimal-home-core {
+  gap: 28px;
+  padding-bottom: 10vh;
+}
+
+.codex-shot .dsh-claude-home .new-task-heading {
+  font-size: 34px;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+}
+
+.codex-shot .dsh-claude-home .dsh-claude-home-composer-wrap {
+  margin-top: 4px;
+}
+
+/* ══ Material ═══════════════════════════════════════════════════════════
+ * Depth comes from three things only: a hairline ring, soft stacked shadows
+ * lit from above, and a 1px highlight on lifted surfaces. Nothing glows.
+ */
+
+/* The work area is a sheet resting on the sidebar's ground, as in Settings. */
+.codex-shot .work-surface {
+  margin: 0 10px 10px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--qj-bg-app);
+  box-shadow: var(--qj-shadow-sheet);
+  overflow: hidden;
+}
+
+/* Same inset whether the sidebar is open, closed or previewing: nothing shifts when it toggles. */
+.codex-shot [data-sidebar-panel-state] ~ .work-surface {
+  margin-left: 10px;
+  border-left: 0;
+}
+
+.codex-shot .topbar {
+  border-bottom-color: var(--qj-border-subtle);
+}
+
+/* The selected row is a raised tile, not a darker fill. */
+.codex-shot .nav-item.active,
+.codex-shot .dsh-claude-new-session.active,
+.codex-shot .thread-row-shell.active .thread-row-bar {
+  background: var(--qj-bg-app);
+  box-shadow: var(--qj-shadow-raised);
+}
+
+:root[data-theme="dark"] .codex-shot .nav-item.active,
+:root[data-theme="dark"] .codex-shot .dsh-claude-new-session.active,
+:root[data-theme="dark"] .codex-shot .thread-row-shell.active .thread-row-bar {
+  background: var(--qj-bg-active);
+  box-shadow: var(--qj-highlight), 0 0 0 0.5px rgba(255, 255, 255, 0.06);
+}
+
+/* Composer: the one floating object on the page. */
+.codex-shot .composer-card,
+.codex-shot .composer-card.unified,
+.codex-shot .composer-card.follow-up,
+.codex-shot .composer-card.with-chips,
+.codex-shot .task-start-composer .composer-card.with-chips,
+.codex-shot .composer-card[data-composer-variant="hero"],
+.codex-shot .composer-card[data-composer-variant="inline"] {
+  border-color: transparent;
+  border-radius: 22px;
+  background: var(--qj-bg-app);
+  backdrop-filter: none;
+  box-shadow: var(--qj-shadow-float), var(--qj-highlight);
+  transition:
+    box-shadow 280ms var(--qj-ease),
+    background-color 240ms var(--qj-ease);
+}
+
+:root[data-theme="dark"] .codex-shot .composer-card,
+:root[data-theme="dark"] .codex-shot .composer-card[data-composer-variant="hero"],
+:root[data-theme="dark"] .codex-shot .composer-card[data-composer-variant="inline"] {
+  border-color: transparent;
+  background: var(--qj-bg-subtle);
+  box-shadow: var(--qj-shadow-float), var(--qj-highlight);
+}
+
+.codex-shot .composer-card:focus-within,
+.codex-shot .composer-card[data-composer-variant="hero"]:focus-within,
+.codex-shot .composer-card[data-composer-variant="inline"]:focus-within,
+:root[data-theme="dark"] .codex-shot .composer-card:focus-within {
+  border-color: transparent;
+  background: var(--qj-bg-app);
+  box-shadow: var(--qj-shadow-float), var(--qj-highlight), var(--qj-focus-ring);
+}
+
+:root[data-theme="dark"] .codex-shot .composer-card:focus-within {
+  background: var(--qj-bg-subtle);
+}
+
+/* The send button is the accent's one place on screen: a gentle top-lit gradient. */
+.codex-shot .send-button.dsh-primary-send,
+.codex-shot .stop-button.dsh-primary-send {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--qj-brand-primary) 88%, #fff) 0%, var(--qj-brand-primary) 100%) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 1px 2px color-mix(in srgb, var(--qj-brand-primary) 40%, transparent),
+    0 4px 10px color-mix(in srgb, var(--qj-brand-primary) 24%, transparent) !important;
+}
+
+.codex-shot .send-button.dsh-primary-send:disabled {
+  background: var(--muse-soft-fill) !important;
+  box-shadow: none !important;
+}
+
+/* Cards that group content: hairline ring plus a whisper of shadow. */
+.codex-shot .dshc-changes,
+.codex-shot .dshc-code-card,
+.codex-shot .dshc-io-card {
+  box-shadow: var(--qj-shadow-raised);
+  border-color: transparent;
+}
+
+.settings-soft-card {
+  border-radius: 14px;
+}
+
+.settings-nav-pill {
+  background: var(--qj-bg-app);
+  box-shadow: var(--qj-shadow-raised);
+}
+
+:root[data-theme="dark"] .settings-nav-pill {
+  background: var(--qj-bg-active);
+  box-shadow: var(--qj-highlight), 0 0 0 0.5px rgba(255, 255, 255, 0.06);
+}
+
+/* Floating menus read as glass: translucent, blurred, ringed. */
+.codex-shot :is(.permission-menu, .model-picker-menu, .composer-actions-menu, .command-menu, .sidebar-popover) {
+  border-color: transparent;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--qj-bg-app) 86%, transparent);
+  backdrop-filter: saturate(180%) blur(24px);
+  box-shadow: var(--qj-shadow-float);
+}
+
+:root[data-theme="dark"] .codex-shot :is(.permission-menu, .model-picker-menu, .composer-actions-menu, .command-menu, .sidebar-popover) {
+  background: color-mix(in srgb, var(--qj-bg-elevated) 82%, transparent);
+}
+
+/* Type: tighter tracking on larger sizes, crisp rendering. */
+.codex-shot {
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  font-feature-settings: "cv11", "ss03", "calt";
+}
+
+.codex-shot .dshc-answer h1,
+.codex-shot .dshc-answer h2,
+.codex-shot .dshc-answer h3 {
+  letter-spacing: -0.02em;
+}
+
+/* Dark: the accent button keeps a top highlight but never throws a coloured glow. */
+:root[data-theme="dark"] .codex-shot .send-button.dsh-primary-send,
+:root[data-theme="dark"] .codex-shot .stop-button.dsh-primary-send {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+}
+
+/* ───────────────────────── Texture & detail ─────────────────────────
+   Light falls from the top edge. Surfaces carry a faint sheen, rims carry a
+   highlight, small objects sit on hairline rings. No new colours, no new weights. */
+
+.codex-shot .composer-card,
+.codex-shot .dshc-changes,
+.codex-shot .dshc-code-card,
+.codex-shot .dshc-io-card {
+  background-image: var(--qj-sheen);
+}
+
+/* User bubble: a quiet object with a top-lit rim instead of a flat blob. */
+.codex-shot .dshc-bubble {
+  background-image: var(--qj-sheen);
+  box-shadow: var(--qj-highlight), 0 0 0 0.5px var(--qj-hairline);
+}
+
+/* Inline code: a ringed chip, not a tinted smear. */
+.codex-shot .dshc-md .markdown-body :not(pre) > code {
+  border-radius: 6px;
+  box-shadow: 0 0 0 0.5px var(--qj-hairline);
+}
+
+/* Code and change cards: the header is a lit lip above the body. */
+.codex-shot .dshc-code-card-header,
+.codex-shot .dshc-changes-head {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0));
+  box-shadow: inset 0 -0.5px 0 var(--qj-hairline);
+}
+
+/* Dividers fade out at both ends rather than cutting across the page. */
+.codex-shot .dshc-md .markdown-body hr {
+  height: 1px;
+  border: 0;
+  background: linear-gradient(90deg, transparent, var(--qj-hairline) 18%, var(--qj-hairline) 82%, transparent);
+}
+
+/* Sidebar: the active tile is lit; the icon inside it takes the accent. */
+.codex-shot .nav-item.active svg,
+.codex-shot .dsh-claude-new-session.active svg {
+  color: var(--qj-accent, var(--accent));
+}
+
+.codex-shot .thread-row-bar,
+.codex-shot .nav-item {
+  transition:
+    background-color var(--qj-dur-control) var(--qj-ease-spring),
+    box-shadow var(--qj-dur-control) var(--qj-ease-spring),
+    transform var(--qj-dur-release) var(--qj-ease-spring);
+}
+
+.codex-shot .thread-row-bar:active,
+.codex-shot .nav-item:active {
+  transform: scale(0.985);
+  transition-duration: var(--qj-dur-press);
+}
+
+/* Home: the heading sits in a pool of light, and the secondary chips are ringed pills. */
+:root[data-theme="dark"] .codex-shot .new-task-screen.dsh-claude-home {
+  background-image: radial-gradient(60% 38% at 50% 34%, rgba(255, 255, 255, 0.035), transparent 72%);
+}
+
+.codex-shot .new-task-screen.dsh-claude-home .composer-card ~ * button {
+  border-radius: 999px;
+  box-shadow: 0 0 0 0.5px var(--qj-hairline);
+}
+
+/* Selection and scrollbars. */
+.codex-shot ::selection {
+  background: color-mix(in srgb, var(--accent, #006ee4) 24%, transparent);
+}
+
+.codex-shot * {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+
+.codex-shot *:hover {
+  scrollbar-color: var(--qj-hairline) transparent;
+}
+
+.codex-shot ::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.codex-shot ::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background-clip: content-box;
+  background-color: transparent;
+  transition: background-color var(--qj-dur-control) var(--qj-ease);
+}
+
+.codex-shot *:hover::-webkit-scrollbar-thumb {
+  background-color: color-mix(in srgb, var(--qj-text-primary, #000) 18%, transparent);
+}
+
+.codex-shot ::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--qj-text-primary, #000) 32%, transparent);
+}
+
+/* Keycaps read as keys. */
+.codex-shot kbd {
+  border-radius: 6px;
+  box-shadow: var(--qj-highlight), 0 0 0 0.5px var(--qj-hairline), 0 1px 0 var(--qj-hairline);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .codex-shot .thread-row-bar:active,
+  .codex-shot .nav-item:active {
+    transform: none;
+  }
+}
+
+/* ───────────────────────── Settings ─────────────────────────
+   One display size, two weights; grouped cards sit on a lit rim. */
+
+.settings-header-titles h1 {
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+
+.settings-center.is-page .settings-stage-header {
+  padding: 32px 40px 8px;
+}
+
+.settings-center.is-page .settings-page-scroll {
+  padding-top: 0;
+}
+
+.settings-header-sub {
+  margin: -14px 0 8px;
+  line-height: 1.65;
+}
+
+.settings-center.is-page .settings-content {
+  margin: 0 10px 10px 0;
+  border-color: transparent;
+  border-radius: 14px;
+  box-shadow: var(--qj-shadow-sheet);
+}
+
+.settings-layered-section > h2 {
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.settings-soft-card {
+  background-image: var(--qj-sheen);
+  box-shadow: var(--qj-highlight), 0 0 0 0.5px var(--qj-hairline);
+}
+
+:root[data-theme="dark"] .settings-soft-card {
+  background-color: var(--qj-bg-float);
+}
+
+.setting-row strong {
+  font-weight: 600;
+}
+
+.setting-row + .setting-row::before {
+  background: linear-gradient(90deg, transparent, var(--qj-hairline) 6%, var(--qj-hairline) 94%, transparent);
+}
+
+.settings-mode-toggle-btn,
+.settings-close-circle {
+  box-shadow: var(--qj-highlight), 0 0 0 0.5px var(--qj-hairline);
+  transition:
+    transform var(--qj-dur-release) var(--qj-ease-spring),
+    background-color var(--qj-dur-control) var(--qj-ease-spring);
+}
+
+:root[data-theme="dark"] .settings-mode-toggle-btn,
+:root[data-theme="dark"] .settings-close-circle {
+  background: var(--qj-bg-elevated);
+}
+
+.settings-mode-toggle-btn:hover,
+.settings-close-circle:hover {
+  transform: none;
+}
+
+.settings-mode-toggle-btn:active {
+  transform: scale(var(--qj-press-scale));
+  transition-duration: var(--qj-dur-press);
+}
+
+.settings-close-circle:active {
+  transform: scale(var(--qj-press-scale-icon));
+  transition-duration: var(--qj-dur-press);
+}
+
+/* ───────────────────────── Bot mode ─────────────────────────
+   Same material as Agent mode: a floating composer, ringed capsules, a lit side sheet. */
+
+.qj-muse-pill-composer {
+  border-color: transparent;
+  border-radius: 24px;
+  background-color: var(--qj-bg-app);
+  background-image: var(--qj-sheen);
+  box-shadow: var(--qj-shadow-float), var(--qj-highlight);
+  transition:
+    box-shadow var(--qj-dur-control) var(--qj-ease),
+    background-color var(--qj-dur-control) var(--qj-ease);
+}
+
+:root[data-theme="dark"] .qj-muse-pill-composer {
+  background-color: var(--qj-bg-float);
+}
+
+.qj-muse-pill-composer:focus-within {
+  border-color: transparent;
+  box-shadow: var(--qj-shadow-float), var(--qj-highlight), var(--qj-focus-ring);
+}
+
+.qj-hero-starter-capsule {
+  box-shadow: var(--qj-highlight), 0 0 0 0.5px var(--qj-hairline);
+  transition:
+    transform var(--qj-dur-release) var(--qj-ease-spring),
+    background-color var(--qj-dur-control) var(--qj-ease-spring);
+}
+
+.qj-hero-starter-capsule:active {
+  transform: scale(var(--qj-press-scale));
+  transition-duration: var(--qj-dur-press);
+}
+
+.qj-bot-right-wrap {
+  border-left-color: transparent;
+  background-color: var(--qj-bg-float);
+  background-image: var(--qj-sheen);
+  box-shadow: inset 1px 0 0 var(--qj-hairline);
+}
+
+.qj-bot-island-dock {
+  border-right-color: transparent;
+  box-shadow: inset -1px 0 0 var(--qj-hairline);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-mode-toggle-btn:active,
+  .settings-close-circle:active,
+  .qj-hero-starter-capsule:active {
+    transform: none;
+  }
+}
+
+/* Pinned rows: the pin sits after the title so every title aligns; the hover actions replace it. */
+.codex-shot .thread-pin-indicator {
+  margin-left: -2px;
+}
+
+.codex-shot .thread-row-shell:hover .thread-pin-indicator,
+.codex-shot .thread-row-shell:has(:focus-visible) .thread-pin-indicator,
+.codex-shot .thread-row-shell.is-menu-open .thread-pin-indicator {
+  display: none;
+}
+
+/* Pinned conversations sit above the projects, set off by a hairline. */
+.codex-shot .thread-list-pinned {
+  margin-bottom: 8px;
+  padding-bottom: 8px;
+  background-image: linear-gradient(90deg, transparent, var(--qj-hairline) 12%, var(--qj-hairline) 88%, transparent);
+  background-repeat: no-repeat;
+  background-position: bottom;
+  background-size: 100% 1px;
+}
+
+.codex-shot .thread-list-pinned {
+  flex: 0 0 auto;
+  max-height: 30vh;
+  overflow-y: auto;
+  margin-top: 4px;
+}
+
+.codex-shot .thread-list-pinned .thread-pin-indicator {
+  display: none;
+}

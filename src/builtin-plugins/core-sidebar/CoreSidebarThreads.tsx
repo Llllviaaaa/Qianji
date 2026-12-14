@@ -11,6 +11,7 @@ import {
   SidebarContextMenus,
   SidebarProjectsHeader,
 } from "./CoreSidebarMenus";
+import { CoreSidebarPinnedSection } from "./CoreSidebarPinnedSection";
 import { CoreSidebarProjectSection } from "./CoreSidebarProjectSection";
 import { CoreSidebarSessionRow } from "./CoreSidebarSessionRow";
 import {
@@ -191,6 +192,10 @@ export function CoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSlotP
         }) ?? [])
       : [];
 
+  const isPinnedSession = (session: SidebarSessionItem) =>
+    state.pinnedFiles.some((file) => sameLocalPath(file, session.file));
+  const pinnedSessions = state.recentSessions.filter(isPinnedSession);
+
   const showAllRecent = state.recentExpanded || state.trimmedQuery !== "";
   const noSearchResults = state.trimmedQuery !== "" && (
     state.workspaceView === "archived"
@@ -215,6 +220,13 @@ export function CoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSlotP
 
   return (
     <>
+      {state.workspaceView !== "archived" && state.groupMode !== "recent" && !noSearchResults && (
+        <CoreSidebarPinnedSection
+          sessions={pinnedSessions}
+          displayProjectName={state.displayProjectName}
+          renderSessionRow={renderSessionRow}
+        />
+      )}
       <SidebarProjectsHeader
         workspaceView={state.workspaceView}
         groupMode={state.groupMode}
@@ -338,7 +350,9 @@ export function CoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSlotP
             )}
           </div>
         ) : (
-          state.groups.map(([workspace, chats]) => {
+          state.groups.map(([workspace, allChats]) => {
+            const chats = allChats.filter((session) => !isPinnedSession(session));
+            if (state.trimmedQuery !== "" && allChats.length > 0 && chats.length === 0) return null;
             const cfg = state.projectConfigFor(workspace);
             const collapsed =
               state.trimmedQuery === "" &&

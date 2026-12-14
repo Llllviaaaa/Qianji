@@ -34,7 +34,7 @@ test.describe("a tool call that needs permission", () => {
   test("runs once allowed", async ({ app, harness }) => {
     harness.provider.push(writeNote(), textReply("Wrote it."));
     await send(app, "Write made.txt");
-    const dialog = app.getByText("需要确认");
+    const dialog = app.locator("[data-permission-dialog]");
     await expect(dialog).toBeVisible();
     await app.getByRole("button", { name: "允许一次" }).click();
     await expect(answer(app, "Wrote it.")).toBeVisible();
@@ -44,7 +44,7 @@ test.describe("a tool call that needs permission", () => {
   test("does not run when denied", async ({ app, harness }) => {
     harness.provider.push(writeNote(), textReply("Understood, not writing."));
     await send(app, "Write made.txt");
-    await expect(app.getByText("需要确认")).toBeVisible();
+    await expect(app.locator("[data-permission-dialog]")).toBeVisible();
     await app.getByRole("button", { name: "拒绝" }).click();
     await expect(answer(app, "Understood, not writing.")).toBeVisible();
     expect(existsSync(join(harness.workspace, "made.txt"))).toBe(false);
