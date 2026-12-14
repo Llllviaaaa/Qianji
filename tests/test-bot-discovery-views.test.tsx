@@ -232,7 +232,7 @@ describe("V2 Meta Muse Discovery (`动态` / `点子` / `目标`), Resizable Spl
     const darkSrcDoc = buildFeedWidgetSrcDoc("<div>Widget</div>", "dark");
     expect(lightSrcDoc).toContain("--hatch-widget-surface: #ffffff;");
     expect(lightSrcDoc).not.toContain("<script>");
-    expect(darkSrcDoc).toContain("--hatch-widget-surface: #222428;");
+    expect(darkSrcDoc).toContain("--hatch-widget-surface: #13151b;");
 
     const sampleFeed: BotFeedItem[] = [
       {

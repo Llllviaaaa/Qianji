@@ -357,7 +357,7 @@ describe("ADR 0023 Wave 2B built-in core-shell / core-sidebar / core-home / core
     ];
     useAppStore.setState({ sessions: sampleSessions, cwd: "/work/qianji" });
 
-    // Register 4 plugin pages to verify SidebarPluginNavItems overflow collapse ("更多扩展 (2)")
+    // Register 4 plugin pages to verify SidebarPluginNavItems overflow collapse ("更多扩展 (4)")
     const disposePages = [1, 2, 3, 4].map((num) =>
       stack.registry.register("hub.pages", {
         id: `ext-page-${num}`,
@@ -408,9 +408,9 @@ describe("ADR 0023 Wave 2B built-in core-shell / core-sidebar / core-home / core
     const html = stack.renderApp();
     expect(html).toContain("重构前端微内核");
     expect(html).toContain("撰写 ADR 0023");
-    expect(html).toContain("扩展页 1");
-    expect(html).toContain("扩展页 2");
-    expect(html).toContain("更多扩展 (2)");
+    expect(html).not.toContain("扩展页 1");
+    expect(html).not.toContain("扩展页 2");
+    expect(html).toContain("更多扩展 (4)");
     expect(html).toContain('data-slot="sidebar-plugins"');
     expect(html).toContain("Typed Sidebar Section");
     expect(html).toContain("dsh-home-starters");

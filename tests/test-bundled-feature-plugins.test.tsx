@@ -477,7 +477,7 @@ describe("Official bundled feature plugins suite", () => {
     });
 
     await root.plugin(goalTrackerClient);
-    await root.plugin(quickPromptsClient, {});
+    await root.plugin(quickPromptsClient, { showArchitecture: true, showBugHunt: true, showGitReview: true });
     await root.plugin(messageActionsClient);
     await root.plugin(codeReviewClient);
     await root.plugin(webPreviewClient);

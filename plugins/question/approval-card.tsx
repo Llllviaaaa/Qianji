@@ -1,7 +1,7 @@
 import { answerForCustomText, answerForOption, buildInitialQuestionAnswers, toggleMultiOptionAnswer } from "@qianji/protocol";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { SlotComponentProps, SlotPropsOf } from "@qianji/client-slots";
-import { ArrowLeft, ArrowRight, Check, CircleHelp, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, X } from "lucide-react";
 import {
   OTHER_OPTION_VALUE,
   buildQuestionOptionRows,
@@ -192,59 +192,51 @@ export function QuestionApprovalCard({ request, onAnswer, selected }: ApprovalPr
       data-question-dialog=""
       role="dialog"
       aria-label={headline}
+      title={reviewing ? "Enter 提交 · Esc 取消" : "1-9 选择 · Enter 确认 · Esc 取消"}
       onKeyDown={handleCardKeyDown}
     >
-      <header className="qj-question-head">
-        <span className="qj-question-badge">
-          <CircleHelp size={13.5} />
-          <span>{headline}</span>
-        </span>
-        <span className="qj-question-shortcut">
-          {reviewing
-            ? "Enter 提交 · Esc 取消"
-            : question.type === "select" || question.type === "confirm"
-              ? "1-9 选择 · Enter 确认 · Esc 取消"
-              : "Esc 取消"}
-        </span>
-      </header>
-
       {many && (
-        <div className="qj-question-tabs" role="tablist">
-          {envelope.questions.map((item, tabIdx) => {
-            const done = isQuestionAnswered(item, answers[item.id]);
-            const active = !reviewing && tabIdx === index;
-            return (
+        <div className="qj-question-progress">
+          <div className="qj-question-tabs" role="tablist" aria-label={headline}>
+            {envelope.questions.map((item, tabIdx) => {
+              const done = isQuestionAnswered(item, answers[item.id]);
+              const active = !reviewing && tabIdx === index;
+              const label = item.header ?? `问题 ${tabIdx + 1}`;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  aria-label={label}
+                  title={label}
+                  className={`qj-question-tab${active ? " is-active" : ""}${done ? " is-done" : ""}`}
+                  onClick={() => {
+                    setReviewing(false);
+                    setIndex(tabIdx);
+                    setOtherOpen(false);
+                  }}
+                />
+              );
+            })}
+            {envelope.review && (
               <button
-                key={item.id}
                 type="button"
                 role="tab"
-                aria-selected={active}
-                className={`qj-question-tab${active ? " is-active" : ""}${done ? " is-done" : ""}`}
+                aria-selected={reviewing}
+                aria-label="审阅提交"
+                title="审阅提交"
+                disabled={!allDone}
+                className={`qj-question-tab${reviewing ? " is-active" : ""}`}
                 onClick={() => {
-                  setReviewing(false);
-                  setIndex(tabIdx);
-                  setOtherOpen(false);
+                  if (allDone) setReviewing(true);
                 }}
-              >
-                {done && <Check size={11} />}
-                <span>{item.header ?? `问题 ${tabIdx + 1}`}</span>
-              </button>
-            );
-          })}
-          {envelope.review && (
-            <button
-              type="button"
-              role="tab"
-              aria-selected={reviewing}
-              disabled={!allDone}
-              className={`qj-question-tab${reviewing ? " is-active" : ""}`}
-              onClick={() => {
-                if (allDone) setReviewing(true);
-              }}
-            >
-              <span>审阅提交</span>
-            </button>
-          )}
+              />
+            )}
+          </div>
+          <span className="qj-question-step">
+            {reviewing ? "审阅" : `${index + 1} / ${envelope.questions.length}`}
+          </span>
         </div>
       )}
 

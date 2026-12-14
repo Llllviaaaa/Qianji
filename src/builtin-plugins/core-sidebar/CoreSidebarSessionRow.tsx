@@ -107,10 +107,9 @@ export function CoreSidebarSessionRow(props: SlotComponentProps<SidebarSessionRo
               data-status={status}
               title={approval ? "等待审批" : "运行中"}
             />
-          ) : pinned ? (
-            <Pin className="thread-pin-indicator" size={11} aria-label="已置顶" />
           ) : null}
           <span className="thread-title">{title}</span>
+          {pinned && <Pin className="thread-pin-indicator" size={11} aria-label="已置顶" />}
           {projectLabel !== undefined && projectLabel !== "" && (
             <span className="thread-project-tag">{projectLabel}</span>
           )}

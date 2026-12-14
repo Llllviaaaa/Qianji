@@ -47,6 +47,7 @@
 @import "./desktop-updates.css" layer(components);
 @import "./restore-preview.css";
 @import "../components/scheduleDialog.css";
+@import "./gallery.css" layer(components);
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 

@@ -1,16 +1,7 @@
 import { parseConfirmDiffMessage } from "@qianji/protocol";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { SlotComponentProps, SlotPropsOf } from "@qianji/client-slots";
-import {
-  Check,
-  Lock,
-  MessageSquareReply,
-  Shield,
-  ShieldAlert,
-  ShieldCheck,
-  Terminal,
-  X,
-} from "lucide-react";
+import { ShieldAlert } from "lucide-react";
 import {
   parsePermissionEnvelopeFromRequest,
   serializePermissionResponse,
@@ -127,7 +118,13 @@ export function PermissionApprovalCard({ request, onAnswer, selected }: Approval
 
   const parsedDiff = parseConfirmDiffMessage(envelope.message);
   const isAgentRequest = envelope.source === "agent_request";
-  const RiskIcon = envelope.riskLevel === "high" ? ShieldAlert : envelope.riskLevel === "low" ? ShieldCheck : Shield;
+  // Name the tool or path only when the command or message below does not already show it.
+  const toolName =
+    envelope.toolName && !envelope.command && !envelope.message.includes(envelope.toolName)
+      ? envelope.toolName
+      : undefined;
+  const targetPath =
+    envelope.targetPath && !envelope.message.includes(envelope.targetPath) ? envelope.targetPath : undefined;
 
   return (
     <section
@@ -141,42 +138,26 @@ export function PermissionApprovalCard({ request, onAnswer, selected }: Approval
       aria-label={envelope.title}
       onKeyDown={handleKeyDown}
     >
-      <header className="qj-perm-head">
-        <div className="qj-perm-head-left">
-          <span className="qj-perm-kind-badge">
-            <RiskIcon size={13.5} />
-            <span>{isAgentRequest ? "智能体申请权限" : "需要确认"}</span>
-          </span>
-          {envelope.showRiskBadge && (
-            <span className={`qj-perm-risk-pill is-${envelope.riskLevel}`}>{envelope.riskLabel}</span>
-          )}
-        </div>
-        <span className="qj-perm-shortcut">
-          {envelope.allowSessionOption ? "Enter 允许一次 · S 本会话允许 · Esc 拒绝" : "Enter 批准 · Esc 拒绝"}
-        </span>
-      </header>
-
       <div className="qj-perm-body">
+        {envelope.riskLevel === "high" && (
+          <p className="qj-perm-alert">
+            <ShieldAlert size={15} />
+            <span>{envelope.showRiskBadge ? envelope.riskLabel : "高风险操作"}</span>
+          </p>
+        )}
+
         <h2 className="qj-perm-title">{envelope.title}</h2>
 
-        {(envelope.toolName || envelope.requestedPermission || envelope.targetPath) && (
+        {(toolName || targetPath || envelope.requestedAgentMode || envelope.requestedPermission) && (
           <div className="qj-perm-meta-chips">
-            {envelope.toolName && (
-              <span className="qj-perm-chip">
-                <Terminal size={11.5} />
-                <span>{envelope.toolName}</span>
-              </span>
-            )}
+            {toolName && <span className="qj-perm-chip">{toolName}</span>}
             {envelope.requestedAgentMode && (
               <span className="qj-perm-chip">模式: {envelope.requestedAgentMode}</span>
             )}
             {envelope.requestedPermission && (
-              <span className="qj-perm-chip">
-                <Lock size={11} />
-                <span>权限: {envelope.requestedPermission}</span>
-              </span>
+              <span className="qj-perm-chip">权限: {envelope.requestedPermission}</span>
             )}
-            {envelope.targetPath && <span className="qj-perm-chip">{envelope.targetPath}</span>}
+            {targetPath && <span className="qj-perm-chip">{targetPath}</span>}
           </div>
         )}
 
@@ -233,63 +214,67 @@ export function PermissionApprovalCard({ request, onAnswer, selected }: Approval
       </div>
 
       <footer className="qj-perm-footer">
-        <div className="qj-perm-footer-left">
-          <button type="button" className="qj-perm-btn is-danger" disabled={isSubmitting} onClick={() => respond("deny")}>
-            <X size={13.5} />
-            <span>{feedbackDraft.trim() !== "" ? "附言拒绝" : "拒绝"}</span>
-          </button>
+        <button
+          ref={primaryBtnRef}
+          type="button"
+          className="qj-perm-btn is-primary"
+          disabled={isSubmitting}
+          title="Enter"
+          onClick={() => respond("allow_once")}
+        >
+          {isAgentRequest && !envelope.allowSessionOption ? "批准切换" : "允许一次"}
+        </button>
 
-          {envelope.allowDenyFeedback && !feedbackOpen && (
+        <div className="qj-perm-secondary">
+          <div className="qj-perm-secondary-group">
             <button
               type="button"
-              className="qj-perm-btn is-ghost"
+              className="qj-perm-btn is-danger"
               disabled={isSubmitting}
-              onClick={() => setFeedbackOpen(true)}
-              title="附带拒绝原因或修改建议反馈给智能体"
+              title="Esc"
+              onClick={() => respond("deny")}
             >
-              <MessageSquareReply size={13} />
-              <span>附言说明</span>
+              {feedbackDraft.trim() !== "" ? "附言拒绝" : "拒绝"}
             </button>
-          )}
-        </div>
 
-        <div className="qj-perm-footer-right">
-          {envelope.allowAlwaysOption && (
-            <button
-              type="button"
-              className="qj-perm-btn"
-              disabled={isSubmitting}
-              title={`永久允许 ${envelope.suggestedGrant?.label ?? "此类操作"}（可在设置中随时移除）`}
-              onClick={() => respond("allow_always")}
-            >
-              <ShieldCheck size={13.5} />
-              <span>始终允许</span>
-            </button>
-          )}
+            {envelope.allowDenyFeedback && !feedbackOpen && (
+              <button
+                type="button"
+                className="qj-perm-btn"
+                disabled={isSubmitting}
+                onClick={() => setFeedbackOpen(true)}
+                title="附带拒绝原因或修改建议反馈给智能体"
+              >
+                附言说明
+              </button>
+            )}
+          </div>
 
-          {envelope.allowSessionOption && (
-            <button
-              type="button"
-              className="qj-perm-btn is-session"
-              disabled={isSubmitting}
-              title={`当前会话内自动放行 ${envelope.suggestedGrant?.label ?? "同类操作"}`}
-              onClick={() => respond("allow_session")}
-            >
-              <Shield size={13.5} />
-              <span>本会话允许</span>
-            </button>
-          )}
+          <div className="qj-perm-secondary-group">
+            {envelope.allowAlwaysOption && (
+              <button
+                type="button"
+                className="qj-perm-btn"
+                disabled={isSubmitting}
+                title={`永久允许 ${envelope.suggestedGrant?.label ?? "此类操作"}（可在设置中随时移除）· A`}
+                onClick={() => respond("allow_always")}
+              >
+                始终允许
+              </button>
+            )}
 
-          <button
-            ref={primaryBtnRef}
-            type="button"
-            className="qj-perm-btn is-primary"
-            disabled={isSubmitting}
-            onClick={() => respond("allow_once")}
-          >
-            <Check size={13.5} />
-            <span>{isAgentRequest && !envelope.allowSessionOption ? "批准切换" : "允许一次"}</span>
-          </button>
+            {envelope.allowSessionOption && (
+              <button
+                type="button"
+                className="qj-perm-btn"
+                disabled={isSubmitting}
+                title={`当前会话内自动放行 ${envelope.suggestedGrant?.label ?? "同类操作"} · S`}
+                onClick={() => respond("allow_session")}
+              >
+                本会话允许
+              </button>
+            )}
+          </div>
         </div>
       </footer>
     </section>

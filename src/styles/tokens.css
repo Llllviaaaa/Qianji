@@ -9,29 +9,37 @@
   --ui-vw: calc(100vw / var(--ui-scale, 1));
   --ui-vh: calc(100vh / var(--ui-scale, 1));
   --radius: 0.5rem;
+  --qj-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  /* Damped spring for controls: quick launch, one small settle. 200-260ms. */
+  --qj-ease-spring: cubic-bezier(0.22, 1.12, 0.36, 1);
+  --qj-dur-control: 240ms;
+  --qj-dur-press: 80ms;
+  --qj-dur-release: 180ms;
+  --qj-press-scale: 0.97;
+  --qj-press-scale-icon: 0.94;
   --font-ui: "Inter Variable", "Inter", "Noto Sans SC", "Source Han Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", sans-serif;
   --font-serif: "Noto Serif Variable", "Noto Serif", Georgia, "Times New Roman", "Noto Sans SC", "Source Han Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   --font-prose: var(--font-ui);
   --code-font: "JetBrains Mono Variable", "JetBrains Mono", "Cascadia Code", "SF Mono", "Fira Code", Consolas, "Liberation Mono", Menlo, Courier, monospace;
 
   /* ── Authoritative `--qj-*` Semantic Tokens (Dark Default) ── */
-  --qj-bg-app: #191a1d;
+  --qj-bg-app: #090a0d;
   --qj-bg-canvas: var(--qj-bg-app);
-  --qj-bg-sidebar: #111214;
-  --qj-bg-surface: #222428;
-  --qj-bg-subtle: #26282d;
-  --qj-bg-elevated: #31343a;
-  --qj-bg-hover: rgba(255, 255, 255, 0.055);
-  --qj-bg-active: rgba(255, 255, 255, 0.088);
+  --qj-bg-sidebar: #13151b;
+  --qj-bg-surface: #13151b;
+  --qj-bg-subtle: #171a21;
+  --qj-bg-elevated: #1b1e26;
+  --qj-bg-hover: rgba(255, 255, 255, 0.06);
+  --qj-bg-active: rgba(255, 255, 255, 0.1);
 
-  --qj-text-primary: #fcfcfc;
-  --qj-text-secondary: #989b9e;
-  --qj-text-muted: #717477;
-  --qj-text-inverse: #111214;
+  --qj-text-primary: #f2f3f5;
+  --qj-text-secondary: #8e929b;
+  --qj-text-muted: #7c808a;
+  --qj-text-inverse: #090a0d;
 
-  --qj-border-subtle: rgba(255, 255, 255, 0.05);
-  --qj-border-default: rgba(255, 255, 255, 0.075);
-  --qj-border-strong: rgba(255, 255, 255, 0.13);
+  --qj-border-subtle: rgba(255, 255, 255, 0.07);
+  --qj-border-default: rgba(255, 255, 255, 0.11);
+  --qj-border-strong: rgba(255, 255, 255, 0.17);
 
   --qj-brand-primary: #4b93ff;
   --qj-brand-contrast: #ffffff;
@@ -45,11 +53,22 @@
 
   --qj-font-sans: var(--font-ui);
   --qj-font-mono: var(--code-font);
-  --qj-radius-sm: 6px;
-  --qj-radius-md: 10px;
-  --qj-radius-lg: 14px;
-  --qj-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
-  --qj-shadow-md: 0 6px 20px rgba(0, 0, 0, 0.08);
+  --qj-radius-sm: 8px;
+  --qj-radius-md: 12px;
+  --qj-radius-lg: 16px;
+  --qj-shadow-sm: 0 0 0 0 transparent;
+  --qj-shadow-md: 0 0 0 1px rgba(255, 255, 255, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  /* Material: a hairline ring plus stacked soft shadows, lit from above. */
+  /* Dark surfaces gain depth from lightness steps and a translucent rim, never from black shadows. */
+  --qj-shadow-raised: 0 0 0 1px rgba(255, 255, 255, 0.08);
+  --qj-shadow-float: 0 0 0 1px rgba(255, 255, 255, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  --qj-shadow-sheet: 0 0 0 1px rgba(255, 255, 255, 0.08);
+  --qj-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  --qj-bg-float: #13151b;
+  /* Surface sheen: light falls from the top edge; adds depth without a shadow. */
+  --qj-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0) 48%);
+  --qj-hairline: rgba(255, 255, 255, 0.08);
+  --qj-focus-ring: 0 0 0 3px color-mix(in srgb, var(--qj-brand-primary) 30%, transparent);
 
   /* ── Legacy Palette Aliases → `--qj-*` ── */
   --app: var(--qj-bg-app);
@@ -77,31 +96,22 @@
   --blue: var(--qj-status-info);
 
   /* Meta AI Muse (Hatch) surface, bubble & frosted elevation tokens (Dark default) */
-  --muse-user-bubble: #0074e8;
-  --muse-user-ink: #ffffff;
+  --muse-user-bubble: var(--qj-bg-elevated);
+  --muse-user-ink: var(--qj-text-primary);
   --muse-agent-bubble: var(--qj-bg-subtle);
   --muse-agent-ink: var(--qj-text-primary);
   --muse-soft-fill: rgba(255, 255, 255, 0.055);
   --muse-soft-fill-hover: rgba(255, 255, 255, 0.088);
   --muse-soft-fill-strong: rgba(255, 255, 255, 0.12);
   --muse-divider: rgba(255, 255, 255, 0.068);
-  --muse-blur-pill-bg: rgba(36, 38, 43, 0.84);
-  --muse-dialog-bg: #1e2024;
+  --muse-blur-pill-bg: var(--qj-bg-surface);
+  --muse-dialog-bg: #13151b;
   --muse-dialog-scrim: rgba(0, 0, 0, 0.5);
-  --muse-primary-pill-bg: #fcfcfc;
-  --muse-primary-pill-fg: #111112;
-  --muse-elevation-pill:
-    0 2px 10px rgba(0, 0, 0, 0.34),
-    0 4px 20px rgba(0, 0, 0, 0.22),
-    inset 0 0.5px 0 rgba(255, 255, 255, 0.09);
-  --muse-elevation-popover:
-    0 6px 20px rgba(0, 0, 0, 0.44),
-    0 12px 36px rgba(0, 0, 0, 0.32),
-    inset 0 0.5px 0 rgba(255, 255, 255, 0.09);
-  --muse-elevation-dialog:
-    0 12px 32px rgba(0, 0, 0, 0.52),
-    0 24px 64px rgba(0, 0, 0, 0.44),
-    inset 0 0.5px 0 rgba(255, 255, 255, 0.1);
+  --muse-primary-pill-bg: var(--qj-brand-primary);
+  --muse-primary-pill-fg: var(--qj-brand-contrast);
+  --muse-elevation-pill: 0 0 0 1px var(--qj-border-default);
+  --muse-elevation-popover: 0 0 0 1px rgba(255, 255, 255, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  --muse-elevation-dialog: 0 0 0 1px rgba(255, 255, 255, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.14);
 
   /* Precision Instrument elevation & material aliases → `--qj-*` */
   --pi-chassis: var(--qj-bg-sidebar);
@@ -110,18 +120,11 @@
   --pi-surface-soft: var(--qj-bg-subtle);
   --pi-surface-strong: var(--qj-bg-elevated);
   --pi-stage-border: var(--qj-border-default);
-  --pi-bevel-top: inset 0 1px 0 rgba(255, 255, 255, 0.055);
-  --pi-grid-dot: rgba(255, 255, 255, 0.065);
-  --pi-shadow-stage:
-    inset 0 1px 0 rgba(255, 255, 255, 0.045),
-    0 1px 3px rgba(0, 0, 0, 0.36),
-    0 10px 28px -10px rgba(0, 0, 0, 0.52);
-  --pi-shadow-card:
-    0 1px 2px rgba(0, 0, 0, 0.28),
-    0 4px 12px -2px rgba(0, 0, 0, 0.22);
-  --pi-shadow-deck:
-    0 2px 4px rgba(0, 0, 0, 0.3),
-    0 12px 32px -8px rgba(0, 0, 0, 0.48);
+  --pi-bevel-top: 0 0 0 0 transparent;
+  --pi-grid-dot: transparent;
+  --pi-shadow-stage: var(--qj-shadow-sheet);
+  --pi-shadow-card: var(--qj-shadow-raised);
+  --pi-shadow-deck: 0 0 0 1px rgba(255, 255, 255, 0.08);
 
   /* Legacy `--dsh-claude-*` aliases → `--qj-*` */
   --dsh-claude-canvas: var(--qj-bg-canvas);
@@ -136,7 +139,7 @@
   --dsh-claude-link: color-mix(in srgb, var(--qj-brand-primary) 78%, #ffffff);
   --dsh-claude-link-underline: color-mix(in srgb, var(--qj-brand-primary) 45%, transparent);
   --dsh-claude-link-hover: var(--qj-brand-primary);
-  --dsh-claude-code-block-bg: #131417;
+  --dsh-claude-code-block-bg: var(--qj-bg-surface);
   --dsh-claude-code-banner-bg: var(--qj-bg-subtle);
   --dsh-claude-table-head: var(--qj-bg-subtle);
   --dsh-claude-scrollbar: color-mix(in srgb, var(--qj-text-muted) 42%, transparent);
@@ -160,23 +163,30 @@
 
 :root[data-theme="light"] {
   /* ── Authoritative `--qj-*` Semantic Tokens (Light Mode) ── */
+  --qj-shadow-raised: 0 0 0 0.5px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.05);
+  --qj-shadow-float: 0 0 0 0.5px rgba(0, 0, 0, 0.06), 0 2px 6px rgba(0, 0, 0, 0.04), 0 12px 32px rgba(0, 0, 0, 0.08);
+  --qj-shadow-sheet: 0 0 0 0.5px rgba(0, 0, 0, 0.07), 0 1px 3px rgba(0, 0, 0, 0.04), 0 10px 30px rgba(0, 0, 0, 0.05);
+  --qj-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  --qj-bg-float: #ffffff;
+  --qj-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0), rgba(0, 0, 0, 0.018));
+  --qj-hairline: rgba(0, 0, 0, 0.07);
   --qj-bg-app: #ffffff;
   --qj-bg-canvas: var(--qj-bg-app);
-  --qj-bg-sidebar: #f2f3f6;
+  --qj-bg-sidebar: #f5f5f7;
   --qj-bg-surface: #ffffff;
-  --qj-bg-subtle: #f4f5f7;
-  --qj-bg-elevated: #eaecf0;
-  --qj-bg-hover: rgba(15, 23, 42, 0.048);
-  --qj-bg-active: rgba(15, 23, 42, 0.076);
+  --qj-bg-subtle: #f5f5f7;
+  --qj-bg-elevated: #ebebf0;
+  --qj-bg-hover: rgba(0, 0, 0, 0.045);
+  --qj-bg-active: rgba(0, 0, 0, 0.075);
 
   --qj-text-primary: #111214;
-  --qj-text-secondary: #686b70;
-  --qj-text-muted: #8b8f95;
+  --qj-text-secondary: #636368;
+  --qj-text-muted: #6e6e73;
   --qj-text-inverse: #ffffff;
 
-  --qj-border-subtle: rgba(15, 23, 42, 0.05);
-  --qj-border-default: rgba(15, 23, 42, 0.075);
-  --qj-border-strong: rgba(15, 23, 42, 0.13);
+  --qj-border-subtle: rgba(0, 0, 0, 0.06);
+  --qj-border-default: rgba(0, 0, 0, 0.09);
+  --qj-border-strong: rgba(0, 0, 0, 0.15);
 
   --qj-brand-primary: #006ee4;
   --qj-brand-contrast: #ffffff;
@@ -188,48 +198,36 @@
   --qj-status-danger: #e7354a;
   --qj-status-info: #006ee4;
 
-  --muse-user-bubble: #b8dbfe;
-  --muse-user-ink: #111112;
-  --muse-agent-bubble: #eef0f3;
-  --muse-agent-ink: #111112;
-  --muse-soft-fill: rgba(15, 23, 42, 0.048);
-  --muse-soft-fill-hover: rgba(15, 23, 42, 0.076);
-  --muse-soft-fill-strong: rgba(15, 23, 42, 0.105);
-  --muse-divider: rgba(15, 23, 42, 0.068);
-  --muse-blur-pill-bg: rgba(248, 249, 251, 0.88);
+  --muse-user-bubble: var(--qj-bg-subtle);
+  --muse-user-ink: var(--qj-text-primary);
+  --muse-agent-bubble: var(--qj-bg-subtle);
+  --muse-agent-ink: var(--qj-text-primary);
+  --muse-soft-fill: rgba(0, 0, 0, 0.045);
+  --muse-soft-fill-hover: rgba(0, 0, 0, 0.075);
+  --muse-soft-fill-strong: rgba(0, 0, 0, 0.105);
+  --muse-divider: rgba(0, 0, 0, 0.07);
+  --muse-blur-pill-bg: var(--qj-bg-subtle);
   --muse-dialog-bg: #ffffff;
   --muse-dialog-scrim: rgba(17, 17, 18, 0.22);
-  --muse-primary-pill-bg: #111112;
-  --muse-primary-pill-fg: #ffffff;
-  --muse-elevation-pill:
-    0 2px 8px rgba(17, 17, 18, 0.08),
-    0 2px 16px rgba(17, 17, 18, 0.04);
-  --muse-elevation-popover:
-    0 6px 16px rgba(17, 17, 18, 0.12),
-    0 8px 32px rgba(17, 17, 18, 0.08);
-  --muse-elevation-dialog:
-    0 6px 16px rgba(17, 17, 18, 0.16),
-    0 10px 40px rgba(17, 17, 18, 0.12);
+  --muse-primary-pill-bg: var(--qj-brand-primary);
+  --muse-primary-pill-fg: var(--qj-brand-contrast);
+  --muse-elevation-pill: 0 0 0 1px var(--qj-border-default);
+  --muse-elevation-popover: 0 0 0 1px var(--qj-border-default), 0 8px 24px rgba(0, 0, 0, 0.08);
+  --muse-elevation-dialog: 0 0 0 1px var(--qj-border-default), 0 16px 48px rgba(0, 0, 0, 0.14);
 
-  --pi-stage-border: rgba(15, 23, 42, 0.078);
-  --pi-bevel-top: inset 0 1px 0 rgba(255, 255, 255, 0.92);
-  --pi-grid-dot: rgba(17, 19, 24, 0.075);
-  --pi-shadow-stage:
-    0 1px 2px rgba(15, 23, 42, 0.045),
-    0 8px 24px -10px rgba(15, 23, 42, 0.08);
-  --pi-shadow-card:
-    0 1px 2px rgba(15, 20, 28, 0.045),
-    0 3px 10px -2px rgba(15, 20, 28, 0.05);
-  --pi-shadow-deck:
-    0 2px 5px rgba(15, 20, 28, 0.055),
-    0 14px 34px -10px rgba(15, 20, 28, 0.1);
+  --pi-stage-border: var(--qj-border-default);
+  --pi-bevel-top: 0 0 0 0 transparent;
+  --pi-grid-dot: transparent;
+  --pi-shadow-stage: var(--qj-shadow-sheet);
+  --pi-shadow-card: var(--qj-shadow-raised);
+  --pi-shadow-deck: 0 8px 24px rgba(0, 0, 0, 0.08);
 
   --dsh-claude-chip: var(--qj-bg-subtle);
   --dsh-claude-inline-code-bg: color-mix(in srgb, var(--qj-text-primary) 6%, transparent);
   --dsh-claude-inline-code-fg: color-mix(in srgb, var(--qj-brand-primary) 82%, #111318);
   --dsh-claude-link: color-mix(in srgb, var(--qj-brand-primary) 86%, #111318);
   --dsh-claude-link-underline: color-mix(in srgb, var(--qj-brand-primary) 42%, transparent);
-  --dsh-claude-code-block-bg: #f6f7f9;
+  --dsh-claude-code-block-bg: var(--qj-bg-subtle);
   --dsh-claude-scrollbar: color-mix(in srgb, var(--qj-text-muted) 38%, transparent);
   --dsh-claude-scrollbar-hover: color-mix(in srgb, var(--qj-text-secondary) 62%, transparent);
   --dsh-claude-inverse-ink: var(--qj-bg-surface);

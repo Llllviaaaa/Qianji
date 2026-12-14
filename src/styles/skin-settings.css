@@ -832,7 +832,7 @@
 }
 
 .theme-preview-window.is-light {
-  background: #f2f3f6;
+  background: #f5f5f7;
 }
 
 .theme-preview-window.is-light .tp-sidebar {
@@ -841,7 +841,7 @@
 
 .theme-preview-window.is-light .tp-stage {
   background: #ffffff;
-  border: 1px solid rgba(15, 23, 42, 0.08);
+  border: 1px solid rgba(0, 0, 0, 0.09);
 }
 
 .theme-preview-window.is-light .tp-dot,
@@ -850,21 +850,20 @@
 }
 
 .theme-preview-window.is-light .tp-bubble-user {
-  background: #b8dbfe;
+  background: #ebebf0;
 }
 
 .theme-preview-window.is-light .tp-bubble-agent {
-  background: #eef0f3;
+  background: #f5f5f7;
 }
 
 .theme-preview-window.is-light .tp-composer {
   background: #ffffff;
-  border: 1px solid rgba(15, 23, 42, 0.08);
-  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+  border: 1px solid rgba(0, 0, 0, 0.09);
 }
 
 .theme-preview-window.is-dark {
-  background: #111214;
+  background: #13151b;
 }
 
 .theme-preview-window.is-dark .tp-sidebar {
@@ -872,7 +871,7 @@
 }
 
 .theme-preview-window.is-dark .tp-stage {
-  background: #191a1d;
+  background: #090a0d;
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
@@ -882,17 +881,16 @@
 }
 
 .theme-preview-window.is-dark .tp-bubble-user {
-  background: #0074e8;
+  background: #1b1e26;
 }
 
 .theme-preview-window.is-dark .tp-bubble-agent {
-  background: #26282d;
+  background: #171a21;
 }
 
 .theme-preview-window.is-dark .tp-composer {
-  background: #222428;
+  background: #13151b;
   border: 1px solid rgba(255, 255, 255, 0.07);
-  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);
 }
 
 .tp-sidebar {

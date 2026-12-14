@@ -2,19 +2,20 @@ export const PERMISSION_SCOPED_CSS = `
 .qj-perm-card {
   display: flex;
   flex-direction: column;
-  gap: 11px;
-  padding: 14px 16px;
+  gap: 16px;
+  padding: 24px 24px 16px;
   margin: 0;
-  max-height: min(60vh, 500px);
+  max-height: min(70vh, 560px);
   overflow: hidden;
   position: relative;
   pointer-events: auto;
-  border-radius: var(--qj-radius-lg, 12px);
-  border: 1px solid color-mix(in srgb, var(--qj-status-warning) 36%, var(--qj-border-default));
-  background: var(--qj-bg-surface);
+  border-radius: 20px;
+  border: 0;
+  background: var(--qj-bg-float);
+  background-image: var(--qj-sheen);
+  box-shadow: var(--qj-shadow-float);
   color: var(--qj-text-primary);
   font-family: var(--qj-font-sans);
-  box-shadow: var(--qj-shadow-md, 0 6px 20px rgba(0, 0, 0, 0.08));
 }
 
 .qj-perm-card:focus {
@@ -29,7 +30,7 @@ export const PERMISSION_SCOPED_CSS = `
 .qj-perm-body {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
@@ -38,76 +39,25 @@ export const PERMISSION_SCOPED_CSS = `
 }
 
 .qj-perm-card.is-high {
-  border-color: color-mix(in srgb, var(--qj-status-danger) 46%, var(--qj-border-default));
+  box-shadow: var(--qj-shadow-float), 0 0 0 1px color-mix(in srgb, var(--qj-status-danger) 40%, transparent);
 }
 
-.qj-perm-card.is-low {
-  border-color: color-mix(in srgb, var(--qj-brand-primary) 30%, var(--qj-border-default));
-}
-
-.qj-perm-head {
+.qj-perm-alert {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-  flex-shrink: 0;
-}
-
-.qj-perm-head-left {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  flex-wrap: wrap;
-}
-
-.qj-perm-kind-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 9px;
-  border-radius: 9999px;
-  font-size: 11.5px;
+  gap: 6px;
+  margin: 0 0 -4px;
+  font-size: 13px;
   font-weight: 600;
-  background: color-mix(in srgb, var(--qj-status-warning) 15%, transparent);
-  color: var(--qj-status-warning);
-}
-
-.qj-perm-card.is-high .qj-perm-kind-badge {
-  background: color-mix(in srgb, var(--qj-status-danger) 15%, transparent);
   color: var(--qj-status-danger);
-}
-
-.qj-perm-risk-pill {
-  padding: 2px 8px;
-  border-radius: 9999px;
-  font-size: 11px;
-  font-weight: 600;
-  border: 1px solid var(--qj-border-default);
-  background: var(--qj-bg-subtle);
-  color: var(--qj-text-secondary);
-}
-
-.qj-perm-risk-pill.is-high {
-  border-color: color-mix(in srgb, var(--qj-status-danger) 42%, var(--qj-border-default));
-  color: var(--qj-status-danger);
-}
-
-.qj-perm-risk-pill.is-low {
-  border-color: color-mix(in srgb, var(--qj-status-success) 38%, var(--qj-border-default));
-  color: var(--qj-status-success);
-}
-
-.qj-perm-shortcut {
-  font-size: 11.5px;
-  color: var(--qj-text-tertiary, var(--qj-text-secondary));
 }
 
 .qj-perm-title {
   margin: 0;
-  font-size: 14.5px;
+  font-size: 17px;
   font-weight: 600;
   line-height: 1.4;
+  letter-spacing: -0.01em;
   color: var(--qj-text-primary);
 }
 
@@ -134,8 +84,8 @@ export const PERMISSION_SCOPED_CSS = `
 .qj-perm-reason {
   padding: 8px 11px;
   border-radius: var(--qj-radius-sm, 7px);
-  background: color-mix(in srgb, var(--qj-brand-primary) 7%, var(--qj-bg-subtle));
-  border-left: 3px solid var(--qj-brand-primary);
+  background: var(--qj-bg-subtle);
+  border: 1px solid var(--qj-border-default);
   font-size: 12.5px;
   line-height: 1.45;
   color: var(--qj-text-primary);
@@ -143,14 +93,14 @@ export const PERMISSION_SCOPED_CSS = `
 
 .qj-perm-codebox {
   margin: 0;
-  padding: 9px 12px;
-  border-radius: var(--qj-radius-sm, 7px);
+  padding: 14px 16px;
+  border-radius: 8px;
   border: 1px solid var(--qj-border-default);
-  background: var(--qj-bg-app, var(--qj-bg-subtle));
+  background: var(--qj-bg-subtle);
   color: var(--qj-text-primary);
   font-family: var(--qj-font-mono);
-  font-size: 12px;
-  line-height: 1.5;
+  font-size: 13px;
+  line-height: 1.55;
   max-height: 200px;
   overflow: auto;
   white-space: pre-wrap;
@@ -160,7 +110,7 @@ export const PERMISSION_SCOPED_CSS = `
 .qj-perm-diff {
   border-radius: var(--qj-radius-sm, 7px);
   border: 1px solid var(--qj-border-default);
-  background: var(--qj-bg-app, var(--qj-bg-subtle));
+  background: var(--qj-bg-subtle);
   font-family: var(--qj-font-mono);
   font-size: 11.5px;
   line-height: 1.45;
@@ -214,48 +164,59 @@ export const PERMISSION_SCOPED_CSS = `
 }
 
 .qj-perm-feedback-input:focus {
-  border-color: var(--qj-status-warning);
+  border-color: var(--qj-brand-primary);
 }
 
 .qj-perm-footer {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 6px;
   flex-shrink: 0;
-  padding-top: 8px;
-  border-top: 1px solid var(--qj-border-subtle, var(--qj-border-default));
 }
 
-.qj-perm-footer-left,
-.qj-perm-footer-right {
+.qj-perm-secondary {
   display: flex;
   align-items: center;
-  gap: 7px;
+  justify-content: space-between;
   flex-wrap: wrap;
+  gap: 4px;
+}
+
+.qj-perm-secondary-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
 }
 
 .qj-perm-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  height: 30px;
-  padding: 0 11px;
-  border-radius: var(--qj-radius-sm, 7px);
-  border: 1px solid var(--qj-border-default);
-  background: var(--qj-bg-subtle);
-  color: var(--qj-text-primary);
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--qj-text-secondary);
   font-family: inherit;
-  font-size: 12.5px;
-  font-weight: 550;
+  font-size: 13px;
+  font-weight: 400;
   cursor: pointer;
-  transition: background-color 130ms ease, border-color 130ms ease, opacity 130ms ease;
+  transition:
+    scale 240ms var(--qj-ease, ease),
+    color 240ms var(--qj-ease, ease),
+    background-color 240ms var(--qj-ease, ease),
+    opacity 240ms var(--qj-ease, ease);
+}
+
+.qj-perm-btn:active:not(:disabled) {
+  scale: 0.97;
 }
 
 .qj-perm-btn:hover:not(:disabled) {
   background: var(--qj-bg-hover);
+  color: var(--qj-text-primary);
 }
 
 .qj-perm-btn:disabled {
@@ -263,30 +224,27 @@ export const PERMISSION_SCOPED_CSS = `
   cursor: not-allowed;
 }
 
-.qj-perm-btn.is-ghost {
-  background: transparent;
-  color: var(--qj-text-secondary);
-}
-
-.qj-perm-btn.is-danger {
-  border-color: color-mix(in srgb, var(--qj-status-danger) 38%, var(--qj-border-default));
+.qj-perm-btn.is-danger:hover:not(:disabled) {
   color: var(--qj-status-danger);
 }
 
-.qj-perm-btn.is-session {
-  border-color: color-mix(in srgb, var(--qj-brand-primary) 42%, var(--qj-border-default));
-  background: color-mix(in srgb, var(--qj-brand-primary) 10%, var(--qj-bg-surface));
-  color: var(--qj-brand-primary);
-}
-
 .qj-perm-btn.is-primary {
-  border-color: var(--qj-brand-primary);
+  width: 100%;
+  height: 40px;
   background: var(--qj-brand-primary);
-  color: #fff;
+  color: var(--qj-brand-contrast);
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .qj-perm-btn.is-primary:hover:not(:disabled) {
-  opacity: 0.92;
+  background: var(--qj-brand-primary);
+  color: var(--qj-brand-contrast);
+  opacity: 0.9;
+}
+
+.qj-perm-btn.is-primary:active:not(:disabled) {
+  scale: 0.985;
 }
 
 /* Inline request_permission tool card */

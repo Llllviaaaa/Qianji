@@ -30,6 +30,7 @@ import {
   type ProcessSegment,
 } from "./message/messageHelpers";
 import { ReasoningRow, RunningRow, ProcessSegments } from "./message/MessageProcessBlocks";
+import { summarizeTurnChanges, TurnChangesCard, TurnChangesPill } from "./message/TurnChangesCard";
 import { TurnErrorCard, TurnIncompleteBanner } from "./message/TurnErrorCard";
 import { UserMessageRow } from "./message/UserMessageRow";
 import { SlottedToolCall, ToolCall } from "./ToolCall";
@@ -230,6 +231,7 @@ export const Message = memo(function Message({
   );
 
   const canCollapse = hasProcess;
+  const turnChanges = !working && !message.isError ? summarizeTurnChanges(toolCalls) : [];
   const settledProcessVisible = hasProcess && effectiveProcessOpen;
   const showTurnProcess = !working && (
     hasProcess
@@ -282,6 +284,7 @@ export const Message = memo(function Message({
               <span key={index} className={part.numeric ? "dshc-duration-number" : undefined}>{part.text}</span>
             ))}
           </span>
+          {turnChanges.length > 0 && <TurnChangesPill changes={turnChanges} />}
           {canCollapse && <IconChevronDown className="dshc-turn-process-chevron" />}
         </button>
       )}
@@ -304,6 +307,7 @@ export const Message = memo(function Message({
           </div>
         </div>
       )}
+      {turnChanges.length > 0 && <TurnChangesCard changes={turnChanges} />}
       {isLengthIncomplete && <TurnIncompleteBanner isLast={isLastAssistant} onContinue={onContinue} />}
       {message.isError && <TurnErrorCard message={message} fallbackContent={assistantContent} isLast={isLastAssistant} onRetry={onRetry} />}
       {working && (

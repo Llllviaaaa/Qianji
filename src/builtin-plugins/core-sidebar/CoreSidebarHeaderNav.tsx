@@ -33,8 +33,9 @@ import {
   compactTimestamp,
 } from "./sidebarHelpers";
 
-const COLLAPSED_PLUGIN_PAGE_LIMIT = 3;
-const COLLAPSED_PLUGIN_PAGE_HEAD = 2;
+// A single plugin page stays visible; two or more fold into one row, keeping only the open one.
+const COLLAPSED_PLUGIN_PAGE_LIMIT = 1;
+const COLLAPSED_PLUGIN_PAGE_HEAD = 0;
 
 function readIsNarrowViewport(): boolean {
   return typeof window !== "undefined" && window.innerWidth > 0 && window.innerWidth <= 760;

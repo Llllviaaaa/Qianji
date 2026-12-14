@@ -552,11 +552,11 @@ describe("settings pages and sections", () => {
     const navMatch = /<nav class="sidebar-main-nav">([\s\S]*?)<\/nav>/.exec(html);
     expect(navMatch).not.toBeNull();
     const navHtml = navMatch?.[1] ?? "";
-    expect(navHtml).toContain("扩展页一");
-    expect(navHtml).toContain("扩展页二");
+    expect(navHtml).not.toContain("扩展页一");
+    expect(navHtml).not.toContain("扩展页二");
     expect(navHtml).not.toContain("扩展页三");
     expect(navHtml).toContain("扩展页四");
-    expect(navHtml).toContain("更多扩展 (1)");
+    expect(navHtml).toContain("更多扩展 (3)");
     expect(navHtml).toMatch(/class="nav-item pid-sidebar-plugin-nav-btn active"[^>]*data-qj-contributed-by="ext-4"/);
 
     const slotIdx = html.indexOf("pid-sidebar-plugin-slot");
