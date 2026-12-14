@@ -4,6 +4,16 @@ Notable user-facing changes are documented in this file.
 
 ## Unreleased
 
+## 0.5.0
+
+- Bot side chats are now channels. Create, group, pin, search and archive them from a full sidebar, and give each channel its own instructions.
+- A gallery-style look with updated built-in color presets. Pinned tasks have their own group, and each turn ends with a summary of the files it changed.
+- New plugins for task recovery, workflows, deep review, session import and export, worktrees and more.
+- Computer Use now works on the selected window by default and leaves the system mouse alone. Full-screen control needs the local input permission.
+- Quick prompt presets are off by default.
+- Fix: skill documents failed to open, and changed-file cards did not match, under short paths or directory junctions.
+- Includes everything listed under 0.4.2, which was not published as a release.
+
 ## 0.4.2
 
 - Browse [official plugins and themes](https://github.com/Llllviaaaa/Qianji-Plugins), preview screenshots, save favorites and check for plugin updates independently of desktop updates.
