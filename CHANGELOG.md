@@ -4,6 +4,12 @@ Notable user-facing changes are documented in this file.
 
 ## Unreleased
 
+## 0.5.0
+
+- Organize Bot conversations in channels and channel groups, with per-channel instructions.
+- Use the new gallery appearance, pinned sidebar groups, and per-turn file activity summaries.
+- Recover from legacy plugin UI dependency errors and improve skills editing and file undo on Windows path aliases.
+
 ## 0.4.2
 
 - Browse [official plugins and themes](https://github.com/Llllviaaaa/Qianji-Plugins), preview screenshots, save favorites and check for plugin updates independently of desktop updates.
