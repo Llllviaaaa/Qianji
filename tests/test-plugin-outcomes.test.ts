@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { McpServerStatus, PluginInfo } from "@qianji/protocol";
-import { formatShellArgLine, parseShellArgLine } from "../src/components/plugins/pluginHelpers";
+import { formatShellArgLine, MCP_PRESET_TEMPLATES, parseShellArgLine } from "../src/components/plugins/pluginHelpers";
 import { pluginOutcome, reconnectOutcome } from "../src/components/plugins/pluginOutcomes";
 
 describe("plugin and MCP notices", () => {
@@ -21,6 +21,14 @@ describe("plugin and MCP notices", () => {
     expect(reconnectOutcome(servers).text).toContain("down");
     expect(reconnectOutcome([]).kind).toBe("error");
   });
+});
+
+it("starts new Playwright MCP presets in the background without changing saved commands", () => {
+  const preset = MCP_PRESET_TEMPLATES.find(({ id }) => id === "playwright");
+  expect(preset?.badge).toContain("后台");
+  const original = ["npx", "-y", "@playwright/mcp@latest"];
+  expect([preset?.command, ...(preset?.buildArgs("/project") ?? [])]).toEqual([...original, "--headless"]);
+  expect(parseShellArgLine(formatShellArgLine(original))).toEqual(original);
 });
 
 it("reopens Agent MCP settings without splitting Windows paths or changing arguments", () => {

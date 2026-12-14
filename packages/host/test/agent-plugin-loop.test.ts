@@ -540,6 +540,15 @@ export default { name: "missing-client-inject", inject, apply };
     expect(clientReport.ok).toBe(false);
     expect(clientReport.errors.some((e) => e.includes("betterSidebar"))).toBe(true);
 
+    writeFileSync(
+      join(clientMissingDir, "client.tsx"),
+      `export const inject = ["contributions", "styles"];
+export function apply(ctx) { ctx.contributions.registerPage({ id: "old" }); }`,
+      "utf8",
+    );
+    const retiredReport = await verifyPluginDirectory(clientMissingDir);
+    expect(retiredReport.warnings.some((warning) => /contributions.*ctx\.slots/.test(warning))).toBe(true);
+
     const validScopedDir = join(tempRoot, "valid-scoped-inject");
     mkdirSync(validScopedDir, { recursive: true });
     writeFileSync(

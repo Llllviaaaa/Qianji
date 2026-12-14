@@ -327,7 +327,7 @@ pub(super) fn perform_window_action(
         let amount = match delta {
             0 => return Err("scroll_y requires non-zero deltaY".to_string()),
             ..=-360 => ScrollAmount::LargeDecrement,
-            -359..=-1 => ScrollAmount::SmallDecrement,
+            ..=-1 => ScrollAmount::SmallDecrement,
             1..=359 => ScrollAmount::SmallIncrement,
             _ => ScrollAmount::LargeIncrement,
         };

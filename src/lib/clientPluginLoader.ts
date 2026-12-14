@@ -26,6 +26,7 @@ export interface ModuleLoaderGlobal {
 
 export interface ClientFiberLike extends Partial<PromiseLike<unknown>> {
   state?: number;
+  readonly inject?: Readonly<Record<string, unknown>>;
   dispose(): Promise<void>;
 }
 

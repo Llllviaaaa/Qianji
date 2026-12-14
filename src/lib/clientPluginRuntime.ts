@@ -192,6 +192,12 @@ export function createClientPluginRuntime<P = unknown>(
         nextFiber = mountTaggedFiber(item.id, nextPlugin, config);
         pending = nextFiber;
         if (signal.aborted) return void activations.retire(item.id, nextFiber);
+        // Cordis resolves a pending fiber even when apply() never ran. ADR 0027
+        // removed this service, so waiting for it silently loses the whole UI.
+        const dependencies = nextFiber.inject;
+        if (nextFiber.state === 0 && dependencies && Object.hasOwn(dependencies, "contributions")) {
+          throw new Error("插件界面依赖已移除的 contributions 服务。请更新插件，或将界面迁移到 ctx.slots。");
+        }
         if (typeof nextFiber.then === "function") {
           if (nextFiber.state === 0) {
             const asyncFiber = nextFiber;
@@ -322,6 +328,10 @@ export function createClientPluginRuntime<P = unknown>(
       (item.tier === "builtin" ? item.clientPath !== undefined || item.clientEtag !== undefined : !transport.isSafeModeEnabled?.())
     ).map(item => [item.id, item]));
     const sourceKeys = new Set([...desired.values()].map(item => pluginSourceKey(item, sourceWorkspace)));
+    // A client that failed its very first activation has no mounted fiber.
+    for (const id of validIds) {
+      if (!desired.has(id) && hasClientActivationError(id)) setClientActivationError(id, undefined);
+    }
     for (const [id, tier] of owners) if (desired.get(id)?.tier !== tier) withdraw(id);
     for (const [key, active] of mounted) if (!sourceKeys.has(key)) withdraw(active.id);
     evaluator.pruneCache(sourceKeys);

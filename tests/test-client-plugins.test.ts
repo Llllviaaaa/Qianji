@@ -11,6 +11,51 @@ import {
 } from "../src/lib/clientPluginRuntime.ts";
 
 describe("clientPluginRuntime", () => {
+  it("reports an obsolete UI dependency even when Cordis resolves the pending fiber, and recovers on reload", async () => {
+    const root = new Context();
+    const targetGlobal: { __ModuleLoader__?: ModuleLoaderGlobal } = {};
+    const row: PluginInfo = {
+      id: "migrated", tier: "user", name: "Migrated", version: "1.0.0", enabled: true, status: "active",
+      hasClient: true, hasHost: true, removable: true, overridesBuiltin: false, watch: true, clientEtag: "old",
+    };
+    const events: string[] = [];
+    const runtime = createClientPluginRuntime(root, {
+      targetGlobal,
+      modules: {},
+      executeScript: async (code, id) => {
+        targetGlobal.__ModuleLoader__?.load({
+          id,
+          factory: () => ({
+            inject: code === "old" ? ["contributions", "styles"] : [],
+            apply() { events.push(code); },
+          }),
+        });
+      },
+      transport: {
+        list: async () => [row],
+        clientBundle: async () => ({ etag: row.clientEtag ?? "", code: row.clientEtag ?? "", notModified: false }),
+        reportClientError: async ({ id, phase }) => { events.push(`${id}:${phase}`); },
+        onChanged: () => () => undefined,
+        onTrustChanged: () => () => undefined,
+      },
+    });
+    try {
+      await runtime.sync();
+      expect(getClientPluginErrors().migrated).toMatch(/contributions.*ctx\.slots/);
+      expect(events).toEqual(["migrated:load"]);
+      row.status = "disabled";
+      await runtime.sync();
+      expect(getClientPluginErrors().migrated).toBeUndefined();
+      row.status = "active";
+      row.clientEtag = "fixed";
+      await runtime.sync();
+      expect(events).toEqual(["migrated:load", "fixed"]);
+      expect(getClientPluginErrors().migrated).toBeUndefined();
+    } finally {
+      await runtime.dispose();
+    }
+  });
+
   it("normalizes ES module namespaces for both CJS require() and esbuild __toESM", () => {
     const normalizedReact = normalizeSharedModule(React) as Record<string, unknown>;
     expect(normalizedReact.__esModule).toBe(true);

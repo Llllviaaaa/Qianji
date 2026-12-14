@@ -242,12 +242,10 @@ function collectInjectNamesFromLiteral(literal: string, target: Set<string>): vo
   }
 }
 
-/** Static pre-flight check for Cordis services used via `ctx.<service>` without matching `inject` declarations. */
-export function findMissingCordisInjects(
+function declaredInjects(
   code: string,
-  plane: "host" | "client",
   manifestInject?: readonly string[],
-): string[] {
+): Set<string> {
   const declared = new Set<string>(manifestInject ?? []);
   const noComments = stripCommentsOnly(code);
 
@@ -274,6 +272,20 @@ export function findMissingCordisInjects(
     }
   }
 
+  return declared;
+}
+
+/** Static pre-flight check for Cordis services used via `ctx.<service>` without matching `inject` declarations. */
+export function findMissingCordisInjects(
+  code: string,
+  plane: "host" | "client",
+  manifestInject?: readonly string[],
+  warnings?: string[],
+): string[] {
+  const declared = declaredInjects(code, manifestInject);
+  if (plane === "client" && declared.has("contributions")) {
+    warnings?.push("千机已移除 contributions 前端服务，依赖它的界面可能无法加载。请将页面与按钮迁到 ctx.slots，菜单和命令分别使用 menuService、composerService。");
+  }
   const masked = maskCommentsAndStrings(code);
   const ctxNames = new Set<string>(["ctx", "context"]);
 
@@ -451,7 +463,7 @@ export async function verifyPluginDirectory(targetDir: string): Promise<PluginVe
       const compiled = await tempRegistry.compile(manifest.id, manifest.dir, manifest.clientEntry);
       clientBundleBytes = Buffer.byteLength(compiled.code, "utf8");
       clientCompiled = { bytes: clientBundleBytes, etag: compiled.etag };
-      const missingClient = findMissingCordisInjects(compiled.code, "client");
+      const missingClient = findMissingCordisInjects(compiled.code, "client", undefined, warnings);
       if (missingClient.length > 0) {
         errors.push(
           `Client entry uses Cordis service(s) (${missingClient.join(", ")}) without declaring them in client entry \`inject\`.`,
