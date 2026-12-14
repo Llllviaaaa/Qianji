@@ -24,7 +24,7 @@ import * as botHostPlugin from "../packages/bot/src/index";
 import { BOT_VIEW_KEYS, loadLazyViews } from "./helpers/lazyViews";
 import { botModePlugin } from "../src/builtin-plugins/bot-mode";
 import { BotScheduledNlQuickBar } from "../src/builtin-plugins/bot-mode/BotScheduledEditorPane";
-import { BotDrawerTopBar, BotDrawerThreadRow } from "../src/builtin-plugins/bot-mode/BotSideDrawerMenus";
+import { FilterMenuItems, ThreadMenuItems } from "../src/builtin-plugins/bot-mode/BotSidebarMenus";
 import {
   formatBotScheduleCadence,
   formatRelativeNextRun,
@@ -253,7 +253,7 @@ describe("Bot Sidebar, Natural-Language Scheduled Tasks & Step Execution Trace",
     expect(trace.summary).toContain("已定位到重连心跳未清理旧定时器");
   });
 
-  it("integrates 7-item BotLeftRail, pure-conversation BotSideChatDrawer, BotCompanionPanel scheduled/activity sections, BotScheduledModal, and BotActivityDetailModal", async () => {
+  it("integrates the channel sidebar, BotCompanionPanel scheduled/activity sections, BotScheduledModal, and BotActivityDetailModal", async () => {
     const harness = await createBotShellHarness();
     cleanups.push(harness.dispose);
     harness.root.navigationService.setShellMode("bot", { persist: false });
@@ -305,9 +305,9 @@ describe("Bot Sidebar, Natural-Language Scheduled Tasks & Step Execution Trace",
     );
 
     const botModeCss = readFileSync(resolve(__dirname, "../src/styles/bot-mode.css"), "utf8");
-    expect(botModeCss).toMatch(/\.qj-bot-rail-layer\s*\{[^}]*width:\s*72px/);
+    expect(botModeCss).toMatch(/\.qj-bot-rail-layer\s*\{[^}]*flex:\s*0 0 auto/);
 
-    patchBotUi({ chatDrawerOpen: true });
+    patchBotUi({ moreMenuOpen: true });
     const drawerHtml = harness.renderHtml();
     expect(drawerHtml).toContain('data-testid="bot-left-rail"');
     for (const navId of ["chat", "search", "feed", "ideas", "goals", "library", "spaces"]) {
@@ -316,15 +316,13 @@ describe("Bot Sidebar, Natural-Language Scheduled Tasks & Step Execution Trace",
     expect(drawerHtml).not.toContain('data-bot-nav="scheduled"');
     expect(drawerHtml).not.toContain('data-testid="bot-scheduled-view"');
 
-    // Left drawer is purely focused on Conversations
-    expect(drawerHtml).toContain('data-testid="bot-side-drawer"');
-    expect(drawerHtml).toContain('placeholder="搜索对话"');
-    expect(drawerHtml).not.toContain('data-testid="bot-drawer-scheduled-section"');
+    // The sidebar lists conversations only
+    expect(drawerHtml).toContain('data-testid="bot-channels"');
     expect(drawerHtml).not.toContain('data-testid="bot-drawer-activity-row"');
-    for (const label of ["主要聊天", "置顶", "Q4 核心架构评审纪要", "旁聊", "预定任务自然语言解析调优"]) {
+    for (const label of ["主聊天", "置顶", "Q4 核心架构评审纪要", "频道", "预定任务自然语言解析调优"]) {
       expect(drawerHtml).toContain(label);
     }
-    expect(drawerHtml).toContain('data-testid="bot-drawer-options-btn"');
+    expect(drawerHtml).toContain('aria-label="排序与筛选"');
     expect(drawerHtml).not.toContain("旧版原型归档记录");
 
     // Right CompanionPanel owns Scheduled Tasks (`Heartbeat` + custom + `+` + `查看所有预定任务`) & Activity rows
@@ -337,30 +335,27 @@ describe("Bot Sidebar, Natural-Language Scheduled Tasks & Step Execution Trace",
     expect(drawerHtml).toContain("查看所有预定任务");
     expect(drawerHtml).toContain('data-testid="bot-activity-row"');
 
-    patchBotUi({ chatDrawerShowArchived: true });
+    const view = botUiStore.get().channelView;
+    patchBotUi({ channelView: { ...view, showArchived: true } });
     expect(harness.renderHtml()).toContain("旧版原型归档记录");
 
-    const optionsMenuHtml = renderToStaticMarkup(createElement(BotDrawerTopBar, {
-      filterText: "", optionsOpen: true, pinned: true, showArchived: true, archivedCount: 1,
-      onFilterChange: () => undefined, onToggleOptions: () => undefined, onTogglePinned: () => undefined,
-      onToggleShowArchived: () => undefined, onCollapse: () => undefined,
+    const filterHtml = renderToStaticMarkup(createElement(FilterMenuItems, {
+      view, archivedCount: 1, onChange: () => undefined,
     }));
-    expect(optionsMenuHtml).toContain("保持显示聊天面板");
-    expect(optionsMenuHtml).toContain("显示已归档的聊天");
-    expect(optionsMenuHtml).not.toContain("管理所有预定任务");
+    for (const label of ["按最近活动", "按名称", "只看未读", "显示已归档（1）"]) {
+      expect(filterHtml).toContain(label);
+    }
 
-    const rowMenuHtml = renderToStaticMarkup(createElement(BotDrawerThreadRow, {
-      thread: botDataStore.get().sideThreads[1] ?? {
+    const rowMenuHtml = renderToStaticMarkup(createElement(ThreadMenuItems, {
+      thread: {
         id: "th-side", sessionId: "sess-side", sessionFile: "harness:sess-side",
-        title: "旁聊", createdAt: FIXED_WED_MORNING, updatedAt: FIXED_WED_MORNING,
+        title: "频道", createdAt: FIXED_WED_MORNING, updatedAt: FIXED_WED_MORNING,
       },
-      active: false, menuOpen: true, isRenaming: false, renameDraft: "",
-      onSelect: () => undefined, onToggleMenu: () => undefined, onCloseMenu: () => undefined,
-      onStartRename: () => undefined, onRenameDraftChange: () => undefined, onCommitRename: () => undefined,
-      onCancelRename: () => undefined, onTogglePin: () => undefined, onToggleArchive: () => undefined,
+      groups: [{ id: "group-1", name: "千机开发" }],
+      onPatch: () => undefined, onRename: () => undefined, onInstructions: () => undefined,
       onHandoff: () => undefined, onDelete: () => undefined,
     }));
-    for (const action of ["置顶", "重命名", "归档", "在工作台中打开", "删除"]) {
+    for (const action of ["置顶", "重命名", "频道说明", "移到分组", "千机开发", "归档", "在工作台中打开", "删除"]) {
       expect(rowMenuHtml).toContain(action);
     }
 

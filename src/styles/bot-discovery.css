@@ -64,15 +64,6 @@
   position: relative;
 }
 
-.qj-bot-chat-shell.is-compact-split .qj-muse-side-drawer {
-  position: absolute;
-  top: 0;
-  left: 0;
-  bottom: 0;
-  z-index: 42;
-  box-shadow: var(--muse-elevation-popover);
-}
-
 .qj-bot-chat-shell.is-compact-split .qj-bot-chat-scroll {
   padding: 60px 16px 18px;
 }

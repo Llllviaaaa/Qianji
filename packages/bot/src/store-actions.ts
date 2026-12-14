@@ -251,6 +251,7 @@ export function buildBotSnapshotResult(params: {
       ...t,
       sessionFile: t.sessionFile.startsWith("bot-harness:") ? t.sessionFile : `bot-harness:${t.sessionId}`,
     })),
+    sideGroups: st.sideGroups ?? [],
     soulContent,
     soulUpdatedAt: st.soulUpdatedAt,
     memoryUpdatedAt,

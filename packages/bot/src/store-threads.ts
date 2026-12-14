@@ -23,6 +23,7 @@ import {
   stripQuickOptionsAndWidgets,
   upsertActivityEntry,
 } from "./store-activity-helpers.ts";
+import { applyChannelFields } from "./store-channels.ts";
 import { deriveTurnActivitySummary, describeToolCallTitle, isUntitledSideChatTitle, stripThinkAndConnectorNoise, type TurnActivityOutcome, type TurnRecordOptions } from "./store-turn-namer.ts";
 import { truncateCodepoints } from "./store-text.ts";
 import { formatClock } from "@qianji/protocol";
@@ -130,6 +131,7 @@ export async function updateSideChatRecord(
 ): Promise<BotSideThreadInfo | null> {
   const thread = st.sideThreads.find((item) => item.id === params.id || item.sessionId === params.id);
   if (thread === undefined) return null;
+  applyChannelFields(st, thread, params);
 
   const session = await sessions.get(thread.sessionId).catch(() => undefined);
   const labelPatch: { title?: string; archived?: boolean } = {};

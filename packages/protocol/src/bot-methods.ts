@@ -35,6 +35,17 @@ export type BotSideThreadStatus = "idle" | "running" | "awaiting-approval" | "er
 
 export type BotSideThreadSource = "chat" | "scheduled" | "space" | "handoff";
 
+/** Icon colors a Bot channel (side chat) can use. */
+export const BOT_CHANNEL_COLORS = ["blue", "green", "violet", "amber", "rose", "slate"] as const;
+export type BotChannelColor = (typeof BOT_CHANNEL_COLORS)[number];
+
+export const BOT_CHANNEL_INSTRUCTIONS_LIMIT = 1000;
+
+export interface BotSideGroup {
+  id: string;
+  name: string;
+}
+
 export interface BotSideThreadInfo {
   id: string;
   sessionId: string;
@@ -50,6 +61,10 @@ export interface BotSideThreadInfo {
   status?: BotSideThreadStatus;
   source?: BotSideThreadSource;
   scheduledTaskId?: string;
+  /** Standing instructions added to the system prompt of this chat only. */
+  instructions?: string;
+  color?: BotChannelColor;
+  groupId?: string;
 }
 
 export interface BotTaskHandoffPayload {
@@ -341,6 +356,7 @@ export interface BotSnapshotResult {
   customBotCwd?: string;
   profile: BotProfile;
   sideThreads: BotSideThreadInfo[];
+  sideGroups?: BotSideGroup[];
   soulContent: string;
   soulUpdatedAt: string;
   memoryUpdatedAt: string;
@@ -420,6 +436,10 @@ export interface BotSideChatUpdateParams {
   title?: string;
   pinned?: boolean;
   archived?: boolean;
+  /** An empty string clears the field. */
+  instructions?: string;
+  color?: BotChannelColor | "";
+  groupId?: string;
 }
 
 export interface BotSideChatUpdateResult {

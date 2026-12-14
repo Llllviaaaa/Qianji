@@ -11,6 +11,7 @@ import type {
   BotServerConfigParams,
   BotAvatarPresetId,
   BotConnectorTestKind,
+  BotSideChatUpdateParams,
   BotServerActionKind,
   BotTaskHandoffPayload,
 } from "@qianji/protocol";
@@ -18,6 +19,7 @@ import {
   syncBotScheduledTasks,
 } from "./botScheduleStore";
 import { useBotDiscoveryActions } from "./botDiscoveryActions";
+import { useBotGroupActions } from "./botGroupActions";
 import { useBotMutation } from "./botMutation";
 import { applyBotActionSnapshot, botDataStore, botFeatureEpoch, botUiStore, patchBotUi, EMPTY_BOT_DRAFT } from "./botUiAtoms";
 
@@ -110,17 +112,20 @@ export function useBotController(ctx?: Context) {
         title: label,
       }), (r) => !!r.thread?.sessionId, "new-side");
       if (!res) return;
-      patchBotUi({ activeSessionId: res.thread.sessionId, quotedText: quotedText ?? null, activeView: "chat", chatDrawerOpen: true });
+      patchBotUi({ activeSessionId: res.thread.sessionId, quotedText: quotedText ?? null, activeView: "chat", sidebarCollapsed: false });
       await refresh();
+      return res.thread;
     }, [mutate, refresh, rpcService],
   );
 
   const updateSideChat = useCallback(
-    async (id: string, patch: { title?: string; pinned?: boolean; archived?: boolean }) => {
-      const res = await mutate("更新旁聊", () => rpcService?.call("bot.sideChat.update", { id, ...patch }), (r) => !!r.thread);
+    async (id: string, patch: Omit<BotSideChatUpdateParams, "id">) => {
+      const res = await mutate("更新频道", () => rpcService?.call("bot.sideChat.update", { id, ...patch }), (r) => !!r.thread);
       if (res) await refresh();
     }, [mutate, refresh, rpcService],
   );
+
+  const groupActions = useBotGroupActions(mutate, refresh, rpcService);
 
   const deleteSideChat = useCallback(
     async (id: string) => {
@@ -333,6 +338,7 @@ export function useBotController(ctx?: Context) {
     createSideChat,
     updateSideChat,
     deleteSideChat,
+    ...groupActions,
     resolveApproval,
     clearApprovalHistory,
     saveSoul,

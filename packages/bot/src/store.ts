@@ -316,6 +316,9 @@ export class BotStateStore {
   async deleteSideChat(id: string): Promise<void> {
     await deleteSideChatRecord(this.sessions, await this.ensureLoaded(), this.botSessionIds, id); this.persistState();
   }
+  async editState<T>(edit: (st: PersistedBotState) => T): Promise<T> {
+    const result = edit(await this.ensureLoaded()); this.persistState(); return result;
+  }
   async getActivityTrace(params: BotActivityGetTraceParams): Promise<BotActivityGetTraceResult> {
     return buildBotActivityTrace({ sessions: this.sessions, st: await this.ensureLoaded(), botWorkspaceDir: this.botWorkspaceDir, activityId: params.activityId, sessionId: params.sessionId });
   }

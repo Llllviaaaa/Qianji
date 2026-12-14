@@ -12,6 +12,7 @@ import type {
   BotServerActionKind,
   BotServerActionResult,
   BotServerMode,
+  BotSideGroup,
   BotSideThreadInfo,
   BotSnapshotResult,
   BotSpaceSummary,
@@ -101,6 +102,10 @@ export interface BotCoreRpcMethodMap {
   "bot.spaces.delete": { params: { id: string }; result: { ok: true } };
   "bot.sideChat.create": { params: { title?: string }; result: { thread: BotSideThreadInfo } };
   "bot.sideChat.delete": { params: { id: string }; result: { ok: true } };
+  "bot.sideGroup.create": { params: { name: string }; result: { group: BotSideGroup } };
+  "bot.sideGroup.update": { params: { id: string; name: string }; result: { group: BotSideGroup | null } };
+  /** Chats in the group are ungrouped, not deleted. */
+  "bot.sideGroup.delete": { params: { id: string }; result: { ok: true } };
   "bot.inbox.enable": { params: Empty; result: { inboxEnabled: boolean; inboxAddress: string } };
   "bot.server.configure": { params: BotServerConfigParams; result: { virtualServer: BotVirtualServerStatus } };
   "bot.server.action": { params: { action: BotServerActionKind }; result: BotServerActionResult };

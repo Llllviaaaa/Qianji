@@ -324,12 +324,11 @@
   font-size: 11.5px;
 }
 
-/* ── 4. 1:1 Muse `72px` Left Icon-Only Dock ───────────────────────────── */
+/* ── 4. Left sidebar rail layer ───────────────────────────── */
 
 .qj-bot-rail-layer {
   position: relative;
-  flex: 0 0 72px;
-  width: 72px;
+  flex: 0 0 auto;
   height: 100%;
   z-index: 45;
   opacity: 0;
@@ -347,91 +346,12 @@
 
 .qj-bot-island-dock {
   box-sizing: border-box;
-  width: 72px;
   height: 100%;
-  padding: 14px 0 16px;
   background: var(--qj-bg-app);
   border-right: 1px solid var(--qj-border-default);
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: space-between;
   user-select: none;
-}
-
-.qj-rail-top-slot {
-  height: 44px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.qj-rail-avatar-btn {
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  cursor: pointer;
-  transition: transform 140ms ease;
-}
-
-.qj-rail-avatar-btn:hover {
-  transform: scale(1.06);
-}
-
-.qj-island-group {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-}
-
-.qj-island-bottom {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-}
-
-.qj-island-slot {
-  position: relative;
-  width: 42px;
-  height: 42px;
-  padding: 0;
-  border: 0;
-  border-radius: 9999px;
-  background: transparent;
-  color: var(--qj-text-secondary);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease, transform 120ms ease;
-}
-
-.qj-island-slot:hover {
-  background: var(--qj-bg-hover);
-  color: var(--qj-text-primary);
-}
-
-.qj-island-slot:active {
-  transform: scale(0.95);
-}
-
-.qj-island-slot.active {
-  background: var(--qj-bg-subtle);
-  color: var(--qj-text-primary);
-}
-
-.qj-island-badge {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--qj-brand-primary);
-  box-shadow: 0 0 0 2px var(--qj-bg-app);
 }
 
 .qj-bot-rail-more-anchor {
@@ -541,25 +461,6 @@
 }
 
 /* 1:1 Muse `240px` Side-Chat Drawer */
-.qj-muse-side-drawer {
-  width: 240px;
-  flex: 0 0 240px;
-  height: 100%;
-  background: var(--qj-bg-app);
-  border-right: 1px solid var(--qj-border-default);
-  display: flex;
-  flex-direction: column;
-  padding: 12px;
-  gap: 12px;
-  box-sizing: border-box;
-  animation: qj-page-in 180ms var(--qj-morph-ease);
-}
-
-.qj-muse-drawer-top {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
 
 .qj-muse-drawer-search {
   height: 36px;
@@ -572,11 +473,6 @@
   gap: 8px;
   box-sizing: border-box;
   flex-shrink: 0;
-}
-
-.qj-muse-drawer-top .qj-muse-drawer-search {
-  flex: 1 1 auto;
-  min-width: 0;
 }
 
 .qj-muse-lib-sidebar .qj-muse-drawer-search {
@@ -596,119 +492,6 @@
 
 .qj-muse-drawer-search input::placeholder {
   color: var(--qj-text-muted);
-}
-
-.qj-muse-drawer-icon-btn {
-  width: 32px;
-  height: 32px;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--qj-text-secondary);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  cursor: pointer;
-}
-
-.qj-muse-drawer-icon-btn:hover {
-  background: var(--qj-bg-hover);
-  color: var(--qj-text-primary);
-}
-
-.qj-muse-drawer-scroll {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.qj-muse-drawer-item {
-  width: 100%;
-  height: 36px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--qj-text-primary);
-  font-size: 13.5px;
-  text-align: left;
-  display: flex;
-  align-items: center;
-  cursor: pointer;
-}
-
-.qj-muse-drawer-item:hover,
-.qj-muse-drawer-row:hover {
-  background: var(--qj-bg-hover);
-}
-
-.qj-muse-drawer-item.active,
-.qj-muse-drawer-row.active {
-  background: var(--qj-bg-subtle);
-  font-weight: 560;
-}
-
-.qj-muse-drawer-head {
-  margin-top: 10px;
-  padding: 4px 6px 4px 12px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--qj-text-muted);
-}
-
-.qj-muse-drawer-add-btn {
-  width: 26px;
-  height: 26px;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--qj-text-secondary);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-}
-
-.qj-muse-drawer-add-btn:hover {
-  background: var(--qj-bg-hover);
-  color: var(--qj-text-primary);
-}
-
-.qj-muse-drawer-list {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.qj-muse-drawer-row {
-  height: 36px;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  padding-right: 4px;
-}
-
-.qj-muse-drawer-link {
-  flex: 1 1 auto;
-  min-width: 0;
-  height: 100%;
-  padding: 0 12px;
-  border: 0;
-  background: transparent;
-  color: var(--qj-text-primary);
-  font-size: 13.5px;
-  text-align: left;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  cursor: pointer;
 }
 
 /* Chat Column & Floating Top Pills */

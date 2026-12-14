@@ -1,4 +1,4 @@
-import { expect, test, textReply } from "./fixtures.ts";
+import { expect, test, textReply, expectBotViews, openBotView } from "./fixtures.ts";
 
 test("Bot plugin switches retire live views independently and survive a browser reload", async ({ app, harness }) => {
   await app.setViewportSize({ width: 1440, height: 900 });
@@ -25,13 +25,12 @@ test("Bot plugin switches retire live views independently and survive a browser 
   await goBot();
   await expect(heartbeat).toBeVisible();
   await expect(createSchedule).toBeVisible();
-  await nav("feed").click();
+  await openBotView(app, "feed");
   await expect(app.getByTestId("bot-feed-view")).toBeVisible();
   await openPlugins();
   await toggle("bot-feed", false);
   await expect(app.getByTestId("bot-feed-view")).toHaveCount(0);
-  await expect(nav("feed")).toHaveCount(0);
-  await expect(nav("goals")).toHaveCount(1);
+  await expectBotViews(app, { feed: 0, goals: 1 });
   await toggle("bot-patrol", false);
   await expect(heartbeat).toHaveCount(0);
   await expect(createSchedule).toHaveCount(1);
@@ -40,7 +39,7 @@ test("Bot plugin switches retire live views independently and survive a browser 
     await expect(nav(feature)).toHaveCount(0);
   }
   await toggle("bot-files", false);
-  await expect(nav("library")).toHaveCount(0);
+  await expectBotViews(app, { library: 0 });
   await toggle("schedule", false);
   await toggle("bot-reflection", false);
   await toggle("bot-soul", false);
@@ -71,12 +70,12 @@ test("Bot plugin switches retire live views independently and survive a browser 
   await expect(switchFor("bot-inbox")).not.toBeChecked();
   await expect(switchFor("bot-live-view")).not.toBeChecked();
   await expect(switchFor("schedule")).not.toBeChecked();
-  for (const view of views) await expect(nav(view)).toHaveCount(0);
+  await expectBotViews(app, { feed: 0, ideas: 0, goals: 0, spaces: 0 });
   await toggle("bot-patrol", true);
   await expect(heartbeat).toHaveCount(1);
   await expect(createSchedule).toHaveCount(0);
   await toggle("bot-files", true);
-  await expect(nav("library")).toHaveCount(1);
+  await expectBotViews(app, { library: 1 });
   await toggle("bot-reflection", true);
   await toggle("bot-live-view", true);
   await toggle("bot-inbox", true);
@@ -86,12 +85,12 @@ test("Bot plugin switches retire live views independently and survive a browser 
   await toggle("schedule", true);
   for (const view of views) {
     await toggle("bot-" + view, true);
-    await expect(nav(view)).toHaveCount(1);
   }
+  await expectBotViews(app, { feed: 1, ideas: 1, goals: 1, spaces: 1 });
   await close();
   await expect(createSchedule).toBeVisible();
   for (const view of views) {
-    await nav(view).click();
+    await openBotView(app, view);
     await expect(app.locator('[data-qj-slot="bot.feature.views"][data-qj-plugin="bot-' + view + '"] > *').first()).toBeVisible();
   }
 });
@@ -122,7 +121,7 @@ test("Bot files can be switched off while spaces, connectors and text drafts sta
   await expect(app.getByText("添加图片、影音与本地文件")).toHaveCount(0);
   await expect(app.getByText("调用技能与快捷指令")).toBeVisible();
   await app.keyboard.press("Escape");
-  await app.locator('[data-bot-nav="library"]').click();
+  await openBotView(app, "library");
   await expect(app.getByRole("heading", { name: "空间" })).toBeVisible();
   await expect(app.locator(".qj-muse-lib-sidebar")).not.toContainText("文档");
   await expect(app.locator(".qj-muse-lib-sidebar")).not.toContainText("系统文件");
