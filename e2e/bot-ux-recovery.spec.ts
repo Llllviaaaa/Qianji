@@ -1,4 +1,4 @@
-import { expect, test, textReply } from "./fixtures.ts";
+import { expect, test, textReply, openBotView } from "./fixtures.ts";
 
 test.beforeEach(async ({ app }) => {
   await app.setViewportSize({ width: 1440, height: 900 });
@@ -17,7 +17,7 @@ test("Bot keeps main/side drafts, quotes and uploads separate across switches", 
   };
 
   const composer = app.locator("#muse-msg-input");
-  const drawer = app.getByTestId("bot-side-drawer");
+  const channelRow = app.getByTestId("bot-channel-row");
   const attachment = app.getByRole("button", { name: "移除 main-only.txt" });
   const quote = app.getByRole("button", { name: "取消引用" });
   harness.provider.push(textReply("主聊的模拟回执"));
@@ -34,32 +34,33 @@ test("Bot keeps main/side drafts, quotes and uploads separate across switches", 
   await expect(attachment).toBeVisible();
   await expect(quote).toBeVisible();
 
-  await app.locator("#btn-toggle-chat-drawer").click();
-  await drawer.getByTestId("bot-drawer-new-sidechat").click();
-  await expect(drawer.getByTestId("bot-drawer-thread-row")).toBeVisible();
+  await app.getByTestId("bot-channel-new").click();
+  await app.getByRole("textbox", { name: "频道名称" }).fill("发版 检查");
+  await app.getByRole("button", { name: "创建", exact: true }).click();
+  await expect(channelRow).toContainText("发版-检查");
   await expect(composer).toHaveValue("");
   await expect(attachment).toHaveCount(0);
   await expect(quote).toHaveCount(0);
   await composer.fill("独立旁聊草稿");
-  await drawer.getByText("主要聊天").click();
+  await app.locator('[data-bot-nav="chat"]').click();
   await expect(composer).toHaveValue("仅主聊可见的草稿");
   await expect(attachment).toBeVisible();
   await expect(quote).toBeVisible();
 
-  await drawer.getByTestId("bot-drawer-thread-row").click();
+  await channelRow.locator(".qj-chan-link").click();
   await expect(composer).toHaveValue("独立旁聊草稿");
   harness.provider.push(textReply("旁聊已收到"));
   await composer.press("Enter");
   await expect(app.locator(".qj-sanctuary-bubble-bot").last()).toContainText("旁聊已收到");
   await expect(composer).toHaveValue("");
-  await drawer.getByText("主要聊天").click();
+  await app.locator('[data-bot-nav="chat"]').click();
   await expect(composer).toHaveValue("仅主聊可见的草稿");
   await expect(attachment).toBeVisible();
   await expect(quote).toBeVisible();
 });
 
 test("Bot creates a text-only space and opens that specific space directly from search", async ({ app }) => {
-  await app.locator('[data-bot-nav="spaces"]').click();
+  await openBotView(app, "spaces");
   const topic = app.getByRole("textbox", { name: "空间主题" });
   await expect(topic).toBeVisible();
   await expect(app.getByTestId("composer-plus-btn")).toHaveCount(0);
@@ -71,7 +72,7 @@ test("Bot creates a text-only space and opens that specific space directly from 
   await topic.fill("项目验证空间乙");
   await app.getByRole("button", { name: "创建空间", exact: true }).last().click();
   await expect(app.getByText("项目验证空间乙", { exact: true }).first()).toBeVisible();
-  await app.locator('[data-bot-nav="search"]').click();
+  await openBotView(app, "search");
   await app.getByRole("textbox", { name: "搜索分身内容" }).fill("项目验证空间");
   await app.locator(".qj-muse-search-hit-title").filter({ hasText: "项目验证空间甲" }).first().click();
   await expect(app.locator(".qj-muse-editor-modal .qj-muse-modal-title")).toHaveText("项目验证空间甲");

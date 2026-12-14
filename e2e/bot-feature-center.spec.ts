@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, test } from "./fixtures.ts";
+import { expect, test, expectBotViews } from "./fixtures.ts";
 
 async function openCenter(app: Page) {
   await app.setViewportSize({ width: 1360, height: 850 });
@@ -22,16 +22,15 @@ async function openCenter(app: Page) {
 test("feature center previews, cancels and applies a whole Bot group, reflecting the real advanced switches", async ({ app }) => {
   const ui = await openCenter(app);
   const tasks = ui.center.getByRole("region", { name: "计划与任务" });
-  const goals = app.locator('[data-bot-nav="goals"]');
   await tasks.getByRole("button", { name: "整组停用" }).click();
   await expect(ui.review).toBeVisible();
   await expect(ui.review.getByRole("list", { name: "将要变更的功能" }).getByRole("listitem")).toHaveCount(3);
-  await expect(goals).toHaveCount(1);
+  await expectBotViews(app, { goals: 1 });
   await ui.review.getByRole("button", { name: "取消" }).click();
   await expect(ui.row("bot-goals").getByRole("switch")).toBeChecked();
   await tasks.getByRole("button", { name: "整组停用" }).click();
   await ui.confirm();
-  await expect(goals).toHaveCount(0);
+  await expectBotViews(app, { goals: 0 });
   await expect(ui.row("bot-patrol").getByRole("switch")).toBeChecked();
   await ui.center.getByRole("button", { name: "高级分身插件" }).click();
   for (const id of ["bot-goals", "schedule", "bot-spaces"]) {
@@ -40,7 +39,7 @@ test("feature center previews, cancels and applies a whole Bot group, reflecting
   await app.locator('[data-bot-settings-tab="features"]').click();
   await tasks.getByRole("button", { name: "整组启用" }).click();
   await ui.confirm();
-  await expect(goals).toHaveCount(1);
+  await expectBotViews(app, { goals: 1 });
   await expect(tasks.getByRole("switch", { checked: true })).toHaveCount(3);
 });
 

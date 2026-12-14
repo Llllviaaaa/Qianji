@@ -1,4 +1,4 @@
-import { expect, test, textReply } from "./fixtures.ts";
+import { expect, test, textReply, openBotView } from "./fixtures.ts";
 
 test("Agent ⇄ Bot 1:1 Muse layout matches Agent palette, opens Side-Chat drawer, wires Virtual Server & Spaces CRUD, and completes bidirectional handoff", async ({
   app,
@@ -86,7 +86,7 @@ test("Agent ⇄ Bot 1:1 Muse layout matches Agent palette, opens Side-Chat drawe
   await chatInput.press("Enter");
   await expect(app.locator(".qj-sanctuary-bubble-bot").first()).toContainText("工作区一切正常，随时准备协助。");
   await expect(app.locator("#pane-bot")).not.toContainText("先查看工作区");
-  await app.locator('[data-bot-nav="search"]').click();
+  await openBotView(app, "search");
   await expect(app.locator(".qj-muse-search-modal")).toContainText("工作区一切正常");
   await expect(app.locator(".qj-muse-search-modal")).not.toContainText("先查看工作区");
   await app.keyboard.press("Escape");
@@ -134,13 +134,13 @@ test("Agent ⇄ Bot 1:1 Muse layout matches Agent palette, opens Side-Chat drawe
     )
     .toBeLessThanOrEqual(48);
 
-  // Toggle slide-out Muse side-chat drawer
-  await app.locator("#btn-toggle-chat-drawer").click();
-  await expect(app.getByTestId("bot-side-drawer")).toBeVisible();
-  await app.getByRole("button", { name: "收起聊天列表" }).click();
-  await expect(app.getByTestId("bot-side-drawer")).toHaveCount(0);
+  // Fold the channel sidebar and open it again
+  await app.getByRole("button", { name: "收起侧栏" }).click();
+  await expect(app.getByTestId("bot-channels")).toHaveCount(0);
+  await app.getByRole("button", { name: "展开侧栏" }).click();
+  await expect(app.getByTestId("bot-channels")).toBeVisible();
 
-  // Verify Bot background color matches Agent stage background and 72px Muse dock
+  // Verify Bot background color matches Agent stage background and the 260px sidebar
   const botMetrics = await app.evaluate(() => {
     const pill = document.querySelector("#mode-pill")?.getBoundingClientRect();
     const winCtrls = document.querySelector(".window-controls")?.getBoundingClientRect();
@@ -168,7 +168,7 @@ test("Agent ⇄ Bot 1:1 Muse layout matches Agent palette, opens Side-Chat drawe
   expect(Math.abs(botMetrics.winRight - agentMetrics.winRight)).toBeLessThanOrEqual(1);
   expect(Math.abs(botMetrics.winTop - agentMetrics.winTop)).toBeLessThanOrEqual(1);
   expect(Math.round(botMetrics.railPanelWidth)).toBe(0);
-  expect(Math.round(botMetrics.islandWidth)).toBe(72);
+  expect(Math.round(botMetrics.islandWidth)).toBe(260);
   expect(botMetrics.botBg).toBe(agentMetrics.stageBg);
 
   // Open Avatar Settings via companion portrait pencil badge & switch character preset
@@ -249,13 +249,13 @@ test("Agent ⇄ Bot 1:1 Muse layout matches Agent palette, opens Side-Chat drawe
   await expect(viewerHeader).toHaveCount(0);
 
   // Create a real Space via `创建空间`, open it in `资源库`, and hand off to Agent Workbench
-  await app.locator('[data-bot-nav="spaces"]').click();
+  await openBotView(app, "spaces");
   const spaceInput = app.locator("#muse-msg-input");
   await spaceInput.fill("我想创建一个空间，关于 千机双形态体验验证");
   await spaceInput.press("Enter");
   await expect(app.getByText("千机双形态体验验证").first()).toBeVisible();
 
-  await app.locator('[data-bot-nav="library"]').click();
+  await openBotView(app, "library");
   await app.getByText("千机双形态体验验证").first().click();
   await app.getByRole("button", { name: /在 Agent 工作台中打开/ }).click();
 

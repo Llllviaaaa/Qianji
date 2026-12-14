@@ -28,6 +28,23 @@ export async function openHubPlugin(app: Page, name: string) {
   }
 }
 
+/** The other Bot views live in the sidebar's `更多` menu. */
+export async function openBotView(page: Page, id: string): Promise<void> {
+  await page.locator('[data-bot-nav="more"]').click();
+  await page.locator(`[data-bot-nav="${id}"]`).click();
+}
+
+/** Checks which views the `更多` menu offers, also behind a modal, then closes the menu. */
+export async function expectBotViews(page: Page, expected: Record<string, 0 | 1>): Promise<void> {
+  const more = page.locator('[data-bot-nav="more"]');
+  await more.dispatchEvent("click");
+  await expect(page.getByRole("menu", { name: "Bot 更多菜单" })).toHaveCount(1);
+  for (const [id, count] of Object.entries(expected)) {
+    await expect(page.locator(`[data-bot-nav="${id}"]`)).toHaveCount(count);
+  }
+  await more.dispatchEvent("click");
+}
+
 export interface Harness {
   provider: ScriptedProvider;
   workspace: string;

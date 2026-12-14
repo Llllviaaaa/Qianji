@@ -11,7 +11,6 @@ import {
   Cpu,
   GitBranch,
   LoaderCircle,
-  Menu,
   Monitor,
   MoreHorizontal,
   PanelRight,
@@ -65,7 +64,6 @@ export function BotHistoryHydratingState(): ReactElement {
 export function BotChatFloatingTopbar(props: {
   readonly topTitle: string;
   readonly isMain: boolean;
-  readonly drawerVisible: boolean;
   readonly compactSplit: boolean;
   readonly rightPanelOpen: boolean;
   readonly computerOpen?: boolean;
@@ -76,7 +74,6 @@ export function BotChatFloatingTopbar(props: {
   readonly selectedPrimaryKey?: string;
   readonly defaultModelLabel?: string;
   readonly onSelectPrimaryModel?: (next: { provider: string; model: string } | null) => void;
-  readonly onOpenDrawer: () => void;
   readonly onOpenModels?: () => void;
   readonly onOpenApprovals: () => void;
   readonly onToggleComputer?: () => void;
@@ -85,7 +82,6 @@ export function BotChatFloatingTopbar(props: {
   const {
     topTitle,
     isMain,
-    drawerVisible,
     compactSplit,
     rightPanelOpen,
     computerOpen = false,
@@ -96,7 +92,6 @@ export function BotChatFloatingTopbar(props: {
     selectedPrimaryKey = "",
     defaultModelLabel,
     onSelectPrimaryModel,
-    onOpenDrawer,
     onOpenModels,
     onOpenApprovals,
     onToggleComputer,
@@ -113,20 +108,7 @@ export function BotChatFloatingTopbar(props: {
   return (
     <header className="qj-muse-float-topbar" data-tauri-drag-region="">
       <div className="qj-bot-topbar-left">
-        {!drawerVisible ? (
-          <button
-            id="btn-toggle-chat-drawer"
-            type="button"
-            className="qj-muse-pill-btn"
-            aria-label="打开旁聊与历史列表"
-            onClick={onOpenDrawer}
-          >
-            <Menu size={15} strokeWidth={1.85} aria-hidden="true" />
-            <span>{topTitle}</span>
-          </button>
-        ) : (
-          !isMain && <span className="qj-muse-pill-label">{topTitle}</span>
-        )}
+        {!isMain && <span className="qj-muse-pill-label">{topTitle}</span>}
       </div>
 
       <div className="qj-bot-topbar-right">

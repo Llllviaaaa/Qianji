@@ -2,7 +2,7 @@
  * Vite companion for the `bot-entry` feature plugin (`src/builtin-plugins/bot-mode/index.ts`).
  *
  * Registers `bot.rail` and `bot.stage` component factories plus Bot-scoped
- * shortcuts (`Ctrl+K` global search, `Ctrl+J` side-chat drawer toggle, and
+ * shortcuts (`Ctrl+K` global search, `Ctrl+J` channel sidebar toggle, and
  * `navigationService.onBotOpenSettings` interception) while adhering 100% to ADR 0023
  * external-plugin import parity.
  */
@@ -72,15 +72,15 @@ export const botModePlugin: Plugin.Object = {
     });
 
     ctx.shortcutService.register({
-      id: `${BOT_ENTRY_PLUGIN_ID}:toggle-side-drawer`,
+      id: `${BOT_ENTRY_PLUGIN_ID}:toggle-sidebar`,
       pluginId: BOT_ENTRY_PLUGIN_ID,
       key: "Ctrl+J",
-      label: "切换旁聊抽屉",
+      label: "收起或展开频道侧栏",
       allowInEditable: true,
       when: (sc) => isBotActive() && !sc.inTerminal,
       run: () => {
         const cur = botUiStore.get();
-        patchBotUi({ activeView: "chat", chatDrawerOpen: !cur.chatDrawerOpen });
+        patchBotUi({ sidebarCollapsed: !cur.sidebarCollapsed });
       },
     });
 

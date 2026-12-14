@@ -122,7 +122,7 @@ export function BotSearchDialog({
         snippet: preview || "独立旁聊会话",
         meta: new Date(st.updatedAt).toLocaleDateString("zh-CN"),
         onSelect: () =>
-          patchBotUi({ modal: null, activeView: "chat", activeSessionId: st.sessionId, chatDrawerOpen: true }),
+          patchBotUi({ modal: null, activeView: "chat", activeSessionId: st.sessionId, sidebarCollapsed: false }),
       });
     }
   }
@@ -176,7 +176,7 @@ export function BotSearchDialog({
             modal: null,
             activeView: "chat",
             activeSessionId: isMain ? null : rh.sessionId,
-            ...(!isMain ? { chatDrawerOpen: true } : {}),
+            ...(!isMain ? { sidebarCollapsed: false } : {}),
           });
         },
       });

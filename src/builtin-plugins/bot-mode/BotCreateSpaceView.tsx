@@ -38,7 +38,7 @@ export function BotCreateSpaceView({
             <button
               type="button"
               className="qj-muse-pill-btn"
-              onClick={() => patchBotUi({ activeView: "chat", chatDrawerOpen: true })}
+              onClick={() => patchBotUi({ activeView: "chat", sidebarCollapsed: false })}
             >
               <Menu size={15} strokeWidth={1.85} />
               <span>聊天</span>

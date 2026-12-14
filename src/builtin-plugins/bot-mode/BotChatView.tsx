@@ -3,7 +3,7 @@ import { botFeatureEpoch, botDataStore, botUiStore } from "./botUiAtoms";
 /**
  * Clean 1:1+ Meta Muse & OpenMausBot Conversational Canvas (`BotChatColumn`).
  *
- * Pairs the slide-out Side-Chat Drawer (`BotSideChatDrawer`), floating top frosted
+ * Pairs the floating top frosted
  * pills (`≡ 聊天`, model selector, `通话`, `🖥️` Computer toggle), avatar-free `22px`
  * bubbles with `[[options: ...]]` quick-choice buttons, and the bottom docked composer.
  */
@@ -19,7 +19,6 @@ import { BotChatMessageStream } from "./BotChatMessageStream";
 import { getMergedConnectorCatalog, resolveConnectorState } from "./botConnectorCatalog";
 import { BotChatFloatingTopbar, filterVisibleBotMessages } from "./BotChatThreadWidgets";
 import { encodeBotModelKey } from "./BotModelsSettingsPane";
-import { BotSideChatDrawer } from "./BotSideChatDrawer";
 import {
   openBotConnector, openBotFilePreview, openBotModal, patchBotUi, toBotSessionFile, useBotController, useBotSnapshot, useBotUiState,
 } from "./botStore";
@@ -203,7 +202,6 @@ export function BotChatColumn(props: {
   const sessionPendingApprovals = snapshot.pendingApprovals.filter(
     (apr) => !apr.sessionId || apr.sessionId === targetSessionId,
   );
-  const drawerVisible = ui.chatDrawerOpen || ui.chatDrawerPinned;
 
   const handleDraftChange = (next: string) => {
     patchBotUi({
@@ -317,13 +315,10 @@ export function BotChatColumn(props: {
 
   return (
     <div className={`qj-bot-chat-shell${compactSplit ? " is-compact-split" : ""}`}>
-      <BotSideChatDrawer ctx={ctx} isMainStreaming={isMain && isStreaming} />
-
       <div className="qj-bot-chat-col">
         <BotChatFloatingTopbar
           topTitle={topTitle}
           isMain={isMain}
-          drawerVisible={drawerVisible}
           compactSplit={compactSplit}
           rightPanelOpen={ui.rightPanelOpen}
           computerOpen={showRemoteComputerToggle && studioUi.expandedDesktop}
@@ -336,7 +331,6 @@ export function BotChatColumn(props: {
             defaultFallbackModel.provider !== "" ? defaultFallbackModel.label : undefined
           }
           onSelectPrimaryModel={(next) => void handleSelectPrimaryModel(next)}
-          onOpenDrawer={() => patchBotUi({ chatDrawerOpen: true })}
           onOpenModels={() => openBotModal("settings", "models")}
           onOpenApprovals={() => {
             patchBotUi({ activeView: "chat", rightPanelOpen: true, rightTab: "approvals" });

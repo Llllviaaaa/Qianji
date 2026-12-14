@@ -1,7 +1,7 @@
 /**
  * Frontend microkernel integration tests for Qianji Bot Mode (`bot-entry` + `core-shell`):
  * 1. Dual-mounted `Agent ⇄ Bot` shell attributes, `#mode-pill` capsule, `72px` `bot.rail`, & `bot.stage`.
- * 2. Clean 1:1 Muse state across `聊天` / `旁聊抽屉` / `动态` / `点子` / `目标` / `资源库` / `创建空间`.
+ * 2. Clean 1:1 Muse state across `聊天` / `频道侧栏` / `动态` / `点子` / `目标` / `资源库` / `创建空间`.
  * 3. Companion tabs (`动态` / `批准` / `身份` / `邮箱`), 9-tab Settings, and Virtual Server console.
  * 4. Bidirectional `Bot ⇄ Agent` task handoff (`#handoff-ribbon` + `bot-handoff-return` chip).
  */
@@ -188,7 +188,7 @@ describe("Bot Mode Frontend Microkernel & 1:1 Muse Integration", () => {
     expect(botHtml).not.toContain('data-testid="bot-interact-bar"');
     expect(botHtml).not.toContain('data-testid="bot-emote-strip"');
     expect(botHtml).toContain('data-testid="bot-vserver-pill"');
-    expect(botHtml).toContain('id="btn-toggle-chat-drawer"');
+    expect(botHtml).toContain('data-testid="bot-channels"');
     expect(botHtml).toContain('data-expression="calm"');
     expect(botHtml).toContain('data-action="idle"');
     expect(botHtml).toContain("已连接");
@@ -196,12 +196,13 @@ describe("Bot Mode Frontend Microkernel & 1:1 Muse Integration", () => {
     expect(botHtml).not.toContain("Qianji-Engine");
     expect(botHtml).not.toContain("Updated main companion conversation");
 
-    // Open Muse slide-out side-chat drawer
-    patchBotUi({ chatDrawerOpen: true });
-    const drawerHtml = harness.renderHtml();
-    expect(drawerHtml).toContain('data-testid="bot-side-drawer"');
-    expect(drawerHtml).toContain("主要聊天");
-    expect(drawerHtml).toContain("旁聊");
+    // The sidebar folds to a strip without the channel list
+    expect(botHtml).toContain("主聊天");
+    expect(botHtml).toContain("新建频道");
+    patchBotUi({ sidebarCollapsed: true });
+    expect(harness.renderHtml()).not.toContain('data-testid="bot-channels"');
+    expect(harness.renderHtml()).toContain('aria-label="展开侧栏"');
+    patchBotUi({ sidebarCollapsed: false });
 
     // Composer draft typing engages curious listening state & @App chip renders cleanly
     patchBotUi({ composerDraft: "帮我看看今天邮件", composerApps: ["github"] });

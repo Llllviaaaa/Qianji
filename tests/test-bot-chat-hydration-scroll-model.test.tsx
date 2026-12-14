@@ -245,7 +245,6 @@ describe("Bot Chat History Hydration, Model Routing Single Source of Truth & Top
       createElement(BotChatFloatingTopbar, {
         topTitle: "聊天",
         isMain: true,
-        drawerVisible: false,
         compactSplit: false,
         rightPanelOpen: true,
         pendingApprovalsCount: 0,
@@ -253,7 +252,6 @@ describe("Bot Chat History Hydration, Model Routing Single Source of Truth & Top
         availableModels: models,
         selectedPrimaryKey: "xai::grok-4.7",
         onSelectPrimaryModel: () => undefined,
-        onOpenDrawer: () => undefined,
         onOpenModels: () => undefined,
         onOpenApprovals: () => undefined,
         onOpenRightPanel: () => undefined,

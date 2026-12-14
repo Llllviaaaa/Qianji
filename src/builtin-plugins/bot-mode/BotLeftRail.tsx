@@ -1,10 +1,9 @@
-import { featuresOf, viewAvailable } from "./botFeatures";
 /**
- * 1:1+ Meta Muse Left Icon-Only Rail (`bot.rail` factory, `72px` fixed width).
+ * Bot left sidebar (`bot.rail` factory).
  *
- * Renders the top circular avatar return button on non-chat views, 7 vertically
- * centered `42px` circular icon buttons (`聊天 / 搜索 / 动态 / 点子 / 目标 / 资源库 / 创建空间`),
- * global `Ctrl+B` (`Cmd+B`) drawer shortcut, and the bottom `=` menu trigger.
+ * Avatar and name, the main chat, the channel section, and a `更多` menu that
+ * holds the other Bot views and settings. `Ctrl+B` (`Cmd+B`) folds it to a
+ * narrow strip.
  */
 import { useEffect, type ReactElement } from "react";
 import {
@@ -12,6 +11,8 @@ import {
   Lightbulb,
   MessageCircle,
   Newspaper,
+  PanelLeftClose,
+  PanelLeftOpen,
   Search,
   Shapes,
   SquareCheck,
@@ -20,6 +21,9 @@ import {
 import { useNavigationState } from "@qianji/client";
 import type { SlotComponentProps } from "@qianji/client-slots";
 import { BotCompanionAvatar } from "./BotAvatarArt";
+import { BotSidebarChannels } from "./BotSidebarChannels";
+import { featuresOf, viewAvailable } from "./botFeatures";
+import { isChannelUnread, markChannelSeen } from "./botChannelsModel";
 import {
   botUiStore,
   openBotConnector,
@@ -31,16 +35,15 @@ import {
 } from "./botStore";
 import { useDismissMenu } from "./useDismissMenu";
 
-type RailNavId = BotRailView | "search";
+type MenuNavId = Exclude<BotRailView, "chat"> | "search";
 
-interface RailNavItem {
-  readonly id: RailNavId;
+interface MenuNavItem {
+  readonly id: MenuNavId;
   readonly label: string;
   readonly Icon: typeof MessageCircle;
 }
 
-const RAIL_ITEMS: readonly RailNavItem[] = [
-  { id: "chat", label: "聊天", Icon: MessageCircle },
+const MENU_ITEMS: readonly MenuNavItem[] = [
   { id: "search", label: "搜索", Icon: Search },
   { id: "feed", label: "动态", Icon: Newspaper },
   { id: "ideas", label: "点子", Icon: Lightbulb },
@@ -74,37 +77,46 @@ export function BotLeftRail(
       ) {
         event.preventDefault();
         event.stopPropagation();
-        const cur = botUiStore.get();
-        const currentlyVisible = cur.chatDrawerOpen || cur.chatDrawerPinned;
-        patchBotUi({
-          activeView: "chat",
-          chatDrawerOpen: !currentlyVisible,
-          ...(currentlyVisible ? { chatDrawerPinned: false } : {}),
-        });
+        patchBotUi({ sidebarCollapsed: !botUiStore.get().sidebarCollapsed });
       }
     };
     window.addEventListener("keydown", onShortcut, true);
     return () => window.removeEventListener("keydown", onShortcut, true);
   }, [isBotShellActive]);
 
+  // Reading a channel clears its unread dot.
+  const openThread =
+    isBotShellActive && ui.activeView === "chat"
+      ? snapshot.sideThreads.find((th) => th.sessionId === ui.activeSessionId)
+      : undefined;
+  useEffect(() => {
+    if (openThread && isChannelUnread(openThread, ui.channelView)) {
+      patchBotUi({ channelView: markChannelSeen(ui.channelView, openThread) });
+    }
+  }, [openThread, ui.channelView]);
+
+  const collapsed = ui.sidebarCollapsed;
   const pendingCount = snapshot.pendingApprovals.length;
-  const showTopAvatar =
-    ui.activeView === "feed" ||
-    ui.activeView === "ideas" ||
-    ui.activeView === "goals" ||
-    ui.activeView === "library";
+  const features = featuresOf(snapshot);
+  const menuItems = MENU_ITEMS.filter(({ id }) => viewAvailable(features, id)).map((item) =>
+    item.id === "library" && !features.files ? { ...item, label: "空间" } : item,
+  );
+  const openView = menuItems.find((item) => item.id === ui.activeView);
+  const isMainActive =
+    ui.activeView === "chat" &&
+    (ui.activeSessionId === null || ui.activeSessionId === snapshot.mainSessionId);
 
   return (
     <aside
-      className="qj-bot-island-dock"
+      className={`qj-bot-island-dock qj-chan-sidebar${collapsed ? " is-collapsed" : ""}`}
       aria-label="千机分身导航栏"
       data-testid="bot-left-rail"
     >
-      <div className="qj-rail-top-slot">
-        {showTopAvatar && (
+      <div className="qj-chan-top">
+        {!collapsed && (
           <button
             type="button"
-            className="qj-rail-avatar-btn"
+            className="qj-chan-identity"
             title={`回到${snapshot.profile.displayName}聊天`}
             aria-label="打开完整聊天"
             onClick={() => patchBotUi({ activeView: "chat", modal: null, moreMenuOpen: false })}
@@ -112,68 +124,76 @@ export function BotLeftRail(
             <BotCompanionAvatar
               preset={snapshot.profile.avatarPreset}
               customDataUrl={snapshot.profile.customAvatarDataUrl}
-              size={40}
+              size={28}
               shape="circle"
             />
+            <span>{snapshot.profile.displayName}</span>
           </button>
         )}
+        <button
+          type="button"
+          className="qj-chan-action"
+          title={collapsed ? "展开侧栏 (Ctrl+B)" : "收起侧栏 (Ctrl+B)"}
+          aria-label={collapsed ? "展开侧栏" : "收起侧栏"}
+          onClick={() => patchBotUi({ sidebarCollapsed: !collapsed, moreMenuOpen: false })}
+        >
+          {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+        </button>
       </div>
 
-      <nav className="qj-island-group" aria-label="分身视图">
-        {RAIL_ITEMS.filter(({ id }) => viewAvailable(featuresOf(snapshot), id)).map(({ id, label: defaultLabel, Icon }) => {
-          const label = id === "library" && !featuresOf(snapshot).files ? "空间" : defaultLabel;
-          const isActive =
-            id === "search" ? ui.modal === "search" : ui.activeView === id && ui.modal === null;
-          return (
-            <button
-              key={id}
-              type="button"
-              data-bot-nav={id}
-              title={id === "chat" ? `${label} (Ctrl+B 切换侧栏)` : label}
-              aria-label={label}
-              aria-current={isActive && id !== "search" ? "page" : undefined}
-              className={`qj-island-slot${isActive ? " active" : ""}`}
-              onClick={() => {
-                if (id === "search") {
-                  openBotModal("search");
-                  return;
-                }
-                if (id === "chat" && ui.activeView === "chat" && ui.modal === null) {
-                  const isOpen = ui.chatDrawerOpen || ui.chatDrawerPinned;
-                  patchBotUi({
-                    chatDrawerOpen: !isOpen,
-                    ...(isOpen ? { chatDrawerPinned: false } : {}),
-                    moreMenuOpen: false,
-                  });
-                  return;
-                }
-                patchBotUi({ activeView: id, modal: null, moreMenuOpen: false });
-              }}
-            >
-              <Icon size={21} strokeWidth={1.75} aria-hidden="true" />
-              {id === "feed" && pendingCount > 0 && (
-                <span className="qj-island-badge" aria-hidden="true" />
-              )}
-            </button>
-          );
-        })}
-      </nav>
+      <button
+        type="button"
+        data-bot-nav="chat"
+        className={`qj-chan-main${isMainActive ? " active" : ""}`}
+        aria-label="主聊天"
+        aria-current={isMainActive ? "page" : undefined}
+        onClick={() => patchBotUi({ activeSessionId: null, activeView: "chat", modal: null, moreMenuOpen: false })}
+      >
+        <MessageCircle size={16} strokeWidth={1.75} aria-hidden="true" />
+        {!collapsed && <span>主聊天</span>}
+      </button>
 
-      <div className="qj-island-bottom">
+      {collapsed ? <div className="qj-chan-spacer" /> : <BotSidebarChannels ctx={props.ctx} />}
+
+      <div className="qj-chan-bottom">
         <div className="qj-bot-rail-more-anchor">
           <button
             type="button"
             data-bot-nav="more"
             title="更多与设置"
             aria-label="更多与设置"
-            className={`qj-island-slot${ui.moreMenuOpen ? " active" : ""}`}
+            className={`qj-chan-main${ui.moreMenuOpen || openView ? " active" : ""}`}
             onClick={() => patchBotUi({ moreMenuOpen: !ui.moreMenuOpen })}
           >
-            <Equal size={20} strokeWidth={1.85} aria-hidden="true" />
+            <Equal size={16} strokeWidth={1.85} aria-hidden="true" />
+            {!collapsed && <span>{openView ? `更多 · ${openView.label}` : "更多"}</span>}
+            {pendingCount > 0 && <span className="qj-chan-dot" aria-hidden="true" />}
           </button>
 
           {ui.moreMenuOpen && (
             <div className="qj-bot-more-popover" role="menu" aria-label="Bot 更多菜单">
+              {menuItems.map(({ id, label, Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="menuitem"
+                  data-bot-nav={id}
+                  aria-current={ui.activeView === id ? "page" : undefined}
+                  onClick={() => {
+                    if (id === "search") {
+                      openBotModal("search");
+                      return;
+                    }
+                    patchBotUi({ activeView: id, modal: null, moreMenuOpen: false });
+                  }}
+                >
+                  <span className="qj-chan-menu-label">
+                    <Icon size={15} strokeWidth={1.75} aria-hidden="true" />
+                    {label}
+                  </span>
+                </button>
+              ))}
+              <div className="qj-bot-menu-sep" />
               <button type="button" role="menuitem" onClick={() => openBotModal("settings", "features")}>
                 <span>功能中心</span>
               </button>
