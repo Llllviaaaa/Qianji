@@ -33,7 +33,7 @@
   - `plugins/`：Wave 7 拆解超大官方内置插件并将 `plugins/` 纳入文件规模棘轮。
 
 ### 3. 机械化门禁优先于文档口头约定
-所有治理不变量必须固化为 CI / Vitest / ESLint / Cargo 自动化检查（并在 `.github/workflows/ci.yml` 与 `.github/workflows/secret-scan.yml` 中同步覆盖 `main` 与 `master` 分支）：
+所有治理不变量必须固化为 CI / Vitest / ESLint / Cargo 自动化检查（并在 `.github/workflows/ci.yml` 与 `.github/workflows/secret-scan.yml` 中同步覆盖 `master` 与 `develop` 分支）：
 - **ESLint 升级**：将当前已为 0 告警的 `@typescript-eslint/no-explicit-any` 与 `no-console` 从 `"warn"` 提升为 `"error"`；将禁止直接调用槽位 `.render()` 的规则扩展至 `src/builtin-plugins/**`（显式豁免非槽位渲染器如 `mermaid.render` / Pixi `renderer.render`）。
 - **静态可达性门禁**：新增基于 TypeScript AST 的可达性测试，从 `src/main.tsx` 与 `src/dev/tauriStub.ts` 出发断言 `src/` 下不存在孤立死文件。
 - **Rust 显式导入门禁**：新增 Rust 卫生测试，断言 `src-tauri/src/**/*.rs` 中 `use crate::*;` 为 0 且无超限单体文件。
