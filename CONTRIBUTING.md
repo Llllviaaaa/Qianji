@@ -17,6 +17,14 @@ npm ci
 npm run tauri -- dev
 ```
 
+## Branches and pull requests
+
+- `master` is the default and release branch. `develop` is where work is integrated. Neither takes direct pushes, administrators included; both only change through a pull request that passes the required checks.
+- Do your work on a topic branch cut from `develop` (for example `feat/...`, `fix/...`, `chore/...`) and open a pull request into `develop`. Merge it with **Squash and merge**.
+- When `develop` has been verified, open a pull request from `develop` into `master` and merge it with **Create a merge commit**. A squash here would leave `develop` and `master` with different histories after every release.
+- Only `develop` may be the source of a pull request into `master`. The "Only develop may merge into master" check enforces this.
+- Dependabot opens its pull requests against `develop`.
+
 ## Required checks
 
 See [AGENTS.md](AGENTS.md) for architectural invariants, plugin development workflow, frontend CSS/component budgets, and the tri-end `AppSettings` checklist.

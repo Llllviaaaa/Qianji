@@ -1,0 +1,30 @@
+name: Branch flow
+
+# master only takes pull requests that come from develop in this repository.
+# GitHub's branch protection cannot restrict the source branch, so this job
+# does it; master's protection lists it as a required check.
+on:
+  pull_request:
+    branches: [master]
+    # `edited` also fires when the base branch of an open PR is changed to master.
+    types: [opened, reopened, synchronize, edited]
+
+permissions: {}
+
+jobs:
+  only-develop-into-master:
+    name: Only develop may merge into master
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check the source branch
+        env:
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          BASE_REPO: ${{ github.repository }}
+        run: |
+          if [ "$HEAD_REPO" != "$BASE_REPO" ] || [ "$HEAD_REF" != "develop" ]; then
+            echo "::error::Pull requests into master must come from develop in this repository (this one is from ${HEAD_REPO}:${HEAD_REF}). Open it against develop instead."
+            exit 1
+          fi
+          echo "OK: develop -> master"
