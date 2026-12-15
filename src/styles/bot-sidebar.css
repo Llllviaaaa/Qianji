@@ -10,7 +10,7 @@
 .qj-muse-drawer-search {
   height: 36px;
   padding: 0 10px 0 12px;
-  border-radius: 9999px;
+  border-radius: var(--qj-radius-pill);
   background: var(--qj-bg-subtle);
   border: 1px solid transparent;
   transition: border-color 150ms ease, background-color 150ms ease;
@@ -22,7 +22,7 @@
 }
 
 .qj-muse-drawer-search input {
-  font-size: 13px;
+  font-size: var(--qj-fs-sm);
 }
 
 /* ── Section frame ─────────────────────────────────────────────────────── */
@@ -51,7 +51,7 @@
   width: 26px;
   height: 26px;
   padding: 0;
-  border-radius: 8px;
+  border-radius: var(--qj-radius-sm);
   color: var(--qj-text-secondary);
 }
 
@@ -91,7 +91,7 @@
   height: 28px;
   padding: 0 2px 0 8px;
   color: var(--qj-text-secondary);
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
 }
 
 .qj-chan-head-title {
@@ -143,7 +143,7 @@
   gap: 5px;
   padding: 8px 10px 3px;
   color: var(--qj-text-muted);
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
 }
 
 .qj-chan-row {
@@ -151,7 +151,7 @@
   align-items: center;
   gap: 2px;
   padding-right: 3px;
-  border-radius: 8px;
+  border-radius: var(--qj-radius-sm);
 }
 
 /* The name lines up with the workspace names below. */
@@ -177,7 +177,7 @@
   height: 30px;
   padding: 0 6px 0 8px;
   color: var(--qj-text-primary);
-  font-size: 13px;
+  font-size: var(--qj-fs-sm);
   text-align: left;
 }
 
@@ -211,7 +211,7 @@
   place-items: center;
   width: 18px;
   height: 18px;
-  border-radius: 5px;
+  border-radius: var(--qj-radius-xs);
 }
 
 .qj-chan-icon {
@@ -251,13 +251,13 @@
   align-items: center;
   gap: 1px;
   color: var(--qj-text-muted);
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
 }
 
 .qj-chan-tag {
   flex: none;
   color: var(--qj-text-muted);
-  font-size: 11px;
+  font-size: var(--qj-fs-2xs);
 }
 
 .qj-chan-dot {
@@ -276,7 +276,7 @@
   margin: 0;
   padding: 6px 10px;
   color: var(--qj-text-muted);
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   line-height: 1.6;
 }
 
@@ -290,7 +290,7 @@
   max-height: calc(100% - 16px);
   overflow-y: auto;
   padding: 6px;
-  border-radius: 14px;
+  border-radius: var(--qj-radius-lg);
   background: var(--muse-dialog-bg);
   border: 1px solid var(--qj-border-default);
   box-shadow: var(--muse-elevation-popover);
@@ -304,11 +304,11 @@
   width: 100%;
   padding: 7px 10px;
   border: 0;
-  border-radius: 9px;
+  border-radius: var(--qj-radius-sm);
   background: transparent;
   color: var(--qj-text-primary);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--qj-fs-sm);
   text-align: left;
   cursor: pointer;
 }
@@ -329,7 +329,7 @@
 .qj-chan-menu-caption {
   padding: 6px 10px 2px;
   color: var(--qj-text-muted);
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
 }
 
 .qj-chan-swatches {

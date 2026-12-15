@@ -13,7 +13,7 @@
   max-width: calc(100vw - 24px);
   padding: 0;
   border: 1px solid var(--qj-border-strong);
-  border-radius: 18px;
+  border-radius: var(--qj-radius-lg);
   overflow: visible;
   display: flex;
   flex-direction: column;
@@ -62,7 +62,7 @@
   justify-content: space-between;
   gap: 8px;
   padding: 8px 12px 7px;
-  border-radius: 17px 17px 0 0;
+  border-radius: var(--qj-radius-lg) var(--qj-radius-lg) 0 0;
   border-bottom: 1px solid var(--qj-border-subtle);
   background: color-mix(in srgb, var(--qj-bg-subtle) 45%, transparent);
 }
@@ -79,7 +79,7 @@
   height: 22px;
   min-height: 22px;
   padding: 0;
-  border-radius: 6px;
+  border-radius: var(--qj-radius-xs);
   border: 1px solid transparent;
   background: transparent;
   color: var(--qj-text-muted);
@@ -116,7 +116,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-family: var(--qj-font-sans);
-  font-size: 11px;
+  font-size: var(--qj-fs-2xs);
   font-weight: 560;
   color: var(--qj-text-secondary);
   letter-spacing: 0.01em;
@@ -129,11 +129,11 @@
   min-width: 17px;
   height: 16px;
   padding: 0 5px;
-  border-radius: 999px;
+  border-radius: var(--qj-radius-pill);
   background: var(--qj-bg-subtle);
   color: var(--qj-text-muted);
   font-family: var(--qj-font-mono);
-  font-size: 10px;
+  font-size: var(--qj-fs-3xs);
   font-weight: 500;
 }
 
@@ -143,7 +143,7 @@
   gap: 8px;
   flex-shrink: 0;
   font-family: var(--qj-font-sans);
-  font-size: 10.5px;
+  font-size: var(--qj-fs-2xs);
   color: var(--qj-text-muted);
 }
 
@@ -160,11 +160,11 @@
   padding: 0 4px;
   min-width: 16px;
   height: 16px;
-  border-radius: 4px;
+  border-radius: var(--qj-radius-2xs);
   border: 1px solid var(--qj-border-default);
   background: var(--qj-bg-surface);
   font-family: var(--qj-font-mono);
-  font-size: 10px;
+  font-size: var(--qj-fs-3xs);
   line-height: 1;
   color: var(--qj-text-secondary);
 }
@@ -184,7 +184,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 5px;
-  border-radius: 0 0 17px 17px;
+  border-radius: 0 0 var(--qj-radius-lg) var(--qj-radius-lg);
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -200,7 +200,7 @@
 
 .codex-shot .command-menu-list::-webkit-scrollbar-thumb {
   background: var(--dsh-claude-scrollbar);
-  border-radius: 999px;
+  border-radius: var(--qj-radius-pill);
 }
 
 .codex-shot .command-menu-list::-webkit-scrollbar-thumb:hover {
@@ -210,7 +210,7 @@
 .codex-shot .command-menu-group-label {
   padding: 6px 9px 3px;
   font-family: var(--qj-font-sans);
-  font-size: 10.5px;
+  font-size: var(--qj-fs-2xs);
   font-weight: 560;
   color: var(--qj-text-muted);
   letter-spacing: 0.02em;
@@ -229,7 +229,7 @@
   min-height: 44px;
   padding: 7px 9px;
   border: 0;
-  border-radius: 11px;
+  border-radius: var(--qj-radius-md);
   outline: none;
   background: transparent;
   color: var(--qj-text-primary);
@@ -256,7 +256,7 @@
 .codex-shot .command-menu button.command-menu-item .command-item-icon {
   width: 28px;
   height: 28px;
-  border-radius: 8px;
+  border-radius: var(--qj-radius-sm);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -295,7 +295,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-family: var(--qj-font-mono);
-  font-size: 12.5px;
+  font-size: var(--qj-fs-sm);
   line-height: 18px;
   font-weight: 560;
   color: var(--qj-text-primary);
@@ -336,7 +336,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-family: var(--qj-font-mono);
-  font-size: 11px;
+  font-size: var(--qj-fs-2xs);
   line-height: 16px;
   font-weight: 450;
   color: var(--qj-text-muted);
@@ -348,7 +348,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-family: var(--qj-font-sans);
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   line-height: 16px;
   font-weight: 420;
   color: var(--qj-text-secondary);
@@ -367,10 +367,10 @@
   align-items: center;
   height: 19px;
   padding: 0 6.5px;
-  border-radius: 999px;
+  border-radius: var(--qj-radius-pill);
   border: 1px solid transparent;
   font-family: var(--qj-font-sans);
-  font-size: 10.5px;
+  font-size: var(--qj-fs-2xs);
   line-height: 1;
   font-weight: 520;
   background: var(--qj-bg-subtle);
@@ -404,11 +404,11 @@
   justify-content: center;
   width: 18px;
   height: 18px;
-  border-radius: 5px;
+  border-radius: var(--qj-radius-xs);
   border: 1px solid var(--qj-border-default);
   background: var(--qj-bg-surface);
   font-family: var(--qj-font-mono);
-  font-size: 10px;
+  font-size: var(--qj-fs-3xs);
   line-height: 1;
   color: var(--qj-text-secondary);
   opacity: 0;
@@ -429,7 +429,7 @@
   min-height: 36px;
   padding: 5px 9px;
   border: 0;
-  border-radius: 11px;
+  border-radius: var(--qj-radius-md);
   outline: none;
   background: transparent;
   color: var(--qj-text-primary);
@@ -456,7 +456,7 @@
 .codex-shot .command-menu button.mention-item .mention-item-icon {
   width: 26px;
   height: 26px;
-  border-radius: 7px;
+  border-radius: var(--qj-radius-sm);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -477,7 +477,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-family: var(--qj-font-mono);
-  font-size: 12.5px;
+  font-size: var(--qj-fs-sm);
   line-height: 18px;
   font-weight: 500;
   color: var(--qj-text-primary);
@@ -490,7 +490,7 @@
   direction: rtl;
   text-align: left;
   font-family: var(--qj-font-mono);
-  font-size: 11px;
+  font-size: var(--qj-fs-2xs);
   line-height: 16px;
   font-weight: 420;
   color: var(--qj-text-muted);
@@ -501,11 +501,11 @@
   align-items: center;
   height: 18px;
   padding: 0 5px;
-  border-radius: 5px;
+  border-radius: var(--qj-radius-xs);
   border: 1px solid var(--qj-border-default);
   background: var(--qj-bg-surface);
   font-family: var(--qj-font-mono);
-  font-size: 10px;
+  font-size: var(--qj-fs-3xs);
   line-height: 1;
   color: var(--qj-text-secondary);
   opacity: 0;
@@ -520,7 +520,7 @@
   padding: 12px 10px;
   text-align: center;
   font-family: var(--qj-font-sans);
-  font-size: 12.5px;
+  font-size: var(--qj-fs-sm);
   color: var(--qj-text-muted);
 }
 
@@ -570,7 +570,7 @@
   left: 50%;
   width: 2px;
   height: 28px;
-  border-radius: 999px;
+  border-radius: var(--qj-radius-pill);
   transform: translate(-50%, -50%);
   background: color-mix(in srgb, var(--qj-brand-primary) 70%, var(--qj-border-strong));
   opacity: 0;
@@ -590,7 +590,7 @@
   max-width: 680px;
   z-index: 95;
   padding: 9px 12px;
-  border-radius: 12px;
+  border-radius: var(--qj-radius-md);
   border: 1px solid var(--qj-border-strong);
   background: var(--qj-bg-elevated);
   color: var(--qj-text-primary);
@@ -610,14 +610,14 @@
 
 .codex-shot .command-menu-tooltip-name {
   font-family: var(--qj-font-mono);
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   font-weight: 600;
   color: var(--qj-text-primary);
 }
 
 .codex-shot .command-menu-tooltip-args {
   font-family: var(--qj-font-mono);
-  font-size: 11px;
+  font-size: var(--qj-fs-2xs);
   color: var(--qj-text-muted);
   overflow-wrap: anywhere;
 }
@@ -625,16 +625,16 @@
 .codex-shot .command-menu-tooltip-badge {
   margin-left: auto;
   font-family: var(--qj-font-sans);
-  font-size: 10.5px;
+  font-size: var(--qj-fs-2xs);
   color: var(--qj-text-secondary);
   background: var(--qj-bg-subtle);
   padding: 1px 6px;
-  border-radius: 999px;
+  border-radius: var(--qj-radius-pill);
 }
 
 .codex-shot .command-menu-tooltip-desc {
   font-family: var(--qj-font-sans);
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   line-height: 1.5;
   color: var(--qj-text-secondary);
   white-space: normal;

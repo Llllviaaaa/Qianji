@@ -4,7 +4,7 @@
   gap: 10px;
   padding: 13px 15px;
   border: 1px solid var(--qj-border-default);
-  border-radius: 12px;
+  border-radius: var(--qj-radius-md);
   background: var(--qj-bg-surface);
   color: var(--qj-text-primary);
   font: 13px/1.5 var(--qj-font-sans);
@@ -20,7 +20,7 @@
 
 .market-suggestions-panel :is(small, svg),
 .market-suggestion > span > span {
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   color: var(--qj-text-secondary);
 }
 
@@ -33,7 +33,7 @@
   align-items: center;
   gap: 8px;
   padding: 5px;
-  border-radius: 7px;
+  border-radius: var(--qj-radius-sm);
   border: 0;
   background: transparent;
   color: inherit;

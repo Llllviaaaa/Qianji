@@ -65,7 +65,7 @@
   max-width: 100%;
   padding: 0;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--qj-radius-sm);
   background: transparent;
   backdrop-filter: none;
   box-shadow: none;
@@ -83,7 +83,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 13px;
+  font-size: var(--qj-fs-sm);
   font-weight: 550;
 }
 
@@ -113,7 +113,7 @@
   border-top: 0;
   background: transparent;
   color: var(--qj-text-muted);
-  font-size: 11px;
+  font-size: var(--qj-fs-2xs);
   flex-shrink: 0;
 }
 
@@ -159,7 +159,7 @@
   height: 26px;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--qj-radius-xs);
   background: transparent;
   color: var(--qj-text-secondary);
   cursor: pointer;
@@ -240,7 +240,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 8px;
+  border-radius: var(--qj-radius-sm);
   background: color-mix(in srgb, var(--qj-brand-primary) 13%, transparent);
   border: 1.5px solid color-mix(in srgb, var(--qj-brand-primary) 65%, transparent);
   transition: inset 90ms ease;
@@ -268,12 +268,12 @@
 
 .pid-wb-drop-badge {
   padding: 4px 10px;
-  border-radius: 999px;
+  border-radius: var(--qj-radius-pill);
   background: var(--qj-bg-surface);
   border: 1px solid var(--qj-border-default);
   box-shadow: var(--qj-shadow-sm);
   color: var(--qj-text-primary);
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
   font-weight: 560;
   letter-spacing: 0.01em;
 }
@@ -283,12 +283,12 @@
   z-index: 95;
   pointer-events: none;
   padding: 5px 11px;
-  border-radius: 999px;
+  border-radius: var(--qj-radius-pill);
   background: var(--qj-bg-surface);
   border: 1px solid var(--qj-border-strong);
   box-shadow: var(--qj-shadow-md);
   color: var(--qj-text-primary);
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   font-weight: 560;
   white-space: nowrap;
 }
@@ -372,7 +372,7 @@ body.workspace-is-resizing .pid-right-workbench iframe {
 }
 
 .pid-wb-pane-title {
-  font-size: 12.5px;
+  font-size: var(--qj-fs-sm);
   font-weight: 560;
   color: var(--qj-text-primary);
   white-space: nowrap;
@@ -382,7 +382,7 @@ body.workspace-is-resizing .pid-right-workbench iframe {
 
 .pid-wb-pane-count {
   font-family: var(--qj-font-mono);
-  font-size: 11px;
+  font-size: var(--qj-fs-2xs);
   font-variant-numeric: tabular-nums;
   color: var(--qj-text-muted);
 }
@@ -406,7 +406,7 @@ body.workspace-is-resizing .pid-right-workbench iframe {
 .pid-wb-icon-btn.small {
   width: 22px;
   height: 22px;
-  border-radius: 5px;
+  border-radius: var(--qj-radius-xs);
 }
 
 .pid-wb-icon-btn.active {
@@ -442,7 +442,7 @@ body.workspace-is-resizing .pid-right-workbench iframe {
   z-index: 40;
   min-width: 176px;
   padding: 5px;
-  border-radius: 10px;
+  border-radius: var(--qj-radius-md);
   border: 1px solid var(--qj-border-default);
   background: var(--popover, var(--qj-bg-surface));
   box-shadow: var(--muse-elevation-popover);
@@ -457,7 +457,7 @@ body.workspace-is-resizing .pid-right-workbench iframe {
 
 .pid-wb-popover-label {
   padding: 4px 8px 2px;
-  font-size: 10.5px;
+  font-size: var(--qj-fs-2xs);
   font-weight: 560;
   color: var(--qj-text-muted);
 }
@@ -467,10 +467,10 @@ body.workspace-is-resizing .pid-right-workbench iframe {
   height: 28px;
   padding: 0 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--qj-radius-xs);
   background: transparent;
   color: var(--qj-text-primary);
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -507,7 +507,7 @@ body.workspace-is-resizing .pid-right-workbench iframe {
 }
 
 .pid-wb-claude-empty strong {
-  font-size: 12.5px;
+  font-size: var(--qj-fs-sm);
   font-weight: 560;
   color: var(--qj-text-primary);
 }
@@ -515,7 +515,7 @@ body.workspace-is-resizing .pid-right-workbench iframe {
 .pid-wb-claude-empty p {
   margin: 0;
   max-width: 240px;
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
   line-height: 1.5;
   color: var(--qj-text-muted);
 }
@@ -524,7 +524,7 @@ body.workspace-is-resizing .pid-right-workbench iframe {
   width: 38px;
   height: 38px;
   margin-bottom: 4px;
-  border-radius: 999px;
+  border-radius: var(--qj-radius-pill);
   background: var(--qj-bg-subtle);
   color: var(--qj-text-secondary);
   display: inline-flex;
@@ -539,7 +539,7 @@ body.workspace-is-resizing .pid-right-workbench iframe {
   flex-wrap: wrap;
   justify-content: center;
   gap: 4px;
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
   color: var(--qj-text-muted);
 }
 
@@ -548,7 +548,7 @@ body.workspace-is-resizing .pid-right-workbench iframe {
   border: 0;
   background: transparent;
   color: var(--qj-text-primary);
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
   font-weight: 560;
   cursor: pointer;
 }
@@ -671,7 +671,7 @@ body.workspace-is-resizing .pid-right-workbench iframe {
   z-index: 45;
   display: flex;
   flex-direction: column;
-  border-radius: 12px;
+  border-radius: var(--qj-radius-md);
   border: 1px solid var(--qj-border-default);
   background: var(--popover, var(--qj-bg-surface));
   box-shadow: var(--muse-elevation-popover);
@@ -690,11 +690,11 @@ body.workspace-is-resizing .pid-right-workbench iframe {
   gap: 5px;
   height: 25px;
   padding: 0 9px;
-  border-radius: 6px;
+  border-radius: var(--qj-radius-xs);
   border: 1px solid var(--qj-border-default);
   background: transparent;
   color: var(--qj-text-secondary);
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
   font-weight: 500;
   cursor: pointer;
 }
@@ -738,7 +738,7 @@ body.workspace-is-resizing .pid-right-workbench iframe {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   font-weight: 560;
   color: var(--qj-text-primary);
 }
@@ -748,7 +748,7 @@ body.workspace-is-resizing .pid-right-workbench iframe {
   border: 0;
   background: transparent;
   color: var(--qj-text-secondary);
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
   font-weight: 500;
   cursor: pointer;
 }
@@ -759,7 +759,7 @@ body.workspace-is-resizing .pid-right-workbench iframe {
 
 .pid-wb-inspector-empty {
   margin: 0;
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
   line-height: 1.45;
   color: var(--qj-text-muted);
 }
@@ -779,14 +779,14 @@ body.workspace-is-resizing .pid-right-workbench iframe {
   border: 0;
   background: transparent;
   color: var(--qj-text-primary);
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   text-align: left;
   min-width: 0;
 }
 
 .pid-wb-env-row.is-folder {
   cursor: pointer;
-  border-radius: 5px;
+  border-radius: var(--qj-radius-xs);
   padding: 2px 4px;
   margin: 0 -4px;
 }
@@ -812,14 +812,14 @@ body.workspace-is-resizing .pid-right-workbench iframe {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
   color: var(--qj-text-muted);
 }
 
 .pid-wb-env-branch {
   margin-left: auto;
   font-family: var(--qj-font-mono);
-  font-size: 10.5px;
+  font-size: var(--qj-fs-2xs);
   color: var(--qj-text-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -835,7 +835,7 @@ body.workspace-is-resizing .pid-right-workbench iframe {
 
 .pid-wb-inspector-metric {
   font-family: var(--qj-font-mono);
-  font-size: 11px;
+  font-size: var(--qj-fs-2xs);
   color: var(--qj-text-secondary);
   font-variant-numeric: tabular-nums;
 }
@@ -851,14 +851,14 @@ body.workspace-is-resizing .pid-right-workbench iframe {
 .pid-wb-progress-track {
   width: 100%;
   height: 4px;
-  border-radius: 999px;
+  border-radius: var(--qj-radius-pill);
   background: var(--qj-bg-subtle);
   overflow: hidden;
 }
 
 .pid-wb-progress-fill {
   height: 100%;
-  border-radius: 999px;
+  border-radius: var(--qj-radius-pill);
   background: var(--qj-brand-primary);
   transition: width 220ms ease;
 }
@@ -876,7 +876,7 @@ body.workspace-is-resizing .pid-right-workbench iframe {
   align-items: baseline;
   justify-content: space-between;
   gap: 6px;
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
   color: var(--qj-text-secondary);
   font-variant-numeric: tabular-nums;
 }
@@ -893,10 +893,10 @@ body.workspace-is-resizing .pid-right-workbench iframe {
   gap: 4px;
   height: 21px;
   padding: 0 7px;
-  border-radius: 999px;
+  border-radius: var(--qj-radius-pill);
   background: var(--qj-bg-subtle);
   color: var(--qj-text-secondary);
-  font-size: 11px;
+  font-size: var(--qj-fs-2xs);
   border: 0;
 }
 
@@ -922,14 +922,14 @@ body.workspace-is-resizing .pid-right-workbench iframe {
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   min-width: 0;
 }
 
 .pid-wb-status-dot {
   width: 6px;
   height: 6px;
-  border-radius: 999px;
+  border-radius: var(--qj-radius-pill);
   flex-shrink: 0;
   background: var(--qj-text-muted);
 }
@@ -972,7 +972,7 @@ body.workspace-is-resizing .pid-right-workbench iframe {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   color: var(--qj-text-primary);
 }
 
@@ -984,7 +984,7 @@ body.workspace-is-resizing .pid-right-workbench iframe {
   border: 0;
   background: transparent;
   color: var(--qj-text-muted);
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
   font-weight: 500;
   cursor: pointer;
 }
@@ -1000,14 +1000,14 @@ body.workspace-is-resizing .pid-right-workbench iframe {
 }
 
 .pid-wb-diag-meta {
-  font-size: 11px;
+  font-size: var(--qj-fs-2xs);
   color: var(--qj-text-muted);
 }
 
 /* ── Diff Inline Comments & Review Submit Loop ────────────────────────── */
 
 .pid-wb-diff-card {
-  border-radius: 10px;
+  border-radius: var(--qj-radius-md);
   border-color: var(--qj-border-default);
 }
 
@@ -1024,7 +1024,7 @@ body.workspace-is-resizing .pid-right-workbench iframe {
   height: 17px;
   margin: 1px 0 1px 3px;
   border: 1px solid var(--qj-border-strong);
-  border-radius: 5px;
+  border-radius: var(--qj-radius-xs);
   background: var(--qj-bg-surface);
   color: var(--qj-text-secondary);
   cursor: pointer;
@@ -1054,7 +1054,7 @@ body.workspace-is-resizing .pid-right-workbench iframe {
 .pid-wb-inline-comment-box {
   margin: 6px 10px;
   padding: 9px 10px;
-  border-radius: 10px;
+  border-radius: var(--qj-radius-md);
   border: 1px solid var(--qj-border-default);
   background: var(--qj-bg-surface);
   font-family: var(--qj-font-sans);
@@ -1086,17 +1086,17 @@ body.workspace-is-resizing .pid-right-workbench iframe {
   align-items: center;
   flex-wrap: wrap;
   gap: 5px;
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
   font-weight: 560;
   color: var(--qj-text-primary);
 }
 
 .pid-wb-priority-pill {
   font-family: var(--qj-font-mono);
-  font-size: 10px;
+  font-size: var(--qj-fs-3xs);
   font-weight: 600;
   padding: 1px 5px;
-  border-radius: 4px;
+  border-radius: var(--qj-radius-2xs);
   background: color-mix(in srgb, var(--qj-status-warning) 18%, transparent);
   color: var(--qj-status-warning);
 }
@@ -1112,12 +1112,12 @@ body.workspace-is-resizing .pid-right-workbench iframe {
   resize: vertical;
   min-height: 54px;
   padding: 6px 8px;
-  border-radius: 7px;
+  border-radius: var(--qj-radius-sm);
   border: 1px solid var(--qj-border-strong);
   background: var(--qj-bg-app);
   color: var(--qj-text-primary);
   font-family: var(--qj-font-sans);
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   line-height: 1.45;
   outline: none;
 }
@@ -1128,7 +1128,7 @@ body.workspace-is-resizing .pid-right-workbench iframe {
 
 .pid-wb-inline-comment-body {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   line-height: 1.48;
   color: var(--qj-text-secondary);
   white-space: pre-wrap;
@@ -1157,7 +1157,7 @@ body.workspace-is-resizing .pid-right-workbench iframe {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
 }
 
 /* ── Browser Preview Viewports & Feedback Loop ────────────────────────── */
@@ -1191,11 +1191,11 @@ body.workspace-is-resizing .pid-right-workbench iframe {
   min-width: 0;
   height: 28px;
   padding: 0 9px;
-  border-radius: 7px;
+  border-radius: var(--qj-radius-sm);
   border: 1px solid var(--qj-border-strong);
   background: var(--qj-bg-app);
   color: var(--qj-text-primary);
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   outline: none;
 }
 
@@ -1220,7 +1220,7 @@ body.workspace-is-resizing .pid-right-workbench iframe {
   width: 390px;
   max-width: 100%;
   margin: 12px auto;
-  border-radius: 12px;
+  border-radius: var(--qj-radius-md);
   border: 1px solid var(--qj-border-strong);
   overflow: hidden;
   box-shadow: var(--pi-shadow-card);

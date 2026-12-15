@@ -24,7 +24,7 @@
   height: 29px;
   margin: 0;
   padding: 0 5px 0 6px;
-  border-radius: 7px;
+  border-radius: var(--qj-radius-sm);
   display: flex;
   align-items: center;
   gap: 3px;
@@ -50,7 +50,7 @@
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--qj-radius-xs);
   background: transparent;
   color: var(--qj-text-muted);
   display: inline-grid;
@@ -102,7 +102,7 @@
   margin: 0;
   padding: 0 4px 0 2px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--qj-radius-xs);
   background: transparent;
   display: flex;
   align-items: center;
@@ -122,7 +122,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-family: var(--font-ui);
-  font-size: 12.5px;
+  font-size: var(--qj-fs-sm);
   font-weight: 600;
   line-height: 18px;
   color: color-mix(in srgb, var(--qj-text-primary) 86%, var(--qj-text-secondary));
@@ -143,10 +143,10 @@
   flex: 0 0 auto;
   margin-left: 2px;
   padding: 0 5px;
-  border-radius: 999px;
+  border-radius: var(--qj-radius-pill);
   background: color-mix(in srgb, var(--qj-text-primary) 7%, transparent);
   color: var(--qj-text-muted);
-  font-size: 10.5px;
+  font-size: var(--qj-fs-2xs);
   font-weight: 500;
   line-height: 16px;
   font-variant-numeric: tabular-nums;
@@ -175,7 +175,7 @@
   height: 22px;
   padding: 0;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--qj-radius-xs);
   background: transparent;
   color: var(--qj-text-muted);
   display: grid;
@@ -214,7 +214,7 @@
   padding: 4px 8px 3px;
   color: var(--qj-text-muted);
   font-family: var(--font-ui);
-  font-size: 11px;
+  font-size: var(--qj-fs-2xs);
   font-weight: 560;
   line-height: 16px;
   user-select: none;
@@ -237,7 +237,7 @@
   position: relative;
   width: 100%;
   min-height: 30px;
-  border-radius: 7px;
+  border-radius: var(--qj-radius-sm);
 }
 
 .codex-shot .thread-row-bar {
@@ -246,7 +246,7 @@
   width: 100%;
   height: 30px;
   min-height: 30px;
-  border-radius: 7px;
+  border-radius: var(--qj-radius-sm);
   transition: background-color 120ms ease;
 }
 
@@ -273,7 +273,7 @@
   min-height: 30px;
   padding: 0 7px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--qj-radius-sm);
   background: transparent;
   box-shadow: none;
   display: flex;
@@ -281,7 +281,7 @@
   gap: 6px;
   color: var(--qj-text-secondary);
   font-family: var(--font-ui);
-  font-size: 12.5px;
+  font-size: var(--qj-fs-sm);
   font-weight: 440;
   line-height: 18px;
   text-align: left;
@@ -326,17 +326,17 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   padding: 1px 5px;
-  border-radius: 4px;
+  border-radius: var(--qj-radius-2xs);
   background: color-mix(in srgb, var(--qj-text-primary) 5.5%, transparent);
   color: var(--qj-text-muted);
-  font-size: 10.5px;
+  font-size: var(--qj-fs-2xs);
   line-height: 15px;
 }
 
 .codex-shot .thread-row-time {
   flex: 0 0 auto;
   color: var(--qj-text-muted);
-  font-size: 11px;
+  font-size: var(--qj-fs-2xs);
   line-height: 16px;
   font-variant-numeric: tabular-nums;
 }
@@ -388,7 +388,7 @@
   height: 22px;
   padding: 0;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--qj-radius-xs);
   background: transparent;
   color: var(--qj-text-muted);
   display: grid;
@@ -424,7 +424,7 @@
   height: 25px;
   flex: 1;
   border: 1px solid var(--qj-border-strong);
-  border-radius: 6px;
+  border-radius: var(--qj-radius-xs);
   outline: 0;
   background: var(--qj-bg-surface);
   color: var(--qj-text-primary);
@@ -441,7 +441,7 @@
   width: 22px;
   height: 22px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--qj-radius-xs);
   background: transparent;
   color: var(--qj-text-muted);
   display: grid;
@@ -462,10 +462,10 @@
   margin-top: 2px;
   padding: 0 7px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--qj-radius-xs);
   background: transparent;
   color: var(--qj-text-muted);
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
   cursor: pointer;
   text-align: left;
   transition: background-color 120ms ease, color 120ms ease;
@@ -507,7 +507,7 @@
   height: 100%;
   padding: 0 6px 0 8px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--qj-radius-sm);
   background: transparent;
   color: inherit;
   display: flex;
@@ -524,10 +524,10 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   padding: 1px 5px;
-  border-radius: 4px;
+  border-radius: var(--qj-radius-2xs);
   background: color-mix(in srgb, var(--qj-text-primary) 5.5%, transparent);
   color: var(--qj-text-muted);
-  font-size: 10.5px;
+  font-size: var(--qj-fs-2xs);
   line-height: 15px;
 }
 

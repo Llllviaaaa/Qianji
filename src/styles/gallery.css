@@ -17,7 +17,7 @@
 /* ── Buttons: a damped spring and a 0.97 press detent ─────────────────── */
 
 .qj-btn {
-  border-radius: 999px;
+  border-radius: var(--qj-radius-pill);
 }
 
 .qj-btn,
@@ -84,7 +84,7 @@
   display: inline-flex;
   gap: 6px;
   font-family: var(--dshc-font-code);
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0;
 }
@@ -102,7 +102,7 @@
 /* Edit rows keep their stat coloured at rest; it is the one number worth scanning for. */
 .codex-shot .dshc-diff-stat {
   margin-left: 8px;
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   font-variant-numeric: tabular-nums;
   transform: none;
 }
@@ -127,7 +127,7 @@
 .codex-shot .dshc-changes {
   margin-top: 14px;
   border: 1px solid var(--qj-border-default);
-  border-radius: 12px;
+  border-radius: var(--qj-radius-md);
   background: var(--qj-bg-app);
   overflow: hidden;
 }
@@ -140,7 +140,7 @@
   padding: 10px 14px;
   border-bottom: 1px solid var(--qj-border-subtle);
   background: var(--qj-bg-subtle);
-  font-size: 12.5px;
+  font-size: var(--qj-fs-sm);
   font-weight: 600;
   color: var(--dshc-label-primary);
 }
@@ -166,7 +166,7 @@
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: 13px;
+  font-size: var(--qj-fs-sm);
   text-align: left;
   cursor: pointer;
   transition: background-color 160ms var(--qj-ease);
@@ -203,7 +203,7 @@
   min-width: 0;
   overflow: hidden;
   color: var(--dshc-label-tertiary);
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   text-overflow: ellipsis;
   white-space: nowrap;
   direction: rtl;
@@ -213,10 +213,10 @@
 .codex-shot .dshc-changes-new {
   flex: none;
   padding: 1px 7px;
-  border-radius: 999px;
+  border-radius: var(--qj-radius-pill);
   background: color-mix(in srgb, var(--dshc-success) 14%, transparent);
   color: var(--dshc-success);
-  font-size: 11px;
+  font-size: var(--qj-fs-2xs);
   font-weight: 600;
 }
 
@@ -224,7 +224,7 @@
   padding: 8px 14px;
   border-top: 1px solid var(--qj-border-subtle);
   color: var(--dshc-label-tertiary);
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
 }
 
 /* ── Conversation: code, diff and read cards match the change card ─────── */
@@ -232,9 +232,9 @@
 .codex-shot .dshc-code-card,
 .codex-shot .dshc-io-card {
   border-color: var(--qj-border-default);
-  border-radius: 12px;
+  border-radius: var(--qj-radius-md);
   background: var(--qj-bg-app);
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   line-height: 20px;
 }
 
@@ -242,7 +242,7 @@
   padding: 8px 14px;
   border-bottom-color: var(--qj-border-subtle);
   background: var(--qj-bg-subtle);
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
 }
 
 .codex-shot .dshc-code-card-title {
@@ -295,7 +295,7 @@
 .codex-shot .work-surface {
   margin: 0 10px 10px;
   border: 0;
-  border-radius: 14px;
+  border-radius: var(--qj-radius-lg);
   background: var(--qj-bg-app);
   box-shadow: var(--qj-shadow-sheet);
   overflow: hidden;
@@ -335,7 +335,7 @@
 .codex-shot .composer-card[data-composer-variant="hero"],
 .codex-shot .composer-card[data-composer-variant="inline"] {
   border-color: transparent;
-  border-radius: 22px;
+  border-radius: var(--qj-radius-xl);
   background: var(--qj-bg-app);
   backdrop-filter: none;
   box-shadow: var(--qj-shadow-float), var(--qj-highlight);
@@ -401,7 +401,7 @@
 /* Floating menus read as glass: translucent, blurred, ringed. */
 .codex-shot :is(.permission-menu, .model-picker-menu, .composer-actions-menu, .command-menu, .sidebar-popover) {
   border-color: transparent;
-  border-radius: 14px;
+  border-radius: var(--qj-radius-lg);
   background: color-mix(in srgb, var(--qj-bg-app) 86%, transparent);
   backdrop-filter: saturate(180%) blur(24px);
   box-shadow: var(--qj-shadow-float);
@@ -449,7 +449,7 @@
 
 /* Inline code: a ringed chip, not a tinted smear. */
 .codex-shot .dshc-md .markdown-body :not(pre) > code {
-  border-radius: 6px;
+  border-radius: var(--qj-radius-xs);
   box-shadow: 0 0 0 0.5px var(--qj-hairline);
 }
 
@@ -493,7 +493,7 @@
 }
 
 .codex-shot .new-task-screen.dsh-claude-home .composer-card ~ * button {
-  border-radius: 999px;
+  border-radius: var(--qj-radius-pill);
   box-shadow: 0 0 0 0.5px var(--qj-hairline);
 }
 
@@ -518,7 +518,7 @@
 
 .codex-shot ::-webkit-scrollbar-thumb {
   border: 3px solid transparent;
-  border-radius: 999px;
+  border-radius: var(--qj-radius-pill);
   background-clip: content-box;
   background-color: transparent;
   transition: background-color var(--qj-dur-control) var(--qj-ease);
@@ -534,7 +534,7 @@
 
 /* Keycaps read as keys. */
 .codex-shot kbd {
-  border-radius: 6px;
+  border-radius: var(--qj-radius-xs);
   box-shadow: var(--qj-highlight), 0 0 0 0.5px var(--qj-hairline), 0 1px 0 var(--qj-hairline);
 }
 
@@ -551,7 +551,7 @@
 .settings-center.is-page .settings-content {
   margin: 0 10px 10px 0;
   border-color: transparent;
-  border-radius: 14px;
+  border-radius: var(--qj-radius-lg);
   box-shadow: var(--qj-shadow-sheet);
 }
 
@@ -587,7 +587,7 @@
 
 .qj-muse-pill-composer {
   border-color: transparent;
-  border-radius: 22px;
+  border-radius: var(--qj-radius-xl);
   background-color: var(--qj-bg-app);
   background-image: none;
   box-shadow: var(--qj-shadow-float), var(--qj-highlight);
@@ -608,7 +608,7 @@
 .qj-hero-starter-capsule {
   border-color: transparent;
   background: var(--muse-soft-fill);
-  font-size: 12.5px;
+  font-size: var(--qj-fs-sm);
   font-weight: 490;
   transition:
     transform var(--qj-dur-release) var(--qj-ease-spring),

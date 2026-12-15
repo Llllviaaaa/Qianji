@@ -18,7 +18,7 @@
   max-width: min(360px, calc(100vw - 16px));
   padding: 5px;
   border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
-  border-radius: 10px;
+  border-radius: var(--qj-radius-md);
   background: var(--popover, var(--panel));
   color: var(--text);
   box-shadow:
@@ -39,7 +39,7 @@
 .file-context-menu-section {
   padding: 7px 8px 3px;
   color: var(--text-3);
-  font-size: 11px;
+  font-size: var(--qj-fs-2xs);
 }
 
 .file-context-menu-separator {
@@ -57,7 +57,7 @@
   gap: 8px;
   padding: 5px 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--qj-radius-xs);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -109,11 +109,11 @@
   padding: 0 8px;
   gap: 5px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--qj-radius-xs);
   background: var(--panel-soft);
   color: var(--text-2);
   font-family: var(--code-font);
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
   font-variant-numeric: tabular-nums;
 }
 
@@ -150,7 +150,7 @@
 
 .codex-shot .tool-hit.is-openable {
   cursor: pointer;
-  border-radius: 5px;
+  border-radius: var(--qj-radius-xs);
 }
 
 .codex-shot .tool-hit.is-openable:hover {
@@ -166,7 +166,7 @@
   align-items: stretch;
   overflow: hidden;
   border: 1px solid var(--border-strong, var(--border));
-  border-radius: 6px;
+  border-radius: var(--qj-radius-xs);
   background: var(--panel);
   box-shadow: var(--pi-bevel-top), 0 1px 2px rgba(0, 0, 0, 0.04);
 }
@@ -188,7 +188,7 @@
 .codex-shot .git-action-main {
   gap: 6px;
   padding: 0 8px;
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   font-weight: 500;
   white-space: nowrap;
 }
@@ -204,7 +204,7 @@
   padding: 0 4px;
   display: inline-grid;
   place-items: center;
-  border-radius: 4px;
+  border-radius: var(--qj-radius-2xs);
   background: color-mix(in srgb, var(--accent) 15%, var(--panel-soft));
   color: var(--accent);
   font: 600 10px/1 var(--code-font);
@@ -243,7 +243,7 @@
 .codex-shot .git-action-branch strong {
   overflow: hidden;
   color: var(--text);
-  font-size: 12.5px;
+  font-size: var(--qj-fs-sm);
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -251,13 +251,13 @@
 
 .codex-shot .git-action-branch small {
   color: var(--text-3);
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
 }
 
 .codex-shot .git-action-note {
   padding: 2px 8px 4px 30px;
   color: var(--yellow);
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
 }
 
 .codex-shot .commit-dialog-backdrop {
@@ -277,11 +277,11 @@
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--qj-radius-md);
   background: var(--app);
   color: var(--text);
   box-shadow: 0 24px 64px rgb(0 0 0 / .28);
-  font-size: 13px;
+  font-size: var(--qj-fs-sm);
 }
 
 .codex-shot .commit-dialog > header,
@@ -299,7 +299,7 @@
 }
 
 .codex-shot .commit-dialog > header strong {
-  font-size: 14px;
+  font-size: var(--qj-fs-md);
 }
 
 .codex-shot .commit-dialog > footer {
@@ -314,8 +314,8 @@
 .codex-shot .commit-dialog .secondary-button {
   min-height: 32px;
   padding: 0 14px;
-  border-radius: 8px;
-  font-size: 13px;
+  border-radius: var(--qj-radius-sm);
+  font-size: var(--qj-fs-sm);
   font-weight: 500;
 }
 
@@ -355,7 +355,7 @@
   overflow: hidden;
   color: var(--text);
   font-family: var(--code-font);
-  font-size: 12.5px;
+  font-size: var(--qj-fs-sm);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -365,7 +365,7 @@
   gap: 8px;
   padding: 10px 12px;
   border: 1px solid color-mix(in srgb, var(--yellow) 40%, var(--border));
-  border-radius: 8px;
+  border-radius: var(--qj-radius-sm);
   background: color-mix(in srgb, var(--yellow) 8%, var(--app));
 }
 
@@ -389,7 +389,7 @@
   box-sizing: border-box;
   padding: 6px 10px;
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  border-radius: var(--qj-radius-sm);
   background: var(--app);
   color: var(--text);
   font: 13px/1.5 var(--code-font);
@@ -413,7 +413,7 @@
 
 .codex-shot .commit-dialog-files-head {
   color: var(--text-2);
-  font-size: 12.5px;
+  font-size: var(--qj-fs-sm);
 }
 
 .codex-shot .commit-dialog-files ul {
@@ -423,7 +423,7 @@
   overflow-y: auto;
   list-style: none;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--qj-radius-sm);
 }
 
 .codex-shot .commit-dialog-files li {
@@ -432,7 +432,7 @@
   align-items: center;
   gap: 8px;
   padding: 0 6px;
-  border-radius: 6px;
+  border-radius: var(--qj-radius-xs);
 }
 
 .codex-shot .commit-dialog-files li:hover {
@@ -448,7 +448,7 @@
   flex: 0 0 auto;
   min-width: 40px;
   color: var(--text-3);
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
   font-style: normal;
 }
 
@@ -466,7 +466,7 @@
   min-width: 0;
   overflow: hidden;
   font-family: var(--code-font);
-  font-size: 12.5px;
+  font-size: var(--qj-fs-sm);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -499,7 +499,7 @@
   align-items: center;
   justify-content: space-between;
   color: var(--text-2);
-  font-size: 12.5px;
+  font-size: var(--qj-fs-sm);
 }
 
 .codex-shot .commit-dialog-message-head button {
@@ -509,10 +509,10 @@
   gap: 5px;
   padding: 0 9px;
   border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: var(--qj-radius-sm);
   background: var(--app);
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   cursor: pointer;
 }
 
@@ -528,7 +528,7 @@
 .codex-shot .commit-dialog-hint {
   margin: 0;
   color: var(--text-3);
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
 }
 
 .codex-shot .commit-dialog-error {
@@ -537,7 +537,7 @@
   padding: 8px 10px;
   overflow: auto;
   border: 1px solid color-mix(in srgb, var(--red) 35%, var(--border));
-  border-radius: 8px;
+  border-radius: var(--qj-radius-sm);
   background: color-mix(in srgb, var(--red) 6%, var(--app));
   color: var(--text);
   font: 12px/1.5 var(--code-font);

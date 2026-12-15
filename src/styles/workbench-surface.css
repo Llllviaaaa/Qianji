@@ -55,7 +55,7 @@
 /* ── 3. Zero-Gap Resizer & Recessed Workbench Shell ────────────────────── */
 
 .pid-right-resizer { width: 6px; margin-left: -3px; margin-right: -3px; z-index: 18; }
-.pid-right-resizer::after { left: 2px; width: 2px; border-radius: 999px; }
+.pid-right-resizer::after { left: 2px; width: 2px; border-radius: var(--qj-radius-pill); }
 .pid-right-resizer:hover::after,
 .pid-right-resizer:focus-visible::after,
 body.workspace-is-resizing .pid-right-resizer::after { background: var(--qj-brand-primary); }
@@ -104,7 +104,7 @@ body.workspace-is-resizing .pid-right-resizer::after { background: var(--qj-bran
   height: 26px;
   padding: 0 6px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--qj-radius-xs);
   background: transparent;
   display: inline-flex;
   align-items: center;
@@ -139,7 +139,7 @@ body.workspace-is-resizing .pid-right-resizer::after { background: var(--qj-bran
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 5px;
-  border-radius: 10px;
+  border-radius: var(--qj-radius-md);
   border: 1px solid var(--qj-border-default);
   background: var(--popover, var(--qj-bg-surface));
   box-shadow: var(--muse-elevation-popover);
@@ -158,10 +158,10 @@ body.workspace-is-resizing .pid-right-resizer::after { background: var(--qj-bran
   height: 28px;
   padding: 0 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--qj-radius-xs);
   background: transparent;
   color: var(--qj-text-primary);
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -172,7 +172,7 @@ body.workspace-is-resizing .pid-right-resizer::after { background: var(--qj-bran
 
 .pid-wb-switcher-item:hover { background: var(--qj-bg-hover); }
 .pid-wb-switcher-item.active { background: var(--qj-bg-active); font-weight: 560; }
-.pid-wb-switcher-hint { margin-left: auto; font-size: 10.5px; color: var(--qj-text-muted); flex-shrink: 0; }
+.pid-wb-switcher-hint { margin-left: auto; font-size: var(--qj-fs-2xs); color: var(--qj-text-muted); flex-shrink: 0; }
 
 .pid-wb-switcher-split-btn {
   flex: 0 0 26px;
@@ -180,7 +180,7 @@ body.workspace-is-resizing .pid-right-resizer::after { background: var(--qj-bran
   height: 26px;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--qj-radius-xs);
   background: transparent;
   color: var(--qj-text-muted);
   display: inline-flex;
@@ -208,7 +208,7 @@ body.workspace-is-resizing .pid-right-resizer::after { background: var(--qj-bran
 
 .pid-right-workbench .pid-wb-inspector-section {
   padding: 11px 12px;
-  border-radius: 9px;
+  border-radius: var(--qj-radius-sm);
   border: 1px solid var(--qj-border-default);
   background: var(--qj-wb-card-bg);
 }
@@ -223,7 +223,7 @@ body.workspace-is-resizing .pid-right-resizer::after { background: var(--qj-bran
   margin-left: auto;
   padding-left: 6px;
   font-family: var(--qj-font-mono);
-  font-size: 10.5px;
+  font-size: var(--qj-fs-2xs);
   color: var(--qj-text-muted);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -239,7 +239,7 @@ body.workspace-is-resizing .pid-right-resizer::after { background: var(--qj-bran
 }
 
 .pid-right-workbench .pid-wb-tree-filterbar { background: transparent; gap: 3px; }
-.pid-right-workbench .pid-wb-tree-row { margin: 1px 5px; border-radius: 6px; }
+.pid-right-workbench .pid-wb-tree-row { margin: 1px 5px; border-radius: var(--qj-radius-xs); }
 .pid-right-workbench .pid-wb-tree-row:hover { background: var(--qj-bg-hover); }
 .pid-right-workbench .pid-wb-tree-row.active { background: color-mix(in srgb, var(--qj-brand-primary) 14%, var(--qj-bg-active)); }
 .pid-right-workbench .pid-wb-tree-list[role="group"] { position: relative; }
@@ -272,7 +272,7 @@ body.workspace-is-resizing .pid-right-resizer::after { background: var(--qj-bran
 
 .pid-wb-diff-path { display: inline-flex; align-items: baseline; gap: 6px; min-width: 0; }
 .pid-wb-diff-basename { font-weight: 560; color: var(--qj-text-primary); flex-shrink: 0; }
-.pid-wb-diff-dirpath { font-size: 11px; color: var(--qj-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pid-wb-diff-dirpath { font-size: var(--qj-fs-2xs); color: var(--qj-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pid-right-workbench .pid-wb-diff-counts em.add { color: var(--qj-status-success); }
 .pid-right-workbench .pid-wb-diff-counts em.del { color: var(--qj-status-danger); }
 
@@ -304,11 +304,11 @@ body.workspace-is-resizing .pid-right-resizer::after { background: var(--qj-bran
 
 .codex-shot .pid-right-workbench .side-chat-pane .dshc-bubble {
   padding: 8px 12px;
-  border-radius: 14px 14px 4px 14px;
+  border-radius: var(--qj-radius-lg) var(--qj-radius-lg) var(--qj-radius-2xs) var(--qj-radius-lg);
   background: var(--qj-wb-side-bubble-bg);
   border: 1px solid var(--qj-wb-side-bubble-border);
   color: var(--qj-text-primary);
-  font-size: 13px;
+  font-size: var(--qj-fs-sm);
   line-height: 20px;
 }
 
@@ -335,7 +335,7 @@ body.workspace-is-resizing .pid-right-resizer::after { background: var(--qj-bran
 
 .codex-shot .pid-right-workbench .side-chat-composer-dock .composer-card {
   padding: 9px 4px 7px;
-  border-radius: 14px;
+  border-radius: var(--qj-radius-lg);
   border: 1px solid var(--qj-border-default);
   background: var(--qj-wb-card-bg);
   backdrop-filter: none;
@@ -349,7 +349,7 @@ body.workspace-is-resizing .pid-right-resizer::after { background: var(--qj-bran
 }
 
 .codex-shot .pid-right-workbench .side-chat-composer-dock .dsh-claude-input-box { padding: 0 12px 2px; }
-.codex-shot .pid-right-workbench .side-chat-composer-dock .composer-input { font-size: 13px; line-height: 20px; min-height: 22px; }
+.codex-shot .pid-right-workbench .side-chat-composer-dock .composer-input { font-size: var(--qj-fs-sm); line-height: 20px; min-height: 22px; }
 .codex-shot .pid-right-workbench .side-chat-composer-dock .composer-toolbar { min-height: 28px; padding: 0 6px; }
 
 .codex-shot .pid-right-workbench .side-chat-state > strong { color: var(--qj-text-primary); }
@@ -371,11 +371,11 @@ body.workspace-is-resizing .pid-right-resizer::after { background: var(--qj-bran
   align-items: center;
   gap: 6px;
   padding: 6px 10px;
-  border-radius: 8px;
+  border-radius: var(--qj-radius-sm);
   border: 1px solid var(--qj-border-default);
   background: var(--qj-wb-card-bg);
   color: var(--qj-text-secondary);
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   text-align: left;
   cursor: pointer;
   transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;

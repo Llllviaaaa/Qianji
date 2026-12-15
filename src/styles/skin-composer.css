@@ -67,7 +67,7 @@
 
 @media (max-height: 760px) {
   .codex-shot .dsh-claude-home .new-task-heading {
-    font-size: 24px;
+    font-size: var(--qj-fs-5xl);
   }
 }
 
@@ -87,11 +87,11 @@
   height: 34px;
   padding: 0 14px;
   border: 0;
-  border-radius: 9999px;
+  border-radius: var(--qj-radius-pill);
   background: var(--muse-soft-fill);
   color: var(--text-2);
   font-family: var(--font-ui);
-  font-size: 12.5px;
+  font-size: var(--qj-fs-sm);
   font-weight: 490;
   cursor: pointer;
   box-shadow: none;
@@ -124,10 +124,10 @@
   margin: -8px 0 0;
   padding: 8px 12px;
   border: 1px solid color-mix(in srgb, var(--red) 32%, var(--border));
-  border-radius: 10px;
+  border-radius: var(--qj-radius-md);
   background: color-mix(in srgb, var(--red) 6%, var(--panel));
   color: var(--red);
-  font-size: 12.5px;
+  font-size: var(--qj-fs-sm);
   text-align: center;
   max-width: none;
 }
@@ -157,12 +157,12 @@
   gap: 5px;
   height: 28px;
   padding: 0 8px;
-  border-radius: 8px;
+  border-radius: var(--qj-radius-sm);
   background: transparent;
   border: 0;
   color: var(--text-2);
   font-family: var(--font-ui);
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   font-weight: 480;
   cursor: pointer;
   transition: background-color 0.12s ease, color 0.12s ease;
@@ -210,7 +210,7 @@
   width: 252px;
   padding: 6px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--qj-radius-md);
   background: var(--dsh-claude-raised, var(--popover));
   color: var(--text);
   box-shadow: var(--pi-shadow-deck);
@@ -221,7 +221,7 @@
 
 .codex-shot .permission-menu-heading {
   font-family: var(--font-ui);
-  font-size: 11px;
+  font-size: var(--qj-fs-2xs);
   color: var(--text-3);
   font-weight: 500;
   padding: 4px 8px 3px;
@@ -231,7 +231,7 @@
   width: 100%;
   min-height: 40px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--qj-radius-sm);
   background: transparent;
   color: var(--text);
   display: flex;
@@ -262,13 +262,13 @@
 }
 
 .codex-shot .permission-menu-copy strong {
-  font-size: 12.5px;
+  font-size: var(--qj-fs-sm);
   font-weight: 540;
   color: var(--text);
 }
 
 .codex-shot .permission-menu-copy small {
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
   color: var(--text-3);
   line-height: 1.35;
 }
@@ -330,11 +330,11 @@
   height: 26px;
   padding: 0 9px;
   border: 0;
-  border-radius: 9999px;
+  border-radius: var(--qj-radius-pill);
   background: transparent;
   color: var(--text-3);
   font-family: var(--font-ui);
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   font-weight: 470;
   cursor: pointer;
   display: inline-flex;
@@ -373,7 +373,7 @@
   background: transparent;
   color: var(--text-3);
   font-family: var(--code-font);
-  font-size: 11px;
+  font-size: var(--qj-fs-2xs);
   cursor: default;
 }
 
@@ -395,7 +395,7 @@
   gap: 6px;
   padding: 14px 4px 10px;
   border: 1px solid var(--qj-border-default);
-  border-radius: 28px;
+  border-radius: var(--qj-radius-xl);
   background: var(--muse-blur-pill-bg);
   backdrop-filter: saturate(180%) blur(24px);
   box-shadow: var(--muse-elevation-pill);
@@ -452,7 +452,7 @@
   color: var(--text);
   caret-color: var(--accent);
   font-family: var(--font-ui);
-  font-size: 15px;
+  font-size: var(--qj-fs-lg);
   line-height: 24px;
 }
 
@@ -492,7 +492,7 @@
 .codex-shot .dsh-input-add-btn {
   width: 32px;
   height: 32px;
-  border-radius: 9999px !important;
+  border-radius: var(--qj-radius-pill) !important;
   border: 0 !important;
   background: transparent !important;
   color: var(--text-2) !important;
@@ -514,7 +514,7 @@
   width: 32px;
   height: 32px;
   min-width: 32px;
-  border-radius: 9999px !important;
+  border-radius: var(--qj-radius-pill) !important;
   border: 0 !important;
   box-shadow: none !important;
   display: inline-grid;
@@ -587,11 +587,11 @@
   height: 28px;
   padding: 0 8px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--qj-radius-sm);
   background: transparent;
   color: var(--text-2);
   font-family: var(--font-ui);
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   font-weight: 480;
   cursor: pointer;
   display: inline-flex;
@@ -624,11 +624,11 @@
 
 .codex-shot .composer-icon-button,
 .codex-shot .model-combo {
-  border-radius: 8px;
+  border-radius: var(--qj-radius-sm);
   color: var(--text-2);
   background: transparent;
   font-family: var(--font-ui);
-  font-size: 12.5px;
+  font-size: var(--qj-fs-sm);
 }
 
 .codex-shot .model-combo {
@@ -651,22 +651,22 @@
 
 .codex-shot .model-combo-level {
   padding: 0 5px;
-  border-radius: 5px;
+  border-radius: var(--qj-radius-xs);
   background: var(--panel-soft);
   color: var(--text-2);
   font-family: var(--code-font);
-  font-size: 10.5px;
+  font-size: var(--qj-fs-2xs);
   font-weight: 500;
 }
 
 .codex-shot .composer-session-cost {
   padding: 2px 6px;
-  border-radius: 6px;
+  border-radius: var(--qj-radius-xs);
   background: transparent;
   border: 0;
   color: var(--text-3);
   font-family: var(--code-font);
-  font-size: 11px;
+  font-size: var(--qj-fs-2xs);
   font-variant-numeric: tabular-nums;
 }
 
@@ -681,10 +681,10 @@
 
 .codex-shot .attachment-chip {
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--qj-radius-sm);
   background: var(--panel-soft);
   color: var(--text-2);
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
 }
 
 /* ── Composer Popovers (Meta AI Muse 18px Floating Menus) ──────────── */
@@ -695,7 +695,7 @@
 .codex-shot .workspace-context-menu {
   padding: 6px;
   border: 0;
-  border-radius: 18px;
+  border-radius: var(--qj-radius-lg);
   background: var(--panel);
   color: var(--text);
   box-shadow: var(--muse-elevation-popover);
@@ -709,10 +709,10 @@
 .codex-shot .workspace-context-list button,
 .codex-shot .workspace-context-new {
   min-height: 34px;
-  border-radius: 11px;
+  border-radius: var(--qj-radius-md);
   color: var(--text);
   font-family: var(--font-ui);
-  font-size: 13px;
+  font-size: var(--qj-fs-sm);
   transition: background-color 0.12s ease;
 }
 
@@ -769,7 +769,7 @@
   grid-area: hint;
   overflow: hidden;
   color: var(--text-3);
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
   line-height: 16px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -785,7 +785,7 @@
 .codex-shot .composer-actions-heading {
   padding: 4px 9px 2px;
   font-family: var(--font-ui);
-  font-size: 11px;
+  font-size: var(--qj-fs-2xs);
   font-weight: 500;
 }
 
@@ -811,10 +811,10 @@
   width: fit-content;
   margin: 4px 8px 2px;
   padding: 1px 6px;
-  border-radius: 5px;
+  border-radius: var(--qj-radius-xs);
   background: var(--panel-soft);
   color: var(--text-2);
-  font-size: 11px;
+  font-size: var(--qj-fs-2xs);
   font-weight: 500;
   line-height: 16px;
 }
@@ -835,7 +835,7 @@
 .codex-shot .model-picker-levels {
   max-height: min(332px, calc(100vh - 24px));
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--qj-radius-md);
   background: var(--dsh-claude-raised, var(--popover));
   box-shadow: var(--pi-shadow-deck);
 }
@@ -864,7 +864,7 @@
   flex: 0 0 auto;
   width: 18px;
   height: 18px;
-  border-radius: 5px;
+  border-radius: var(--qj-radius-xs);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -885,7 +885,7 @@
 
 .codex-shot .model-picker-levels > button.model-picker-level-add-btn {
   color: var(--text-2);
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
 }
 
 .codex-shot .model-picker-levels > button.model-picker-level-add-btn > svg {
@@ -905,11 +905,11 @@
   height: 27px;
   padding: 0 7px;
   border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: var(--qj-radius-sm);
   background: var(--panel);
   color: var(--text);
   font-family: var(--code-font);
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
   outline: none;
 }
 
@@ -922,11 +922,11 @@
   height: 27px;
   padding: 0 9px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--qj-radius-sm);
   background: var(--accent);
   color: var(--qj-brand-contrast);
   font-family: var(--font-ui);
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
   font-weight: 550;
   cursor: pointer;
 }

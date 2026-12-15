@@ -36,7 +36,7 @@
 
 .codex-shot ::-webkit-scrollbar-thumb {
   background: var(--dsh-claude-scrollbar);
-  border-radius: 9999px;
+  border-radius: var(--qj-radius-pill);
 }
 
 .codex-shot ::-webkit-scrollbar-thumb:hover {
@@ -47,7 +47,7 @@
 .codex-shot .work-surface {
   margin: 0 8px 8px 0;
   border: 1px solid var(--pi-stage-border, var(--border));
-  border-radius: 12px;
+  border-radius: var(--qj-radius-md);
   background: var(--dsh-claude-canvas, var(--app));
   box-shadow: var(--pi-shadow-stage);
   overflow: hidden;
@@ -62,7 +62,7 @@
 @media (max-width: 720px) {
   .codex-shot .work-surface {
     margin: 0 6px 6px 6px;
-    border-radius: 10px;
+    border-radius: var(--qj-radius-md);
   }
 }
 
@@ -119,7 +119,7 @@
   bottom: 20px;
   left: 50%;
   width: 2px;
-  border-radius: 999px;
+  border-radius: var(--qj-radius-pill);
   transform: translateX(-50%);
   background: color-mix(in srgb, var(--accent) 65%, var(--border-strong));
   opacity: 0;
@@ -150,14 +150,14 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
 .codex-shot .app-menu-trigger,
 .codex-shot .window-menubar .window-control {
   color: var(--text-2);
-  border-radius: 6px;
+  border-radius: var(--qj-radius-xs);
   transition: background-color 0.12s ease, color 0.12s ease;
 }
 
 .codex-shot .app-menu-trigger {
   height: 24px;
   padding: 0 8px;
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   font-weight: 480;
 }
 
@@ -190,7 +190,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
 .codex-shot .sidebar-popover {
   padding: 6px;
   border: 0;
-  border-radius: 18px;
+  border-radius: var(--qj-radius-lg);
   background: var(--panel);
   color: var(--text);
   box-shadow: var(--muse-elevation-popover);
@@ -201,10 +201,10 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
 .codex-shot .sidebar-popover button {
   min-height: 34px;
   padding: 4px 11px;
-  border-radius: 12px;
+  border-radius: var(--qj-radius-md);
   color: var(--text);
   font-family: var(--font-ui);
-  font-size: 13px;
+  font-size: var(--qj-fs-sm);
   line-height: 20px;
   transition: background-color 0.12s ease, color 0.12s ease;
 }
@@ -277,7 +277,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   height: 32px;
   padding: 0 3px;
   border: 1px solid var(--qj-border-default);
-  border-radius: 9px;
+  border-radius: var(--qj-radius-sm);
   background: color-mix(in srgb, var(--qj-bg-surface) 88%, var(--qj-bg-subtle));
   backdrop-filter: saturate(180%) blur(16px);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
@@ -290,7 +290,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   height: 32px;
   padding: 0 3px;
   border: 1px solid var(--qj-border-default);
-  border-radius: 9px;
+  border-radius: var(--qj-radius-sm);
   background: color-mix(in srgb, var(--qj-bg-surface) 88%, var(--qj-bg-subtle));
   backdrop-filter: saturate(180%) blur(16px);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
@@ -316,7 +316,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   height: 26px;
   padding: 0 8px;
   gap: 6px;
-  border-radius: 6px;
+  border-radius: var(--qj-radius-xs);
   color: var(--qj-text-primary);
   font-family: var(--font-ui);
   font-weight: 550;
@@ -324,12 +324,12 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
 }
 
 .codex-shot .chat-title span {
-  font-size: 13px;
+  font-size: var(--qj-fs-sm);
 }
 
 .codex-shot .topbar .icon-button {
   color: var(--qj-text-secondary);
-  border-radius: 6px;
+  border-radius: var(--qj-radius-xs);
 }
 
 .codex-shot .topbar .icon-button {
@@ -356,10 +356,10 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
 
 .codex-shot .title-input {
   border: 1px solid var(--border-strong);
-  border-radius: 7px;
+  border-radius: var(--qj-radius-sm);
   background: var(--panel);
   color: var(--text);
-  font-size: 13px;
+  font-size: var(--qj-fs-sm);
 }
 
 /* ── Primary Sidebar ───────────────────────────────────────────────── */
@@ -386,7 +386,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   width: 28px;
   height: 28px;
   color: var(--qj-text-muted);
-  border-radius: 7px;
+  border-radius: var(--qj-radius-sm);
   transition: background-color 120ms ease, color 120ms ease;
 }
 
@@ -429,13 +429,13 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   gap: 9px;
   padding: 0 10px;
   margin: 0;
-  border-radius: 12px;
+  border-radius: var(--qj-radius-md);
   border: 0;
   background: transparent;
   box-shadow: none;
   color: var(--text);
   font-family: var(--font-ui);
-  font-size: 13.5px;
+  font-size: var(--qj-fs-md);
   font-weight: 460;
   line-height: 20px;
   transition: background-color 0.14s ease, color 0.14s ease;
@@ -487,7 +487,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   margin-left: auto;
   color: var(--text-3);
   font-family: var(--font-ui);
-  font-size: 11px;
+  font-size: var(--qj-fs-2xs);
   font-weight: 450;
   opacity: 0;
   transition: opacity 0.14s ease;
@@ -510,7 +510,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   padding: 0;
   color: var(--text-3);
   font-family: var(--font-ui);
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
   font-weight: 500;
   line-height: 16px;
   user-select: none;
@@ -524,11 +524,11 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   margin-left: -4px;
   padding: 0 6px 0 2px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--qj-radius-xs);
   background: transparent;
   color: var(--text-2);
   font-family: var(--font-ui);
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   font-weight: 500;
   cursor: pointer;
 }
@@ -552,7 +552,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   height: 22px;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--qj-radius-xs);
   background: transparent;
   color: var(--text-3);
   cursor: pointer;
@@ -577,7 +577,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   padding: 4px 8px 2px;
   color: var(--text-3);
   font-family: var(--font-ui);
-  font-size: 11px;
+  font-size: var(--qj-fs-2xs);
   font-weight: 500;
   line-height: 16px;
 }
@@ -615,11 +615,11 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   gap: 6px;
   height: 30px;
   padding: 0 9px;
-  border-radius: 8px;
+  border-radius: var(--qj-radius-sm);
   cursor: pointer;
   color: var(--text-2);
   font-family: var(--font-ui);
-  font-size: 12.5px;
+  font-size: var(--qj-fs-sm);
   font-weight: 450;
   transition: background-color 0.12s ease, color 0.12s ease;
 }
@@ -640,7 +640,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
 .codex-shot .dsh-claude-archive-time {
   flex: none;
   color: var(--text-3);
-  font-size: 11px;
+  font-size: var(--qj-fs-2xs);
 }
 
 .codex-shot .dsh-claude-archive-row:hover .dsh-claude-archive-time {
@@ -665,7 +665,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   height: 22px;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--qj-radius-xs);
   background: transparent;
   color: var(--text-3);
   cursor: pointer;
@@ -685,7 +685,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
 .codex-shot .dsh-claude-archive-status {
   padding: 8px;
   color: var(--text-3);
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
 }
 
 /* Active project & session tree */
@@ -739,7 +739,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   min-height: 27px;
   padding: 0 8px;
   gap: 3px;
-  border-radius: 7px;
+  border-radius: var(--qj-radius-sm);
 }
 
 .codex-shot .project-header,
@@ -751,11 +751,11 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   flex: 0 1 auto;
   gap: 5px;
   padding: 0;
-  border-radius: 7px;
+  border-radius: var(--qj-radius-sm);
   background: transparent;
   color: var(--text-2);
   font-family: var(--font-ui);
-  font-size: 12.5px;
+  font-size: var(--qj-fs-sm);
   font-weight: 540;
   line-height: 18px;
 }
@@ -765,7 +765,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
 }
 
 .codex-shot .project-name {
-  font-size: 12.5px;
+  font-size: var(--qj-fs-sm);
   font-weight: 540;
   color: var(--text-2);
   transition: color 0.12s ease;
@@ -781,7 +781,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   width: 14px;
   height: 14px;
   padding: 0;
-  border-radius: 4px;
+  border-radius: var(--qj-radius-2xs);
   color: var(--text-3);
 }
 
@@ -811,7 +811,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
 }
 
 .codex-shot .thread-row-shell {
-  border-radius: 12px;
+  border-radius: var(--qj-radius-md);
 }
 
 .codex-shot .thread-search-snippet {
@@ -822,7 +822,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   padding: 0 10px 5px 12px;
   color: var(--text-3);
   font-family: var(--font-ui);
-  font-size: 11px;
+  font-size: var(--qj-fs-2xs);
   line-height: 1.35;
   text-align: left;
   overflow: hidden;
@@ -840,12 +840,12 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   min-height: 34px;
   gap: 7px;
   padding: 0 10px;
-  border-radius: 12px;
+  border-radius: var(--qj-radius-md);
   border: 0;
   box-shadow: none;
   color: var(--text);
   font-family: var(--font-ui);
-  font-size: 13px;
+  font-size: var(--qj-fs-sm);
   font-weight: 450;
   line-height: 20px;
   transition: background-color 0.14s ease, color 0.14s ease;
@@ -902,10 +902,10 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
 
 .codex-shot .thread-row-time.thread-row-badge {
   padding: 0 5px;
-  border-radius: 4px;
+  border-radius: var(--qj-radius-2xs);
   background: color-mix(in srgb, var(--yellow) 15%, transparent);
   color: var(--yellow);
-  font-size: 10.5px;
+  font-size: var(--qj-fs-2xs);
   font-weight: 540;
 }
 
@@ -917,10 +917,10 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   flex: 0 0 auto;
   margin-left: 4px;
   padding: 0 5px;
-  border-radius: 999px;
+  border-radius: var(--qj-radius-pill);
   background: color-mix(in srgb, var(--text) 6%, transparent);
   color: var(--text-3);
-  font-size: 10.5px;
+  font-size: var(--qj-fs-2xs);
   font-weight: 500;
   line-height: 16px;
   font-variant-numeric: tabular-nums;
@@ -929,7 +929,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
 .codex-shot .thread-row-time {
   flex: 0 0 auto;
   color: var(--text-3);
-  font-size: 11px;
+  font-size: var(--qj-fs-2xs);
   line-height: 16px;
   font-variant-numeric: tabular-nums;
 }
@@ -941,7 +941,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
 
 .codex-shot .thread-row-actions button {
   color: var(--text-3);
-  border-radius: 6px;
+  border-radius: var(--qj-radius-xs);
 }
 
 .codex-shot .thread-row-actions button:hover,
@@ -959,7 +959,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
 .codex-shot .sidebar-empty,
 .codex-shot .text-link {
   color: var(--text-3);
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
 }
 
 .codex-shot .expand-threads:hover,
@@ -972,7 +972,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   margin: 0 0 10px;
   padding: 0 12px;
   border: 0;
-  border-radius: 9999px;
+  border-radius: var(--qj-radius-pill);
   background: var(--muse-soft-fill);
   color: var(--text-2);
   box-shadow: none;
@@ -986,7 +986,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
 
 .codex-shot .session-search input {
   color: var(--text);
-  font-size: 13px;
+  font-size: var(--qj-fs-sm);
 }
 
 /* Direct Minimalist Settings Footer */
@@ -1008,7 +1008,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   padding: 0 10px;
   margin: 0;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--qj-radius-md);
   background: transparent;
   color: var(--text);
   cursor: pointer;
@@ -1035,7 +1035,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   flex: 1 1 auto;
   text-align: left;
   font-family: var(--font-ui);
-  font-size: 13px;
+  font-size: var(--qj-fs-sm);
   font-weight: 480;
   color: inherit;
 }
@@ -1044,7 +1044,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   flex: none;
   color: var(--text-3);
   font-family: var(--font-ui);
-  font-size: 11px;
+  font-size: var(--qj-fs-2xs);
   font-weight: 450;
   opacity: 0;
   transition: opacity 0.14s ease;

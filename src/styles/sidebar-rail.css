@@ -49,7 +49,7 @@
   width: var(--sidebar-width, 250px);
   max-width: calc(var(--ui-vw, 100vw) - var(--pid-rail-width) - 16px);
   border: 1px solid var(--qj-border-default);
-  border-radius: 16px;
+  border-radius: var(--qj-radius-lg);
   background: var(--muse-dialog-bg, var(--qj-bg-surface));
   box-shadow: var(--muse-elevation-popover);
 }
@@ -116,7 +116,7 @@
   padding: 0;
   gap: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--qj-radius-xs);
   background: transparent;
   box-shadow: none;
   color: var(--qj-text-secondary);
@@ -183,7 +183,7 @@
 .codex-shot .pid-rail-switch-caption {
   padding: 4px 10px 2px;
   color: var(--qj-text-muted);
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
 }
 
 .codex-shot .pid-rail-switch-check {
@@ -234,7 +234,7 @@
   padding: 0 8px 0 10px;
   gap: 7px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--qj-radius-sm);
   background: var(--qj-bg-hover);
   color: var(--qj-text-muted);
   box-shadow: none;
@@ -247,13 +247,13 @@
 }
 
 .codex-shot .sidebar-search-row .sidebar-search-field input {
-  font-size: 13px;
+  font-size: var(--qj-fs-sm);
 }
 
 .codex-shot .session-search-hint {
   flex: none;
   padding: 1px 5px;
-  border-radius: 5px;
+  border-radius: var(--qj-radius-xs);
   background: var(--qj-bg-active);
   color: var(--qj-text-muted);
   font: 500 11px/16px var(--qj-font-sans);

@@ -56,7 +56,7 @@
 .qj-bot-page-tabs button:focus-visible {
   outline: 2px solid var(--qj-focus-ring, var(--qj-brand-primary));
   outline-offset: -2px;
-  border-radius: 4px;
+  border-radius: var(--qj-radius-2xs);
 }
 
 .qj-bot-page-actions {
@@ -72,7 +72,7 @@
   position: static;
   width: 28px;
   height: 28px;
-  border-radius: 8px;
+  border-radius: var(--qj-radius-sm);
   background: transparent;
   color: var(--qj-text-secondary);
 }
@@ -88,7 +88,7 @@
   width: 200px;
   height: 28px;
   padding: 0 10px;
-  border-radius: 8px;
+  border-radius: var(--qj-radius-sm);
 }
 
 /* The page body scrolls beneath the header. */

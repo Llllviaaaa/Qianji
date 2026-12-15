@@ -56,9 +56,21 @@ Call `qianji_inspect(topic: "theme_tokens")` anytime to inspect the live token l
 - `--qj-border-subtle`: Low-contrast inner hairline border
 - `--qj-border-default`: Standard 1px hairline divider / card border
 - `--qj-border-strong`: Emphasized or focused container border
-- `--qj-radius-sm`: `6px` (compact buttons, badges, inputs)
-- `--qj-radius-md`: `10px` (cards, panels)
-- `--qj-radius-lg`: `14px` (dialogs, large containers)
+- `--qj-radius-2xs`: `4px` (tags, tiny chips)
+- `--qj-radius-xs`: `6px` (small controls, inline buttons)
+- `--qj-radius-sm`: `8px` (buttons, inputs, list rows)
+- `--qj-radius-md`: `12px` (cards, menus, panels)
+- `--qj-radius-lg`: `16px` (large panels, the composer)
+- `--qj-radius-xl`: `24px` (dialogs, sheets)
+- `--qj-radius-pill`: `9999px` (pills; use `50%` for circles)
+
+Pick a step instead of writing a pixel radius. Only 1–3px (hairlines, bubble tails) stay literal.
+
+### Type Scale
+Pick a step instead of writing a pixel `font-size`; 12–13px carry most UI text.
+- `--qj-fs-3xs` `10px`, `--qj-fs-2xs` `11px`, `--qj-fs-xs` `12px` (captions, metadata)
+- `--qj-fs-sm` `13px` (rows, nav, controls), `--qj-fs-md` `14px` (titles of a row or card), `--qj-fs-lg` `15px` (section headings)
+- `--qj-fs-xl` `16px`, `--qj-fs-2xl` `18px`, `--qj-fs-3xl` `20px`, `--qj-fs-4xl` `22px` (page title), `--qj-fs-5xl` `24px`, `--qj-fs-6xl` `28px`, `--qj-fs-display` `34px` (hero greeting only)
 
 ### Brand & Semantic Status
 - `--qj-brand-primary`: User's active accent color

@@ -22,6 +22,35 @@
   --font-prose: var(--font-ui);
   --code-font: "JetBrains Mono Variable", "JetBrains Mono", "Cascadia Code", "SF Mono", "Fira Code", Consolas, "Liberation Mono", Menlo, Courier, monospace;
 
+  /*
+   * Type scale. Host styles pick a step; they do not write a pixel value, so the
+   * whole UI keeps one set of sizes (no 11.5px / 12.5px / 13.5px in between).
+   * 12-13px carry most UI text, 14-15px titles, 18px and up are rare.
+   */
+  --qj-fs-3xs: 10px;
+  --qj-fs-2xs: 11px;
+  --qj-fs-xs: 12px;
+  --qj-fs-sm: 13px;
+  --qj-fs-md: 14px;
+  --qj-fs-lg: 15px;
+  --qj-fs-xl: 16px;
+  --qj-fs-2xl: 18px;
+  --qj-fs-3xl: 20px;
+  --qj-fs-4xl: 22px;
+  --qj-fs-5xl: 24px;
+  --qj-fs-6xl: 28px;
+  --qj-fs-display: 34px;
+
+  /*
+   * Radius scale: 2xs chips and tags, xs small controls, sm buttons and fields,
+   * md menus and cards, lg panels and the composer, xl dialogs. Circles use 50%.
+   * `sm`, `md` and `lg` are defined with the semantic tokens below.
+   */
+  --qj-radius-2xs: 4px;
+  --qj-radius-xs: 6px;
+  --qj-radius-xl: 24px;
+  --qj-radius-pill: 9999px;
+
   /* ── Authoritative `--qj-*` Semantic Tokens (Dark Default) ── */
   --qj-bg-app: #090a0d;
   --qj-bg-canvas: var(--qj-bg-app);

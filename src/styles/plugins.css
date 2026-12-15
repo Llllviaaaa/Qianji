@@ -37,7 +37,7 @@
   align-items: center;
   gap: 8px;
   border: 0;
-  border-radius: 9999px;
+  border-radius: var(--qj-radius-pill);
   background: var(--muse-soft-fill);
   color: var(--text-3);
   transition: background-color 140ms ease, color 140ms ease;
@@ -58,7 +58,7 @@
   background: transparent !important;
   color: var(--text);
   font-family: var(--font-ui);
-  font-size: 13px;
+  font-size: var(--qj-fs-sm);
 }
 
 .plugins-search-box input::placeholder {
@@ -72,7 +72,7 @@
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--qj-radius-pill);
   background: transparent;
   color: var(--text-3);
   cursor: pointer;
@@ -89,7 +89,7 @@
 .plugins-toolbar-right .secondary-button {
   height: 36px;
   padding: 0 14px;
-  font-size: 12.5px;
+  font-size: var(--qj-fs-sm);
 }
 
 .plugins-reload-icon-btn {
@@ -105,7 +105,7 @@
   grid-auto-columns: minmax(0, 1fr);
   gap: 3px;
   padding: 4px !important;
-  border-radius: 9999px !important;
+  border-radius: var(--qj-radius-pill) !important;
   background: var(--muse-soft-fill) !important;
 }
 
@@ -114,7 +114,7 @@
   min-width: 0;
   height: 30px !important;
   padding: 0 8px !important;
-  font-size: 12.5px !important;
+  font-size: var(--qj-fs-sm) !important;
   white-space: nowrap;
 }
 
@@ -124,7 +124,7 @@
   margin-left: 3px;
   text-align: center;
   color: var(--text-3);
-  font-size: 11px;
+  font-size: var(--qj-fs-2xs);
   font-weight: 540;
   font-variant-numeric: tabular-nums;
 }
@@ -137,8 +137,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  border-radius: 14px;
-  font-size: 12.5px;
+  border-radius: var(--qj-radius-lg);
+  font-size: var(--qj-fs-sm);
 }
 
 .plugins-notice.success {
@@ -158,7 +158,7 @@
   justify-content: space-between;
   gap: 14px;
   border: 0;
-  border-radius: 16px;
+  border-radius: var(--qj-radius-lg);
   background: color-mix(in srgb, #d97706 10%, var(--muse-soft-fill));
 }
 
@@ -173,14 +173,14 @@
 }
 
 .plugins-trust-body strong {
-  font-size: 13px;
+  font-size: var(--qj-fs-sm);
   font-weight: 580;
 }
 
 .plugins-trust-body p {
   margin: 0;
   color: var(--text-2);
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
 }
 
 /* ── Groups & 2-Column Muse Borderless Soft Tiles (`rounded-16`) ───── */
@@ -204,17 +204,17 @@
   align-items: center;
   gap: 7px;
   color: var(--text-2);
-  font-size: 12.5px;
+  font-size: var(--qj-fs-sm);
   font-weight: 600;
 }
 
 .plugins-group-heading em {
   padding: 1px 7px;
-  border-radius: 999px;
+  border-radius: var(--qj-radius-pill);
   background: var(--muse-soft-fill-hover);
   color: var(--text-3);
   font-style: normal;
-  font-size: 11px;
+  font-size: var(--qj-fs-2xs);
   font-weight: 540;
 }
 
@@ -237,7 +237,7 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  border-radius: 16px;
+  border-radius: var(--qj-radius-lg);
   border: 0;
   background: var(--muse-soft-fill);
   transition: background-color 150ms ease, box-shadow 150ms ease;
@@ -283,7 +283,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 11px;
+  border-radius: var(--qj-radius-md);
   border: 0;
   background: var(--panel);
   color: var(--text-2);
@@ -294,7 +294,7 @@
 .plugin-bento-card.is-compact .plugin-icon-tile {
   width: 32px;
   height: 32px;
-  border-radius: 9px;
+  border-radius: var(--qj-radius-sm);
 }
 
 :root[data-theme="dark"] .plugin-icon-tile {
@@ -392,7 +392,7 @@
 
 .plugin-card-title-row strong {
   color: var(--text);
-  font-size: 13.5px;
+  font-size: var(--qj-fs-md);
   font-weight: 610;
   letter-spacing: -0.01em;
   line-height: 1.3;
@@ -402,7 +402,7 @@
 .plugin-version {
   color: var(--text-3);
   font-family: var(--code-font);
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
 }
 
 .plugin-quiet-pill {
@@ -410,17 +410,17 @@
   padding: 0 7px;
   display: inline-flex;
   align-items: center;
-  border-radius: 999px;
+  border-radius: var(--qj-radius-pill);
   background: var(--muse-soft-fill-hover);
   color: var(--text-3);
-  font-size: 11px;
+  font-size: var(--qj-fs-2xs);
   font-weight: 520;
 }
 
 .plugin-card-desc {
   margin: 0;
   color: var(--text-2);
-  font-size: 12.5px;
+  font-size: var(--qj-fs-sm);
   line-height: 1.46;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -440,7 +440,7 @@
   flex-wrap: wrap;
   align-items: center;
   color: var(--text-3);
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
 }
 
 .plugin-card-ext-meta i {
@@ -469,14 +469,14 @@
   align-items: center;
   gap: 6px;
   color: var(--text-3);
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   font-weight: 500;
 }
 
 .plugin-status-dot {
   width: 6px;
   height: 6px;
-  border-radius: 999px;
+  border-radius: var(--qj-radius-pill);
   background: var(--text-3);
   opacity: 0.48;
 }
@@ -524,11 +524,11 @@
   align-items: center;
   gap: 4px;
   border: 0;
-  border-radius: 9999px;
+  border-radius: var(--qj-radius-pill);
   background: transparent;
   color: var(--accent);
   font-family: var(--font-ui);
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   font-weight: 560;
   cursor: pointer;
   transition: background-color 130ms ease, color 130ms ease, opacity 130ms ease;
@@ -585,8 +585,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  border-radius: 12px;
-  font-size: 12px;
+  border-radius: var(--qj-radius-md);
+  font-size: var(--qj-fs-xs);
 }
 
 .plugin-inline-alert > span {
@@ -611,7 +611,7 @@
   flex-direction: column;
   gap: 10px;
   border: 0;
-  border-radius: 14px;
+  border-radius: var(--qj-radius-lg);
   background: var(--muse-soft-fill);
 }
 
@@ -622,7 +622,7 @@
   justify-content: space-between;
   gap: 12px;
   color: var(--text-2);
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
 }
 
 .plugin-config-drawer textarea {
@@ -631,11 +631,11 @@
   padding: 10px 12px;
   box-sizing: border-box;
   border: 1.5px solid transparent;
-  border-radius: 11px;
+  border-radius: var(--qj-radius-md);
   background: var(--panel);
   color: var(--text);
   font-family: var(--code-font);
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   line-height: 1.5;
   resize: vertical;
   outline: 0;
@@ -666,7 +666,7 @@
   align-items: center;
   gap: 6px;
   color: var(--text-2);
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   cursor: pointer;
 }
 
@@ -680,11 +680,11 @@
   align-items: center;
   justify-content: space-between;
   border: 0;
-  border-radius: 14px;
+  border-radius: var(--qj-radius-lg);
   background: var(--muse-soft-fill);
   color: var(--text-2);
   font-family: var(--font-ui);
-  font-size: 12.5px;
+  font-size: var(--qj-fs-sm);
   font-weight: 540;
   cursor: pointer;
   transition: background-color 140ms ease, color 140ms ease;
@@ -708,11 +708,11 @@
 .plugins-empty {
   padding: 44px 18px;
   text-align: center;
-  border-radius: 16px;
+  border-radius: var(--qj-radius-lg);
   border: 0;
   background: var(--muse-soft-fill);
   color: var(--text-3);
-  font-size: 13px;
+  font-size: var(--qj-fs-sm);
 }
 
 /* ── Install Plugin Modal Dialog (Muse Squircle Sheet) ─────────────── */
@@ -736,7 +736,7 @@
   flex-direction: column;
   gap: 15px;
   border: 0;
-  border-radius: 24px;
+  border-radius: var(--qj-radius-xl);
   background: var(--muse-dialog-bg, var(--app));
   box-shadow: var(--muse-elevation-dialog);
 }
@@ -749,7 +749,7 @@
 
 .plugin-install-header h2 {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--qj-fs-xl);
   font-weight: 630;
   letter-spacing: -0.015em;
 }
@@ -760,7 +760,7 @@
   gap: 4px;
   padding: 4px;
   border: 0;
-  border-radius: 9999px;
+  border-radius: var(--qj-radius-pill);
   background: var(--muse-soft-fill);
 }
 
@@ -772,11 +772,11 @@
   justify-content: center;
   gap: 5px;
   border: 0;
-  border-radius: 9999px;
+  border-radius: var(--qj-radius-pill);
   background: transparent;
   color: var(--text-2);
   font-family: var(--font-ui);
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   font-weight: 560;
   cursor: pointer;
   isolation: isolate;
@@ -791,7 +791,7 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  border-radius: 9999px;
+  border-radius: var(--qj-radius-pill);
   background: var(--panel);
   box-shadow: var(--muse-elevation-pill);
 }
@@ -807,7 +807,7 @@
 }
 
 .plugin-install-field label {
-  font-size: 12.5px;
+  font-size: var(--qj-fs-sm);
   font-weight: 560;
   color: var(--text);
 }
@@ -816,10 +816,10 @@
   height: 36px;
   padding: 0 13px;
   border: 1.5px solid transparent;
-  border-radius: 12px;
+  border-radius: var(--qj-radius-md);
   background: var(--muse-soft-fill);
   color: var(--text);
-  font-size: 12.5px;
+  font-size: var(--qj-fs-sm);
   outline: 0;
   transition: border-color 130ms ease, background-color 130ms ease;
 }
@@ -831,7 +831,7 @@
 
 .plugin-install-field small {
   color: var(--text-3);
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
 }
 
 .plugin-path-picker {
@@ -867,10 +867,10 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  border-radius: 999px;
+  border-radius: var(--qj-radius-pill);
   background: var(--panel);
   color: var(--text-2);
-  font-size: 11px;
+  font-size: var(--qj-fs-2xs);
   font-weight: 530;
   font-variant-numeric: tabular-nums;
   box-shadow: 0 1px 2px rgba(17, 17, 18, 0.04);
@@ -902,7 +902,7 @@
 
 .plugin-op-chip code {
   font-family: var(--code-font);
-  font-size: 10.5px;
+  font-size: var(--qj-fs-2xs);
 }
 
 /* ── Structured Visual Capability Drawers (Core & MCP Hub) ─────────── */
@@ -913,7 +913,7 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  border-radius: 14px;
+  border-radius: var(--qj-radius-lg);
   background: var(--muse-soft-fill);
 }
 
@@ -939,13 +939,13 @@
 
 .plugin-structured-copy strong {
   color: var(--text);
-  font-size: 12.5px;
+  font-size: var(--qj-fs-sm);
   font-weight: 560;
 }
 
 .plugin-structured-copy small {
   color: var(--text-2);
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
   line-height: 1.42;
 }
 
@@ -961,11 +961,11 @@
   height: 32px;
   padding: 0 11px;
   border: 1.5px solid transparent;
-  border-radius: 10px;
+  border-radius: var(--qj-radius-md);
   background: var(--panel);
   color: var(--text);
   font-family: var(--font-ui);
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   outline: 0;
   transition: border-color 130ms ease;
 }
@@ -1002,7 +1002,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  border-radius: 12px;
+  border-radius: var(--qj-radius-md);
   background: var(--panel);
   box-shadow: 0 1px 2px rgba(17, 17, 18, 0.04);
 }
@@ -1028,7 +1028,7 @@
 }
 
 .plugin-mcp-server-title strong {
-  font-size: 12.5px;
+  font-size: var(--qj-fs-sm);
   font-weight: 580;
   color: var(--text);
 }
@@ -1039,7 +1039,7 @@
   white-space: nowrap;
   color: var(--text-3);
   font-family: var(--code-font);
-  font-size: 11px;
+  font-size: var(--qj-fs-2xs);
 }
 
 .plugin-mcp-server-actions {
@@ -1057,7 +1057,7 @@
 
 .plugin-mcp-section-label {
   color: var(--text-2);
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
   font-weight: 580;
 }
 
@@ -1074,11 +1074,11 @@
   align-items: center;
   gap: 5px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--qj-radius-pill);
   background: var(--panel);
   color: var(--text-2);
   font-family: var(--font-ui);
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
   font-weight: 540;
   cursor: pointer;
   box-shadow: 0 1px 2px rgba(17, 17, 18, 0.04);
@@ -1105,7 +1105,7 @@
   display: flex;
   flex-direction: column;
   gap: 9px;
-  border-radius: 12px;
+  border-radius: var(--qj-radius-md);
   background: var(--panel);
 }
 
@@ -1130,11 +1130,11 @@
   height: 32px;
   padding: 0 10px;
   border: 1.5px solid transparent;
-  border-radius: 9px;
+  border-radius: var(--qj-radius-sm);
   background: var(--muse-soft-fill);
   color: var(--text);
   font-family: var(--font-ui);
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   outline: 0;
 }
 
@@ -1166,7 +1166,7 @@
 .plugin-raw-json-details > summary {
   cursor: pointer;
   color: var(--text-3);
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
   font-weight: 530;
   user-select: none;
 }
@@ -1188,11 +1188,11 @@
   padding: 9px 11px;
   box-sizing: border-box;
   border: 1.5px solid transparent;
-  border-radius: 10px;
+  border-radius: var(--qj-radius-md);
   background: var(--panel);
   color: var(--text);
   font-family: var(--code-font);
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
   line-height: 1.48;
   resize: vertical;
   outline: 0;
@@ -1215,7 +1215,7 @@
   flex-direction: column;
   justify-content: space-between;
   gap: 16px;
-  border-radius: 18px;
+  border-radius: var(--qj-radius-lg);
   background: var(--muse-soft-fill);
 }
 
@@ -1228,7 +1228,7 @@
 .plugins-quickstart-head h3 {
   margin: 0;
   color: var(--text);
-  font-size: 14.5px;
+  font-size: var(--qj-fs-lg);
   font-weight: 620;
   letter-spacing: -0.01em;
 }
@@ -1236,7 +1236,7 @@
 .plugins-quickstart-head p {
   margin: 0;
   color: var(--text-2);
-  font-size: 12.5px;
+  font-size: var(--qj-fs-sm);
   line-height: 1.5;
 }
 
@@ -1260,7 +1260,7 @@
   gap: 7px;
   text-align: left;
   border: 0;
-  border-radius: 14px;
+  border-radius: var(--qj-radius-lg);
   background: var(--panel);
   color: var(--text);
   font-family: var(--font-ui);
@@ -1280,13 +1280,13 @@
 }
 
 .plugins-quickstart-card strong {
-  font-size: 13px;
+  font-size: var(--qj-fs-sm);
   font-weight: 600;
 }
 
 .plugins-quickstart-card span {
   color: var(--text-2);
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   line-height: 1.44;
 }
 
@@ -1295,7 +1295,7 @@
   padding-top: 3px;
   font-style: normal;
   color: var(--accent);
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
   font-weight: 570;
 }
 
@@ -1306,7 +1306,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  border-radius: 12px;
+  border-radius: var(--qj-radius-md);
   background: var(--panel);
 }
 
@@ -1317,7 +1317,7 @@
 .plugins-workspace-pathbar code {
   color: var(--text);
   font-family: var(--code-font);
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
 }
 
 .plugins-workspace-steps {
@@ -1337,7 +1337,7 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  border-radius: 13px;
+  border-radius: var(--qj-radius-lg);
   background: var(--panel);
 }
 
@@ -1347,12 +1347,12 @@
 
 .plugins-workspace-step strong {
   color: var(--text);
-  font-size: 12.5px;
+  font-size: var(--qj-fs-sm);
   font-weight: 580;
 }
 
 .plugins-workspace-step small {
   color: var(--text-2);
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
   line-height: 1.45;
 }

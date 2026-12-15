@@ -82,7 +82,7 @@ body.bottom-panel-is-resizing iframe {
   gap: 2px;
   padding: 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--qj-radius-sm);
   background: transparent;
   overflow-x: auto;
   scrollbar-width: none;
@@ -101,11 +101,11 @@ body.bottom-panel-is-resizing iframe {
   gap: 4.5px;
   height: 27px;
   padding: 0 7.5px;
-  border-radius: 7px;
+  border-radius: var(--qj-radius-sm);
   border: 0;
   background: transparent;
   color: var(--text-2);
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   font-weight: 480;
   white-space: nowrap;
   cursor: pointer;
@@ -118,7 +118,7 @@ body.bottom-panel-is-resizing iframe {
   .pid-wb-tab-btn {
     gap: 3.5px;
     padding: 0 6px;
-    font-size: 11.5px;
+    font-size: var(--qj-fs-xs);
   }
 }
 
@@ -195,7 +195,7 @@ body.bottom-panel-is-resizing iframe {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   font-weight: 560;
   color: var(--text);
 }
@@ -206,11 +206,11 @@ body.bottom-panel-is-resizing iframe {
   align-items: center;
   height: 20px;
   padding: 0 7px;
-  border-radius: 999px;
+  border-radius: var(--qj-radius-pill);
   border: 1px solid var(--border);
   background: var(--panel-soft);
   color: var(--text-3);
-  font-size: 11px;
+  font-size: var(--qj-fs-2xs);
   font-weight: 480;
   white-space: nowrap;
 }
@@ -245,7 +245,7 @@ body.bottom-panel-is-resizing iframe {
   max-height: 220px;
   margin: 2px 2px 4px;
   padding: 4px;
-  border-radius: 9px;
+  border-radius: var(--qj-radius-sm);
   border: 1px solid var(--border);
   background: var(--panel-soft);
   box-shadow: none;
@@ -272,7 +272,7 @@ body.bottom-panel-is-resizing iframe {
   gap: 6px;
   height: 28px;
   padding: 0 8px;
-  border-radius: 6px;
+  border-radius: var(--qj-radius-xs);
   border: 1px solid var(--border);
   background: var(--app);
 }
@@ -289,7 +289,7 @@ body.bottom-panel-is-resizing iframe {
   outline: none;
   background: transparent;
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
 }
 
 .pid-wb-icon-btn {
@@ -298,7 +298,7 @@ body.bottom-panel-is-resizing iframe {
   justify-content: center;
   width: 26px;
   height: 26px;
-  border-radius: 6px;
+  border-radius: var(--qj-radius-xs);
   border: 1px solid transparent;
   background: transparent;
   color: var(--text-2);
@@ -322,11 +322,11 @@ body.bottom-panel-is-resizing iframe {
   gap: 5px;
   height: 28px;
   padding: 0 10px;
-  border-radius: 6px;
+  border-radius: var(--qj-radius-xs);
   border: 1px solid var(--border);
   background: var(--panel-soft);
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   font-weight: 500;
   cursor: pointer;
 }
@@ -334,7 +334,7 @@ body.bottom-panel-is-resizing iframe {
 .pid-wb-btn.small {
   height: 24px;
   padding: 0 8px;
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
 }
 
 .pid-wb-btn.primary {
@@ -364,7 +364,7 @@ body.bottom-panel-is-resizing iframe {
   padding: 28px 18px;
   text-align: center;
   color: var(--text-3);
-  font-size: 12.5px;
+  font-size: var(--qj-fs-sm);
 }
 
 .pid-wb-empty.error {
@@ -409,7 +409,7 @@ body.bottom-panel-is-resizing iframe {
   border: none;
   background: transparent;
   color: var(--text);
-  font-size: 12.5px;
+  font-size: var(--qj-fs-sm);
   text-align: left;
   cursor: pointer;
 }
@@ -447,7 +447,7 @@ body.bottom-panel-is-resizing iframe {
   width: 22px;
   height: 22px;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--qj-radius-2xs);
   background: transparent;
   color: var(--text-2);
   cursor: pointer;
@@ -463,7 +463,7 @@ body.bottom-panel-is-resizing iframe {
 }
 
 .pid-wb-tree-hint {
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
   color: var(--text-3);
   padding-top: 3px;
   padding-bottom: 3px;
@@ -490,12 +490,12 @@ body.bottom-panel-is-resizing iframe {
   gap: 2px;
   height: 27px;
   padding: 0 4px 0 8px;
-  border-radius: 6px 6px 0 0;
+  border-radius: var(--qj-radius-xs) var(--qj-radius-xs) 0 0;
   border: 1px solid transparent;
   border-bottom: none;
   background: transparent;
   color: var(--text-2);
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   flex-shrink: 0;
 }
 
@@ -531,7 +531,7 @@ body.bottom-panel-is-resizing iframe {
   width: 18px;
   height: 18px;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--qj-radius-2xs);
   background: transparent;
   color: var(--text-3);
   cursor: pointer;
@@ -546,7 +546,7 @@ body.bottom-panel-is-resizing iframe {
   flex: 1 1 90px;
   min-width: 0;
   font-family: var(--code-font);
-  font-size: 11px;
+  font-size: var(--qj-fs-2xs);
   color: var(--text-3);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -558,7 +558,7 @@ body.bottom-panel-is-resizing iframe {
   align-items: center;
   gap: 2px;
   padding: 2px;
-  border-radius: 7px;
+  border-radius: var(--qj-radius-sm);
   background: var(--panel-soft);
   border: 1px solid var(--border);
 }
@@ -570,11 +570,11 @@ body.bottom-panel-is-resizing iframe {
   align-items: center;
   gap: 4px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--qj-radius-xs);
   background: transparent;
   color: var(--text-2);
   font-family: var(--font-ui);
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
   font-weight: 530;
   white-space: nowrap;
   cursor: pointer;
@@ -658,7 +658,7 @@ body.bottom-panel-is-resizing iframe {
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
-  border-radius: 6px;
+  border-radius: var(--qj-radius-xs);
 }
 
 /* Review Diff */
@@ -672,11 +672,11 @@ body.bottom-panel-is-resizing iframe {
 .pid-wb-pill {
   height: 24px;
   padding: 0 8px;
-  border-radius: 5px;
+  border-radius: var(--qj-radius-xs);
   border: 1px solid var(--border);
   background: transparent;
   color: var(--text-2);
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
   cursor: pointer;
 }
 
@@ -692,7 +692,7 @@ body.bottom-panel-is-resizing iframe {
   align-items: center;
   gap: 6px;
   padding: 5px 10px;
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
   color: var(--text-2);
   border-bottom: 1px solid var(--border);
 }
@@ -712,17 +712,17 @@ body.bottom-panel-is-resizing iframe {
 .pid-wb-status-tag {
   flex-shrink: 0;
   font-family: var(--code-font);
-  font-size: 10.5px;
+  font-size: var(--qj-fs-2xs);
   font-weight: 600;
   padding: 1px 5px;
-  border-radius: 4px;
+  border-radius: var(--qj-radius-2xs);
   background: var(--panel-soft);
   color: var(--text-2);
 }
 
 .pid-wb-diff-card {
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--qj-radius-sm);
   overflow: hidden;
   background: var(--app);
 }
@@ -746,7 +746,7 @@ body.bottom-panel-is-resizing iframe {
   border: none;
   background: transparent;
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   font-weight: 500;
   text-align: left;
   cursor: pointer;
@@ -754,7 +754,7 @@ body.bottom-panel-is-resizing iframe {
 
 .pid-wb-diff-path {
   font-family: var(--code-font);
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -764,7 +764,7 @@ body.bottom-panel-is-resizing iframe {
   display: inline-flex;
   gap: 5px;
   font-family: var(--code-font);
-  font-size: 11px;
+  font-size: var(--qj-fs-2xs);
   font-variant-numeric: tabular-nums;
   flex-shrink: 0;
 }
@@ -787,20 +787,20 @@ body.bottom-panel-is-resizing iframe {
   justify-content: space-between;
   gap: 8px;
   padding: 10px 12px;
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   color: var(--text-3);
 }
 
 .pid-wb-diff-table {
   font-family: var(--font-mono, "JetBrains Mono Variable", Consolas, monospace);
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
   line-height: 1.5;
   overflow-x: auto;
 }
 
 .pid-wb-diff-fold {
   padding: 3px 10px;
-  font-size: 11px;
+  font-size: var(--qj-fs-2xs);
   color: var(--text-3);
   background: var(--panel-soft);
   border-top: 1px solid var(--border);
@@ -852,7 +852,7 @@ body.bottom-panel-is-resizing iframe {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
   color: var(--text-2);
   margin-bottom: 6px;
 }
@@ -861,7 +861,7 @@ body.bottom-panel-is-resizing iframe {
   width: 100%;
   max-height: 180px;
   object-fit: cover;
-  border-radius: 6px;
+  border-radius: var(--qj-radius-xs);
   border: 1px solid var(--border);
 }
 
@@ -885,10 +885,10 @@ body.bottom-panel-is-resizing iframe {
 
 .pid-wb-badge {
   font-family: var(--code-font);
-  font-size: 10.5px;
+  font-size: var(--qj-fs-2xs);
   font-variant-numeric: tabular-nums;
   padding: 1px 6px;
-  border-radius: 4px;
+  border-radius: var(--qj-radius-2xs);
   background: var(--panel-soft);
   color: var(--text-2);
 }
@@ -911,7 +911,7 @@ body.bottom-panel-is-resizing iframe {
   display: flex;
   align-items: flex-start;
   gap: 7px;
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   color: var(--text);
 }
 
@@ -942,11 +942,11 @@ body.bottom-panel-is-resizing iframe {
   justify-content: space-between;
   gap: 8px;
   padding: 4px 6px;
-  border-radius: 5px;
+  border-radius: var(--qj-radius-xs);
   border: none;
   background: transparent;
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   cursor: pointer;
 }
 
@@ -971,10 +971,10 @@ body.bottom-panel-is-resizing iframe {
   padding: 8px;
   max-height: 220px;
   overflow: auto;
-  border-radius: 6px;
+  border-radius: var(--qj-radius-xs);
   background: var(--panel);
   font-family: var(--font-mono, "JetBrains Mono Variable", Consolas, monospace);
-  font-size: 11px;
+  font-size: var(--qj-fs-2xs);
   line-height: 1.45;
   color: var(--text-2);
   white-space: pre-wrap;

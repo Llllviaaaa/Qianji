@@ -2,7 +2,7 @@
   .plugin-bento-card:has(.qj-plugin-slots[open]) { grid-column: 1 / -1; }
   .qj-plugin-slots {
     min-width: 0;
-    font-size: 12px;
+    font-size: var(--qj-fs-xs);
     line-height: 1.6;
     color: var(--qj-text-secondary);
     overflow-wrap: anywhere;
