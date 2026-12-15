@@ -15,7 +15,7 @@
   "qianji": {
     "id": "bot-entry",
     "name": "Bot 分身入口",
-    "description": "在工作台显示分身界面、模式开关和 /bot 命令。停用只隐藏入口，后台引擎、连接器和定时任务继续运行。可在插件管理中重新启用。",
+    "description": "在侧栏显示分身分区、分身界面和 /bot 命令。停用只隐藏入口，后台引擎、连接器和定时任务继续运行。可在插件管理中重新启用。",
     "targets": ["agent"],
     "client": "./client.tsx",
     "contributes": {

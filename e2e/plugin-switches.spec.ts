@@ -3,7 +3,7 @@ import { expect, test } from "./fixtures.ts";
 test("Agent plugin switches preview dependent suspension, respect cancel and restore pending services", async ({ app }) => {
   await app.getByRole("button", { name: "扩展插件", exact: true }).click();
   await app.getByRole("button", { name: "插件管理", exact: true }).click();
-  await app.getByPlaceholder("搜索官方插件、核心能力或扩展模块…").fill("swarm");
+  await app.getByPlaceholder("搜索插件…").fill("swarm");
   const swarm = app.locator('article[data-plugin-id="swarm"]');
   const rpc = app.locator('article[data-plugin-id="swarm-rpc"]');
   const plan = app.getByRole("dialog", { name: "确认插件变更" });

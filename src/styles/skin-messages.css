@@ -24,9 +24,9 @@
   --dshc-code-banner: rgba(255, 255, 255, 0.04);
   --dshc-inline-code-bg: color-mix(in srgb, var(--text) 7%, transparent);
   --dshc-inline-code-fg: var(--text);
-  --dshc-link: var(--accent);
-  --dshc-link-underline: color-mix(in srgb, var(--accent) 40%, transparent);
-  --dshc-file-link: var(--accent);
+  --dshc-link: var(--qj-status-info);
+  --dshc-link-underline: color-mix(in srgb, var(--qj-status-info) 40%, transparent);
+  --dshc-file-link: var(--qj-status-info);
   --dshc-table-head: var(--panel-soft);
   --dshc-quote-bg: color-mix(in srgb, var(--panel-soft) 68%, transparent);
   --dshc-success: var(--green, #1ea66c);
@@ -57,9 +57,9 @@
   --dshc-code-banner: rgba(15, 23, 42, 0.038);
   --dshc-inline-code-bg: color-mix(in srgb, var(--text) 5.5%, transparent);
   --dshc-inline-code-fg: var(--text);
-  --dshc-link: var(--accent);
-  --dshc-link-underline: color-mix(in srgb, var(--accent) 38%, transparent);
-  --dshc-file-link: var(--accent);
+  --dshc-link: var(--qj-status-info);
+  --dshc-link-underline: color-mix(in srgb, var(--qj-status-info) 38%, transparent);
+  --dshc-file-link: var(--qj-status-info);
   --dshc-table-head: var(--panel-soft);
   --dshc-quote-bg: color-mix(in srgb, var(--panel-soft) 75%, transparent);
   --dshc-diff-added: color-mix(in srgb, var(--green, #178a57) 10%, transparent);

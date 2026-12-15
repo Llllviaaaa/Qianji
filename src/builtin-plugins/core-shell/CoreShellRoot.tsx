@@ -13,7 +13,7 @@ import {
   useWorkspaceState,
 } from "@qianji/client";
 import type { CoreRootSlotProps, SlotComponentProps } from "@qianji/client-slots";
-import { CoreShellGlobalChrome, CoreShellStatusbar } from "./CoreShellModeSwitch";
+import { CoreShellGlobalChrome, CoreShellStatusbar } from "./CoreShellChrome";
 import { isCollapsibleNarrowViewport } from "./narrowViewport";
 import {
   clampPanelSize,
@@ -83,7 +83,13 @@ export function CoreShellRoot(props: SlotComponentProps<CoreRootSlotProps, "root
     };
   }, [layoutScale]);
 
-  const sidebarVisible = sidebarPinned && !isNarrowViewport;
+  const botAvailable = (slotsRegistry?.getFactoryCandidates("bot.stage").length ?? 0) > 0;
+  const effectiveShellMode = botAvailable && navSnap?.shellMode === "bot" ? "bot" : "agent";
+  const isBotMode = effectiveShellMode === "bot";
+
+  // A full page (scheduled tasks, plugins) takes the list column and the workbench; the rail stays.
+  const pageOpen = !isBotMode && hubView !== null;
+  const sidebarVisible = sidebarPinned && !isNarrowViewport && !pageOpen;
 
   const resolvedTitle = useMemo(
     () =>
@@ -154,8 +160,13 @@ export function CoreShellRoot(props: SlotComponentProps<CoreRootSlotProps, "root
       return;
     }
     setSidebarHoverPreview(false);
+    if (pageOpen) {
+      navigationService?.setHubView(null);
+      navigationService?.setSidebarVisible(true);
+      return;
+    }
     navigationService?.toggleSidebar();
-  }, [isNarrowViewport, navigationService]);
+  }, [isNarrowViewport, navigationService, pageOpen]);
 
   useEffect(() => {
     if (navigationService === undefined) return undefined;
@@ -175,7 +186,8 @@ export function CoreShellRoot(props: SlotComponentProps<CoreRootSlotProps, "root
           return true;
         case "open-search": {
           setHoverCloseScheduled(false);
-          if (!sidebarVisible) {
+          if (pageOpen) navigationService.setHubView(null);
+          if (!sidebarPinned || isNarrowViewport) {
             setSidebarHoverPreview(true);
           }
           navigationService.markSidebarSearchPending();
@@ -197,7 +209,7 @@ export function CoreShellRoot(props: SlotComponentProps<CoreRootSlotProps, "root
           return false;
       }
     });
-  }, [handleToggleSidebar, navigationService, sidebarVisible]);
+  }, [handleToggleSidebar, isNarrowViewport, navigationService, pageOpen, sidebarPinned]);
 
   // Dismiss hover-preview sidebar on outside pointerdown or Escape.
   useDismissMenu(sidebarHoverPreview && !sidebarVisible, ".primary-sidebar-panel, [data-sidebar-toggle], .sidebar-hover-zone", () => {
@@ -234,12 +246,7 @@ export function CoreShellRoot(props: SlotComponentProps<CoreRootSlotProps, "root
     onWorkspacePanelWidthChange: handleWorkspacePanelWidthChange,
   });
 
-  const botAvailable = (slotsRegistry?.getFactoryCandidates("bot.stage").length ?? 0) > 0;
-  const effectiveShellMode = botAvailable && navSnap?.shellMode === "bot" ? "bot" : "agent";
-  const isBotMode = effectiveShellMode === "bot";
-
-  const sidebarRendered = sidebarVisible || sidebarHoverPreview;
-  const panelOpen = !isBotMode && sidebarRendered;
+  const listPreview = !sidebarVisible && sidebarHoverPreview;
   const hasSlotStatusbarItems = (slotsRegistry?.getEntries("shell.statusbar").length ?? 0) > 0;
 
   return (
@@ -247,6 +254,7 @@ export function CoreShellRoot(props: SlotComponentProps<CoreRootSlotProps, "root
       className="app-shell codex-shot"
       data-core-plugin="core-shell"
       data-shell-mode={effectiveShellMode}
+      data-page-open={pageOpen ? "true" : undefined}
       data-bot-available={botAvailable ? "true" : undefined}
       data-safe-mode={props.safeMode ? "true" : undefined}
       style={{ ["--sidebar-width" as string]: `${sidebarWidth}px` }}
@@ -264,7 +272,7 @@ export function CoreShellRoot(props: SlotComponentProps<CoreRootSlotProps, "root
           ["--workspace-panel-width" as string]: `${resize.workspacePanelWidth}px`,
         }}
       >
-        {!isBotMode && !sidebarVisible && !settingsOpen && (
+        {!sidebarVisible && !settingsOpen && (
           <div
             aria-hidden="true"
             className="sidebar-hover-zone"
@@ -274,23 +282,21 @@ export function CoreShellRoot(props: SlotComponentProps<CoreRootSlotProps, "root
         )}
 
         <div
-          className={`primary-sidebar-panel${panelOpen ? " open" : ""}${!isBotMode && !sidebarVisible && sidebarHoverPreview ? " hover-preview" : ""}`}
+          className={`primary-sidebar-panel${sidebarVisible ? " open" : ""}${listPreview ? " hover-preview" : ""}`}
           data-panel=""
-          data-sidebar-panel-state={
-            isBotMode ? "closed" : sidebarVisible ? "pinned" : sidebarHoverPreview ? "preview" : "closed"
-          }
-          onMouseEnter={!isBotMode ? cancelHoverClose : undefined}
-          onMouseLeave={!isBotMode && !sidebarVisible ? scheduleHoverClose : undefined}
+          data-sidebar-panel-state={sidebarVisible ? "pinned" : listPreview ? "preview" : "closed"}
+          onMouseEnter={cancelHoverClose}
+          onMouseLeave={!sidebarVisible ? scheduleHoverClose : undefined}
         >
-          {sidebarRendered &&
-            renderSlot("shell.sidebar", {
-              visible: sidebarVisible,
-              width: sidebarWidth,
-              onResize: handleSidebarWidthChange,
-            })}
+          {renderSlot("shell.sidebar", {
+            visible: sidebarVisible,
+            listOpen: sidebarVisible || listPreview,
+            width: sidebarWidth,
+            onResize: handleSidebarWidthChange,
+          })}
         </div>
 
-        {!isBotMode && sidebarVisible && (
+        {sidebarVisible && (
           <div
             className="sidebar-resizer"
             role="separator"
@@ -349,9 +355,6 @@ export function CoreShellRoot(props: SlotComponentProps<CoreRootSlotProps, "root
 
           {botAvailable && (
             <div className="qj-stage-pane-bot" aria-hidden={!isBotMode}>
-              <div className="qj-bot-rail-layer" aria-hidden={!isBotMode}>
-                {renderFactory("bot.rail", { active: isBotMode })}
-              </div>
               {renderFactory("bot.stage", { active: isBotMode, cwd: effectiveCwd })}
             </div>
           )}

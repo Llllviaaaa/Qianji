@@ -842,9 +842,9 @@ describe("ADR 0023 Phase 2: Frontend Cordis Service Mesh", () => {
 
       root.themeService.applyToDocument();
       expect(fakeRoot.dataset.theme).toBe("light");
-      expect(styleProps.get("--qj-brand-primary")).toBe("#006ee4");
-      expect(styleProps.get("--accent")).toBe("#006ee4");
-      expect(styleProps.get("--accent-custom")).toBe("#006ee4");
+      expect(styleProps.get("--qj-brand-primary")).toBe("#111214");
+      expect(styleProps.get("--accent")).toBe("#111214");
+      expect(styleProps.get("--accent-custom")).toBe("#111214");
       expect(styleProps.get("--qj-brand-contrast")).toBe("#ffffff");
       expect(styleProps.get("--dsh-content-font-size")).toBe("16px");
       expect(styleProps.get("--code-font")).toBe("TestMono, monospace");
@@ -856,8 +856,8 @@ describe("ADR 0023 Phase 2: Frontend Cordis Service Mesh", () => {
       expect(styleProps.get("--accent-custom")).toBe("#7c5cff");
 
       await root.themeService.setAccentColor("");
-      expect(styleProps.get("--qj-brand-primary")).toBe("#006ee4");
-      expect(styleProps.get("--accent")).toBe("#006ee4");
+      expect(styleProps.get("--qj-brand-primary")).toBe("#111214");
+      expect(styleProps.get("--accent")).toBe("#111214");
     } finally {
       Object.defineProperty(globalThis, "document", {
         configurable: true,

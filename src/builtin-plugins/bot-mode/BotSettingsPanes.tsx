@@ -18,8 +18,9 @@ import { BotSettingsSecondaryPane } from "./BotSettingsSecondaryPanes";
 import { VirtualServerConsole } from "./BotVirtualServerConsole";
 import {
   openBotScheduledModal,
+  openBotSettings,
   openHostSettingsFromBot,
-  patchBotUi,
+  type BotSettingsTab,
   useBotController,
   useBotSnapshot,
   useBotUiState,
@@ -28,11 +29,11 @@ import {
 export function BotSettingsPaneContent({
   ctx,
   renderFactory,
-  onClose,
+  tab,
 }: {
   readonly ctx?: Context;
   readonly renderFactory?: BoundRenderFactoryFn;
-  readonly onClose: () => void;
+  readonly tab: BotSettingsTab;
 }): ReactElement {
   const ui = useBotUiState();
   const snapshot = useBotSnapshot();
@@ -77,26 +78,26 @@ export function BotSettingsPaneContent({
   const pacing = snapshot.pacing;
   const modelCfg = snapshot.modelConfig;
 
-  if (ui.settingsTab === "models") {
+  if (tab === "models") {
     return <BotModelsSettingsPane ctx={ctx} renderFactory={renderFactory} />;
   }
 
-  if (ui.settingsTab === "features") return <BotFeatureCenter ctx={ctx} />;
+  if (tab === "features") return <BotFeatureCenter ctx={ctx} />;
 
-  if (ui.settingsTab === "server") {
+  if (tab === "server") {
     return <VirtualServerConsole ctx={ctx} />;
   }
 
-  if (ui.settingsTab === "connectors") {
+  if (tab === "connectors") {
     return <BotConnectorsConsole ctx={ctx} />;
   }
 
-  if (ui.settingsTab === "plugins") {
+  if (tab === "plugins") {
     return <BotPluginsSettingsPane ctx={ctx} />;
   }
 
-  if (ui.settingsTab !== "general") {
-    return <BotSettingsSecondaryPane ctx={ctx} onClose={onClose} />;
+  if (tab !== "general") {
+    return <BotSettingsSecondaryPane ctx={ctx} tab={tab} />;
   }
 
   return (
@@ -108,7 +109,7 @@ export function BotSettingsPaneContent({
           <button
             type="button"
             className="qj-bset-text-link"
-            onClick={() => patchBotUi({ settingsTab: "voice" })}
+            onClick={() => openBotSettings("voice")}
           >
             <span>定制虚拟形象</span>
             <ArrowRight size={12.5} />
@@ -213,7 +214,7 @@ export function BotSettingsPaneContent({
           <button
             type="button"
             className="qj-bset-text-link"
-            onClick={() => patchBotUi({ settingsTab: "models" })}
+            onClick={() => openBotSettings("models")}
           >
             <span>配置模型供应商与密钥</span>
             <ArrowRight size={12.5} />
@@ -227,7 +228,7 @@ export function BotSettingsPaneContent({
               <button
                 type="button"
                 className="qj-bset-btn soft xs"
-                onClick={() => patchBotUi({ settingsTab: "models" })}
+                onClick={() => openBotSettings("models")}
               >
                 去配置密钥
               </button>

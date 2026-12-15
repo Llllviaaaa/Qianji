@@ -524,4 +524,50 @@ describe("core-settings plugin & SlotOwnershipPanel", () => {
     expect(sectionScope?.getAttribute("data-qj-slot")).toBe("settings.sections");
     expect(sectionScope?.getAttribute("data-qj-entry")).toBe("im-general-card");
   });
+
+  it("lists a page that names a group in a sidebar section of its own, ahead of 扩展", async () => {
+    const { root, registry } = await createCoreSettingsHarness();
+    const disposers = [
+      registry.register("settings.pages", {
+        id: "avatar-models", pluginId: "avatar", tier: "builtin", key: "avatar:models",
+        meta: { label: "分身模型", group: "分身" },
+        component: () => <section data-testid="avatar-models-body">分身模型页</section>,
+      }),
+      registry.register("settings.pages", {
+        id: "avatar-data", pluginId: "avatar", tier: "builtin", key: "avatar:data",
+        meta: { label: "分身数据", group: "分身" },
+        component: () => <section>分身数据页</section>,
+      }),
+      registry.register("settings.pages", {
+        id: "im-demo", pluginId: "qianji-im", tier: "user", key: "plugin:im-demo",
+        meta: { label: "IM机器人" },
+        component: () => <section>IM 面板</section>,
+      }),
+    ];
+    cleanups.push(() => disposers.forEach((dispose) => dispose()));
+
+    const { container } = await mountInDom(
+      <SlotKernelProvider registry={registry} ctx={root}>
+        <SlotHost slotKey="shell.modals" kind="list" scope="root" />
+      </SlotKernelProvider>,
+    );
+    act(() => { root.navigationService.openSettings("avatar:models"); });
+
+    const groups = [...container.querySelectorAll("[data-settings-nav-group]")];
+    expect(groups.map((g) => g.getAttribute("data-settings-nav-group"))).toEqual(["分身", "扩展"]);
+    expect(groups[0]?.textContent).toContain("分身模型");
+    expect(groups[0]?.textContent).toContain("分身数据");
+    expect(groups[0]?.textContent).not.toContain("IM机器人");
+    expect(groups[1]?.textContent).toContain("IM机器人");
+    expect(groups[1]?.textContent).not.toContain("分身模型");
+    // The page is the open one, and it can be reached by its own id.
+    expect(container.querySelector("[data-testid='avatar-models-body']")).not.toBeNull();
+    expect(root.navigationService.getSnapshot().settingsPage).toBe("plugin:avatar:models");
+
+    // A section folds on its own, without folding the others.
+    clickElement(groups[0]?.querySelector(".settings-nav-group-toggle") ?? null);
+    const after = [...container.querySelectorAll("[data-settings-nav-group]")];
+    expect(after[0]?.textContent).not.toContain("分身模型");
+    expect(after[1]?.textContent).toContain("IM机器人");
+  });
 });

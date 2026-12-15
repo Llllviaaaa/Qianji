@@ -2,13 +2,11 @@
 import { useEffect, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { CloseCircleBtn } from "./BotPersonalizationEditor";
-import type { BoundRenderFactoryFn } from "@qianji/client-slots";
 import { BotActivityDetailModal } from "./BotActivityDetailModal";
 import { BotIssueForm } from "./BotIssueForm";
 import { BotFeatureView } from "./botFeatureViews";
 import { featuresOf } from "./botFeatures";
 import { BotSearchDialog } from "./BotSearchDialog";
-import { BotSettingsShell } from "./BotSettingsShell";
 import {
   closeActiveBotModal,
   useBotController,
@@ -20,10 +18,8 @@ import { Live2DShowcaseModal } from "./live2d/Live2DShowcaseModal";
 
 export function BotModals({
   ctx,
-  renderFactory,
 }: {
   readonly ctx?: Context;
-  readonly renderFactory?: BoundRenderFactoryFn;
 }): ReactElement | null {
   const ui = useBotUiState();
   const director = useLive2DDirectorState();
@@ -167,5 +163,5 @@ export function BotModals({
     );
   }
 
-  return <BotSettingsShell ctx={ctx} renderFactory={renderFactory} onClose={closeModal} />;
+  return null;
 }

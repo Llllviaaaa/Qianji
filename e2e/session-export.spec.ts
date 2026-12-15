@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { answer, expect, send, settled, test, textReply } from "./fixtures.ts";
+import { answer, expect, openAppMenu, send, settled, test, textReply } from "./fixtures.ts";
 
 test("session-export previews, filters, and downloads safe offline HTML alongside Markdown", async ({ app, harness }) => {
   harness.provider.push(textReply("排除轮次回复"));
@@ -22,8 +22,7 @@ test("session-export previews, filters, and downloads safe offline HTML alongsid
       }),
     }) });
   });
-  await app.locator(".app-menu-bar").getByRole("button", { name: "文件" }).click();
-  const menu = app.locator(".app-menu-dropdown");
+  const menu = await openAppMenu(app, "文件");
   await expect(menu.getByText("导出为 Markdown...")).toBeVisible();
   await menu.getByRole("menuitem", { name: "导出为独立 HTML" }).click();
   const pane = app.getByRole("region", { name: "导出为独立 HTML" });

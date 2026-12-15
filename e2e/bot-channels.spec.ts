@@ -2,7 +2,7 @@ import { expect, test, textReply } from "./fixtures.ts";
 
 test("a channel keeps its group, color and instructions, and they survive a reload", async ({ app, harness }) => {
   await app.setViewportSize({ width: 1360, height: 850 });
-  const goBot = () => app.locator('#mode-pill [data-mode-tab="bot"]').click();
+  const goBot = () => app.locator('[data-bot-nav="chat"]').click();
   const channels = app.getByTestId("bot-channels");
   const row = channels.getByTestId("bot-channel-row");
   const openRowMenu = async () => {

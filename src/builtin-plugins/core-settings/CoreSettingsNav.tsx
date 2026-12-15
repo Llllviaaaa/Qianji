@@ -13,7 +13,11 @@ export interface SettingsNavEntry {
   readonly icon: ReactNode;
   readonly wide: boolean;
   readonly contributedBy?: string;
+  /** The sidebar section listing the page; pages without one go under 扩展. */
+  readonly group?: string;
 }
+
+export const EXTENSION_NAV_GROUP = "扩展";
 
 export interface CoreSettingsNavProps {
   readonly isPage: boolean;
@@ -34,14 +38,20 @@ export function CoreSettingsNav({
   onSelectPage,
   onClose,
 }: CoreSettingsNavProps): ReactElement {
-  const [extensionsOpen, setExtensionsOpen] = useState(true);
+  const [foldedGroups, setFoldedGroups] = useState<ReadonlySet<string>>(() => new Set());
   const [extFilterQuery, setExtFilterQuery] = useState("");
   const [lastSyncedPage, setLastSyncedPage] = useState(shownPage);
 
   if (lastSyncedPage !== shownPage) {
     setLastSyncedPage(shownPage);
-    if (extensionNav.some((item) => item.id === shownPage)) {
-      if (!extensionsOpen) setExtensionsOpen(true);
+    const shown = extensionNav.find((item) => item.id === shownPage);
+    if (shown !== undefined) {
+      const shownGroup = shown.group ?? EXTENSION_NAV_GROUP;
+      if (foldedGroups.has(shownGroup)) {
+        const next = new Set(foldedGroups);
+        next.delete(shownGroup);
+        setFoldedGroups(next);
+      }
       const needle = extFilterQuery.trim().toLowerCase();
       if (needle !== "") {
         const activeExt = extensionNav.find((item) => item.id === shownPage);
@@ -57,13 +67,29 @@ export function CoreSettingsNav({
     }
   }
 
+  // Pages that name a section sit in it, before 扩展; the rest are extensions.
+  const groups = new Map<string, SettingsNavEntry[]>();
+  for (const item of extensionNav) {
+    const name = item.group ?? EXTENSION_NAV_GROUP;
+    groups.set(name, [...(groups.get(name) ?? []), item]);
+  }
+  const groupNames = [...groups.keys()].sort(
+    (a, b) => Number(a === EXTENSION_NAV_GROUP) - Number(b === EXTENSION_NAV_GROUP),
+  );
+  const toggleGroup = (name: string): void => {
+    const next = new Set(foldedGroups);
+    if (!next.delete(name)) next.add(name);
+    setFoldedGroups(next);
+  };
+
   const extNeedle = extFilterQuery.trim().toLowerCase();
-  const filteredExtNav = extNeedle === ""
-    ? extensionNav
-    : extensionNav.filter((item) =>
-        item.id === shownPage
-        || `${item.label} ${item.heading} ${item.contributedBy ?? ""}`.toLowerCase().includes(extNeedle),
-      );
+  const filterExtensions = (items: readonly SettingsNavEntry[]): readonly SettingsNavEntry[] =>
+    extNeedle === ""
+      ? items
+      : items.filter((item) =>
+          item.id === shownPage
+          || `${item.label} ${item.heading} ${item.contributedBy ?? ""}`.toLowerCase().includes(extNeedle),
+        );
 
   const renderNavButton = (item: SettingsNavEntry): ReactElement => {
     const isActive = shownPage === item.id;
@@ -102,44 +128,50 @@ export function CoreSettingsNav({
 
       <nav className="settings-nav-scroll" aria-label="设置分类">
         {builtinNav.map(renderNavButton)}
-        {extensionNav.length > 0 && (
-          <>
-            <div className="settings-nav-group-header">
-              <button
-                type="button"
-                className="settings-nav-group-toggle"
-                aria-expanded={extensionsOpen}
-                onClick={() => setExtensionsOpen((prev) => !prev)}
-              >
-                <span className="settings-nav-group-label">扩展</span>
-                <span className="settings-nav-group-meta">
-                  {extensionNav.length > 1 && <em className="settings-nav-group-count">{extensionNav.length}</em>}
-                  <ChevronDown size={12} className={extensionsOpen ? "is-open" : ""} aria-hidden="true" />
-                </span>
-              </button>
+        {groupNames.map((name) => {
+          const items = groups.get(name) ?? [];
+          const open = !foldedGroups.has(name);
+          const isExtensions = name === EXTENSION_NAV_GROUP;
+          const shown = isExtensions ? filterExtensions(items) : items;
+          return (
+            <div key={name} className="settings-nav-group" data-settings-nav-group={name}>
+              <div className="settings-nav-group-header">
+                <button
+                  type="button"
+                  className="settings-nav-group-toggle"
+                  aria-expanded={open}
+                  onClick={() => toggleGroup(name)}
+                >
+                  <span className="settings-nav-group-label">{name}</span>
+                  <span className="settings-nav-group-meta">
+                    {items.length > 1 && <em className="settings-nav-group-count">{items.length}</em>}
+                    <ChevronDown size={12} className={open ? "is-open" : ""} aria-hidden="true" />
+                  </span>
+                </button>
+              </div>
+              {open && (
+                <>
+                  {isExtensions && items.length >= 6 && (
+                    <div className="settings-nav-filter-wrap">
+                      <Search size={12.5} aria-hidden="true" />
+                      <input
+                        type="search"
+                        className="settings-nav-filter-input"
+                        value={extFilterQuery}
+                        onChange={(event) => setExtFilterQuery(event.target.value)}
+                        placeholder="筛选扩展设置…"
+                        aria-label="筛选扩展设置"
+                      />
+                    </div>
+                  )}
+                  {shown.length > 0
+                    ? shown.map(renderNavButton)
+                    : <div className="settings-nav-empty">无匹配扩展</div>}
+                </>
+              )}
             </div>
-            {extensionsOpen && (
-              <>
-                {extensionNav.length >= 6 && (
-                  <div className="settings-nav-filter-wrap">
-                    <Search size={12.5} aria-hidden="true" />
-                    <input
-                      type="search"
-                      className="settings-nav-filter-input"
-                      value={extFilterQuery}
-                      onChange={(event) => setExtFilterQuery(event.target.value)}
-                      placeholder="筛选扩展设置…"
-                      aria-label="筛选扩展设置"
-                    />
-                  </div>
-                )}
-                {filteredExtNav.length > 0
-                  ? filteredExtNav.map(renderNavButton)
-                  : <div className="settings-nav-empty">无匹配扩展</div>}
-              </>
-            )}
-          </>
-        )}
+          );
+        })}
       </nav>
 
       <div className="settings-nav-footer">

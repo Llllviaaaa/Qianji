@@ -3,9 +3,9 @@
  * Muse-surpassing Left Sidebar, Natural-Language Scheduled Tasks Hub, and
  * 2-Column Step-by-Step Activity Execution Trace (`<= 440` lines).
  */
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
@@ -41,6 +41,7 @@ import {
   patchBotUi,
 } from "../src/builtin-plugins/bot-mode/botStore";
 import { coreShellPlugin } from "../src/builtin-plugins/core-shell";
+import { coreSidebarPlugin } from "../src/builtin-plugins/core-sidebar";
 import { registerFrontendServices } from "../src/kernel/services";
 
 const FIXED_WED_MORNING = new Date(2026, 10, 25, 8, 0, 0, 0).getTime(); // Wed 2026-11-25 08:00
@@ -51,6 +52,7 @@ async function createBotShellHarness() {
   await root.plugin(ClientSlotsService, registry);
   await registerFrontendServices(root, { shortcutTarget: null });
   const shellFiber = await root.plugin(coreShellPlugin);
+  const sidebarFiber = await root.plugin(coreSidebarPlugin);
   const botFiber = await root.plugin(botModePlugin);
   await loadLazyViews(registry, BOT_VIEW_KEYS);
   return {
@@ -58,6 +60,7 @@ async function createBotShellHarness() {
     renderHtml: () => renderToStaticMarkup(createElement(SlotRoot, { registry, ctx: root })),
     dispose: async () => {
       await botFiber.dispose();
+      await sidebarFiber.dispose();
       await shellFiber.dispose();
     },
   };
@@ -303,9 +306,6 @@ describe("Bot Sidebar, Natural-Language Scheduled Tasks & Step Execution Trace",
       }],
       botDataStore.get().pacing,
     );
-
-    const botModeCss = readFileSync(resolve(__dirname, "../src/styles/bot-mode.css"), "utf8");
-    expect(botModeCss).toMatch(/\.qj-bot-rail-layer\s*\{[^}]*flex:\s*0 0 auto/);
 
     patchBotUi({ moreMenuOpen: true });
     const drawerHtml = harness.renderHtml();

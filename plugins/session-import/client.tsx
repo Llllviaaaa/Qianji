@@ -1,12 +1,13 @@
 import type { Context } from "@deepseek-ai/cordis";
 import { useEffect, useRef, useState } from "react";
+import { openPluginPage } from "@qianji/client";
 import { ArrowLeft, ArrowRight, BookOpen, FileText, Search, Trash2, X } from "lucide-react";
 import { FILE_LIMIT_MB, handoverText, ImportIssue, previewTranscript, type Preview, type TranscriptLine } from "./parser.ts";
 import { addArchive, DUPLICATE, fetchArchive, removeArchive, searchLibrary, type Archive, type Match } from "./library.ts";
 import "./style.css";
 
 export const name = "session-import";
-export const inject = ["slots"];
+export const inject = ["slots", "composerService"];
 const PAGE_SIZE = 30;
 const failureNote = (error: unknown) => error instanceof ImportIssue ? error.message : "无法处理本地记录，请检查应用存储权限和剩余空间。";
 
@@ -211,8 +212,14 @@ function ImportPage({ onClose }: { onClose?: () => void }) {
 
 export function apply(ctx: Context) {
   ctx.slots.register("hub.pages", {
-    id: "session-import:page", key: name, meta: { label: "会话导入", icon: <BookOpen size={16} /> },
+    id: "session-import:page", key: name,
     component: ({ onClose }) => <ImportPage onClose={onClose} />,
+  });
+  ctx.composerService.registerSlashInterceptor({
+    id: "session-import:open", order: 18,
+    onSlashCommand(command, args) {
+      return command.toLowerCase() === "import-session" && !args.trim() && openPluginPage(name);
+    },
   });
 }
 export default { name, inject, apply };

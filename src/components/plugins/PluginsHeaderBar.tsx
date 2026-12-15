@@ -43,7 +43,7 @@ export function PluginsHeaderBar({
         <label className="plugins-search-box">
           <Search size={14} />
           <input
-            placeholder="搜索官方插件、核心能力或扩展模块…"
+            placeholder="搜索插件…"
             value={search}
             onKeyDown={event => {
               if (event.key !== "Escape" || event.nativeEvent.isComposing || !search) return;

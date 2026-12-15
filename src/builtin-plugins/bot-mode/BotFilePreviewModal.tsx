@@ -34,7 +34,8 @@ import {
   parseCsvPreviewRows,
 } from "./botDeliverableFiles";
 import { BotFilePreviewStage } from "./BotFilePreviewStage";
-import { closeActiveBotModal, type BotActiveFilePreviewTarget } from "./botUiAtoms";
+import type { BotActiveFilePreviewTarget } from "./botUiAtoms";
+import { closeActiveBotModal } from "./botUiModals";
 import { formatBotFileBytes, renderBotFileKindIcon } from "./botFileDisplay";
 import { errorMessage } from "@qianji/protocol";
 import { botDataStore, botFeatureEpoch, isDesktopShell } from "./botUiAtoms";

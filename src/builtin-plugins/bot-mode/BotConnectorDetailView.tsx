@@ -18,7 +18,7 @@ import { ConnectorBrandIcon } from "./BotConnectorLogos";
 import { BotConnectorPermissionSection } from "./BotConnectorPermissionSection";
 import { BotAccountModals } from "./BotAccountModals";
 import { BotPluginConfigModal } from "./BotPluginsSettingsPane";
-import { patchBotUi, useBotController, useBotSnapshot, useBotUiState } from "./botStore";
+import { patchBotUi, showBotStage, useBotController, useBotSnapshot, useBotUiState } from "./botStore";
 import { useBotConnectorActions } from "./useBotConnectorActions";
 import { useFeatureRpc } from "./botFeatureRpc";
 
@@ -96,6 +96,7 @@ export function BotConnectorDetailView({
     const apps = main?.composerApps ?? [];
     const composerApps = apps.includes(entry.id) ? apps : [...apps, entry.id];
     const composerDraft = [main?.composerDraft, promptText].filter(Boolean).join("\n");
+    showBotStage();
     patchBotUi({ activeView: "chat", activeSessionId: null, composerApps, composerDraft, modal: null });
   };
 

@@ -10,7 +10,7 @@ import {
   useWorkspaceState,
 } from "@qianji/client";
 import type { CoreShellTopbarProps, SlotComponentProps } from "@qianji/client-slots";
-import { BotHandoffReturnChip } from "./CoreShellModeSwitch";
+import { BotHandoffReturnChip } from "./CoreShellChrome";
 import { resolveActiveSessionTitle } from "./shellHelpers";
 import { useDismissMenu } from "./useDismissMenu";
 import { useSlotRegistryVersion } from "./useSlotRegistryVersion";

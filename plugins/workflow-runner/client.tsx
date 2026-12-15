@@ -1,7 +1,7 @@
 import type { Context } from "@deepseek-ai/cordis";
 import { errorMessage } from "@qianji/protocol";
 import { useState } from "react";
-import { ListChecks, X } from "lucide-react";
+import { X } from "lucide-react";
 import { callHostRpc, openPluginPage, useFrontendService, useHostRpcQuery, useNavigationState } from "@qianji/client";
 import { SessionArea, SlotHost } from "@qianji/client-slots";
 import { costOf, flowPath, nextStage, pathLabels, stages, type Listing, type Flow } from "./shared.ts";
@@ -106,7 +106,7 @@ function Runner({ sessionId, cwd }: { sessionId: string; cwd?: string }) {
 
 export function apply(ctx: Context) {
   ctx.slots.register("hub.pages", {
-    id: "workflow-runner:page", key: name, meta: { label: "开发工作流", icon: <ListChecks size={16} /> },
+    id: "workflow-runner:page", key: name,
     component: ({ sessionFile, cwd, onClose }) => (
       <section className="flow-page" aria-label="开发工作流">
         <main>

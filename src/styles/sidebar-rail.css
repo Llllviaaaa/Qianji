@@ -1,0 +1,272 @@
+/*
+ * Qianji — the icon rail and the list column beside it (`sidebar-rail.css`)
+ *
+ * Proportions follow Orca's app rail: 40px wide, 28px targets, 15px icons,
+ * 14px between targets, a hairline on its right. Uses `--qj-*` tokens only.
+ */
+
+.codex-shot .primary-sidebar-panel,
+.codex-shot .primary-sidebar-panel.open {
+  --pid-rail-width: 40px;
+  flex-basis: var(--pid-rail-width);
+  width: var(--pid-rail-width);
+  max-width: var(--pid-rail-width);
+  overflow: visible;
+}
+
+.codex-shot .primary-sidebar-panel.open {
+  flex-basis: calc(var(--pid-rail-width) + var(--sidebar-width, 250px));
+  width: calc(var(--pid-rail-width) + var(--sidebar-width, 250px));
+  max-width: calc(var(--pid-rail-width) + var(--sidebar-width, 250px));
+}
+
+/* A floating list leaves the panel where the rail is, above the page. */
+.codex-shot .primary-sidebar-panel[data-sidebar-panel-state="preview"] {
+  z-index: 60;
+}
+
+.codex-shot .pid-shell-sidebar {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+
+.codex-shot .pid-shell-sidebar > .sidebar.codex-sidebar {
+  flex: 1 1 0%;
+  width: auto;
+  min-width: 0;
+}
+
+.codex-shot .primary-sidebar-panel.hover-preview .pid-shell-sidebar > .sidebar.codex-sidebar {
+  position: absolute;
+  top: 8px;
+  bottom: 12px;
+  left: calc(var(--pid-rail-width) + 6px);
+  height: auto;
+  width: var(--sidebar-width, 250px);
+  max-width: calc(var(--ui-vw, 100vw) - var(--pid-rail-width) - 16px);
+  border: 1px solid var(--qj-border-default);
+  border-radius: 16px;
+  background: var(--muse-dialog-bg, var(--qj-bg-surface));
+  box-shadow: var(--muse-elevation-popover);
+}
+
+/* The left edge still opens the floating list: over the rail, short of its icons. */
+.codex-shot .sidebar-hover-zone {
+  z-index: 61;
+  width: 6px;
+}
+
+/* ── Rail ──────────────────────────────────────────────────────────────── */
+
+.codex-shot .pid-rail {
+  position: relative;
+  flex: 0 0 var(--pid-rail-width, 40px);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 0;
+  padding: 8px 0;
+}
+
+.codex-shot .pid-rail::after {
+  content: "";
+  position: absolute;
+  top: 10px;
+  right: 0;
+  bottom: 10px;
+  width: 1px;
+  background: var(--qj-border-subtle);
+}
+
+.codex-shot .primary-sidebar-panel[data-sidebar-panel-state="closed"] .pid-rail::after {
+  content: none;
+}
+
+.codex-shot .pid-rail-group,
+.codex-shot .pid-rail .sidebar-main-nav {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+}
+
+/* More than fits scrolls here, so Settings never leaves the window. */
+.codex-shot .pid-rail-group:first-child {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.codex-shot .pid-rail .nav-item,
+.codex-shot .pid-rail .footer-account {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+  gap: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--qj-text-secondary);
+  /* A plugin's own row keeps its icon; its text is read out, not drawn. */
+  font-size: 0;
+}
+
+.codex-shot .pid-rail .nav-item:hover,
+.codex-shot .pid-rail .footer-account:hover {
+  background: color-mix(in srgb, var(--qj-text-primary) 6%, transparent);
+  color: var(--qj-text-primary);
+}
+
+.codex-shot .pid-rail .nav-item.active,
+.codex-shot .pid-rail .nav-item[aria-current="page"],
+.codex-shot .pid-rail .nav-item[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--qj-text-primary) 10%, transparent);
+  color: var(--qj-text-primary);
+}
+
+.codex-shot .pid-rail .nav-item.active svg,
+.codex-shot .pid-rail .nav-item[aria-current="page"] svg {
+  color: currentColor;
+}
+
+.codex-shot .pid-rail .pid-sidebar-plugin-nav-label,
+.codex-shot .pid-rail .dsh-claude-account-user,
+.codex-shot .pid-rail .sidebar-footer-shortcut {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.codex-shot .pid-rail .pid-rail-own > :not(.pid-rail-fallback) {
+  width: 28px;
+  overflow: hidden;
+}
+
+.codex-shot .pid-rail .pid-rail-fallback {
+  position: absolute;
+  top: 6.5px;
+  left: 6.5px;
+  color: var(--qj-text-secondary);
+  pointer-events: none;
+}
+
+.codex-shot .pid-rail .pid-rail-own:has(button svg, button img) .pid-rail-fallback {
+  display: none;
+}
+
+.codex-shot .pid-rail .sidebar-footer.codex-footer {
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+/* ── Rail switches in the More menu ────────────────────────────────────── */
+
+.codex-shot .pid-rail-switch-caption {
+  padding: 4px 10px 2px;
+  color: var(--qj-text-muted);
+  font-size: 11.5px;
+}
+
+.codex-shot .pid-rail-switch-check {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  flex: none;
+}
+
+/* ── The Bot stage sits on the same canvas as the conversation ─────────── */
+
+.codex-shot .qj-stage-pane-bot,
+.codex-shot .qj-bot-stage,
+.codex-shot .qj-bot-workspace-frame,
+.codex-shot .qj-bot-center-wrap,
+.codex-shot .qj-bot-chat-col,
+.codex-shot .qj-bot-docked-footer {
+  background: var(--dsh-claude-canvas, var(--qj-bg-surface));
+}
+
+.codex-shot .qj-bot-docked-footer .qj-bot-composer-wrap {
+  max-width: var(--chat-reading-width, 760px);
+}
+
+.codex-shot .qj-bot-docked-footer {
+  padding-bottom: 40px;
+}
+
+/* The sidebar toggle sits over the rail. */
+.codex-shot .window-menubar {
+  padding-left: 5px;
+}
+
+/* ── The list's top row: one search field, as in Orca ─────────────────── */
+
+.codex-shot .sidebar-search-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 8px;
+}
+
+.codex-shot .sidebar-search-row .sidebar-search-field {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 32px;
+  margin: 0;
+  padding: 0 8px 0 10px;
+  gap: 7px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--qj-bg-hover);
+  color: var(--qj-text-muted);
+  box-shadow: none;
+}
+
+.codex-shot .sidebar-search-row .sidebar-search-field.focused {
+  background: var(--qj-bg-surface);
+  color: var(--qj-text-secondary);
+  box-shadow: 0 0 0 1px var(--qj-border-strong);
+}
+
+.codex-shot .sidebar-search-row .sidebar-search-field input {
+  font-size: 13px;
+}
+
+.codex-shot .session-search-hint {
+  flex: none;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--qj-bg-active);
+  color: var(--qj-text-muted);
+  font: 500 11px/16px var(--qj-font-sans);
+}
+
+.codex-shot .sidebar-search-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* The brand mark leads the title row, ahead of the application menu. */
+.codex-shot .window-menubar .dsh-claude-brand-mark {
+  margin: 0 2px 0 4px;
+}

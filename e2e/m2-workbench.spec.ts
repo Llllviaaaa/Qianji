@@ -26,8 +26,7 @@ test("slash commands run via Host Commands service and Sidebar Ctrl+K searches F
 
   // 3. Start a new blank task so we leave the session, then search for the assistant-only phrase in Sidebar.
   await app.getByRole("button", { name: "新会话" }).click();
-  await app.getByRole("button", { name: "搜索会话与项目" }).click();
-  const searchInput = app.getByPlaceholder("搜索会话标题、正文或项目…");
+  const searchInput = app.getByRole("textbox", { name: "搜索会话与项目" });
   await expect(searchInput).toBeVisible();
   await searchInput.fill("QuantumFluxCapacitor42");
 
@@ -68,8 +67,8 @@ test("primary sidebar stays pinned across split-screen/narrow resizes, previews 
   const asideBoxNarrow = await app.locator(".sidebar.codex-sidebar").boundingBox();
   expect(panelBoxNarrow).not.toBeNull();
   expect(asideBoxNarrow).not.toBeNull();
-  // Legacy `@media (max-width: 900px) { top: 41px }` must not offset `.sidebar` inside the floating card.
-  expect(Math.abs((asideBoxNarrow?.y ?? 0) - (panelBoxNarrow?.y ?? 0))).toBeLessThanOrEqual(2);
+  // Legacy `@media (max-width: 900px) { top: 41px }` must not offset the floating list; it has an 8px inset.
+  expect(Math.abs((asideBoxNarrow?.y ?? 0) - (panelBoxNarrow?.y ?? 0))).toBeLessThanOrEqual(9);
   await app.getByRole("button", { name: "收起侧栏" }).click();
   await expect(sidebarPanel).toHaveAttribute("data-sidebar-panel-state", "closed");
 

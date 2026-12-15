@@ -14,6 +14,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
   type ReactElement,
+  type ReactNode,
 } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { ArrowUp, Check, LayoutGrid, RotateCw, Paperclip, Plus, Sparkles, Square, X } from "lucide-react";
@@ -27,7 +28,8 @@ import {
   filterBotSlashCommands,
   type BotSlashCommandItem,
 } from "./BotSlashPopover";
-import { openBotFilePreview, type BotActiveFilePreviewTarget } from "./botUiAtoms";
+import type { BotActiveFilePreviewTarget } from "./botUiAtoms";
+import { openBotFilePreview } from "./botUiModals";
 import { useBotComposerMedia } from "./useBotComposerMedia";
 import { useDismissMenu } from "./useDismissMenu";
 
@@ -53,6 +55,10 @@ export interface BotChatComposerProps {
   readonly onClearQuote: () => void;
   readonly onSubmit: (attachments: AttachmentPayload[]) => Promise<void>;
   readonly onAbort: () => void;
+  /** Beside the `+` button: what the chat may do. */
+  readonly leftControls?: ReactNode;
+  /** Before the send button: which model answers. */
+  readonly rightControls?: ReactNode;
 }
 
 export function BotChatComposer({
@@ -71,6 +77,8 @@ export function BotChatComposer({
   onClearQuote,
   onSubmit,
   onAbort,
+  leftControls,
+  rightControls,
 }: BotChatComposerProps): ReactElement {
   const formRef = useRef<HTMLFormElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -351,6 +359,8 @@ export function BotChatComposer({
             )}
           </div>
 
+          {leftControls}
+
           <textarea
             ref={textareaRef}
             id="muse-msg-input"
@@ -372,6 +382,7 @@ export function BotChatComposer({
             onKeyDown={handleKeyDown}
           />
 
+          {rightControls !== undefined && <div className="qj-bot-composer-right">{rightControls}</div>}
 
           {isStreaming ? (
             <button

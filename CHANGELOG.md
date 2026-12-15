@@ -4,6 +4,20 @@ Notable user-facing changes are documented in this file.
 
 ## Unreleased
 
+- Chinese headings and labels render at their intended weight: Noto Sans SC is now bundled with the app instead of relying on the system copy, which only had Regular and Bold. The home heading is smaller, and Settings pages share one column width with the description right under the title.
+- 分身 and Agent now share one window. The `Agent / Bot` switch at the top is gone: the Bot sits in a 分身 section of the sidebar with its channels under it, opening it (or a channel) puts the Bot on the stage, and opening a session brings Agent back. 动态, 点子, 目标, 资源库 and Bot settings are in the ⋯ menu on the Bot's row.
+- A narrow icon rail on the far left holds 会话, 扩展插件, 定时任务, 更多 and 设置. Pages take the full width; 会话 returns to the list, and folds it when you are already there. Choose which entries the rail shows under 更多 › 图标栏显示.
+- The sidebar now follows DeepSeek Harness: 新会话 on top, then one list of rows that scrolls away with the session list, instead of folding plugin pages into "更多扩展". Unpin any row but 扩展插件 on hover; unpinned rows wait in the new 更多 menu, next to 浏览更多插件 and 创建你的插件.
+- The bundled workbench pages (报错定位, 深度审查, 会话导入, 任务恢复, 开发工作流, 方案对比) no longer appear in the sidebar. Open them with `/debug-trace`, `/deep-review`, `/import-session`, `/recover`, `/workflow` and `/compare-fork`.
+- 扩展插件 lists what you installed and the configurable core capabilities; the other bundled plugins sit in a folded 内置插件 list, still searchable and switchable.
+- Full pages (扩展插件, 定时任务) now take the whole work area: the file panel and terminal step aside (a running terminal keeps running) and the page opens with one header, the title top-left and its actions at the right. 定时任务 uses the same name on the rail and as the page title, and its header button matches the one in the empty state. Settings keeps the rail beside it, marks 设置 as the current page, and any rail entry leaves it; 会话 goes back to the conversation.
+- The accent colour is now monochrome, as in Orca: toggles, the active tab's underline and primary buttons are near-black in the light theme and near-white in the dark one, with the label colour following. Links and status colours stay blue and green.
+- The text menus 文件, 编辑, 视图, 帮助 and 工具 are now one ⋯ menu at the left of the title bar; each entry opens its items beside the list, level with it. Every item and shortcut is where it was.
+- The top of the sidebar is now one search field (`Ctrl K` focuses it), with the bell beside it. The filter stays in the field until you clear it: Escape, the × in the field or 清除筛选. The 千机 mark moved to the title bar.
+- The Bot's composer has the Agent's permission and model pickers. Permission changes apply to the open chat; the model picker moved here from the page header.
+- 动态, 点子, 目标 and 资源库 use the same 48px header as the plugin and scheduled-task pages: title at the left, actions at the right, and the button that opens a chat beside the page among them instead of floating over its corner. 资源库 lists 空间, 文档, 图片, 视频, 播客 and 系统文件 as tabs in that header, in place of the nested sidebar.
+- The Bot's settings are part of Settings now. The separate Bot settings window, with its own sidebar and its 弹窗视图/页面视图 switch, is gone: its twelve sections are listed in Settings under 分身 (偏好设置, 功能中心, 服务商与密钥, 虚拟形象, 连接器, 消息渠道, 双端共享, 电脑, 浏览器, 权限, 安全存储, 数据控制). The Bot's gear, `Ctrl+,` in the Bot and every link to a Bot setting open the section there; opening a live view or an inbox from a section steps out to the Bot and a live view returns to the section when closed. Plugins can name their own Settings section with `meta.group`.
+
 ## 0.5.0
 
 - Organize Bot conversations in channels and channel groups, with per-channel instructions.

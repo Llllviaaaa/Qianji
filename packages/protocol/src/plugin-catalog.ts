@@ -62,7 +62,7 @@ export const CORE_SLOT_CATALOG: readonly CoreSlotMetadata[] = [
   // Shell / Root (10)
   coreSlot("root", "single", "root", null, "core-shell", true, "应用微内核唯一根槽位，承载菜单栏、侧边栏、主舞台、工作台、状态栏、模态框与全局浮层"),
   coreSlot("shell.menubar", "single", "root", "root", "core-shell", true, "顶部自定义窗口标题栏与文件/编辑/视图/帮助/工具菜单栏"),
-  coreSlot("shell.sidebar", "single", "root", "root", "core-sidebar", true, "左侧主导航与会话列表侧边栏"),
+  coreSlot("shell.sidebar", "single", "root", "root", "core-sidebar", true, "左侧图标栏与其旁的会话列表栏"),
   coreSlot("shell.topbar", "single", "root", "root", "core-shell", true, "主舞台顶部会话标题、变更芯片与线程操作栏"),
   coreSlot("shell.stage", "chain", "session-maybe", "root", "core-shell", true, "主舞台路由选择器链（首页 / 对话流 / 内置中心页 / 插件全屏页）"),
   coreSlot("shell.workbench.right", "single", "session-maybe", "root", "core-workbench", true, "右侧分屏工作台容器（平铺网格、检查器、编辑器、审查、预览、副对话与扩展面板）"),
@@ -72,11 +72,11 @@ export const CORE_SLOT_CATALOG: readonly CoreSlotMetadata[] = [
   coreSlot("shell.modals", "list", "root", "root", "core-shell", false, "全局模态弹窗栈（含设置中心与按需弹出的扩展模态框）"),
   // Sidebar (6)
   coreSlot("sidebar.header", "single", "root", "shell.sidebar", "core-sidebar", true, "左侧栏顶部品牌与工作区快捷操作区"),
-  coreSlot("sidebar.nav", "list", "root", "shell.sidebar", "core-sidebar", false, "左侧栏主导航入口列表（新会话 / 定时任务 / 扩展插件 / 插件全屏页）", "High-noise chrome: reserve for true cross-session hubs; do not add entries for session tools."),
+  coreSlot("sidebar.nav", "list", "root", "shell.sidebar", "core-sidebar", false, "图标栏上的导航入口列表（扩展插件 / 定时任务 / 插件全屏页），只显示图标", "High-noise chrome: reserve for true cross-session hubs; do not add entries for session tools."),
   coreSlot("sidebar.threads", "single", "root", "shell.sidebar", "core-sidebar", true, "左侧栏工作区分组会话列表区域"),
   coreSlot("sidebar.sessionRow", "chain", "root", "shell.sidebar", "core-sidebar", true, "单条会话记录行渲染器选择器链"),
   coreSlot("sidebar.sections", "list", "root", "shell.sidebar", "core-sidebar", false, "左侧栏会话列表下方常驻扩展卡片分区列表", "High-noise chrome: avoid unless explicitly requested; prefer workbench.inspector.sections."),
-  coreSlot("sidebar.footer", "single", "root", "shell.sidebar", "core-sidebar", true, "左侧栏底部设置入口与状态区"),
+  coreSlot("sidebar.footer", "single", "root", "shell.sidebar", "core-sidebar", true, "图标栏底部的设置入口"),
   // Home (3)
   coreSlot("home.hero", "single", "root", "shell.stage", "core-home", true, "新任务欢迎页顶部视觉主标题与工作区选择器"),
   coreSlot("home.quickActions", "list", "root", "shell.stage", "core-home", false, "新任务首页快捷启动指令胶囊列表"),

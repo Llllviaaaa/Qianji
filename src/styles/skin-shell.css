@@ -88,26 +88,6 @@
   border-right: 0;
 }
 
-.codex-shot .primary-sidebar-panel[data-sidebar-panel-state="preview"] {
-  position: absolute;
-  top: 8px;
-  bottom: 12px;
-  left: 10px;
-  z-index: 60;
-  flex: none;
-  width: var(--sidebar-width, 250px);
-  max-width: min(var(--sidebar-width, 250px), calc(var(--ui-vw, 100vw) - 20px));
-  height: auto;
-  border: 1px solid var(--qj-border-default);
-  border-radius: 16px;
-  background: var(--muse-dialog-bg, var(--qj-bg-surface));
-  box-shadow: var(--muse-elevation-popover);
-  display: flex;
-  flex-direction: column;
-  overflow: visible;
-  transition: none;
-}
-
 .codex-shot .primary-sidebar-panel .sidebar.codex-sidebar {
   position: relative;
   inset: auto;
@@ -115,17 +95,6 @@
   flex: 1 1 0%;
   height: 100%;
   min-height: 0;
-  box-shadow: none;
-}
-
-.codex-shot .primary-sidebar-panel.hover-preview .sidebar.codex-sidebar {
-  margin: 0;
-  flex: 1 1 0%;
-  height: 100%;
-  min-height: 0;
-  border: 0;
-  border-radius: 16px;
-  background: transparent;
   box-shadow: none;
 }
 
@@ -402,36 +371,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   padding: 10px 10px 8px;
 }
 
-/* Brand lockup + quick search/bell actions */
-.codex-shot .sidebar-brand-row[data-dsh-claude-search-row] {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  height: 30px;
-  padding: 0 2px;
-  margin: 0 0 10px;
-  gap: 6px;
-}
-
-.codex-shot .sidebar-brand-row[data-dsh-claude-search-row] > .codex-brand {
-  justify-self: start;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 28px;
-  padding: 0 7px 0 4px;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--text);
-  cursor: pointer;
-  transition: background-color 0.12s ease;
-}
-
-.codex-shot .sidebar-brand-row[data-dsh-claude-search-row] > .codex-brand:hover {
-  background: var(--dsh-claude-hover-bg, var(--hover));
-}
-
+/* The brand mark, in the title row */
 .codex-shot .dsh-claude-brand-mark {
   flex: none;
   width: 20px;
@@ -440,20 +380,6 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   background-repeat: no-repeat;
   background-position: center;
   background-size: contain;
-}
-
-.codex-shot .codex-brand-name {
-  font-family: var(--font-ui);
-  font-size: 13.5px;
-  font-weight: 560;
-  letter-spacing: -0.015em;
-  color: var(--text);
-}
-
-.codex-shot .sidebar-brand-actions {
-  display: flex;
-  align-items: center;
-  gap: 2px;
 }
 
 .codex-shot .sidebar .icon-button {

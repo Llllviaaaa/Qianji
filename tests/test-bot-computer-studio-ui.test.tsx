@@ -40,6 +40,7 @@ import {
 } from "../src/builtin-plugins/bot-mode/computer-studio";
 import { desktopConnectionKey, setDesktopInput } from "../src/builtin-plugins/bot-mode/computer-studio/vncConnection";
 import { coreShellPlugin } from "../src/builtin-plugins/core-shell";
+import { coreSettingsPlugin } from "../src/builtin-plugins/core-settings";
 import { registerFrontendServices } from "../src/kernel/services";
 
 const SAMPLE_PNG_B64 =
@@ -67,6 +68,8 @@ async function createStudioHarness(
   );
 
   const shellFiber = await root.plugin(coreShellPlugin);
+
+  const settingsFiber = await root.plugin(coreSettingsPlugin);
   const botFiber = await root.plugin(botModePlugin);
   await loadLazyViews(registry, BOT_VIEW_KEYS);
   root.navigationService.setShellMode("bot", { persist: false });
@@ -88,6 +91,7 @@ async function createStudioHarness(
     renderHtml: () => renderToStaticMarkup(createElement(SlotRoot, { registry, ctx: root })),
     dispose: async () => {
       await botFiber.dispose();
+      await settingsFiber.dispose();
       await shellFiber.dispose();
     },
   };

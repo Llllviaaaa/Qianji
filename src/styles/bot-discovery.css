@@ -150,12 +150,6 @@
   line-height: 1.55;
 }
 
-.qj-muse-head-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
 .qj-muse-circle-action.is-ghost {
   background: transparent;
   color: var(--qj-text-secondary);

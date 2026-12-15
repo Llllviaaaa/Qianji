@@ -226,7 +226,14 @@ export class NavigationService extends Service {
     return trackContextEffect(this.ctx, rawUnsub);
   }
 
+  /** Every route is drawn on the Agent stage, so going to one uncovers it: no Bot stage, no settings. */
+  private uncoverStage(): void {
+    this.setShellMode("agent");
+    this.closeSettings();
+  }
+
   navigate(target: NavigationRoute, options?: { syncStore?: boolean }): void {
+    this.uncoverStage();
     const current = this.internal.activeRoute;
     const normalized: NavigationRoute = target.kind === "hub" && target.view.startsWith("plugin:")
       ? { kind: "plugin-page", pageId: normalizePluginPageId(target.view) }
@@ -241,6 +248,7 @@ export class NavigationService extends Service {
 
   goBack(options?: { syncStore?: boolean }): boolean {
     if (this.internal.backStack.length === 0) return false;
+    this.uncoverStage();
     const nextBack = [...this.internal.backStack];
     const target = nextBack.pop();
     if (!target) return false;
@@ -252,6 +260,7 @@ export class NavigationService extends Service {
 
   goForward(options?: { syncStore?: boolean }): boolean {
     if (this.internal.forwardStack.length === 0) return false;
+    this.uncoverStage();
     const nextForward = [...this.internal.forwardStack];
     const target = nextForward.pop();
     if (!target) return false;

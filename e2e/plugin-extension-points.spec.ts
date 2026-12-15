@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
-import { expect, send, settled, test, textReply } from "./fixtures.ts";
+import { expect, openAppMenu, send, settled, test, textReply } from "./fixtures.ts";
 
 /**
  * One client plugin reaching every host surface that used to be closed to plugins:
@@ -143,13 +143,13 @@ test("a client plugin extends settings, menus, keybindings, file and session men
     await installPlugin(app, pluginDir);
 
     // Settings: plugin card hides duplicate inline 配置 (since it contributes a Settings page),
-    // while its enabled toggle switch renders with the theme brand accent (not black).
+    // while its enabled toggle switch renders with the theme accent (the light palette's near-black).
     const extCard = app.locator('article[data-plugin-id="e2e-ext-points"]');
     await expect(extCard.getByRole("button", { name: "配置" })).toHaveCount(0);
     const switchBg = await extCard.locator("button.settings-switch.on").evaluate((el) => window.getComputedStyle(el).backgroundColor);
-    expect(switchBg).toBe("rgb(0, 110, 228)");
+    expect(switchBg).toBe("rgb(17, 18, 20)");
     const nav = app.locator(".settings-nav-scroll");
-    await expect(nav.locator(".settings-nav-group-label")).toHaveText("扩展");
+    await expect(nav.locator(".settings-nav-group-label")).toHaveText(["分身", "扩展"]);
     await nav.getByRole("button", { name: "扩展点演示" }).click();
     const extPage = app.getByTestId("ext-settings-page");
     await expect(extPage).toContainText("设置页内容@plugin:ext-points");
@@ -183,7 +183,7 @@ test("a client plugin extends settings, menus, keybindings, file and session men
       display: "grid",
       backgroundColor: "rgb(7, 193, 96)",
       borderRadius: "14px",
-      btnBackground: "rgb(0, 110, 228)",
+      btnBackground: "rgb(17, 18, 20)",
       btnColor: "rgb(255, 255, 255)",
       btnFontSize: "12.5px",
       btnFontWeight: "600",
@@ -213,12 +213,9 @@ test("a client plugin extends settings, menus, keybindings, file and session men
     await expect(nav).toHaveCount(0);
 
     // Menubar: the 工具 menu appears for plugin items; a 帮助 item opens the plugin settings page.
-    const menubar = app.locator(".app-menu-bar");
-    await menubar.getByRole("button", { name: "工具" }).click();
-    await app.locator(".app-menu-dropdown").getByRole("menuitem", { name: "演示工具项" }).click();
+    await (await openAppMenu(app, "工具")).getByRole("menuitem", { name: "演示工具项" }).click();
     await expect.poll(() => dataset(app, "extTool")).toBe("ran");
-    await menubar.getByRole("button", { name: "帮助" }).click();
-    await app.locator(".app-menu-dropdown").getByRole("menuitem", { name: "打开扩展点设置" }).click();
+    await (await openAppMenu(app, "帮助")).getByRole("menuitem", { name: "打开扩展点设置" }).click();
     await expect(app.getByTestId("ext-settings-page")).toBeVisible();
     await app.getByRole("button", { name: "返回应用" }).first().click();
 

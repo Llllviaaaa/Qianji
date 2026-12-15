@@ -7,6 +7,7 @@ import { providerForPlugin } from "./botAccountConnectors";
 import { connectorKey } from "./botConnectorPlugins";
 import { featureName, featuresOf } from "./botFeatures";
 import { botDataStore, FALLBACK_BOT_SNAPSHOT, patchBotUi, useBotController } from "./botStore";
+import { holdSharedSubscription } from "./sharedSubscription";
 
 const seen = new Set<string>();
 
@@ -110,10 +111,14 @@ export function subscribeBotRuntime(
   };
 }
 
-// Only BotStage owns the global subscriptions. Child controllers expose actions only.
+// The stage and the Bot's Settings pages hold the global subscriptions. Child controllers expose actions only.
 export function useBotRuntimeSync(ctx?: Context) {
   const rpc = useBotRpcService(ctx);
   const navigation = useFrontendService("navigationService", ctx);
   const { refresh } = useBotController(ctx);
-  useEffect(() => rpc && subscribeBotRuntime(rpc, refresh, navigation), [rpc, refresh, navigation]);
+  // The stage and the Bot pages in Settings share one subscription.
+  useEffect(
+    () => rpc && holdSharedSubscription(rpc, "bot-runtime", () => subscribeBotRuntime(rpc, refresh, navigation)),
+    [rpc, refresh, navigation],
+  );
 }

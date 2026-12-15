@@ -223,11 +223,11 @@ describe("Unified Plugins Hub, MCP and Skills navigation", () => {
     const pluginsHtml = renderSettingsFor("plugins");
     expect(pluginsHtml).toContain("扩展插件");
     expect(pluginsHtml).not.toContain('aria-label="扩展能力模块"');
-    expect(pluginsHtml).toContain("官方插件");
+    expect(pluginsHtml).not.toContain("官方插件");
     expect(pluginsHtml).toContain("项目级");
   });
 
-  it("renders a single 扩展插件 sidebar button in CoreSidebarPrimaryNav wired to main-stage navigation", async () => {
+  it("renders a single 扩展插件 sidebar row wired to main-stage navigation", async () => {
     const { root, registry } = await createSettingsAndSidebarHarness();
     root.navigationService.setHubView("plugins");
 
@@ -237,16 +237,16 @@ describe("Unified Plugins Hub, MCP and Skills navigation", () => {
           SlotKernelProvider,
           { registry, ctx: root },
           createElement(SlotHost, {
-            slotKey: "sidebar.nav",
-            kind: "list",
+            slotKey: "shell.sidebar",
+            kind: "single",
             scope: "root",
-            props: { cwd: "/repo", sessionFile: null, activeView: "plugins" },
+            props: { visible: true, width: 260 },
           }),
         ),
       ),
     );
-    expect(navHtml).toContain("扩展插件");
-    expect(navHtml).toContain("nav-item active");
+    expect(navHtml.match(/>扩展插件</g)).toHaveLength(1);
+    expect(navHtml).toContain('class="nav-item active" aria-current="page"');
     expect(navHtml).not.toContain("MCP 服务");
     expect(navHtml).not.toContain(">技能<");
   });
@@ -257,8 +257,7 @@ describe("Unified Plugins Hub, MCP and Skills navigation", () => {
     })));
     expect(hubHtml).not.toContain('aria-label="扩展能力模块"');
     expect(hubHtml).toContain("全部");
-    expect(hubHtml).toContain("官方插件");
-    expect(hubHtml).toContain("核心能力");
+    expect(hubHtml).not.toContain("官方插件");
     expect(hubHtml).toContain("已安装");
     expect(hubHtml).toContain("项目级");
   });

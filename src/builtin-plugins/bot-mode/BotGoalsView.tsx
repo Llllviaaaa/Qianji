@@ -12,7 +12,7 @@ import {
   MessageCircle, Monitor, MoreHorizontal, Palette, Pencil, SquareCheck,
   SquarePlus, Trash2, Users, WandSparkles, X,
 } from "lucide-react";
-import { BotDiscoverySplitToggle } from "./BotFeedModals";
+import { BotPageHeader } from "./BotPageHeader";
 import { BotCompletedGoalsModal, BotGoalDetailModal } from "./BotGoalDetailModal";
 import { patchBotUi, sortActiveGoals, useBotController, useBotSnapshot, useBotUiState } from "./botStore";
 
@@ -122,71 +122,67 @@ export function BotGoalsView(props: {
 
   return (
     <main className="qj-animate-page-in qj-sanctuary-view" data-testid="bot-goals-view">
-      <BotDiscoverySplitToggle splitChatOpen={ui.splitChatOpen} />
+      <BotPageHeader title="目标" splitChatOpen={ui.splitChatOpen}>
+        <div className="qj-muse-goals-head-menu-anchor">
+          <button
+            type="button"
+            className={`qj-muse-circle-action${pageMenuOpen ? " active" : ""}`}
+            aria-label="目标选项"
+            aria-haspopup="menu"
+            aria-expanded={pageMenuOpen}
+            data-testid="goals-page-options-btn"
+            onClick={() => setPageMenuOpen((cur) => !cur)}
+          >
+            <MoreHorizontal size={16} strokeWidth={1.85} />
+          </button>
+
+          {pageMenuOpen && (
+            <div className="qj-muse-floating-menu" role="menu" aria-label="目标视图选项">
+              <button
+                type="button"
+                role="menuitemcheckbox"
+                aria-checked={showSubtitles}
+                data-testid="goals-opt-subtitles"
+                onClick={() => void ctrl.saveGoalPrefs({ showSubtitles: !showSubtitles })}
+              >
+                <span className="qj-muse-menu-check-slot" aria-hidden="true">
+                  {showSubtitles && <Check size={15} strokeWidth={2} />}
+                </span>
+                <span>显示辅助字幕</span>
+              </button>
+              <div className="qj-muse-menu-divider" role="separator" />
+              <button
+                type="button"
+                role="menuitemcheckbox"
+                aria-checked={autoSort}
+                data-testid="goals-opt-autosort"
+                onClick={() => void ctrl.saveGoalPrefs({ autoSort: !autoSort })}
+              >
+                <span className="qj-muse-menu-check-slot" aria-hidden="true">
+                  {autoSort && <Check size={15} strokeWidth={2} />}
+                </span>
+                <span>自动排序</span>
+              </button>
+              <div className="qj-muse-menu-divider" role="separator" />
+              <button
+                type="button"
+                role="menuitem"
+                data-testid="goals-opt-completed"
+                onClick={() => { setPageMenuOpen(false); setCompletedModalOpen(true); }}
+              >
+                <ListChecks size={15} strokeWidth={1.8} />
+                <span>已完成的目标</span>
+                {completedGoals.length > 0 && (
+                  <span className="qj-muse-menu-count-badge">{completedGoals.length}</span>
+                )}
+              </button>
+            </div>
+          )}
+        </div>
+      </BotPageHeader>
 
       <div className="qj-sanctuary-scroll">
         <div className="qj-muse-doc-col">
-          <header className="qj-muse-doc-head">
-            <h1 className="qj-muse-doc-title">目标</h1>
-
-            <div className="qj-muse-goals-head-menu-anchor">
-              <button
-                type="button"
-                className={`qj-muse-circle-action${pageMenuOpen ? " active" : ""}`}
-                aria-label="目标选项"
-                aria-haspopup="menu"
-                aria-expanded={pageMenuOpen}
-                data-testid="goals-page-options-btn"
-                onClick={() => setPageMenuOpen((cur) => !cur)}
-              >
-                <MoreHorizontal size={16} strokeWidth={1.85} />
-              </button>
-
-              {pageMenuOpen && (
-                <div className="qj-muse-floating-menu" role="menu" aria-label="目标视图选项">
-                  <button
-                    type="button"
-                    role="menuitemcheckbox"
-                    aria-checked={showSubtitles}
-                    data-testid="goals-opt-subtitles"
-                    onClick={() => void ctrl.saveGoalPrefs({ showSubtitles: !showSubtitles })}
-                  >
-                    <span className="qj-muse-menu-check-slot" aria-hidden="true">
-                      {showSubtitles && <Check size={15} strokeWidth={2} />}
-                    </span>
-                    <span>显示辅助字幕</span>
-                  </button>
-                  <div className="qj-muse-menu-divider" role="separator" />
-                  <button
-                    type="button"
-                    role="menuitemcheckbox"
-                    aria-checked={autoSort}
-                    data-testid="goals-opt-autosort"
-                    onClick={() => void ctrl.saveGoalPrefs({ autoSort: !autoSort })}
-                  >
-                    <span className="qj-muse-menu-check-slot" aria-hidden="true">
-                      {autoSort && <Check size={15} strokeWidth={2} />}
-                    </span>
-                    <span>自动排序</span>
-                  </button>
-                  <div className="qj-muse-menu-divider" role="separator" />
-                  <button
-                    type="button"
-                    role="menuitem"
-                    data-testid="goals-opt-completed"
-                    onClick={() => { setPageMenuOpen(false); setCompletedModalOpen(true); }}
-                  >
-                    <ListChecks size={15} strokeWidth={1.8} />
-                    <span>已完成的目标</span>
-                    {completedGoals.length > 0 && (
-                      <span className="qj-muse-menu-count-badge">{completedGoals.length}</span>
-                    )}
-                  </button>
-                </div>
-              )}
-            </div>
-          </header>
-
           <section className="qj-muse-goals-block">
             <div className="qj-muse-track-header">
               <span className="qj-muse-track-halo" aria-hidden="true"><span className="qj-muse-track-dot" /></span>
