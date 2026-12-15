@@ -43,27 +43,19 @@
   background: var(--dsh-claude-scrollbar-hover);
 }
 
-/* Inset Floating Stage (Linear / Codex Desktop style) */
+/*
+ * Flat stage. The content fills the window edge to edge; the sidebar is a tint beside it and a
+ * hairline is the only divider. (This was an inset, rounded, shadowed sheet floating on the
+ * sidebar colour; that read as a card inside a card.) The divider belongs to the sidebar panel.
+ */
 .codex-shot .work-surface {
-  margin: 0 8px 8px 0;
-  border: 1px solid var(--pi-stage-border, var(--border));
-  border-radius: var(--qj-radius-md);
+  margin: 0;
+  border: 0;
+  border-radius: 0;
   background: var(--dsh-claude-canvas, var(--app));
-  box-shadow: var(--pi-shadow-stage);
+  box-shadow: none;
   overflow: hidden;
-  transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
-}
-
-.codex-shot [data-sidebar-panel-state="closed"] ~ .work-surface,
-.codex-shot [data-sidebar-panel-state="preview"] ~ .work-surface {
-  margin-left: 8px;
-}
-
-@media (max-width: 720px) {
-  .codex-shot .work-surface {
-    margin: 0 6px 6px 6px;
-    border-radius: var(--qj-radius-md);
-  }
+  transition: background-color 180ms ease, border-color 180ms ease;
 }
 
 .codex-shot .stage-canvas {
@@ -158,7 +150,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   height: 24px;
   padding: 0 8px;
   font-size: var(--qj-fs-xs);
-  font-weight: 480;
+  font-weight: 500;
 }
 
 .codex-shot .window-nav-button:hover:not(:disabled),
@@ -319,7 +311,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   border-radius: var(--qj-radius-xs);
   color: var(--qj-text-primary);
   font-family: var(--font-ui);
-  font-weight: 550;
+  font-weight: 500;
   letter-spacing: -0.01em;
 }
 
@@ -436,7 +428,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   color: var(--text);
   font-family: var(--font-ui);
   font-size: var(--qj-fs-md);
-  font-weight: 460;
+  font-weight: 500;
   line-height: 20px;
   transition: background-color 0.14s ease, color 0.14s ease;
 }
@@ -466,7 +458,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
 .codex-shot .dsh-claude-new-session.active {
   background: var(--qj-bg-active);
   color: var(--text);
-  font-weight: 560;
+  font-weight: 500;
   box-shadow: none;
 }
 
@@ -488,7 +480,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   color: var(--text-3);
   font-family: var(--font-ui);
   font-size: var(--qj-fs-2xs);
-  font-weight: 450;
+  font-weight: 500;
   opacity: 0;
   transition: opacity 0.14s ease;
 }
@@ -620,7 +612,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   color: var(--text-2);
   font-family: var(--font-ui);
   font-size: var(--qj-fs-sm);
-  font-weight: 450;
+  font-weight: 500;
   transition: background-color 0.12s ease, color 0.12s ease;
 }
 
@@ -756,7 +748,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   color: var(--text-2);
   font-family: var(--font-ui);
   font-size: var(--qj-fs-sm);
-  font-weight: 540;
+  font-weight: 500;
   line-height: 18px;
 }
 
@@ -766,7 +758,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
 
 .codex-shot .project-name {
   font-size: var(--qj-fs-sm);
-  font-weight: 540;
+  font-weight: 500;
   color: var(--text-2);
   transition: color 0.12s ease;
 }
@@ -846,7 +838,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   color: var(--text);
   font-family: var(--font-ui);
   font-size: var(--qj-fs-sm);
-  font-weight: 450;
+  font-weight: 500;
   line-height: 20px;
   transition: background-color 0.14s ease, color 0.14s ease;
 }
@@ -863,7 +855,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   border-color: transparent;
   box-shadow: none;
   color: var(--text);
-  font-weight: 550;
+  font-weight: 500;
 }
 
 /* Minimalist status indicator: hidden when idle/active, shown only when running or awaiting approval */
@@ -906,7 +898,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   background: color-mix(in srgb, var(--yellow) 15%, transparent);
   color: var(--yellow);
   font-size: var(--qj-fs-2xs);
-  font-weight: 540;
+  font-weight: 500;
 }
 
 .codex-shot .project-header .project-status {
@@ -1036,7 +1028,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   text-align: left;
   font-family: var(--font-ui);
   font-size: var(--qj-fs-sm);
-  font-weight: 480;
+  font-weight: 500;
   color: inherit;
 }
 
@@ -1045,7 +1037,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   color: var(--text-3);
   font-family: var(--font-ui);
   font-size: var(--qj-fs-2xs);
-  font-weight: 450;
+  font-weight: 500;
   opacity: 0;
   transition: opacity 0.14s ease;
 }

@@ -170,7 +170,7 @@
   background: color-mix(in srgb, var(--green) 13%, transparent);
   color: var(--green);
   font-size: var(--qj-fs-xs);
-  font-weight: 580;
+  font-weight: 600;
 }
 
 .models-section-tools {
@@ -248,7 +248,7 @@
   color: var(--text);
   font-family: inherit;
   font-size: var(--qj-fs-sm);
-  font-weight: 530;
+  font-weight: 500;
   cursor: pointer;
   box-shadow: var(--muse-elevation-pill);
 }
@@ -298,7 +298,7 @@
   margin: 8px 8px 4px;
   color: var(--text-3);
   font-size: var(--qj-fs-xs);
-  font-weight: 580;
+  font-weight: 600;
 }
 
 .models-combo-option {
@@ -335,7 +335,7 @@
 }
 
 .models-combo-option strong {
-  font-weight: 560;
+  font-weight: 500;
 }
 
 .models-combo-option small {
@@ -438,7 +438,7 @@
   gap: 6px;
   color: var(--accent);
   font-size: var(--qj-fs-sm);
-  font-weight: 560;
+  font-weight: 500;
   transition: opacity 130ms ease, color 130ms ease;
 }
 
@@ -448,7 +448,7 @@
 
 .models-acc-status.is-on {
   color: var(--green);
-  font-weight: 580;
+  font-weight: 600;
 }
 
 .models-acc-status.is-on > i {
@@ -678,7 +678,7 @@
 .models-mini-name strong {
   color: var(--text);
   font-size: var(--qj-fs-sm);
-  font-weight: 550;
+  font-weight: 500;
   white-space: nowrap;
 }
 
@@ -731,7 +731,7 @@
   background: var(--muse-soft-fill);
   color: var(--text-2);
   font-size: var(--qj-fs-2xs);
-  font-weight: 530;
+  font-weight: 500;
   white-space: nowrap;
 }
 
@@ -860,7 +860,7 @@
   color: inherit;
   font-family: inherit;
   font-size: var(--qj-fs-sm);
-  font-weight: 520;
+  font-weight: 500;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -870,7 +870,7 @@
 }
 
 .models-think-option-row.is-active .models-think-option-btn {
-  font-weight: 580;
+  font-weight: 600;
 }
 
 .models-think-option-label {
@@ -958,7 +958,7 @@
   color: var(--text);
   font-family: inherit;
   font-size: var(--qj-fs-xs);
-  font-weight: 560;
+  font-weight: 500;
   display: inline-flex;
   align-items: center;
   gap: 3px;
@@ -1005,7 +1005,7 @@
   border-bottom: 1px solid var(--muse-divider);
   font-size: var(--qj-fs-xs);
   color: var(--text-2);
-  font-weight: 540;
+  font-weight: 500;
 }
 
 .models-api-picker-tools {
@@ -1026,7 +1026,7 @@
   color: var(--qj-brand-contrast);
   font-family: inherit;
   font-size: var(--qj-fs-xs);
-  font-weight: 580;
+  font-weight: 600;
   cursor: pointer;
 }
 
@@ -1074,7 +1074,7 @@
 
 .models-api-candidate-left strong {
   font-size: var(--qj-fs-sm);
-  font-weight: 550;
+  font-weight: 500;
   color: var(--text);
   white-space: nowrap;
 }
@@ -1129,7 +1129,7 @@
   color: var(--text-2);
   font-family: inherit;
   font-size: var(--qj-fs-xs);
-  font-weight: 540;
+  font-weight: 500;
   cursor: pointer;
   outline: none;
   box-shadow: 0 1px 2px var(--qj-black-04);
@@ -1153,7 +1153,7 @@
   color: var(--text-3);
   font-family: inherit;
   font-size: var(--qj-fs-xs);
-  font-weight: 540;
+  font-weight: 500;
   cursor: pointer;
   box-shadow: 0 1px 2px var(--qj-black-04);
   transition: background-color 120ms ease, color 120ms ease;
@@ -1330,7 +1330,7 @@
 
 .models-editor > header strong {
   font-size: var(--qj-fs-lg);
-  font-weight: 630;
+  font-weight: 600;
   letter-spacing: -0.015em;
 }
 
@@ -1363,7 +1363,7 @@
 .models-editor-fields > label > span:first-child {
   color: var(--text-2);
   font-size: var(--qj-fs-xs);
-  font-weight: 560;
+  font-weight: 500;
 }
 
 .models-editor-fields input:not(.models-key-input input),
@@ -1442,7 +1442,7 @@
 .models-editor-models-head h3 span {
   color: var(--text-3);
   font-size: var(--qj-fs-xs);
-  font-weight: 480;
+  font-weight: 500;
 }
 
 .models-editor-model-list {
@@ -1601,7 +1601,7 @@
   border-color: color-mix(in srgb, var(--accent) 42%, transparent);
   background: color-mix(in srgb, var(--accent) 12%, var(--panel));
   color: var(--accent);
-  font-weight: 560;
+  font-weight: 500;
 }
 
 .models-thinking-tier-custom {

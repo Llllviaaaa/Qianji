@@ -8,7 +8,7 @@
 
 .plugin-market-nav h1 {
   color: var(--qj-text-primary);
-  font: 650 21px/1.4 var(--qj-font-sans);
+  font: 700 21px/1.4 var(--qj-font-sans);
   margin: 0 auto 8px 0;
 }
 
@@ -20,7 +20,7 @@
   gap: 7px;
   background: transparent;
   padding: 8px 2px 12px;
-  font: 560 14px/1.4 var(--qj-font-sans);
+  font: 500 14px/1.4 var(--qj-font-sans);
   color: var(--qj-text-secondary);
   cursor: pointer;
 }
@@ -78,7 +78,7 @@
 .market-pages button[aria-pressed="true"] {
   background: var(--qj-brand-soft);
   color: var(--qj-brand-primary);
-  font-weight: 620;
+  font-weight: 600;
 }
 .market-tools button { padding-inline: 7px; font-size: var(--qj-fs-xs); }
 .market-tools button span { max-width: 112px; overflow: hidden; text-overflow: ellipsis; }
@@ -136,7 +136,7 @@
 }
 .plugin-market-section h2 {
   color: var(--qj-text-primary);
-  font: 630 16px/1.5 var(--qj-font-sans);
+  font: 600 16px/1.5 var(--qj-font-sans);
   margin: 6px 0 12px;
 }
 .plugin-market-grid {
@@ -212,7 +212,7 @@
 .plugin-market-intro:hover .market-preview-frame img { transform: translateY(-2px); }
 .market-card-head { gap: 11px; padding-right: 28px; }
 .plugin-market-copy { display: grid; min-width: 0; gap: 2px; overflow-wrap: anywhere; }
-.plugin-market-copy strong { font-size: var(--qj-fs-lg); font-weight: 630; }
+.plugin-market-copy strong { font-size: var(--qj-fs-lg); font-weight: 600; }
 .plugin-market-copy > span, .plugin-market-meta {
   font-size: var(--qj-fs-xs);
   font-weight: 400;
@@ -295,7 +295,7 @@
 .plugin-market-detail header button { margin-left: auto; }
 .plugin-market-detail h2 {
   margin: 0;
-  font: 620 17px/1.5 var(--qj-font-sans);
+  font: 600 17px/1.5 var(--qj-font-sans);
   color: var(--qj-text-primary);
 }
 

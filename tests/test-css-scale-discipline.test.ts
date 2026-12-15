@@ -75,6 +75,18 @@ describe("css scale discipline", () => {
     );
   });
 
+  it("writes font-weight as 400, 500, 600 or 700: odd weights (445, 540, 560 ...) make neighbouring text uneven", () => {
+    const offenders = scan(/(?<![\w-])font(?:-weight)?\s*:\s*(?:[a-z-]+\s+)*\d{3}(?!\d)/g).filter((hit) => {
+      const weight = /(\d{3})(?!\d)/.exec(hit.text.replace(/^font(?:-weight)?\s*:\s*/, ""))?.[1];
+      return weight !== undefined && ![400, 500, 600, 700].includes(Number(weight));
+    });
+    assert.deepEqual(
+      offenders,
+      [],
+      `use 400, 500, 600 or 700:\n${offenders.map((h) => `  ${h.where}  ${h.text}`).join("\n")}`,
+    );
+  });
+
   it("does not add colour literals: pick a --qj-* semantic token or a --qj-gray-* / --qj-black-NN / --qj-white-NN step", () => {
     // Ratchet. 1038 literals (170 distinct greys) collapsed onto 24 grays plus black and white alpha steps.
     // What is left is chromatic (status, brand, syntax) and the legacy styles.css. Lower this when you remove some.

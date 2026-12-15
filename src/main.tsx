@@ -13,6 +13,9 @@ import { queryClient } from "./lib/queryClient";
 import "@fontsource-variable/inter/wght.css";
 import "@fontsource-variable/noto-sans-sc/wght.css";
 import "@fontsource-variable/noto-serif/wght.css";
+// Noto Serif SC sets the home greeting. The package is cut into unicode-range slices, so the window
+// fetches only the few that hold the glyphs actually drawn.
+import "@fontsource-variable/noto-serif-sc/wght.css";
 import "@fontsource-variable/jetbrains-mono/wght.css";
 
 // tokens.css defaults to the dark palette; until App reads settings, follow the system so the

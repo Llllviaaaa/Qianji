@@ -109,7 +109,7 @@
 
 .qj-bot-composer-media-name {
   font-size: var(--qj-fs-sm);
-  font-weight: 560;
+  font-weight: 500;
   color: var(--qj-text-primary);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -280,7 +280,7 @@
   background: var(--qj-bg-subtle);
   color: var(--qj-text-secondary);
   font-size: var(--qj-fs-xs);
-  font-weight: 540;
+  font-weight: 500;
   flex-shrink: 0;
 }
 
@@ -394,7 +394,7 @@
 
 .qj-bot-preview-title {
   font-size: var(--qj-fs-xl);
-  font-weight: 620;
+  font-weight: 600;
   color: var(--qj-text-primary);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -432,7 +432,7 @@
   background: transparent;
   color: var(--qj-text-secondary);
   font-size: var(--qj-fs-xs);
-  font-weight: 540;
+  font-weight: 500;
   display: inline-flex;
   align-items: center;
   gap: 5px;

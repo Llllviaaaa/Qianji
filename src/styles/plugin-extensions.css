@@ -413,7 +413,7 @@
   background: color-mix(in srgb, var(--qj-status-warning) 10%, var(--qj-bg-surface));
   color: var(--qj-text-secondary);
   font-size: var(--qj-fs-xs);
-  font-weight: 550;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 

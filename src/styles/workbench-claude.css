@@ -84,7 +84,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: var(--qj-fs-sm);
-  font-weight: 550;
+  font-weight: 500;
 }
 
 .codex-shot .title-more {
@@ -274,7 +274,7 @@
   box-shadow: var(--qj-shadow-sm);
   color: var(--qj-text-primary);
   font-size: var(--qj-fs-xs);
-  font-weight: 560;
+  font-weight: 500;
   letter-spacing: 0.01em;
 }
 
@@ -289,7 +289,7 @@
   box-shadow: var(--qj-shadow-md);
   color: var(--qj-text-primary);
   font-size: var(--qj-fs-xs);
-  font-weight: 560;
+  font-weight: 500;
   white-space: nowrap;
 }
 
@@ -373,7 +373,7 @@ body.workspace-is-resizing .pid-right-workbench iframe {
 
 .pid-wb-pane-title {
   font-size: var(--qj-fs-sm);
-  font-weight: 560;
+  font-weight: 500;
   color: var(--qj-text-primary);
   white-space: nowrap;
   overflow: hidden;
@@ -458,7 +458,7 @@ body.workspace-is-resizing .pid-right-workbench iframe {
 .pid-wb-popover-label {
   padding: 4px 8px 2px;
   font-size: var(--qj-fs-2xs);
-  font-weight: 560;
+  font-weight: 500;
   color: var(--qj-text-muted);
 }
 
@@ -484,7 +484,7 @@ body.workspace-is-resizing .pid-right-workbench iframe {
 
 .pid-wb-pane-popover button.active {
   background: var(--qj-bg-active);
-  font-weight: 550;
+  font-weight: 500;
 }
 
 .pid-wb-popover-sep {
@@ -508,7 +508,7 @@ body.workspace-is-resizing .pid-right-workbench iframe {
 
 .pid-wb-claude-empty strong {
   font-size: var(--qj-fs-sm);
-  font-weight: 560;
+  font-weight: 500;
   color: var(--qj-text-primary);
 }
 
@@ -549,7 +549,7 @@ body.workspace-is-resizing .pid-right-workbench iframe {
   background: transparent;
   color: var(--qj-text-primary);
   font-size: var(--qj-fs-xs);
-  font-weight: 560;
+  font-weight: 500;
   cursor: pointer;
 }
 
@@ -739,7 +739,7 @@ body.workspace-is-resizing .pid-right-workbench iframe {
   justify-content: space-between;
   gap: 8px;
   font-size: var(--qj-fs-xs);
-  font-weight: 560;
+  font-weight: 500;
   color: var(--qj-text-primary);
 }
 
@@ -1087,7 +1087,7 @@ body.workspace-is-resizing .pid-right-workbench iframe {
   flex-wrap: wrap;
   gap: 5px;
   font-size: var(--qj-fs-xs);
-  font-weight: 560;
+  font-weight: 500;
   color: var(--qj-text-primary);
 }
 

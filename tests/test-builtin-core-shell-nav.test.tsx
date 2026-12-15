@@ -300,7 +300,7 @@ describe("ADR 0023 Wave 2B built-in core-shell / core-sidebar / core-home / core
     // Workspace-specific headline when cwd is selected
     stack.root.workspaceService.selectWorkspace("/projects/alpha-repo");
     const withWorkspaceHtml = stack.renderApp();
-    expect(withWorkspaceHtml).toContain("接下来在 alpha-repo 做什么？");
+    expect(withWorkspaceHtml).toContain("接下来做什么？");
 
     // Inspect declared core slot tree
     const slotKeys = new Set(stack.registry.inspectAllSlots().map((item) => item.slotKey));

@@ -75,7 +75,7 @@
 .codex-shot .work-center-header h1 {
   margin: 0 0 4px;
   font-size: var(--qj-fs-3xl);
-  font-weight: 560;
+  font-weight: 500;
   letter-spacing: -0.015em;
   color: var(--text);
 }
@@ -107,7 +107,7 @@
 
 .codex-shot .work-center-empty strong {
   font-size: var(--qj-fs-md);
-  font-weight: 520;
+  font-weight: 500;
   color: var(--text);
 }
 
@@ -136,7 +136,7 @@
 
 .codex-shot .scheduled-task-copy strong {
   font-size: var(--qj-fs-md);
-  font-weight: 540;
+  font-weight: 500;
   color: var(--text);
 }
 
@@ -232,7 +232,7 @@
 
 .codex-shot .scheduled-run-history > header h2 {
   font-size: var(--qj-fs-md);
-  font-weight: 540;
+  font-weight: 500;
 }
 
 .codex-shot .scheduled-run-history header span,
@@ -243,7 +243,7 @@
 
 .codex-shot .scheduled-run-copy strong {
   font-size: var(--qj-fs-sm);
-  font-weight: 520;
+  font-weight: 500;
 }
 
 .codex-shot .schedule-editor {

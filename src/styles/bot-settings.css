@@ -49,7 +49,7 @@
   background: var(--qj-bg-subtle);
   color: var(--qj-text-primary);
   font-size: var(--qj-fs-xs);
-  font-weight: 540;
+  font-weight: 500;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -74,7 +74,7 @@
 .qj-bset-crumb-current {
   margin: 0;
   font-size: var(--qj-fs-2xl);
-  font-weight: 630;
+  font-weight: 600;
   letter-spacing: -0.015em;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -89,7 +89,7 @@
   background: var(--qj-bg-subtle);
   color: var(--qj-text-primary);
   font-size: var(--qj-fs-xs);
-  font-weight: 530;
+  font-weight: 500;
   white-space: nowrap;
   display: inline-flex;
   align-items: center;
@@ -155,7 +155,7 @@
   background: transparent;
   color: var(--qj-brand-primary);
   font-size: var(--qj-fs-xs);
-  font-weight: 540;
+  font-weight: 500;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -173,7 +173,7 @@
   background: transparent;
   color: var(--qj-brand-primary);
   font-size: inherit;
-  font-weight: 530;
+  font-weight: 500;
   cursor: pointer;
 }
 
@@ -243,7 +243,7 @@
 
 .qj-bset-row-title {
   font-size: var(--qj-fs-md);
-  font-weight: 570;
+  font-weight: 500;
   color: var(--qj-text-primary);
   display: flex;
   align-items: center;
@@ -278,7 +278,7 @@
   border: 1px solid var(--qj-border-subtle);
   color: var(--qj-text-secondary);
   font-size: var(--qj-fs-2xs);
-  font-weight: 520;
+  font-weight: 500;
 }
 
 .qj-bset-status-dot {
@@ -462,7 +462,7 @@
   background: transparent;
   color: var(--qj-text-secondary);
   font-size: var(--qj-fs-xs);
-  font-weight: 520;
+  font-weight: 500;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -483,7 +483,7 @@
 .qj-bset-btn {
   border-radius: var(--qj-radius-pill);
   border: 1px solid transparent;
-  font-weight: 540;
+  font-weight: 500;
   white-space: nowrap;
   display: inline-flex;
   align-items: center;
@@ -613,7 +613,7 @@
 .qj-conn-modal-head h4 {
   margin: 0;
   font-size: var(--qj-fs-xl);
-  font-weight: 620;
+  font-weight: 600;
 }
 
 .qj-conn-modal-body {
@@ -677,7 +677,7 @@
   background: var(--qj-bg-subtle);
   border: 1px solid var(--qj-border-subtle);
   font-size: var(--qj-fs-xs);
-  font-weight: 540;
+  font-weight: 500;
   color: var(--qj-text-secondary);
 }
 
@@ -760,7 +760,7 @@
 
 .qj-gcred-field-label {
   font-size: var(--qj-fs-xs);
-  font-weight: 540;
+  font-weight: 500;
   color: var(--qj-text-secondary);
 }
 
@@ -813,7 +813,7 @@
   background: transparent;
   color: var(--qj-text-secondary);
   font-size: var(--qj-fs-xs);
-  font-weight: 520;
+  font-weight: 500;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -855,7 +855,7 @@
   gap: 3px;
   color: var(--qj-brand-primary);
   text-decoration: none;
-  font-weight: 540;
+  font-weight: 500;
 }
 
 .qj-gcred-ext-link:hover {
@@ -890,7 +890,7 @@
   background: transparent;
   color: var(--qj-status-danger);
   font-size: var(--qj-fs-xs);
-  font-weight: 520;
+  font-weight: 500;
   display: inline-flex;
   align-items: center;
   gap: 5px;

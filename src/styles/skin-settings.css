@@ -24,11 +24,6 @@
   -webkit-backdrop-filter: saturate(140%) blur(5px);
 }
 
-/* The full-page form stops at the icon rail, which stays usable. */
-.app-shell:has(.pid-rail) .settings-backdrop.is-page {
-  left: 40px !important;
-}
-
 .settings-backdrop.is-page {
   display: block;
   padding: 0;
@@ -100,18 +95,18 @@
 }
 
 .settings-center.is-page .settings-navigation {
-  padding: 12px 12px 14px;
+  padding: 8px 8px 12px;
   background: var(--sidebar-bg);
-  border-right: 0;
+  border-right: 1px solid var(--qj-border-default);
 }
 
 .settings-back-btn {
   width: 100%;
-  height: 34px;
-  margin-bottom: 10px;
-  padding: 0 10px;
+  height: 32px;
+  margin-bottom: 8px;
+  padding: 0 8px;
   border: 0;
-  border-radius: var(--qj-radius-md);
+  border-radius: var(--qj-radius-sm);
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -119,7 +114,7 @@
   color: var(--text-2);
   font-family: inherit;
   font-size: var(--qj-fs-sm);
-  font-weight: 540;
+  font-weight: 500;
   text-align: left;
   cursor: pointer;
   transition: background-color 130ms ease, color 130ms ease, transform 120ms ease;
@@ -138,17 +133,17 @@
   padding: 2px 12px 16px;
   color: var(--text);
   font-size: var(--qj-fs-2xl);
-  font-weight: 650;
+  font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.25;
 }
 
 .settings-center.is-page .settings-modal-brand {
-  padding: 4px 12px 8px;
+  padding: 12px 8px 4px;
   color: var(--text-3);
   font-size: var(--qj-fs-xs);
-  font-weight: 600;
-  letter-spacing: 0.01em;
+  font-weight: 500;
+  letter-spacing: 0;
 }
 
 .settings-nav-scroll {
@@ -156,7 +151,7 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
   padding: 0;
   overflow-y: auto;
 }
@@ -164,17 +159,17 @@
 :is(.settings-nav-scroll, .settings-nav-group) > button {
   position: relative;
   width: 100%;
-  height: 36px;
+  height: 32px;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 0 12px;
+  padding: 0 8px;
   border: 0;
-  border-radius: var(--qj-radius-md);
+  border-radius: var(--qj-radius-sm);
   background: transparent !important;
   color: var(--text-2);
   font-family: inherit;
-  font-size: var(--qj-fs-md);
+  font-size: var(--qj-fs-sm);
   font-weight: 500;
   text-align: left;
   cursor: pointer;
@@ -188,7 +183,6 @@
 
 :is(.settings-nav-scroll, .settings-nav-group) > button.active {
   color: var(--text);
-  font-weight: 600;
 }
 
 :is(.settings-nav-scroll, .settings-nav-group) > button > svg,
@@ -211,8 +205,8 @@
 .settings-nav-pill {
   position: absolute;
   inset: 0;
-  border-radius: var(--qj-radius-md);
-  background: var(--muse-soft-fill-hover, var(--qj-black-06));
+  border-radius: var(--qj-radius-sm);
+  background: var(--qj-bg-active);
   border: 0;
   box-shadow: none;
   z-index: 0;
@@ -259,11 +253,11 @@
 }
 
 .settings-center.is-page .settings-content {
-  margin: 0 8px 8px 0;
-  border: 1px solid var(--pi-stage-border, var(--border));
-  border-radius: var(--qj-radius-md);
+  margin: 0;
+  border: 0;
+  border-radius: 0;
   background: var(--dsh-claude-canvas, var(--app));
-  box-shadow: var(--pi-shadow-stage);
+  box-shadow: none;
 }
 
 .settings-stage-header {
@@ -306,7 +300,7 @@
   color: var(--text);
   font-size: var(--qj-fs-3xl);
   font-weight: 600;
-  letter-spacing: -0.02em;
+  letter-spacing: 0;
   line-height: 1.25;
 }
 
@@ -325,16 +319,16 @@
   height: 30px;
   padding: 0 11px;
   border: 0;
-  border-radius: var(--qj-radius-pill);
+  border-radius: var(--qj-radius-sm);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5.5px;
+  gap: 6px;
   background: var(--qj-bg-control);
   color: var(--text-2);
   font-family: inherit;
   font-size: var(--qj-fs-xs);
-  font-weight: 540;
+  font-weight: 500;
   white-space: nowrap;
   box-shadow: var(--muse-elevation-pill);
   cursor: pointer;
@@ -425,12 +419,12 @@
   max-width: 60ch;
   margin: 0;
   color: var(--text-2);
-  font-size: var(--qj-fs-md);
+  font-size: var(--qj-fs-sm);
   line-height: 1.55;
   text-wrap: pretty;
 }
 
-/* ── Muse Borderless Soft Grouped Cards (`rounded-16`) ─────────────── */
+/* ── Grouped settings: hairline rows on the page, no filled cards ───── */
 
 .settings-layered-section {
   display: flex;
@@ -440,20 +434,20 @@
 
 .settings-layered-section > h2 {
   margin: 0;
-  /* Aligns with the row text below (rows pad 18px), not with the card edge. */
-  padding: 0 18px;
-  color: var(--text-2);
-  font-size: var(--qj-fs-sm);
+  padding: 0;
+  color: var(--text);
+  font-size: var(--qj-fs-lg);
   font-weight: 600;
   letter-spacing: 0;
 }
 
+/* The section is the card: rows sit on the page between two hairlines. */
 .settings-soft-card {
-  border-radius: var(--qj-radius-lg);
+  border-radius: 0;
   border: 0;
-  background-color: var(--muse-soft-fill);
-  background-image: var(--qj-sheen);
-  box-shadow: var(--qj-highlight), 0 0 0 0.5px var(--qj-hairline);
+  border-block: 1px solid var(--qj-border-default);
+  background: transparent;
+  box-shadow: none;
   overflow: visible;
 }
 
@@ -463,17 +457,17 @@
   align-items: center;
   justify-content: space-between;
   gap: 20px;
-  padding: 14px 18px;
+  padding: 16px 0;
 }
 
 .setting-row + .setting-row::before {
   content: "";
   position: absolute;
   top: 0;
-  left: 18px;
-  right: 18px;
+  left: 0;
+  right: 0;
   height: 1px;
-  background: linear-gradient(90deg, transparent, var(--qj-hairline) 6%, var(--qj-hairline) 94%, transparent);
+  background: var(--qj-border-default);
 }
 
 .setting-row > span {
@@ -487,7 +481,7 @@
 .setting-row strong {
   color: var(--text);
   font-size: var(--qj-fs-md);
-  font-weight: 580;
+  font-weight: 500;
   line-height: 1.35;
 }
 
@@ -518,14 +512,14 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 0 13px;
+  padding: 0 10px 0 12px;
   border: 0;
-  border-radius: var(--qj-radius-pill);
+  border-radius: var(--qj-radius-sm);
   background: var(--qj-bg-control);
   color: var(--text);
   font-family: inherit;
   font-size: var(--qj-fs-sm);
-  font-weight: 520;
+  font-weight: 500;
   cursor: pointer;
   box-shadow: var(--muse-elevation-pill);
   transition: transform 130ms ease, background-color 130ms ease;
@@ -599,15 +593,15 @@
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  padding: 3px;
+  padding: 2px;
   border: 0;
-  border-radius: var(--qj-radius-pill);
-  background: var(--muse-soft-fill-hover);
+  border-radius: var(--qj-radius-sm);
+  background: var(--qj-bg-hover);
 }
 
 .settings-segmented.compact {
-  padding: 3px;
-  border-radius: var(--qj-radius-pill);
+  padding: 2px;
+  border-radius: var(--qj-radius-sm);
 }
 
 .settings-segmented > button {
@@ -619,12 +613,12 @@
   gap: 5px;
   padding: 0 11px;
   border: 0;
-  border-radius: var(--qj-radius-pill);
+  border-radius: var(--qj-radius-xs);
   background: transparent;
   color: var(--text-2);
   font-family: inherit;
-  font-size: var(--qj-fs-xs);
-  font-weight: 560;
+  font-size: var(--qj-fs-sm);
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
   transition: color 130ms ease;
@@ -641,7 +635,6 @@
 
 .settings-segmented > button.active {
   color: var(--text);
-  font-weight: 560;
 }
 
 .settings-segmented > button > span:not(.settings-segmented-thumb),
@@ -653,7 +646,7 @@
 .settings-segmented-thumb {
   position: absolute;
   inset: 0;
-  border-radius: var(--qj-radius-pill);
+  border-radius: var(--qj-radius-xs);
   background: var(--panel);
   box-shadow: var(--muse-elevation-pill);
   z-index: 0;
@@ -715,10 +708,10 @@
   gap: 6px;
   height: 32px;
   padding: 0 14px;
-  border-radius: var(--qj-radius-pill);
+  border-radius: var(--qj-radius-sm);
   font-family: inherit;
   font-size: var(--qj-fs-sm);
-  font-weight: 560;
+  font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
   transition: background-color 130ms ease, color 130ms ease, opacity 130ms ease, transform 120ms ease;
@@ -795,9 +788,9 @@
   flex-direction: column;
   gap: 10px;
   padding: 10px;
-  border: 1.5px solid transparent;
-  border-radius: var(--qj-radius-lg);
-  background: var(--muse-soft-fill);
+  border: 1px solid var(--qj-border-default);
+  border-radius: var(--qj-radius-md);
+  background: transparent;
   color: var(--text);
   font-family: inherit;
   text-align: left;
@@ -806,17 +799,13 @@
 }
 
 .theme-mode-card:hover:not(.active) {
-  background: var(--muse-soft-fill-hover);
+  background: var(--qj-bg-hover);
 }
 
 .theme-mode-card.active {
   border-color: var(--accent);
-  background: var(--panel);
-  box-shadow: var(--muse-elevation-pill);
-}
-
-:root[data-theme="dark"] .theme-mode-card.active {
-  background: var(--qj-gray-850);
+  background: transparent;
+  box-shadow: 0 0 0 1px var(--accent);
 }
 
 .theme-preview-window,
@@ -835,7 +824,7 @@
 }
 
 .theme-preview-window.is-light {
-  background: var(--qj-gray-40);
+  background: var(--qj-gray-40); /* close to the light palette's sidebar */
 }
 
 .theme-preview-window.is-light .tp-sidebar {
@@ -844,7 +833,7 @@
 
 .theme-preview-window.is-light .tp-stage {
   background: var(--qj-gray-0);
-  border: 1px solid var(--qj-black-08);
+  border-left: 1px solid var(--qj-black-08);
 }
 
 .theme-preview-window.is-light .tp-dot,
@@ -866,7 +855,7 @@
 }
 
 .theme-preview-window.is-dark {
-  background: #13151b;
+  background: #151516; /* the dark palette's sidebar */
 }
 
 .theme-preview-window.is-dark .tp-sidebar {
@@ -874,8 +863,8 @@
 }
 
 .theme-preview-window.is-dark .tp-stage {
-  background: #090a0d;
-  border: 1px solid var(--qj-white-08);
+  background: #0f0f10;
+  border-left: 1px solid var(--qj-white-08);
 }
 
 .theme-preview-window.is-dark .tp-dot,
@@ -884,15 +873,15 @@
 }
 
 .theme-preview-window.is-dark .tp-bubble-user {
-  background: #1b1e26;
+  background: #222224;
 }
 
 .theme-preview-window.is-dark .tp-bubble-agent {
-  background: #171a21;
+  background: #1a1a1c;
 }
 
 .theme-preview-window.is-dark .tp-composer {
-  background: #13151b;
+  background: #151516;
   border: 1px solid var(--qj-white-08);
 }
 
@@ -917,9 +906,9 @@
 }
 
 .tp-stage {
-  margin: 4px 4px 4px 0;
+  margin: 0;
   padding: 7px 8px 6px;
-  border-radius: var(--qj-radius-xs);
+  border-radius: 0;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -987,7 +976,7 @@
 
 .theme-mode-label {
   font-size: var(--qj-fs-sm);
-  font-weight: 560;
+  font-weight: 500;
   color: var(--text);
 }
 
@@ -1036,7 +1025,7 @@
 .settings-shortcut-recorder > kbd {
   font-family: var(--qj-font-mono);
   font-size: var(--qj-fs-xs);
-  font-weight: 550;
+  font-weight: 500;
   color: inherit;
   background: transparent;
   border: 0;

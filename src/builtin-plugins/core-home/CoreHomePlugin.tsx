@@ -31,7 +31,7 @@ export function CoreHomeHero(props: SlotComponentProps<HomeHeroSlotProps, "root"
 
   const cwd = props.cwd !== undefined ? props.cwd : (workspaceSnap?.draftWorkspace ?? "");
   const workspaceName = extractWorkspaceName(cwd);
-  const headline = workspaceName === "" ? "接下来聊些什么？" : `接下来在 ${workspaceName} 做什么？`;
+  const headline = workspaceName === "" ? "接下来聊些什么？" : "接下来做什么？";
   const lastError = sessionSnap?.lastError ?? null;
 
   return (

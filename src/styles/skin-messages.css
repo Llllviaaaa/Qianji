@@ -21,13 +21,13 @@
   --dshc-hover-solid: var(--panel-soft);
   --dshc-bubble: var(--muse-user-bubble, #0074e8);
   --dshc-code-block: var(--dsh-claude-code-block-bg, var(--qj-gray-900));
-  --dshc-code-banner: var(--qj-white-04);
+  --dshc-code-banner: transparent;
   --dshc-inline-code-bg: color-mix(in srgb, var(--text) 7%, transparent);
   --dshc-inline-code-fg: var(--text);
   --dshc-link: var(--qj-status-info);
   --dshc-link-underline: color-mix(in srgb, var(--qj-status-info) 40%, transparent);
   --dshc-file-link: var(--qj-status-info);
-  --dshc-table-head: var(--panel-soft);
+  --dshc-table-head: transparent;
   --dshc-quote-bg: color-mix(in srgb, var(--panel-soft) 68%, transparent);
   --dshc-success: var(--green, #1ea66c);
   --dshc-error: var(--red, #df5458);
@@ -53,14 +53,14 @@
 
 :root[data-theme="light"] .codex-shot {
   --dshc-bubble: var(--muse-user-bubble, #b8dbfe);
-  --dshc-code-block: var(--dsh-claude-code-block-bg, #f6f7f9);
-  --dshc-code-banner: rgba(15, 23, 42, 0.038);
+  --dshc-code-block: var(--dsh-claude-code-block-bg, var(--qj-bg-subtle));
+  --dshc-code-banner: transparent;
   --dshc-inline-code-bg: color-mix(in srgb, var(--text) 5.5%, transparent);
   --dshc-inline-code-fg: var(--text);
   --dshc-link: var(--qj-status-info);
   --dshc-link-underline: color-mix(in srgb, var(--qj-status-info) 38%, transparent);
   --dshc-file-link: var(--qj-status-info);
-  --dshc-table-head: var(--panel-soft);
+  --dshc-table-head: transparent;
   --dshc-quote-bg: color-mix(in srgb, var(--panel-soft) 75%, transparent);
   --dshc-diff-added: color-mix(in srgb, var(--green, #178a57) 10%, transparent);
   --dshc-diff-deleted: color-mix(in srgb, var(--red, #cf3d40) 10%, transparent);
@@ -424,15 +424,17 @@
   min-width: 0;
   height: 28px;
   margin-bottom: 0;
-  padding: 0 12px;
+  /* Plain text in the reading column; the padding is only the hover target, pulled back out. */
+  margin-left: -8px;
+  padding: 0 8px;
   border: 0;
-  border-radius: var(--qj-radius-pill);
-  background: var(--muse-soft-fill, var(--panel-soft));
+  border-radius: var(--qj-radius-sm);
+  background: transparent;
   color: var(--dshc-label-secondary);
   font: inherit;
   font-family: var(--dshc-font-ui);
   font-size: var(--qj-fs-xs);
-  font-weight: 520;
+  font-weight: 500;
   text-align: left;
   cursor: pointer;
   transition: background-color 140ms ease, color 140ms ease;
@@ -633,7 +635,7 @@
   color: var(--dshc-label-secondary);
   font-family: var(--dshc-font-ui);
   font-size: var(--dshc-fs-2);
-  font-weight: 560;
+  font-weight: 500;
   letter-spacing: -0.005em;
   line-height: 1.25;
 }
@@ -724,7 +726,7 @@
   font: inherit;
   font-family: var(--dshc-font-ui);
   font-size: var(--qj-fs-sm);
-  font-weight: 560;
+  font-weight: 500;
   letter-spacing: -0.005em;
   line-height: 1.25;
   text-align: left;
@@ -1523,7 +1525,7 @@
   color: var(--dshc-inline-code-fg);
   font-family: var(--dshc-font-code);
   font-size: calc(1em - 1.5px);
-  font-weight: 450;
+  font-weight: 500;
   line-height: 1.25;
 }
 

@@ -10,7 +10,7 @@
 
 .qj-feature-center :is(h3, h4, p, ul) { margin: 0; }
 .qj-feature-center ul { padding: 0; list-style: none; }
-.qj-feature-center h3 { font-size: var(--qj-fs-md); font-weight: 650; }
+.qj-feature-center h3 { font-size: var(--qj-fs-md); font-weight: 700; }
 .qj-feature-center strong { font-weight: 600; }
 .qj-feature-center p { font-size: var(--qj-fs-xs); color: var(--qj-text-secondary); }
 .qj-feature-center :is(button, select):focus-visible,

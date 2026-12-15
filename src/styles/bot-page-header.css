@@ -39,7 +39,7 @@
   border-bottom: 2px solid transparent;
   background: transparent;
   color: var(--qj-text-secondary);
-  font: 560 13px/1.4 var(--qj-font-sans);
+  font: 500 13px/1.4 var(--qj-font-sans);
   white-space: nowrap;
   cursor: pointer;
 }

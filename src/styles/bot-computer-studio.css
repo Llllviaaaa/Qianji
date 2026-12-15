@@ -115,7 +115,7 @@
 
 .qj-cs-header-title {
   font-size: var(--qj-fs-sm);
-  font-weight: 580;
+  font-weight: 600;
   color: var(--qj-text-primary);
   white-space: nowrap;
 }
@@ -164,7 +164,7 @@
   background: #f1f3f6;
   color: var(--qj-gray-900);
   font-size: var(--qj-fs-xs);
-  font-weight: 580;
+  font-weight: 600;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -206,7 +206,7 @@
   background: rgba(13, 15, 19, 0.8);
   color: var(--qj-gray-40);
   font-size: var(--qj-fs-2xs);
-  font-weight: 530;
+  font-weight: 500;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -226,7 +226,7 @@
   border-radius: var(--qj-radius-xs);
   background: var(--qj-white-08);
   font-size: var(--qj-fs-2xs);
-  font-weight: 540;
+  font-weight: 500;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -273,7 +273,7 @@
   border-color: transparent;
   background: var(--qj-brand-primary);
   color: var(--qj-brand-contrast);
-  font-weight: 560;
+  font-weight: 500;
 }
 
 .qj-cs-vnc-bar-btn:disabled {
@@ -369,7 +369,7 @@
   background: var(--qj-bg-surface);
   color: var(--qj-text-primary);
   font-size: var(--qj-fs-sm);
-  font-weight: 540;
+  font-weight: 500;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -464,7 +464,7 @@
 .qj-cs-perm-btn.active {
   background: var(--qj-bg-surface);
   color: var(--qj-text-primary);
-  font-weight: 580;
+  font-weight: 600;
   box-shadow: 0 1px 2px var(--qj-black-16), 0 0 0 1px var(--qj-border-subtle);
 }
 
@@ -538,7 +538,7 @@
   flex: 1 1 auto;
   min-width: 0;
   font-size: var(--qj-fs-md);
-  font-weight: 580;
+  font-weight: 600;
   letter-spacing: -0.01em;
   color: var(--qj-text-primary);
 }
@@ -547,7 +547,7 @@
   padding: 2px 8px;
   border-radius: var(--qj-radius-xs);
   font-size: var(--qj-fs-2xs);
-  font-weight: 530;
+  font-weight: 500;
   color: var(--qj-text-muted);
   display: inline-flex;
   align-items: center;
@@ -637,7 +637,7 @@
   background: var(--qj-brand-primary);
   color: var(--qj-brand-contrast);
   font-size: var(--qj-fs-2xs);
-  font-weight: 560;
+  font-weight: 500;
   flex-shrink: 0;
 }
 
@@ -737,7 +737,7 @@
   backdrop-filter: blur(8px);
   color: #f8fafc;
   font-size: var(--qj-fs-xs);
-  font-weight: 520;
+  font-weight: 500;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -825,7 +825,7 @@
 
 .qj-rokbot-viewer-title {
   font-size: var(--qj-fs-sm);
-  font-weight: 580;
+  font-weight: 600;
   color: #f8fafc;
   white-space: nowrap;
 }
@@ -854,7 +854,7 @@
   background: var(--qj-white-10);
   color: var(--qj-gray-0);
   font-size: var(--qj-fs-xs);
-  font-weight: 560;
+  font-weight: 500;
   display: inline-flex;
   align-items: center;
   gap: 5px;

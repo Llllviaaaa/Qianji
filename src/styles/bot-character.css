@@ -88,7 +88,7 @@
   box-shadow: var(--muse-elevation-popover);
   color: var(--qj-text-primary);
   font-size: var(--qj-fs-xs);
-  font-weight: 480;
+  font-weight: 500;
   line-height: 1.45;
   text-align: center;
   pointer-events: none;
@@ -139,7 +139,7 @@
   background: var(--qj-bg-surface);
   color: var(--qj-text-primary);
   font-size: var(--qj-fs-xs);
-  font-weight: 540;
+  font-weight: 500;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -324,7 +324,7 @@
   background: var(--qj-bg-surface);
   color: var(--qj-text-primary);
   font-size: var(--qj-fs-xs);
-  font-weight: 530;
+  font-weight: 500;
   cursor: pointer;
   transition: background-color 140ms ease-out, transform 120ms ease-out;
 }
@@ -360,7 +360,7 @@
   border: 1px solid var(--qj-border-subtle);
   color: var(--qj-text-secondary);
   font-size: var(--qj-fs-sm);
-  font-weight: 480;
+  font-weight: 500;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -457,7 +457,7 @@
 
 .qj-settings-char-label {
   font-size: var(--qj-fs-sm);
-  font-weight: 580;
+  font-weight: 600;
 }
 
 .qj-settings-char-sub {
@@ -490,7 +490,7 @@
 
 .qj-settings-upload-title {
   font-size: var(--qj-fs-md);
-  font-weight: 550;
+  font-weight: 500;
 }
 
 .qj-settings-upload-desc {
@@ -511,7 +511,7 @@
   height: 32px;
   padding: 0 13px;
   font-size: var(--qj-fs-xs);
-  font-weight: 530;
+  font-weight: 500;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -605,7 +605,7 @@
 
 .qj-showcase-drop-title {
   font-size: var(--qj-fs-lg);
-  font-weight: 580;
+  font-weight: 600;
 }
 
 .qj-showcase-drop-sub {
@@ -638,7 +638,7 @@
 .qj-l2d-editorial-name {
   margin: 0;
   font-size: var(--qj-fs-5xl);
-  font-weight: 620;
+  font-weight: 600;
   line-height: 1.2;
   text-wrap: balance;
   color: var(--gal-ink-primary);
@@ -662,7 +662,7 @@
 
 .qj-l2d-editorial-whisper {
   color: var(--gal-ink-primary);
-  font-weight: 510;
+  font-weight: 500;
 }
 
 .qj-l2d-stage-task-hud {
@@ -777,7 +777,7 @@
   background: transparent;
   color: var(--gal-ink-secondary);
   font-size: var(--qj-fs-xs);
-  font-weight: 510;
+  font-weight: 500;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -793,7 +793,7 @@
   background: var(--gal-sub-active);
   color: var(--gal-ink-primary);
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
-  font-weight: 560;
+  font-weight: 500;
 }
 
 .qj-showcase-dock-divider {
@@ -817,7 +817,7 @@
   background: transparent;
   color: var(--gal-ink-secondary);
   font-size: var(--qj-fs-xs);
-  font-weight: 510;
+  font-weight: 500;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -899,7 +899,7 @@
   background: var(--gal-sub-fill);
   color: var(--gal-ink-primary);
   font-size: var(--qj-fs-xs);
-  font-weight: 530;
+  font-weight: 500;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -972,7 +972,7 @@
   justify-content: space-between;
   gap: 8px;
   font-size: var(--qj-fs-xs);
-  font-weight: 560;
+  font-weight: 500;
   color: var(--gal-ink-secondary);
 }
 
@@ -1066,7 +1066,7 @@
 
 .qj-showcase-persona-name {
   font-size: var(--qj-fs-xs);
-  font-weight: 560;
+  font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1086,7 +1086,7 @@
   background: transparent;
   color: var(--gal-ink-secondary);
   font-size: var(--qj-fs-xs);
-  font-weight: 510;
+  font-weight: 500;
   display: inline-flex;
   align-items: center;
   justify-content: space-between;
@@ -1111,7 +1111,7 @@
   background: var(--qj-brand-soft);
   border-color: color-mix(in srgb, var(--qj-brand-primary) 45%, transparent);
   color: var(--qj-brand-primary);
-  font-weight: 560;
+  font-weight: 500;
 }
 
 .qj-task-bound-dot {
@@ -1137,7 +1137,7 @@
   background: var(--qj-brand-soft);
   color: var(--qj-brand-primary);
   font-size: var(--qj-fs-2xs);
-  font-weight: 550;
+  font-weight: 500;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -1186,7 +1186,7 @@
   background: var(--gal-sub-fill);
   color: var(--gal-ink-secondary);
   font-size: var(--qj-fs-xs);
-  font-weight: 510;
+  font-weight: 500;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -1202,7 +1202,7 @@
   background: var(--qj-brand-soft);
   border-color: color-mix(in srgb, var(--qj-brand-primary) 42%, transparent);
   color: var(--qj-brand-primary);
-  font-weight: 560;
+  font-weight: 500;
 }
 
 /* Live2D Motion List */
@@ -1241,7 +1241,7 @@
 .qj-showcase-cat-tab.active {
   background: var(--gal-sub-active);
   color: var(--gal-ink-primary);
-  font-weight: 580;
+  font-weight: 600;
 }
 
 .qj-showcase-motion-grid {
@@ -1290,7 +1290,7 @@
 
 .qj-showcase-motion-name {
   font-size: var(--qj-fs-xs);
-  font-weight: 510;
+  font-weight: 500;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1352,7 +1352,7 @@
   background: var(--gal-sub-active);
   border-color: var(--qj-brand-primary);
   color: var(--gal-ink-primary);
-  font-weight: 560;
+  font-weight: 500;
 }
 
 .qj-showcase-light-dot {
@@ -1382,7 +1382,7 @@
 
 .qj-showcase-headtrack-title {
   font-size: var(--qj-fs-2xs);
-  font-weight: 540;
+  font-weight: 500;
   color: var(--gal-ink-primary);
 }
 

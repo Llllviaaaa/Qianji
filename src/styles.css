@@ -8,7 +8,7 @@
   --text-heading-sm: 18px;
   --text-heading-md: 20px;
   --text-heading-lg: 24px;
-  --font-weight-ui: 445;
+  --font-weight-ui: 400;
   font-family: var(--font-sans-default);
   font-size: var(--text-base);
   font-weight: var(--font-weight-ui);
@@ -174,7 +174,7 @@ html, body, #root { width: 100%; height: 100%; margin: 0; overflow: hidden; }
 .new-task-scroll { overflow-y: auto; }
 .new-task-conversation { max-width: none; min-height: 100%; padding: 0; display: flex; }
 .new-task-screen { width: 100%; min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 48px 24px 56px; }
-.new-task-heading { max-width: 640px; margin: 0 0 28px; text-align: center; font-size: var(--qj-fs-6xl); line-height: 1.2; font-weight: 560; letter-spacing: -.03em; color: var(--text); }
+.new-task-heading { max-width: 640px; margin: 0 0 28px; text-align: center; font-size: var(--qj-fs-6xl); line-height: 1.2; font-weight: 500; letter-spacing: -.03em; color: var(--text); }
 .new-task-error { max-width: 560px; margin: -12px 0 16px; color: var(--red); font-size: var(--qj-fs-xs); text-align: center; }
 
 .composer-dock { flex: 0 0 auto; padding-bottom: 4px; background: linear-gradient(180deg, transparent, var(--app) 28%); }
@@ -187,7 +187,7 @@ html, body, #root { width: 100%; height: 100%; margin: 0; overflow: hidden; }
 .message-edit-card { width: 100%; border: 1px solid var(--border-strong); border-radius: var(--qj-radius-lg); background: var(--panel); padding: 10px; box-shadow: 0 8px 24px var(--qj-black-12); }
 .message-edit-input { display: block; width: 100%; min-height: 44px; max-height: 220px; resize: none; overflow-y: auto; border: 0; outline: 0; background: transparent; color: var(--text); padding: 1px 4px 3px; font: inherit; line-height: 1.55; }
 .message-edit-actions { min-height: 30px; margin-top: 7px; display: flex; align-items: center; justify-content: flex-end; gap: 7px; }
-.message-edit-actions button { height: 30px; border-radius: var(--qj-radius-sm); padding: 0 11px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; cursor: pointer; font-size: var(--qj-fs-xs); font-weight: 550; }
+.message-edit-actions button { height: 30px; border-radius: var(--qj-radius-sm); padding: 0 11px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; cursor: pointer; font-size: var(--qj-fs-xs); font-weight: 500; }
 .message-edit-cancel { border: 1px solid var(--border); background: transparent; color: var(--text-2); }
 .message-edit-cancel:hover:not(:disabled) { background: var(--hover); color: var(--text); }
 .message-edit-submit { border: 1px solid transparent; background: var(--text); color: var(--app); }
@@ -270,7 +270,7 @@ html, body, #root { width: 100%; height: 100%; margin: 0; overflow: hidden; }
 .markdown-body pre { position: relative; background: var(--app); border: 1px solid var(--border); border-radius: var(--qj-radius-sm); padding: 12px; overflow: auto; margin: 12px 0; }
 .markdown-body pre code { padding: 0; background: transparent; border: 0; font-size: var(--qj-fs-2xs); line-height: 1.55; }
 .diagram-block { margin: 12px 0 16px; border: 1px solid var(--border); border-radius: var(--qj-radius-sm); background: var(--panel); overflow: hidden; }
-.diagram-toolbar { min-height: 34px; padding: 0 5px 0 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; border-bottom: 1px solid var(--border); color: var(--text-3); font-size: var(--qj-fs-2xs); font-weight: 550; }
+.diagram-toolbar { min-height: 34px; padding: 0 5px 0 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; border-bottom: 1px solid var(--border); color: var(--text-3); font-size: var(--qj-fs-2xs); font-weight: 500; }
 .diagram-toolbar > div { display: flex; align-items: center; gap: 2px; }
 .diagram-toolbar button { width: 28px; height: 28px; border: 0; border-radius: var(--qj-radius-xs); background: transparent; color: var(--text-3); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 .diagram-toolbar button:hover:not(:disabled) { background: var(--hover); color: var(--text); }
@@ -441,7 +441,7 @@ html, body, #root { width: 100%; height: 100%; margin: 0; overflow: hidden; }
 .question-card { width: 100%; margin: 12px 0 30px; border: 1px solid var(--border); border-radius: var(--qj-radius-sm); background: var(--panel); overflow: hidden; }
 .question-card:focus-within { border-color: var(--border-strong); }
 .question-card-header { min-height: 34px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px 0; color: var(--text-3); font-size: var(--qj-fs-2xs); }
-.question-kind { display: inline-flex; align-items: center; gap: 6px; font-weight: 560; }
+.question-kind { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
 .question-kind svg { flex: 0 0 auto; }
 .question-shortcut { white-space: nowrap; font-size: var(--qj-fs-3xs); }
 .question-card h2 { margin: 6px 14px 13px; color: var(--text); font-size: var(--qj-fs-lg); font-weight: 600; line-height: 1.4; }
@@ -463,7 +463,7 @@ html, body, #root { width: 100%; height: 100%; margin: 0; overflow: hidden; }
 .question-tab.is-done:not(.active) { color: var(--text-2); }
 .question-review { margin: 0 14px 14px; padding: 0; list-style: none; display: grid; gap: 8px; }
 .question-review li { display: grid; gap: 2px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--qj-radius-xs); background: var(--app); }
-.question-review strong { font-size: var(--qj-fs-sm); font-weight: 560; }
+.question-review strong { font-size: var(--qj-fs-sm); font-weight: 500; }
 .question-review span { color: var(--text-2); font-size: var(--qj-fs-sm); overflow-wrap: anywhere; }
 .question-other-actions { display: flex; justify-content: flex-end; gap: 7px; padding: 0 14px 10px; }
 .question-field { width: calc(100% - 28px); min-height: 38px; margin: 0 14px 14px; border: 1px solid var(--border-strong); border-radius: var(--qj-radius-xs); background: var(--app); color: var(--text); padding: 8px 10px; outline: 0; font: 12.5px/1.5 Inter, "Segoe UI", sans-serif; }
@@ -518,7 +518,7 @@ textarea.question-field { min-height: 132px; resize: vertical; font-family: var(
 .setting-row { min-height: 58px; display: flex; align-items: center; justify-content: space-between; gap: 22px; padding: 11px 14px; }
 .setting-row + .setting-row { border-top: 1px solid var(--border); }
 .setting-row > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.setting-row > span strong { font-size: var(--qj-fs-xs); font-weight: 590; }
+.setting-row > span strong { font-size: var(--qj-fs-xs); font-weight: 600; }
 .setting-row > div { flex: 0 0 auto; display: flex; align-items: center; }
 .settings-default-workspace-control { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; max-width: min(460px, 52vw); }
 .settings-workspace-path { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 5px 8px; border: 1px solid var(--border); border-radius: var(--qj-radius-xs); background: var(--app); color: var(--text-2); font: 11px var(--code-font); }
@@ -741,7 +741,7 @@ textarea.question-field { min-height: 132px; resize: vertical; font-family: var(
   padding: 0 2px;
 }
 .scheduled-run-history > header > div { display: flex; align-items: baseline; gap: 9px; }
-.scheduled-run-history h2 { margin: 0; font-size: var(--qj-fs-sm); font-weight: 650; }
+.scheduled-run-history h2 { margin: 0; font-size: var(--qj-fs-sm); font-weight: 700; }
 .scheduled-run-history header span { color: var(--text-3); font-size: var(--qj-fs-3xs); }
 .scheduled-run-empty {
   min-height: 94px;
@@ -1305,7 +1305,7 @@ textarea.question-field { min-height: 132px; resize: vertical; font-family: var(
   padding: 0 11px;
   cursor: pointer;
   font-size: var(--qj-fs-sm);
-  font-weight: 450;
+  font-weight: 500;
   box-shadow: none;
 }
 .codex-shot .chip:hover { background: var(--qj-gray-0); border-color: var(--qj-gray-180); }
@@ -1443,7 +1443,7 @@ textarea.question-field { min-height: 132px; resize: vertical; font-family: var(
   background: transparent;
   color: var(--qj-gray-550);
   font-size: var(--qj-fs-sm);
-  font-weight: 450;
+  font-weight: 500;
   cursor: pointer;
 }
 .codex-shot .model-combo.switching {
@@ -1844,7 +1844,7 @@ textarea.question-field { min-height: 132px; resize: vertical; font-family: var(
 .codex-shot .topbar-left { padding-left: 0; gap: 5px; }
 .codex-shot .topbar-right { padding-right: 0; gap: 4px; }
 .codex-shot .chat-title { height: 32px; max-width: min(520px, 50vw); font-size: var(--qj-fs-lg); gap: 7px; }
-.codex-shot .chat-title span { font-size: var(--qj-fs-lg); font-weight: 560; }
+.codex-shot .chat-title span { font-size: var(--qj-fs-lg); font-weight: 500; }
 .codex-shot .title-more { width: 36px; height: 36px; }
 .codex-shot .panel-toggles,
 .codex-shot .panel-toggles.codex-layout-chrome { gap: 6px; margin-right: 0; }
@@ -2022,7 +2022,7 @@ textarea.question-field { min-height: 132px; resize: vertical; font-family: var(
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.codex-shot .sidebar-notification-copy strong { color: var(--qj-gray-740); font-size: var(--qj-fs-sm); font-weight: 550; }
+.codex-shot .sidebar-notification-copy strong { color: var(--qj-gray-740); font-size: var(--qj-fs-sm); font-weight: 500; }
 .codex-shot .sidebar-notification-copy small { color: var(--qj-gray-510); font-size: var(--qj-fs-2xs); }
 .codex-shot .sidebar-notification-copy time { color: var(--qj-gray-360); font-size: var(--qj-fs-3xs); }
 .codex-shot .sidebar-notification-dismiss {
@@ -3155,7 +3155,7 @@ body,
 .codex-shot .message-actions.persistent { margin-top: 4px; }
 .codex-shot .chip-permission {
   color: #c2410c;
-  font-weight: 450;
+  font-weight: 500;
 }
 .codex-shot .chip-permission svg { color: #c2410c; }
 .codex-shot .chip-permission:hover { background: rgba(194, 65, 12, .06); }
@@ -3224,7 +3224,7 @@ body,
   border-bottom: 1px solid var(--qj-gray-70);
   color: var(--qj-gray-430);
   font-size: var(--qj-fs-xs);
-  font-weight: 450;
+  font-weight: 500;
 }
 .codex-shot .markdown-code-bar > span {
   min-width: 0;
@@ -3759,7 +3759,7 @@ body,
   margin: 0;
   color: var(--text);
   font-size: var(--qj-fs-sm);
-  font-weight: 650;
+  font-weight: 700;
   line-height: 20px;
   letter-spacing: 0;
 }
@@ -3827,7 +3827,7 @@ body,
   display: block;
   color: var(--pi-rich-tone);
   font-size: var(--qj-fs-3xl);
-  font-weight: 650;
+  font-weight: 700;
   line-height: 25px;
   overflow-wrap: anywhere;
 }

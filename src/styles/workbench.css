@@ -106,7 +106,7 @@ body.bottom-panel-is-resizing iframe {
   background: transparent;
   color: var(--text-2);
   font-size: var(--qj-fs-xs);
-  font-weight: 480;
+  font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
   isolation: isolate;
@@ -129,7 +129,7 @@ body.bottom-panel-is-resizing iframe {
 
 .pid-wb-tab-btn.active {
   color: var(--text);
-  font-weight: 550;
+  font-weight: 500;
   box-shadow: none;
 }
 
@@ -196,7 +196,7 @@ body.bottom-panel-is-resizing iframe {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: var(--qj-fs-xs);
-  font-weight: 560;
+  font-weight: 500;
   color: var(--text);
 }
 
@@ -211,7 +211,7 @@ body.bottom-panel-is-resizing iframe {
   background: var(--panel-soft);
   color: var(--text-3);
   font-size: var(--qj-fs-2xs);
-  font-weight: 480;
+  font-weight: 500;
   white-space: nowrap;
 }
 
@@ -219,7 +219,7 @@ body.bottom-panel-is-resizing iframe {
   border-color: color-mix(in srgb, var(--yellow) 38%, var(--border));
   background: color-mix(in srgb, var(--yellow) 11%, var(--panel-soft));
   color: var(--yellow);
-  font-weight: 530;
+  font-weight: 500;
 }
 
 .side-chat-reset-btn {
@@ -575,7 +575,7 @@ body.bottom-panel-is-resizing iframe {
   color: var(--text-2);
   font-family: var(--font-ui);
   font-size: var(--qj-fs-xs);
-  font-weight: 530;
+  font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
   transition: background-color 120ms ease, color 120ms ease;

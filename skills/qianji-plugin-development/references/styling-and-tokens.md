@@ -51,6 +51,7 @@ Call `qianji_inspect(topic: "theme_tokens")` anytime to inspect the live token l
 - `--qj-text-inverse`: Inverse text on high-contrast fills
 - `--qj-font-sans`: UI sans-serif font family
 - `--qj-font-mono`: Monospace code font family
+- `--qj-font-serif`: Display serif (Noto Serif SC) for one-off greetings; not for body text
 
 ### Borders & Radii
 - `--qj-border-subtle`: Low-contrast inner hairline border

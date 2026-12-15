@@ -200,7 +200,7 @@ button.qj-sheet-activity-row {
 .qj-sched-title {
   margin: 0;
   font-size: var(--qj-fs-2xl);
-  font-weight: 620;
+  font-weight: 600;
   letter-spacing: -0.015em;
   color: var(--qj-text-primary);
 }
@@ -231,7 +231,7 @@ button.qj-sheet-activity-row {
   background: var(--muse-primary-pill-bg);
   color: var(--muse-primary-pill-fg);
   font-size: var(--qj-fs-sm);
-  font-weight: 560;
+  font-weight: 500;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -319,7 +319,7 @@ button.qj-sheet-activity-row {
   background: var(--qj-brand-soft);
   color: var(--qj-brand-primary);
   font-size: var(--qj-fs-xs);
-  font-weight: 560;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 
@@ -338,7 +338,7 @@ button.qj-sheet-activity-row {
   background: var(--qj-bg-surface);
   color: var(--qj-text-primary);
   font-size: var(--qj-fs-xs);
-  font-weight: 520;
+  font-weight: 500;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -357,7 +357,7 @@ button.qj-sheet-activity-row {
   background: var(--qj-brand-primary);
   color: var(--qj-brand-contrast);
   font-size: var(--qj-fs-xs);
-  font-weight: 560;
+  font-weight: 500;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -392,7 +392,7 @@ button.qj-sheet-activity-row {
   align-items: center;
   justify-content: space-between;
   font-size: var(--qj-fs-xs);
-  font-weight: 560;
+  font-weight: 500;
   color: var(--qj-text-muted);
 }
 
@@ -472,7 +472,7 @@ button.qj-sheet-activity-row {
 
 .qj-sched-row-title {
   font-size: var(--qj-fs-md);
-  font-weight: 580;
+  font-weight: 600;
   color: var(--qj-text-primary);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -588,7 +588,7 @@ button.qj-sheet-activity-row {
   background: var(--muse-soft-fill);
   color: var(--qj-text-primary);
   font-size: var(--qj-fs-sm);
-  font-weight: 540;
+  font-weight: 500;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -611,7 +611,7 @@ button.qj-sheet-activity-row {
   padding: 0 10px;
   border-radius: var(--qj-radius-pill);
   font-size: var(--qj-fs-xs);
-  font-weight: 580;
+  font-weight: 600;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -659,7 +659,7 @@ button.qj-sheet-activity-row {
 .qj-sched-detail-title {
   margin: 0;
   font-size: var(--qj-fs-3xl);
-  font-weight: 640;
+  font-weight: 600;
   letter-spacing: -0.015em;
   color: var(--qj-text-primary);
 }
@@ -834,7 +834,7 @@ button.qj-sheet-activity-row {
   background: color-mix(in srgb, var(--qj-status-danger) 12%, transparent);
   color: var(--qj-status-danger);
   font-size: var(--qj-fs-sm);
-  font-weight: 560;
+  font-weight: 500;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -861,7 +861,7 @@ button.qj-sheet-activity-row {
 
 .qj-sched-label {
   font-size: var(--qj-fs-xs);
-  font-weight: 580;
+  font-weight: 600;
   color: var(--qj-text-secondary);
 }
 
@@ -903,7 +903,7 @@ button.qj-sheet-activity-row {
   background: var(--muse-soft-fill);
   color: var(--qj-text-secondary);
   font-size: var(--qj-fs-xs);
-  font-weight: 530;
+  font-weight: 500;
   cursor: pointer;
 }
 
@@ -916,7 +916,7 @@ button.qj-sheet-activity-row {
   background: var(--qj-brand-primary);
   border-color: var(--qj-brand-primary);
   color: var(--qj-brand-contrast);
-  font-weight: 580;
+  font-weight: 600;
 }
 
 .qj-sched-cadence-params {
@@ -952,7 +952,7 @@ button.qj-sheet-activity-row {
   background: var(--qj-bg-surface);
   color: var(--qj-text-secondary);
   font-size: var(--qj-fs-xs);
-  font-weight: 560;
+  font-weight: 500;
   cursor: pointer;
 }
 
@@ -1040,7 +1040,7 @@ button.qj-sheet-activity-row {
 .qj-trace-head-title {
   margin: 0;
   font-size: var(--qj-fs-2xl);
-  font-weight: 630;
+  font-weight: 600;
   line-height: 1.3;
   color: var(--qj-text-primary);
   overflow: hidden;
@@ -1096,7 +1096,7 @@ button.qj-sheet-activity-row {
 
 .qj-trace-step-sub {
   font-size: var(--qj-fs-2xs);
-  font-weight: 450;
+  font-weight: 500;
   color: var(--qj-text-muted);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1128,7 +1128,7 @@ button.qj-sheet-activity-row {
 .qj-trace-step-btn.active {
   background: var(--qj-bg-subtle);
   color: var(--qj-text-primary);
-  font-weight: 580;
+  font-weight: 600;
 }
 
 .qj-trace-step-glyph {
@@ -1203,7 +1203,7 @@ button.qj-sheet-activity-row {
 .qj-trace-inspector-h {
   margin: 0;
   font-size: var(--qj-fs-xl);
-  font-weight: 620;
+  font-weight: 600;
   color: var(--qj-text-primary);
 }
 
@@ -1289,7 +1289,7 @@ button.qj-sheet-activity-row {
   color: var(--qj-text-primary);
   font-family: var(--qj-font-sans);
   font-size: var(--qj-fs-2xs);
-  font-weight: 540;
+  font-weight: 500;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -1372,7 +1372,7 @@ button.qj-sheet-activity-row {
   box-shadow: var(--muse-elevation-popover);
   color: var(--qj-text-primary);
   font-size: var(--qj-fs-sm);
-  font-weight: 540;
+  font-weight: 500;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -1445,7 +1445,7 @@ button.qj-sheet-activity-row {
 
 .qj-bot-model-opt.active {
   background: var(--qj-bg-subtle);
-  font-weight: 560;
+  font-weight: 500;
 }
 
 .qj-bot-model-opt-copy {
@@ -1485,7 +1485,7 @@ button.qj-sheet-activity-row {
   background: transparent;
   color: var(--qj-text-secondary);
   font-size: var(--qj-fs-sm);
-  font-weight: 520;
+  font-weight: 500;
   display: flex;
   align-items: center;
   gap: 7px;

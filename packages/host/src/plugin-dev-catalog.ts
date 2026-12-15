@@ -321,6 +321,7 @@ export const THEME_TOKENS_CATALOG = {
     typographyAndRadius: [
       "--qj-font-sans",
       "--qj-font-mono",
+      "--qj-font-serif",
       "--qj-radius-2xs",
       "--qj-radius-xs",
       "--qj-radius-sm",

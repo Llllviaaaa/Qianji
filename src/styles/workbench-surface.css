@@ -171,7 +171,7 @@ body.workspace-is-resizing .pid-right-resizer::after { background: var(--qj-bran
 }
 
 .pid-wb-switcher-item:hover { background: var(--qj-bg-hover); }
-.pid-wb-switcher-item.active { background: var(--qj-bg-active); font-weight: 560; }
+.pid-wb-switcher-item.active { background: var(--qj-bg-active); font-weight: 500; }
 .pid-wb-switcher-hint { margin-left: auto; font-size: var(--qj-fs-2xs); color: var(--qj-text-muted); flex-shrink: 0; }
 
 .pid-wb-switcher-split-btn {
@@ -271,7 +271,7 @@ body.workspace-is-resizing .pid-right-resizer::after { background: var(--qj-bran
 }
 
 .pid-wb-diff-path { display: inline-flex; align-items: baseline; gap: 6px; min-width: 0; }
-.pid-wb-diff-basename { font-weight: 560; color: var(--qj-text-primary); flex-shrink: 0; }
+.pid-wb-diff-basename { font-weight: 500; color: var(--qj-text-primary); flex-shrink: 0; }
 .pid-wb-diff-dirpath { font-size: var(--qj-fs-2xs); color: var(--qj-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pid-right-workbench .pid-wb-diff-counts em.add { color: var(--qj-status-success); }
 .pid-right-workbench .pid-wb-diff-counts em.del { color: var(--qj-status-danger); }

@@ -57,11 +57,11 @@
   margin: 0;
   max-width: none;
   color: var(--text);
-  font-family: var(--font-ui);
-  font-size: clamp(26px, 1.1vw + 12px, 32px);
-  font-weight: 560;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
+  font-family: var(--qj-font-serif);
+  font-size: var(--qj-fs-6xl);
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: 0;
   text-align: center;
 }
 
@@ -86,13 +86,13 @@
   gap: 6px;
   height: 34px;
   padding: 0 14px;
-  border: 0;
-  border-radius: var(--qj-radius-pill);
-  background: var(--muse-soft-fill);
+  border: 1px solid var(--qj-border-default);
+  border-radius: var(--qj-radius-md);
+  background: transparent;
   color: var(--text-2);
   font-family: var(--font-ui);
   font-size: var(--qj-fs-sm);
-  font-weight: 490;
+  font-weight: 400;
   cursor: pointer;
   box-shadow: none;
   transition:
@@ -107,17 +107,16 @@
 }
 
 .codex-shot .dsh-home-starter-pill:hover {
-  background: var(--muse-soft-fill-hover);
+  background: var(--qj-bg-hover);
   color: var(--text);
-  transform: translateY(-1px);
 }
 
 .codex-shot .dsh-home-starter-pill:hover svg {
-  color: var(--accent);
+  color: var(--text);
 }
 
 .codex-shot .dsh-home-starter-pill:active {
-  transform: translateY(0) scale(0.98);
+  background: var(--qj-bg-active);
 }
 
 .codex-shot .dsh-claude-home .new-task-error {
@@ -163,7 +162,7 @@
   color: var(--text-2);
   font-family: var(--font-ui);
   font-size: var(--qj-fs-xs);
-  font-weight: 480;
+  font-weight: 500;
   cursor: pointer;
   transition: background-color 0.12s ease, color 0.12s ease;
 }
@@ -190,7 +189,7 @@
 .codex-shot .chip-agent-mode {
   background: var(--active);
   color: var(--text);
-  font-weight: 520;
+  font-weight: 500;
 }
 
 .codex-shot .chip-agent-mode svg {
@@ -263,7 +262,7 @@
 
 .codex-shot .permission-menu-copy strong {
   font-size: var(--qj-fs-sm);
-  font-weight: 540;
+  font-weight: 500;
   color: var(--text);
 }
 
@@ -335,7 +334,7 @@
   color: var(--text-3);
   font-family: var(--font-ui);
   font-size: var(--qj-fs-xs);
-  font-weight: 470;
+  font-weight: 500;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -592,7 +591,7 @@
   color: var(--text-2);
   font-family: var(--font-ui);
   font-size: var(--qj-fs-xs);
-  font-weight: 480;
+  font-weight: 500;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -637,7 +636,7 @@
   border: 0;
   background: transparent;
   color: var(--text-2);
-  font-weight: 480;
+  font-weight: 500;
   gap: 5px;
   transition: background-color 0.12s ease, color 0.12s ease;
 }
@@ -927,7 +926,7 @@
   color: var(--qj-brand-contrast);
   font-family: var(--font-ui);
   font-size: var(--qj-fs-xs);
-  font-weight: 550;
+  font-weight: 500;
   cursor: pointer;
 }
 

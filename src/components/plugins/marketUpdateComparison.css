@@ -22,7 +22,7 @@
     border-bottom: 1px solid var(--qj-border-default);
   }
   .market-update-comparison thead { background: var(--qj-bg-subtle); }
-  .market-update-comparison th { font-weight: 520; }
+  .market-update-comparison th { font-weight: 500; }
   .market-update-comparison th:first-child { width: 27%; }
   .market-update-comparison th span { margin-inline-start: 6px; white-space: nowrap; color: var(--qj-brand-primary); }
 }
