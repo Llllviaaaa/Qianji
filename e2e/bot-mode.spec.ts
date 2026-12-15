@@ -16,18 +16,17 @@ test("Agent ⇄ Bot 1:1 Muse layout matches Agent palette, opens Side-Chat drawe
     yield* baseStream(request, signal);
   };
 
-  const modePill = app.locator("#mode-pill");
-  await expect(modePill).toBeVisible();
-  await expect(modePill).toHaveAttribute("data-mode", "agent");
+  const botRow = app.locator('[data-bot-nav="chat"]');
+  await expect(botRow).toBeVisible();
+  await expect(app.locator(".app-shell")).toHaveAttribute("data-shell-mode", "agent");
 
   const agentMetrics = await app.evaluate(() => {
-    const pill = document.querySelector("#mode-pill")?.getBoundingClientRect();
+    const panel = document.querySelector(".primary-sidebar-panel")?.getBoundingClientRect();
     const winCtrls = document.querySelector(".window-controls")?.getBoundingClientRect();
     const menubar = document.querySelector(".window-menubar")?.getBoundingClientRect();
     const stageBg = getComputedStyle(document.querySelector(".stage-canvas") as Element).backgroundColor;
     return {
-      pillRight: pill?.right ?? 0,
-      pillTop: pill?.top ?? 0,
+      panelWidth: panel?.width ?? 0,
       winRight: winCtrls?.right ?? 0,
       winTop: winCtrls?.top ?? 0,
       menubarHeight: menubar?.height ?? 0,
@@ -35,10 +34,10 @@ test("Agent ⇄ Bot 1:1 Muse layout matches Agent palette, opens Side-Chat drawe
     };
   });
 
-  // Switch to Bot mode via centered mode pill
-  await app.locator('#mode-pill [data-mode-tab="bot"]').click();
+  // The Bot's row in the sidebar puts the Bot on the stage
+  await app.locator('[data-bot-nav="chat"]').click();
   await expect(app.locator(".app-shell")).toHaveAttribute("data-shell-mode", "bot");
-  await expect(modePill).toHaveAttribute("data-mode", "bot");
+  await expect(botRow).toHaveAttribute("aria-current", "page");
   await app.waitForTimeout(360);
 
   // Verify zero prototype demo conversations & removed dashboard clutter
@@ -134,28 +133,24 @@ test("Agent ⇄ Bot 1:1 Muse layout matches Agent palette, opens Side-Chat drawe
     )
     .toBeLessThanOrEqual(48);
 
-  // Fold the channel sidebar and open it again
-  await app.getByRole("button", { name: "收起侧栏" }).click();
-  await expect(app.getByTestId("bot-channels")).toHaveCount(0);
-  await app.getByRole("button", { name: "展开侧栏" }).click();
-  await expect(app.getByTestId("bot-channels")).toBeVisible();
+  // Fold the Bot section and open it again
+  const sectionHead = app.getByTestId("bot-channels").getByRole("button", { name: "分身", exact: true });
+  await sectionHead.click();
+  await expect(botRow).toHaveCount(0);
+  await sectionHead.click();
+  await expect(botRow).toBeVisible();
 
-  // Verify Bot background color matches Agent stage background and the 260px sidebar
+  // The frame around the stage is the Agent's: same menubar, sidebar and background
   const botMetrics = await app.evaluate(() => {
-    const pill = document.querySelector("#mode-pill")?.getBoundingClientRect();
     const winCtrls = document.querySelector(".window-controls")?.getBoundingClientRect();
-    const railPanel = document.querySelector(".primary-sidebar-panel")?.getBoundingClientRect();
-    const islandDock = document.querySelector('[data-testid="bot-left-rail"]')?.getBoundingClientRect();
+    const panel = document.querySelector(".primary-sidebar-panel")?.getBoundingClientRect();
     const menubar = document.querySelector(".window-menubar")?.getBoundingClientRect();
     const botStage = document.querySelector("#pane-bot") as Element;
     const botBg = getComputedStyle(botStage).backgroundColor;
     return {
-      pillRight: pill?.right ?? 0,
-      pillTop: pill?.top ?? 0,
+      panelWidth: panel?.width ?? 0,
       winRight: winCtrls?.right ?? 0,
       winTop: winCtrls?.top ?? 0,
-      railPanelWidth: railPanel?.width ?? 0,
-      islandWidth: islandDock?.width ?? 0,
       menubarHeight: menubar?.height ?? 0,
       botBg,
     };
@@ -163,23 +158,21 @@ test("Agent ⇄ Bot 1:1 Muse layout matches Agent palette, opens Side-Chat drawe
 
   expect(Math.round(agentMetrics.menubarHeight)).toBe(34);
   expect(Math.round(botMetrics.menubarHeight)).toBe(34);
-  expect(Math.abs(botMetrics.pillRight - agentMetrics.pillRight)).toBeLessThanOrEqual(1);
-  expect(Math.abs(botMetrics.pillTop - agentMetrics.pillTop)).toBeLessThanOrEqual(1);
   expect(Math.abs(botMetrics.winRight - agentMetrics.winRight)).toBeLessThanOrEqual(1);
   expect(Math.abs(botMetrics.winTop - agentMetrics.winTop)).toBeLessThanOrEqual(1);
-  expect(Math.round(botMetrics.railPanelWidth)).toBe(0);
-  expect(Math.round(botMetrics.islandWidth)).toBe(260);
+  expect(botMetrics.panelWidth).toBeGreaterThan(200);
+  expect(Math.abs(botMetrics.panelWidth - agentMetrics.panelWidth)).toBeLessThanOrEqual(1);
   expect(botMetrics.botBg).toBe(agentMetrics.stageBg);
 
   // Open Avatar Settings via companion portrait pencil badge & switch character preset
   await app.locator("#btn-edit-avatar").click();
-  const settingsModal = app.getByTestId("bot-settings-modal");
+  const settingsModal = app.locator(".qj-bset-page");
   await expect(settingsModal).toBeVisible();
   await expect(settingsModal.getByText("云白·虹彩绘师")).toBeVisible();
   await expect(settingsModal.getByText("暖珀·晴空学妹")).toBeVisible();
   await expect(settingsModal.getByText("星黛·秘境司书")).toBeVisible();
   await settingsModal.getByText("暖珀·晴空学妹").click();
-  await app.getByRole("button", { name: "关闭设置" }).click();
+  await app.getByRole("button", { name: "返回应用" }).click();
   await expect(charStage).toHaveAttribute("data-preset", "warm-felt");
 
   // In local execution mode, right-sidebar remote VNC screen card is hidden; open Computer settings via ⚙️
@@ -211,7 +204,7 @@ test("Agent ⇄ Bot 1:1 Muse layout matches Agent palette, opens Side-Chat drawe
   await localMasterSwitch.click();
   await expect(app.getByTestId("local-permission-group")).toBeVisible();
 
-  await app.getByRole("button", { name: "关闭设置" }).click();
+  await app.getByRole("button", { name: "返回应用" }).click();
   await expect(app.getByTestId("bot-vserver-pill")).toContainText("远程执行节点");
   await expect(app.getByTestId("bot-live-screen-card")).toBeVisible();
 
@@ -267,7 +260,7 @@ test("Agent ⇄ Bot 1:1 Muse layout matches Agent palette, opens Side-Chat drawe
 
   // Cold-reload the app and verify persisted Bot chat history renders immediately at the bottom without sending a message!
   await app.reload();
-  await app.locator('#mode-pill [data-mode-tab="bot"]').click();
+  await app.locator('[data-bot-nav="chat"]').click();
   await expect(app.locator(".app-shell")).toHaveAttribute("data-shell-mode", "bot");
   await expect(app.locator(".qj-sanctuary-bubble-bot").last()).toContainText("Agent 工作台已完成接力回传");
   await expect(app.locator("#pane-bot")).toContainText("收到，已自动定位到最新消息底部。");
@@ -276,4 +269,31 @@ test("Agent ⇄ Bot 1:1 Muse layout matches Agent palette, opens Side-Chat drawe
       app.locator("#muse-chat-scroll").evaluate((el) => Math.max(0, el.scrollHeight - el.scrollTop - el.clientHeight)),
     )
     .toBeLessThanOrEqual(64);
+});
+
+test("the Bot composer picks its permission and its pages share one header", async ({ app }) => {
+  await app.setViewportSize({ width: 1440, height: 900 });
+  await app.locator('[data-bot-nav="chat"]').click();
+  await expect(app.locator(".app-shell")).toHaveAttribute("data-shell-mode", "bot");
+
+  // The Bot starts with full access; the picker is the Agent's, in the Bot's composer.
+  const permission = app.getByTestId("bot-composer-permission-btn");
+  await expect(permission).toContainText("完全访问");
+  await permission.click();
+  await app.getByRole("menuitemradio", { name: /只读/ }).click();
+  await expect(permission).toContainText("只读");
+  await expect(app.getByTestId("bot-composer-model-btn")).toBeVisible();
+
+  // 动态, 点子, 目标 and 资源库 each have the header the plugin pages have; the chat button is among its actions.
+  for (const [view, title] of [["feed", "动态"], ["ideas", "点子"], ["goals", "目标"], ["library", "资源库"]] as const) {
+    await openBotView(app, view);
+    const header = app.locator(".qj-bot-page-header");
+    await expect(header.getByRole("heading", { name: title })).toBeVisible();
+    const box = await header.boundingBox();
+    expect(box?.height).toBeGreaterThan(47);
+    expect(box?.height).toBeLessThan(60);
+  }
+  await openBotView(app, "feed");
+  await app.locator(".qj-bot-page-header").getByTestId("bot-open-split-chat").click();
+  await expect(app.getByTestId("bot-split-chat-pane")).toBeVisible();
 });

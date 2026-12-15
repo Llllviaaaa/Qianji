@@ -307,10 +307,7 @@ export function ScheduledTasksPage({
   return (
     <section className="scheduled-tasks-page">
       <header className="work-center-header">
-        <div>
-          <span className="work-center-icon"><Clock3 size={20} /></span>
-          <span><h1>已安排</h1><p>在本机按计划运行任务，并保留每一次执行记录。</p></span>
-        </div>
+        <h1>定时任务</h1>
         <div className="work-center-header-actions">
           <button type="button" className="icon-button" title="刷新" onClick={refreshNow} disabled={loading}><RefreshCw size={16} className={loading ? "spinner-icon" : ""} /></button>
           <button type="button" className="primary-button" onClick={openCreate}><Plus size={15} />新建任务</button>

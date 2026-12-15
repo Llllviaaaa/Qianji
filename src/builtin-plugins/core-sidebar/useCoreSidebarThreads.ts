@@ -7,6 +7,7 @@ import {
   useWorkspaceState,
 } from "@qianji/client";
 import type { SidebarThreadsSlotProps, SlotComponentProps } from "@qianji/client-slots";
+import { useBotStageOpen } from "./CoreSidebarNav";
 import {
   buildSidebarProjectGroups,
   COLLAPSED_PROJECTS_KEY,
@@ -152,6 +153,8 @@ export function useCoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSl
     props.activeSessionFile !== undefined ? props.activeSessionFile : (sessionSnap?.sessionFile ?? null);
   const activeCwd = props.cwd ?? workspaceSnap?.cwd ?? sessionSnap?.cwd ?? "";
   const newTaskActive = (navSnap?.newTask ?? true) && (navSnap?.hubView ?? null) === null;
+  // While the Bot has the stage no session row is the current one.
+  const botStage = useBotStageOpen(props.ctx);
 
   const projectConfigFor = useCallback(
     (workspace: string): SidebarProjectItem =>
@@ -451,6 +454,7 @@ export function useCoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSl
     approvalSessionFiles,
     activeSessionFile,
     activeCwd,
+    botStage,
     newTaskActive,
     projectConfigFor,
     displayProjectName,

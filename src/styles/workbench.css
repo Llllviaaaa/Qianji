@@ -340,7 +340,7 @@ body.bottom-panel-is-resizing iframe {
 .pid-wb-btn.primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--qj-brand-contrast);
 }
 
 .pid-wb-btn:disabled {
@@ -1105,8 +1105,105 @@ body.bottom-panel-is-resizing .pid-bottom-resizer::after {
   white-space: nowrap;
 }
 
-.pid-sidebar-plugin-more-btn {
-  color: var(--qj-text-secondary);
-  font-size: 12.5px;
+/* Sidebar navigation: one viewport scrolls the rows away, then the list scrolls. */
+.pid-sidebar-new-session {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 4px;
 }
+
+.pid-sidebar-scroll-area {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.codex-shot .pid-sidebar-scroll-area .sidebar-main-nav {
+  margin-bottom: 8px;
+}
+
+.pid-sidebar-scroll-area > * {
+  flex-shrink: 0;
+}
+
+/* Fills the space under the rows, and grows to the whole viewport once they scroll away. */
+.pid-sidebar-region {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  max-height: 100%;
+}
+
+.codex-shot .pid-sidebar-region .sidebar-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.pid-sidebar-region .pid-sidebar-plugin-slot {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 32vh;
+  margin-inline: 0;
+  padding-inline: 0;
+}
+
+.pid-sidebar-row,
+.pid-sidebar-more-row {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+}
+
+.pid-sidebar-row[hidden] {
+  display: none;
+}
+
+/* Opens beside the rail button. */
+.codex-shot .sidebar-popover.pid-sidebar-more-menu {
+  left: 44px;
+  right: auto;
+  width: 216px;
+  max-height: calc(100% - 64px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.codex-shot .pid-sidebar-more-menu .pid-sidebar-more-item,
+.codex-shot .pid-sidebar-more-menu .pid-sidebar-more-own .nav-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pid-sidebar-more-own {
+  display: flex;
+  flex-direction: column;
+}
+
+.codex-shot .pid-sidebar-more-menu .pid-sidebar-more-item svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--qj-text-secondary);
+}
+
+.codex-shot .pid-sidebar-more-menu button:hover:not(:disabled),
+.codex-shot .pid-sidebar-more-menu button:focus-visible {
+  background: var(--qj-bg-active);
+}
+
 

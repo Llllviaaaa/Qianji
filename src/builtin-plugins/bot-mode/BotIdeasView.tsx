@@ -24,7 +24,7 @@ import {
   X,
 } from "lucide-react";
 import type { BotIdeaItem } from "@qianji/protocol";
-import { BotDiscoverySplitToggle } from "./BotFeedModals";
+import { BotPageHeader } from "./BotPageHeader";
 import { BotIdeaDetailModal } from "./BotIdeaDetailModal";
 import {
   formatIdeaCapabilitiesBadge,
@@ -89,32 +89,28 @@ export function BotIdeasView(props: {
 
   return (
     <main className="qj-animate-page-in qj-sanctuary-view" data-testid="bot-ideas-view">
-      <BotDiscoverySplitToggle splitChatOpen={ui.splitChatOpen} />
+      <BotPageHeader title="点子" splitChatOpen={ui.splitChatOpen}>
+        <button
+          type="button"
+          className="qj-muse-subtle-pill-btn"
+          data-testid="ideas-refresh-btn"
+          disabled={refreshing}
+          onClick={() => void handleRefresh()}
+        >
+          <RotateCw
+            size={14}
+            strokeWidth={1.85}
+            className={refreshing ? "qj-muse-spin" : undefined}
+          />
+          <span>刷新点子</span>
+        </button>
+      </BotPageHeader>
 
       <div className="qj-sanctuary-scroll">
         <div className="qj-muse-doc-col">
-          <header className="qj-muse-doc-intro">
-            <div className="qj-muse-doc-head">
-              <h1 className="qj-muse-doc-title">点子</h1>
-              <button
-                type="button"
-                className="qj-muse-subtle-pill-btn"
-                data-testid="ideas-refresh-btn"
-                disabled={refreshing}
-                onClick={() => void handleRefresh()}
-              >
-                <RotateCw
-                  size={14}
-                  strokeWidth={1.85}
-                  className={refreshing ? "qj-muse-spin" : undefined}
-                />
-                <span>刷新点子</span>
-              </button>
-            </div>
-            <p className="qj-muse-doc-sub">
-              我一直在思考各种新奇的方式来帮你。我会把我觉得超棒的点子放在这里。
-            </p>
-          </header>
+          <p className="qj-muse-doc-sub">
+            我一直在思考各种新奇的方式来帮你。我会把我觉得超棒的点子放在这里。
+          </p>
 
           <div className="qj-muse-ideas-sections">
             {visibleSections.map((sec, idx) => (

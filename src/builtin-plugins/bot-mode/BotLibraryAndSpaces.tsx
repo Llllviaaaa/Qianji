@@ -1,8 +1,8 @@
 import { featuresOf } from "./botFeatures";
 /**
- * 1:1 Meta Muse `资源库 (Library)` View (`BotLibraryView`):
- * `240px` left sub-sidebar (`搜索`, `文件` -> `空间/文档`, `影音内容` -> `图片/视频/播客`,
- * bottom `系统文件`) + clean 4-column table / space grid canvas.
+ * Meta Muse `资源库 (Library)` View (`BotLibraryView`): the page header carries the
+ * sections as tabs (`空间`, `文档`, `图片`, `视频`, `播客`, `系统文件`) with a search
+ * field and `管理`, above a clean 4-column table / space grid canvas.
  */
 import { useState, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
@@ -27,6 +27,7 @@ import {
   type BotLibrarySection,
 } from "./botStore";
 import { formatByteSize } from "@qianji/protocol";
+import { BotPageHeader } from "./BotPageHeader";
 
 const FILE_NAV: ReadonlyArray<{ readonly id: BotLibrarySection; readonly name: string; readonly Icon: typeof Globe }> = [
   { id: "spaces", name: "空间", Icon: Globe },
@@ -64,11 +65,29 @@ export function BotLibraryView({ ctx }: { readonly ctx?: Context }): ReactElemen
     sysfiles: "系统文件",
   };
 
+  const tabs: ReadonlyArray<{ readonly id: BotLibrarySection; readonly name: string }> = [
+    ...FILE_NAV.filter(({ id }) => (id === "spaces" ? flags.spaces : flags.files)),
+    ...(flags.files ? MEDIA_NAV : []),
+    ...(flags.files ? [{ id: "sysfiles" as const, name: "系统文件" }] : []),
+  ];
+
   return (
     <div className="qj-animate-page-in qj-muse-library-shell">
-      <aside className="qj-muse-lib-sidebar" aria-label="资源库导航">
-        <div className="qj-muse-drawer-search">
-          <Search size={15} strokeWidth={1.8} aria-hidden="true" />
+      <BotPageHeader
+        title="资源库"
+        tabs={tabs.map(({ id, name }) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={ui.libSection === id}
+            onClick={() => patchBotUi({ libSection: id })}
+          >
+            {name}
+          </button>
+        ))}
+      >
+        <div className="qj-muse-drawer-search qj-bot-page-search">
+          <Search size={14} strokeWidth={1.8} aria-hidden="true" />
           <input
             type="text"
             value={filterText}
@@ -77,63 +96,18 @@ export function BotLibraryView({ ctx }: { readonly ctx?: Context }): ReactElemen
             aria-label="搜索资源库"
           />
         </div>
-
-        <div className="qj-muse-lib-group">
-          <div className="qj-muse-lib-group-label">{flags.files ? "文件" : "空间"}</div>
-          {FILE_NAV.filter(({ id }) => id === "spaces" ? flags.spaces : flags.files).map(({ id, name, Icon }) => (
-            <button
-              key={id}
-              type="button"
-              className={`qj-muse-lib-item${ui.libSection === id ? " active" : ""}`}
-              onClick={() => patchBotUi({ libSection: id })}
-            >
-              <Icon size={16} strokeWidth={1.8} />
-              <span>{name}</span>
-            </button>
-          ))}
-        </div>
-
-        {flags.files && (<div className="qj-muse-lib-group">
-          <div className="qj-muse-lib-group-label">影音内容</div>
-          {MEDIA_NAV.map(({ id, name, Icon }) => (
-            <button
-              key={id}
-              type="button"
-              className={`qj-muse-lib-item${ui.libSection === id ? " active" : ""}`}
-              onClick={() => patchBotUi({ libSection: id })}
-            >
-              <Icon size={16} strokeWidth={1.8} />
-              <span>{name}</span>
-            </button>
-          ))}
-        </div>)}
-
-        {flags.files && (<div className="qj-muse-lib-bottom">
+        {ui.libSection === "spaces" && snapshot.spaces.length > 0 && (
           <button
             type="button"
-            className={`qj-muse-lib-item${ui.libSection === "sysfiles" ? " active" : ""}`}
-            onClick={() => patchBotUi({ libSection: "sysfiles" })}
+            className="qj-soft-btn qj-sheet-pill-xs"
+            onClick={() => setManagingSpaces((v) => !v)}
           >
-            <Folder size={16} strokeWidth={1.8} />
-            <span>系统文件</span>
+            {managingSpaces ? "完成" : "管理"}
           </button>
-        </div>)}
-      </aside>
+        )}
+      </BotPageHeader>
 
       <main className="qj-muse-lib-main">
-        <div className="qj-muse-lib-head">
-          <h1 className="qj-muse-doc-title">{titleMap[ui.libSection]}</h1>
-          {ui.libSection === "spaces" && snapshot.spaces.length > 0 && (
-            <button
-              type="button"
-              className="qj-soft-btn qj-sheet-pill-xs"
-              onClick={() => setManagingSpaces((v) => !v)}
-            >
-              {managingSpaces ? "完成" : "管理"}
-            </button>
-          )}
-        </div>
-
         {ui.libSection === "sysfiles" && (
           <div className="qj-muse-table" role="table" aria-label="系统文件列表">
             <div className="qj-muse-table-head" role="row">

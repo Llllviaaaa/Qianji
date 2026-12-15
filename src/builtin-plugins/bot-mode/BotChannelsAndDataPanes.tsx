@@ -13,8 +13,10 @@ import { ArrowRight, ChevronRight, Download, FilePenLine, Trash2 } from "lucide-
 import { ConnectorBrandIcon } from "./BotConnectorLogos";
 import {
   openBotConnector,
+  openBotSettings,
   openBotModal,
   patchBotUi,
+  showBotStage,
   useBotController,
   useBotSnapshot,
   useBotUiState,
@@ -56,9 +58,10 @@ export function BotChannelsSettingsPane({ ctx }: { readonly ctx?: Context }): Re
               <button
                 type="button"
                 className="qj-bset-btn soft sm"
-                onClick={() =>
-                  patchBotUi({ activeView: "chat", modal: null, rightPanelOpen: true, rightTab: "inbox" })
-                }
+                onClick={() => {
+                  showBotStage();
+                  patchBotUi({ activeView: "chat", modal: null, rightPanelOpen: true, rightTab: "inbox" });
+                }}
               >
                 <span>打开收件箱</span>
                 <ArrowRight size={12.5} />
@@ -95,7 +98,7 @@ export function BotChannelsSettingsPane({ ctx }: { readonly ctx?: Context }): Re
           ))}
         </div>
       </section> : <button type="button" className="qj-bset-btn soft sm"
-        onClick={() => patchBotUi({ settingsTab: "plugins" })}>在分身插件中启用消息服务</button>}
+        onClick={() => openBotSettings("plugins")}>在分身插件中启用消息服务</button>}
     </div>
   );
 }

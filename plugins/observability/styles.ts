@@ -26,12 +26,9 @@ export const OBSERVABILITY_CSS = `
   transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
 }
 .obs-status-pill:hover { background: var(--qj-bg-hover); color: var(--qj-text-primary); }
-.obs-status-pill.warn {
-  background: color-mix(in srgb, var(--qj-status-warning) 12%, transparent);
-  border-color: color-mix(in srgb, var(--qj-status-warning) 28%, transparent);
-  color: var(--qj-status-warning);
-}
-.obs-status-pill.warn:hover { background: color-mix(in srgb, var(--qj-status-warning) 18%, transparent); }
+/* Unread history is not a failure: keep the text neutral and let the amber dot carry the signal.
+   Only .danger (a plugin is actually broken) earns a tinted pill. */
+.obs-status-pill.warn:hover { background: var(--qj-bg-hover); color: var(--qj-text-primary); }
 .obs-status-pill.danger {
   background: color-mix(in srgb, var(--qj-status-danger) 13%, transparent);
   border-color: color-mix(in srgb, var(--qj-status-danger) 30%, transparent);

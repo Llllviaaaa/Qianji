@@ -4,11 +4,6 @@
  * Plugin content itself is styled by the plugin inside `@layer plugin-ui`.
  */
 
-/* Optional "工具" menubar menu, under its trigger (one step right of "帮助"). */
-.codex-shot .app-menu-dropdown.menu-tools {
-  left: 284px;
-}
-
 .qj-plugin-menu-shortcut {
   margin-left: auto;
   padding-left: 12px;
@@ -285,6 +280,13 @@
 }
 
 /* ── Collapsible & Searchable "扩展" Group in Settings Left Rail ───── */
+
+/* A section of the sidebar (分身, 扩展) keeps the rail's own rhythm between its pages. */
+.settings-nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
 
 .settings-nav-group-header {
   margin: 10px 0 2px;

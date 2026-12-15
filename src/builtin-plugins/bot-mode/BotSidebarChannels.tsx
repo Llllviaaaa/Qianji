@@ -1,6 +1,7 @@
 /**
- * The sidebar's channel section: search, add and filter actions, pinned and
- * grouped channels, and the menus and dialogs that manage them.
+ * The body of the Bot's sidebar section: the section header with search, add and
+ * filter actions, the Bot's own row (`lead`), its pinned and grouped channels
+ * beneath it, and the menus and dialogs that manage them.
  */
 import { useState, type MouseEvent, type ReactElement, type ReactNode } from "react";
 import type { Context } from "@deepseek-ai/cordis";
@@ -17,7 +18,7 @@ import {
 import { BotSidebarDialog, type ChannelDialogState } from "./BotSidebarDialog";
 import { AddMenuItems, ChannelMenu, FilterMenuItems, GroupMenuItems, ThreadMenuItems } from "./BotSidebarMenus";
 import { patchBotUi, toBotSessionFile, useBotController, useBotSnapshot, useBotUiState } from "./botStore";
-import { useDismissMenu } from "./useDismissMenu";
+import { useCloseOnScroll, useDismissMenu } from "./useDismissMenu";
 
 interface OpenMenu {
   readonly kind: "add" | "filter" | "thread" | "group";
@@ -25,16 +26,33 @@ interface OpenMenu {
   readonly top: number;
 }
 
-/** The trigger's bottom edge in the sidebar's own pixels, whatever the UI zoom. */
-function menuTop(trigger: HTMLElement): number {
-  const host = trigger.closest<HTMLElement>(".qj-chan-sidebar");
+/**
+ * The trigger's bottom edge in the sidebar's own pixels, whatever the UI zoom.
+ * Menus are placed against the sidebar so its scrolling viewport cannot clip them.
+ */
+export function menuTop(trigger: HTMLElement): number {
+  const host = trigger.closest<HTMLElement>("[data-slot='sidebar']") ?? trigger.closest<HTMLElement>(".qj-chan-sidebar");
   if (!host) return 0;
   const box = host.getBoundingClientRect();
   const scale = host.offsetHeight > 0 ? box.height / host.offsetHeight : 1;
   return (trigger.getBoundingClientRect().bottom - box.top) / (scale || 1) + 2;
 }
 
-export function BotSidebarChannels({ ctx }: { readonly ctx?: Context }): ReactElement {
+export function BotSidebarChannels({
+  ctx,
+  lead,
+  onStage,
+  onShow,
+  open,
+  onToggle,
+}: {
+  readonly ctx?: Context;
+  readonly lead: ReactNode;
+  readonly onStage: boolean;
+  readonly onShow: () => void;
+  readonly open: boolean;
+  readonly onToggle: () => void;
+}): ReactElement {
   const ui = useBotUiState();
   const snapshot = useBotSnapshot();
   const ctrl = useBotController(ctx);
@@ -43,6 +61,8 @@ export function BotSidebarChannels({ ctx }: { readonly ctx?: Context }): ReactEl
   const [dialog, setDialog] = useState<ChannelDialogState | null>(null);
 
   useDismissMenu(menu !== null, ".qj-chan-menu, .qj-chan-menu-trigger", () => setMenu(null));
+
+  useCloseOnScroll(menu !== null, ".qj-chan-menu", () => setMenu(null));
 
   const view = ui.channelView;
   const groups = snapshot.sideGroups ?? [];
@@ -61,7 +81,10 @@ export function BotSidebarChannels({ ctx }: { readonly ctx?: Context }): ReactEl
   const submitDialog = (value: string) => {
     if (dialog === null) return;
     const id = dialog.id ?? "";
-    if (dialog.kind === "new-channel") void ctrl.createSideChat(value);
+    if (dialog.kind === "new-channel") {
+      onShow();
+      void ctrl.createSideChat(value);
+    }
     else if (dialog.kind === "new-group") void ctrl.createSideGroup(value);
     else if (dialog.kind === "rename-group") void ctrl.renameSideGroup(id, value);
     else if (dialog.kind === "rename-channel") void ctrl.updateSideChat(id, { title: value });
@@ -69,7 +92,7 @@ export function BotSidebarChannels({ ctx }: { readonly ctx?: Context }): ReactEl
   };
 
   const renderRow = (thread: BotSideThreadInfo) => {
-    const active = ui.activeView === "chat" && ui.activeSessionId === thread.sessionId;
+    const active = onStage && ui.activeView === "chat" && ui.activeSessionId === thread.sessionId;
     const unread = !active && isChannelUnread(thread, view);
     return (
       <div
@@ -82,7 +105,10 @@ export function BotSidebarChannels({ ctx }: { readonly ctx?: Context }): ReactEl
           className="qj-chan-link"
           title={thread.snippet ? `${thread.title}\n${thread.snippet}` : thread.title}
           aria-current={active ? "page" : undefined}
-          onClick={() => patchBotUi({ activeSessionId: thread.sessionId, activeView: "chat", modal: null })}
+          onClick={() => {
+            onShow();
+            patchBotUi({ activeSessionId: thread.sessionId, activeView: "chat", modal: null });
+          }}
           onDoubleClick={() => openDialog({ kind: "rename-channel", id: thread.id, initial: thread.title })}
         >
           <span className="qj-chan-icon" data-color={thread.color}>
@@ -150,13 +176,19 @@ export function BotSidebarChannels({ ctx }: { readonly ctx?: Context }): ReactEl
   return (
     <div className="qj-chan-section" data-testid="bot-channels">
       <div className="qj-chan-head">
-        <span>频道</span>
+        <button type="button" className="qj-chan-head-title" aria-expanded={open} onClick={onToggle}>
+          <span>分身</span>
+          <ChevronRight size={12} aria-hidden="true" />
+        </button>
         <button
           type="button"
           className="qj-chan-action"
           aria-label="搜索频道"
           aria-pressed={query !== null}
-          onClick={() => setQuery((current) => (current === null ? "" : null))}
+          onClick={() => {
+            if (!open) onToggle();
+            setQuery((current) => (current === null ? "" : null));
+          }}
         >
           <Search size={13.5} />
         </button>
@@ -168,7 +200,7 @@ export function BotSidebarChannels({ ctx }: { readonly ctx?: Context }): ReactEl
         </button>
       </div>
 
-      {query !== null && (
+      {open && query !== null && (
         <input
           type="search"
           className="qj-input qj-chan-search"
@@ -181,39 +213,39 @@ export function BotSidebarChannels({ ctx }: { readonly ctx?: Context }): ReactEl
         />
       )}
 
-      <div className="qj-chan-scroll" onScroll={() => menu !== null && setMenu(null)}>
-        {sections.pinned.length > 0 && (
-          <section aria-label="置顶频道">
-            <div className="qj-chan-caption">
-              <Pin size={11} aria-hidden="true" />
-              置顶
-            </div>
-            {sections.pinned.map(renderRow)}
-          </section>
-        )}
-        {sections.groups.map(({ group, threads }) =>
-          renderGroup(
-            group.id,
-            group.name,
-            threads,
-            <button
-              type="button"
-              className="qj-chan-more qj-chan-menu-trigger"
-              aria-label={`更多分组操作 ${group.name}`}
-              onClick={openMenu("group", group.id)}
-            >
-              <MoreHorizontal size={14} strokeWidth={1.9} />
-            </button>,
-          ),
-        )}
-        {sections.ungrouped.map(renderRow)}
-        {sections.scheduled.length > 0 && renderGroup(SCHEDULED_GROUP_KEY, "定时任务记录", sections.scheduled)}
-        {nothingShown && (
-          <p className="qj-chan-empty">
-            {sections.filtering ? "没有匹配的频道" : "把一类事单独放进频道，主聊天就不会被刷乱"}
-          </p>
-        )}
-      </div>
+      {open && lead}
+
+      {open && (
+        <div className="qj-chan-scroll">
+          {sections.pinned.length > 0 && (
+            <section aria-label="置顶频道">
+              <div className="qj-chan-caption">
+                <Pin size={11} aria-hidden="true" />
+                置顶
+              </div>
+              {sections.pinned.map(renderRow)}
+            </section>
+          )}
+          {sections.groups.map(({ group, threads }) =>
+            renderGroup(
+              group.id,
+              group.name,
+              threads,
+              <button
+                type="button"
+                className="qj-chan-more qj-chan-menu-trigger"
+                aria-label={`更多分组操作 ${group.name}`}
+                onClick={openMenu("group", group.id)}
+              >
+                <MoreHorizontal size={14} strokeWidth={1.9} />
+              </button>,
+            ),
+          )}
+          {sections.ungrouped.map(renderRow)}
+          {sections.scheduled.length > 0 && renderGroup(SCHEDULED_GROUP_KEY, "定时任务记录", sections.scheduled)}
+          {nothingShown && sections.filtering && <p className="qj-chan-empty">没有匹配的频道</p>}
+        </div>
+      )}
 
       {menu?.kind === "add" && (
         <ChannelMenu label="新建" top={menu.top}>

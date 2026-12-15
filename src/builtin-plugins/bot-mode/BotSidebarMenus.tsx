@@ -17,7 +17,8 @@ export function ChannelMenu(props: {
   const ref = useRef<HTMLDivElement | null>(null);
   useLayoutEffect(() => {
     const menu = ref.current;
-    const host = menu?.parentElement;
+    // The sidebar it is positioned against, not the section it is written in.
+    const host = (menu?.offsetParent as HTMLElement | null) ?? menu?.parentElement;
     if (!menu || !host) return;
     menu.style.top = `${Math.max(8, Math.min(props.top, host.clientHeight - menu.offsetHeight - 8))}px`;
   });

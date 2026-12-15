@@ -43,7 +43,7 @@ export const LIGHT_PALETTE: ThemePalette = {
   text: "#111214",
   text2: "#636368",
   text3: "#6e6e73",
-  accent: "#006ee4",
+  accent: "#111214",
   accentText: "#ffffff",
 };
 
@@ -60,8 +60,8 @@ export const DARK_PALETTE: ThemePalette = {
   text: "#f2f3f5",
   text2: "#8e929b",
   text3: "#7c808a",
-  accent: "#4b93ff",
-  accentText: "#ffffff",
+  accent: "#f2f3f5",
+  accentText: "#090a0d",
 };
 
 export const BUILTIN_APPEARANCE_CATALOG: AppearanceCatalog = {

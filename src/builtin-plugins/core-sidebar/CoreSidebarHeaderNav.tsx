@@ -1,17 +1,11 @@
 import { sameLocalPath } from "@qianji/protocol";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Bell,
-  Boxes,
   Check,
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
-  Clock3,
   MessageCircleQuestion,
   Pin,
-  Plus,
-  Puzzle,
   Search,
   ShieldCheck,
   X,
@@ -21,21 +15,14 @@ import {
   useNavigationState,
   useSessionState,
   useThemeState,
-  useWorkspaceState,
-  type NavigationHubView,
 } from "@qianji/client";
 import type {
   SidebarHeaderSlotProps,
-  SidebarNavSlotProps,
   SlotComponentProps,
 } from "@qianji/client-slots";
 import {
   compactTimestamp,
 } from "./sidebarHelpers";
-
-// A single plugin page stays visible; two or more fold into one row, keeping only the open one.
-const COLLAPSED_PLUGIN_PAGE_LIMIT = 1;
-const COLLAPSED_PLUGIN_PAGE_HEAD = 0;
 
 function readIsNarrowViewport(): boolean {
   return typeof window !== "undefined" && window.innerWidth > 0 && window.innerWidth <= 760;
@@ -46,27 +33,35 @@ export function CoreSidebarHeader(props: SlotComponentProps<SidebarHeaderSlotPro
   const navigationService = useFrontendService("navigationService", ctx);
   const navSnap = useNavigationState(ctx);
   const sessionSnap = useSessionState(ctx);
-  const workspaceSnap = useWorkspaceState(ctx);
   const themeSnap = useThemeState(ctx);
 
-  const [searchOpen, setSearchOpen] = useState(() => navigationService?.consumeSidebarSearchPending() === true);
+  const [searchFocused, setSearchFocused] = useState(false);
   const [query, setQuery] = useState("");
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [isNarrow, setIsNarrow] = useState(readIsNarrowViewport);
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const searchButtonRef = useRef<HTMLButtonElement>(null);
+  const focusSearch = useCallback(() => {
+    const focus = () => {
+      searchInputRef.current?.focus();
+      searchInputRef.current?.select();
+    };
+    if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
+      window.requestAnimationFrame(focus);
+    } else {
+      focus();
+    }
+  }, []);
   const updateQuery = useCallback((next: string) => {
     setQuery(next);
     navigationService?.emitSidebarCommand({ type: "set-search-query", query: next });
   }, [navigationService]);
   const closeSearch = useCallback(() => {
-    setSearchOpen(false);
     updateQuery("");
+    searchInputRef.current?.blur();
   }, [updateQuery]);
 
   const notifications = navSnap?.notifications ?? [];
   const sessions = sessionSnap?.sessions ?? [];
-  const cwd = props.cwd ?? workspaceSnap?.cwd ?? sessionSnap?.cwd ?? "";
   const unreadCount = notifications.filter((item) => !item.read).length;
   const sidebarPinned = navSnap?.sidebarVisible ?? true;
   const isPreviewMode = !sidebarPinned || isNarrow;
@@ -79,12 +74,14 @@ export function CoreSidebarHeader(props: SlotComponentProps<SidebarHeaderSlotPro
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
+  // Ctrl+K may have opened this list in order to search it.
   useEffect(() => {
-    navigationService?.emitSidebarCommand({ type: "set-search-active", active: searchOpen });
-    if (searchOpen && typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
-      window.requestAnimationFrame(() => searchInputRef.current?.focus());
-    }
-  }, [navigationService, searchOpen]);
+    if (navigationService?.consumeSidebarSearchPending() === true) focusSearch();
+  }, [focusSearch, navigationService]);
+
+  useEffect(() => {
+    navigationService?.emitSidebarCommand({ type: "set-search-active", active: searchFocused });
+  }, [navigationService, searchFocused]);
 
   useEffect(() => {
     if (navigationService === undefined) return undefined;
@@ -92,11 +89,8 @@ export function CoreSidebarHeader(props: SlotComponentProps<SidebarHeaderSlotPro
       switch (command.type) {
         case "focus-search":
           navigationService.consumeSidebarSearchPending();
-          setSearchOpen(true);
           setNotificationsOpen(false);
-          if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
-            window.requestAnimationFrame(() => searchInputRef.current?.focus());
-          }
+          focusSearch();
           return true;
         case "clear-search":
           closeSearch();
@@ -109,17 +103,14 @@ export function CoreSidebarHeader(props: SlotComponentProps<SidebarHeaderSlotPro
           return false;
       }
     });
-  }, [closeSearch, navigationService]);
+  }, [closeSearch, focusSearch, navigationService]);
 
   useEffect(() => {
-    if ((!searchOpen && !notificationsOpen) || typeof document === "undefined") return undefined;
+    if (!notificationsOpen || typeof document === "undefined") return undefined;
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target instanceof Element ? event.target : null;
       if (target === null) return;
-      if (searchOpen && target.closest('[data-slot="sidebar"]') === null) {
-        closeSearch();
-      }
-      if (notificationsOpen && target.closest("[data-sidebar-popover], .sidebar-brand-actions") === null) {
+      if (notificationsOpen && target.closest("[data-sidebar-popover], .sidebar-search-actions") === null) {
         setNotificationsOpen(false);
       }
     };
@@ -129,11 +120,6 @@ export function CoreSidebarHeader(props: SlotComponentProps<SidebarHeaderSlotPro
         event.preventDefault();
         event.stopPropagation();
         setNotificationsOpen(false);
-      } else if (searchOpen) {
-        event.preventDefault();
-        event.stopPropagation();
-        closeSearch();
-        searchButtonRef.current?.focus();
       }
     };
     document.addEventListener("pointerdown", onPointerDown, true);
@@ -142,33 +128,45 @@ export function CoreSidebarHeader(props: SlotComponentProps<SidebarHeaderSlotPro
       document.removeEventListener("pointerdown", onPointerDown, true);
       document.removeEventListener("keydown", onKeyDown, true);
     };
-  }, [closeSearch, notificationsOpen, searchOpen]);
-
-  const handleNewTask = () => {
-    setNotificationsOpen(false);
-    navigationService?.emitSidebarCommand({ type: "close-popovers" });
-    navigationService?.emitSidebarCommand({ type: "close-preview" });
-    if (props.onNewTask !== undefined) {
-      props.onNewTask();
-    } else {
-      navigationService?.navigate({ kind: "home", workspace: cwd });
-    }
-  };
+  }, [notificationsOpen]);
 
   return (
     <>
-      <div className="sidebar-brand-row" data-dsh-claude-search-row="">
-        <button
-          type="button"
-          className="codex-brand"
-          onClick={handleNewTask}
-          title="千机"
-        >
-          <span className="dsh-claude-brand-mark" aria-hidden="true" />
-          <span className="codex-brand-name">千机</span>
-        </button>
+      <div className="sidebar-search-row">
+        <label className={`session-search sidebar-search-field${searchFocused ? " focused" : ""}`}>
+          <Search size={14} strokeWidth={1.75} aria-hidden="true" />
+          <input
+            ref={searchInputRef}
+            value={query}
+            aria-label="搜索会话与项目"
+            title={query !== "" ? `搜索：${query} (Ctrl+K)` : "搜索会话与项目 (Ctrl+K)"}
+            placeholder="搜索会话与项目"
+            onChange={(event) => updateQuery(event.target.value)}
+            onFocus={() => setSearchFocused(true)}
+            onBlur={() => setSearchFocused(false)}
+            onKeyDown={(event) => {
+              if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
+              event.preventDefault();
+              event.stopPropagation();
+              if (query !== "") updateQuery("");
+              else event.currentTarget.blur();
+            }}
+          />
+          {query !== "" ? (
+            <button
+              type="button"
+              className="session-search-clear"
+              aria-label="清空搜索"
+              onClick={() => { updateQuery(""); searchInputRef.current?.focus(); }}
+            >
+              <X size={12} />
+            </button>
+          ) : (
+            !searchFocused && <kbd className="session-search-hint" aria-hidden="true">Ctrl K</kbd>
+          )}
+        </label>
 
-        <div className="sidebar-brand-actions">
+        <div className="sidebar-search-actions">
           {isPreviewMode && !isNarrow && (
             <button
               type="button"
@@ -196,22 +194,6 @@ export function CoreSidebarHeader(props: SlotComponentProps<SidebarHeaderSlotPro
             </button>
           )}
           <button
-            ref={searchButtonRef}
-            type="button"
-            className={`icon-button ${searchOpen || query !== "" ? "active" : ""}`}
-            title={query !== "" ? `搜索：${query} (Ctrl+K)` : "搜索会话与项目 (Ctrl+K)"}
-            aria-label="搜索会话与项目"
-            aria-expanded={searchOpen}
-            onClick={() => {
-              const next = !searchOpen;
-              navigationService?.emitSidebarCommand({ type: "close-popovers" });
-              setSearchOpen(next);
-              setNotificationsOpen(false);
-            }}
-          >
-            <Search size={15} strokeWidth={1.7} />
-          </button>
-          <button
             type="button"
             className={`icon-button notification-button ${notificationsOpen ? "active" : ""}`}
             title="通知"
@@ -228,29 +210,6 @@ export function CoreSidebarHeader(props: SlotComponentProps<SidebarHeaderSlotPro
           </button>
         </div>
       </div>
-
-      {searchOpen && (
-        <label className="session-search sidebar-search-popover" data-sidebar-popover="">
-          <Search size={13} />
-          <input
-            ref={searchInputRef}
-            autoFocus
-            value={query}
-            onChange={(event) => updateQuery(event.target.value)}
-            placeholder="搜索会话标题、正文或项目…"
-          />
-          {query !== "" && (
-            <button
-              type="button"
-              className="session-search-clear"
-              aria-label="清空搜索"
-              onClick={() => { updateQuery(""); searchInputRef.current?.focus(); }}
-            >
-              <X size={12} />
-            </button>
-          )}
-        </label>
-      )}
 
       {notificationsOpen && (
         <div className="sidebar-popover sidebar-notifications" data-sidebar-popover="">
@@ -309,168 +268,6 @@ export function CoreSidebarHeader(props: SlotComponentProps<SidebarHeaderSlotPro
           )}
         </div>
       )}
-    </>
-  );
-}
-
-/** A plugin page listed in the sidebar. */
-interface SidebarPluginPage {
-  readonly id: string;
-  readonly pluginId?: string;
-  readonly label: string;
-  readonly icon?: ReactNode;
-}
-
-export function SidebarPluginNavItems({
-  pages,
-  activeHub,
-  onSelectPage,
-}: {
-  readonly pages: readonly SidebarPluginPage[];
-  readonly activeHub: NavigationHubView | null;
-  readonly onSelectPage: (pageId: string) => void;
-}) {
-  const [expanded, setExpanded] = useState(false);
-
-  if (pages.length === 0) return null;
-
-  const hasOverflow = pages.length > COLLAPSED_PLUGIN_PAGE_LIMIT;
-  const activePageId =
-    typeof activeHub === "string" && activeHub.startsWith("plugin:")
-      ? activeHub.slice("plugin:".length)
-      : undefined;
-  const activeIndex = activePageId !== undefined ? pages.findIndex((page) => page.id === activePageId) : -1;
-  const activeExtra = activeIndex >= COLLAPSED_PLUGIN_PAGE_HEAD ? pages[activeIndex] : undefined;
-
-  const visiblePages =
-    !hasOverflow || expanded
-      ? pages
-      : activeExtra !== undefined
-        ? [...pages.slice(0, COLLAPSED_PLUGIN_PAGE_HEAD), activeExtra]
-        : pages.slice(0, COLLAPSED_PLUGIN_PAGE_HEAD);
-
-  const hiddenCount = pages.length - visiblePages.length;
-
-  return (
-    <>
-      {visiblePages.map((page) => {
-        const isActive = activeHub === `plugin:${page.id}`;
-        return (
-          <button
-            key={page.id}
-            type="button"
-            className={`nav-item pid-sidebar-plugin-nav-btn${isActive ? " active" : ""}`}
-            data-qj-contributed-by={page.pluginId ?? "builtin"}
-            onClick={() => onSelectPage(page.id)}
-          >
-            {page.icon ?? <Puzzle size={15} strokeWidth={1.75} aria-hidden="true" />}
-            <span className="pid-sidebar-plugin-nav-label">{page.label}</span>
-          </button>
-        );
-      })}
-      {hasOverflow && (
-        <button
-          type="button"
-          className="nav-item pid-sidebar-plugin-more-btn"
-          aria-expanded={expanded}
-          onClick={() => setExpanded((prev) => !prev)}
-        >
-          {expanded ? (
-            <ChevronUp size={14} strokeWidth={1.75} aria-hidden="true" />
-          ) : (
-            <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" />
-          )}
-          <span className="pid-sidebar-plugin-nav-label">
-            {expanded ? "收起扩展" : `更多扩展 (${hiddenCount})`}
-          </span>
-        </button>
-      )}
-    </>
-  );
-}
-
-export function CoreSidebarPrimaryNav(props: SlotComponentProps<SidebarNavSlotProps, "root">) {
-  const { ctx } = props;
-  const navigationService = useFrontendService("navigationService", ctx);
-  const navSnap = useNavigationState(ctx);
-  const workspaceSnap = useWorkspaceState(ctx);
-  const themeSnap = useThemeState(ctx);
-  const registry = ctx?.get("slots")?.registry;
-  const subscribeSlots = useCallback(
-    (listener: () => void) => registry?.subscribe(listener) ?? (() => undefined),
-    [registry],
-  );
-  const slotsVersion = () => registry?.getVersion() ?? 0;
-  useSyncExternalStore(subscribeSlots, slotsVersion, slotsVersion);
-  // `hub.pages` entries that name themselves are listed.
-  const slotPages = (registry?.getListEntries("hub.pages") ?? []).flatMap((entry): SidebarPluginPage[] => {
-    const key = entry.keys?.[0];
-    const label = entry.meta?.label;
-    if (key === undefined || label === undefined) return [];
-    return [{ id: key.replace(/^plugin:/, ""), pluginId: entry.pluginId, label, icon: entry.meta?.icon }];
-  });
-
-  const cwd = props.cwd ?? workspaceSnap?.cwd ?? "";
-  const activeHub = navSnap?.hubView ?? null;
-  const newTaskActive = (navSnap?.newTask ?? true) && activeHub === null;
-  const newChatShortcut = themeSnap?.shortcutNewChat || "Ctrl+Shift+N";
-
-  const closeOverlays = () => {
-    navigationService?.emitSidebarCommand({ type: "close-popovers" });
-    navigationService?.emitSidebarCommand({ type: "close-preview" });
-  };
-
-  return (
-    <>
-      <button
-        type="button"
-        className={`nav-item dsh-claude-new-session ${newTaskActive ? "active" : ""}`}
-        onClick={() => {
-          closeOverlays();
-          navigationService?.navigate({ kind: "home", workspace: cwd });
-        }}
-      >
-        <Plus size={15} strokeWidth={1.85} aria-hidden="true" />
-        <span className="dsh-claude-new-session-label">新会话</span>
-        {newChatShortcut !== "" && (
-          <span className="dsh-claude-new-session-shortcut" aria-hidden="true">
-            {newChatShortcut}
-          </span>
-        )}
-      </button>
-
-      <button
-        type="button"
-        className={`nav-item ${activeHub === "scheduled" ? "active" : ""}`}
-        onClick={() => {
-          closeOverlays();
-          navigationService?.navigate({ kind: "hub", view: "scheduled" });
-        }}
-      >
-        <Clock3 size={15} strokeWidth={1.75} />
-        <span>定时任务</span>
-      </button>
-
-      <button
-        type="button"
-        className={`nav-item ${activeHub === "plugins" ? "active" : ""}`}
-        onClick={() => {
-          closeOverlays();
-          navigationService?.navigate({ kind: "hub", view: "plugins" });
-        }}
-      >
-        <Boxes size={15} strokeWidth={1.75} />
-        <span>扩展插件</span>
-      </button>
-
-      <SidebarPluginNavItems
-        pages={slotPages}
-        activeHub={activeHub}
-        onSelectPage={(pageId) => {
-          closeOverlays();
-          navigationService?.openPluginPage(pageId);
-        }}
-      />
     </>
   );
 }

@@ -2,13 +2,12 @@ import { useBotRuntimeSync } from "./useBotRuntimeSync";
 import { followPointer } from "./followPointer";
 import {
   useEffect,
-  useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactElement,
 } from "react";
-import { useFrontendService, useNavigationState } from "@qianji/client";
+import { useFrontendService } from "@qianji/client";
 import type { SlotComponentProps } from "@qianji/client-slots";
 import { applyStageGazeMove } from "./BotCharacterRig";
 import { BotChatColumn } from "./BotChatView";
@@ -23,7 +22,7 @@ import {
   clampSplitChatWidth,
   MAX_SPLIT_CHAT_WIDTH,
   MIN_SPLIT_CHAT_WIDTH,
-  openBotModal,
+  openBotSettings,
   patchBotUi,
   useBotUiState,
   useBotSnapshot,
@@ -33,33 +32,22 @@ import { useComputerStudioRuntimeSync, useComputerStudioUi } from "./computer-st
 export function BotStage(
   props: SlotComponentProps<{ readonly active?: boolean; readonly cwd?: string }, "root">,
 ): ReactElement {
-  const { ctx, cwd = "", renderFactory } = props;
+  const { ctx, cwd = "" } = props;
   const ui = useBotUiState();
   const features = featuresOf(useBotSnapshot());
   const studioUi = useComputerStudioUi();
   const navigationService = useFrontendService("navigationService", ctx);
-  const navState = useNavigationState(ctx);
   useBotRuntimeSync(ctx);
   useComputerStudioRuntimeSync(ctx);
   const [draggingSplit, setDraggingSplit] = useState(false);
-  const prevHostSettingsOpenRef = useRef(false);
 
   useEffect(() => {
     if (navigationService === undefined) return undefined;
     return navigationService.onBotOpenSettings(() => {
-      const cur = botUiStore.get();
-      openBotModal("settings", cur.settingsTab || "general");
+      openBotSettings(botUiStore.get().settingsTab || "general");
       return true;
     });
   }, [navigationService]);
-
-  useEffect(() => {
-    const isOpen = navState?.settingsOpen === true;
-    if (prevHostSettingsOpenRef.current && !isOpen && botUiStore.get().suspendedForHostSettings) {
-      patchBotUi({ modal: "settings", suspendedForHostSettings: false });
-    }
-    prevHostSettingsOpenRef.current = isOpen;
-  }, [navState?.settingsOpen]);
 
   const handleResizerPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     event.preventDefault();
@@ -138,7 +126,7 @@ export function BotStage(
       </div>
 
       {features.liveView && studioUi.expandedDesktop && <BotFeatureView view="desktop-viewer" ctx={ctx} />}
-      <BotModals ctx={ctx} renderFactory={renderFactory} />
+      <BotModals ctx={ctx} />
     </section>
   );
 }

@@ -24,7 +24,10 @@ import { AccountSection } from "./BotAccountSections";
 import {
   openBotConnector,
   openBotLiveView,
+  openBotSettings,
   patchBotUi,
+  showBotStage,
+  type BotSettingsTab,
   useBotSnapshot,
   useBotUiState,
 } from "./botStore";
@@ -39,28 +42,29 @@ const POLICY_TIER_LABELS: Readonly<Record<BotConnectorPolicyTier, string>> = {
 
 export function BotSettingsSecondaryPane({
   ctx,
+  tab,
 }: {
   readonly ctx?: Context;
-  readonly onClose: () => void;
+  readonly tab: BotSettingsTab;
 }): ReactElement {
   const ui = useBotUiState();
   const snapshot = useBotSnapshot();
-  if (ui.settingsTab === "voice") {
+  if (tab === "voice") {
     return <Live2DVoiceSettingsSection ctx={ctx} />;
   }
 
-  if (ui.settingsTab === "channels") {
+  if (tab === "channels") {
     return <BotChannelsSettingsPane ctx={ctx} />;
   }
 
-  if (ui.settingsTab === "data") {
+  if (tab === "data") {
     return <BotDataControlSettingsPane ctx={ctx} />;
   }
 
   const mcpServers = snapshot.connectorConfigs.mcpServers ?? [];
   const mergedCatalog = getMergedConnectorCatalog(ui.pluginConnectors, snapshot);
 
-  if (ui.settingsTab === "browser") {
+  if (tab === "browser") {
     const browserEntries = mergedCatalog.filter((c) => c.authMode === "browser");
     return (
       <div className="qj-bset-stack">
@@ -83,7 +87,7 @@ export function BotSettingsSecondaryPane({
                 <button
                   type="button"
                   className="qj-bset-btn soft sm"
-                  onClick={() => patchBotUi({ settingsTab: "connectors", activeConnectorId: null })}
+                  onClick={() => openBotSettings("connectors")}
                 >
                   <span>MCP 连接器目录</span>
                   <ArrowRight size={12.5} />
@@ -137,7 +141,7 @@ export function BotSettingsSecondaryPane({
     );
   }
 
-  if (ui.settingsTab === "vault") {
+  if (tab === "vault") {
     const cfgs = snapshot.connectorConfigs;
     const accounts = accountDirectory(snapshot, ui.pluginConnectors, ui.mcpStatus);
     const github = accounts.find(card => card.key === "github");
@@ -155,14 +159,14 @@ export function BotSettingsSecondaryPane({
         status: snapshot.virtualServer.remote.hasStoredSecret ? "Bearer 密钥已加密存入保险箱" : "尚未配置远程执行节点密钥",
         active: Boolean(snapshot.virtualServer.remote.hasStoredSecret),
         actionLabel: "电脑设置",
-        onJump: () => patchBotUi({ settingsTab: "server" }),
+        onJump: () => openBotSettings("server"),
       },
       ...(feishu || telegram ? [{
         label: [feishu && "飞书", telegram && "Telegram"].filter(Boolean).join(" / ") + " 渠道密钥",
         status: bound ? "渠道密钥已加密" : "尚未绑定即时通讯密钥",
         active: bound,
         actionLabel: "消息渠道",
-        onJump: () => patchBotUi({ settingsTab: "channels" }),
+        onJump: () => openBotSettings("channels"),
       }] : []),
       ...accounts.map(({ entry, label, connected }) => ({
         label: entry.name + " OAuth 授权令牌",
@@ -193,7 +197,7 @@ export function BotSettingsSecondaryPane({
               <button
                 type="button"
                 className="qj-bset-btn primary sm"
-                onClick={() => patchBotUi({ settingsTab: "models" })}
+                onClick={() => openBotSettings("models")}
               >
                 <span>管理模型供应商与密钥</span>
                 <ArrowRight size={13} />
@@ -274,9 +278,10 @@ export function BotSettingsSecondaryPane({
             <button
               type="button"
               className="qj-bset-btn primary sm"
-              onClick={() =>
-                patchBotUi({ activeView: "chat", modal: null, rightPanelOpen: true, rightTab: "approvals" })
-              }
+              onClick={() => {
+                showBotStage();
+                patchBotUi({ activeView: "chat", modal: null, rightPanelOpen: true, rightTab: "approvals" });
+              }}
             >
               <ShieldCheck size={13.5} />
               <span>查看当前待批准项 ({snapshot.pendingApprovals.length})</span>
@@ -291,7 +296,7 @@ export function BotSettingsSecondaryPane({
           <button
             type="button"
             className="qj-bset-text-link"
-            onClick={() => patchBotUi({ settingsTab: "connectors", activeConnectorId: null })}
+            onClick={() => openBotSettings("connectors")}
           >
             <span>连接器目录</span>
             <ArrowRight size={12.5} />
@@ -303,7 +308,7 @@ export function BotSettingsSecondaryPane({
             <button
               type="button"
               className="qj-bset-btn soft sm"
-              onClick={() => patchBotUi({ settingsTab: "connectors", activeConnectorId: null })}
+              onClick={() => openBotSettings("connectors")}
             >
               前往连接器
             </button>

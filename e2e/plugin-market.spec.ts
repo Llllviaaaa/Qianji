@@ -93,11 +93,10 @@ test("market install, open, manage, update an older disabled copy, enable and un
 });
 
 test("Bot plugin settings share the catalog and show Agent-only compatibility", async ({ app }) => {
-  await app.locator('#mode-pill [data-mode-tab="bot"]').click();
+  await app.locator('[data-bot-nav="chat"]').click();
   await app.locator("#btn-edit-avatar").click();
-  const modal = app.getByTestId("bot-settings-modal");
-  await modal.getByRole("button", { name: "插件", exact: true }).click();
-  await modal.getByRole("button", { name: "插件市场与工作台扩展管理" }).click();
+  await app.locator('[data-settings-page="bot:plugins"]').click();
+  await app.locator(".qj-bset-page").getByRole("button", { name: "插件市场与工作台扩展管理" }).click();
   await expect(app.getByRole("button", { name: "插件市场", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(app.locator('[data-market-id="quick-notes"]')).toContainText("仅 Agent");
   await app.getByRole("button", { name: "插件管理", exact: true }).click();

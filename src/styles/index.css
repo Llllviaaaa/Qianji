@@ -37,6 +37,10 @@
 @import "./bot-character.css" layer(components);
 @import "./bot-sidebar.css" layer(components);
 @import "./bot-scheduled-trace.css" layer(components);
+@import "./sidebar-rail.css" layer(components);
+@import "./bot-page-header.css" layer(components);
+@import "./full-page.css" layer(components);
+@import "./app-menu.css" layer(components);
 @import "./bot-discovery.css" layer(components);
 @import "./bot-computer-studio.css" layer(components);
 @import "./bot-files.css" layer(components);

@@ -124,7 +124,7 @@ export function CoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSlotP
   const state = useCoreSidebarThreads(props);
 
   const renderSessionRow = (session: SidebarSessionItem, projectLabel?: string) => {
-    const isActive = !state.newTaskActive && sameLocalPath(session.file, state.activeSessionFile);
+    const isActive = !state.botStage && !state.newTaskActive && sameLocalPath(session.file, state.activeSessionFile);
     const isRunning = state.runningSessionFiles.some((file) => sameLocalPath(file, session.file));
     const isApproval = state.approvalSessionFiles.some((file) => sameLocalPath(file, session.file));
     const isPinned = state.pinnedFiles.some((file) => sameLocalPath(file, session.file));

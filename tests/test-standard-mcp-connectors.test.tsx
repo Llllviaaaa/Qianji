@@ -55,6 +55,7 @@ import {
   patchBotUi,
 } from "../src/builtin-plugins/bot-mode/botStore";
 import { coreShellPlugin } from "../src/builtin-plugins/core-shell";
+import { coreSettingsPlugin } from "../src/builtin-plugins/core-settings";
 import { registerHostComponentFactories } from "../src/kernel/primitives/hostComponentFactories";
 import { registerFrontendServices } from "../src/kernel/services";
 
@@ -505,11 +506,13 @@ describe("Industry-Standard MCP Connectors, OAuth 2.1 Refresh & Gmail Inbox Sync
     await registerFrontendServices(uiRoot, { shortcutTarget: null });
     const disposeFactories = registerHostComponentFactories(uiRoot.slots);
     const shellFiber = await uiRoot.plugin(coreShellPlugin);
+    const settingsFiber = await uiRoot.plugin(coreSettingsPlugin);
     const botFiber = await uiRoot.plugin(botModePlugin);
     await loadLazyViews(registry, BOT_VIEW_KEYS);
     cleanups.push(async () => {
       disposeFactories();
       await botFiber.dispose();
+      await settingsFiber.dispose();
       await shellFiber.dispose();
     });
 

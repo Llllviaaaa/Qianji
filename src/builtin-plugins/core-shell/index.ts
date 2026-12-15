@@ -61,9 +61,15 @@ export const coreShellPlugin: Plugin.Object = {
       component: CoreShellTopbar,
     });
 
-    const dispatchTerminalShortcut = () => {
+    /** Workbench shortcuts act on the Agent stage. */
+    const showWorkbenchStage = () => {
       ctx.navigationService.closeSettings();
+      ctx.navigationService.setShellMode("agent");
       ctx.navigationService.setHubView(null);
+    };
+
+    const dispatchTerminalShortcut = () => {
+      showWorkbenchStage();
       ctx.workbenchService.toggleTerminalShortcutPanel();
     };
 
@@ -103,7 +109,7 @@ export const coreShellPlugin: Plugin.Object = {
           id: `${CORE_SHELL_PLUGIN_ID}:toggle-shell-mode`,
           pluginId: CORE_SHELL_PLUGIN_ID,
           key: kToggleShellMode,
-          label: "切换 Agent / Bot 形态",
+          label: "切换会话与分身",
           allowInEditable: true,
           when: () => isBotStageMounted(),
           run: () => {
@@ -116,7 +122,6 @@ export const coreShellPlugin: Plugin.Object = {
           key: kToggleSidebar,
           label: "切换左侧栏",
           when: (sc) =>
-            !isBotStageActive() &&
             !sc.inEditable &&
             !sc.inTerminal &&
             !ctx.navigationService.getSnapshot().settingsOpen,
@@ -168,8 +173,7 @@ export const coreShellPlugin: Plugin.Object = {
           allowInEditable: true,
           when: (sc) => !sc.inTerminal && isPaneAvailable("review"),
           run: () => {
-            ctx.navigationService.closeSettings();
-            ctx.navigationService.setHubView(null);
+            showWorkbenchStage();
             ctx.workbenchService.openReview();
           },
         }),
@@ -257,8 +261,7 @@ export const coreShellPlugin: Plugin.Object = {
       allowInEditable: true,
       when: (sc) => !sc.inTerminal && isPaneAvailable("preview"),
       run: () => {
-        ctx.navigationService.closeSettings();
-        ctx.navigationService.setHubView(null);
+        showWorkbenchStage();
         ctx.workbenchService.openPane("preview");
       },
     });
@@ -270,8 +273,7 @@ export const coreShellPlugin: Plugin.Object = {
       label: "切换右侧工作台",
       allowInEditable: true,
       run: () => {
-        ctx.navigationService.closeSettings();
-        ctx.navigationService.setHubView(null);
+        showWorkbenchStage();
         ctx.workbenchService.toggleInspector();
       },
     });

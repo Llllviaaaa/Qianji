@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import type { PluginInfo } from "@qianji/protocol";
-import { Blocks, Boxes, ChevronDown, ShieldAlert, ShieldCheck, Store, X } from "lucide-react";
+import { Blocks, ShieldAlert, ShieldCheck, Store, X } from "lucide-react";
 import { clientSlotsRegistry } from "@qianji/client-slots";
 import { describeError } from "../lib/errors";
 import { useAppStore } from "../store";
@@ -14,6 +14,7 @@ import { initialMarketView } from "./plugins/pluginMarket";
 import { PluginMarketPanel } from "./plugins/PluginMarketPanel";
 import type { PluginFilter } from "./plugins/pluginHelpers";
 import { PluginsEmptyHub } from "./plugins/PluginsEmptyHub";
+import { BuiltinPluginsDisclosure } from "./plugins/BuiltinPluginsDisclosure";
 import { PluginsHeaderBar } from "./plugins/PluginsHeaderBar";
 import { usePluginsPanelState } from "./plugins/usePluginsPanelState";
 import { DEFAULTS } from "./settings/settingsPrimitives";
@@ -103,7 +104,13 @@ export function PluginsSettingsPanel({
   }, [initialExpandPluginId, state.pluginsQuery.isPending]);
 
   const isSearching = state.search.trim() !== "";
-  const effectiveSystemOpen = isSearching || state.systemExpanded;
+  const builtinCount = state.bundledList.length + state.systemList.length;
+  const builtinOpen = isSearching || state.systemExpanded;
+  // A link to one built-in plugin unfolds the list it sits in.
+  const linkedBuiltin = [...state.bundledList, ...state.systemList].some((item) => item.id === initialExpandPluginId);
+  useSyncOnChange([linkedBuiltin], () => {
+    if (linkedBuiltin) state.setSystemExpanded(true);
+  });
   const currentTrust = state.trustQuery.data?.current;
   const showTrustCard = currentTrust !== undefined && (
     currentTrust.hasProjectPlugins || currentTrust.hasProjectConfig || currentTrust.trusted
@@ -112,17 +119,14 @@ export function PluginsSettingsPanel({
 
   const filterTabs: ReadonlyArray<{ id: PluginFilter; label: string; count: number }> = [
     { id: "all", label: "全部", count: state.counts.all },
-    { id: "bundled", label: "官方插件", count: state.counts.bundled },
-    { id: "builtin", label: "核心能力", count: state.counts.builtin },
     { id: "user", label: "已安装", count: state.counts.user },
     { id: "workspace", label: "项目级", count: state.counts.workspace },
   ];
   const visibleGroups = [
     state.installedList.length > 0 ? { id: "installed", title: "已安装扩展", items: state.installedList } : null,
-    state.bundledList.length > 0 ? { id: "bundled", title: "官方功能插件", items: state.bundledList } : null,
     state.coreList.length > 0 ? { id: "core", title: "核心智能体能力", items: state.coreList } : null,
   ].filter((g): g is { id: string; title: string; items: PluginInfo[] } => g !== null);
-  const showGroupHeadings = visibleGroups.length > 1 || (state.filter === "all" && state.bundledList.length > 0);
+  const showGroupHeadings = visibleGroups.length > 1 || (state.filter === "all" && builtinCount > 0);
 
   const renderCard = (plugin: PluginInfo, compactSystem = false) => {
     const hasDedicatedSettingsPage = dedicatedSettingsPluginIds.has(plugin.id);
@@ -169,6 +173,7 @@ export function PluginsSettingsPanel({
           <Store size={16} />插件市场
         </button>
       </nav>
+      <div className="plugins-panel-body">
       {!market && <PluginsHeaderBar
         cwd={cwd}
         busy={busy}
@@ -253,7 +258,7 @@ export function PluginsSettingsPanel({
               <span>读取插件列表失败：{describeError(state.pluginsQuery.error)}</span>
               <button type="button" className="plugin-ghost-btn" onClick={() => void state.pluginsQuery.refetch()}>重试</button>
             </div>
-          ) : state.installedList.length === 0 && state.bundledList.length === 0 && state.coreList.length === 0 && state.systemList.length === 0 ? (
+          ) : state.installedList.length === 0 && state.coreList.length === 0 && builtinCount === 0 ? (
             <PluginsEmptyHub
               cwd={cwd}
               isTauri={isTauri}
@@ -279,39 +284,18 @@ export function PluginsSettingsPanel({
                   <div className="plugins-bento-grid">{group.items.map((item) => renderCard(item))}</div>
                 </section>
               ))}
-              {state.systemList.length > 0 && (
-                <section className="plugins-group">
-                  <button
-                    type="button"
-                    className="plugins-disclosure-btn"
-                    aria-expanded={effectiveSystemOpen}
-                    onClick={() => state.setSystemExpanded((v) => !v)}
-                  >
-                    <span>
-                      <Boxes size={13.5} />
-                      <span>底层运行时与协议模块（{state.systemList.length} 项）</span>
-                    </span>
-                    <ChevronDown size={14} className={effectiveSystemOpen ? "open" : ""} />
-                  </button>
-                  <AnimatePresence initial={false}>
-                    {effectiveSystemOpen && (
-                      <motion.div
-                        className="plugins-bento-grid is-system"
-                        initial={{ opacity: 0, y: -4 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -4 }}
-                        transition={{ duration: 0.14 }}
-                      >
-                        {state.systemList.map((item) => renderCard(item, true))}
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </section>
-              )}
+              <BuiltinPluginsDisclosure
+                features={state.bundledList}
+                system={state.systemList}
+                open={builtinOpen}
+                onToggle={() => state.setSystemExpanded((value) => !value)}
+                renderCard={renderCard}
+              />
             </div>
           )}
 
           </>}
+      </div>
       <AnimatePresence>
         {state.installChannel !== null && (
           <InstallPluginDialog

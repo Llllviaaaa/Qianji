@@ -144,9 +144,7 @@ export interface BotUiState extends BotDraft {
   readonly modal: BotModalKind;
   readonly returnModal: BotModalKind;
   readonly settingsTab: BotSettingsTab;
-  readonly settingsPageMode: boolean;
   readonly connectorOriginTab: BotSettingsTab | null;
-  readonly suspendedForHostSettings: boolean;
   readonly modalNonce: number;
   readonly moreMenuOpen: boolean;
   readonly voiceCallActive: boolean;
@@ -192,9 +190,7 @@ export const INITIAL_BOT_UI_STATE: BotUiState = {
   modal: null,
   returnModal: null,
   settingsTab: "general",
-  settingsPageMode: false,
   connectorOriginTab: null,
-  suspendedForHostSettings: false,
   modalNonce: 0,
   moreMenuOpen: false,
   voiceCallActive: false,
@@ -339,140 +335,6 @@ export function patchBotUi(patch: Partial<BotUiState>): void {
       ? { splitChatWidth: clampSplitChatWidth(patch.splitChatWidth) }
       : {}),
   }));
-}
-
-export function openBotModal(
-  modal: Exclude<BotModalKind, null>,
-  settingsTab?: BotSettingsTab,
-  options?: { readonly returnToCurrent?: boolean },
-): void {
-  botUiStore.set((prev) => ({
-    ...prev,
-    modal,
-    returnModal:
-      options?.returnToCurrent === true && prev.modal !== null && prev.modal !== modal
-        ? prev.modal
-        : null,
-    moreMenuOpen: false,
-    serverFeedback: null,
-    suspendedForHostSettings: false,
-    ...(modal === "settings" ? { activeConnectorId: null, connectorOriginTab: null } : {}),
-    modalNonce: prev.modalNonce + 1,
-    ...(settingsTab !== undefined ? { settingsTab } : {}),
-  }));
-}
-
-export function closeActiveBotModal(): void {
-  botUiStore.set((prev) => {
-    if (prev.returnModal !== null && prev.returnModal !== prev.modal) {
-      return {
-        ...prev,
-        modal: prev.returnModal,
-        returnModal: null,
-      };
-    }
-    return {
-      ...prev,
-      modal: null,
-      returnModal: null,
-      connectorOriginTab: null,
-    };
-  });
-}
-
-export function openBotScheduledModal(
-  taskId?: string | null,
-  options?: { readonly returnToCurrent?: boolean },
-): void {
-  botUiStore.set((prev) => ({
-    ...prev,
-    modal: "scheduled",
-    returnModal:
-      options?.returnToCurrent === true && prev.modal !== null && prev.modal !== "scheduled"
-        ? prev.modal
-        : null,
-    selectedScheduledTaskId: taskId ?? null,
-    moreMenuOpen: false,
-    suspendedForHostSettings: false,
-    modalNonce: prev.modalNonce + 1,
-  }));
-}
-
-export function openBotActivityDetail(entry: BotActivityEntry): void {
-  botUiStore.set((prev) => ({
-    ...prev,
-    modal: "activity-detail",
-    returnModal: null,
-    activeActivityEntry: entry,
-    moreMenuOpen: false,
-    modalNonce: prev.modalNonce + 1,
-  }));
-}
-
-export function openBotConnector(
-  connectorId: string | null,
-  originTab?: BotSettingsTab | null,
-): void {
-  botUiStore.set((prev) => ({
-    ...prev,
-    modal: "settings",
-    returnModal: null,
-    settingsTab: "connectors",
-    activeConnectorId: connectorId,
-    connectorOriginTab: originTab ?? null,
-    moreMenuOpen: false,
-    serverFeedback: null,
-    suspendedForHostSettings: false,
-    modalNonce: prev.modalNonce + 1,
-  }));
-}
-
-export function openBotLiveView(
-  targetUrl?: string,
-  options?: { readonly returnToCurrent?: boolean },
-): void {
-  botUiStore.set((prev) => ({
-    ...prev,
-    modal: "live-view",
-    returnModal:
-      options?.returnToCurrent === true && prev.modal !== null && prev.modal !== "live-view"
-        ? prev.modal
-        : null,
-    liveViewTargetUrl: targetUrl?.trim() ? targetUrl.trim() : null,
-    moreMenuOpen: false,
-    suspendedForHostSettings: false,
-    modalNonce: prev.modalNonce + 1,
-  }));
-}
-
-export function openBotFilePreview(
-  target: BotActiveFilePreviewTarget,
-  options?: { readonly returnToCurrent?: boolean },
-): void {
-  botUiStore.set((prev) => ({
-    ...prev,
-    modal: "file-preview",
-    returnModal:
-      options?.returnToCurrent === true && prev.modal !== null && prev.modal !== "file-preview"
-        ? prev.modal
-        : null,
-    activeFilePreview: target,
-    moreMenuOpen: false,
-    suspendedForHostSettings: false,
-    modalNonce: prev.modalNonce + 1,
-  }));
-}
-
-export function openHostSettingsFromBot(
-  navigationService: { openSettings(page?: string): void } | undefined,
-  page: string,
-): void {
-  if (!navigationService) return;
-  const fromBotSettings = botUiStore.get().modal === "settings";
-  if (fromBotSettings) {
-    patchBotUi({ modal: null, returnModal: null, suspendedForHostSettings: true });
-  }
-  navigationService.openSettings(page);
 }
 
 export function formatVirtualServerStatus(

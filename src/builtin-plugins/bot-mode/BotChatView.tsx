@@ -7,7 +7,7 @@ import { botFeatureEpoch, botDataStore, botUiStore } from "./botUiAtoms";
  * pills (`≡ 聊天`, model selector, `通话`, `🖥️` Computer toggle), avatar-free `22px`
  * bubbles with `[[options: ...]]` quick-choice buttons, and the bottom docked composer.
  */
-import { knownSkillNames } from "@qianji/protocol";
+import { knownSkillNames, type PermissionModeName } from "@qianji/protocol";
 import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { ArrowDown } from "lucide-react";
@@ -16,6 +16,7 @@ import {
 } from "@qianji/client";
 import { BotChatComposer } from "./BotChatComposer";
 import { BotChatMessageStream } from "./BotChatMessageStream";
+import { BotComposerModelPicker, BotComposerPermissionPicker } from "./BotComposerPickers";
 import { getMergedConnectorCatalog, resolveConnectorState } from "./botConnectorCatalog";
 import { BotChatFloatingTopbar, filterVisibleBotMessages } from "./BotChatThreadWidgets";
 import { encodeBotModelKey } from "./BotModelsSettingsPane";
@@ -240,6 +241,14 @@ export function BotChatColumn(props: {
     connected: resolveConnectorState(entry, snapshot, ui.mcpStatus, botMcpServers).connected,
   }));
 
+  const handleSelectPermission = async (mode: PermissionModeName) => {
+    try {
+      await retained.handle?.setPermissionMode(mode);
+    } catch {
+      navigationService?.showToast("切换权限失败", "error");
+    }
+  };
+
   const handleSelectPrimaryModel = async (next: { provider: string; model: string } | null) => {
     if (!await ctrl.configureBot({ modelConfig: { primary: next } })) return;
     const target =
@@ -318,20 +327,13 @@ export function BotChatColumn(props: {
       <div className="qj-bot-chat-col">
         <BotChatFloatingTopbar
           topTitle={topTitle}
+          botName={snapshot.profile.displayName}
           isMain={isMain}
           compactSplit={compactSplit}
           rightPanelOpen={ui.rightPanelOpen}
           computerOpen={showRemoteComputerToggle && studioUi.expandedDesktop}
           computerTakeoverAlert={showRemoteComputerToggle && studioSnap.handoff.status !== "idle"}
           pendingApprovalsCount={pendingApprovalsCount}
-          modelLabel={resolvedBotModel.label}
-          availableModels={availableModels}
-          selectedPrimaryKey={encodeBotModelKey(snapshot.modelConfig.primary)}
-          defaultModelLabel={
-            defaultFallbackModel.provider !== "" ? defaultFallbackModel.label : undefined
-          }
-          onSelectPrimaryModel={(next) => void handleSelectPrimaryModel(next)}
-          onOpenModels={() => openBotModal("settings", "models")}
           onOpenApprovals={() => {
             patchBotUi({ activeView: "chat", rightPanelOpen: true, rightTab: "approvals" });
           }}
@@ -430,6 +432,25 @@ export function BotChatColumn(props: {
             onClearQuote={() => patchBotUi({ quotedText: null })}
             onSubmit={handleSubmit}
             onAbort={() => void retained.handle?.abort()}
+            leftControls={
+              <BotComposerPermissionPicker
+                mode={retained.snapshot?.permissionMode ?? "full-access"}
+                disabled={retained.handle === null}
+                onChange={(mode) => void handleSelectPermission(mode)}
+              />
+            }
+            rightControls={
+              <BotComposerModelPicker
+                modelLabel={resolvedBotModel.label}
+                availableModels={availableModels}
+                selectedPrimaryKey={encodeBotModelKey(snapshot.modelConfig.primary)}
+                defaultModelLabel={
+                  defaultFallbackModel.provider !== "" ? defaultFallbackModel.label : undefined
+                }
+                onSelectPrimaryModel={(next) => void handleSelectPrimaryModel(next)}
+                onOpenModels={() => openBotModal("settings", "models")}
+              />
+            }
           />
         </footer>
       </div>

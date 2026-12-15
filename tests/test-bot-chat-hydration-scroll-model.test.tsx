@@ -29,6 +29,7 @@ import { BOT_VIEW_KEYS, loadLazyViews } from "./helpers/lazyViews";
 import { botModePlugin } from "../src/builtin-plugins/bot-mode";
 import { BotChatMessageStream } from "../src/builtin-plugins/bot-mode/BotChatMessageStream";
 import { BotChatFloatingTopbar, filterVisibleBotMessages } from "../src/builtin-plugins/bot-mode/BotChatThreadWidgets";
+import { BotComposerModelPicker } from "../src/builtin-plugins/bot-mode/BotComposerPickers";
 import {
   botDataStore,
   botUiStore,
@@ -38,6 +39,7 @@ import {
 } from "../src/builtin-plugins/bot-mode/botStore";
 import { resolveEffectiveBotModel } from "../src/builtin-plugins/bot-mode/useBotChatScroll";
 import { coreShellPlugin } from "../src/builtin-plugins/core-shell";
+import { coreSettingsPlugin } from "../src/builtin-plugins/core-settings";
 import { registerHostComponentFactories } from "../src/kernel/primitives/hostComponentFactories";
 import { registerFrontendServices } from "../src/kernel/services";
 import { harnessRuntimes } from "../src/lib/harnessRuntime";
@@ -240,25 +242,31 @@ describe("Bot Chat History Hydration, Model Routing Single Source of Truth & Top
     expect(settingsFallback.provider).toBe("xai");
     expect(settingsFallback.modelId).toBe("grok-4.7");
 
-    // 3. Topbar renders model label with quick-switcher trigger
-    const topbarHtml = renderToStaticMarkup(
-      createElement(BotChatFloatingTopbar, {
-        topTitle: "聊天",
-        isMain: true,
-        compactSplit: false,
-        rightPanelOpen: true,
-        pendingApprovalsCount: 0,
+    // 3. The composer renders the model label with its quick-switcher trigger, and the topbar no longer does
+    const pickerHtml = renderToStaticMarkup(
+      createElement(BotComposerModelPicker, {
         modelLabel: "Grok 4.7",
         availableModels: models,
         selectedPrimaryKey: "xai::grok-4.7",
         onSelectPrimaryModel: () => undefined,
         onOpenModels: () => undefined,
+      }),
+    );
+    expect(pickerHtml).toContain('data-testid="bot-composer-model-btn"');
+    expect(pickerHtml).toContain("Grok 4.7");
+    const topbarHtml = renderToStaticMarkup(
+      createElement(BotChatFloatingTopbar, {
+        topTitle: "聊天",
+        botName: "千机",
+        isMain: true,
+        compactSplit: false,
+        rightPanelOpen: true,
+        pendingApprovalsCount: 0,
         onOpenApprovals: () => undefined,
         onOpenRightPanel: () => undefined,
       }),
     );
-    expect(topbarHtml).toContain('data-testid="bot-topbar-model-btn"');
-    expect(topbarHtml).toContain("Grok 4.7");
+    expect(topbarHtml).not.toContain("bot-topbar-model-btn");
 
     // 4. BotModelsSettingsPane hides duplicate DefaultPreferencesCard ("默认偏好")
     const root = new Context();
@@ -267,12 +275,14 @@ describe("Bot Chat History Hydration, Model Routing Single Source of Truth & Top
     await registerFrontendServices(root, { shortcutTarget: null });
     const disposeHostFactories = registerHostComponentFactories(registry);
     const shellFiber = await root.plugin(coreShellPlugin);
+    const settingsFiber = await root.plugin(coreSettingsPlugin);
     const botFiber = await root.plugin(botModePlugin);
     await loadLazyViews(registry, BOT_VIEW_KEYS);
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     cleanups.push(async () => {
       queryClient.clear();
       await botFiber.dispose();
+      await settingsFiber.dispose();
       await shellFiber.dispose();
       disposeHostFactories();
     });

@@ -1,5 +1,5 @@
 /*
- * Qianji Bot Mode — channel sidebar (`src/styles/bot-sidebar.css`)
+ * Qianji Bot — the sidebar section: the Bot's row and its channels (`src/styles/bot-sidebar.css`)
  *
  * Bound to the `--qj-*` tokens in `src/styles/tokens.css`.
  * Imported in `src/styles/index.css` under `@layer components`.
@@ -25,50 +25,22 @@
   font-size: 13px;
 }
 
-/* ── Sidebar frame ─────────────────────────────────────────────────────── */
+/* ── Section frame ─────────────────────────────────────────────────────── */
 
 .qj-chan-sidebar {
-  position: relative;
-  width: 260px;
-  padding: 10px 8px;
-  gap: 2px;
-  min-height: 0;
+  margin: 8px 0;
+  user-select: none;
 }
 
-.qj-chan-sidebar.is-collapsed {
-  width: 56px;
-  align-items: center;
-}
-
-.qj-chan-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  margin-bottom: 8px;
-}
-
-.qj-chan-identity,
-.qj-chan-main,
 .qj-chan-link,
 .qj-chan-action,
-.qj-chan-more {
+.qj-chan-more,
+.qj-chan-head-title {
   border: 0;
   background: transparent;
   color: inherit;
   font: inherit;
   cursor: pointer;
-}
-
-.qj-chan-identity {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  padding: 0 4px;
-  color: var(--qj-text-primary);
-  font-size: 14px;
-  font-weight: 600;
 }
 
 .qj-chan-action,
@@ -90,49 +62,13 @@
   color: var(--qj-text-primary);
 }
 
-.qj-chan-main {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  min-height: 34px;
-  padding: 0 10px;
-  border-radius: 10px;
-  color: var(--qj-text-primary);
-  font-size: 13px;
-  text-align: left;
-}
-
-.qj-chan-sidebar.is-collapsed .qj-chan-main {
-  justify-content: center;
-  width: 36px;
-  padding: 0;
-}
-
-.qj-chan-main:hover {
-  background: var(--qj-bg-hover);
-}
-
-.qj-chan-main.active {
-  background: var(--qj-bg-active);
-  font-weight: 600;
-}
-
-.qj-chan-spacer {
-  flex: 1;
-}
-
-.qj-chan-bottom {
-  margin-top: 6px;
-  padding-top: 6px;
-  border-top: 1px solid var(--qj-border-default);
-}
-
-.qj-chan-sidebar .qj-bot-more-popover {
-  left: 0;
-  bottom: calc(100% + 6px);
+.qj-bot-rail-more-anchor .qj-bot-more-popover {
+  bottom: auto;
+  left: auto;
+  right: 8px;
   width: 220px;
+  max-height: 62vh;
+  overflow-y: auto;
 }
 
 .qj-chan-menu-label {
@@ -144,24 +80,43 @@
 /* ── Channel list ──────────────────────────────────────────────────────── */
 
 .qj-chan-section {
-  flex: 1;
-  min-height: 0;
   display: flex;
   flex-direction: column;
-  margin-top: 10px;
 }
 
 .qj-chan-head {
   display: flex;
   align-items: center;
   gap: 2px;
-  padding: 0 2px 4px 10px;
+  height: 28px;
+  padding: 0 2px 0 8px;
   color: var(--qj-text-secondary);
   font-size: 12px;
 }
 
-.qj-chan-head > span {
+.qj-chan-head-title {
   flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  text-align: left;
+}
+
+.qj-chan-head-title svg {
+  opacity: 0;
+  transition: transform 120ms ease, opacity 120ms ease;
+}
+
+.qj-chan-head:hover .qj-chan-head-title svg,
+.qj-chan-head-title:focus-visible svg,
+.qj-chan-head-title[aria-expanded="false"] svg {
+  opacity: 1;
+}
+
+.qj-chan-head-title[aria-expanded="true"] svg {
+  transform: rotate(90deg);
 }
 
 .qj-chan-search {
@@ -170,16 +125,16 @@
 }
 
 .qj-chan-scroll {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 1px;
+  margin-left: 15px;
+  padding-left: 4px;
+  border-left: 1px solid var(--qj-border-subtle);
 }
 
-.qj-chan-scroll > * {
-  flex: none;
+.qj-chan-scroll:empty {
+  display: none;
 }
 
 .qj-chan-caption {
@@ -196,7 +151,13 @@
   align-items: center;
   gap: 2px;
   padding-right: 3px;
-  border-radius: 10px;
+  border-radius: 8px;
+}
+
+/* The name lines up with the workspace names below. */
+.qj-chan-row.qj-chan-bot .qj-chan-link {
+  gap: 6px;
+  padding-left: 7px;
 }
 
 .qj-chan-row:hover {
@@ -213,8 +174,8 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 32px;
-  padding: 0 6px 0 10px;
+  height: 30px;
+  padding: 0 6px 0 8px;
   color: var(--qj-text-primary);
   font-size: 13px;
   text-align: left;

@@ -25,6 +25,7 @@ import { applyBotActionSnapshot, botDataStore, botFeatureEpoch, botUiStore, patc
 
 export { DEFAULT_FEED_INSTRUCTIONS, FALLBACK_BOT_SNAPSHOT } from "./botFallbackData";
 export * from "./botUiAtoms";
+export * from "./botUiModals";
 export {
   discussInBot,
   formatFeedEditionLabel,

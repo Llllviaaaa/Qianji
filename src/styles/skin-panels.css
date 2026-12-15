@@ -72,21 +72,12 @@
   align-items: center;
 }
 
-.codex-shot .work-center-icon {
-  display: none;
-}
-
 .codex-shot .work-center-header h1 {
   margin: 0 0 4px;
   font-size: 20px;
   font-weight: 560;
   letter-spacing: -0.015em;
   color: var(--text);
-}
-
-.codex-shot .work-center-header p {
-  color: var(--text-2);
-  font-size: 12.5px;
 }
 
 .codex-shot .work-center-header .primary-button {

@@ -17,8 +17,8 @@
   --qj-dur-release: 180ms;
   --qj-press-scale: 0.97;
   --qj-press-scale-icon: 0.94;
-  --font-ui: "Inter Variable", "Inter", "Noto Sans SC", "Source Han Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", sans-serif;
-  --font-serif: "Noto Serif Variable", "Noto Serif", Georgia, "Times New Roman", "Noto Sans SC", "Source Han Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-ui: "Inter Variable", "Inter", "Noto Sans SC Variable", "Noto Sans SC", "Source Han Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", sans-serif;
+  --font-serif: "Noto Serif Variable", "Noto Serif", Georgia, "Times New Roman", "Noto Sans SC Variable", "Noto Sans SC", "Source Han Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   --font-prose: var(--font-ui);
   --code-font: "JetBrains Mono Variable", "JetBrains Mono", "Cascadia Code", "SF Mono", "Fira Code", Consolas, "Liberation Mono", Menlo, Courier, monospace;
 
@@ -31,6 +31,8 @@
   --qj-bg-elevated: #1b1e26;
   --qj-bg-hover: rgba(255, 255, 255, 0.06);
   --qj-bg-active: rgba(255, 255, 255, 0.1);
+  /* Buttons, selects and chips that sit on a soft card: lighter than the card in dark, white in light. */
+  --qj-bg-control: #323438;
 
   --qj-text-primary: #f2f3f5;
   --qj-text-secondary: #8e929b;
@@ -41,8 +43,8 @@
   --qj-border-default: rgba(255, 255, 255, 0.11);
   --qj-border-strong: rgba(255, 255, 255, 0.17);
 
-  --qj-brand-primary: #4b93ff;
-  --qj-brand-contrast: #ffffff;
+  --qj-brand-primary: #f2f3f5;
+  --qj-brand-contrast: #090a0d;
   --qj-brand-hover: color-mix(in srgb, var(--qj-brand-primary) 88%, #ffffff);
   --qj-brand-soft: color-mix(in srgb, var(--qj-brand-primary) 14%, transparent);
 
@@ -178,6 +180,7 @@
   --qj-bg-elevated: #ebebf0;
   --qj-bg-hover: rgba(0, 0, 0, 0.045);
   --qj-bg-active: rgba(0, 0, 0, 0.075);
+  --qj-bg-control: #ffffff;
 
   --qj-text-primary: #111214;
   --qj-text-secondary: #636368;
@@ -188,7 +191,7 @@
   --qj-border-default: rgba(0, 0, 0, 0.09);
   --qj-border-strong: rgba(0, 0, 0, 0.15);
 
-  --qj-brand-primary: #006ee4;
+  --qj-brand-primary: #111214;
   --qj-brand-contrast: #ffffff;
   --qj-brand-hover: color-mix(in srgb, var(--qj-brand-primary) 88%, #111112);
   --qj-brand-soft: color-mix(in srgb, var(--qj-brand-primary) 12%, transparent);

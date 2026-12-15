@@ -357,7 +357,7 @@ describe("ADR 0023 Wave 2B built-in core-shell / core-sidebar / core-home / core
     ];
     useAppStore.setState({ sessions: sampleSessions, cwd: "/work/qianji" });
 
-    // Register 4 plugin pages to verify SidebarPluginNavItems overflow collapse ("更多扩展 (4)")
+    // Every named page gets its own sidebar row; none are folded away.
     const disposePages = [1, 2, 3, 4].map((num) =>
       stack.registry.register("hub.pages", {
         id: `ext-page-${num}`,
@@ -408,9 +408,8 @@ describe("ADR 0023 Wave 2B built-in core-shell / core-sidebar / core-home / core
     const html = stack.renderApp();
     expect(html).toContain("重构前端微内核");
     expect(html).toContain("撰写 ADR 0023");
-    expect(html).not.toContain("扩展页 1");
-    expect(html).not.toContain("扩展页 2");
-    expect(html).toContain("更多扩展 (4)");
+    for (const num of [1, 2, 3, 4]) expect(html).toContain(`扩展页 ${num}`);
+    expect(html).not.toContain("更多扩展");
     expect(html).toContain('data-slot="sidebar-plugins"');
     expect(html).toContain("Typed Sidebar Section");
     expect(html).toContain("dsh-home-starters");
@@ -429,10 +428,24 @@ describe("ADR 0023 Wave 2B built-in core-shell / core-sidebar / core-home / core
     expect(scheduledHtml).toContain('data-host-view="host.hub.scheduled"');
     expect(scheduledHtml).not.toContain("new-task-screen");
 
+    // A full page takes the work area, so the shell says so and the workbench steps aside.
+    expect(scheduledHtml).toContain('data-page-open="true"');
+    stack.root.navigationService.setHubView(null);
+    expect(stack.renderApp()).not.toContain('data-page-open="true"');
+
     // Plugins hub
     stack.root.navigationService.setHubView("plugins");
     const pluginsHtml = stack.renderApp();
     expect(pluginsHtml).toContain('data-host-view="host.hub.plugins"');
+    expect(pluginsHtml).toContain('data-page-open="true"');
+
+    // Settings sits over the page; a rail click on any route uncovers that route.
+    stack.root.navigationService.openSettings("general");
+    expect(stack.root.navigationService.getSnapshot().settingsOpen).toBe(true);
+    stack.root.navigationService.navigate({ kind: "hub", view: "scheduled" });
+    expect(stack.root.navigationService.getSnapshot().settingsOpen).toBe(false);
+    expect(stack.root.navigationService.getSnapshot().hubView).toBe("scheduled");
+    stack.root.navigationService.setHubView("plugins");
 
     // Keyed hub.pages plugin page
     const offCustomHub = stack.registry.register("hub.pages", {

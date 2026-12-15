@@ -2,7 +2,7 @@ import { expect, test, textReply, openBotView } from "./fixtures.ts";
 
 test.beforeEach(async ({ app }) => {
   await app.setViewportSize({ width: 1440, height: 900 });
-  await app.locator('#mode-pill [data-mode-tab="bot"]').click();
+  await app.locator('[data-bot-nav="chat"]').click();
   await expect(app.locator(".app-shell")).toHaveAttribute("data-shell-mode", "bot");
 });
 
@@ -91,7 +91,7 @@ test("Bot feedback is stored only locally and can be reopened after a reload", a
   await app.getByRole("button", { name: "保存到本机" }).click();
   await expect(app.getByText("本机记录（1）")).toBeVisible();
   await app.reload();
-  await app.locator('#mode-pill [data-mode-tab="bot"]').click();
+  await app.locator('[data-bot-nav="chat"]').click();
   await openIssue();
   await app.locator(".qj-muse-compact-modal details summary").click();
   await expect(app.getByText("回归样本，仅限本机", { exact: true })).toBeVisible();

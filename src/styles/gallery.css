@@ -282,13 +282,6 @@
   padding-bottom: 10vh;
 }
 
-.codex-shot .dsh-claude-home .new-task-heading {
-  font-size: 34px;
-  font-weight: 600;
-  line-height: 1.15;
-  letter-spacing: -0.035em;
-}
-
 .codex-shot .dsh-claude-home .dsh-claude-home-composer-wrap {
   margin-top: 4px;
 }
@@ -393,10 +386,6 @@
 .codex-shot .dshc-io-card {
   box-shadow: var(--qj-shadow-raised);
   border-color: transparent;
-}
-
-.settings-soft-card {
-  border-radius: 14px;
 }
 
 .settings-nav-pill {
@@ -559,26 +548,6 @@
 /* ───────────────────────── Settings ─────────────────────────
    One display size, two weights; grouped cards sit on a lit rim. */
 
-.settings-header-titles h1 {
-  font-size: 28px;
-  font-weight: 600;
-  letter-spacing: -0.03em;
-  line-height: 1.15;
-}
-
-.settings-center.is-page .settings-stage-header {
-  padding: 32px 40px 8px;
-}
-
-.settings-center.is-page .settings-page-scroll {
-  padding-top: 0;
-}
-
-.settings-header-sub {
-  margin: -14px 0 8px;
-  line-height: 1.65;
-}
-
 .settings-center.is-page .settings-content {
   margin: 0 10px 10px 0;
   border-color: transparent;
@@ -586,26 +555,8 @@
   box-shadow: var(--qj-shadow-sheet);
 }
 
-.settings-layered-section > h2 {
-  font-weight: 600;
-  letter-spacing: 0;
-}
-
-.settings-soft-card {
-  background-image: var(--qj-sheen);
-  box-shadow: var(--qj-highlight), 0 0 0 0.5px var(--qj-hairline);
-}
-
 :root[data-theme="dark"] .settings-soft-card {
   background-color: var(--qj-bg-float);
-}
-
-.setting-row strong {
-  font-weight: 600;
-}
-
-.setting-row + .setting-row::before {
-  background: linear-gradient(90deg, transparent, var(--qj-hairline) 6%, var(--qj-hairline) 94%, transparent);
 }
 
 .settings-mode-toggle-btn,
@@ -614,11 +565,6 @@
   transition:
     transform var(--qj-dur-release) var(--qj-ease-spring),
     background-color var(--qj-dur-control) var(--qj-ease-spring);
-}
-
-:root[data-theme="dark"] .settings-mode-toggle-btn,
-:root[data-theme="dark"] .settings-close-circle {
-  background: var(--qj-bg-elevated);
 }
 
 .settings-mode-toggle-btn:hover,
@@ -641,9 +587,9 @@
 
 .qj-muse-pill-composer {
   border-color: transparent;
-  border-radius: 24px;
+  border-radius: 22px;
   background-color: var(--qj-bg-app);
-  background-image: var(--qj-sheen);
+  background-image: none;
   box-shadow: var(--qj-shadow-float), var(--qj-highlight);
   transition:
     box-shadow var(--qj-dur-control) var(--qj-ease),
@@ -651,7 +597,7 @@
 }
 
 :root[data-theme="dark"] .qj-muse-pill-composer {
-  background-color: var(--qj-bg-float);
+  background-color: var(--qj-bg-subtle);
 }
 
 .qj-muse-pill-composer:focus-within {
@@ -660,7 +606,10 @@
 }
 
 .qj-hero-starter-capsule {
-  box-shadow: var(--qj-highlight), 0 0 0 0.5px var(--qj-hairline);
+  border-color: transparent;
+  background: var(--muse-soft-fill);
+  font-size: 12.5px;
+  font-weight: 490;
   transition:
     transform var(--qj-dur-release) var(--qj-ease-spring),
     background-color var(--qj-dur-control) var(--qj-ease-spring);
@@ -676,11 +625,6 @@
   background-color: var(--qj-bg-float);
   background-image: var(--qj-sheen);
   box-shadow: inset 1px 0 0 var(--qj-hairline);
-}
-
-.qj-bot-island-dock {
-  border-right-color: transparent;
-  box-shadow: inset -1px 0 0 var(--qj-hairline);
 }
 
 @media (prefers-reduced-motion: reduce) {

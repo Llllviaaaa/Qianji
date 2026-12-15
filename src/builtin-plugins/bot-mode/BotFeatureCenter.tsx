@@ -8,7 +8,8 @@ import {
   centerGroups, requestedChanges, shownGroups, type CenterFilter, type CenterGroup, type CenterItem, type CenterTarget,
 } from "./botFeatureCenterModel";
 import { BotFeatureCenterSession, planCanApply, type FeatureReview, type FeatureSessionState } from "./botFeatureCenterSession";
-import { openBotConnector, openBotModal, openBotScheduledModal, patchBotUi, useBotSnapshot, useBotUiState } from "./botUiAtoms";
+import { patchBotUi, useBotSnapshot, useBotUiState } from "./botUiAtoms";
+import { openBotConnector, openBotModal, openBotScheduledModal, openBotSettings, showBotStage } from "./botUiModals";
 
 const icons: Record<string, LucideIcon> = {
   daily: Sun, tasks: CalendarCheck, personal: UserRound, computer: Monitor, mail: Mail,
@@ -17,7 +18,8 @@ const icons: Record<string, LucideIcon> = {
 
 function openTarget(target: CenterTarget) {
   if ("connector" in target) openBotConnector(target.connector, "features");
-  if ("tab" in target) patchBotUi({ settingsTab: target.tab, activeConnectorId: null, connectorOriginTab: null });
+  if ("tab" in target) openBotSettings(target.tab);
+  if ("view" in target) showBotStage();
   if ("view" in target) patchBotUi({
     modal: null, returnModal: null, activeView: target.view, splitChatOpen: false,
     ...(target.view === "library" ? { libSection: "docs" } : {}),

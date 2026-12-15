@@ -11,7 +11,8 @@ test("one desktop installation opens a standalone Bot connector, configures it a
   await install.getByLabel("本地插件目录路径").fill(resolve("examples/plugins/work-journal"));
   await install.getByRole("button", { name: "立即安装并加载" }).click();
   await expect(install).toHaveCount(0);
-  await app.locator('#mode-pill [data-mode-tab="bot"]').click();
+  await app.getByRole("button", { name: "会话", exact: true }).click();
+  await app.locator('[data-bot-nav="chat"]').click();
   await app.locator('[data-bot-nav="more"]').click();
   await app.getByRole("menuitem", { name: "功能中心", exact: true }).click();
   const row = app.locator('[data-bot-function="work-journal"]');

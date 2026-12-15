@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures.ts";
+import { expect, openAppMenu, test } from "./fixtures.ts";
 
 test("check from Help, preview the notes, postpone, reopen from settings and confirm a restart", async ({ app }, info) => {
   // The real desktop installer must never be invoked from browser tests.
@@ -16,8 +16,7 @@ test("check from Help, preview the notes, postpone, reopen from settings and con
     };
   });
   const calls = () => app.evaluate(() => (window as unknown as { updateTestCalls: string[] }).updateTestCalls);
-  await app.locator(".app-menu-bar").getByRole("button", { name: "帮助" }).click();
-  await app.locator(".app-menu-dropdown").getByText("检查更新").click();
+  await (await openAppMenu(app, "帮助")).getByText("检查更新").click();
   const dialog = app.getByRole("dialog", { name: "千机应用更新" });
   await expect(dialog).toContainText("更新已就绪");
   await expect(dialog).toContainText("新增插件市场和便笺板");

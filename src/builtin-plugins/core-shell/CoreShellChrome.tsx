@@ -1,12 +1,10 @@
 import { useState, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
-import { Terminal } from "lucide-react";
 import {
   useBotRpcService,
   useFrontendService,
   useNavigationState,
   useRpcState,
-  useThemeState,
 } from "@qianji/client";
 import type { BoundRenderSlotFn } from "@qianji/client-slots";
 import { useSlotRegistryVersion } from "./useSlotRegistryVersion";
@@ -15,61 +13,6 @@ export function useBotStageAvailable(ctx?: Context): boolean {
   const slotsRegistry = ctx?.slots?.registry;
   useSlotRegistryVersion(slotsRegistry);
   return (slotsRegistry?.getFactoryCandidates("bot.stage").length ?? 0) > 0;
-}
-
-/**
- * Center `( Agent | ● Bot )` liquid-glass capsule switcher (`#mode-pill`).
- * Stays anchored at identical top-center coordinates across Agent & Bot modes.
- */
-export function CoreShellModeSwitch({ ctx }: { readonly ctx?: Context }): ReactElement | null {
-  const botAvailable = useBotStageAvailable(ctx);
-  const navigationService = useFrontendService("navigationService", ctx);
-  const navSnap = useNavigationState(ctx);
-  const themeSnap = useThemeState(ctx);
-
-  if (!botAvailable) {
-    return null;
-  }
-
-  const mode = navSnap?.shellMode === "bot" ? "bot" : "agent";
-  const shortcut = themeSnap?.shortcutToggleShellMode || "Ctrl+Shift+M";
-  const handoffActive = (navSnap?.activeBotHandoff ?? null) !== null;
-
-  return (
-    <div
-      id="mode-pill"
-      className="qj-mode-pill"
-      data-mode={mode}
-      data-handoff-active={handoffActive ? "true" : undefined}
-      role="tablist"
-      aria-label={`切换 Agent 与 Bot 形态 (${shortcut})`}
-      title={`切换 Agent / Bot 形态 (${shortcut})`}
-    >
-      <span id="mode-pill-thumb" className="qj-mode-pill-thumb" aria-hidden="true" />
-      <button
-        type="button"
-        role="tab"
-        aria-selected={mode === "agent"}
-        data-mode-tab="agent"
-        className={`qj-mode-pill-btn${mode === "agent" ? " active" : ""}`}
-        onClick={() => navigationService?.setShellMode("agent")}
-      >
-        <Terminal size={12} strokeWidth={1.85} aria-hidden="true" />
-        <span>Agent</span>
-      </button>
-      <button
-        type="button"
-        role="tab"
-        aria-selected={mode === "bot"}
-        data-mode-tab="bot"
-        className={`qj-mode-pill-btn${mode === "bot" ? " active" : ""}`}
-        onClick={() => navigationService?.setShellMode("bot")}
-      >
-        <span className="qj-mode-bot-dot" aria-hidden="true" />
-        <span>Bot</span>
-      </button>
-    </div>
-  );
 }
 
 /**

@@ -24,6 +24,11 @@
   -webkit-backdrop-filter: saturate(140%) blur(5px);
 }
 
+/* The full-page form stops at the icon rail, which stays usable. */
+.app-shell:has(.pid-rail) .settings-backdrop.is-page {
+  left: 40px !important;
+}
+
 .settings-backdrop.is-page {
   display: block;
   padding: 0;
@@ -49,6 +54,9 @@
 }
 
 .settings-center.is-page {
+  /* One column width for header and body so they stay aligned; grows a little on big screens. */
+  --settings-col: clamp(720px, 46vw, 880px);
+  --settings-col-wide: clamp(900px, 62vw, 1120px);
   width: 100%;
   height: 100%;
   max-width: none;
@@ -153,7 +161,7 @@
   overflow-y: auto;
 }
 
-.settings-nav-scroll > button {
+:is(.settings-nav-scroll, .settings-nav-group) > button {
   position: relative;
   width: 100%;
   height: 36px;
@@ -173,29 +181,29 @@
   transition: color 130ms ease, background-color 130ms ease;
 }
 
-.settings-nav-scroll > button:hover:not(.active) {
+:is(.settings-nav-scroll, .settings-nav-group) > button:hover:not(.active) {
   background: var(--muse-soft-fill) !important;
   color: var(--text);
 }
 
-.settings-nav-scroll > button.active {
+:is(.settings-nav-scroll, .settings-nav-group) > button.active {
   color: var(--text);
   font-weight: 600;
 }
 
-.settings-nav-scroll > button > svg,
-.settings-nav-scroll > button > span:not(.settings-nav-pill) {
+:is(.settings-nav-scroll, .settings-nav-group) > button > svg,
+:is(.settings-nav-scroll, .settings-nav-group) > button > span:not(.settings-nav-pill) {
   position: relative;
   z-index: 1;
 }
 
-.settings-nav-scroll > button > svg {
+:is(.settings-nav-scroll, .settings-nav-group) > button > svg {
   flex-shrink: 0;
   opacity: 0.78;
   transition: opacity 130ms ease, color 130ms ease;
 }
 
-.settings-nav-scroll > button.active > svg {
+:is(.settings-nav-scroll, .settings-nav-group) > button.active > svg {
   opacity: 1;
   color: var(--text);
 }
@@ -264,7 +272,7 @@
 }
 
 .settings-center.is-page .settings-stage-header {
-  padding: 28px 40px 14px;
+  padding: 32px 40px 20px;
   overflow-y: auto;
   scrollbar-gutter: stable;
 }
@@ -272,40 +280,38 @@
 .settings-stage-header-inner {
   width: 100%;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
 }
 
 .settings-center.is-page .settings-stage-header-inner {
-  max-width: 740px;
+  max-width: var(--settings-col);
   margin: 0 auto;
 }
 
 .settings-center.is-page .settings-stage-header-inner.is-wide {
-  max-width: 980px;
+  max-width: var(--settings-col-wide);
 }
 
 .settings-header-titles {
   min-width: 0;
-  display: inline-flex;
-  align-items: baseline;
-  gap: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .settings-header-titles h1 {
   margin: 0;
   color: var(--text);
-  font-size: 17.5px;
-  font-weight: 650;
+  font-size: 19px;
+  font-weight: 600;
   letter-spacing: -0.02em;
-  line-height: 1.28;
+  line-height: 1.25;
 }
 
 .settings-center.is-page .settings-header-titles h1 {
-  font-size: 20.5px;
-  font-weight: 660;
-  letter-spacing: -0.022em;
+  font-size: 22px;
 }
 
 .settings-header-actions {
@@ -324,7 +330,7 @@
   align-items: center;
   justify-content: center;
   gap: 5.5px;
-  background: var(--panel);
+  background: var(--qj-bg-control);
   color: var(--text-2);
   font-family: inherit;
   font-size: 12px;
@@ -333,10 +339,6 @@
   box-shadow: var(--muse-elevation-pill);
   cursor: pointer;
   transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), color 130ms ease, background-color 130ms ease;
-}
-
-:root[data-theme="dark"] .settings-mode-toggle-btn {
-  background: #2f3135;
 }
 
 .settings-mode-toggle-btn:hover {
@@ -358,15 +360,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--panel);
+  background: var(--qj-bg-control);
   color: var(--text-2);
   box-shadow: var(--muse-elevation-pill);
   cursor: pointer;
   transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), color 130ms ease, background-color 130ms ease;
-}
-
-:root[data-theme="dark"] .settings-close-circle {
-  background: #2f3135;
 }
 
 .settings-close-circle:hover {
@@ -387,7 +385,7 @@
 }
 
 .settings-center.is-page .settings-page-scroll {
-  padding: 6px 40px 56px;
+  padding: 0 40px 56px;
 }
 
 @media (max-width: 760px) {
@@ -411,23 +409,25 @@
   margin: 0;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 28px;
 }
 
 .settings-center.is-page .settings-page {
-  max-width: 740px;
+  max-width: var(--settings-col);
   margin: 0 auto;
 }
 
 .settings-center.is-page .settings-page.is-wide {
-  max-width: 980px;
+  max-width: var(--settings-col-wide);
 }
 
 .settings-header-sub {
-  margin: 0 0 2px;
+  max-width: 60ch;
+  margin: 0;
   color: var(--text-2);
-  font-size: 13px;
-  line-height: 1.48;
+  font-size: 13.5px;
+  line-height: 1.55;
+  text-wrap: pretty;
 }
 
 /* ── Muse Borderless Soft Grouped Cards (`rounded-16`) ─────────────── */
@@ -440,17 +440,20 @@
 
 .settings-layered-section > h2 {
   margin: 0;
-  padding-left: 2px;
+  /* Aligns with the row text below (rows pad 18px), not with the card edge. */
+  padding: 0 18px;
   color: var(--text-2);
   font-size: 12.5px;
   font-weight: 600;
-  letter-spacing: -0.005em;
+  letter-spacing: 0;
 }
 
 .settings-soft-card {
-  border-radius: 16px;
+  border-radius: 14px;
   border: 0;
-  background: var(--muse-soft-fill);
+  background-color: var(--muse-soft-fill);
+  background-image: var(--qj-sheen);
+  box-shadow: var(--qj-highlight), 0 0 0 0.5px var(--qj-hairline);
   overflow: visible;
 }
 
@@ -470,7 +473,7 @@
   left: 18px;
   right: 18px;
   height: 1px;
-  background: var(--muse-divider);
+  background: linear-gradient(90deg, transparent, var(--qj-hairline) 6%, var(--qj-hairline) 94%, transparent);
 }
 
 .setting-row > span {
@@ -484,14 +487,15 @@
 .setting-row strong {
   color: var(--text);
   font-size: 13.5px;
-  font-weight: 550;
+  font-weight: 580;
   line-height: 1.35;
 }
 
 .setting-row small {
   color: var(--text-2);
   font-size: 12.5px;
-  line-height: 1.45;
+  line-height: 1.5;
+  text-wrap: pretty;
 }
 
 .setting-row > div {
@@ -517,7 +521,7 @@
   padding: 0 13px;
   border: 0;
   border-radius: 9999px;
-  background: var(--panel);
+  background: var(--qj-bg-control);
   color: var(--text);
   font-family: inherit;
   font-size: 12.5px;
@@ -527,12 +531,8 @@
   transition: transform 130ms ease, background-color 130ms ease;
 }
 
-:root[data-theme="dark"] .settings-select-trigger {
-  background: #323438;
-}
-
 .settings-select-trigger:hover {
-  background: var(--panel);
+  background: var(--qj-bg-control);
 }
 
 .settings-select-trigger > span {
@@ -696,6 +696,7 @@
 
 .settings-switch.on > span {
   transform: translateX(16px);
+  background: var(--qj-brand-contrast, #ffffff);
 }
 
 .settings-switch:disabled {
@@ -733,14 +734,16 @@
   opacity: 0.88;
 }
 
+/* Same surface as the select trigger, so a button and a select on one card read as one family. */
 .settings-center .secondary-button {
   border: 0;
-  background: var(--muse-soft-fill-hover);
+  background: var(--qj-bg-control);
+  box-shadow: var(--muse-elevation-pill);
   color: var(--text);
 }
 
 .settings-center .secondary-button:hover:not(:disabled) {
-  background: var(--muse-soft-fill-strong);
+  background: color-mix(in srgb, var(--qj-bg-control) 92%, var(--qj-text-primary));
 }
 
 .settings-center .secondary-button.danger {
@@ -996,7 +999,7 @@
   align-items: center;
   justify-content: center;
   background: var(--accent);
-  color: #ffffff;
+  color: var(--qj-brand-contrast);
 }
 
 .settings-shortcut-control {

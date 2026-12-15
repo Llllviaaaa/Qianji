@@ -30,7 +30,10 @@ export interface CoreShellMenubarProps {
 }
 
 export interface CoreShellSidebarProps {
+  /** The list column is docked. False leaves the icon rail, with the list floating when `listOpen`. */
   readonly visible?: boolean;
+  /** The list column is shown, docked or floating. Defaults to true. */
+  readonly listOpen?: boolean;
   readonly width?: number;
   readonly onResize?: (width: number) => void;
 }
