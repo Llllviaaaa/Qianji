@@ -225,7 +225,7 @@
 
 .qj-chan-icon[data-color],
 .qj-chan-swatch {
-  color: #fff;
+  color: var(--qj-gray-0);
 }
 
 [data-color="blue"] { --qj-channel: #2f6fed; }

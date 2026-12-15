@@ -588,7 +588,7 @@ body.bottom-panel-is-resizing iframe {
 .pid-wb-view-seg-btn.active {
   background: var(--panel);
   color: var(--text);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+  box-shadow: 0 1px 2px var(--qj-black-06);
 }
 
 .pid-wb-split-view {
@@ -878,7 +878,7 @@ body.bottom-panel-is-resizing iframe {
   width: 100%;
   height: 100%;
   border: none;
-  background: #fff;
+  background: var(--qj-gray-0);
 }
 
 /* Task Summary & Diagnostics */

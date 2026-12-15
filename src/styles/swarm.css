@@ -4,9 +4,9 @@
  */
 
 :root {
-  --qj-bee-wing: rgba(255, 255, 255, 0.78);
-  --qj-bee-wing-edge: rgba(255, 255, 255, 0.94);
-  --qj-bee-wing-back: rgba(255, 255, 255, 0.48);
+  --qj-bee-wing: var(--qj-white-75);
+  --qj-bee-wing-edge: var(--qj-white-90);
+  --qj-bee-wing-back: var(--qj-white-50);
 }
 :root[data-theme="light"] {
   --qj-bee-wing: rgba(56, 189, 248, 0.3);
@@ -282,7 +282,7 @@ button.qj-swarm-live-capsule:hover .qj-swarm-capsule-cta { color: var(--qj-text-
 .qj-swarm-seq-pill { display: inline-flex; align-items: center; padding: 0 5px; border-radius: var(--qj-radius-2xs); font-family: var(--qj-font-mono); font-size: var(--qj-fs-2xs); font-variant-numeric: tabular-nums; color: var(--qj-brand-primary); background: var(--qj-brand-soft); }
 
 .qj-swarm-msg-body-wrap { min-width: 0; font-size: var(--qj-fs-sm); line-height: 1.55; color: var(--qj-text-primary); }
-.qj-swarm-msg-body-wrap.is-collapsed { max-height: 126px; overflow: hidden; mask-image: linear-gradient(to bottom, #000 66%, transparent 100%); -webkit-mask-image: linear-gradient(to bottom, #000 66%, transparent 100%); }
+.qj-swarm-msg-body-wrap.is-collapsed { max-height: 126px; overflow: hidden; mask-image: linear-gradient(to bottom, var(--qj-gray-1000) 66%, transparent 100%); -webkit-mask-image: linear-gradient(to bottom, var(--qj-gray-1000) 66%, transparent 100%); }
 .qj-swarm-msg-markdown p { margin: 0 0 6px; }
 .qj-swarm-msg-markdown p:last-child { margin-bottom: 0; }
 .qj-swarm-msg-markdown :is(h1, h2, h3, h4) { margin: 6px 0 4px; font-size: var(--qj-fs-sm); font-weight: 600; line-height: 1.4; }

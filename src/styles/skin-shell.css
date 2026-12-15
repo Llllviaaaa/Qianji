@@ -175,7 +175,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
 
 .codex-shot .window-menubar .window-control.close:hover {
   background: #cf3d40;
-  color: #ffffff;
+  color: var(--qj-gray-0);
 }
 
 .codex-shot .window-nav-button:disabled {
@@ -280,7 +280,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   border-radius: var(--qj-radius-sm);
   background: color-mix(in srgb, var(--qj-bg-surface) 88%, var(--qj-bg-subtle));
   backdrop-filter: saturate(180%) blur(16px);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  box-shadow: 0 1px 2px var(--qj-black-04);
 }
 
 .codex-shot .panel-toggles.codex-layout-chrome {
@@ -293,7 +293,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   border-radius: var(--qj-radius-sm);
   background: color-mix(in srgb, var(--qj-bg-surface) 88%, var(--qj-bg-subtle));
   backdrop-filter: saturate(180%) blur(16px);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  box-shadow: 0 1px 2px var(--qj-black-04);
 }
 
 .codex-shot .panel-toggles.codex-layout-chrome:not(:has(button)) {

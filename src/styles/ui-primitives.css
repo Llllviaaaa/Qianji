@@ -196,7 +196,7 @@
   width: 14px;
   height: 14px;
   border-radius: var(--qj-radius-pill);
-  background: #ffffff;
+  background: var(--qj-gray-0);
   transform: translateX(0);
   transition: transform 160ms ease;
 }
@@ -279,7 +279,7 @@
 .qj-tabs-trigger[aria-selected="true"] {
   background: var(--qj-bg-surface);
   color: var(--qj-text-primary);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 1px 2px var(--qj-black-12);
 }
 
 /* ── Dialog ── */
@@ -291,7 +291,7 @@
   align-items: center;
   justify-content: center;
   padding: 20px;
-  background: var(--muse-dialog-scrim, rgba(0, 0, 0, 0.5));
+  background: var(--muse-dialog-scrim, var(--qj-black-50));
   backdrop-filter: blur(4px);
 }
 

@@ -51,6 +51,68 @@
   --qj-radius-xl: 24px;
   --qj-radius-pill: 9999px;
 
+  /*
+   * Neutral palette. Constants: they do not change with the theme. Semantic tokens
+   * (--qj-bg-*, --qj-text-*, --qj-border-*, --qj-status-*) pick from here per theme.
+   * Grays are numbered by darkness: 0 is white, 1000 is black.
+   * --qj-black-NN / --qj-white-NN are black / white at NN% opacity.
+   */
+  --qj-gray-0: #ffffff;
+  --qj-gray-40: #f5f6f7;
+  --qj-gray-70: #ececef;
+  --qj-gray-120: #dedfe3;
+  --qj-gray-180: #cfd1d6;
+  --qj-gray-230: #c4c4c8;
+  --qj-gray-270: #b5bac3;
+  --qj-gray-300: #b0b0b6;
+  --qj-gray-360: #a1a1aa;
+  --qj-gray-400: #8f96a3;
+  --qj-gray-430: #8b8f97;
+  --qj-gray-480: #7f848e;
+  --qj-gray-510: #777b83;
+  --qj-gray-550: #71717a;
+  --qj-gray-590: #5f6575;
+  --qj-gray-610: #5f6068;
+  --qj-gray-640: #545769;
+  --qj-gray-670: #52525b;
+  --qj-gray-700: #474b54;
+  --qj-gray-740: #3f3f46;
+  --qj-gray-800: #303238;
+  --qj-gray-850: #232529;
+  --qj-gray-900: #18181b;
+  --qj-gray-1000: #000000;
+
+  --qj-black-02: rgba(0, 0, 0, 0.02);
+  --qj-black-04: rgba(0, 0, 0, 0.04);
+  --qj-black-06: rgba(0, 0, 0, 0.06);
+  --qj-black-08: rgba(0, 0, 0, 0.08);
+  --qj-black-10: rgba(0, 0, 0, 0.1);
+  --qj-black-12: rgba(0, 0, 0, 0.12);
+  --qj-black-16: rgba(0, 0, 0, 0.16);
+  --qj-black-20: rgba(0, 0, 0, 0.2);
+  --qj-black-25: rgba(0, 0, 0, 0.25);
+  --qj-black-32: rgba(0, 0, 0, 0.32);
+  --qj-black-40: rgba(0, 0, 0, 0.4);
+  --qj-black-50: rgba(0, 0, 0, 0.5);
+  --qj-black-60: rgba(0, 0, 0, 0.6);
+  --qj-black-75: rgba(0, 0, 0, 0.75);
+  --qj-black-90: rgba(0, 0, 0, 0.9);
+  --qj-white-02: rgba(255, 255, 255, 0.02);
+  --qj-white-04: rgba(255, 255, 255, 0.04);
+  --qj-white-06: rgba(255, 255, 255, 0.06);
+  --qj-white-08: rgba(255, 255, 255, 0.08);
+  --qj-white-10: rgba(255, 255, 255, 0.1);
+  --qj-white-12: rgba(255, 255, 255, 0.12);
+  --qj-white-16: rgba(255, 255, 255, 0.16);
+  --qj-white-20: rgba(255, 255, 255, 0.2);
+  --qj-white-25: rgba(255, 255, 255, 0.25);
+  --qj-white-32: rgba(255, 255, 255, 0.32);
+  --qj-white-40: rgba(255, 255, 255, 0.4);
+  --qj-white-50: rgba(255, 255, 255, 0.5);
+  --qj-white-60: rgba(255, 255, 255, 0.6);
+  --qj-white-75: rgba(255, 255, 255, 0.75);
+  --qj-white-90: rgba(255, 255, 255, 0.9);
+
   /* ── Authoritative `--qj-*` Semantic Tokens (Dark Default) ── */
   --qj-bg-app: #090a0d;
   --qj-bg-canvas: var(--qj-bg-app);

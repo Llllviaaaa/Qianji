@@ -53,13 +53,13 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+  box-shadow: 0 2px 6px var(--qj-black-16);
 }
 
 .qj-bot-composer-thumb-remove:hover {
   background: var(--qj-status-danger);
   border-color: var(--qj-status-danger);
-  color: #ffffff;
+  color: var(--qj-gray-0);
 }
 
 .qj-bot-composer-media-chip {
@@ -442,7 +442,7 @@
 .qj-bot-preview-seg button.active {
   background: var(--qj-bg-surface);
   color: var(--qj-text-primary);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 1px 3px var(--qj-black-08);
 }
 
 .qj-bot-preview-stage {
@@ -485,7 +485,7 @@
   max-width: 100%;
   max-height: 100%;
   border-radius: var(--qj-radius-md);
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 6px 24px var(--qj-black-12);
 }
 
 .qj-bot-preview-image-stage.is-full {
@@ -510,7 +510,7 @@
   max-width: 100%;
   max-height: 100%;
   border-radius: var(--qj-radius-md);
-  background: #000000;
+  background: var(--qj-gray-1000);
 }
 
 .qj-bot-preview-audio-stage {
@@ -549,7 +549,7 @@
   height: 100%;
   min-height: 420px;
   border: 0;
-  background: #ffffff;
+  background: var(--qj-gray-0);
 }
 
 .qj-bot-csv-wrap {

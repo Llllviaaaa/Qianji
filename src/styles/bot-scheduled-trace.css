@@ -551,8 +551,8 @@ button.qj-sheet-activity-row {
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: #ffffff;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+  background: var(--qj-gray-0);
+  box-shadow: 0 1px 3px var(--qj-black-25);
   transform: translateX(0);
   transition: transform 160ms var(--qj-morph-ease);
   pointer-events: none;

@@ -536,7 +536,7 @@
 
 .qj-bset-btn.danger {
   background: var(--qj-status-danger);
-  color: #ffffff;
+  color: var(--qj-gray-0);
 }
 
 .qj-bset-btn.danger-outline {

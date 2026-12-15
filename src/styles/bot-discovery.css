@@ -696,8 +696,8 @@
   padding: 0;
   border: 0;
   border-radius: var(--qj-radius-pill);
-  background: rgba(255, 255, 255, 0.14);
-  color: #ffffff;
+  background: var(--qj-white-16);
+  color: var(--qj-gray-0);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -707,7 +707,7 @@
 
 .qj-muse-lightbox-close:hover,
 .qj-muse-lightbox-nav:hover {
-  background: rgba(255, 255, 255, 0.24);
+  background: var(--qj-white-25);
 }
 
 .qj-muse-lightbox-close {

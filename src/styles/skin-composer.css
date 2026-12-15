@@ -407,7 +407,7 @@
 }
 
 :root[data-theme="dark"] .codex-shot .composer-card {
-  border-color: rgba(255, 255, 255, 0.065);
+  border-color: var(--qj-white-06);
   box-shadow: var(--muse-elevation-pill);
 }
 
@@ -417,16 +417,16 @@
   background: var(--panel);
   border-color: var(--qj-border-strong);
   box-shadow:
-    0 4px 16px rgba(17, 17, 18, 0.1),
-    0 8px 32px rgba(17, 17, 18, 0.06);
+    0 4px 16px var(--qj-black-10),
+    0 8px 32px var(--qj-black-06);
 }
 
 :root[data-theme="dark"] .codex-shot .composer-card:focus-within {
-  background: #27282b;
-  border-color: rgba(255, 255, 255, 0.12);
+  background: var(--qj-gray-850);
+  border-color: var(--qj-white-12);
   box-shadow:
-    0 6px 22px rgba(0, 0, 0, 0.44),
-    0 12px 36px rgba(0, 0, 0, 0.34);
+    0 6px 22px var(--qj-black-40),
+    0 12px 36px var(--qj-black-32);
 }
 
 /* Inner input area */

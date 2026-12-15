@@ -75,6 +75,22 @@ describe("css scale discipline", () => {
     );
   });
 
+  it("does not add colour literals: pick a --qj-* semantic token or a --qj-gray-* / --qj-black-NN / --qj-white-NN step", () => {
+    // Ratchet. 1038 literals (170 distinct greys) collapsed onto 24 grays plus black and white alpha steps.
+    // What is left is chromatic (status, brand, syntax) and the legacy styles.css. Lower this when you remove some.
+    const COLOUR_LITERAL_CEILING = 388;
+    const literals = scan(
+      /#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?![0-9a-zA-Z_-])|(?<![\w-])(?:rgba?|hsla?)\(/g,
+    );
+    assert.ok(
+      literals.length <= COLOUR_LITERAL_CEILING,
+      `${literals.length} colour literals outside tokens.css, ceiling ${COLOUR_LITERAL_CEILING}. Use var(--qj-*) tokens; the newest are near:\n${literals
+        .slice(-5)
+        .map((h) => `  ${h.where}  ${h.text}`)
+        .join("\n")}`,
+    );
+  });
+
   it("only references --qj-fs-* and --qj-radius-* steps that tokens.css defines", () => {
     const defined = new Set([...tokensCss.matchAll(/(--qj-(?:fs|radius)-[\w-]+)\s*:/g)].map((m) => m[1]));
     assert.ok(defined.size >= 20, "tokens.css should define the type and radius scales");

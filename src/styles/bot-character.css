@@ -529,15 +529,15 @@
   --gal-ink-primary: #0f172a;
   --gal-ink-secondary: rgba(15, 23, 42, 0.66);
   --gal-ink-muted: rgba(15, 23, 42, 0.46);
-  --gal-card-bg: rgba(255, 255, 255, 0.74);
-  --gal-card-border: rgba(255, 255, 255, 0.88);
+  --gal-card-bg: var(--qj-white-75);
+  --gal-card-border: var(--qj-white-90);
   --gal-card-shadow:
     0 20px 48px -16px rgba(15, 23, 42, 0.12),
     0 0 0 1px rgba(15, 23, 42, 0.055);
-  --gal-dock-bg: rgba(255, 255, 255, 0.76);
+  --gal-dock-bg: var(--qj-white-75);
   --gal-sub-fill: rgba(15, 23, 42, 0.045);
   --gal-sub-hover: rgba(15, 23, 42, 0.08);
-  --gal-sub-active: rgba(255, 255, 255, 0.94);
+  --gal-sub-active: var(--qj-white-90);
   --gal-hairline: rgba(15, 23, 42, 0.075);
 
   position: relative;
@@ -559,13 +559,13 @@
   --gal-ink-secondary: rgba(226, 232, 240, 0.74);
   --gal-ink-muted: rgba(148, 163, 184, 0.62);
   --gal-card-bg: rgba(18, 21, 32, 0.74);
-  --gal-card-border: rgba(255, 255, 255, 0.13);
-  --gal-card-shadow: 0 24px 52px -16px rgba(0, 0, 0, 0.54);
+  --gal-card-border: var(--qj-white-12);
+  --gal-card-shadow: 0 24px 52px -16px var(--qj-black-50);
   --gal-dock-bg: rgba(18, 21, 32, 0.76);
-  --gal-sub-fill: rgba(255, 255, 255, 0.065);
-  --gal-sub-hover: rgba(255, 255, 255, 0.115);
-  --gal-sub-active: rgba(255, 255, 255, 0.16);
-  --gal-hairline: rgba(255, 255, 255, 0.09);
+  --gal-sub-fill: var(--qj-white-06);
+  --gal-sub-hover: var(--qj-white-12);
+  --gal-sub-active: var(--qj-white-16);
+  --gal-hairline: var(--qj-white-08);
 }
 
 @media (max-width: 920px) {
@@ -1413,7 +1413,7 @@
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: #ffffff;
+  background: var(--qj-gray-0);
   transform: translate3d(0, 0, 0);
   transition: transform 150ms ease-out;
 }
