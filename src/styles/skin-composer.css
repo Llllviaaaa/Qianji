@@ -394,10 +394,10 @@
   gap: 6px;
   padding: 14px 4px 10px;
   border: 1px solid var(--qj-border-default);
-  border-radius: var(--qj-radius-xl);
-  background: var(--muse-blur-pill-bg);
-  backdrop-filter: saturate(180%) blur(24px);
-  box-shadow: var(--muse-elevation-pill);
+  border-radius: var(--qj-radius-lg);
+  background: var(--qj-bg-surface);
+  backdrop-filter: none;
+  box-shadow: var(--qj-shadow-soft);
   transition:
     box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1),
     border-color 180ms ease,
@@ -406,8 +406,8 @@
 }
 
 :root[data-theme="dark"] .codex-shot .composer-card {
-  border-color: var(--qj-white-06);
-  box-shadow: var(--muse-elevation-pill);
+  border-color: var(--qj-border-default);
+  box-shadow: var(--qj-shadow-soft);
 }
 
 .codex-shot .composer-card:focus-within,
