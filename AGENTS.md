@@ -84,7 +84,14 @@ Whenever adding or renaming a desktop setting, update **all five** locations tog
 
 ---
 
-## 5. Verification Commands
+## 5. Branches & Pull Requests
+
+- `master` (default, release) and `develop` (integration) are protected: never push to either, and never force-push. Both change only through pull requests.
+- Cut topic branches from `develop` and open pull requests with base `develop`. Open a pull request into `master` only from `develop`; the "Only develop may merge into master" check rejects anything else.
+- Merge topic branches into `develop` with squash, and `develop` into `master` with a merge commit.
+- Work in a separate `git worktree` when the main checkout has unrelated uncommitted changes, instead of stashing or switching branches under them.
+
+## 6. Verification Commands
 
 Run these checks before completing changes:
 
