@@ -51,7 +51,6 @@
 .qj-chan-identity,
 .qj-chan-main,
 .qj-chan-link,
-.qj-chan-new,
 .qj-chan-action,
 .qj-chan-more {
   border: 0;
@@ -318,22 +317,6 @@
   color: var(--qj-text-muted);
   font-size: 12px;
   line-height: 1.6;
-}
-
-.qj-chan-new {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  height: 32px;
-  padding: 0 10px;
-  border-radius: 10px;
-  color: var(--qj-text-secondary);
-  font-size: 13px;
-  text-align: left;
-}
-
-.qj-chan-new:hover {
-  background: var(--qj-bg-hover);
 }
 
 /* ── Menus and dialogs ─────────────────────────────────────────────────── */

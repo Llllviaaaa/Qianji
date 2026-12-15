@@ -17,7 +17,8 @@ test("a channel keeps its group, color and instructions, and they survive a relo
   await app.getByRole("button", { name: "创建", exact: true }).click();
   await expect(channels.getByRole("region", { name: "千机开发" })).toBeVisible();
 
-  await app.getByTestId("bot-channel-new").click();
+  await channels.getByRole("button", { name: "新建频道或分组" }).click();
+  await app.getByRole("menuitem", { name: "新建频道" }).click();
   await app.getByRole("textbox", { name: "频道名称" }).fill("插件 打包");
   await app.getByRole("button", { name: "创建", exact: true }).click();
   await expect(row).toContainText("插件-打包");

@@ -34,7 +34,8 @@ test("Bot keeps main/side drafts, quotes and uploads separate across switches", 
   await expect(attachment).toBeVisible();
   await expect(quote).toBeVisible();
 
-  await app.getByTestId("bot-channel-new").click();
+  await app.getByRole("button", { name: "新建频道或分组" }).click();
+  await app.getByRole("menuitem", { name: "新建频道" }).click();
   await app.getByRole("textbox", { name: "频道名称" }).fill("发版 检查");
   await app.getByRole("button", { name: "创建", exact: true }).click();
   await expect(channelRow).toContainText("发版-检查");

@@ -213,15 +213,6 @@ export function BotSidebarChannels({ ctx }: { readonly ctx?: Context }): ReactEl
             {sections.filtering ? "没有匹配的频道" : "把一类事单独放进频道，主聊天就不会被刷乱"}
           </p>
         )}
-        <button
-          type="button"
-          className="qj-chan-new"
-          data-testid="bot-channel-new"
-          onClick={() => openDialog({ kind: "new-channel" })}
-        >
-          <Plus size={14} aria-hidden="true" />
-          新建频道
-        </button>
       </div>
 
       {menu?.kind === "add" && (

@@ -198,7 +198,7 @@ describe("Bot Mode Frontend Microkernel & 1:1 Muse Integration", () => {
 
     // The sidebar folds to a strip without the channel list
     expect(botHtml).toContain("主聊天");
-    expect(botHtml).toContain("新建频道");
+    expect(botHtml).toContain('aria-label="新建频道或分组"');
     patchBotUi({ sidebarCollapsed: true });
     expect(harness.renderHtml()).not.toContain('data-testid="bot-channels"');
     expect(harness.renderHtml()).toContain('aria-label="展开侧栏"');
