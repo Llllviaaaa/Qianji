@@ -11,7 +11,8 @@ test("primary sidebar stretches full height, pins Settings footer at bottom, and
   const homeMetrics = await app.evaluate(() => {
     const vh = window.innerHeight;
     const panel = document.querySelector(".primary-sidebar-panel") as HTMLElement | null;
-    const sidebar = document.querySelector(".primary-sidebar-panel .sidebar.codex-sidebar") as HTMLElement | null;
+    // The column is nav rows, the session list and Settings; the list is only its flexible middle row.
+    const sidebar = document.querySelector(".primary-sidebar-panel .pid-shell-sidebar") as HTMLElement | null;
     const scroll = document.querySelector(".sidebar-scroll") as HTMLElement | null;
     const footer = document.querySelector(".sidebar-footer.codex-footer") as HTMLElement | null;
     const composer = document.querySelector(".dsh-claude-home-composer-wrap .composer-area.codex-composer") as HTMLElement | null;

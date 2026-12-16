@@ -22,29 +22,120 @@
   --font-prose: var(--font-ui);
   --code-font: "JetBrains Mono Variable", "JetBrains Mono", "Cascadia Code", "SF Mono", "Fira Code", Consolas, "Liberation Mono", Menlo, Courier, monospace;
 
+  /*
+   * Type scale. Host styles pick a step; they do not write a pixel value, so the
+   * whole UI keeps one set of sizes (no 11.5px / 12.5px / 13.5px in between).
+   * 12-13px carry most UI text, 14-15px titles, 18px and up are rare.
+   */
+  --qj-fs-3xs: 10px;
+  --qj-fs-2xs: 11px;
+  --qj-fs-xs: 12px;
+  --qj-fs-sm: 13px;
+  --qj-fs-md: 14px;
+  --qj-fs-lg: 15px;
+  --qj-fs-xl: 16px;
+  --qj-fs-2xl: 18px;
+  --qj-fs-3xl: 20px;
+  --qj-fs-4xl: 22px;
+  --qj-fs-5xl: 24px;
+  --qj-fs-6xl: 28px;
+  --qj-fs-display: 34px;
+
+  /*
+   * Radius scale: 2xs chips and tags, xs small controls, sm buttons and fields,
+   * md menus and cards, lg panels and the composer, xl dialogs. Circles use 50%.
+   * `sm`, `md` and `lg` are defined with the semantic tokens below.
+   */
+  --qj-radius-2xs: 4px;
+  --qj-radius-xs: 6px;
+  --qj-radius-xl: 24px;
+  --qj-radius-pill: 9999px;
+
+  /*
+   * Neutral palette. Constants: they do not change with the theme. Semantic tokens
+   * (--qj-bg-*, --qj-text-*, --qj-border-*, --qj-status-*) pick from here per theme.
+   * Grays are numbered by darkness: 0 is white, 1000 is black.
+   * --qj-black-NN / --qj-white-NN are black / white at NN% opacity.
+   */
+  --qj-gray-0: #ffffff;
+  --qj-gray-40: #f5f6f7;
+  --qj-gray-70: #ececef;
+  --qj-gray-120: #dedfe3;
+  --qj-gray-180: #cfd1d6;
+  --qj-gray-230: #c4c4c8;
+  --qj-gray-270: #b5bac3;
+  --qj-gray-300: #b0b0b6;
+  --qj-gray-360: #a1a1aa;
+  --qj-gray-400: #8f96a3;
+  --qj-gray-430: #8b8f97;
+  --qj-gray-480: #7f848e;
+  --qj-gray-510: #777b83;
+  --qj-gray-550: #71717a;
+  --qj-gray-590: #5f6575;
+  --qj-gray-610: #5f6068;
+  --qj-gray-640: #545769;
+  --qj-gray-670: #52525b;
+  --qj-gray-700: #474b54;
+  --qj-gray-740: #3f3f46;
+  --qj-gray-800: #303238;
+  --qj-gray-850: #232529;
+  --qj-gray-900: #18181b;
+  --qj-gray-1000: #000000;
+
+  --qj-black-02: rgba(0, 0, 0, 0.02);
+  --qj-black-04: rgba(0, 0, 0, 0.04);
+  --qj-black-06: rgba(0, 0, 0, 0.06);
+  --qj-black-08: rgba(0, 0, 0, 0.08);
+  --qj-black-10: rgba(0, 0, 0, 0.1);
+  --qj-black-12: rgba(0, 0, 0, 0.12);
+  --qj-black-16: rgba(0, 0, 0, 0.16);
+  --qj-black-20: rgba(0, 0, 0, 0.2);
+  --qj-black-25: rgba(0, 0, 0, 0.25);
+  --qj-black-32: rgba(0, 0, 0, 0.32);
+  --qj-black-40: rgba(0, 0, 0, 0.4);
+  --qj-black-50: rgba(0, 0, 0, 0.5);
+  --qj-black-60: rgba(0, 0, 0, 0.6);
+  --qj-black-75: rgba(0, 0, 0, 0.75);
+  --qj-black-90: rgba(0, 0, 0, 0.9);
+  --qj-white-02: rgba(255, 255, 255, 0.02);
+  --qj-white-04: rgba(255, 255, 255, 0.04);
+  --qj-white-06: rgba(255, 255, 255, 0.06);
+  --qj-white-08: rgba(255, 255, 255, 0.08);
+  --qj-white-10: rgba(255, 255, 255, 0.1);
+  --qj-white-12: rgba(255, 255, 255, 0.12);
+  --qj-white-16: rgba(255, 255, 255, 0.16);
+  --qj-white-20: rgba(255, 255, 255, 0.2);
+  --qj-white-25: rgba(255, 255, 255, 0.25);
+  --qj-white-32: rgba(255, 255, 255, 0.32);
+  --qj-white-40: rgba(255, 255, 255, 0.4);
+  --qj-white-50: rgba(255, 255, 255, 0.5);
+  --qj-white-60: rgba(255, 255, 255, 0.6);
+  --qj-white-75: rgba(255, 255, 255, 0.75);
+  --qj-white-90: rgba(255, 255, 255, 0.9);
+
   /* ── Authoritative `--qj-*` Semantic Tokens (Dark Default) ── */
-  --qj-bg-app: #090a0d;
+  --qj-bg-app: #0f0f10;
   --qj-bg-canvas: var(--qj-bg-app);
-  --qj-bg-sidebar: #13151b;
-  --qj-bg-surface: #13151b;
-  --qj-bg-subtle: #171a21;
-  --qj-bg-elevated: #1b1e26;
+  --qj-bg-sidebar: #151516;
+  --qj-bg-surface: #151516;
+  --qj-bg-subtle: #1a1a1c;
+  --qj-bg-elevated: #222224;
   --qj-bg-hover: rgba(255, 255, 255, 0.06);
   --qj-bg-active: rgba(255, 255, 255, 0.1);
   /* Buttons, selects and chips that sit on a soft card: lighter than the card in dark, white in light. */
-  --qj-bg-control: #323438;
+  --qj-bg-control: #2a2a2c;
 
   --qj-text-primary: #f2f3f5;
-  --qj-text-secondary: #8e929b;
-  --qj-text-muted: #7c808a;
-  --qj-text-inverse: #090a0d;
+  --qj-text-secondary: #a2a3a8;
+  --qj-text-muted: #77787d;
+  --qj-text-inverse: #0f0f10;
 
   --qj-border-subtle: rgba(255, 255, 255, 0.07);
-  --qj-border-default: rgba(255, 255, 255, 0.11);
+  --qj-border-default: rgba(255, 255, 255, 0.1);
   --qj-border-strong: rgba(255, 255, 255, 0.17);
 
   --qj-brand-primary: #f2f3f5;
-  --qj-brand-contrast: #090a0d;
+  --qj-brand-contrast: #0f0f10;
   --qj-brand-hover: color-mix(in srgb, var(--qj-brand-primary) 88%, #ffffff);
   --qj-brand-soft: color-mix(in srgb, var(--qj-brand-primary) 14%, transparent);
 
@@ -55,21 +146,27 @@
 
   --qj-font-sans: var(--font-ui);
   --qj-font-mono: var(--code-font);
+  /* Display serif: the home greeting only. Anything the face lacks falls through to the system serif. */
+  --qj-font-serif: "Noto Serif SC Variable", "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif;
   --qj-radius-sm: 8px;
   --qj-radius-md: 12px;
   --qj-radius-lg: 16px;
   --qj-shadow-sm: 0 0 0 0 transparent;
-  --qj-shadow-md: 0 0 0 1px rgba(255, 255, 255, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.12);
-  /* Material: a hairline ring plus stacked soft shadows, lit from above. */
-  /* Dark surfaces gain depth from lightness steps and a translucent rim, never from black shadows. */
-  --qj-shadow-raised: 0 0 0 1px rgba(255, 255, 255, 0.08);
-  --qj-shadow-float: 0 0 0 1px rgba(255, 255, 255, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.14);
-  --qj-shadow-sheet: 0 0 0 1px rgba(255, 255, 255, 0.08);
-  --qj-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.14);
-  --qj-bg-float: #13151b;
-  /* Surface sheen: light falls from the top edge; adds depth without a shadow. */
-  --qj-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0) 48%);
-  --qj-hairline: rgba(255, 255, 255, 0.08);
+  --qj-shadow-md: 0 0 0 1px rgba(255, 255, 255, 0.08);
+  /*
+   * Flat ink. Surfaces are told apart by a fill step or a hairline, not by gloss: no inner
+   * highlight, no sheen, no stacked shadows. Only things that float over content (menus, popovers,
+   * dialogs) cast a shadow, and they cast one.
+   */
+  --qj-shadow-raised: 0 0 0 0 transparent;
+  --qj-shadow-float: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 8px 24px rgba(0, 0, 0, 0.45);
+  --qj-shadow-sheet: 0 0 0 0 transparent;
+  /* The one object that is meant to look liftable: the composer. A hairline border plus this. */
+  --qj-shadow-soft: 0 8px 24px rgba(0, 0, 0, 0.4);
+  --qj-highlight: 0 0 0 0 transparent;
+  --qj-bg-float: #151516;
+  --qj-sheen: none;
+  --qj-hairline: rgba(255, 255, 255, 0.1);
   --qj-focus-ring: 0 0 0 3px color-mix(in srgb, var(--qj-brand-primary) 30%, transparent);
 
   /* ── Legacy Palette Aliases → `--qj-*` ── */
@@ -165,31 +262,32 @@
 
 :root[data-theme="light"] {
   /* ── Authoritative `--qj-*` Semantic Tokens (Light Mode) ── */
-  --qj-shadow-raised: 0 0 0 0.5px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.05);
-  --qj-shadow-float: 0 0 0 0.5px rgba(0, 0, 0, 0.06), 0 2px 6px rgba(0, 0, 0, 0.04), 0 12px 32px rgba(0, 0, 0, 0.08);
-  --qj-shadow-sheet: 0 0 0 0.5px rgba(0, 0, 0, 0.07), 0 1px 3px rgba(0, 0, 0, 0.04), 0 10px 30px rgba(0, 0, 0, 0.05);
-  --qj-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  --qj-shadow-raised: 0 0 0 0 transparent;
+  --qj-shadow-float: 0 0 0 1px rgba(17, 18, 20, 0.08), 0 8px 24px rgba(17, 18, 20, 0.08);
+  --qj-shadow-sheet: 0 0 0 0 transparent;
+  --qj-shadow-soft: 0 1px 2px rgba(17, 18, 20, 0.04), 0 8px 24px rgba(17, 18, 20, 0.05);
+  --qj-highlight: 0 0 0 0 transparent;
   --qj-bg-float: #ffffff;
-  --qj-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0), rgba(0, 0, 0, 0.018));
-  --qj-hairline: rgba(0, 0, 0, 0.07);
+  --qj-sheen: none;
+  --qj-hairline: rgba(17, 18, 20, 0.09);
   --qj-bg-app: #ffffff;
   --qj-bg-canvas: var(--qj-bg-app);
-  --qj-bg-sidebar: #f5f5f7;
+  --qj-bg-sidebar: #fafafa;
   --qj-bg-surface: #ffffff;
-  --qj-bg-subtle: #f5f5f7;
-  --qj-bg-elevated: #ebebf0;
-  --qj-bg-hover: rgba(0, 0, 0, 0.045);
-  --qj-bg-active: rgba(0, 0, 0, 0.075);
+  --qj-bg-subtle: #f5f5f5;
+  --qj-bg-elevated: #ececec;
+  --qj-bg-hover: rgba(17, 18, 20, 0.05);
+  --qj-bg-active: rgba(17, 18, 20, 0.085);
   --qj-bg-control: #ffffff;
 
   --qj-text-primary: #111214;
-  --qj-text-secondary: #636368;
-  --qj-text-muted: #6e6e73;
+  --qj-text-secondary: #55565a;
+  --qj-text-muted: #7d7e82;
   --qj-text-inverse: #ffffff;
 
-  --qj-border-subtle: rgba(0, 0, 0, 0.06);
-  --qj-border-default: rgba(0, 0, 0, 0.09);
-  --qj-border-strong: rgba(0, 0, 0, 0.15);
+  --qj-border-subtle: rgba(17, 18, 20, 0.06);
+  --qj-border-default: rgba(17, 18, 20, 0.09);
+  --qj-border-strong: rgba(17, 18, 20, 0.16);
 
   --qj-brand-primary: #111214;
   --qj-brand-contrast: #ffffff;

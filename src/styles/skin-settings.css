@@ -19,14 +19,9 @@
   display: grid;
   place-items: center;
   padding: 20px 24px;
-  background: var(--muse-dialog-scrim, rgba(17, 17, 18, 0.22));
+  background: var(--muse-dialog-scrim, var(--qj-black-20));
   backdrop-filter: saturate(140%) blur(5px);
   -webkit-backdrop-filter: saturate(140%) blur(5px);
-}
-
-/* The full-page form stops at the icon rail, which stays usable. */
-.app-shell:has(.pid-rail) .settings-backdrop.is-page {
-  left: 40px !important;
 }
 
 .settings-backdrop.is-page {
@@ -44,11 +39,11 @@
   display: grid;
   grid-template-columns: 204px minmax(0, 1fr);
   border: 0;
-  border-radius: 28px;
+  border-radius: var(--qj-radius-xl);
   background: var(--muse-dialog-bg, var(--app));
   color: var(--text);
   font-family: var(--font-ui);
-  font-size: 13.5px;
+  font-size: var(--qj-fs-md);
   box-shadow: var(--muse-elevation-dialog);
   overflow: hidden;
 }
@@ -74,7 +69,7 @@
   .settings-center:not(.is-page) {
     width: calc(var(--ui-vw, 100vw) - 20px);
     height: calc(var(--ui-vh, 100vh) - 54px);
-    border-radius: 22px;
+    border-radius: var(--qj-radius-xl);
     grid-template-columns: 164px minmax(0, 1fr);
   }
   .settings-center.is-page {
@@ -82,7 +77,7 @@
   }
   .settings-center.is-page .settings-content {
     margin: 0 6px 6px 0;
-    border-radius: 10px;
+    border-radius: var(--qj-radius-md);
   }
 }
 
@@ -100,26 +95,26 @@
 }
 
 .settings-center.is-page .settings-navigation {
-  padding: 12px 12px 14px;
+  padding: 8px 8px 12px;
   background: var(--sidebar-bg);
-  border-right: 0;
+  border-right: 1px solid var(--qj-border-default);
 }
 
 .settings-back-btn {
   width: 100%;
-  height: 34px;
-  margin-bottom: 10px;
-  padding: 0 10px;
+  height: 32px;
+  margin-bottom: 8px;
+  padding: 0 8px;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--qj-radius-sm);
   display: inline-flex;
   align-items: center;
   gap: 8px;
   background: transparent;
   color: var(--text-2);
   font-family: inherit;
-  font-size: 13px;
-  font-weight: 540;
+  font-size: var(--qj-fs-sm);
+  font-weight: 500;
   text-align: left;
   cursor: pointer;
   transition: background-color 130ms ease, color 130ms ease, transform 120ms ease;
@@ -137,18 +132,18 @@
 .settings-modal-brand {
   padding: 2px 12px 16px;
   color: var(--text);
-  font-size: 17px;
-  font-weight: 650;
+  font-size: var(--qj-fs-2xl);
+  font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.25;
 }
 
 .settings-center.is-page .settings-modal-brand {
-  padding: 4px 12px 8px;
+  padding: 12px 8px 4px;
   color: var(--text-3);
-  font-size: 11.5px;
-  font-weight: 600;
-  letter-spacing: 0.01em;
+  font-size: var(--qj-fs-xs);
+  font-weight: 500;
+  letter-spacing: 0;
 }
 
 .settings-nav-scroll {
@@ -156,7 +151,7 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
   padding: 0;
   overflow-y: auto;
 }
@@ -164,17 +159,17 @@
 :is(.settings-nav-scroll, .settings-nav-group) > button {
   position: relative;
   width: 100%;
-  height: 36px;
+  height: 32px;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 0 12px;
+  padding: 0 8px;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--qj-radius-sm);
   background: transparent !important;
   color: var(--text-2);
   font-family: inherit;
-  font-size: 13.5px;
+  font-size: var(--qj-fs-sm);
   font-weight: 500;
   text-align: left;
   cursor: pointer;
@@ -188,7 +183,6 @@
 
 :is(.settings-nav-scroll, .settings-nav-group) > button.active {
   color: var(--text);
-  font-weight: 600;
 }
 
 :is(.settings-nav-scroll, .settings-nav-group) > button > svg,
@@ -211,8 +205,8 @@
 .settings-nav-pill {
   position: absolute;
   inset: 0;
-  border-radius: 12px;
-  background: var(--muse-soft-fill-hover, rgba(17, 17, 18, 0.068));
+  border-radius: var(--qj-radius-sm);
+  background: var(--qj-bg-active);
   border: 0;
   box-shadow: none;
   z-index: 0;
@@ -229,18 +223,18 @@
 
 .settings-nav-app {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: var(--qj-fs-2xs);
   white-space: nowrap;
 }
 
 .settings-nav-footer kbd {
   padding: 2px 7px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--qj-radius-pill);
   background: var(--muse-soft-fill);
   color: var(--text-3);
   font-family: var(--code-font);
-  font-size: 10.5px;
+  font-size: var(--qj-fs-2xs);
   line-height: 1.4;
 }
 
@@ -259,11 +253,11 @@
 }
 
 .settings-center.is-page .settings-content {
-  margin: 0 8px 8px 0;
-  border: 1px solid var(--pi-stage-border, var(--border));
-  border-radius: 12px;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
   background: var(--dsh-claude-canvas, var(--app));
-  box-shadow: var(--pi-shadow-stage);
+  box-shadow: none;
 }
 
 .settings-stage-header {
@@ -304,14 +298,14 @@
 .settings-header-titles h1 {
   margin: 0;
   color: var(--text);
-  font-size: 19px;
+  font-size: var(--qj-fs-3xl);
   font-weight: 600;
-  letter-spacing: -0.02em;
+  letter-spacing: 0;
   line-height: 1.25;
 }
 
 .settings-center.is-page .settings-header-titles h1 {
-  font-size: 22px;
+  font-size: var(--qj-fs-4xl);
 }
 
 .settings-header-actions {
@@ -325,16 +319,16 @@
   height: 30px;
   padding: 0 11px;
   border: 0;
-  border-radius: 9999px;
+  border-radius: var(--qj-radius-sm);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5.5px;
+  gap: 6px;
   background: var(--qj-bg-control);
   color: var(--text-2);
   font-family: inherit;
-  font-size: 12px;
-  font-weight: 540;
+  font-size: var(--qj-fs-xs);
+  font-weight: 500;
   white-space: nowrap;
   box-shadow: var(--muse-elevation-pill);
   cursor: pointer;
@@ -356,7 +350,7 @@
   height: 30px;
   padding: 0;
   border: 0;
-  border-radius: 9999px;
+  border-radius: var(--qj-radius-pill);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -425,12 +419,12 @@
   max-width: 60ch;
   margin: 0;
   color: var(--text-2);
-  font-size: 13.5px;
+  font-size: var(--qj-fs-sm);
   line-height: 1.55;
   text-wrap: pretty;
 }
 
-/* ── Muse Borderless Soft Grouped Cards (`rounded-16`) ─────────────── */
+/* ── Grouped settings: hairline rows on the page, no filled cards ───── */
 
 .settings-layered-section {
   display: flex;
@@ -440,20 +434,20 @@
 
 .settings-layered-section > h2 {
   margin: 0;
-  /* Aligns with the row text below (rows pad 18px), not with the card edge. */
-  padding: 0 18px;
-  color: var(--text-2);
-  font-size: 12.5px;
+  padding: 0;
+  color: var(--text);
+  font-size: var(--qj-fs-lg);
   font-weight: 600;
   letter-spacing: 0;
 }
 
+/* The section is the card: rows sit on the page between two hairlines. */
 .settings-soft-card {
-  border-radius: 14px;
+  border-radius: 0;
   border: 0;
-  background-color: var(--muse-soft-fill);
-  background-image: var(--qj-sheen);
-  box-shadow: var(--qj-highlight), 0 0 0 0.5px var(--qj-hairline);
+  border-block: 1px solid var(--qj-border-default);
+  background: transparent;
+  box-shadow: none;
   overflow: visible;
 }
 
@@ -463,17 +457,17 @@
   align-items: center;
   justify-content: space-between;
   gap: 20px;
-  padding: 14px 18px;
+  padding: 16px 0;
 }
 
 .setting-row + .setting-row::before {
   content: "";
   position: absolute;
   top: 0;
-  left: 18px;
-  right: 18px;
+  left: 0;
+  right: 0;
   height: 1px;
-  background: linear-gradient(90deg, transparent, var(--qj-hairline) 6%, var(--qj-hairline) 94%, transparent);
+  background: var(--qj-border-default);
 }
 
 .setting-row > span {
@@ -486,14 +480,14 @@
 
 .setting-row strong {
   color: var(--text);
-  font-size: 13.5px;
-  font-weight: 580;
+  font-size: var(--qj-fs-md);
+  font-weight: 500;
   line-height: 1.35;
 }
 
 .setting-row small {
   color: var(--text-2);
-  font-size: 12.5px;
+  font-size: var(--qj-fs-sm);
   line-height: 1.5;
   text-wrap: pretty;
 }
@@ -518,14 +512,14 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 0 13px;
+  padding: 0 10px 0 12px;
   border: 0;
-  border-radius: 9999px;
+  border-radius: var(--qj-radius-sm);
   background: var(--qj-bg-control);
   color: var(--text);
   font-family: inherit;
-  font-size: 12.5px;
-  font-weight: 520;
+  font-size: var(--qj-fs-sm);
+  font-weight: 500;
   cursor: pointer;
   box-shadow: var(--muse-elevation-pill);
   transition: transform 130ms ease, background-color 130ms ease;
@@ -556,7 +550,7 @@
   overflow-y: auto;
   padding: 5px;
   border: 0;
-  border-radius: 16px;
+  border-radius: var(--qj-radius-lg);
   background: var(--panel);
   box-shadow: var(--muse-elevation-popover);
   display: flex;
@@ -573,11 +567,11 @@
   gap: 10px;
   padding: 5px 11px;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--qj-radius-md);
   background: transparent;
   color: var(--text-2);
   font-family: inherit;
-  font-size: 12.5px;
+  font-size: var(--qj-fs-sm);
   text-align: left;
   cursor: pointer;
 }
@@ -599,15 +593,15 @@
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  padding: 3px;
+  padding: 2px;
   border: 0;
-  border-radius: 9999px;
-  background: var(--muse-soft-fill-hover);
+  border-radius: var(--qj-radius-sm);
+  background: var(--qj-bg-hover);
 }
 
 .settings-segmented.compact {
-  padding: 3px;
-  border-radius: 9999px;
+  padding: 2px;
+  border-radius: var(--qj-radius-sm);
 }
 
 .settings-segmented > button {
@@ -619,12 +613,12 @@
   gap: 5px;
   padding: 0 11px;
   border: 0;
-  border-radius: 9999px;
+  border-radius: var(--qj-radius-xs);
   background: transparent;
   color: var(--text-2);
   font-family: inherit;
-  font-size: 12px;
-  font-weight: 560;
+  font-size: var(--qj-fs-sm);
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
   transition: color 130ms ease;
@@ -641,7 +635,6 @@
 
 .settings-segmented > button.active {
   color: var(--text);
-  font-weight: 560;
 }
 
 .settings-segmented > button > span:not(.settings-segmented-thumb),
@@ -653,14 +646,14 @@
 .settings-segmented-thumb {
   position: absolute;
   inset: 0;
-  border-radius: 9999px;
+  border-radius: var(--qj-radius-xs);
   background: var(--panel);
   box-shadow: var(--muse-elevation-pill);
   z-index: 0;
 }
 
 :root[data-theme="dark"] .settings-segmented-thumb {
-  background: #36383d;
+  background: var(--qj-gray-800);
 }
 
 /* ── Muse Accent Switch ────────────────────────────────────────────── */
@@ -672,8 +665,8 @@
   flex-shrink: 0;
   padding: 0;
   border: 0;
-  border-radius: 9999px;
-  background: var(--muse-soft-fill-strong, rgba(17, 17, 18, 0.14));
+  border-radius: var(--qj-radius-pill);
+  background: var(--muse-soft-fill-strong, var(--qj-black-16));
   cursor: pointer;
   transition: background-color 160ms cubic-bezier(0.16, 1, 0.3, 1), opacity 130ms ease;
 }
@@ -684,9 +677,9 @@
   left: 3px;
   width: 16px;
   height: 16px;
-  border-radius: 9999px;
-  background: #ffffff;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+  border-radius: var(--qj-radius-pill);
+  background: var(--qj-gray-0);
+  box-shadow: 0 1px 3px var(--qj-black-20);
   transition: transform 170ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -696,7 +689,7 @@
 
 .settings-switch.on > span {
   transform: translateX(16px);
-  background: var(--qj-brand-contrast, #ffffff);
+  background: var(--qj-brand-contrast, var(--qj-gray-0));
 }
 
 .settings-switch:disabled {
@@ -715,10 +708,10 @@
   gap: 6px;
   height: 32px;
   padding: 0 14px;
-  border-radius: 9999px;
+  border-radius: var(--qj-radius-sm);
   font-family: inherit;
-  font-size: 12.5px;
-  font-weight: 560;
+  font-size: var(--qj-fs-sm);
+  font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
   transition: background-color 130ms ease, color 130ms ease, opacity 130ms ease, transform 120ms ease;
@@ -795,9 +788,9 @@
   flex-direction: column;
   gap: 10px;
   padding: 10px;
-  border: 1.5px solid transparent;
-  border-radius: 16px;
-  background: var(--muse-soft-fill);
+  border: 1px solid var(--qj-border-default);
+  border-radius: var(--qj-radius-md);
+  background: transparent;
   color: var(--text);
   font-family: inherit;
   text-align: left;
@@ -806,17 +799,13 @@
 }
 
 .theme-mode-card:hover:not(.active) {
-  background: var(--muse-soft-fill-hover);
+  background: var(--qj-bg-hover);
 }
 
 .theme-mode-card.active {
   border-color: var(--accent);
-  background: var(--panel);
-  box-shadow: var(--muse-elevation-pill);
-}
-
-:root[data-theme="dark"] .theme-mode-card.active {
-  background: #282a2e;
+  background: transparent;
+  box-shadow: 0 0 0 1px var(--accent);
 }
 
 .theme-preview-window,
@@ -824,7 +813,7 @@
   position: relative;
   width: 100%;
   height: 78px;
-  border-radius: 11px;
+  border-radius: var(--qj-radius-md);
   overflow: hidden;
   border: 1px solid var(--muse-divider);
 }
@@ -835,7 +824,7 @@
 }
 
 .theme-preview-window.is-light {
-  background: #f5f5f7;
+  background: var(--qj-gray-40); /* close to the light palette's sidebar */
 }
 
 .theme-preview-window.is-light .tp-sidebar {
@@ -843,30 +832,30 @@
 }
 
 .theme-preview-window.is-light .tp-stage {
-  background: #ffffff;
-  border: 1px solid rgba(0, 0, 0, 0.09);
+  background: var(--qj-gray-0);
+  border-left: 1px solid var(--qj-black-08);
 }
 
 .theme-preview-window.is-light .tp-dot,
 .theme-preview-window.is-light .tp-line {
-  background: rgba(17, 17, 18, 0.14);
+  background: var(--qj-black-16);
 }
 
 .theme-preview-window.is-light .tp-bubble-user {
-  background: #ebebf0;
+  background: var(--qj-gray-70);
 }
 
 .theme-preview-window.is-light .tp-bubble-agent {
-  background: #f5f5f7;
+  background: var(--qj-gray-40);
 }
 
 .theme-preview-window.is-light .tp-composer {
-  background: #ffffff;
-  border: 1px solid rgba(0, 0, 0, 0.09);
+  background: var(--qj-gray-0);
+  border: 1px solid var(--qj-black-08);
 }
 
 .theme-preview-window.is-dark {
-  background: #13151b;
+  background: #151516; /* the dark palette's sidebar */
 }
 
 .theme-preview-window.is-dark .tp-sidebar {
@@ -874,26 +863,26 @@
 }
 
 .theme-preview-window.is-dark .tp-stage {
-  background: #090a0d;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #0f0f10;
+  border-left: 1px solid var(--qj-white-08);
 }
 
 .theme-preview-window.is-dark .tp-dot,
 .theme-preview-window.is-dark .tp-line {
-  background: rgba(255, 255, 255, 0.16);
+  background: var(--qj-white-16);
 }
 
 .theme-preview-window.is-dark .tp-bubble-user {
-  background: #1b1e26;
+  background: #222224;
 }
 
 .theme-preview-window.is-dark .tp-bubble-agent {
-  background: #171a21;
+  background: #1a1a1c;
 }
 
 .theme-preview-window.is-dark .tp-composer {
-  background: #13151b;
-  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: #151516;
+  border: 1px solid var(--qj-white-08);
 }
 
 .tp-sidebar {
@@ -906,20 +895,20 @@
 .tp-dot {
   width: 7px;
   height: 7px;
-  border-radius: 999px;
+  border-radius: var(--qj-radius-pill);
   margin-bottom: 2px;
 }
 
 .tp-line {
   height: 4px;
   width: 82%;
-  border-radius: 999px;
+  border-radius: var(--qj-radius-pill);
 }
 
 .tp-stage {
-  margin: 4px 4px 4px 0;
+  margin: 0;
   padding: 7px 8px 6px;
-  border-radius: 6px;
+  border-radius: 0;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -930,20 +919,20 @@
   align-self: flex-end;
   width: 48%;
   height: 11px;
-  border-radius: 999px 999px 3px 999px;
+  border-radius: var(--qj-radius-pill) var(--qj-radius-pill) 3px var(--qj-radius-pill);
 }
 
 .tp-bubble-agent {
   align-self: flex-start;
   width: 64%;
   height: 11px;
-  border-radius: 999px 999px 999px 3px;
+  border-radius: var(--qj-radius-pill) var(--qj-radius-pill) var(--qj-radius-pill) 3px;
 }
 
 .tp-composer {
   width: 100%;
   height: 14px;
-  border-radius: 999px;
+  border-radius: var(--qj-radius-pill);
 }
 
 .theme-preview-system-split > .theme-preview-window {
@@ -986,15 +975,15 @@
 }
 
 .theme-mode-label {
-  font-size: 12.5px;
-  font-weight: 560;
+  font-size: var(--qj-fs-sm);
+  font-weight: 500;
   color: var(--text);
 }
 
 .theme-mode-check {
   width: 17px;
   height: 17px;
-  border-radius: 999px;
+  border-radius: var(--qj-radius-pill);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1015,7 +1004,7 @@
   min-width: 96px;
   height: 32px;
   padding: 0 11px;
-  border-radius: 9px;
+  border-radius: var(--qj-radius-sm);
   border: 1px solid var(--qj-border-default);
   background: var(--qj-bg-surface);
   color: var(--qj-text-primary);
@@ -1035,8 +1024,8 @@
 
 .settings-shortcut-recorder > kbd {
   font-family: var(--qj-font-mono);
-  font-size: 12px;
-  font-weight: 550;
+  font-size: var(--qj-fs-xs);
+  font-weight: 500;
   color: inherit;
   background: transparent;
   border: 0;

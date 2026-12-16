@@ -107,7 +107,7 @@ test("switch settings between standalone page and centered modal", async ({ app 
   await expect(app.getByRole("region", { name: "设置" })).toHaveAttribute("data-settings-mode", "page");
 });
 
-test("a full page and settings share the rail and give the work area back to the page", async ({ app }) => {
+test("a full page shares the rail; settings covers the window and hands it back", async ({ app }) => {
   const rail = (name: string) => app.locator(".pid-rail").getByRole("button", { name, exact: true });
   await app.locator('.pid-wb-topbar-controls [data-wb-tab="files"]').click();
   await expect(app.locator(".pid-right-workbench")).toBeVisible();
@@ -129,23 +129,23 @@ test("a full page and settings share the rail and give the work area back to the
   await rail("扩展插件").click();
   await expect(app.locator(".plugins-hub-page .plugin-market-nav h1")).toHaveText("扩展插件");
 
-  // Settings stops at the rail, which marks it as the current page and still navigates.
+  // Settings covers the whole window under the title bar (no strip left beside it) and the rail
+  // marks it as the current page. 返回应用 hands back the page that was open underneath.
   await rail("设置").click();
   await expect(app.getByTestId("core-settings-shell")).toBeVisible();
   await expect(rail("设置")).toHaveAttribute("aria-current", "page");
   await expect(rail("扩展插件")).not.toHaveAttribute("aria-current", "page");
-  const railBox = await app.locator(".pid-rail").boundingBox();
   const settingsBox = await app.getByTestId("core-settings-backdrop").boundingBox();
-  expect(railBox && settingsBox && settingsBox.x).toBeGreaterThanOrEqual((railBox?.x ?? 0) + (railBox?.width ?? 0) - 1);
+  expect(settingsBox?.x).toBe(0);
+  await app.getByRole("button", { name: "返回应用" }).click();
+  await expect(app.getByTestId("core-settings-shell")).toHaveCount(0);
+  await expect(app.locator(".plugins-hub-page")).toBeVisible();
 
   await rail("定时任务").click();
-  await expect(app.getByTestId("core-settings-shell")).toHaveCount(0);
   await expect(app.locator(".scheduled-tasks-page")).toBeVisible();
 
-  // 会话 leaves settings and the page together, and the workbench comes back.
-  await rail("设置").click();
+  // 会话 leaves the page, and the workbench comes back.
   await rail("会话").click();
-  await expect(app.getByTestId("core-settings-shell")).toHaveCount(0);
   await expect(app.locator(".scheduled-tasks-page")).toHaveCount(0);
   await expect(app.locator(".pid-right-workbench")).toBeVisible();
 });
