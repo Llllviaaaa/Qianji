@@ -1,0 +1,286 @@
+/*
+ * The docked sidebar: one column, four zones.
+ *
+ *   1. Actions   – New session, Search. What you do most, so first and the same size as a row.
+ *   2. Navigate  – the pinned plugin entries, as labelled rows.
+ *   3. Content   – the Bot list and the workspaces/sessions, in the one scrolling region.
+ *   4. Settings  – pinned to the bottom.
+ *
+ * Every row in zones 1-2 shares one metric (32px, 13px/500, 16px icon, 8px inset), so the eye reads
+ * the column as a list rather than as separate boxes. Zone 3 gets a hairline above it and its
+ * section labels share one style. Folded and preview states keep the 40px icon rail
+ * (sidebar-rail.css); everything here only applies while the list is docked.
+ *
+ * This is pure CSS over the existing markup: the aside is flattened with `display: contents` so its
+ * three children (search, new session, scroll area) can be placed in the same grid as the rail's
+ * two groups, without moving any plugin-owned DOM.
+ */
+
+.codex-shot .primary-sidebar-panel.open {
+  --pid-rail-width: 0px;
+  border-right: 1px solid var(--qj-border-default);
+}
+
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] {
+  --sb-inset: 8px;
+  --sb-row: 32px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  align-content: start;
+}
+
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] > .pid-rail,
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] > .sidebar.codex-sidebar {
+  display: contents;
+}
+
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] .pid-rail::after {
+  content: none;
+}
+
+/* ── Placement ────────────────────────────────────────────────────────── */
+
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] .pid-sidebar-new-session {
+  grid-row: 1;
+  margin: 0;
+  padding: var(--sb-inset) var(--sb-inset) 2px;
+}
+
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] .sidebar-search-row {
+  grid-row: 2;
+  margin: 0;
+  padding: 0 var(--sb-inset);
+}
+
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] .pid-rail-group:first-child {
+  grid-row: 3;
+  overflow: visible;
+  padding: 12px var(--sb-inset) 12px;
+}
+
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] .pid-sidebar-scroll-area {
+  grid-row: 4;
+  margin: 0 var(--sb-inset);
+  padding-top: 8px;
+  border-top: 1px solid var(--qj-border-default);
+}
+
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] .pid-rail-group:last-child {
+  grid-row: 5;
+  padding: 0 var(--sb-inset) var(--sb-inset);
+}
+
+/* ── One row metric for actions, navigation and Settings ──────────────── */
+
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] .pid-rail-group {
+  align-items: stretch;
+  gap: 0;
+  width: 100%;
+  min-width: 0;
+}
+
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] .pid-rail .sidebar-main-nav,
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] .pid-rail .pid-sidebar-row,
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] .pid-rail .sidebar-footer.codex-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] .pid-rail .nav-item,
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] .pid-rail .footer-account,
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] .dsh-claude-new-session,
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] .sidebar-search-field {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  height: var(--sb-row);
+  min-height: var(--sb-row);
+  margin: 0;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--qj-radius-sm);
+  background: transparent;
+  box-shadow: none;
+  font-size: var(--qj-fs-sm);
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--qj-text-secondary);
+}
+
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] .pid-rail .nav-item:hover,
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] .pid-rail .footer-account:hover,
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] .dsh-claude-new-session:hover,
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] .sidebar-search-field:hover {
+  background: var(--qj-bg-hover);
+  color: var(--qj-text-primary);
+}
+
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] .pid-rail .nav-item.active,
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] .pid-rail .nav-item[aria-current="page"],
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] .pid-rail .nav-item[aria-expanded="true"],
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] .pid-rail .footer-account.active {
+  background: var(--qj-bg-active);
+  color: var(--qj-text-primary);
+}
+
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] .pid-rail .nav-item svg,
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] .pid-rail .footer-account svg,
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] .dsh-claude-new-session svg,
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] .sidebar-search-field > svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+/* New session is an action, not a place: it reads as the primary row but is never a filled slab. */
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] .dsh-claude-new-session,
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] .dsh-claude-new-session.active {
+  background: transparent;
+  color: var(--qj-text-primary);
+  font-weight: 600;
+}
+
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] .dsh-claude-new-session:hover {
+  background: var(--qj-bg-hover);
+}
+
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] .dsh-claude-new-session svg {
+  color: var(--qj-text-primary);
+}
+
+/* Search is a row until it is used. */
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] .sidebar-search-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] .sidebar-search-field {
+  flex: 1 1 auto;
+  color: var(--qj-text-secondary);
+  cursor: text;
+}
+
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] .sidebar-search-field input {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--qj-fs-sm);
+  font-weight: 500;
+}
+
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] .sidebar-search-field input::placeholder {
+  color: var(--qj-text-secondary);
+  opacity: 1;
+}
+
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] .sidebar-search-field.focused {
+  background: var(--qj-bg-surface);
+  box-shadow: 0 0 0 1px var(--qj-border-strong);
+}
+
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] .session-search-hint {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--qj-text-muted);
+  font-size: var(--qj-fs-xs);
+}
+
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] .sidebar-search-actions .icon-button {
+  width: var(--sb-row);
+  height: var(--sb-row);
+  border-radius: var(--qj-radius-sm);
+  color: var(--qj-text-muted);
+}
+
+/* The labels the folded rail hides are the whole point here. */
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] .pid-rail .pid-sidebar-plugin-nav-label,
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] .pid-rail .dsh-claude-account-user {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: hidden;
+  clip-path: none;
+  text-overflow: ellipsis;
+}
+
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] .pid-rail .sidebar-footer-shortcut {
+  margin-left: auto;
+  position: static;
+  width: auto;
+  height: auto;
+  clip-path: none;
+  color: var(--qj-text-muted);
+  font-size: var(--qj-fs-xs);
+}
+
+/* "Sessions" is the list right below it; the title bar keeps the fold toggle. */
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] .pid-rail [data-sidebar-toggle] {
+  display: none;
+}
+
+/* A plugin's own row draws its icon and text itself; keep it on one row. */
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] .pid-rail .pid-rail-own > :not(.pid-rail-fallback) {
+  width: 100%;
+}
+
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] .pid-rail .pid-rail-fallback {
+  position: static;
+}
+
+/* ── Zone 3: section labels share one style ───────────────────────────── */
+
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] .qj-chan-head,
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] .sidebar-projects-header {
+  height: 28px;
+  margin: 0;
+  padding: 0 0 0 8px;
+  color: var(--qj-text-muted);
+}
+
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] .sidebar-projects-header {
+  margin-top: 12px;
+}
+
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] .qj-chan-head-title,
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] .sidebar-projects-label {
+  color: var(--qj-text-muted);
+  font-size: var(--qj-fs-xs);
+  font-weight: 500;
+  line-height: 16px;
+}
+
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] .qj-chan-action,
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] .sidebar-projects-tools > button {
+  width: 24px;
+  height: 24px;
+  color: var(--qj-text-muted);
+}
+
+/* Workspace names are content, not chrome: same weight as the rows above, not bolder than them. */
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] .project-name {
+  font-weight: 500;
+  color: var(--qj-text-primary);
+}
+
+/* Notifications open beside the column, so they never cover the bell or the rows. */
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] .sidebar-popover.sidebar-notifications {
+  top: 74px;
+  left: calc(100% + 6px);
+}
+
+/* The More menu opens beside the row, inside the column. */
+.codex-shot .pid-shell-sidebar[data-list-state="docked"] .pid-sidebar-more-menu {
+  left: 8px;
+  right: 8px;
+  width: auto;
+}

@@ -52,6 +52,7 @@
 @import "./restore-preview.css";
 @import "../components/scheduleDialog.css";
 @import "./gallery.css" layer(components);
+@import "./sidebar-docked.css" layer(components);
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
