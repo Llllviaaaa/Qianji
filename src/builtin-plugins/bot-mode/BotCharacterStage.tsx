@@ -1,11 +1,11 @@
 /**
- * Task-Aware Frameless Live2D Companion Header (`BotCharacterStage`, `220px × 236px`
- * in the right companion sheet), Shared Task Presence Hook (`useCompanionTaskRuntime`),
- * & Empty Chat Hero (`BotChatHeroStage`, `290px × 310px` when right panel is collapsed).
+ * The companion header (`BotCharacterStage`, in the right companion sheet), the task presence
+ * hook it shares (`useCompanionTaskRuntime`), and the empty chat hero (`BotChatHeroStage`,
+ * shown when the right panel is collapsed).
  */
 import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
-import { Pencil, Sparkles, X } from "lucide-react";
+import { Pencil, X } from "lucide-react";
 import {
   openSettingsPage,
   useBotRpcState,
@@ -36,11 +36,7 @@ import {
   type LiveSessionMessageLike,
   type ResolvedTaskCompanionPresence,
   type TaskQuickActionChip,
-} from "./live2d/botTaskChoreographer";
-import {
-  openLive2DShowcase,
-  useLive2DDirectorState,
-} from "./live2d/live2dDirectorStore";
+} from "./botTaskChoreographer";
 
 const AUTO_VISIBLE_BUBBLE_PHASES: ReadonlySet<string> = new Set([
   "awaiting-approval",
@@ -152,12 +148,11 @@ export function BotCharacterStage({ ctx }: { readonly ctx?: Context }): ReactEle
   const ui = useBotUiState();
   const snapshot = useBotSnapshot();
   const ctrl = useBotController(ctx);
-  const director = useLive2DDirectorState();
   const navigationService = useFrontendService("navigationService", ctx);
   const hoveredPreview = useHoveredHeroTaskPreview();
   const [hoveringStage, setHoveringStage] = useState(false);
 
-  const { taskPresence, isStreaming, retainedHandle, hostConnected } = useCompanionTaskRuntime(
+  const { taskPresence, retainedHandle, hostConnected } = useCompanionTaskRuntime(
     ctx,
     { hoveringStage, trackIdleLook: true },
   );
@@ -186,9 +181,7 @@ export function BotCharacterStage({ ctx }: { readonly ctx?: Context }): ReactEle
     snapshot.pendingApprovals.every((apr) => ui.dismissedApprovalIds.includes(apr.id));
   const suppressApprovalBubble =
     taskPresence.phase === "awaiting-approval" && (viewingApprovalsTab || allApprovalsDismissed);
-  const showBubble =
-    (director.demoReelActive && director.demoReelCaption !== null) ||
-    (!suppressApprovalBubble && AUTO_VISIBLE_BUBBLE_PHASES.has(taskPresence.phase));
+  const showBubble = !suppressApprovalBubble && AUTO_VISIBLE_BUBBLE_PHASES.has(taskPresence.phase);
 
   const dismissCurrentApprovalBubble = () => {
     const ids = snapshot.pendingApprovals.map((apr) => apr.id);
@@ -197,13 +190,9 @@ export function BotCharacterStage({ ctx }: { readonly ctx?: Context }): ReactEle
     patchBotUi({ dismissedApprovalIds: merged });
   };
 
-  const bubbleText =
-    director.demoReelActive && director.demoReelCaption !== null
-      ? director.demoReelCaption
-      : taskPresence.speechText;
+  const bubbleText = taskPresence.speechText;
 
-  const visibleQuickActions =
-    director.demoReelActive || hoveredPreview !== null ? [] : taskPresence.quickActions;
+  const visibleQuickActions = hoveredPreview !== null ? [] : taskPresence.quickActions;
 
   const dispatchPrompt = (promptText: string) => {
     patchBotUi({ characterMoodMode: "auto", characterSpeech: null });
@@ -289,7 +278,7 @@ export function BotCharacterStage({ ctx }: { readonly ctx?: Context }): ReactEle
             data-testid="bot-companion-speech-bubble"
             role="status"
           >
-            {taskPresence.phase === "awaiting-approval" && !director.demoReelActive && (
+            {taskPresence.phase === "awaiting-approval" && (
               <button
                 type="button"
                 data-testid="companion-bubble-dismiss"
@@ -340,31 +329,15 @@ export function BotCharacterStage({ ctx }: { readonly ctx?: Context }): ReactEle
           expression={effectiveExpression}
           action={effectiveAction}
           taskPhase={taskPresence.phase}
-          moodMode={ui.characterMoodMode}
           width={176}
           height={172}
           stageVariant="companion"
-          framingMode="half-body"
-          isStreaming={isStreaming}
-          voiceActive={ui.voiceCallActive}
-          speechText={isStreaming ? taskPresence.speechText : null}
           interactive
           burstNonce={ui.characterBurstNonce}
           onPoke={() => triggerCharacterPoke(ui.characterBurstNonce)}
         />
 
         <div className="qj-portal-action-dock">
-          <button
-            type="button"
-            data-testid="btn-open-live2d-showcase"
-            className="qj-muse-avatar-icon-btn"
-            title="打开角色与任务工坊"
-            aria-label="打开角色与任务工坊"
-            onClick={() => openLive2DShowcase()}
-          >
-            <Sparkles size={13.5} strokeWidth={1.9} />
-          </button>
-
           <button
             id="btn-edit-avatar"
             type="button"
@@ -420,14 +393,9 @@ export function BotChatHeroStage({
             expression={taskPresence.expression}
             action={taskPresence.action}
             taskPhase={taskPresence.phase}
-            moodMode={ui.characterMoodMode}
-            width={290}
-            height={310}
+            width={230}
+            height={230}
             stageVariant="hero"
-            framingMode="half-body"
-            isStreaming={isStreaming}
-            voiceActive={ui.voiceCallActive}
-            speechText={isStreaming ? taskPresence.speechText : null}
             interactive
             burstNonce={ui.characterBurstNonce}
             onPoke={() => triggerCharacterPoke(ui.characterBurstNonce)}

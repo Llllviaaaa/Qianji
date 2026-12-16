@@ -1,6 +1,6 @@
 /**
- * Live2D character labels (`云白·虹彩绘师` / `暖珀·晴空学妹` / `星黛·秘境司书`), the Bot's avatar
- * (`BotCompanionAvatar`: the Halfbeat comet, or an uploaded picture) and small tile icons.
+ * The Bot's avatar (`BotCompanionAvatar`: the Halfbeat comet, or an uploaded picture) and
+ * small tile icons.
  */
 import type { ReactElement } from "react";
 import type { BotAvatarPresetId } from "@qianji/protocol";
@@ -8,12 +8,6 @@ import { HalfbeatAvatar } from "./avatar/HalfbeatAvatar";
 import { resolveHalfbeatCoat, stateOfExpression } from "./avatar/halfbeatCoat";
 import type { HalfbeatState } from "./avatar/halfbeatData";
 import type { BotExpressionId } from "./botUiAtoms";
-
-export const AVATAR_PRESET_LABELS: Readonly<Record<Exclude<BotAvatarPresetId, "custom">, string>> = {
-  "alabaster-felt": "云白·虹彩绘师",
-  "warm-felt": "暖珀·晴空学妹",
-  "plush-ears": "星黛·秘境司书",
-};
 
 export function BotCompanionAvatar({
   preset,

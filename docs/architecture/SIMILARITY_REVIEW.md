@@ -82,7 +82,6 @@ The structural scan cannot see two functions that mean the same thing but share 
 | Token count formatters | Four formats (case, decimals, `~` prefix, window-size snapping) in four features. |
 | Truncation helpers | Differ in unit (code points or UTF-16), whitespace folding, whether the ellipsis counts, and suffix text. |
 | Slug functions | Four target grammars: document file name, plugin folder, provider id, skill name. |
-| MIME inference (two in bot-mode) | Attachment types versus the files inside a Live2D model archive. |
 | `escapeXml` in the Windows sandbox config | XML, not HTML. |
 | `normalizeComparePath` | Resolves against the file system and folds case only on Windows. |
 | macOS detection, file extension labels | Host code and a built-in plugin: PD-13. |

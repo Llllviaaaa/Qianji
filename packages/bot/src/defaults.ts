@@ -170,9 +170,20 @@ export function buildDefaultAwareness(): BotLiveAwarenessSummary {
   };
 }
 
+const AVATAR_COATS: readonly BotAvatarPresetId[] = [
+  "flare", "tang", "sun", "citron", "tide", "bolt", "ube", "candy", "custom",
+];
+
+/** Avatars of earlier versions, which were three characters, now stand for the coat that came closest. */
+const LEGACY_AVATAR_PRESETS: Readonly<Record<string, BotAvatarPresetId>> = {
+  "alabaster-felt": "flare",
+  "warm-felt": "sun",
+  "plush-ears": "ube",
+};
+
 export function normalizeAvatarPreset(raw: string | undefined): BotAvatarPresetId {
-  if (raw === "warm-felt" || raw === "plush-ears" || raw === "custom") return raw;
-  return "alabaster-felt";
+  if (raw === undefined) return "flare";
+  return AVATAR_COATS.find((coat) => coat === raw) ?? LEGACY_AVATAR_PRESETS[raw] ?? "flare";
 }
 
 export function formatShortDate(ts = Date.now()): string {

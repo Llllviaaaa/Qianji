@@ -31,7 +31,7 @@ import {
   useBotSnapshot,
   useBotUiState,
 } from "./botStore";
-import { Live2DVoiceSettingsSection } from "./live2d/Live2DVoiceSettingsSection";
+import { BotAvatarSettings } from "./avatar/BotAvatarSettings";
 
 const POLICY_TIER_LABELS: Readonly<Record<BotConnectorPolicyTier, string>> = {
   "always-ask": "始终询问",
@@ -50,7 +50,7 @@ export function BotSettingsSecondaryPane({
   const ui = useBotUiState();
   const snapshot = useBotSnapshot();
   if (tab === "voice") {
-    return <Live2DVoiceSettingsSection ctx={ctx} />;
+    return <BotAvatarSettings ctx={ctx} />;
   }
 
   if (tab === "channels") {

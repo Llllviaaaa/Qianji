@@ -21,6 +21,7 @@ import {
   buildDefaultGoalViewPrefs,
   buildDefaultPacingConfig,
   DEFAULT_FEED_INSTRUCTIONS,
+  normalizeAvatarPreset,
   type PersistedBotState,
 } from "./defaults.ts";
 import {
@@ -111,6 +112,8 @@ export async function loadOrCreatePersistedBotState(params: {
     parsed.connectorConfigs = ensureBotWorkspaceDefaults(parsed.connectorConfigs ?? buildDefaultConnectorsConfig());
     const mainSession = await ensureMainBotSession(sessions, botWorkspaceDir, botSessionIds, parsed.mainSessionId, resolveModel);
     parsed.mainSessionId = mainSession.id;
+    // An avatar saved by an earlier version (three characters) becomes the coat that came closest.
+    parsed.profile.avatarPreset = normalizeAvatarPreset(parsed.profile.avatarPreset);
     reconcileBotDiscoveryState(parsed);
     sanitizeApprovalHistory(parsed);
     parsed.activityGroups = regroupAndSanitizeActivities(parsed.activityGroups ?? []);

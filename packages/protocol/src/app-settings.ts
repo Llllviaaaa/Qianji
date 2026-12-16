@@ -255,7 +255,7 @@ export const DEFAULT_APP_SETTINGS: Required<AppSettings> = {
   shortcutToggleShellMode: "Ctrl+Shift+M",
   uiShellMode: "agent",
   botDisplayName: "千机",
-  botAvatarPreset: "alabaster-felt",
+  botAvatarPreset: "flare",
   botRightPanelOpen: true,
   botHeartbeatEnabled: true,
   botHeartbeatIntervalMinutes: 30,

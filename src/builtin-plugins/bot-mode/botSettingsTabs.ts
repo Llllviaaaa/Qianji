@@ -59,7 +59,7 @@ export const BOT_SETTINGS_TABS: readonly BotSettingsTabMeta[] = [
     id: "voice",
     name: "虚拟形象",
     heading: "虚拟形象",
-    subtitle: "切换内置 4K Live2D 陪伴形象，或导入自定义 Cubism 4 模型包",
+    subtitle: "为千机挑一套配色，或换成自己的头像图片；头像会随任务状态变化",
     wide: true,
     Icon: UserRound,
   },
