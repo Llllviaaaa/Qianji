@@ -1,28 +1,14 @@
-import { sameLocalPath } from "@qianji/protocol";
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  Bell,
-  Check,
-  CheckCircle2,
-  MessageCircleQuestion,
-  Pin,
-  Search,
-  ShieldCheck,
-  X,
-} from "lucide-react";
+import { Pin, Search, X } from "lucide-react";
 import {
   useFrontendService,
   useNavigationState,
-  useSessionState,
   useThemeState,
 } from "@qianji/client";
 import type {
   SidebarHeaderSlotProps,
   SlotComponentProps,
 } from "@qianji/client-slots";
-import {
-  compactTimestamp,
-} from "./sidebarHelpers";
 
 function readIsNarrowViewport(): boolean {
   return typeof window !== "undefined" && window.innerWidth > 0 && window.innerWidth <= 760;
@@ -32,12 +18,10 @@ export function CoreSidebarHeader(props: SlotComponentProps<SidebarHeaderSlotPro
   const { ctx } = props;
   const navigationService = useFrontendService("navigationService", ctx);
   const navSnap = useNavigationState(ctx);
-  const sessionSnap = useSessionState(ctx);
   const themeSnap = useThemeState(ctx);
 
   const [searchFocused, setSearchFocused] = useState(false);
   const [query, setQuery] = useState("");
-  const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [isNarrow, setIsNarrow] = useState(readIsNarrowViewport);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const focusSearch = useCallback(() => {
@@ -60,9 +44,6 @@ export function CoreSidebarHeader(props: SlotComponentProps<SidebarHeaderSlotPro
     searchInputRef.current?.blur();
   }, [updateQuery]);
 
-  const notifications = navSnap?.notifications ?? [];
-  const sessions = sessionSnap?.sessions ?? [];
-  const unreadCount = notifications.filter((item) => !item.read).length;
   const sidebarPinned = navSnap?.sidebarVisible ?? true;
   const isPreviewMode = !sidebarPinned || isNarrow;
   const toggleSidebarShortcut = themeSnap?.shortcutToggleSidebar || "Ctrl+B";
@@ -89,7 +70,6 @@ export function CoreSidebarHeader(props: SlotComponentProps<SidebarHeaderSlotPro
       switch (command.type) {
         case "focus-search":
           navigationService.consumeSidebarSearchPending();
-          setNotificationsOpen(false);
           focusSearch();
           return true;
         case "clear-search":
@@ -97,38 +77,12 @@ export function CoreSidebarHeader(props: SlotComponentProps<SidebarHeaderSlotPro
           return true;
         case "close-popovers":
           closeSearch();
-          setNotificationsOpen(false);
           return true;
         default:
           return false;
       }
     });
   }, [closeSearch, focusSearch, navigationService]);
-
-  useEffect(() => {
-    if (!notificationsOpen || typeof document === "undefined") return undefined;
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target instanceof Element ? event.target : null;
-      if (target === null) return;
-      if (notificationsOpen && target.closest("[data-sidebar-popover], .sidebar-search-actions") === null) {
-        setNotificationsOpen(false);
-      }
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.isComposing || event.defaultPrevented) return;
-      if (notificationsOpen) {
-        event.preventDefault();
-        event.stopPropagation();
-        setNotificationsOpen(false);
-      }
-    };
-    document.addEventListener("pointerdown", onPointerDown, true);
-    document.addEventListener("keydown", onKeyDown, true);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown, true);
-      document.removeEventListener("keydown", onKeyDown, true);
-    };
-  }, [notificationsOpen]);
 
   return (
     <>
@@ -193,81 +147,8 @@ export function CoreSidebarHeader(props: SlotComponentProps<SidebarHeaderSlotPro
               <X size={14} strokeWidth={1.75} />
             </button>
           )}
-          <button
-            type="button"
-            className={`icon-button notification-button ${notificationsOpen ? "active" : ""}`}
-            title="通知"
-            aria-label="通知"
-            aria-expanded={notificationsOpen}
-            onClick={() => {
-              const next = !notificationsOpen;
-              navigationService?.emitSidebarCommand({ type: "close-popovers" });
-              setNotificationsOpen(next);
-            }}
-          >
-            <Bell size={15} strokeWidth={1.7} />
-            {unreadCount > 0 && <span className="notification-dot" />}
-          </button>
         </div>
       </div>
-
-      {notificationsOpen && (
-        <div className="sidebar-popover sidebar-notifications" data-sidebar-popover="">
-          <div className="sidebar-popover-heading">
-            <strong>通知</strong>
-            {unreadCount > 0 && (
-              <button type="button" onClick={() => navigationService?.markAllNotificationsRead()} title="全部标为已读">
-                <Check size={13} />
-                全部已读
-              </button>
-            )}
-          </div>
-          {notifications.length === 0 ? (
-            <div className="sidebar-notification-empty">暂无新通知</div>
-          ) : (
-            notifications.map((notification) => {
-              const timeLabel = compactTimestamp(notification.createdAt);
-              return (
-                <div key={notification.id} className={`sidebar-notification-row${notification.read ? "" : " unread"}`}>
-                  <button
-                    type="button"
-                    className="sidebar-notification-open"
-                    onClick={() => {
-                      setNotificationsOpen(false);
-                      navigationService?.emitSidebarCommand({ type: "close-preview" });
-                      navigationService?.markNotificationRead(notification.id);
-                      const targetSession = notification.sessionFile
-                        ? sessions.find((item) => sameLocalPath(item.file, notification.sessionFile))
-                        : undefined;
-                      if (targetSession !== undefined) {
-                        navigationService?.navigate({ kind: "session", cwd: targetSession.cwd, file: targetSession.file });
-                      } else if (notification.cwd) {
-                        navigationService?.navigate({ kind: "home", workspace: notification.cwd });
-                      } else {
-                        navigationService?.showToast("该会话已不存在", "info");
-                      }
-                    }}
-                  >
-                    <span className={`sidebar-notification-icon ${notification.kind}`}>
-                      {notification.kind === "completion" ? <CheckCircle2 size={15} /> : notification.kind === "approval" ? <ShieldCheck size={15} /> : <MessageCircleQuestion size={15} />}
-                    </span>
-                    <span className="sidebar-notification-copy">
-                      <strong>
-                        <span>{notification.title}</span>
-                        {timeLabel !== "" && <span className="sidebar-notification-time">{timeLabel}</span>}
-                      </strong>
-                      <small>{notification.body}</small>
-                    </span>
-                  </button>
-                  <button type="button" className="sidebar-notification-dismiss" title="移除通知" aria-label="移除通知" onClick={() => navigationService?.dismissNotification(notification.id)}>
-                    <X size={13} />
-                  </button>
-                </div>
-              );
-            })
-          )}
-        </div>
-      )}
     </>
   );
 }

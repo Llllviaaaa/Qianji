@@ -58,3 +58,38 @@ test("a channel keeps its group, color and instructions, and they survive a relo
   await expect(group).toHaveCount(0);
   await expect(row).toContainText("插件-打包");
 });
+
+test("a session sits beside the channels, is listed while active, and can be renamed and deleted", async ({ app }) => {
+  await app.setViewportSize({ width: 1360, height: 850 });
+  const channels = app.getByTestId("bot-channels");
+  const sessions = app.getByTestId("bot-sessions");
+  const sessionRow = sessions.getByTestId("bot-session-row");
+  await app.locator('[data-bot-nav="chat"]').click();
+
+  await expect(sessions.getByText("无活跃会话")).toBeVisible();
+
+  await sessions.getByRole("button", { name: "新建会话" }).click();
+  await expect(sessionRow).toHaveCount(1);
+  await expect(sessionRow).toContainText("新会话");
+  // A session is not a channel: it never appears in the channel list.
+  await expect(channels.getByTestId("bot-channel-row")).toHaveCount(0);
+  await expect(app.locator("#muse-msg-input")).toBeVisible();
+
+  await sessionRow.hover();
+  await sessionRow.getByRole("button", { name: /^更多会话操作/ }).click();
+  await app.getByRole("menuitem", { name: "重命名" }).click();
+  await app.getByRole("textbox", { name: "会话名称" }).fill("排查登录问题");
+  await app.getByRole("button", { name: "保存", exact: true }).click();
+  await expect(sessionRow).toContainText("排查登录问题");
+
+  await app.reload();
+  await app.locator('[data-bot-nav="chat"]').click();
+  await expect(sessionRow).toContainText("排查登录问题");
+
+  await sessionRow.hover();
+  await sessionRow.getByRole("button", { name: /^更多会话操作/ }).click();
+  await app.getByRole("menuitem", { name: "删除会话 排查登录问题" }).click();
+  await app.getByRole("menuitem", { name: "确认删除会话 排查登录问题" }).click();
+  await expect(sessionRow).toHaveCount(0);
+  await expect(sessions.getByText("无活跃会话")).toBeVisible();
+});

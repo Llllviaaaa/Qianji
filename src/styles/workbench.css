@@ -1106,11 +1106,12 @@ body.bottom-panel-is-resizing .pid-bottom-resizer::after {
 }
 
 /* Sidebar navigation: one viewport scrolls the rows away, then the list scrolls. */
-.pid-sidebar-new-session {
+.pid-sidebar-top {
   flex: none;
   display: flex;
-  flex-direction: column;
-  margin-bottom: 4px;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 8px;
 }
 
 .pid-sidebar-scroll-area {

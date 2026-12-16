@@ -161,15 +161,16 @@ export function createSideChatRecord(params: {
   botSessionIds: Set<string>;
   defaultModel?: { provider: string; model: string };
   title?: string;
+  kind?: "channel" | "session";
 }): BotSideThreadInfo {
-  const { sessions, st, botWorkspaceDir, botSessionIds, defaultModel, title } = params;
+  const { sessions, st, botWorkspaceDir, botSessionIds, defaultModel, title, kind } = params;
   const session = sessions.create({ cwd: botWorkspaceDir, side: true });
   ensureBotFullAccessPermission(session);
   if (defaultModel?.provider && defaultModel?.model) {
     session.setModel({ provider: defaultModel.provider, model: defaultModel.model });
   }
   botSessionIds.add(session.id);
-  const resolvedTitle = title?.trim() || `新旁聊 · ${formatClock()}`;
+  const resolvedTitle = title?.trim() || `${kind === "session" ? "新会话" : "新旁聊"} · ${formatClock()}`;
   session.append("label", { title: resolvedTitle });
   const info: BotSideThreadInfo = {
     id: `side-${randomUUID().slice(0, 8)}`,
@@ -177,6 +178,7 @@ export function createSideChatRecord(params: {
     sessionFile: `bot-harness:${session.id}`,
     title: resolvedTitle,
     updatedAt: Date.now(),
+    ...(kind === "session" ? { kind } : {}),
   };
   st.sideThreads.unshift(info);
   return info;

@@ -280,6 +280,95 @@
   line-height: 1.6;
 }
 
+/* ── Section order: the Bot's row, the channels, the sessions ───────────── */
+
+/* The Bot's row is the character's face, its name, and what it has open. */
+.qj-chan-row.qj-chan-bot .qj-chan-link {
+  height: 52px;
+  gap: 10px;
+  padding-left: 4px;
+}
+
+.qj-chan-lead-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.35;
+}
+
+.qj-chan-lead-text .qj-chan-name {
+  flex: none;
+  font-weight: 500;
+}
+
+.qj-chan-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--qj-text-muted);
+  font-size: var(--qj-fs-xs);
+}
+
+.qj-chan-row.qj-chan-bot .qj-chan-more {
+  opacity: 1;
+}
+
+.qj-chan-section > .qj-chan-head,
+.qj-chan-sessions > .qj-chan-head {
+  margin-top: 6px;
+}
+
+/* A long channel list scrolls inside its own box, so the sessions and workspaces stay in view. */
+.qj-chan-scroll {
+  max-height: 34vh;
+  margin-left: 0;
+  padding-left: 0;
+  border-left: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.qj-chan-group-body {
+  margin-left: 16px;
+  padding-left: 0;
+  border-left: 0;
+}
+
+.qj-chan-time {
+  flex: none;
+  color: var(--qj-text-muted);
+  font-size: var(--qj-fs-xs);
+}
+
+.qj-chan-sessions {
+  display: flex;
+  flex-direction: column;
+}
+
+.qj-chan-sessions > .qj-chan-empty {
+  padding: 4px 8px;
+  font-size: var(--qj-fs-sm);
+}
+
+.qj-chan-textbtn {
+  flex: none;
+  height: 24px;
+  padding: 0 8px 0 4px;
+  border: 0;
+  border-radius: var(--qj-radius-sm);
+  background: transparent;
+  color: var(--qj-text-muted);
+  font: inherit;
+  font-size: var(--qj-fs-xs);
+  cursor: pointer;
+}
+
+.qj-chan-textbtn:hover,
+.qj-chan-textbtn[aria-pressed="true"] {
+  color: var(--qj-text-primary);
+}
+
 /* ── Menus and dialogs ─────────────────────────────────────────────────── */
 
 .qj-chan-menu {

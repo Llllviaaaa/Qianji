@@ -12,6 +12,7 @@ import type {
   BotAvatarPresetId,
   BotConnectorTestKind,
   BotSideChatUpdateParams,
+  BotSideThreadKind,
   BotServerActionKind,
   BotTaskHandoffPayload,
 } from "@qianji/protocol";
@@ -106,11 +107,12 @@ export function useBotController(ctx?: Context) {
   );
 
   const createSideChat = useCallback(
-    async (title?: string, quotedText?: string) => {
+    async (title?: string, quotedText?: string, kind?: BotSideThreadKind) => {
       const timeStr = new Date().toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
-      const label = title?.trim() || `新旁聊 · ${timeStr}`;
+      const label = title?.trim() || `${kind === "session" ? "新会话" : "新旁聊"} · ${timeStr}`;
       const res = await mutate("创建旁聊", () => rpcService?.call("bot.sideChat.create", {
         title: label,
+        ...(kind === "session" ? { kind } : {}),
       }), (r) => !!r.thread?.sessionId, "new-side");
       if (!res) return;
       patchBotUi({ activeSessionId: res.thread.sessionId, quotedText: quotedText ?? null, activeView: "chat", sidebarCollapsed: false });

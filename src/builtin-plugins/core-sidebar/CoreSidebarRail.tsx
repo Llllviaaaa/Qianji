@@ -9,6 +9,7 @@ import { useFrontendService, useNavigationState } from "@qianji/client";
 import type { BoundRenderSlotFn, SidebarNavSlotProps } from "@qianji/client-slots";
 import type { Context } from "@deepseek-ai/cordis";
 import { CoreSidebarNavList, useBotStageOpen } from "./CoreSidebarNav";
+import { CoreSidebarNotifications } from "./CoreSidebarNotifications";
 
 export function CoreSidebarRail({
   ctx,
@@ -56,6 +57,7 @@ export function CoreSidebarRail({
         >
           <MessagesSquare size={15} strokeWidth={1.75} aria-hidden="true" />
         </button>
+        <CoreSidebarNotifications ctx={ctx} />
         <CoreSidebarNavList
           ctx={ctx}
           renderSlot={renderSlot}

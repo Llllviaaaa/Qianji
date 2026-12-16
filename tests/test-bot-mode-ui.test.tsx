@@ -199,12 +199,18 @@ describe("Bot Mode Frontend Microkernel & 1:1 Muse Integration", () => {
     expect(botHtml).not.toContain("Qianji-Engine");
     expect(botHtml).not.toContain("Updated main companion conversation");
 
-    // The Bot section folds to its header
+    // The Bot's own row stays on top; the channel list folds to its header, and the sessions stay
     expect(botHtml).toContain("主聊天");
     expect(botHtml).toContain('aria-label="新建频道或分组"');
+    expect(botHtml).toContain('class="qj-chan-scroll"');
+    expect(botHtml).toContain('data-testid="bot-sessions"');
+    expect(botHtml).toContain("无活跃会话");
     patchBotUi({ sidebarCollapsed: true });
-    expect(harness.renderHtml()).not.toContain('data-bot-nav="chat"');
-    expect(harness.renderHtml()).toContain('data-testid="bot-channels"');
+    const foldedHtml = harness.renderHtml();
+    expect(foldedHtml).toContain('data-bot-nav="chat"');
+    expect(foldedHtml).toContain('data-testid="bot-channels"');
+    expect(foldedHtml).toContain('data-testid="bot-sessions"');
+    expect(foldedHtml).not.toContain('class="qj-chan-scroll"');
     patchBotUi({ sidebarCollapsed: false });
 
     // Composer draft typing engages curious listening state & @App chip renders cleanly

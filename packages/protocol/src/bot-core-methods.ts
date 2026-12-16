@@ -14,6 +14,7 @@ import type {
   BotServerMode,
   BotSideGroup,
   BotSideThreadInfo,
+  BotSideThreadKind,
   BotSnapshotResult,
   BotSpaceSummary,
   BotVirtualServerStatus,
@@ -100,7 +101,7 @@ export interface BotCoreRpcMethodMap {
   "bot.approvals.clearHistory": { params: Empty; result: { ok: true; cleared: number } };
   "bot.spaces.create": { params: { title: string; description?: string }; result: { space: BotSpaceSummary } };
   "bot.spaces.delete": { params: { id: string }; result: { ok: true } };
-  "bot.sideChat.create": { params: { title?: string }; result: { thread: BotSideThreadInfo } };
+  "bot.sideChat.create": { params: { title?: string; kind?: BotSideThreadKind }; result: { thread: BotSideThreadInfo } };
   "bot.sideChat.delete": { params: { id: string }; result: { ok: true } };
   "bot.sideGroup.create": { params: { name: string }; result: { group: BotSideGroup } };
   "bot.sideGroup.update": { params: { id: string; name: string }; result: { group: BotSideGroup | null } };

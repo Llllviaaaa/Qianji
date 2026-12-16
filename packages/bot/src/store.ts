@@ -299,11 +299,11 @@ export class BotStateStore {
     if (patch.customAvatarDataUrl !== undefined) st.profile.customAvatarDataUrl = patch.customAvatarDataUrl;
     this.persistState(); return st.profile;
   }
-  async createSideChat(title?: string): Promise<BotSideThreadInfo> {
+  async createSideChat(title?: string, kind?: "channel" | "session"): Promise<BotSideThreadInfo> {
     const st = await this.ensureLoaded();
     const info = createSideChatRecord({
       sessions: this.sessions, st, botWorkspaceDir: this.botWorkspaceDir, botSessionIds: this.botSessionIds,
-      defaultModel: st.modelConfig?.primary ?? this.config.defaultModel?.(), title,
+      defaultModel: st.modelConfig?.primary ?? this.config.defaultModel?.(), title, kind,
     });
     if (title !== undefined && title.trim() !== "" && !isUntitledSideChatTitle(title)) info.userRenamed = true;
     this.persistState(); return info;

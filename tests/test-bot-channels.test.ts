@@ -17,13 +17,17 @@ import { Ui } from "@qianji/ui";
 import { BotCompanionHarness, BotStateStore } from "../packages/bot/src/index";
 import { createBotHarnessHost } from "../packages/bot/src/harness/bot-tools-host";
 import { createSideGroup, deleteSideGroup, renameSideGroup } from "../packages/bot/src/store-channels";
+import { UNTITLED_SIDE_CHAT_RE } from "../packages/bot/src/store-turn-namer";
 import {
   buildChannelSections,
+  buildSessionList,
   isChannelUnread,
   isGroupOpen,
   markChannelSeen,
   channelNameFromInput,
   SCHEDULED_GROUP_KEY,
+  SESSION_LIST_LIMIT,
+  sidebarTimeLabel,
   toggleGroup,
   type BotChannelView,
 } from "../src/builtin-plugins/bot-mode/botChannelsModel";
@@ -111,6 +115,22 @@ describe("Bot channels", () => {
     expect(after.sideThreads[0]?.instructions).toBeUndefined();
   });
 
+  it("creates a session beside the channels, kept after a reload and named like an untitled chat", async () => {
+    const { store, createStore } = await createEnv();
+    const channel = await store.createSideChat("资料");
+    const session = await store.createSideChat(undefined, "session");
+
+    expect(session.kind).toBe("session");
+    expect(session.title).toMatch(/^新会话 · \d{2}:\d{2}$/);
+    // The first reply may still name it, as it names an untitled channel.
+    expect(UNTITLED_SIDE_CHAT_RE.test(session.title)).toBe(true);
+    expect(channel.kind).toBeUndefined();
+
+    const reloaded = await createStore().snapshot();
+    expect(reloaded.sideThreads.find((th) => th.id === session.id)?.kind).toBe("session");
+    expect(reloaded.sideThreads.find((th) => th.id === channel.id)?.kind).toBeUndefined();
+  });
+
   it("rejects unknown colors, unknown groups and blank group names without writing", async () => {
     const { store } = await createEnv();
     const channel = await store.createSideChat("资料");
@@ -175,6 +195,67 @@ describe("Bot channel list model", () => {
     expect(isGroupOpen(view, SCHEDULED_GROUP_KEY)).toBe(false);
     expect(isGroupOpen(toggleGroup(view, SCHEDULED_GROUP_KEY), SCHEDULED_GROUP_KEY)).toBe(true);
     expect(isGroupOpen(toggleGroup(view, "g1"), "g1")).toBe(false);
+  });
+
+  it("keeps sessions out of the channel sections", () => {
+    const mixed = [chat("频道", 10), chat("会话", 20, { kind: "session" }), chat("定时会话", 30, { kind: "session", source: "scheduled" })];
+    const sections = buildChannelSections(mixed, [], view, "");
+    expect(titles(sections.ungrouped)).toEqual(["频道"]);
+    expect(sections.scheduled).toEqual([]);
+  });
+
+  it("lists active sessions newest first, and everything else behind show all", () => {
+    const DAY = 86_400_000;
+    const now = 100 * DAY;
+    const old = now - 50 * DAY;
+    // Unread is keyed by session id: every old session below counts as read.
+    const readOld = Object.fromEntries(["旧但已读", "旧置顶", "旧运行", "旧等待"].map((t) => [`sess-${t}`, old]));
+    const read = { ...view, since: 0, seen: readOld };
+    const session = (title: string, updatedAt: number, extra: Partial<BotSideThreadInfo> = {}) =>
+      chat(title, updatedAt, { kind: "session", ...extra });
+    const sessions = [
+      session("三天前", now - 3 * DAY),
+      session("今天", now - 1000),
+      session("旧但已读", old),
+      session("旧置顶", old, { pinned: true }),
+      session("旧运行", old, { status: "running" }),
+      session("旧等待", old, { status: "awaiting-approval" }),
+      session("归档", now - 1000, { archived: true }),
+      chat("频道", now - 1000),
+    ];
+    const short = buildSessionList(sessions, read, false, now);
+    expect(titles(short.shown).slice(0, 2)).toEqual(["今天", "三天前"]);
+    expect(new Set(titles(short.shown))).toEqual(new Set(["今天", "三天前", "旧置顶", "旧运行", "旧等待"]));
+    expect(short.hidden).toBe(1);
+
+    const all = buildSessionList(sessions, read, true, now);
+    expect(titles(all.shown)).toContain("旧但已读");
+    expect(all.shown).toHaveLength(6);
+    expect(all.hidden).toBe(0);
+    // Archived sessions and channels are never listed.
+    expect(titles(all.shown)).not.toContain("归档");
+    expect(titles(all.shown)).not.toContain("频道");
+
+    // An old session that arrived while away is unread, so it is listed.
+    const unread = buildSessionList([session("旧未读", old)], { ...view, since: 0 }, false, now);
+    expect(titles(unread.shown)).toEqual(["旧未读"]);
+  });
+
+  it("keeps the short session list short", () => {
+    const many = Array.from({ length: SESSION_LIST_LIMIT + 3 }, (_, i) => chat(`s${i}`, 1000 + i, { kind: "session" }));
+    const list = buildSessionList(many, { ...view, since: 0 }, false, 2000);
+    expect(list.shown).toHaveLength(SESSION_LIST_LIMIT);
+    expect(list.hidden).toBe(3);
+    expect(list.shown[0]?.title).toBe(`s${SESSION_LIST_LIMIT + 2}`);
+  });
+
+  it("labels a row with the clock today, then a day name, then the date", () => {
+    const now = new Date(2026, 11, 16, 15, 0).getTime(); // Wednesday
+    const at = (days: number, h = 9, m = 5) => new Date(2026, 11, 16 - days, h, m).getTime();
+    expect(sidebarTimeLabel(at(0), now)).toBe("09:05");
+    expect(sidebarTimeLabel(at(1), now)).toBe("昨天");
+    expect(sidebarTimeLabel(at(3), now)).toBe("周日");
+    expect(sidebarTimeLabel(at(10), now)).toBe("12-6");
   });
 
   it("normalizes channel names", () => {

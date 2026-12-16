@@ -409,8 +409,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   margin-bottom: 14px;
 }
 
-.codex-shot .nav-item,
-.codex-shot .dsh-claude-new-session {
+.codex-shot .nav-item {
   position: relative;
   display: flex;
   align-items: center;
@@ -431,8 +430,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   transition: background-color 0.14s ease, color 0.14s ease;
 }
 
-.codex-shot .nav-item svg,
-.codex-shot .dsh-claude-new-session svg {
+.codex-shot .nav-item svg {
   width: 16px;
   height: 16px;
   margin: 0;
@@ -441,50 +439,24 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   transition: color 0.14s ease;
 }
 
-.codex-shot .nav-item:hover,
-.codex-shot .dsh-claude-new-session:hover {
+.codex-shot .nav-item:hover {
   background: var(--muse-soft-fill);
   color: var(--text);
 }
 
-.codex-shot .nav-item:hover svg,
-.codex-shot .dsh-claude-new-session:hover svg {
+.codex-shot .nav-item:hover svg {
   color: var(--text);
 }
 
-.codex-shot .nav-item.active,
-.codex-shot .dsh-claude-new-session.active {
+.codex-shot .nav-item.active {
   background: var(--qj-bg-active);
   color: var(--text);
   font-weight: 500;
   box-shadow: none;
 }
 
-.codex-shot .nav-item.active > svg,
-.codex-shot .dsh-claude-new-session.active > svg {
+.codex-shot .nav-item.active > svg {
   color: var(--text);
-}
-
-.codex-shot .dsh-claude-new-session-label {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.codex-shot .dsh-claude-new-session-shortcut {
-  margin-left: auto;
-  color: var(--text-3);
-  font-family: var(--font-ui);
-  font-size: var(--qj-fs-2xs);
-  font-weight: 500;
-  opacity: 0;
-  transition: opacity 0.14s ease;
-}
-
-.codex-shot .dsh-claude-new-session:hover .dsh-claude-new-session-shortcut {
-  opacity: 0.8;
 }
 
 /* Workspace section header */
