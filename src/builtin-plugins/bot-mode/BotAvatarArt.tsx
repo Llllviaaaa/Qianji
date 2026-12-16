@@ -1,12 +1,13 @@
 /**
- * 4K Live2D Character Labels (`云白·虹彩绘师` / `暖珀·晴空学妹` / `星黛·秘境司书`),
- * Companion Crest Avatar Badges (`BotCompanionAvatar`), Qianji gradient brand mark,
- * and precision stroke icon set.
+ * Live2D character labels (`云白·虹彩绘师` / `暖珀·晴空学妹` / `星黛·秘境司书`), the Bot's avatar
+ * (`BotCompanionAvatar`: the Halfbeat comet, or an uploaded picture) and small tile icons.
  */
-import { useState, type ReactElement } from "react";
+import type { ReactElement } from "react";
 import type { BotAvatarPresetId } from "@qianji/protocol";
+import { HalfbeatAvatar } from "./avatar/HalfbeatAvatar";
+import { resolveHalfbeatCoat, stateOfExpression } from "./avatar/halfbeatCoat";
+import type { HalfbeatState } from "./avatar/halfbeatData";
 import type { BotExpressionId } from "./botUiAtoms";
-import { resolveLive2DPresetMeta } from "./live2d/types";
 
 export const AVATAR_PRESET_LABELS: Readonly<Record<Exclude<BotAvatarPresetId, "custom">, string>> = {
   "alabaster-felt": "云白·虹彩绘师",
@@ -19,40 +20,39 @@ export function BotCompanionAvatar({
   customDataUrl,
   size = 124,
   shape = "squircle",
-  expression = "calm",
+  expression,
+  status,
+  label,
 }: {
   readonly preset: BotAvatarPresetId;
   readonly customDataUrl?: string;
   readonly size?: number;
+  /** Frame of an uploaded picture; the Halfbeat comet is a free silhouette and has none. */
   readonly shape?: "squircle" | "circle";
+  /** The stage's older expression vocabulary; ignored when `status` is given. */
   readonly expression?: BotExpressionId;
+  readonly status?: HalfbeatState;
+  readonly label?: string;
 }): ReactElement {
-  const borderRadius = shape === "circle" ? "9999px" : `${Math.max(8, Math.round(size * 0.24))}px`;
   const isCustomImage =
     preset === "custom" &&
     typeof customDataUrl === "string" &&
     customDataUrl.startsWith("data:image/");
-  const meta = resolveLive2DPresetMeta(preset);
-  const [portraitFailed, setPortraitFailed] = useState(false);
 
-  return (
-    <div
-      data-expression={expression}
-      style={{
-        position: "relative",
-        width: size,
-        height: size,
-        borderRadius,
-        overflow: "hidden",
-        background: `radial-gradient(circle at 50% 28%, ${meta.accentHex}38 0%, var(--qj-bg-subtle) 80%)`,
-        border: "1px solid var(--qj-border-default)",
-        flexShrink: 0,
-        display: "inline-flex",
-        alignItems: "center",
-        justifyContent: "center",
-      }}
-    >
-      {isCustomImage ? (
+  if (isCustomImage) {
+    const borderRadius = shape === "circle" ? "9999px" : `${Math.max(8, Math.round(size * 0.24))}px`;
+    return (
+      <div
+        style={{
+          width: size,
+          height: size,
+          borderRadius,
+          overflow: "hidden",
+          border: "1px solid var(--qj-border-default)",
+          flexShrink: 0,
+          display: "inline-flex",
+        }}
+      >
         <img
           src={customDataUrl}
           alt="千机"
@@ -60,53 +60,17 @@ export function BotCompanionAvatar({
           height={size}
           style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
         />
-      ) : !portraitFailed ? (
-        <img
-          src={meta.portraitUrl}
-          alt=""
-          width={size}
-          height={size}
-          draggable={false}
-          onError={() => setPortraitFailed(true)}
-          style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
-        />
-      ) : (
-        <svg
-          width={Math.round(size * 0.86)}
-          height={Math.round(size * 0.86)}
-          viewBox="0 0 40 40"
-          fill="none"
-          aria-hidden="true"
-        >
-          <circle cx="20" cy="14.5" r="7.2" fill="#f8fafc" />
-          <path
-            d="M12.6 13.8c0-4.6 3.3-7.8 7.4-7.8s7.4 3.2 7.4 7.8c-1.8-1.9-4.3-2.9-7.4-2.9s-5.6 1-7.4 2.9Z"
-            fill={meta.accentHex}
-          />
-          <path
-            d="M8.5 34.5c1.6-6.5 5.8-10.2 11.5-10.2s9.9 3.7 11.5 10.2"
-            fill={meta.accentHex}
-            fillOpacity="0.88"
-          />
-          <circle cx="30.5" cy="10" r="2.2" fill={meta.glowHex} />
-        </svg>
-      )}
-      {expression === "focused" && (
-        <span
-          aria-hidden="true"
-          style={{
-            position: "absolute",
-            right: 2,
-            bottom: 2,
-            width: Math.max(6, Math.round(size * 0.24)),
-            height: Math.max(6, Math.round(size * 0.24)),
-            borderRadius: "9999px",
-            background: "var(--qj-brand-primary)",
-            border: "1.5px solid var(--bot-sheet-bg, #fff)",
-          }}
-        />
-      )}
-    </div>
+      </div>
+    );
+  }
+
+  return (
+    <HalfbeatAvatar
+      coat={resolveHalfbeatCoat(preset)}
+      state={status ?? stateOfExpression(expression)}
+      size={size}
+      label={label}
+    />
   );
 }
 

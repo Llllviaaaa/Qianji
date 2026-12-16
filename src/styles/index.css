@@ -36,6 +36,7 @@
 @import "./bot-settings.css" layer(components);
 @import "./bot-character.css" layer(components);
 @import "./bot-sidebar.css" layer(components);
+@import "./halfbeat.css" layer(components);
 @import "./bot-scheduled-trace.css" layer(components);
 @import "./sidebar-rail.css" layer(components);
 @import "./bot-page-header.css" layer(components);
