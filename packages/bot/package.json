@@ -8,7 +8,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@deepseek-ai/cordis": "^4.0.5",
+    "@deepseek-ai/cordis": "^4.2.0",
     "@qianji/agent": "*",
     "@qianji/browser": "*",
     "@qianji/kernel": "*",
@@ -21,12 +21,12 @@
     "@qianji/tool-bash": "*",
     "@qianji/tools": "*",
     "imapflow": "^2.12.2",
-    "mailparser": "^3.15.0",
+    "mailparser": "^3.15.4",
     "nodemailer": "^10.6.1",
     "ws": "^8.18.3"
   },
   "devDependencies": {
-    "@types/mailparser": "^3.9.0",
+    "@types/mailparser": "^3.10.0",
     "@types/nodemailer": "^8.0.2"
   }
 }
