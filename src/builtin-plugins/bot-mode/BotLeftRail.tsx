@@ -8,6 +8,9 @@ import { Lightbulb, MoreHorizontal, Newspaper, Search, Shapes, SquareCheck, Squa
 import { useFrontendService, useNavigationState } from "@qianji/client";
 import type { SlotComponentProps } from "@qianji/client-slots";
 import { BotCompanionAvatar } from "./BotAvatarArt";
+import { botAvatarState } from "./avatar/botAvatarStatus";
+import { HALFBEAT_STATE_LABELS } from "./avatar/halfbeatCoat";
+import { useHalfbeatCelebration } from "./avatar/halfbeatHooks";
 import { BotSidebarChannels, menuTop } from "./BotSidebarChannels";
 import { featuresOf, viewAvailable } from "./botFeatures";
 import { isChannelUnread, markChannelSeen } from "./botChannelsModel";
@@ -47,6 +50,7 @@ export function BotLeftRail(
   const navState = useNavigationState(props.ctx);
   const onStage = props.active === true || navState?.shellMode === "bot";
   const [menuAt, setMenuAt] = useState(0);
+  const avatarState = useHalfbeatCelebration(botAvatarState(snapshot));
 
   const closeMenu = () => patchBotUi({ moreMenuOpen: false });
   useDismissMenu(ui.moreMenuOpen, ".qj-bot-rail-more-anchor", closeMenu);
@@ -99,7 +103,7 @@ export function BotLeftRail(
           type="button"
           data-bot-nav="chat"
           className="qj-chan-link"
-          title={`和${name}聊天`}
+          title={`和${name}聊天（${HALFBEAT_STATE_LABELS[avatarState]}）`}
           aria-label="主聊天"
           aria-current={isMainActive ? "page" : undefined}
           onClick={() => {
@@ -111,7 +115,7 @@ export function BotLeftRail(
             preset={snapshot.profile.avatarPreset}
             customDataUrl={snapshot.profile.customAvatarDataUrl}
             size={40}
-            shape="squircle"
+            status={avatarState}
           />
           <span className="qj-chan-lead-text">
             <span className="qj-chan-name">{name}</span>
