@@ -1,4 +1,5 @@
 import { HALFBEAT_COAT_IDS, type HalfbeatCoatId, type HalfbeatState } from "./halfbeatData.ts";
+import type { CompanionTaskPhaseId } from "../botTaskChoreographer";
 import type { BotExpressionId } from "../botUiAtoms";
 
 /** The three presets of the retired Live2D avatars keep their meaning as a colour. */
@@ -39,5 +40,35 @@ export function stateOfExpression(expression: BotExpressionId | undefined): Half
       return "done";
     default:
       return "idle";
+  }
+}
+
+/**
+ * What the comet shows for the phase of the task the companion is on. A phase that says nothing
+ * about the work (idle, a hover preview, a briefing) leaves it to the expression, so a poke
+ * still makes the comet smile.
+ */
+export function stateOfTaskPhase(
+  phase: CompanionTaskPhaseId | undefined,
+  expression?: BotExpressionId,
+): HalfbeatState {
+  switch (phase) {
+    case "awaiting-approval":
+      return "waiting";
+    case "task-error":
+      return "blocked";
+    case "task-completed":
+      return "done";
+    case "tool-editing":
+    case "tool-command":
+    case "tool-reading":
+    case "tool-web":
+    case "patrol-running":
+      return "working";
+    case "thinking-stream":
+    case "listening-draft":
+      return "thinking";
+    default:
+      return stateOfExpression(expression);
   }
 }

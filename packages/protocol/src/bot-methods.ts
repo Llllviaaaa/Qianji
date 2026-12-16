@@ -23,7 +23,10 @@ export type BotServerMode = "local" | "remote";
 
 export type BotServerLifecycleState = "running" | "sleeping" | "connecting" | "offline";
 
-export type BotAvatarPresetId = "alabaster-felt" | "warm-felt" | "plush-ears" | "custom";
+/** The colour coats of the Bot's avatar, or `custom` for an uploaded picture. Older stores hold `alabaster-felt`, `warm-felt` and `plush-ears`; they read as `flare`, `sun` and `ube`. */
+export type BotAvatarPresetId =
+  | "flare" | "tang" | "sun" | "citron" | "tide" | "bolt" | "ube" | "candy"
+  | "custom";
 
 export interface BotProfile {
   displayName: string;

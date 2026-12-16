@@ -13,8 +13,6 @@ import {
   useBotSnapshot,
   useBotUiState,
 } from "./botStore";
-import { useLive2DDirectorState } from "./live2d/live2dDirectorStore";
-import { Live2DShowcaseModal } from "./live2d/Live2DShowcaseModal";
 
 export function BotModals({
   ctx,
@@ -22,12 +20,11 @@ export function BotModals({
   readonly ctx?: Context;
 }): ReactElement | null {
   const ui = useBotUiState();
-  const director = useLive2DDirectorState();
   const snapshot = useBotSnapshot();
   const ctrl = useBotController(ctx);
 
   useEffect(() => {
-    if (ui.modal === null || director.showcaseOpen || typeof window === "undefined") {
+    if (ui.modal === null || typeof window === "undefined") {
       return undefined;
     }
     const onKeyDown = (event: KeyboardEvent) => {
@@ -40,11 +37,7 @@ export function BotModals({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [director.showcaseOpen, ui.modal]);
-
-  if (director.showcaseOpen) {
-    return <Live2DShowcaseModal ctx={ctx} />;
-  }
+  }, [ui.modal]);
 
   if (ui.modal === null) return null;
 

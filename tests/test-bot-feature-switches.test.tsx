@@ -15,7 +15,7 @@ import {
 } from "../src/builtin-plugins/bot-mode/botStore";
 import { syncBotScheduledTasks } from "../src/builtin-plugins/bot-mode/botScheduleStore";
 import { subscribeBotRuntime } from "../src/builtin-plugins/bot-mode/useBotRuntimeSync";
-import { resolveTaskCompanionPresence } from "../src/builtin-plugins/bot-mode/live2d/botTaskChoreographer";
+import { resolveTaskCompanionPresence } from "../src/builtin-plugins/bot-mode/botTaskChoreographer";
 import { coreShellPlugin } from "../src/builtin-plugins/core-shell";
 import { coreSidebarPlugin } from "../src/builtin-plugins/core-sidebar";
 import { registerFrontendServices } from "../src/kernel/services";

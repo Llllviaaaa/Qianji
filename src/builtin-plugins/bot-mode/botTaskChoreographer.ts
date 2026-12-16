@@ -1,17 +1,13 @@
-import { featuresOf, heroActionAvailable } from "../botFeatures";
-/** Task-Aware Live2D Co-Pilot Choreographer (`botTaskChoreographer.ts`). */
+import { featuresOf, heroActionAvailable } from "./botFeatures";
+/** Task-aware companion choreographer (`botTaskChoreographer.ts`): what the companion is doing and says for the current task. */
 import { createReactiveStore, useStoreValue } from "@qianji/client-store";
 import type { BotSnapshotResult } from "@qianji/protocol";
-import type { BotActionId, BotExpressionId, BotUiState } from "../botUiAtoms";
+import type { BotActionId, BotExpressionId, BotUiState } from "./botUiAtoms";
 
 export type CompanionTaskPhaseId =
   | "awaiting-approval" | "task-error" | "patrol-running" | "tool-editing"
   | "tool-command" | "tool-reading" | "tool-web" | "thinking-stream"
   | "task-completed" | "listening-draft" | "hover-preview" | "unread-briefing" | "idle-ready";
-
-export type RehearsableTaskStageId =
-  | "tool-reading" | "tool-editing" | "tool-command"
-  | "awaiting-approval" | "task-completed" | "task-error";
 
 export interface TaskQuickActionChip {
   readonly id:
@@ -76,51 +72,11 @@ export interface LiveSessionToolActivity {
   readonly totalTurnToolCount: number;
 }
 
-export interface RehearsableTaskStageSpec {
-  readonly id: RehearsableTaskStageId;
-  readonly labelZh: string;
-  readonly shortLabelZh: string;
-  readonly badgeLabelZh: string;
-  readonly statusTone: ResolvedTaskCompanionPresence["statusTone"];
-  readonly sampleToolLabel: string;
-  readonly speechText: string;
-  readonly defaultExpression: BotExpressionId;
-  readonly defaultAction: BotActionId;
-}
-
 export const CO_PILOT_TASK_PROMPTS = {
   planGoals: "请结合当前工作区进展与近期记录，帮我梳理今日最关键的 3 项推进目标并给出第一步行动建议。",
   summarizeBriefing: "请帮我汇总最近的巡检简报、待处理事项与未读消息摘要。",
   auditWorkspace: "请快速检查当前工作区的最近改动状态与待关注风险，给我一份简洁体检汇报。",
 } as const;
-
-export const REHEARSABLE_TASK_STAGES: readonly RehearsableTaskStageSpec[] = [
-  { id: "tool-reading", labelZh: "查阅检索", shortLabelZh: "查阅检索", badgeLabelZh: "正在查阅 · package.json", statusTone: "active", sampleToolLabel: "正在查阅 · package.json", speechText: "正在核对项目依赖与关键代码上下文…", defaultExpression: "curious", defaultAction: "scan" },
-  { id: "tool-editing", labelZh: "编码撰写", shortLabelZh: "编码撰写", badgeLabelZh: "正在编写 · BotStage.tsx", statusTone: "active", sampleToolLabel: "正在编写 · BotStage.tsx", speechText: "正在编写改动并保持类型与架构边界对齐…", defaultExpression: "focused", defaultAction: "think" },
-  { id: "tool-command", labelZh: "终端执行", shortLabelZh: "终端执行", badgeLabelZh: "正在执行 · 单测与门禁校验", statusTone: "active", sampleToolLabel: "正在执行 · npm test", speechText: "正在终端运行验证命令，确认所有检查通过…", defaultExpression: "patrol", defaultAction: "scan" },
-  { id: "awaiting-approval", labelZh: "等待拍板", shortLabelZh: "等待拍板", badgeLabelZh: "1 项待你批准", statusTone: "warning", sampleToolLabel: "待批准 · 发送周报草稿", speechText: "拦下了「发送周报草稿」，确认无误我就立即执行", defaultExpression: "happy", defaultAction: "wave" },
-  { id: "task-completed", labelZh: "任务告捷", shortLabelZh: "任务告捷", badgeLabelZh: "任务刚刚完成", statusTone: "success", sampleToolLabel: "已完成 · 4 步工具协作", speechText: "已完成 4 步工具操作并整理好结果啦", defaultExpression: "happy", defaultAction: "celebrate" },
-  { id: "task-error", labelZh: "异常提醒", shortLabelZh: "异常提醒", badgeLabelZh: "执行受阻 · 待排查", statusTone: "danger", sampleToolLabel: "异常中断 · 需检查环境或配置", speechText: "刚才的步骤遇到阻碍，已备好排查入口等你确认", defaultExpression: "curious", defaultAction: "think" },
-];
-
-export type RehearsableStageLookup =
-  ReadonlyMap<RehearsableTaskStageId, RehearsableTaskStageSpec> &
-  Readonly<Record<RehearsableTaskStageId, RehearsableTaskStageSpec>>;
-
-export const REHEARSABLE_STAGE_BY_ID: RehearsableStageLookup = Object.assign(
-  new Map<RehearsableTaskStageId, RehearsableTaskStageSpec>(REHEARSABLE_TASK_STAGES.map((s) => [s.id, s])),
-  Object.fromEntries(REHEARSABLE_TASK_STAGES.map((s) => [s.id, s])) as Record<RehearsableTaskStageId, RehearsableTaskStageSpec>,
-);
-
-export function mapPhaseToRehearsableStage(phase: CompanionTaskPhaseId): RehearsableTaskStageId | null {
-  if (phase === "tool-reading" || phase === "tool-web") return "tool-reading";
-  if (phase === "tool-editing") return "tool-editing";
-  if (phase === "tool-command" || phase === "patrol-running") return "tool-command";
-  if (phase === "awaiting-approval") return "awaiting-approval";
-  if (phase === "task-completed") return "task-completed";
-  if (phase === "task-error") return "task-error";
-  return null;
-}
 
 function extractShortBasename(raw: unknown): string | null {
   if (typeof raw !== "string") return null;

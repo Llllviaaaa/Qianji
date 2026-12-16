@@ -8,7 +8,7 @@
  */
 import { useEffect, useRef, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
-import { ArrowLeft, ArrowUpRight, MonitorPlay, Plus, Sparkles } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, MonitorPlay, Plus } from "lucide-react";
 import { useFrontendService } from "@qianji/client";
 import type { SettingsPageSlotProps, SlotComponentProps } from "@qianji/client-slots";
 import { directConnectorEntries } from "./botDirectConnectors";
@@ -19,7 +19,6 @@ import { isBotSettingsTab, resolveBotSettingsTabLabel } from "./botSettingsTabs"
 import { BotSettingsPaneContent } from "./BotSettingsPanes";
 import { openBotLiveView, openHostSettingsFromBot, useBotSnapshot, useBotUiState, type BotSettingsTab } from "./botStore";
 import { closeBotConnectorDrilldown } from "./botUiActions";
-import { openLive2DShowcase } from "./live2d/live2dDirectorStore";
 import { useComputerStudioRuntimeSync } from "./computer-studio";
 import { useBotRuntimeSync } from "./useBotRuntimeSync";
 
@@ -69,7 +68,7 @@ export function BotSettingsPage({ ctx, page, renderFactory }: PageProps): ReactE
       : "返回连接器";
 
   const showLiveView = tab === "browser" && featuresOf(snapshot).liveView;
-  const hasActions = showLiveView || tab === "voice" || tab === "plugins";
+  const hasActions = showLiveView || tab === "plugins";
 
   return (
     <div ref={rootRef} className="qj-bset-page" data-bot-settings-current={tab}>
@@ -94,17 +93,6 @@ export function BotSettingsPage({ ctx, page, renderFactory }: PageProps): ReactE
               >
                 <MonitorPlay size={13.5} />
                 <span>查看实时画面</span>
-              </button>
-            )}
-            {tab === "voice" && (
-              <button
-                type="button"
-                data-testid="settings-open-live2d-showcase"
-                className="qj-bset-head-cta accent"
-                onClick={() => openLive2DShowcase()}
-              >
-                <Sparkles size={13.5} />
-                <span>角色与任务工坊</span>
               </button>
             )}
             {tab === "plugins" && (

@@ -170,12 +170,11 @@ test("Agent ⇄ Bot 1:1 Muse layout matches Agent palette, opens Side-Chat drawe
   await app.locator("#btn-edit-avatar").click();
   const settingsModal = app.locator(".qj-bset-page");
   await expect(settingsModal).toBeVisible();
-  await expect(settingsModal.getByText("云白·虹彩绘师")).toBeVisible();
-  await expect(settingsModal.getByText("暖珀·晴空学妹")).toBeVisible();
-  await expect(settingsModal.getByText("星黛·秘境司书")).toBeVisible();
-  await settingsModal.getByText("暖珀·晴空学妹").click();
+  await expect(settingsModal.getByRole("radio")).toHaveCount(8);
+  await expect(settingsModal.getByRole("radio", { name: /朱红·电紫/ })).toHaveAttribute("aria-checked", "true");
+  await settingsModal.getByRole("radio", { name: /明黄·橙红/ }).click();
   await app.getByRole("button", { name: "返回应用" }).click();
-  await expect(charStage).toHaveAttribute("data-preset", "warm-felt");
+  await expect(charStage).toHaveAttribute("data-preset", "sun");
 
   // In local execution mode, right-sidebar remote VNC screen card is hidden; open Computer settings via ⚙️
   await expect(app.getByTestId("bot-live-screen-card")).toHaveCount(0);
