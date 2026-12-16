@@ -42,7 +42,7 @@ export const LIGHT_PALETTE: ThemePalette = {
   borderStrong: "rgba(17, 18, 20, 0.16)",
   text: "#111214",
   text2: "#55565a",
-  text3: "#7d7e82",
+  text3: "#68696d",
   accent: "#111214",
   accentText: "#ffffff",
 };
@@ -59,7 +59,7 @@ export const DARK_PALETTE: ThemePalette = {
   borderStrong: "rgba(255, 255, 255, 0.17)",
   text: "#f2f3f5",
   text2: "#a2a3a8",
-  text3: "#77787d",
+  text3: "#8e8f94",
   accent: "#f2f3f5",
   accentText: "#090a0d",
 };

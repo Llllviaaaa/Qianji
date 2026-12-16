@@ -341,6 +341,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* A selected row sits on a darker fill, so its time steps up one level to keep 4.5:1. */
+.codex-shot .thread-row-shell.active .thread-row-time {
+  color: var(--qj-text-secondary);
+}
+
 .codex-shot .thread-row-shell:hover .thread-row-time,
 .codex-shot .thread-row-shell:focus-within .thread-row-time,
 .codex-shot .thread-row-shell:has(:focus-visible) .thread-row-time {
