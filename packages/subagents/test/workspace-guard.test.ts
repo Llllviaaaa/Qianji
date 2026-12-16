@@ -32,6 +32,10 @@ function envFor(sessionId: string, cwd: string): ToolEnv {
   return { sessionId, cwd, signal: new AbortController().signal };
 }
 
+function isDenied(decision: ToolDecision | undefined): boolean {
+  return decision !== undefined && "deny" in decision && decision.deny;
+}
+
 async function preExecute(ctx: Context, sessionId: string, workspace: string, path: string): Promise<ToolDecision | undefined> {
   return ctx.serial("tools/pre-execute", writeCall(path), envFor(sessionId, workspace));
 }
@@ -44,7 +48,7 @@ describe("confineSessionWritesToWorkspace", () => {
 
     expect(await preExecute(root, "s1", workspace, join(workspace, "ok.txt"))).toBeUndefined();
     const denied = await preExecute(root, "s1", workspace, join(tmpdir(), "qj-guard-elsewhere", "x.txt"));
-    expect(denied?.deny).toBe(true);
+    expect(isDenied(denied)).toBe(true);
   });
 
   it("leaves sessions that were never confined alone", async () => {
@@ -78,7 +82,7 @@ describe("confineSessionWritesToWorkspace", () => {
     await first.dispose();
 
     const decision = await preExecute(root, "s1", workspace, join(tmpdir(), "qj-guard-elsewhere", "x.txt"));
-    expect(decision?.deny).toBe(true);
+    expect(isDenied(decision)).toBe(true);
   });
 
   it("shares one confinement table across sibling plugin scopes of the same root", async () => {
@@ -96,8 +100,8 @@ describe("confineSessionWritesToWorkspace", () => {
     await b;
 
     const outside = join(tmpdir(), "qj-guard-elsewhere", "x.txt");
-    expect((await preExecute(root, "from-a", workspace, outside))?.deny).toBe(true);
-    expect((await preExecute(root, "from-b", other, outside))?.deny).toBe(true);
+    expect(isDenied(await preExecute(root, "from-a", workspace, outside))).toBe(true);
+    expect(isDenied(await preExecute(root, "from-b", other, outside))).toBe(true);
     expect(await preExecute(root, "from-b", other, join(other, "ok.txt"))).toBeUndefined();
   });
 });
