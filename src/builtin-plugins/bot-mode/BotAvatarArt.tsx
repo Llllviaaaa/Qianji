@@ -1,11 +1,11 @@
 /**
- * The Bot's avatar (`BotCompanionAvatar`: the Halfbeat comet, or an uploaded picture) and
+ * The Bot's avatar (`BotCompanionAvatar`: a Halfbeat silhouette, or an uploaded picture) and
  * small tile icons.
  */
 import type { ReactElement } from "react";
 import type { BotAvatarPresetId } from "@qianji/protocol";
 import { HalfbeatAvatar } from "./avatar/HalfbeatAvatar";
-import { resolveHalfbeatCoat, stateOfExpression } from "./avatar/halfbeatCoat";
+import { resolveHalfbeatLook, stateOfExpression } from "./avatar/halfbeatCoat";
 import type { HalfbeatState } from "./avatar/halfbeatData";
 import type { BotExpressionId } from "./botUiAtoms";
 
@@ -21,7 +21,7 @@ export function BotCompanionAvatar({
   readonly preset: BotAvatarPresetId;
   readonly customDataUrl?: string;
   readonly size?: number;
-  /** Frame of an uploaded picture; the Halfbeat comet is a free silhouette and has none. */
+  /** Frame of an uploaded picture; the Halfbeat silhouettes are free-standing and have none. */
   readonly shape?: "squircle" | "circle";
   /** The stage's older expression vocabulary; ignored when `status` is given. */
   readonly expression?: BotExpressionId;
@@ -58,9 +58,11 @@ export function BotCompanionAvatar({
     );
   }
 
+  const look = resolveHalfbeatLook(preset);
   return (
     <HalfbeatAvatar
-      coat={resolveHalfbeatCoat(preset)}
+      shape={look.shape}
+      coat={look.coat}
       state={status ?? stateOfExpression(expression)}
       size={size}
       label={label}
