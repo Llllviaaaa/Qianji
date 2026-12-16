@@ -32,7 +32,8 @@ export interface ClientFiberLike extends Partial<PromiseLike<unknown>> {
 
 export interface ClientContextLike<P = unknown> {
   plugin(plugin: P, config?: Record<string, unknown>): ClientFiberLike;
-  on?(event: string, listener: (...args: unknown[]) => void): () => void;
+  /** cordis 4.2 types `on` by event name, so only the lifecycle events we observe are declared. */
+  on?(event: "internal/plugin" | "internal/status", listener: (fiber: unknown) => void): () => void;
 }
 
 export interface ClientPluginRuntimeMeta {
