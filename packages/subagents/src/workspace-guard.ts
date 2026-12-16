@@ -9,7 +9,7 @@
  */
 import { existsSync, realpathSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
-import type { Context } from "@deepseek-ai/cordis";
+import { Context } from "@deepseek-ai/cordis";
 import { foldPathForMatch, isFileWriteTool } from "@qianji/protocol";
 
 /** Deny reasons a confining feature shows to the model. */
@@ -89,7 +89,8 @@ export function confineSessionWritesToWorkspace(
   workspaceCwd: string,
   messages: WorkspaceWriteGuardMessages = SUBAGENT_WRITE_GUARD_MESSAGES,
 ): () => void {
-  const root = ctx.root ?? ctx;
+  // cordis 4.2 exposes the root context under the `Context.root` symbol key.
+  const root = ctx[Context.root] ?? ctx;
   const rootKey = root as object;
   let sessions = confinedSessionsByRoot.get(rootKey);
   if (sessions === undefined) {
