@@ -1,4 +1,11 @@
-import { HALFBEAT_COAT_IDS, type HalfbeatCoatId, type HalfbeatState } from "./halfbeatData.ts";
+import type { BotAvatarPresetId } from "@qianji/protocol";
+import {
+  HALFBEAT_COAT_IDS,
+  HALFBEAT_SHAPE_IDS,
+  type HalfbeatCoatId,
+  type HalfbeatShapeId,
+  type HalfbeatState,
+} from "./halfbeatData.ts";
 import type { CompanionTaskPhaseId } from "../botTaskChoreographer";
 import type { BotExpressionId } from "../botUiAtoms";
 
@@ -11,12 +18,40 @@ const LEGACY_PRESET_COATS: Readonly<Record<string, HalfbeatCoatId>> = {
 
 export const DEFAULT_HALFBEAT_COAT: HalfbeatCoatId = "flare";
 
-/** Any stored `avatarPreset` value to a coat; unknown values fall back to the default coat. */
-export function resolveHalfbeatCoat(preset: string | undefined): HalfbeatCoatId {
-  if (preset === undefined) return DEFAULT_HALFBEAT_COAT;
+export interface HalfbeatLook {
+  readonly shape: HalfbeatShapeId;
+  readonly coat: HalfbeatCoatId;
+}
+
+function coatOf(id: string): HalfbeatCoatId | undefined {
+  return HALFBEAT_COAT_IDS.find((coat) => coat === id);
+}
+
+function shapeOf(id: string): HalfbeatShapeId | undefined {
+  return HALFBEAT_SHAPE_IDS.find((shape) => shape === id);
+}
+
+/**
+ * Any stored `avatarPreset` value to what it draws: a bare coat is the comet in it, `kite-tide`
+ * is the kite in tide, an earlier character is its nearest coat, and anything else (including
+ * an uploaded picture, which is drawn elsewhere) is the default comet.
+ */
+export function resolveHalfbeatLook(preset: string | undefined): HalfbeatLook {
+  const fallback: HalfbeatLook = { shape: "comet", coat: DEFAULT_HALFBEAT_COAT };
+  if (preset === undefined) return fallback;
   const legacy = LEGACY_PRESET_COATS[preset];
-  if (legacy !== undefined) return legacy;
-  return HALFBEAT_COAT_IDS.find((id) => id === preset) ?? DEFAULT_HALFBEAT_COAT;
+  if (legacy !== undefined) return { shape: "comet", coat: legacy };
+  const bare = coatOf(preset);
+  if (bare !== undefined) return { shape: "comet", coat: bare };
+  const split = preset.indexOf("-");
+  const shape = split < 0 ? undefined : shapeOf(preset.slice(0, split));
+  const coat = split < 0 ? undefined : coatOf(preset.slice(split + 1));
+  return shape !== undefined && coat !== undefined ? { shape, coat } : fallback;
+}
+
+/** The `avatarPreset` that stores a look: the comet keeps the bare coat id of earlier versions. */
+export function presetOfLook(look: HalfbeatLook): BotAvatarPresetId {
+  return look.shape === "comet" ? look.coat : `${look.shape}-${look.coat}`;
 }
 
 export const HALFBEAT_STATE_LABELS: Readonly<Record<HalfbeatState, string>> = {

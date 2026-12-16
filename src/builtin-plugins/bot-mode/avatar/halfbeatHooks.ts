@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { easeInOutCubic, lerpVector, poseOf } from "./halfbeatMorph.ts";
-import type { HalfbeatState } from "./halfbeatData.ts";
+import type { HalfbeatShapeId, HalfbeatState } from "./halfbeatData.ts";
 
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 
@@ -23,18 +23,24 @@ export function usePrefersReducedMotion(): boolean {
 export const HALFBEAT_MORPH_MS = 380;
 
 /**
- * The pose vector to draw. With `animate` it glides from wherever it is to the target
+ * The pose vector to draw for a silhouette, which must not change over the life of the hook (key the
+ * component by it). With `animate` it glides from wherever it is to the target
  * pose (a state change in mid-flight continues from the current frame); without it the
  * target pose is returned as is.
  */
-export function useHalfbeatVector(target: HalfbeatState, animate: boolean, duration = HALFBEAT_MORPH_MS): readonly number[] {
-  const [frame, setFrame] = useState<readonly number[]>(() => poseOf(target));
+export function useHalfbeatVector(
+  shape: HalfbeatShapeId,
+  target: HalfbeatState,
+  animate: boolean,
+  duration = HALFBEAT_MORPH_MS,
+): readonly number[] {
+  const [frame, setFrame] = useState<readonly number[]>(() => poseOf(shape, target));
   const latest = useRef<readonly number[]>(frame);
 
   useEffect(() => {
     if (!animate) return undefined;
     const from = latest.current;
-    const to = poseOf(target);
+    const to = poseOf(shape, target);
     if (from === to) return undefined;
     let handle = 0;
     let startedAt: number | undefined;
@@ -48,9 +54,9 @@ export function useHalfbeatVector(target: HalfbeatState, animate: boolean, durat
     };
     handle = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(handle);
-  }, [target, animate, duration]);
+  }, [shape, target, animate, duration]);
 
-  return animate ? frame : poseOf(target);
+  return animate ? frame : poseOf(shape, target);
 }
 
 export const HALFBEAT_DONE_MS = 2600;

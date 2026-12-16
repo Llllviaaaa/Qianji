@@ -1,10 +1,18 @@
 import type { ReactElement } from "react";
-import { HALFBEAT_COATS, HALFBEAT_SMILE_WIDTH, HALFBEAT_VIEWBOX, type HalfbeatCoatId, type HalfbeatState } from "./halfbeatData.ts";
+import {
+  HALFBEAT_COATS,
+  HALFBEAT_SHAPES,
+  HALFBEAT_SMILE_WIDTH,
+  type HalfbeatCoatId,
+  type HalfbeatShapeId,
+  type HalfbeatState,
+} from "./halfbeatData.ts";
 import { DEFAULT_HALFBEAT_COAT } from "./halfbeatCoat.ts";
 import { usePrefersReducedMotion, useHalfbeatVector } from "./halfbeatHooks.ts";
 import { geometryOf } from "./halfbeatMorph.ts";
 
 export interface HalfbeatAvatarProps {
+  readonly shape?: HalfbeatShapeId;
   readonly coat?: HalfbeatCoatId;
   readonly state?: HalfbeatState;
   readonly size?: number;
@@ -16,11 +24,17 @@ export interface HalfbeatAvatarProps {
 }
 
 /**
- * 半拍 · Halfbeat, the Bot's avatar: a comet that is both identity (coat) and live status
- * (pose). The pose glides between states; idle motion is plain CSS and switched off when
- * the system asks for less motion.
+ * 半拍 · Halfbeat, the Bot's avatar: a silhouette (the comet by default) that is both identity
+ * (shape and coat) and live status (pose). The pose glides between states; idle motion is plain
+ * CSS and switched off when the system asks for less motion.
  */
-export function HalfbeatAvatar({
+export function HalfbeatAvatar(props: HalfbeatAvatarProps): ReactElement {
+  // One silhouette per figure: the pose vectors of two silhouettes have different lengths.
+  return <HalfbeatFigure key={props.shape ?? "comet"} {...props} />;
+}
+
+function HalfbeatFigure({
+  shape = "comet",
   coat = DEFAULT_HALFBEAT_COAT,
   state = "idle",
   size = 40,
@@ -30,7 +44,7 @@ export function HalfbeatAvatar({
 }: HalfbeatAvatarProps): ReactElement {
   const reduced = usePrefersReducedMotion();
   const live = animate && !reduced;
-  const geometry = geometryOf(useHalfbeatVector(state, live));
+  const geometry = geometryOf(shape, useHalfbeatVector(shape, state, live));
   const palette = HALFBEAT_COATS[coat];
   const named = label !== undefined && label !== "";
 
@@ -39,12 +53,13 @@ export function HalfbeatAvatar({
       className={className === undefined ? "qj-halfbeat" : `qj-halfbeat ${className}`}
       width={size}
       height={size}
-      viewBox={HALFBEAT_VIEWBOX}
+      viewBox={HALFBEAT_SHAPES[shape].viewBox}
       role={named ? "img" : undefined}
       aria-label={named ? label : undefined}
       aria-hidden={named ? undefined : true}
       focusable="false"
       data-state={state}
+      data-shape={shape}
       data-coat={coat}
       data-live={live ? "true" : "false"}
     >

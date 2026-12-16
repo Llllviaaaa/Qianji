@@ -7,7 +7,9 @@
  */
 import type {
   BotActivityGroup,
+  BotAvatarCoatId,
   BotAvatarPresetId,
+  BotAvatarShapeId,
   BotBoxHandoffState,
   BotConnectorItem,
   BotConnectorsConfig,
@@ -170,9 +172,8 @@ export function buildDefaultAwareness(): BotLiveAwarenessSummary {
   };
 }
 
-const AVATAR_COATS: readonly BotAvatarPresetId[] = [
-  "flare", "tang", "sun", "citron", "tide", "bolt", "ube", "candy", "custom",
-];
+const AVATAR_COATS: readonly BotAvatarCoatId[] = ["flare", "tang", "sun", "citron", "tide", "bolt", "ube", "candy"];
+const AVATAR_SHAPES: readonly BotAvatarShapeId[] = ["kite", "bell", "crack"];
 
 /** Avatars of earlier versions, which were three characters, now stand for the coat that came closest. */
 const LEGACY_AVATAR_PRESETS: Readonly<Record<string, BotAvatarPresetId>> = {
@@ -183,7 +184,14 @@ const LEGACY_AVATAR_PRESETS: Readonly<Record<string, BotAvatarPresetId>> = {
 
 export function normalizeAvatarPreset(raw: string | undefined): BotAvatarPresetId {
   if (raw === undefined) return "flare";
-  return AVATAR_COATS.find((coat) => coat === raw) ?? LEGACY_AVATAR_PRESETS[raw] ?? "flare";
+  if (raw === "custom") return "custom";
+  const legacy = LEGACY_AVATAR_PRESETS[raw];
+  if (legacy !== undefined) return legacy;
+  for (const coat of AVATAR_COATS) {
+    if (raw === coat) return coat;
+    for (const shape of AVATAR_SHAPES) if (raw === `${shape}-${coat}`) return `${shape}-${coat}`;
+  }
+  return "flare";
 }
 
 export function formatShortDate(ts = Date.now()): string {

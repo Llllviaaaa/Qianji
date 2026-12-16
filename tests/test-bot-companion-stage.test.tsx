@@ -10,12 +10,15 @@ import { normalizeAvatarPreset } from "../packages/bot/src/defaults.ts";
 import { BotAvatarSettings } from "../src/builtin-plugins/bot-mode/avatar/BotAvatarSettings";
 import {
   HALFBEAT_STATE_LABELS,
-  resolveHalfbeatCoat,
+  presetOfLook,
+  resolveHalfbeatLook,
   stateOfTaskPhase,
 } from "../src/builtin-plugins/bot-mode/avatar/halfbeatCoat";
 import {
   HALFBEAT_COAT_IDS,
+  HALFBEAT_SHAPE_IDS,
   type HalfbeatCoatId,
+  type HalfbeatShapeId,
 } from "../src/builtin-plugins/bot-mode/avatar/halfbeatData";
 import { BotChatHeroStage } from "../src/builtin-plugins/bot-mode/BotCharacterStage";
 import { BotCompanionPanel } from "../src/builtin-plugins/bot-mode/BotCompanionPanel";
@@ -37,10 +40,11 @@ import {
 const EMOJI_RE = /\p{Extended_Pictographic}/u;
 const PLUSHIE_SLOP_RE = /毛茸茸|耳朵都要被揉热|绒偶|玩偶/;
 
-/** The preset ids and the coats are one list: this fails to compile when they drift apart. */
-type PresetCoats = Exclude<BotAvatarPresetId, "custom">;
-const presetsAreCoats: [PresetCoats] extends [HalfbeatCoatId]
-  ? [HalfbeatCoatId] extends [PresetCoats]
+/** The preset ids and the avatar's coats and silhouettes are one list: this fails to compile when they drift apart. */
+type PresetLooks = Exclude<BotAvatarPresetId, "custom">;
+type LookPresets = HalfbeatCoatId | `${Exclude<HalfbeatShapeId, "comet">}-${HalfbeatCoatId}`;
+const presetsAreLooks: [PresetLooks] extends [LookPresets]
+  ? [LookPresets] extends [PresetLooks]
     ? true
     : false
   : false = true;
@@ -139,19 +143,25 @@ describe("Bot companion stage", () => {
     for (const [, state] of expected) expect(Object.keys(HALFBEAT_STATE_LABELS)).toContain(state);
   });
 
-  it("keeps the preset ids, the coats and the older preset names in step", () => {
-    expect(presetsAreCoats).toBe(true);
-    for (const coat of HALFBEAT_COAT_IDS) {
-      expect(normalizeAvatarPreset(coat)).toBe(coat);
-      expect(resolveHalfbeatCoat(coat)).toBe(coat);
+  it("keeps the preset ids, the looks and the older preset names in step", () => {
+    expect(presetsAreLooks).toBe(true);
+    for (const shape of HALFBEAT_SHAPE_IDS) {
+      for (const coat of HALFBEAT_COAT_IDS) {
+        // every look the picker can store survives the host's normalisation unchanged
+        const stored = presetOfLook({ shape, coat });
+        expect(normalizeAvatarPreset(stored)).toBe(stored);
+        expect(resolveHalfbeatLook(stored)).toEqual({ shape, coat });
+      }
     }
     expect(normalizeAvatarPreset("custom")).toBe("custom");
     // What earlier versions stored reads as the coat that came closest, in both places.
     for (const [legacy, coat] of [["alabaster-felt", "flare"], ["warm-felt", "sun"], ["plush-ears", "ube"]] as const) {
       expect(normalizeAvatarPreset(legacy)).toBe(coat);
-      expect(resolveHalfbeatCoat(legacy)).toBe(coat);
+      expect(resolveHalfbeatLook(legacy)).toEqual({ shape: "comet", coat });
     }
-    expect(normalizeAvatarPreset("nonsense")).toBe("flare");
+    for (const odd of ["nonsense", "kite-", "kite-nonsense", "comet-flare", "KITE-tide", ""]) {
+      expect(normalizeAvatarPreset(odd)).toBe("flare");
+    }
     expect(normalizeAvatarPreset(undefined)).toBe("flare");
   });
 
@@ -218,12 +228,15 @@ describe("Bot companion stage", () => {
     expect(pokedPanelHtml).toContain('data-state="done"');
   });
 
-  it("offers every coat and shows every state in the avatar settings", () => {
+  it("offers every silhouette and coat and shows every state in the avatar settings", () => {
     const html = renderToStaticMarkup(createElement(BotAvatarSettings));
+    for (const shape of HALFBEAT_SHAPE_IDS) expect(html).toContain(`data-shape="${shape}"`);
     for (const coat of HALFBEAT_COAT_IDS) expect(html).toContain(`data-coat="${coat}"`);
-    expect(html.match(/role="radio"/g)).toHaveLength(HALFBEAT_COAT_IDS.length);
-    // The default coat is the one that is chosen, and only that one.
-    expect(html.match(/aria-checked="true"/g)).toHaveLength(1);
+    expect(html).toContain('aria-label="头像形态"');
+    expect(html).toContain('aria-label="头像配色"');
+    expect(html.match(/role="radio"/g)).toHaveLength(HALFBEAT_SHAPE_IDS.length + HALFBEAT_COAT_IDS.length);
+    // The default look is chosen: the comet, in flare, and nothing else in either group.
+    expect(html.match(/aria-checked="true"/g)).toHaveLength(2);
     for (const label of Object.values(HALFBEAT_STATE_LABELS)) expect(html).toContain(label);
     expect(html).toContain("使用自己的头像图片");
     expect(html).not.toContain("Live2D");

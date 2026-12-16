@@ -170,11 +170,17 @@ test("Agent ⇄ Bot 1:1 Muse layout matches Agent palette, opens Side-Chat drawe
   await app.locator("#btn-edit-avatar").click();
   const settingsModal = app.locator(".qj-bset-page");
   await expect(settingsModal).toBeVisible();
-  await expect(settingsModal.getByRole("radio")).toHaveCount(8);
-  await expect(settingsModal.getByRole("radio", { name: /朱红·电紫/ })).toHaveAttribute("aria-checked", "true");
-  await settingsModal.getByRole("radio", { name: /明黄·橙红/ }).click();
+  const shapes = settingsModal.getByRole("radiogroup", { name: "头像形态" });
+  const coats = settingsModal.getByRole("radiogroup", { name: "头像配色" });
+  await expect(shapes.getByRole("radio")).toHaveCount(4);
+  await expect(coats.getByRole("radio")).toHaveCount(8);
+  await expect(shapes.getByRole("radio", { name: "彗星" })).toHaveAttribute("aria-checked", "true");
+  await expect(coats.getByRole("radio", { name: "朱红·电紫" })).toHaveAttribute("aria-checked", "true");
+  await coats.getByRole("radio", { name: "明黄·橙红" }).click();
+  await shapes.getByRole("radio", { name: "飞鳐" }).click();
   await app.getByRole("button", { name: "返回应用" }).click();
-  await expect(charStage).toHaveAttribute("data-preset", "sun");
+  await expect(charStage).toHaveAttribute("data-preset", "kite-sun");
+  await expect(charStage.locator("svg.qj-halfbeat")).toHaveAttribute("data-shape", "kite");
 
   // In local execution mode, right-sidebar remote VNC screen card is hidden; open Computer settings via ⚙️
   await expect(app.getByTestId("bot-live-screen-card")).toHaveCount(0);
