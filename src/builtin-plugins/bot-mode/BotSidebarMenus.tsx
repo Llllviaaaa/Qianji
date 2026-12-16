@@ -148,6 +148,27 @@ export function ThreadMenuItems(props: {
   );
 }
 
+/** A session has no instructions, colour or group: it is pinned, renamed, archived or deleted. */
+export function SessionMenuItems(props: {
+  readonly thread: BotSideThreadInfo;
+  readonly onPatch: (patch: { pinned?: boolean; archived?: boolean }) => void;
+  readonly onRename: () => void;
+  readonly onHandoff: () => void;
+  readonly onDelete: () => void;
+}): ReactElement {
+  const { thread, onPatch } = props;
+  return (
+    <>
+      <Item onClick={() => onPatch({ pinned: !thread.pinned })}>{thread.pinned ? "取消置顶" : "置顶"}</Item>
+      <Item onClick={props.onRename}>重命名</Item>
+      <Item onClick={() => onPatch({ archived: true })}>归档</Item>
+      <Item onClick={props.onHandoff}>在工作台中打开</Item>
+      <div className="qj-chan-menu-sep" />
+      <DeleteItem what={`会话 ${thread.title}`} onDelete={props.onDelete} />
+    </>
+  );
+}
+
 export function GroupMenuItems(props: {
   readonly group: BotSideGroup;
   readonly onRename: () => void;

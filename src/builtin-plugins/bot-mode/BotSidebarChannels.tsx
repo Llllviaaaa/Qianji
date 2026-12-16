@@ -9,14 +9,17 @@ import { ChevronRight, Folder, FolderOpen, Hash, ListFilter, MoreHorizontal, Pin
 import type { BotSideThreadInfo } from "@qianji/protocol";
 import {
   buildChannelSections,
+  buildSessionList,
   isChannelUnread,
   isGroupOpen,
   SCHEDULED_GROUP_KEY,
+  sidebarTimeLabel,
   toggleGroup,
   type BotChannelView,
 } from "./botChannelsModel";
 import { BotSidebarDialog, type ChannelDialogState } from "./BotSidebarDialog";
-import { AddMenuItems, ChannelMenu, FilterMenuItems, GroupMenuItems, ThreadMenuItems } from "./BotSidebarMenus";
+import { BotSidebarSessions } from "./BotSidebarSessions";
+import { AddMenuItems, ChannelMenu, FilterMenuItems, GroupMenuItems, SessionMenuItems, ThreadMenuItems } from "./BotSidebarMenus";
 import { patchBotUi, toBotSessionFile, useBotController, useBotSnapshot, useBotUiState } from "./botStore";
 import { useCloseOnScroll, useDismissMenu } from "./useDismissMenu";
 
@@ -59,6 +62,7 @@ export function BotSidebarChannels({
   const [query, setQuery] = useState<string | null>(null);
   const [menu, setMenu] = useState<OpenMenu | null>(null);
   const [dialog, setDialog] = useState<ChannelDialogState | null>(null);
+  const [showAllSessions, setShowAllSessions] = useState(false);
 
   useDismissMenu(menu !== null, ".qj-chan-menu, .qj-chan-menu-trigger", () => setMenu(null));
 
@@ -67,6 +71,7 @@ export function BotSidebarChannels({
   const view = ui.channelView;
   const groups = snapshot.sideGroups ?? [];
   const sections = buildChannelSections(snapshot.sideThreads, groups, view, query ?? "");
+  const sessionList = buildSessionList(snapshot.sideThreads, view, showAllSessions);
   const patchView = (patch: Partial<BotChannelView>) => patchBotUi({ channelView: { ...view, ...patch } });
 
   const openMenu = (kind: OpenMenu["kind"], id?: string) => (event: MouseEvent<HTMLButtonElement>) => {
@@ -87,7 +92,7 @@ export function BotSidebarChannels({
     }
     else if (dialog.kind === "new-group") void ctrl.createSideGroup(value);
     else if (dialog.kind === "rename-group") void ctrl.renameSideGroup(id, value);
-    else if (dialog.kind === "rename-channel") void ctrl.updateSideChat(id, { title: value });
+    else if (dialog.kind === "rename-channel" || dialog.kind === "rename-session") void ctrl.updateSideChat(id, { title: value });
     else void ctrl.updateSideChat(id, { instructions: value });
   };
 
@@ -118,6 +123,7 @@ export function BotSidebarChannels({
           {thread.archived === true && <span className="qj-chan-tag">已归档</span>}
           {thread.status === "running" && <span className="qj-chan-dot running" aria-label="正在运行" />}
           {unread && <span className="qj-chan-dot" aria-label="有新消息" />}
+          <span className="qj-chan-time">{sidebarTimeLabel(thread.updatedAt)}</span>
         </button>
         <button
           type="button"
@@ -168,6 +174,17 @@ export function BotSidebarChannels({
     );
   };
 
+  const handoff = (thread: BotSideThreadInfo, kindLabel: string) => {
+    setMenu(null);
+    ctrl.triggerHandoff({
+      id: `side-${thread.id}`,
+      title: thread.title,
+      kindLabel,
+      summary: thread.snippet || thread.title,
+      targetCwd: snapshot.botCwd,
+      targetSessionFile: thread.sessionFile || toBotSessionFile(thread.sessionId),
+    });
+  };
   const menuThread = menu?.kind === "thread" ? snapshot.sideThreads.find((th) => th.id === menu.id) : undefined;
   const menuGroup = menu?.kind === "group" ? groups.find((group) => group.id === menu.id) : undefined;
   const nothingShown =
@@ -175,9 +192,10 @@ export function BotSidebarChannels({
 
   return (
     <div className="qj-chan-section" data-testid="bot-channels">
+      {lead}
       <div className="qj-chan-head">
         <button type="button" className="qj-chan-head-title" aria-expanded={open} onClick={onToggle}>
-          <span>分身</span>
+          <span>频道</span>
           <ChevronRight size={12} aria-hidden="true" />
         </button>
         <button
@@ -213,8 +231,6 @@ export function BotSidebarChannels({
         />
       )}
 
-      {open && lead}
-
       {open && (
         <div className="qj-chan-scroll">
           {sections.pinned.length > 0 && (
@@ -247,6 +263,24 @@ export function BotSidebarChannels({
         </div>
       )}
 
+      <BotSidebarSessions
+        list={sessionList}
+        view={view}
+        activeId={onStage && ui.activeView === "chat" ? ui.activeSessionId : null}
+        showAll={showAllSessions}
+        onToggleAll={() => setShowAllSessions((current) => !current)}
+        onAdd={() => {
+          onShow();
+          void ctrl.createSideChat(undefined, undefined, "session");
+        }}
+        onOpen={(thread) => {
+          onShow();
+          patchBotUi({ activeSessionId: thread.sessionId, activeView: "chat", modal: null });
+        }}
+        onRename={(thread) => openDialog({ kind: "rename-session", id: thread.id, initial: thread.title })}
+        onMenu={(id) => openMenu("thread", id)}
+      />
+
       {menu?.kind === "add" && (
         <ChannelMenu label="新建" top={menu.top}>
           <AddMenuItems
@@ -262,33 +296,39 @@ export function BotSidebarChannels({
       )}
       {menu && menuThread && (
         <ChannelMenu key={menuThread.id} label={`${menuThread.title} 操作菜单`} top={menu.top}>
-          <ThreadMenuItems
-            thread={menuThread}
-            groups={groups}
-            onPatch={(patch) => {
-              setMenu(null);
-              void ctrl.updateSideChat(menuThread.id, patch);
-            }}
-            onRename={() => openDialog({ kind: "rename-channel", id: menuThread.id, initial: menuThread.title })}
-            onInstructions={() =>
-              openDialog({ kind: "instructions", id: menuThread.id, initial: menuThread.instructions })
-            }
-            onHandoff={() => {
-              setMenu(null);
-              ctrl.triggerHandoff({
-                id: `side-${menuThread.id}`,
-                title: menuThread.title,
-                kindLabel: "频道任务接力",
-                summary: menuThread.snippet || menuThread.title,
-                targetCwd: snapshot.botCwd,
-                targetSessionFile: menuThread.sessionFile || toBotSessionFile(menuThread.sessionId),
-              });
-            }}
-            onDelete={() => {
-              setMenu(null);
-              void ctrl.deleteSideChat(menuThread.id);
-            }}
-          />
+          {menuThread.kind === "session" ? (
+            <SessionMenuItems
+              thread={menuThread}
+              onPatch={(patch) => {
+                setMenu(null);
+                void ctrl.updateSideChat(menuThread.id, patch);
+              }}
+              onRename={() => openDialog({ kind: "rename-session", id: menuThread.id, initial: menuThread.title })}
+              onHandoff={() => handoff(menuThread, "会话任务接力")}
+              onDelete={() => {
+                setMenu(null);
+                void ctrl.deleteSideChat(menuThread.id);
+              }}
+            />
+          ) : (
+            <ThreadMenuItems
+              thread={menuThread}
+              groups={groups}
+              onPatch={(patch) => {
+                setMenu(null);
+                void ctrl.updateSideChat(menuThread.id, patch);
+              }}
+              onRename={() => openDialog({ kind: "rename-channel", id: menuThread.id, initial: menuThread.title })}
+              onInstructions={() =>
+                openDialog({ kind: "instructions", id: menuThread.id, initial: menuThread.instructions })
+              }
+              onHandoff={() => handoff(menuThread, "频道任务接力")}
+              onDelete={() => {
+                setMenu(null);
+                void ctrl.deleteSideChat(menuThread.id);
+              }}
+            />
+          )}
         </ChannelMenu>
       )}
       {menu && menuGroup && (

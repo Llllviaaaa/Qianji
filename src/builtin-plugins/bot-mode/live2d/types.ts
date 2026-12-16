@@ -34,6 +34,8 @@ export interface Live2DPresetMeta {
   readonly nameZh: string;
   readonly subtitleZh: string;
   readonly modelJsonUrl: string;
+  /** A still of the character's face, 192px, with the preset's tint baked in. Used by small avatars. */
+  readonly portraitUrl: string;
   readonly accentHex: string;
   readonly glowHex: string;
   readonly defaultBackdrop: Live2DBackdropThemeId;
@@ -54,6 +56,7 @@ export const LIVE2D_PRESETS: Readonly<
 > = {
   "alabaster-felt": {
     id: "alabaster-felt",
+    portraitUrl: "/live2d/portraits/alabaster-felt.webp",
     characterId: "mao",
     nameZh: "云白·虹彩绘师",
     subtitleZh: "极光魔导画师 · 虹彩星芒流光",
@@ -72,6 +75,7 @@ export const LIVE2D_PRESETS: Readonly<
   },
   "warm-felt": {
     id: "warm-felt",
+    portraitUrl: "/live2d/portraits/warm-felt.webp",
     characterId: "hiyori",
     nameZh: "暖珀·晴空学妹",
     subtitleZh: "暖阳水手开衫 · 缎带微风守候",
@@ -90,6 +94,7 @@ export const LIVE2D_PRESETS: Readonly<
   },
   "plush-ears": {
     id: "plush-ears",
+    portraitUrl: "/live2d/portraits/plush-ears.webp",
     characterId: "rice",
     nameZh: "星黛·秘境司书",
     subtitleZh: "星辉奥术法球 · 秘境浮光司书",

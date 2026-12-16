@@ -85,12 +85,13 @@ function CoreSidebarList({
       data-slot="sidebar"
       data-sidebar-mode={preview ? "preview" : "pinned"}
     >
-      {renderSlot("sidebar.header", {
-        cwd,
-        onNewTask: () => navigationService?.navigate({ kind: "home", workspace: cwd }),
-      })}
-
-      <CoreSidebarNewSession ctx={ctx} cwd={cwd} />
+      <div className="pid-sidebar-top">
+        {renderSlot("sidebar.header", {
+          cwd,
+          onNewTask: () => navigationService?.navigate({ kind: "home", workspace: cwd }),
+        })}
+        <CoreSidebarNewSession ctx={ctx} cwd={cwd} />
+      </div>
 
       {/* One viewport: the Bot scrolls away first, then the session list scrolls. */}
       <div ref={scrollRef} className="pid-sidebar-scroll-area">

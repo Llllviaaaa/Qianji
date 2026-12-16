@@ -13,7 +13,7 @@ import {
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from "react";
-import { Boxes, Check, Clock3, LayoutGrid, Plus, Puzzle, Store } from "lucide-react";
+import { Boxes, Check, Clock3, LayoutGrid, Plus, Puzzle, SquarePen, Store } from "lucide-react";
 import { useFrontendService, useNavigationState, useThemeState } from "@qianji/client";
 import type { BoundRenderSlotFn, RenderSlotOptions, SidebarNavSlotProps } from "@qianji/client-slots";
 import type { Context } from "@deepseek-ai/cordis";
@@ -99,29 +99,25 @@ function usePanelRows(ctx: Context | undefined): readonly PanelRow[] {
   ];
 }
 
+/** An action, not a place: an icon beside the search field, with the shortcut in its tooltip. */
 export function CoreSidebarNewSession({ ctx, cwd }: { readonly ctx?: Context; readonly cwd: string }) {
   const navigationService = useFrontendService("navigationService", ctx);
-  const navSnap = useNavigationState(ctx);
-  const botStage = useBotStageOpen(ctx);
   const shortcut = useThemeState(ctx)?.shortcutNewChat || "Ctrl+Shift+N";
-  const active = !botStage && (navSnap?.newTask ?? true) && (navSnap?.hubView ?? null) === null;
 
   return (
-    <div className="pid-sidebar-new-session">
-      <button
-        type="button"
-        className={`nav-item dsh-claude-new-session ${active ? "active" : ""}`}
-        onClick={() => {
-          navigationService?.emitSidebarCommand({ type: "close-popovers" });
-          navigationService?.emitSidebarCommand({ type: "close-preview" });
-          navigationService?.navigate({ kind: "home", workspace: cwd });
-        }}
-      >
-        <Plus size={15} strokeWidth={1.85} aria-hidden="true" />
-        <span className="dsh-claude-new-session-label">新会话</span>
-        <span className="dsh-claude-new-session-shortcut" aria-hidden="true">{shortcut}</span>
-      </button>
-    </div>
+    <button
+      type="button"
+      className="pid-sidebar-compose"
+      aria-label="新会话"
+      title={`新会话 (${shortcut})`}
+      onClick={() => {
+        navigationService?.emitSidebarCommand({ type: "close-popovers" });
+        navigationService?.emitSidebarCommand({ type: "close-preview" });
+        navigationService?.navigate({ kind: "home", workspace: cwd });
+      }}
+    >
+      <SquarePen size={16} strokeWidth={1.75} aria-hidden="true" />
+    </button>
   );
 }
 

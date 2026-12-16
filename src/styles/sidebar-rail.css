@@ -20,6 +20,11 @@
   max-width: calc(var(--pid-rail-width) + var(--sidebar-width, 250px));
 }
 
+/* The page is flat, so the divider between the sidebar and the page belongs to the sidebar panel. */
+.codex-shot .primary-sidebar-panel.open {
+  border-right: 1px solid var(--qj-border-default);
+}
+
 /* A floating list leaves the panel where the rail is, above the page. */
 .codex-shot .primary-sidebar-panel[data-sidebar-panel-state="preview"] {
   z-index: 60;
@@ -220,10 +225,12 @@
 /* ── The list's top row: one search field, as in Orca ─────────────────── */
 
 .codex-shot .sidebar-search-row {
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 4px;
-  margin: 0 0 8px;
+  margin: 0;
 }
 
 .codex-shot .sidebar-search-row .sidebar-search-field {
@@ -250,13 +257,54 @@
   font-size: var(--qj-fs-sm);
 }
 
+/* New session is an action, not a place: an icon the height of the search field beside it. */
+.codex-shot .pid-sidebar-compose {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--qj-radius-sm);
+  background: transparent;
+  color: var(--qj-text-secondary);
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.codex-shot .pid-sidebar-compose:hover {
+  background: var(--qj-bg-hover);
+  color: var(--qj-text-primary);
+}
+
+.codex-shot .pid-sidebar-compose:focus-visible {
+  outline: none;
+  box-shadow: var(--qj-focus-ring);
+}
+
+/* Orca's field is only a field: the shortcut is in its tooltip. */
 .codex-shot .session-search-hint {
+  display: none;
   flex: none;
   padding: 1px 5px;
   border-radius: var(--qj-radius-xs);
   background: var(--qj-bg-active);
   color: var(--qj-text-muted);
   font: 500 11px/16px var(--qj-font-sans);
+}
+
+/* The bell is a rail icon; its list opens beside the rail, over the column. */
+.codex-shot .pid-rail .sidebar-notifications {
+  top: 48px;
+  left: calc(100% + 6px);
+}
+
+/* The Bot list and the workspaces are two regions: a hairline between them, as in Orca. */
+.codex-shot .pid-sidebar-scroll-area:has(.qj-chan-section) .pid-sidebar-region {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--qj-border-default);
 }
 
 .codex-shot .sidebar-search-actions {

@@ -3,7 +3,7 @@
  * Companion Crest Avatar Badges (`BotCompanionAvatar`), Qianji gradient brand mark,
  * and precision stroke icon set.
  */
-import type { ReactElement } from "react";
+import { useState, type ReactElement } from "react";
 import type { BotAvatarPresetId } from "@qianji/protocol";
 import type { BotExpressionId } from "./botUiAtoms";
 import { resolveLive2DPresetMeta } from "./live2d/types";
@@ -33,6 +33,7 @@ export function BotCompanionAvatar({
     typeof customDataUrl === "string" &&
     customDataUrl.startsWith("data:image/");
   const meta = resolveLive2DPresetMeta(preset);
+  const [portraitFailed, setPortraitFailed] = useState(false);
 
   return (
     <div
@@ -57,6 +58,16 @@ export function BotCompanionAvatar({
           alt="千机"
           width={size}
           height={size}
+          style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+        />
+      ) : !portraitFailed ? (
+        <img
+          src={meta.portraitUrl}
+          alt=""
+          width={size}
+          height={size}
+          draggable={false}
+          onError={() => setPortraitFailed(true)}
           style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
         />
       ) : (

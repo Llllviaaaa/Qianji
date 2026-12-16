@@ -18,7 +18,7 @@ export function registerBotThreadsRpc(
 ): void {
   rpcCtx.rpc.method("bot.sideChat.create", async (raw) => {
     const p = asObject(raw);
-    const thread = await store.createSideChat(typeof p.title === "string" ? p.title : undefined);
+    const thread = await store.createSideChat(typeof p.title === "string" ? p.title : undefined, p.kind === "session" ? "session" : undefined);
     notifyUpdated("side-chat-created");
     return { thread };
   });

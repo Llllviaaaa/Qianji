@@ -309,7 +309,6 @@
 
 /* The selected row is a fill step. */
 .codex-shot .nav-item.active,
-.codex-shot .dsh-claude-new-session.active,
 .codex-shot .thread-row-shell.active .thread-row-bar {
   background: var(--qj-bg-active);
   box-shadow: none;
@@ -439,8 +438,7 @@
   background: var(--qj-border-default);
 }
 
-.codex-shot .nav-item.active svg,
-.codex-shot .dsh-claude-new-session.active svg {
+.codex-shot .nav-item.active svg {
   color: var(--qj-text-primary);
 }
 

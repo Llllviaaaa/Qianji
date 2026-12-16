@@ -35,6 +35,12 @@ export type BotSideThreadStatus = "idle" | "running" | "awaiting-approval" | "er
 
 export type BotSideThreadSource = "chat" | "scheduled" | "space" | "handoff";
 
+/**
+ * A channel is a long-lived topic (groups, instructions, colour). A session is a one-off chat
+ * that lives beside the channels and is listed only while it is active. Missing means "channel".
+ */
+export type BotSideThreadKind = "channel" | "session";
+
 /** Icon colors a Bot channel (side chat) can use. */
 export const BOT_CHANNEL_COLORS = ["blue", "green", "violet", "amber", "rose", "slate"] as const;
 export type BotChannelColor = (typeof BOT_CHANNEL_COLORS)[number];
@@ -60,6 +66,7 @@ export interface BotSideThreadInfo {
   messageCount?: number;
   status?: BotSideThreadStatus;
   source?: BotSideThreadSource;
+  kind?: BotSideThreadKind;
   scheduledTaskId?: string;
   /** Standing instructions added to the system prompt of this chat only. */
   instructions?: string;

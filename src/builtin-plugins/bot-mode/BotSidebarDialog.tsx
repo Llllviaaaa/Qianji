@@ -4,7 +4,7 @@ import { Button, Dialog, Input } from "@qianji/client-primitives";
 import { BOT_CHANNEL_INSTRUCTIONS_LIMIT } from "@qianji/protocol";
 import { channelNameFromInput } from "./botChannelsModel";
 
-export type ChannelDialogKind = "new-channel" | "new-group" | "rename-channel" | "rename-group" | "instructions";
+export type ChannelDialogKind = "new-channel" | "new-group" | "rename-channel" | "rename-session" | "rename-group" | "instructions";
 
 export interface ChannelDialogState {
   readonly kind: ChannelDialogKind;
@@ -22,6 +22,7 @@ const COPY: Record<ChannelDialogKind, { title: string; description?: string; pla
   },
   "new-group": { title: "新建分组", placeholder: "分组名称", action: "创建" },
   "rename-channel": { title: "重命名频道", placeholder: "频道名称", action: "保存" },
+  "rename-session": { title: "重命名会话", placeholder: "会话名称", action: "保存" },
   "rename-group": { title: "重命名分组", placeholder: "分组名称", action: "保存" },
   instructions: {
     title: "频道说明",

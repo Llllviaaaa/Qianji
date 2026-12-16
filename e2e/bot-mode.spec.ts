@@ -133,12 +133,14 @@ test("Agent ⇄ Bot 1:1 Muse layout matches Agent palette, opens Side-Chat drawe
     )
     .toBeLessThanOrEqual(48);
 
-  // Fold the Bot section and open it again
-  const sectionHead = app.getByTestId("bot-channels").getByRole("button", { name: "分身", exact: true });
+  // The channel list folds to its header; the Bot's own row stays
+  const sectionHead = app.getByTestId("bot-channels").getByRole("button", { name: "频道", exact: true });
+  await expect(sectionHead).toHaveAttribute("aria-expanded", "true");
   await sectionHead.click();
-  await expect(botRow).toHaveCount(0);
-  await sectionHead.click();
+  await expect(sectionHead).toHaveAttribute("aria-expanded", "false");
   await expect(botRow).toBeVisible();
+  await sectionHead.click();
+  await expect(sectionHead).toHaveAttribute("aria-expanded", "true");
 
   // The frame around the stage is the Agent's: same menubar, sidebar and background
   const botMetrics = await app.evaluate(() => {

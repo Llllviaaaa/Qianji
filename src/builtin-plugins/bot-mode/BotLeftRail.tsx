@@ -110,11 +110,13 @@ export function BotLeftRail(
           <BotCompanionAvatar
             preset={snapshot.profile.avatarPreset}
             customDataUrl={snapshot.profile.customAvatarDataUrl}
-            size={18}
-            shape="circle"
+            size={40}
+            shape="squircle"
           />
-          <span className="qj-chan-name">{name}</span>
-          {openView && <span className="qj-chan-tag">{openView.label}</span>}
+          <span className="qj-chan-lead-text">
+            <span className="qj-chan-name">{name}</span>
+            <span className="qj-chan-sub">{openView ? openView.label : "主聊天"}</span>
+          </span>
           {pendingCount > 0 && <span className="qj-chan-dot" aria-label="有待审批事项" />}
         </button>
         <button
