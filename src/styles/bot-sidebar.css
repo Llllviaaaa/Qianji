@@ -186,6 +186,13 @@
   font-weight: 600;
 }
 
+/* A selected row sits on a darker fill, so its secondary text steps up one level to keep 4.5:1. */
+.qj-chan-row.active .qj-chan-time,
+.qj-chan-row.active .qj-chan-sub,
+.qj-chan-row.active .qj-chan-count {
+  color: var(--qj-text-secondary);
+}
+
 .qj-chan-name {
   flex: 1;
   min-width: 0;
