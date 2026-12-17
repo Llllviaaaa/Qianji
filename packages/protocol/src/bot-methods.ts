@@ -46,23 +46,7 @@ export type BotSideThreadStatus = "idle" | "running" | "awaiting-approval" | "er
 
 export type BotSideThreadSource = "chat" | "scheduled" | "space" | "handoff";
 
-/**
- * A channel is a long-lived topic (groups, instructions, colour). A session is a one-off chat
- * that lives beside the channels and is listed only while it is active. Missing means "channel".
- */
-export type BotSideThreadKind = "channel" | "session";
-
-/** Icon colors a Bot channel (side chat) can use. */
-export const BOT_CHANNEL_COLORS = ["blue", "green", "violet", "amber", "rose", "slate"] as const;
-export type BotChannelColor = (typeof BOT_CHANNEL_COLORS)[number];
-
-export const BOT_CHANNEL_INSTRUCTIONS_LIMIT = 1000;
-
-export interface BotSideGroup {
-  id: string;
-  name: string;
-}
-
+/** A chat with the Bot besides its main chat: listed under the Bot in the sidebar. */
 export interface BotSideThreadInfo {
   id: string;
   sessionId: string;
@@ -77,12 +61,7 @@ export interface BotSideThreadInfo {
   messageCount?: number;
   status?: BotSideThreadStatus;
   source?: BotSideThreadSource;
-  kind?: BotSideThreadKind;
   scheduledTaskId?: string;
-  /** Standing instructions added to the system prompt of this chat only. */
-  instructions?: string;
-  color?: BotChannelColor;
-  groupId?: string;
 }
 
 export interface BotTaskHandoffPayload {
@@ -378,7 +357,6 @@ export interface BotSnapshotResult {
   customBotCwd?: string;
   profile: BotProfile;
   sideThreads: BotSideThreadInfo[];
-  sideGroups?: BotSideGroup[];
   soulContent: string;
   soulUpdatedAt: string;
   memoryUpdatedAt: string;
@@ -458,10 +436,6 @@ export interface BotSideChatUpdateParams {
   title?: string;
   pinned?: boolean;
   archived?: boolean;
-  /** An empty string clears the field. */
-  instructions?: string;
-  color?: BotChannelColor | "";
-  groupId?: string;
 }
 
 export interface BotSideChatUpdateResult {

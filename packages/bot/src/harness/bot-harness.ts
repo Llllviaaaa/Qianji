@@ -33,7 +33,6 @@ import type { PersistedBotState } from "../defaults.ts";
 import { ensureBotFullAccessPermission } from "../store-actions.ts";
 import type { TurnRecordOptions } from "../store-threads.ts";
 import { buildBotSystemPrompt } from "./bot-prompt.ts";
-import { channelPromptFor } from "../store-channels.ts";
 import { featureTools, isRemoteGui, type BotFeatures } from "../bot-features.ts";
 import type { NativeConnectors } from "../connectors/native.ts";
 import { reflectOnSettledTurn } from "./bot-reflection.ts";
@@ -290,7 +289,6 @@ export class BotCompanionHarness implements Agents {
         scheduledTasks: this.host.listScheduledTasks?.() ?? [],
         runsPatrol: this.host.runsPatrol?.() ?? true,
         localSessionGranted: this.host.hasLocalSessionGrant?.(session.id) === true,
-        channel: channelPromptFor(st, session.id),
       });
 
       const allowLocalComputer = (st.localToolPermission ?? "ask") !== "never";

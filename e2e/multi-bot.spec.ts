@@ -49,6 +49,23 @@ test("several Bots: create from a template, switch without mixing chats or draft
   await expect(reply.last()).toContainText("审查 Bot 的回答");
   await shot("switched");
 
+  // A chat of another Bot is listed under it; opening it brings that Bot up at that chat.
+  await rail.getByRole("button", { name: "新建 代码审查 的会话" }).click();
+  harness.provider.push(textReply("审查 Bot 会话里的回答"));
+  await composer.fill("会话里的问题");
+  await composer.press("Enter");
+  await expect(reply.last()).toContainText("审查 Bot 会话里的回答");
+  await row("千机").click();
+  await expect(reply.filter({ hasText: "审查 Bot 会话里的回答" })).toHaveCount(0);
+  const reviewChats = rail.getByRole("group", { name: "代码审查 的会话" });
+  await expect(reviewChats.getByTestId("bot-session-row")).toHaveCount(1);
+  await shot("other-bot-chats");
+  await reviewChats.getByTestId("bot-session-row").click();
+  await expect(reply.last()).toContainText("审查 Bot 会话里的回答");
+  await expect(reviewChats.getByTestId("bot-session-row").getByRole("button").first()).toHaveAttribute("aria-current", "page");
+  await row("代码审查").click();
+  await expect(composer).toHaveValue("审查 Bot 的草稿");
+
   // The Bot that was open comes back after a restart of the page.
   await app.reload();
   await expect(app.locator('[data-bot-id^="bot-"] [data-bot-nav="chat"]')).toBeVisible();

@@ -1,7 +1,7 @@
 /**
  * Frontend microkernel integration tests for Qianji Bot Mode (`bot-entry` + `core-shell`):
  * 1. Dual-mounted `Agent ⇄ Bot` shell attributes, the sidebar's `bot.rail` section, & `bot.stage`.
- * 2. Clean 1:1 Muse state across `聊天` / `频道侧栏` / `动态` / `点子` / `目标` / `资源库` / `创建空间`.
+ * 2. Clean 1:1 Muse state across `聊天` / `会话侧栏` / `动态` / `点子` / `目标` / `资源库` / `创建空间`.
  * 3. Companion tabs (`动态` / `批准` / `身份` / `邮箱`), 9-tab Settings, and Virtual Server console.
  * 4. Bidirectional `Bot ⇄ Agent` task handoff (`#handoff-ribbon` + `bot-handoff-return` chip).
  */
@@ -191,7 +191,7 @@ describe("Bot Mode Frontend Microkernel & 1:1 Muse Integration", () => {
     expect(botHtml).not.toContain('data-testid="bot-interact-bar"');
     expect(botHtml).not.toContain('data-testid="bot-emote-strip"');
     expect(botHtml).toContain('data-testid="bot-vserver-pill"');
-    expect(botHtml).toContain('data-testid="bot-channels"');
+    expect(botHtml).toContain('data-testid="bot-tree"');
     expect(botHtml).toContain('data-expression="calm"');
     expect(botHtml).toContain('data-action="idle"');
     expect(botHtml).toContain("已连接");
@@ -199,18 +199,16 @@ describe("Bot Mode Frontend Microkernel & 1:1 Muse Integration", () => {
     expect(botHtml).not.toContain("Qianji-Engine");
     expect(botHtml).not.toContain("Updated main companion conversation");
 
-    // The Bot's own row stays on top; the channel list folds to its header, and the sessions stay
+    // The Bot's row, then its main chat beneath it; Ctrl+J folds the chats away and keeps the row
     expect(botHtml).toContain("主聊天");
-    expect(botHtml).toContain('aria-label="新建频道或分组"');
-    expect(botHtml).toContain('class="qj-chan-scroll"');
     expect(botHtml).toContain('data-testid="bot-sessions"');
-    expect(botHtml).toContain("无活跃会话");
+    expect(botHtml).toContain('的会话"');
+    expect(botHtml).not.toContain("频道");
     patchBotUi({ sidebarCollapsed: true });
     const foldedHtml = harness.renderHtml();
     expect(foldedHtml).toContain('data-bot-nav="chat"');
-    expect(foldedHtml).toContain('data-testid="bot-channels"');
-    expect(foldedHtml).toContain('data-testid="bot-sessions"');
-    expect(foldedHtml).not.toContain('class="qj-chan-scroll"');
+    expect(foldedHtml).toContain('data-testid="bot-tree"');
+    expect(foldedHtml).not.toContain('data-testid="bot-sessions"');
     patchBotUi({ sidebarCollapsed: false });
 
     // Composer draft typing engages curious listening state & @App chip renders cleanly

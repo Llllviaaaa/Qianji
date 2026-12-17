@@ -1,9 +1,8 @@
 /**
- * The Bots section of the sidebar (`bot.rail` factory), modelled on Orca's: every
- * Bot has a row, and the one on screen lists its channels and sessions beneath
- * it. It sits above the workspaces.
+ * The Bots section of the sidebar (`bot.rail` factory), modelled on Orca's: every Bot has a
+ * row, with its main chat and its recent chats beneath it. It sits above the workspaces.
  */
-import { useEffect, useState, type ReactElement } from "react";
+import { useState, type ReactElement } from "react";
 import { ChevronRight, Plus, Search } from "lucide-react";
 import { useFrontendService, useNavigationState } from "@qianji/client";
 import type { SlotComponentProps } from "@qianji/client-slots";
@@ -11,13 +10,14 @@ import type { BotRosterEntry } from "@qianji/protocol";
 import { botAvatarState, freshPreset, rosterAvatarState } from "./avatar/botAvatarStatus";
 import { useHalfbeatCelebration } from "./avatar/halfbeatHooks";
 import { BotDeleteDialog, BotEditDialog, BotFormDialog } from "./BotRosterDialog";
+import { BotCurrentSessions } from "./BotCurrentSessions";
 import { BotRosterRow } from "./BotRosterRow";
-import { BotSidebarChannels, menuTop } from "./BotSidebarChannels";
-import { BotMenuItems, ChannelMenu } from "./BotSidebarMenus";
+import { BotSessionRows } from "./BotSessionRows";
+import { BotMenuItems, menuTop, SidebarMenu } from "./BotSidebarMenus";
 import { BotViewsMenu } from "./BotViewsMenu";
 import { featuresOf } from "./botFeatures";
-import { isChannelUnread, markChannelSeen } from "./botChannelsModel";
 import { botMenuViews } from "./botMenuViews";
+import { buildSessionList } from "./botSessionsModel";
 import { rosterEntryOf, useBotRoster } from "./botRoster";
 import { patchBotUi, useBotController, useBotSnapshot, useBotUiState } from "./botStore";
 import { useBotRosterActions } from "./useBotRosterActions";
@@ -31,7 +31,7 @@ export function BotLeftRail(
   const ui = useBotUiState();
   const snapshot = useBotSnapshot();
   const roster = useBotRoster();
-  const { refresh } = useBotController(props.ctx);
+  const { refresh, createSideChat } = useBotController(props.ctx);
   const actions = useBotRosterActions(props.ctx, refresh);
   const navigationService = useFrontendService("navigationService", props.ctx);
   const navState = useNavigationState(props.ctx);
@@ -41,6 +41,8 @@ export function BotLeftRail(
   const [dialog, setDialog] = useState<RosterDialog | null>(null);
   const [query, setQuery] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState(false);
+  /** The Bot whose chats are all listed; only the Bot on screen lists them all. */
+  const [showAllFor, setShowAllFor] = useState<string | null>(null);
 
   const closeMenu = () => patchBotUi({ moreMenuOpen: false });
   useDismissMenu(ui.moreMenuOpen, ".qj-bot-rail-more-anchor", closeMenu);
@@ -55,17 +57,6 @@ export function BotLeftRail(
     navigationService?.setShellMode("bot");
   };
 
-  // Reading a channel clears its unread dot.
-  const openThread =
-    onStage && ui.activeView === "chat"
-      ? snapshot.sideThreads.find((th) => th.sessionId === ui.activeSessionId)
-      : undefined;
-  useEffect(() => {
-    if (openThread && isChannelUnread(openThread, ui.channelView)) {
-      patchBotUi({ channelView: markChannelSeen(ui.channelView, openThread) });
-    }
-  }, [openThread, ui.channelView]);
-
   // Without an answer from the Host the Bot on screen is the only one known.
   const currentId = rosterEntryOf(snapshot).id;
   const current = rosterEntryOf(snapshot, roster?.find((bot) => bot.id === currentId));
@@ -75,25 +66,89 @@ export function BotLeftRail(
   const archived = bots.filter((bot) => bot.archived);
   const menuBot = rowMenu ? bots.find((bot) => bot.id === rowMenu.id) : undefined;
 
+  /** Bring a Bot up, at its main chat; `then` runs once it is the one on screen. */
+  const openBot = (bot: BotRosterEntry, then?: () => void) => {
+    showStage();
+    actions.open(bot);
+    then?.();
+  };
+  const newSession = (bot: BotRosterEntry) => openBot(bot, () => void createSideChat());
+
   const row = (bot: BotRosterEntry) => (
     <BotRosterRow
       key={bot.id}
       bot={bot}
       avatarState={rosterAvatarState(bot)}
       sub={bot.loadError ? "数据无法读取" : (bot.snippet ?? "还没有动态")}
-      expanded={false}
-      active={false}
+      current={false}
       menuOpen={rowMenu?.id === bot.id}
-      onOpen={() => {
-        showStage();
-        actions.open(bot);
-      }}
+      onOpen={() => openBot(bot)}
+      onNewSession={bot.archived ? undefined : () => newSession(bot)}
       onMenu={(trigger) => {
         const top = menuTop(trigger);
         setRowMenu((open) => (open?.id === bot.id ? null : { id: bot.id, top }));
       }}
     />
   );
+
+  /** Another Bot's recent chats, from its roster row; opening one brings the Bot up. */
+  const otherSessions = (bot: BotRosterEntry) => {
+    const list = buildSessionList(bot.sessions ?? [], ui.sessionView, { showAll: false, limit: 3 });
+    return (
+      <BotSessionRows
+        botName={bot.displayName}
+        mainUpdatedAt={bot.mainUpdatedAt ?? 0}
+        mainActive={false}
+        shown={list.shown}
+        hidden={Math.max(0, (bot.sessionCount ?? 0) - list.shown.length)}
+        showAll={false}
+        activeSessionId={null}
+        view={ui.sessionView}
+        onOpenMain={() => openBot(bot)}
+        onOpen={(thread) => openBot(bot, () => patchBotUi({ activeSessionId: thread.sessionId, activeView: "chat" }))}
+        onToggleAll={() => openBot(bot, () => setShowAllFor(bot.id))}
+      />
+    );
+  };
+
+  const tree = (bot: BotRosterEntry) => {
+    const isCurrent = bot.id === currentId;
+    const listed = !ui.sidebarCollapsed && bot.loadError === undefined;
+    return (
+      <div key={bot.id} className="qj-bot-tree" data-testid="bot-tree" data-bot-id={bot.id}>
+        {isCurrent ? (
+          <CurrentBotRow
+            bot={bot}
+            onStage={onStage}
+            menuAt={menuAt}
+            onMenu={(trigger) => {
+              setMenuAt(menuTop(trigger));
+              patchBotUi({ moreMenuOpen: !ui.moreMenuOpen });
+            }}
+            showStage={showStage}
+            onNewSession={() => newSession(bot)}
+            onEdit={() => setDialog({ kind: "edit", bot })}
+            onArchive={() => void actions.setArchived(bot, true)}
+            onDelete={() => setDialog({ kind: "delete", bot })}
+          />
+        ) : (
+          row(bot)
+        )}
+        {listed && isCurrent && (
+          <BotCurrentSessions
+            ctx={props.ctx}
+            botName={bot.displayName}
+            mainUpdatedAt={bot.mainUpdatedAt ?? 0}
+            onStage={onStage}
+            onShow={showStage}
+            showAll={showAllFor === bot.id}
+            onToggleAll={() => setShowAllFor((open) => (open === bot.id ? null : bot.id))}
+          />
+        )}
+        {listed && !isCurrent && !bot.archived && otherSessions(bot)}
+      </div>
+    );
+  };
 
   return (
     <section className="qj-chan-sidebar" aria-label="Bots" data-testid="bot-left-rail">
@@ -136,36 +191,7 @@ export function BotLeftRail(
         />
       )}
 
-      {inUse.map((bot) =>
-        bot.id === currentId ? (
-          <BotSidebarChannels
-            key={bot.id}
-            ctx={props.ctx}
-            lead={
-              <CurrentBotRow
-                key={bot.id}
-                bot={bot}
-                onStage={onStage}
-                menuAt={menuAt}
-                onMenu={(trigger) => {
-                  setMenuAt(menuTop(trigger));
-                  patchBotUi({ moreMenuOpen: !ui.moreMenuOpen });
-                }}
-                showStage={showStage}
-                onEdit={() => setDialog({ kind: "edit", bot })}
-                onArchive={() => void actions.setArchived(bot, true)}
-                onDelete={() => setDialog({ kind: "delete", bot })}
-              />
-            }
-            onStage={onStage}
-            onShow={showStage}
-            open={!ui.sidebarCollapsed}
-            onToggle={() => patchBotUi({ sidebarCollapsed: !ui.sidebarCollapsed, moreMenuOpen: false })}
-          />
-        ) : (
-          row(bot)
-        ),
-      )}
+      {inUse.map(tree)}
       {inUse.length === 0 && <p className="qj-chan-empty">没有匹配的 Bot</p>}
 
       {archived.length > 0 && (
@@ -184,7 +210,7 @@ export function BotLeftRail(
       {showArchived && archived.map(row)}
 
       {rowMenu && menuBot && (
-        <ChannelMenu key={menuBot.id} label={`${menuBot.displayName} 操作菜单`} top={rowMenu.top}>
+        <SidebarMenu key={menuBot.id} label={`${menuBot.displayName} 操作菜单`} top={rowMenu.top}>
           <BotMenuItems
             bot={menuBot}
             onEdit={() => {
@@ -200,7 +226,7 @@ export function BotLeftRail(
               setDialog({ kind: "delete", bot: menuBot });
             }}
           />
-        </ChannelMenu>
+        </SidebarMenu>
       )}
 
       {dialog?.kind === "create" && (
@@ -241,6 +267,7 @@ function CurrentBotRow(props: {
   readonly menuAt: number;
   readonly onMenu: (trigger: HTMLButtonElement) => void;
   readonly showStage: () => void;
+  readonly onNewSession: () => void;
   readonly onEdit: () => void;
   readonly onArchive: () => void;
   readonly onDelete: () => void;
@@ -256,17 +283,14 @@ function CurrentBotRow(props: {
       <BotRosterRow
         bot={bot}
         avatarState={avatarState}
-        sub={openView ? openView.label : "主聊天"}
-        expanded
-        active={
-          onStage && ui.activeView === "chat" &&
-          (ui.activeSessionId === null || ui.activeSessionId === snapshot.mainSessionId)
-        }
+        sub={openView ? openView.label : (bot.snippet ?? "还没有动态")}
+        current
         menuOpen={ui.moreMenuOpen}
         onOpen={() => {
           showStage();
           patchBotUi({ activeSessionId: null, activeView: "chat", modal: null, moreMenuOpen: false });
         }}
+        onNewSession={props.onNewSession}
         onMenu={props.onMenu}
       />
       {ui.moreMenuOpen && (

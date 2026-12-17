@@ -20,8 +20,6 @@ export interface BotPromptBuildInput {
   localSessionGranted?: boolean;
   /** False for the Bots that do not own the patrol. Default true. */
   runsPatrol?: boolean;
-  /** Set when the turn runs in a channel that has its own instructions. */
-  channel?: { readonly name: string; readonly instructions: string };
   now?: Date;
 }
 
@@ -217,16 +215,11 @@ export function buildBotSystemPrompt(input: BotPromptBuildInput): string {
         ].join("\n")
       : "";
 
-  const channelSection = input.channel
-    ? `<channel>\n当前对话是频道「#${input.channel.name}」。以下频道说明只在本频道生效：\n${input.channel.instructions}\n</channel>`
-    : "";
-
   return [
     companionIdentity,
     activeModelSection,
     soulSection,
     profileSection,
-    channelSection,
     scheduledSection,
     awarenessSection,
     safetySection,

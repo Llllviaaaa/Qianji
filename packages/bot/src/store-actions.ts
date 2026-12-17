@@ -85,7 +85,24 @@ function readSavedBotState(path: string): PersistedBotState | undefined {
   if (!isRecord(value) || value.version !== 2 || typeof value.mainSessionId !== "string") {
     throw new Error("无法识别分身数据版本，已保留原始 state.json");
   }
-  return value as unknown as PersistedBotState;
+  return dropChannelFields(value as unknown as PersistedBotState);
+}
+
+/**
+ * Earlier versions let a side chat be a channel with a group, a colour and standing instructions.
+ * Every side chat is now a session under its Bot, so those fields are dropped when read.
+ */
+function dropChannelFields(state: PersistedBotState): PersistedBotState {
+  const legacy = state as PersistedBotState & { sideGroups?: unknown };
+  delete legacy.sideGroups;
+  for (const thread of state.sideThreads ?? []) {
+    const old = thread as typeof thread & Record<"kind" | "instructions" | "color" | "groupId", unknown>;
+    delete old.kind;
+    delete old.instructions;
+    delete old.color;
+    delete old.groupId;
+  }
+  return state;
 }
 
 export async function loadOrCreatePersistedBotState(params: {
@@ -167,16 +184,15 @@ export function createSideChatRecord(params: {
   botSessionIds: Set<string>;
   defaultModel?: { provider: string; model: string };
   title?: string;
-  kind?: "channel" | "session";
 }): BotSideThreadInfo {
-  const { sessions, st, botWorkspaceDir, botSessionIds, defaultModel, title, kind } = params;
+  const { sessions, st, botWorkspaceDir, botSessionIds, defaultModel, title } = params;
   const session = sessions.create({ cwd: botWorkspaceDir, side: true });
   ensureBotFullAccessPermission(session);
   if (defaultModel?.provider && defaultModel?.model) {
     session.setModel({ provider: defaultModel.provider, model: defaultModel.model });
   }
   botSessionIds.add(session.id);
-  const resolvedTitle = title?.trim() || `${kind === "session" ? "新会话" : "新旁聊"} · ${formatClock()}`;
+  const resolvedTitle = title?.trim() || `新会话 · ${formatClock()}`;
   session.append("label", { title: resolvedTitle });
   const info: BotSideThreadInfo = {
     id: `side-${randomUUID().slice(0, 8)}`,
@@ -184,7 +200,6 @@ export function createSideChatRecord(params: {
     sessionFile: `bot-harness:${session.id}`,
     title: resolvedTitle,
     updatedAt: Date.now(),
-    ...(kind === "session" ? { kind } : {}),
   };
   st.sideThreads.unshift(info);
   return info;
@@ -259,7 +274,6 @@ export function buildBotSnapshotResult(params: {
       ...t,
       sessionFile: t.sessionFile.startsWith("bot-harness:") ? t.sessionFile : `bot-harness:${t.sessionId}`,
     })),
-    sideGroups: st.sideGroups ?? [],
     soulContent,
     soulUpdatedAt: st.soulUpdatedAt,
     memoryUpdatedAt,

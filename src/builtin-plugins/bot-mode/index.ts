@@ -109,7 +109,7 @@ export const botModePlugin: Plugin.Object = {
       id: `${BOT_ENTRY_PLUGIN_ID}:toggle-sidebar`,
       pluginId: BOT_ENTRY_PLUGIN_ID,
       key: "Ctrl+J",
-      label: "收起或展开分身分区",
+      label: "收起或展开 Bot 的会话",
       allowInEditable: true,
       when: (sc) => isBotActive() && !sc.inTerminal,
       run: () => {

@@ -11,7 +11,7 @@ import { featuresOf, visibleBotUi, visibleSnapshot, type BotFeature, type BotSna
 import type { AttachmentPayload, SessionServiceSnapshot } from "@qianji/client";
 import { createReactiveStore, useStoreValue } from "@qianji/client-store";
 import { FALLBACK_BOT_SNAPSHOT } from "./botFallbackData";
-import { createChannelView, type BotChannelView } from "./botChannelsModel";
+import { createSessionView, type BotSessionView } from "./botSessionsModel";
 
 export type BotCatalogModel = SessionServiceSnapshot["availableModels"][number];
 
@@ -136,7 +136,7 @@ export interface BotUiState extends BotDraft {
   readonly savedDrafts: ReadonlyMap<string | null, BotDraft>;
   readonly activeView: BotRailView;
   readonly sidebarCollapsed: boolean;
-  readonly channelView: BotChannelView;
+  readonly sessionView: BotSessionView;
   readonly activeSessionId: string | null;
   readonly rightPanelOpen: boolean;
   readonly rightTab: BotCompanionTab;
@@ -182,7 +182,7 @@ export const INITIAL_BOT_UI_STATE: BotUiState = {
   ...EMPTY_BOT_DRAFT, savedDrafts: new Map(),
   activeView: "chat",
   sidebarCollapsed: false,
-  channelView: createChannelView(),
+  sessionView: createSessionView(),
   activeSessionId: null,
   rightPanelOpen: true,
   rightTab: "activity",

@@ -10,7 +10,7 @@ import type { Context } from "@deepseek-ai/cordis";
 import { writeFileAtomic, writeJsonAtomic } from "@qianji/kernel";
 import {
   errorMessage, ErrorCode, isRecord, PRIMARY_BOT_ID,
-  type BotAvatarPresetId, type BotCreateParams, type BotRosterEntry,
+  type BotAvatarPresetId, type BotCreateParams, type BotRosterEntry, type BotRosterSession, type BotSideThreadInfo,
 } from "@qianji/protocol";
 import { asObject, reqString, RpcError } from "@qianji/rpc";
 import type { Schedule } from "@qianji/schedule";
@@ -77,6 +77,27 @@ function lastWords(session: Session): string {
     if (clean !== "") return truncateCodepoints(clean, 84);
   }
   return "";
+}
+
+/** How many of a Bot's chats its roster row carries; the Bot on screen lists all of its own. */
+export const ROSTER_SESSION_LIMIT = 3;
+
+/**
+ * Pinned chats first, then the most recent. Runs of scheduled tasks come often, so they are
+ * carried only while pinned, running or waiting for approval (as the sidebar's short list does).
+ */
+export function rosterSessions(threads: readonly BotSideThreadInfo[]): BotRosterSession[] {
+  const listed = (t: BotSideThreadInfo) =>
+    t.source !== "scheduled" || t.pinned === true || t.status === "running" || t.status === "awaiting-approval";
+  return threads
+    .filter(listed)
+    .sort((a, b) => Number(b.pinned === true) - Number(a.pinned === true) || b.updatedAt - a.updatedAt)
+    .slice(0, ROSTER_SESSION_LIMIT)
+    .map((t) => ({
+      id: t.id, sessionId: t.sessionId, title: t.title, updatedAt: t.updatedAt,
+      ...(t.pinned === true ? { pinned: true } : {}),
+      ...(t.status ? { status: t.status } : {}),
+    }));
 }
 
 export class BotRoster {
@@ -169,6 +190,7 @@ export class BotRoster {
     const mainSummary = main?.summary();
     const mainAt = mainSummary && mainSummary.messageCount > 0 ? Date.parse(mainSummary.updatedAt) || 0 : 0;
     const snippet = (main && mainAt >= (latest?.createdAt ?? 0) && lastWords(main)) || latest?.title.trim();
+    const sideChats = st.sideThreads.filter((t) => t.archived !== true);
     return {
       ...base, ...st.profile,
       mainSessionId: st.mainSessionId,
@@ -176,6 +198,9 @@ export class BotRoster {
       status: [st.mainSessionId, ...st.sideThreads.map((t) => t.sessionId)].some((id) => harness.status(id).running) ? "running" : "idle",
       pendingApprovals: store.features.view(st).pendingApprovals.length,
       ...(snippet ? { snippet } : {}),
+      mainUpdatedAt: mainAt,
+      sessions: rosterSessions(sideChats),
+      sessionCount: sideChats.length,
     };
   }
 

@@ -1,15 +1,22 @@
-/** Popover menus of the channel sidebar: add, filter, channel row and group row. */
+/** Popover menus of the Bot sidebar: a session row and a Bot row. */
 import { useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { Check } from "lucide-react";
-import { BOT_CHANNEL_COLORS, type BotChannelColor, type BotRosterEntry, type BotSideGroup, type BotSideThreadInfo } from "@qianji/protocol";
-import type { BotChannelView } from "./botChannelsModel";
+import type { BotRosterEntry, BotSideThreadInfo } from "@qianji/protocol";
 
-const COLOR_LABELS: Record<BotChannelColor, string> = {
-  blue: "蓝色", green: "绿色", violet: "紫色", amber: "琥珀色", rose: "玫红色", slate: "灰色",
-};
+/**
+ * The trigger's bottom edge in the sidebar's own pixels, whatever the UI zoom.
+ * Menus are placed against the sidebar so its scrolling viewport cannot clip them.
+ */
+export function menuTop(trigger: HTMLElement): number {
+  const host = trigger.closest<HTMLElement>("[data-slot='sidebar']") ?? trigger.closest<HTMLElement>(".qj-chan-sidebar");
+  if (!host) return 0;
+  const box = host.getBoundingClientRect();
+  const scale = host.offsetHeight > 0 ? box.height / host.offsetHeight : 1;
+  return (trigger.getBoundingClientRect().bottom - box.top) / (scale || 1) + 2;
+}
 
 /** Placed below its trigger, moved up when it would leave the sidebar. */
-export function ChannelMenu(props: {
+export function SidebarMenu(props: {
   readonly label: string;
   readonly top: number;
   readonly children: ReactNode;
@@ -66,89 +73,7 @@ function DeleteItem(props: { readonly what: string; readonly onDelete: () => voi
   );
 }
 
-export function AddMenuItems(props: {
-  readonly onNewChannel: () => void;
-  readonly onNewGroup: () => void;
-}): ReactElement {
-  return (
-    <>
-      <Item onClick={props.onNewChannel}>新建频道</Item>
-      <Item onClick={props.onNewGroup}>新建分组</Item>
-    </>
-  );
-}
-
-export function FilterMenuItems(props: {
-  readonly view: BotChannelView;
-  readonly archivedCount: number;
-  readonly onChange: (patch: Partial<BotChannelView>) => void;
-}): ReactElement {
-  const { view, archivedCount, onChange } = props;
-  return (
-    <>
-      <Item checked={view.sort === "recent"} onClick={() => onChange({ sort: "recent" })}>按最近活动</Item>
-      <Item checked={view.sort === "name"} onClick={() => onChange({ sort: "name" })}>按名称</Item>
-      <div className="qj-chan-menu-sep" />
-      <Item checked={view.unreadOnly} onClick={() => onChange({ unreadOnly: !view.unreadOnly })}>只看未读</Item>
-      <Item checked={view.showArchived} onClick={() => onChange({ showArchived: !view.showArchived })}>
-        显示已归档{archivedCount > 0 ? `（${archivedCount}）` : ""}
-      </Item>
-    </>
-  );
-}
-
-export function ThreadMenuItems(props: {
-  readonly thread: BotSideThreadInfo;
-  readonly groups: readonly BotSideGroup[];
-  readonly onPatch: (patch: { pinned?: boolean; archived?: boolean; color?: BotChannelColor | ""; groupId?: string }) => void;
-  readonly onRename: () => void;
-  readonly onInstructions: () => void;
-  readonly onHandoff: () => void;
-  readonly onDelete: () => void;
-}): ReactElement {
-  const { thread, groups, onPatch } = props;
-  return (
-    <>
-      <Item onClick={() => onPatch({ pinned: !thread.pinned })}>{thread.pinned ? "取消置顶" : "置顶"}</Item>
-      <Item onClick={props.onRename}>重命名</Item>
-      <Item onClick={props.onInstructions}>频道说明</Item>
-      <div className="qj-chan-swatches" role="group" aria-label="图标颜色">
-        {BOT_CHANNEL_COLORS.map((color) => (
-          <button
-            key={color}
-            type="button"
-            className="qj-chan-swatch"
-            data-color={color}
-            aria-label={COLOR_LABELS[color]}
-            aria-pressed={thread.color === color}
-            onClick={() => onPatch({ color: thread.color === color ? "" : color })}
-          />
-        ))}
-      </div>
-      {groups.length > 0 && (
-        <>
-          <div className="qj-chan-menu-caption">移到分组</div>
-          {groups.map((group) => (
-            <Item
-              key={group.id}
-              checked={thread.groupId === group.id}
-              onClick={() => onPatch({ groupId: thread.groupId === group.id ? "" : group.id })}
-            >
-              {group.name}
-            </Item>
-          ))}
-          <div className="qj-chan-menu-sep" />
-        </>
-      )}
-      <Item onClick={() => onPatch({ archived: !thread.archived })}>{thread.archived ? "取消归档" : "归档"}</Item>
-      <Item onClick={props.onHandoff}>在工作台中打开</Item>
-      <div className="qj-chan-menu-sep" />
-      <DeleteItem what={`频道 ${thread.title}`} onDelete={props.onDelete} />
-    </>
-  );
-}
-
-/** A session has no instructions, colour or group: it is pinned, renamed, archived or deleted. */
+/** A session is pinned, renamed, archived or deleted, or handed to the workbench. */
 export function SessionMenuItems(props: {
   readonly thread: BotSideThreadInfo;
   readonly onPatch: (patch: { pinned?: boolean; archived?: boolean }) => void;
@@ -161,24 +86,10 @@ export function SessionMenuItems(props: {
     <>
       <Item onClick={() => onPatch({ pinned: !thread.pinned })}>{thread.pinned ? "取消置顶" : "置顶"}</Item>
       <Item onClick={props.onRename}>重命名</Item>
-      <Item onClick={() => onPatch({ archived: true })}>归档</Item>
+      <Item onClick={() => onPatch({ archived: !thread.archived })}>{thread.archived ? "取消归档" : "归档"}</Item>
       <Item onClick={props.onHandoff}>在工作台中打开</Item>
       <div className="qj-chan-menu-sep" />
       <DeleteItem what={`会话 ${thread.title}`} onDelete={props.onDelete} />
-    </>
-  );
-}
-
-export function GroupMenuItems(props: {
-  readonly group: BotSideGroup;
-  readonly onRename: () => void;
-  readonly onDelete: () => void;
-}): ReactElement {
-  return (
-    <>
-      <Item onClick={props.onRename}>重命名分组</Item>
-      <DeleteItem what={`分组 ${props.group.name}`} onDelete={props.onDelete} />
-      <div className="qj-chan-menu-caption">组内频道会保留</div>
     </>
   );
 }

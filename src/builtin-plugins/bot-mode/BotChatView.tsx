@@ -382,7 +382,7 @@ export function BotChatColumn(props: {
               }}
               onBranchSideChat={(body) => {
                 setMoreMsgId(null);
-                void ctrl.createSideChat(body.replace(/\s+/g, " ").trim().slice(0, 22), body.slice(0, 120), "session");
+                void ctrl.createSideChat(body.replace(/\s+/g, " ").trim().slice(0, 22), body.slice(0, 120));
               }}
               onOpenInWorkbench={(msgId, body) => {
                 setMoreMsgId(null);

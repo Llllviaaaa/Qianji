@@ -1,5 +1,5 @@
 /** The Bots of this computer: one row of the sidebar each, and the methods that manage them. */
-import type { BotAvatarPresetId, BotModelConfig, BotProfile } from "./bot-methods.ts";
+import type { BotAvatarPresetId, BotModelConfig, BotProfile, BotSideThreadStatus } from "./bot-methods.ts";
 
 /** The Bot that exists from the first start. It cannot be archived or deleted. */
 export const PRIMARY_BOT_ID = "main";
@@ -12,6 +12,17 @@ export interface ScheduleOwner {
 }
 
 export type BotRosterStatus = "idle" | "running";
+
+/** One of a Bot's chats besides its main chat, as its sidebar row shows it. */
+export interface BotRosterSession {
+  /** The side thread's id. */
+  id: string;
+  sessionId: string;
+  title: string;
+  updatedAt: number;
+  pinned?: boolean;
+  status?: BotSideThreadStatus;
+}
 
 export interface BotRosterEntry extends BotProfile {
   /** `main`, or the id of a Bot the user created. */
@@ -27,6 +38,12 @@ export interface BotRosterEntry extends BotProfile {
   pendingApprovals: number;
   /** The latest activity in a few words. */
   snippet?: string;
+  /** When the main chat last had a message; 0 when it has none. */
+  mainUpdatedAt?: number;
+  /** Its most recent chats besides the main one, newest first; archived ones are left out. */
+  sessions?: BotRosterSession[];
+  /** How many chats it has besides the main one, archived ones left out. */
+  sessionCount?: number;
   /** Why the Bot's data cannot be read. Its other fields are then placeholders. */
   loadError?: string;
 }

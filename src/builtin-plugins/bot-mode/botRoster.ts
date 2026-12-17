@@ -32,6 +32,8 @@ export function rosterEntryOf(snapshot: BotSnapshot, listed?: BotRosterEntry): B
     createdAt: listed?.createdAt ?? 0,
     updatedAt: listed?.updatedAt ?? 0,
     snippet: listed?.snippet,
+    mainUpdatedAt: listed?.mainUpdatedAt,
+    sessionCount: snapshot.sideThreads.filter((t) => t.archived !== true).length,
     ...snapshot.profile,
     mainSessionId: snapshot.mainSessionId,
     botCwd: snapshot.botCwd,
