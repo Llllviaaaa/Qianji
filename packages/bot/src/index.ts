@@ -29,6 +29,7 @@ import { createBotHarnessHost } from "./harness/bot-tools-host.ts";
 import { checkConnectorTool } from "./connector-tool-approval.ts";
 import { listConnectorsForPlugin } from "./connectors/plugin-identity.ts";
 import { BotStateStore, type BotStoreConfig } from "./store.ts";
+import { BotGroups, registerBotGroupsRpc } from "./bot-groups.ts";
 import { BotPeers } from "./bot-peers.ts";
 import { BotRoster, registerBotRosterRpc } from "./bot-roster.ts";
 import { scopeDetail } from "./bot-scope.ts";
@@ -139,6 +140,14 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
   const harnessHost = createBotHarnessHost(store, notifyUpdated, () => ctx.get("schedule"));
   const botHarness = new BotCompanionHarness(ctx, harnessHost);
   store.computer.setHarnessBusyProbe(() => botHarness.isBusy());
+  const groups = new BotGroups({
+    dir: (roster.get(undefined) ?? store).botDir,
+    sessions: ctx.sessions,
+    harness: () => botHarness,
+    inUse: () => roster.inUse(),
+    defaultModel: () => storeConfig.defaultModel?.(),
+    notify: notifyUpdated,
+  });
   botHarness.setPeers(new BotPeers({
     sessions: ctx.sessions,
     harness: () => botHarness,
@@ -274,6 +283,7 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
 
   ctx.inject(["rpc"], (rpcCtx) => {
     registerBotRosterRpc(rpcCtx, roster, notifyUpdated);
+    registerBotGroupsRpc(rpcCtx, groups, notifyUpdated);
     registerBotRpcMethods(rpcCtx, store, undefined, config.pluginManager, mcpOAuthStore);
   });
 }

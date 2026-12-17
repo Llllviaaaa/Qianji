@@ -22,6 +22,7 @@ import { buildSessionList } from "./botSessionsModel";
 import { rosterEntryOf, toggleAllBotFolds, useBotRoster } from "./botRoster";
 import { foldBots, patchBotUi, useBotController, useBotSnapshot, useBotUiState } from "./botStore";
 import { useBotRosterActions } from "./useBotRosterActions";
+import { BotGroupSection } from "./BotGroupSection";
 import { useCloseOnScroll, useDismissMenu } from "./useDismissMenu";
 
 type RosterDialog = { readonly kind: "create" } | { readonly kind: "edit" | "delete"; readonly bot: BotRosterEntry };
@@ -230,6 +231,8 @@ export function BotLeftRail(
         </div>
       )}
       {showArchived && archived.map(row)}
+
+      <BotGroupSection ctx={props.ctx} showStage={showStage} />
 
       {rowMenu && menuBot && (
         <SidebarMenu key={menuBot.id} label={`${menuBot.displayName} 操作菜单`} top={rowMenu.top}>

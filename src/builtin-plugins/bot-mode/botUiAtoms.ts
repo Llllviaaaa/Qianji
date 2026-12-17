@@ -141,6 +141,8 @@ export interface BotUiState extends BotDraft {
   readonly foldedBots: BotFolds;
   readonly sessionView: BotSessionView;
   readonly activeSessionId: string | null;
+  /** The group chat on the stage, in place of the Bot's chat. Opening any Bot chat or view closes it. */
+  readonly activeGroupId: string | null;
   readonly rightPanelOpen: boolean;
   readonly rightTab: BotCompanionTab;
   readonly libSection: BotLibrarySection;
@@ -187,6 +189,7 @@ export const INITIAL_BOT_UI_STATE: BotUiState = {
   foldedBots: readBotFolds(),
   sessionView: createSessionView(),
   activeSessionId: null,
+  activeGroupId: null,
   rightPanelOpen: true,
   rightTab: "activity",
   libSection: "spaces",
@@ -367,6 +370,9 @@ export function patchBotUi(patch: Partial<BotUiState>): void {
     ...switchDraft(prev, activeSessionId),
     ...patch,
     ...(activeSessionId !== undefined ? { activeSessionId } : {}),
+    ...((patch.activeSessionId !== undefined || patch.activeView !== undefined) && patch.activeGroupId === undefined
+      ? { activeGroupId: null }
+      : {}),
     ...(patch.splitChatWidth !== undefined
       ? { splitChatWidth: clampSplitChatWidth(patch.splitChatWidth) }
       : {}),

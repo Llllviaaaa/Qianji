@@ -1,0 +1,174 @@
+/** Group chats: who answers, @mentions, Bots calling on each other, and the pause that stops them. */
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { LlmRequest, StreamChunk } from "@qianji/llm";
+import { BOT_GROUP_HOP_LIMIT, mentionedNames, type BotGroupInfo, type BotGroupView, type BotRosterEntry, type BotSnapshotResult } from "@qianji/protocol";
+import { ScriptedProvider, textReply } from "@qianji/testkit";
+import { startE2eHost, type E2eHost } from "../packages/host/test/e2e-host.ts";
+import { connectHarness, type HarnessConnection } from "../src/lib/harnessClient";
+
+const token = "example-bot-groups-token";
+type Responder = (request: LlmRequest) => Iterable<StreamChunk> | AsyncIterable<StreamChunk>;
+
+let dataDir: string;
+let provider: ScriptedProvider;
+let respond: Responder;
+let e2e: E2eHost;
+let rpc: HarnessConnection;
+
+beforeEach(async () => {
+  dataDir = mkdtempSync(join(tmpdir(), "qianji-bot-groups-"));
+  respond = () => textReply("好的");
+  provider = new ScriptedProvider(Array.from({ length: 300 }, () => (request: LlmRequest) => respond(request)));
+  e2e = await startE2eHost({ dataDir, pageOrigin: "http://127.0.0.1:5173", token, provider });
+  rpc = await connectHarness({ baseUrl: e2e.baseUrl, token }, { name: "test", version: "1" }, { rpcPath: "bot-rpc" });
+});
+
+afterEach(async () => {
+  rpc.close();
+  await e2e.stop();
+  rmSync(dataDir, { recursive: true, force: true });
+});
+
+const call = <T>(method: string, params: Record<string, unknown> = {}): Promise<T> => rpc.call(method, params) as Promise<T>;
+const isRunning = async (sessionId: string) => (await call<{ status: { running: boolean } }>("session.get", { sessionId })).status.running;
+
+async function until(check: () => boolean | Promise<boolean>): Promise<void> {
+  const deadline = Date.now() + 8_000;
+  while (!(await check())) {
+    if (Date.now() > deadline) throw new Error("timed out");
+    await new Promise((resolve) => setTimeout(resolve, 30));
+  }
+}
+
+async function create(displayName: string): Promise<BotRosterEntry> {
+  const { bot } = await call<{ bot: BotRosterEntry }>("bot.roster.create", { displayName, purpose: `${displayName}负责的事。` });
+  await until(async () => !(await isRunning(bot.mainSessionId)));
+  return bot;
+}
+
+const whose = (request: LlmRequest) => /你是「([^」]+)」/.exec(request.system ?? "")?.[1];
+const isChat = (request: LlmRequest) => (request.system ?? "").includes("<companion_identity>");
+const lastText = (request: LlmRequest) => JSON.stringify(request.messages.at(-1));
+
+async function group(id: string): Promise<BotGroupView> {
+  return (await call<{ group: BotGroupView }>("bot.group.get", { id })).group;
+}
+
+async function quiet(id: string): Promise<BotGroupView> {
+  await until(async () => {
+    const g = await group(id);
+    return g.speaking === undefined && (g.queued ?? []).length === 0;
+  });
+  return group(id);
+}
+
+async function send(id: string, text: string): Promise<BotGroupView> {
+  await call("bot.group.send", { id, text });
+  return quiet(id);
+}
+
+/** Who spoke, in order, after the user's messages. */
+const speakers = (g: BotGroupView) => g.messages.filter((m) => m.from !== "user").map((m) => m.name);
+
+let primaryId: string;
+let reviewer: BotRosterEntry;
+let writer: BotRosterEntry;
+
+async function setUp(reply?: Record<string, unknown>): Promise<string> {
+  primaryId = (await call<BotSnapshotResult>("bot.getSnapshot")).botId ?? "main";
+  const { bots } = await call<{ bots: BotRosterEntry[] }>("bot.roster.list");
+  primaryId = bots.find((b) => b.isPrimary)?.id ?? primaryId;
+  reviewer = await create("代码审查");
+  writer = await create("写作搭档");
+  provider.requests.length = 0;
+  respond = (request) => (isChat(request) ? textReply(`${whose(request) ?? ""}收到`) : textReply("{}"));
+  const { group: made } = await call<{ group: BotGroupInfo }>("bot.group.create", {
+    name: "周报小组", memberIds: [reviewer.id, writer.id, primaryId], ...(reply ? { reply } : {}),
+  });
+  return made.id;
+}
+
+describe("mentions", () => {
+  it("finds the members named with @, longest name first, and @所有人", () => {
+    expect(mentionedNames("@代码审查 和 @写作搭档 看看", ["写作", "写作搭档", "代码审查"])).toEqual(["代码审查", "写作搭档"]);
+    expect(mentionedNames("@所有人 早", ["A"])).toEqual(["所有人"]);
+    expect(mentionedNames("@everyone hi", ["A"])).toEqual(["所有人"]);
+    expect(mentionedNames("邮件 a@b.com", ["A"])).toEqual([]);
+  });
+});
+
+describe("group chats", () => {
+  it("lets the first Bot answer by default, and only the Bots named when a message names some", async () => {
+    const id = await setUp();
+    expect((await group(id)).reply).toEqual({ mode: "bot", botId: reviewer.id });
+
+    expect(speakers(await send(id, "大家好"))).toEqual(["代码审查"]);
+    expect(speakers(await send(id, "@写作搭档 写个开头"))).toEqual(["代码审查", "写作搭档"]);
+
+    const all = await send(id, "@所有人 各说一句");
+    expect(speakers(all).slice(2)).toEqual(["代码审查", "写作搭档", "千机"]);
+    // Each reads what was said since it last spoke, the replies before it included
+    const qianji = provider.requests.filter((r) => isChat(r) && whose(r) === "千机").at(-1);
+    expect(lastText(qianji as LlmRequest)).toContain("写作搭档：写作搭档收到");
+    expect(lastText(qianji as LlmRequest)).toContain("群聊「周报小组」");
+
+    const listed = await call<{ groups: BotGroupInfo[] }>("bot.group.list");
+    expect(listed.groups[0]?.snippet).toBe("千机：千机收到");
+    // The group's chats stay out of each Bot's own list
+    const own = await call<BotSnapshotResult>("bot.getSnapshot", { botId: reviewer.id });
+    expect(own.sideThreads).toHaveLength(0);
+  });
+
+  it("passes the turn when a Bot names another, and pauses after too many in a row", async () => {
+    const id = await setUp({ mode: "all" });
+    // Each Bot hands to the next one round the table
+    respond = (request) => {
+      if (!isChat(request)) return textReply("{}");
+      const next = { 代码审查: "写作搭档", 写作搭档: "千机", 千机: "代码审查" }[whose(request) ?? "千机"] ?? "千机";
+      return textReply(`交给 @${next}`);
+    };
+    const g = await send(id, "@代码审查 开始");
+    expect(speakers(g)).toHaveLength(BOT_GROUP_HOP_LIMIT + 2);
+    expect(g.messages.at(-1)).toMatchObject({ from: "system", text: `已在 ${BOT_GROUP_HOP_LIMIT} 次移交后暂停。回复即可继续。` });
+    expect(g.paused).toBe(true);
+
+    respond = (request) => (isChat(request) ? textReply("好") : textReply("{}"));
+    const resumed = await send(id, "@千机 继续");
+    expect(resumed.paused).toBe(false);
+    expect(resumed.messages.at(-1)).toMatchObject({ name: "千机", text: "好" });
+  });
+
+  it("answers only when named in a mentions-only group, and falls back to it when the default Bot leaves", async () => {
+    const id = await setUp();
+    await call("bot.group.update", { id, memberIds: [writer.id, primaryId] });
+    expect((await group(id)).reply).toEqual({ mode: "mentions" });
+    const g = await send(id, "有人吗");
+    expect(g.messages.at(-1)).toMatchObject({ from: "system" });
+    expect(speakers(g)).toEqual(["群组"]);
+    await expect(call("bot.group.update", { id, memberIds: [writer.id] })).rejects.toThrow("至少要有 2 个");
+    await expect(call("bot.group.create", { name: "x", memberIds: [writer.id, "nope"] })).rejects.toThrow("已不存在");
+    await call("bot.group.delete", { id });
+    expect((await call<{ groups: BotGroupInfo[] }>("bot.group.list")).groups).toHaveLength(0);
+  });
+});
+
+describe("the group form and composer", () => {
+  it("defaults the reply to the first Bot picked, and falls back to mentions when the picked Bot leaves", async () => {
+    const { effectiveReply } = await import("../src/builtin-plugins/bot-mode/BotGroupDialog");
+    expect(effectiveReply(null, ["b", "a"])).toBe("bot:b");
+    expect(effectiveReply(null, [])).toBe("mentions");
+    expect(effectiveReply("bot:a", ["b", "a"])).toBe("bot:a");
+    expect(effectiveReply("bot:a", ["b"])).toBe("mentions");
+    expect(effectiveReply("all", ["b"])).toBe("all");
+  });
+
+  it("finds the @ being typed at the caret", async () => {
+    const { mentionAt } = await import("../src/builtin-plugins/bot-mode/botGroups");
+    expect(mentionAt("你好 @代码", 7)).toEqual({ query: "代码", start: 3 });
+    expect(mentionAt("@代码审查 看看", 9)).toBeNull();
+    expect(mentionAt("没有", 2)).toBeNull();
+  });
+});

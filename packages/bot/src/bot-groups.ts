@@ -1,0 +1,351 @@
+/**
+ * Group chats (`<dataDir>/bot/groups.json`). The room is the group's own list of messages;
+ * each member answers in a chat of its own that the group keeps for it, out of the Bot's
+ * chat list, and reads there what was said since it last spoke. Members answer one after
+ * another, so each sees the replies before it. A Bot calls on another with `@name`; after
+ * `BOT_GROUP_HOP_LIMIT` such calls without the user, the group pauses until the user speaks.
+ */
+import { randomUUID } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import type { Context } from "@deepseek-ai/cordis";
+import { writeJsonAtomic } from "@qianji/kernel";
+import {
+  BOT_GROUP_EVERYONE, BOT_GROUP_HOP_LIMIT, BOT_GROUP_MIN_MEMBERS, errorMessage, isRecord, mentionedNames,
+  type BotGroupInfo, type BotGroupMessage, type BotGroupReply, type BotGroupView,
+} from "@qianji/protocol";
+import { asObject, reqString } from "@qianji/rpc";
+import type { Sessions } from "@qianji/session";
+import { lastAnswer, type BotPeer, type PeerHarness } from "./bot-peers.ts";
+import { refused } from "./bot-roster.ts";
+import { runAsBot } from "./bot-scope.ts";
+import { ensureBotFullAccessPermission } from "./store-actions.ts";
+
+const MAX_GROUPS = 50;
+const MAX_NAME = 40;
+const MAX_TEXT = 20_000;
+const KEPT_MESSAGES = 1_000;
+
+interface GroupRecord {
+  id: string;
+  name: string;
+  memberIds: string[];
+  reply: BotGroupReply;
+  createdAt: number;
+  updatedAt: number;
+  messages: BotGroupMessage[];
+  /** Each member's chat for this group. */
+  backing: Record<string, string>;
+  /** How many of the group's messages each member has read. */
+  seen: Record<string, number>;
+  /** Calls between Bots since the user last spoke. */
+  hops: number;
+  paused?: boolean;
+}
+
+interface Turns {
+  queue: string[];
+  speaking?: string;
+  draining?: Promise<void>;
+}
+
+export interface BotGroupsDeps {
+  dir: string;
+  sessions: Sessions;
+  harness: () => PeerHarness;
+  inUse(): Promise<BotPeer[]>;
+  defaultModel: () => { provider: string; model: string } | undefined;
+  notify(reason: string, extra?: Record<string, unknown>): void;
+}
+
+function readGroups(file: string): GroupRecord[] {
+  if (!existsSync(file)) return [];
+  const raw: unknown = JSON.parse(readFileSync(file, "utf8"));
+  if (!isRecord(raw) || raw.version !== 1 || !Array.isArray(raw.groups)) throw new Error("无法识别 groups.json 的版本");
+  return raw.groups.filter((g): g is GroupRecord =>
+    isRecord(g) && typeof g.id === "string" && typeof g.name === "string" && Array.isArray(g.memberIds) && Array.isArray(g.messages));
+}
+
+/** Whom a message calls on: the members it names, or else the group's reply setting. */
+export function respondersFor(text: string, members: readonly BotPeer[], reply: BotGroupReply, except?: string): string[] {
+  const named = mentionedNames(text, members.map((m) => m.name));
+  const ids = named.includes(BOT_GROUP_EVERYONE)
+    ? members.map((m) => m.id)
+    : members.filter((m) => named.includes(m.name)).map((m) => m.id);
+  if (ids.length > 0 || except !== undefined) return ids.filter((id) => id !== except);
+  if (reply.mode === "all") return members.map((m) => m.id);
+  if (reply.mode === "bot" && members.some((m) => m.id === reply.botId)) return [reply.botId];
+  return [];
+}
+
+export class BotGroups {
+  private readonly file: string;
+  private records: GroupRecord[] = [];
+  private damaged: string | undefined;
+  private readonly turns = new Map<string, Turns>();
+
+  constructor(private readonly deps: BotGroupsDeps) {
+    this.file = join(deps.dir, "groups.json");
+    try {
+      this.records = readGroups(this.file);
+    } catch (error) {
+      this.damaged = errorMessage(error);
+    }
+  }
+
+  private save(): void {
+    if (this.damaged === undefined) writeJsonAtomic(this.file, { version: 1, groups: this.records });
+  }
+
+  private find(id: string): GroupRecord {
+    const rec = this.records.find((g) => g.id === id);
+    if (!rec) throw new Error("这个群组已不存在");
+    return rec;
+  }
+
+  private turnsOf(id: string): Turns {
+    let turns = this.turns.get(id);
+    if (!turns) {
+      turns = { queue: [] };
+      this.turns.set(id, turns);
+    }
+    return turns;
+  }
+
+  private info(rec: GroupRecord): BotGroupInfo {
+    const { messages, backing: _backing, seen: _seen, hops: _hops, ...rest } = rec;
+    const turns = this.turns.get(rec.id);
+    const last = messages.at(-1);
+    return {
+      ...rest,
+      ...(last ? { snippet: `${last.from === "user" ? "你" : last.name}：${last.text.split("\n")[0]?.slice(0, 80) ?? ""}` } : {}),
+      ...(turns?.speaking ? { speaking: turns.speaking } : {}),
+      ...(turns && turns.queue.length > 0 ? { queued: [...turns.queue] } : {}),
+    };
+  }
+
+  list(): BotGroupInfo[] {
+    return this.records.map((rec) => this.info(rec)).sort((a, b) => b.updatedAt - a.updatedAt);
+  }
+
+  view(id: string): BotGroupView {
+    const rec = this.find(id);
+    return { ...this.info(rec), messages: rec.messages };
+  }
+
+  /** The members still in use, in the group's order. */
+  private async members(rec: GroupRecord): Promise<BotPeer[]> {
+    const bots = await this.deps.inUse();
+    return rec.memberIds.flatMap((id) => bots.filter((b) => b.id === id));
+  }
+
+  private async checkMembers(memberIds: unknown): Promise<string[]> {
+    if (!Array.isArray(memberIds)) throw new Error("请选择成员");
+    const bots = await this.deps.inUse();
+    const ids = [...new Set(memberIds.filter((id): id is string => typeof id === "string"))];
+    if (ids.some((id) => !bots.some((b) => b.id === id))) throw new Error("有成员已不存在或已归档");
+    if (ids.length < BOT_GROUP_MIN_MEMBERS) throw new Error(`群组至少要有 ${BOT_GROUP_MIN_MEMBERS} 个 Bot`);
+    return ids;
+  }
+
+  private static checkName(name: string): string {
+    const trimmed = name.trim();
+    if (trimmed === "") throw new Error("请填写群组名称");
+    if (trimmed.length > MAX_NAME) throw new Error(`名称不能超过 ${MAX_NAME} 个字`);
+    return trimmed;
+  }
+
+  /** A reply setting that still fits the members: losing its Bot falls back to mentions only, as Orca does. */
+  private static fitReply(reply: BotGroupReply | undefined, memberIds: readonly string[]): BotGroupReply {
+    if (reply === undefined) return { mode: "bot", botId: memberIds[0] ?? "" };
+    if (reply.mode === "bot" && !memberIds.includes(reply.botId)) return { mode: "mentions" };
+    return reply;
+  }
+
+  async create(params: { name: string; memberIds: unknown; reply?: BotGroupReply }): Promise<BotGroupInfo> {
+    if (this.damaged !== undefined) throw new Error(`groups.json 无法读取，先修复它：${this.damaged}`);
+    if (this.records.length >= MAX_GROUPS) throw new Error(`最多 ${MAX_GROUPS} 个群组`);
+    const memberIds = await this.checkMembers(params.memberIds);
+    const now = Date.now();
+    const rec: GroupRecord = {
+      id: `group-${randomUUID().slice(0, 8)}`, name: BotGroups.checkName(params.name), memberIds,
+      reply: BotGroups.fitReply(params.reply, memberIds), createdAt: now, updatedAt: now,
+      messages: [], backing: {}, seen: {}, hops: 0,
+    };
+    this.records.push(rec);
+    this.save();
+    return this.info(rec);
+  }
+
+  async update(id: string, patch: { name?: string; memberIds?: unknown; reply?: BotGroupReply }): Promise<void> {
+    const rec = this.find(id);
+    if (patch.name !== undefined) rec.name = BotGroups.checkName(patch.name);
+    if (patch.memberIds !== undefined) rec.memberIds = await this.checkMembers(patch.memberIds);
+    rec.reply = BotGroups.fitReply(patch.reply ?? rec.reply, rec.memberIds);
+    if (rec.reply.mode === "bot" && rec.reply.botId === "") rec.reply = { mode: "mentions" };
+    this.save();
+  }
+
+  async delete(id: string): Promise<void> {
+    this.find(id);
+    await this.stop(id);
+    this.turns.delete(id);
+    this.records = this.records.filter((g) => g.id !== id);
+    this.save();
+  }
+
+  private post(rec: GroupRecord, message: Omit<BotGroupMessage, "id" | "at">): void {
+    rec.messages.push({ ...message, id: `m-${randomUUID().slice(0, 8)}`, at: Date.now() });
+    if (rec.messages.length > KEPT_MESSAGES) {
+      const cut = rec.messages.length - KEPT_MESSAGES;
+      rec.messages.splice(0, cut);
+      for (const key of Object.keys(rec.seen)) rec.seen[key] = Math.max(0, (rec.seen[key] ?? 0) - cut);
+    }
+    rec.updatedAt = Date.now();
+  }
+
+  private enqueue(rec: GroupRecord, ids: readonly string[]): void {
+    const turns = this.turnsOf(rec.id);
+    for (const id of ids) if (id !== turns.speaking && !turns.queue.includes(id)) turns.queue.push(id);
+    turns.draining ??= this.drain(rec).finally(() => { turns.draining = undefined; });
+  }
+
+  async send(id: string, raw: string): Promise<BotGroupView> {
+    const rec = this.find(id);
+    const text = raw.trim();
+    if (text === "") throw new Error("消息是空的");
+    if (text.length > MAX_TEXT) throw new Error(`消息不能超过 ${MAX_TEXT} 个字`);
+    this.post(rec, { from: "user", name: "你", text });
+    rec.hops = 0;
+    rec.paused = false;
+    const members = await this.members(rec);
+    const responders = respondersFor(text, members, rec.reply);
+    if (responders.length === 0 && rec.reply.mode === "mentions" && members.length > 0) {
+      this.post(rec, { from: "system", name: "群组", text: "这个群组只在被 @ 时回复。用 @名称 叫一个 Bot，或 @所有人。" });
+    }
+    this.save();
+    this.enqueue(rec, responders);
+    return this.view(id);
+  }
+
+  async stop(id: string): Promise<BotGroupView> {
+    const rec = this.find(id);
+    const turns = this.turnsOf(id);
+    turns.queue = [];
+    const speaking = turns.speaking;
+    const sessionId = speaking ? rec.backing[speaking] : undefined;
+    if (sessionId) await this.deps.harness().abort(sessionId).catch(() => undefined);
+    return this.view(id);
+  }
+
+  private async drain(rec: GroupRecord): Promise<void> {
+    const turns = this.turnsOf(rec.id);
+    for (let next = turns.queue.shift(); next !== undefined; next = turns.queue.shift()) {
+      const members = await this.members(rec);
+      const bot = members.find((m) => m.id === next);
+      if (!bot || !this.records.includes(rec)) continue;
+      turns.speaking = bot.id;
+      this.deps.notify("group-changed", { groupId: rec.id });
+      let answer = "";
+      try {
+        answer = await this.speak(rec, bot, members);
+        this.post(rec, answer === ""
+          ? { from: bot.id, name: bot.name, text: "（没有回答。）", failed: true }
+          : { from: bot.id, name: bot.name, text: answer });
+      } catch (error) {
+        this.post(rec, { from: bot.id, name: bot.name, text: `没能回答：${errorMessage(error)}`, failed: true });
+      }
+      turns.speaking = undefined;
+      const called = answer === "" ? [] : respondersFor(answer, members, rec.reply, bot.id);
+      if (called.length > 0) {
+        if (rec.hops + 1 > BOT_GROUP_HOP_LIMIT) {
+          rec.paused = true;
+          turns.queue = [];
+          this.post(rec, { from: "system", name: "群组", text: `已在 ${BOT_GROUP_HOP_LIMIT} 次移交后暂停。回复即可继续。` });
+        } else {
+          rec.hops += 1;
+          for (const id of called) if (!turns.queue.includes(id)) turns.queue.push(id);
+        }
+      }
+      this.save();
+      this.deps.notify("group-changed", { groupId: rec.id });
+    }
+  }
+
+  /** One member's turn: it reads what is new since it last spoke and answers in its own chat. */
+  private async speak(rec: GroupRecord, bot: BotPeer, members: readonly BotPeer[]): Promise<string> {
+    const harness = this.deps.harness();
+    const known = rec.backing[bot.id];
+    let session = known ? await this.deps.sessions.get(known).catch(() => undefined) : undefined;
+    if (!session) {
+      session = await runAsBot(bot.store, async () => {
+        const st = await bot.store.ensureLoaded();
+        const created = this.deps.sessions.create({ cwd: bot.store.botWorkspaceDir, side: true });
+        ensureBotFullAccessPermission(created);
+        const model = st.modelConfig?.primary ?? this.deps.defaultModel();
+        if (model) created.setModel({ provider: model.provider, model: model.model });
+        created.append("label", { title: `群聊：${rec.name}` });
+        return created;
+      });
+      rec.backing[bot.id] = session.id;
+      rec.seen[bot.id] = 0;
+    }
+    bot.store.registerBotSession(session.id);
+    const fresh = rec.messages.slice(rec.seen[bot.id] ?? 0).filter((m) => m.from !== bot.id && m.from !== "system");
+    rec.seen[bot.id] = rec.messages.length;
+    const others = members.filter((m) => m.id !== bot.id).map((m) => m.name);
+    const input = [
+      `【群聊「${rec.name}」】成员：你（${bot.name}）、${others.join("、")}，还有用户。`,
+      "新消息：",
+      ...fresh.map((m) => `${m.from === "user" ? "用户" : m.name}：${m.text}`),
+      "",
+      "轮到你在群里回复。直接写要说的话，简短，不要复述别人说过的。需要某个成员接着做时，在回复里写 @名称；没有就不要 @ 任何人。",
+    ].join("\n");
+    harness.prompt(session, [{ type: "text", text: input }]);
+    await harness.idle(session.id);
+    return lastAnswer(await this.deps.sessions.get(session.id));
+  }
+}
+
+function replyOf(raw: unknown): BotGroupReply | undefined {
+  if (!isRecord(raw)) return undefined;
+  if (raw.mode === "all" || raw.mode === "mentions") return { mode: raw.mode };
+  if (raw.mode === "bot" && typeof raw.botId === "string") return { mode: "bot", botId: raw.botId };
+  return undefined;
+}
+
+export function registerBotGroupsRpc(ctx: Context, groups: BotGroups, notify: (reason: string) => void): void {
+  const changed = () => {
+    notify("group-changed");
+    return groups.list();
+  };
+  ctx.rpc.method("bot.group.list", () => ({ groups: groups.list() }));
+  ctx.rpc.method("bot.group.get", (raw) => refused(() => ({ group: groups.view(reqString(asObject(raw), "id")) })));
+  ctx.rpc.method("bot.group.create", async (raw) => {
+    const p = asObject(raw);
+    const reply = replyOf(p.reply);
+    const group = await refused(() => groups.create({ name: reqString(p, "name"), memberIds: p.memberIds, ...(reply ? { reply } : {}) }));
+    return { group, groups: changed() };
+  });
+  ctx.rpc.method("bot.group.update", async (raw) => {
+    const p = asObject(raw);
+    const reply = replyOf(p.reply);
+    await refused(() => groups.update(reqString(p, "id"), {
+      ...(typeof p.name === "string" ? { name: p.name } : {}),
+      ...(p.memberIds !== undefined ? { memberIds: p.memberIds } : {}),
+      ...(reply ? { reply } : {}),
+    }));
+    return { groups: changed() };
+  });
+  ctx.rpc.method("bot.group.delete", async (raw) => {
+    await refused(() => groups.delete(reqString(asObject(raw), "id")));
+    return { groups: changed() };
+  });
+  ctx.rpc.method("bot.group.send", async (raw) => {
+    const p = asObject(raw);
+    const group = await refused(() => groups.send(reqString(p, "id"), reqString(p, "text")));
+    notify("group-changed");
+    return { group };
+  });
+  ctx.rpc.method("bot.group.stop", async (raw) => ({ group: await refused(() => groups.stop(reqString(asObject(raw), "id"))) }));
+}

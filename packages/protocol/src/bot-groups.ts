@@ -1,0 +1,83 @@
+/**
+ * Group chats: several Bots share one room with the user. Who answers a message is the
+ * group's reply setting, unless the message names Bots with `@`; a Bot can call on
+ * another the same way, until the group pauses after `BOT_GROUP_HOP_LIMIT` such calls.
+ */
+
+/** Who answers a message that names no one. */
+export type BotGroupReply =
+  | { mode: "bot"; botId: string }
+  | { mode: "all" }
+  | { mode: "mentions" };
+
+export const BOT_GROUP_HOP_LIMIT = 6;
+export const BOT_GROUP_MIN_MEMBERS = 2;
+/** `@所有人` (or `@everyone`) calls every member. */
+export const BOT_GROUP_EVERYONE = "所有人";
+
+export interface BotGroupMessage {
+  id: string;
+  /** "user", a Bot's id, or "system" for the group's own notes. */
+  from: string;
+  /** The speaker's name when it spoke. */
+  name: string;
+  text: string;
+  at: number;
+  /** The Bot could not answer; `text` says why. */
+  failed?: boolean;
+}
+
+export interface BotGroupInfo {
+  id: string;
+  name: string;
+  memberIds: string[];
+  reply: BotGroupReply;
+  createdAt: number;
+  updatedAt: number;
+  /** The last thing said, for the sidebar. */
+  snippet?: string;
+  /** The Bot answering now, if any. */
+  speaking?: string;
+  /** Bots waiting their turn. */
+  queued?: string[];
+  /** Bots called on each other too many times in a row; the next user message resumes. */
+  paused?: boolean;
+}
+
+export interface BotGroupView extends BotGroupInfo {
+  messages: BotGroupMessage[];
+}
+
+export interface BotGroupCreateParams {
+  name: string;
+  memberIds: string[];
+  /** Defaults to the first member. */
+  reply?: BotGroupReply;
+}
+
+export interface BotGroupsRpcMethodMap {
+  "bot.group.list": { params: Record<string, never>; result: { groups: BotGroupInfo[] } };
+  "bot.group.get": { params: { id: string }; result: { group: BotGroupView } };
+  "bot.group.create": { params: BotGroupCreateParams; result: { group: BotGroupInfo; groups: BotGroupInfo[] } };
+  "bot.group.update": {
+    params: { id: string; name?: string; memberIds?: string[]; reply?: BotGroupReply };
+    result: { groups: BotGroupInfo[] };
+  };
+  "bot.group.delete": { params: { id: string }; result: { groups: BotGroupInfo[] } };
+  "bot.group.send": { params: { id: string; text: string }; result: { group: BotGroupView } };
+  /** Stops the Bot answering and drops the ones waiting. */
+  "bot.group.stop": { params: { id: string }; result: { group: BotGroupView } };
+}
+
+/** The `@` names in a message, in order, matched against the members' names. Longest names win. */
+export function mentionedNames(text: string, names: readonly string[]): string[] {
+  const sorted = [...names].sort((a, b) => b.length - a.length);
+  const found: string[] = [];
+  for (let at = text.indexOf("@"); at >= 0; at = text.indexOf("@", at + 1)) {
+    const rest = text.slice(at + 1);
+    const name = [BOT_GROUP_EVERYONE, "everyone", ...sorted].find((n) => rest.startsWith(n));
+    const canonical = name === "everyone" ? BOT_GROUP_EVERYONE : name;
+    if (canonical !== undefined && !found.includes(canonical)) found.push(canonical);
+  }
+  return found;
+}

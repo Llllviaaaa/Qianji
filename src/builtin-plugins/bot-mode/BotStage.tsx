@@ -16,6 +16,7 @@ import { BotFeatureView } from "./botFeatureViews";
 export { installBotFeatureViews } from "./botFeatureViews";
 export { installNativeConnectorSections } from "./BotNativeConnectorSections";
 import { featuresOf } from "./botFeatures";
+import { BotGroupChat } from "./BotGroupChat";
 import { BotModals } from "./BotModals";
 import {
   botUiStore,
@@ -74,7 +75,8 @@ export function BotStage(
     }
   };
 
-  const showRight = ui.rightPanelOpen && ui.activeView === "chat";
+  const groupOpen = ui.activeGroupId !== null && ui.activeView === "chat";
+  const showRight = ui.rightPanelOpen && ui.activeView === "chat" && !groupOpen;
   const isDiscoveryView =
     ui.activeView === "feed" || ui.activeView === "ideas" || ui.activeView === "goals";
   const showSplitChat = isDiscoveryView && ui.splitChatOpen === true;
@@ -115,7 +117,8 @@ export function BotStage(
               />
             </>
           )}
-          {ui.activeView === "chat" && <BotChatColumn ctx={ctx} cwd={cwd} />}
+          {groupOpen && ui.activeGroupId !== null && <BotGroupChat ctx={ctx} groupId={ui.activeGroupId} />}
+          {ui.activeView === "chat" && !groupOpen && <BotChatColumn ctx={ctx} cwd={cwd} />}
           {ui.activeView !== "chat" && ui.activeView !== "library" && (
             <BotFeatureView ctx={ctx} view={ui.activeView} cwd={cwd} />
           )}

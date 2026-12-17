@@ -32,7 +32,7 @@ export function BotCurrentSessions(props: {
   useDismissMenu(menu !== null, ".qj-chan-menu, .qj-chan-menu-trigger", () => setMenu(null));
   useCloseOnScroll(menu !== null, ".qj-chan-menu", () => setMenu(null));
 
-  const chatOpen = onStage && ui.activeView === "chat";
+  const chatOpen = onStage && ui.activeView === "chat" && ui.activeGroupId === null;
   const activeSessionId = chatOpen ? ui.activeSessionId : null;
 
   // Reading a chat clears its unread dot.

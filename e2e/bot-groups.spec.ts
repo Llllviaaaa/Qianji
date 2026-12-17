@@ -1,0 +1,68 @@
+import type { LlmRequest } from "@qianji/llm";
+import { expect, settled, test, textReply } from "./fixtures.ts";
+
+const shots = process.env.QJ_SHOTS;
+
+test("a group chat: make one, the first Bot answers, @ completes a name and calls that Bot", async ({ app, harness }) => {
+  await app.setViewportSize({ width: 1360, height: 900 });
+  // Answer background reflection (`:reflect`) out-of-band so it never takes a chat's scripted reply
+  const baseStream = harness.provider.stream.bind(harness.provider);
+  harness.provider.stream = async function* (request, signal) {
+    if (request.sessionId?.endsWith(":reflect")) {
+      yield* textReply("{}");
+      return;
+    }
+    yield* baseStream(request, signal);
+  };
+  const rail = app.getByTestId("bot-left-rail");
+  const reply = app.locator(".qj-sanctuary-bubble-bot");
+
+  await app.locator('[data-bot-nav="chat"]').click();
+  await rail.getByRole("button", { name: "新建 Bot" }).click();
+  await app.getByRole("radio", { name: "代码审查" }).click();
+  harness.provider.push(textReply("你好，我是代码审查。"));
+  await app.getByRole("button", { name: "创建", exact: true }).click();
+  await expect(reply.last()).toContainText("我是代码审查");
+  await settled(app);
+
+  // Each Bot answers in its own words
+  const answer = (request: LlmRequest) => textReply(`${/你是「([^」]+)」/.exec(request.system ?? "")?.[1] ?? "?"} 收到`);
+  harness.provider.push(...Array.from({ length: 4 }, () => answer));
+
+  await rail.getByRole("button", { name: "新建群组" }).click();
+  const dialog = app.getByRole("dialog");
+  await dialog.getByRole("checkbox", { name: "千机" }).check();
+  await dialog.getByRole("checkbox", { name: "代码审查" }).check();
+  await expect(dialog.getByRole("combobox", { name: "谁来回复" })).toHaveValue(/^bot:/);
+  await expect(dialog.getByRole("combobox", { name: "谁来回复" }).locator("option:checked")).toHaveText("千机");
+  await dialog.getByRole("textbox", { name: "群组名称" }).fill("评审小组");
+  await dialog.getByRole("button", { name: "创建" }).click();
+
+  const chat = app.getByTestId("bot-group-chat");
+  await expect(chat.getByRole("heading", { name: "评审小组" })).toBeVisible();
+  await expect(rail.getByTestId("bot-group-row")).toHaveCount(1);
+  const box = chat.getByRole("textbox", { name: "群聊消息" });
+  const said = chat.getByTestId("bot-group-message");
+
+  await box.fill("大家好");
+  await box.press("Enter");
+  await expect(said.last()).toContainText("千机 收到");
+  await expect(said).toHaveCount(2);
+
+  await box.pressSequentially("@代");
+  await expect(chat.getByRole("option", { name: "@代码审查" })).toBeVisible();
+  await box.press("Enter");
+  await expect(box).toHaveValue("@代码审查 ");
+  await box.pressSequentially("看一下");
+  await box.press("Enter");
+  await expect(said.last()).toContainText("代码审查 收到");
+  await expect(said).toHaveCount(4);
+  await expect(chat.getByTestId("bot-group-typing")).toHaveCount(0);
+  if (shots) await app.screenshot({ path: `${shots}/group-chat.png`, animations: "disabled" });
+
+  // Opening a Bot's chat leaves the group
+  await rail.getByRole("button", { name: "千机 主聊天" }).click();
+  await expect(chat).toHaveCount(0);
+  await rail.getByTestId("bot-group-row").getByRole("button").click();
+  await expect(app.getByTestId("bot-group-chat").getByTestId("bot-group-message")).toHaveCount(4);
+});

@@ -342,6 +342,15 @@ export class BotRoster {
 /** The first Bot alone owns these: they act on state all Bots share. */
 const PRIMARY_ONLY = ["bot.patrol."];
 
+/** Runs a request; what it refuses reaches the user as invalid params, in its own words. */
+export async function refused<T>(work: () => Promise<T> | T): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    throw new RpcError(ErrorCode.InvalidParams, errorMessage(error));
+  }
+}
+
 export function registerBotRosterRpc(ctx: Context, roster: BotRoster, notify: (reason: string) => void): void {
   ctx.rpc.around("bot.", (method, raw, next) => {
     const botId = isRecord(raw) ? raw.botId : undefined;
@@ -354,13 +363,6 @@ export function registerBotRosterRpc(ctx: Context, roster: BotRoster, notify: (r
     return runAsBot(store, next);
   });
 
-  const refused = async <T>(work: () => Promise<T>): Promise<T> => {
-    try {
-      return await work();
-    } catch (error) {
-      throw new RpcError(ErrorCode.InvalidParams, errorMessage(error));
-    }
-  };
   ctx.rpc.method("bot.roster.list", async () => ({ bots: await roster.list() }));
   ctx.rpc.method("bot.roster.create", async (raw) => {
     const p = asObject(raw);
