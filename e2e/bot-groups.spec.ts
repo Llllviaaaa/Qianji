@@ -83,4 +83,32 @@ test("a group chat: make one, the first Bot answers, @ completes a name and call
   await expect(chat).toHaveCount(0);
   await rail.getByTestId("bot-group-row").getByRole("button").click();
   await expect(app.getByTestId("bot-group-chat").getByTestId("bot-group-message")).toHaveCount(6);
+
+  // A reply that lands while you are elsewhere marks the group unread
+  let later = () => {};
+  const waiting = new Promise<void>((resolve) => { later = resolve; });
+  harness.provider.push(async function* () {
+    yield { type: "text-delta" as const, index: 0, text: "稍后" };
+    await waiting;
+    yield { type: "text-delta" as const, index: 0, text: "再回复你。" };
+    yield { type: "finish" as const, reason: "stop" as const };
+  });
+  await box.fill("等会儿说");
+  await box.press("Enter");
+  await expect(chat.getByTestId("bot-group-live")).toContainText("稍后");
+  await rail.getByRole("button", { name: "千机 主聊天" }).click();
+  later();
+  const groupRow = rail.getByTestId("bot-group-row");
+  await expect(groupRow.getByLabel("有新消息")).toBeVisible();
+
+  // Search finds a group's message and opens the group at it, which reads it
+  await app.keyboard.press("Control+k");
+  await app.getByRole("textbox", { name: "搜索分身内容" }).fill("大家好");
+  const hit = app.locator(".qj-muse-search-hit", { hasText: "你：大家好" });
+  await expect(hit).toContainText("评审小组");
+  if (shots) await app.screenshot({ path: `${shots}/group-search.png`, animations: "disabled" });
+  await hit.click();
+  await expect(chat.locator(".qj-bot-group-msg.found")).toContainText("大家好");
+  await expect(said.last()).toContainText("稍后再回复你。");
+  await expect(groupRow.getByLabel("有新消息")).toHaveCount(0);
 });

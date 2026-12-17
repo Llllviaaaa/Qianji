@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { LlmRequest, StreamChunk } from "@qianji/llm";
-import { BOT_GROUP_HOP_LIMIT, mentionedNames, type BotGroupInfo, type BotGroupView, type BotRosterEntry, type BotSnapshotResult } from "@qianji/protocol";
+import { BOT_GROUP_HOP_LIMIT, mentionedNames, type BotGroupInfo, type BotGroupSearchHit, type BotGroupView, type BotRosterEntry, type BotSnapshotResult } from "@qianji/protocol";
 import { ScriptedProvider, textReply } from "@qianji/testkit";
 import { startE2eHost, type E2eHost } from "../packages/host/test/e2e-host.ts";
 import { connectHarness, type HarnessConnection } from "../src/lib/harnessClient";
@@ -120,6 +120,21 @@ describe("group chats", () => {
     // The group's chats stay out of each Bot's own list
     const own = await call<BotSnapshotResult>("bot.getSnapshot", { botId: reviewer.id });
     expect(own.sideThreads).toHaveLength(0);
+  });
+
+  it("finds group messages newest first, and names the chats groups keep so other searches leave them out", async () => {
+    const id = await setUp();
+    await send(id, "周五前交周报");
+    await send(id, "@写作搭档 周报写个开头");
+    const { hits, chats } = await call<{ hits: BotGroupSearchHit[]; chats: string[] }>("bot.group.search", { query: "周报" });
+    expect(hits.map((h) => `${h.name}：${h.snippet}`)).toEqual(["你：@写作搭档 周报写个开头", "你：周五前交周报"]);
+    expect(hits[0]).toMatchObject({ groupId: id, groupName: "周报小组" });
+    // The group's name finds its latest message
+    const named = await call<{ hits: BotGroupSearchHit[] }>("bot.group.search", { query: "周报小组" });
+    expect(named.hits.map((h) => h.snippet)).toEqual(["写作搭档收到"]);
+    expect((await call<{ hits: BotGroupSearchHit[] }>("bot.group.search", { query: "没有这句" })).hits).toEqual([]);
+    expect(chats).toHaveLength(2);
+    expect(new Set(chats).size).toBe(2);
   });
 
   it("offers a Bot in a group bot_ask but not bot_handoff, whose result could not come back to the group", async () => {

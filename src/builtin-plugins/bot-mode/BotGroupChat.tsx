@@ -5,10 +5,11 @@ import { Settings2, Square, Trash2 } from "lucide-react";
 import { Button, Dialog, Markdown, Select } from "@qianji/client-primitives";
 import { BOT_GROUP_EVERYONE, type BotGroupMessage, type BotRosterEntry } from "@qianji/protocol";
 import { useSessionHandle } from "@qianji/client";
+import { useStoreValue } from "@qianji/client-store";
 import { BotCompanionAvatar } from "./BotAvatarArt";
 import { stripBotThinking } from "./botChatMessageFilter";
 import { BotGroupDialog } from "./BotGroupDialog";
-import { mentionAt, replyKey, replyOfKey, replyOptions, useBotGroupView } from "./botGroups";
+import { botGroupFocusStore, mentionAt, replyKey, replyOfKey, replyOptions, useBotGroupView } from "./botGroups";
 import { useBotRoster } from "./botRoster";
 import { toBotSessionFile } from "./botUiAtoms";
 import { useBotGroupActions } from "./useBotGroupActions";
@@ -24,13 +25,13 @@ function Message({ message, bot }: { readonly message: BotGroupMessage; readonly
   if (message.from === "system") return <p className="qj-bot-group-note" data-testid="bot-group-note">{message.text}</p>;
   if (message.from === "user") {
     return (
-      <div className="qj-bot-group-msg user" data-testid="bot-group-message">
+      <div className="qj-bot-group-msg user" data-testid="bot-group-message" data-message-id={message.id}>
         <div className="qj-bot-group-bubble">{message.text}</div>
       </div>
     );
   }
   return (
-    <div className={`qj-bot-group-msg${message.failed ? " failed" : ""}`} data-testid="bot-group-message">
+    <div className={`qj-bot-group-msg${message.failed ? " failed" : ""}`} data-testid="bot-group-message" data-message-id={message.id}>
       <MemberAvatar bot={bot} size={28} />
       <div className="qj-bot-group-said">
         <span className="qj-bot-group-name">{message.name}</span>
@@ -169,9 +170,28 @@ export function BotGroupChat(props: { readonly ctx?: Context; readonly groupId: 
   const list = useRef<HTMLDivElement>(null);
   const count = group?.messages.length ?? 0;
   const speaking = group?.speaking;
+  const shown = group?.id === props.groupId;
+  const focus = useStoreValue(botGroupFocusStore);
+  const keepPlace = useRef(false);
   useLayoutEffect(() => {
+    if (keepPlace.current) {
+      // The run that follows showing a search hit: stay on it
+      keepPlace.current = false;
+      return;
+    }
+    const found = focus === null ? null : list.current?.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(focus)}"]`);
+    if (found) {
+      // A search hit: show it and mark it for a moment
+      keepPlace.current = true;
+      botGroupFocusStore.set(null);
+      found.scrollIntoView?.({ block: "center" });
+      found.classList.add("found");
+      setTimeout(() => found.classList.remove("found"), 1600);
+      return;
+    }
+    if (shown) botGroupFocusStore.set(null);
     list.current?.scrollTo({ top: list.current.scrollHeight });
-  }, [count, speaking]);
+  }, [count, speaking, shown, focus]);
 
   if (!group || group.id !== props.groupId) return <div className="qj-bot-group" data-testid="bot-group-chat" />;
   const inUse = roster.filter((b) => !b.archived && b.loadError === undefined);

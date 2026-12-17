@@ -205,3 +205,8 @@
   font-size: var(--qj-fs-sm);
   cursor: pointer;
 }
+
+/* A message opened from search, marked for a moment */
+.qj-bot-group-msg.found .qj-bot-group-bubble {
+  box-shadow: var(--qj-focus-ring);
+}

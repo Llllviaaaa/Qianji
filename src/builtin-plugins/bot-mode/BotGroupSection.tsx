@@ -1,23 +1,35 @@
 /** The 群组 section of the sidebar: each group, and the button that makes one. */
-import { useState, type ReactElement } from "react";
+import { useEffect, useState, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { Plus } from "lucide-react";
 import { BOT_GROUP_MIN_MEMBERS } from "@qianji/protocol";
 import { MemberAvatar } from "./BotGroupChat";
 import { BotGroupDialog } from "./BotGroupDialog";
-import { openGroup, useBotGroups } from "./botGroups";
+import { groupSeenKey, openGroup, useBotGroups } from "./botGroups";
 import { useBotRoster } from "./botRoster";
-import { sidebarTimeLabel } from "./botSessionsModel";
-import { useBotUiState } from "./botUiAtoms";
+import { isSessionUnread, markSessionSeen, sidebarTimeLabel } from "./botSessionsModel";
+import { patchBotUi, useBotUiState } from "./botUiAtoms";
 import { useBotGroupActions } from "./useBotGroupActions";
 
-export function BotGroupSection(props: { readonly ctx?: Context; readonly showStage: () => void }): ReactElement | null {
+const seenOf = (g: { readonly id: string; readonly updatedAt: number }) => ({ sessionId: groupSeenKey(g.id), updatedAt: g.updatedAt });
+
+export function BotGroupSection(props: { readonly ctx?: Context; readonly onStage: boolean; readonly showStage: () => void }): ReactElement | null {
   const groups = useBotGroups();
   const roster = useBotRoster();
   const ui = useBotUiState();
   const actions = useBotGroupActions(props.ctx);
   const [creating, setCreating] = useState(false);
   const inUse = (roster ?? []).filter((b) => !b.archived && b.loadError === undefined);
+  const onStage = props.onStage && ui.activeView === "chat";
+
+  // Reading a group clears its unread dot.
+  const open = onStage ? groups?.find((g) => g.id === ui.activeGroupId) : undefined;
+  useEffect(() => {
+    if (open && isSessionUnread(seenOf(open), ui.sessionView)) {
+      patchBotUi({ sessionView: markSessionSeen(ui.sessionView, seenOf(open)) });
+    }
+  }, [open, ui.sessionView]);
+
   // A group needs two Bots; with fewer there is nothing to offer.
   if (groups === undefined || (groups.length === 0 && inUse.length < BOT_GROUP_MIN_MEMBERS)) return null;
 
@@ -30,10 +42,11 @@ export function BotGroupSection(props: { readonly ctx?: Context; readonly showSt
         </button>
       </div>
       {groups.map((group) => {
-        const active = ui.activeGroupId === group.id;
+        const active = onStage && ui.activeGroupId === group.id;
+        const unread = !active && group.speaking === undefined && isSessionUnread(seenOf(group), ui.sessionView);
         const members = group.memberIds.flatMap((id) => inUse.filter((b) => b.id === id));
         return (
-          <div key={group.id} className={`qj-chan-row qj-bot-group-row${active ? " active" : ""}`} data-testid="bot-group-row">
+          <div key={group.id} className={`qj-chan-row qj-bot-group-row${active ? " active" : ""}${unread ? " unread" : ""}`} data-testid="bot-group-row">
             <button
               type="button"
               className="qj-chan-link"
@@ -49,6 +62,7 @@ export function BotGroupSection(props: { readonly ctx?: Context; readonly showSt
               </span>
               <span className="qj-chan-name">{group.name}</span>
               {group.speaking !== undefined && <span className="qj-chan-dot running" aria-label="正在回复" />}
+              {unread && <span className="qj-chan-dot" aria-label="有新消息" />}
               {group.paused === true && <span className="qj-chan-tag">已暂停</span>}
               <span className="qj-chan-time">{sidebarTimeLabel(group.updatedAt)}</span>
             </button>

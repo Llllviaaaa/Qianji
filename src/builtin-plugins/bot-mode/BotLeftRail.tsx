@@ -232,7 +232,7 @@ export function BotLeftRail(
       )}
       {showArchived && archived.map(row)}
 
-      <BotGroupSection ctx={props.ctx} showStage={showStage} />
+      <BotGroupSection ctx={props.ctx} onStage={onStage} showStage={showStage} />
 
       {rowMenu && menuBot && (
         <SidebarMenu key={menuBot.id} label={`${menuBot.displayName} 操作菜单`} top={rowMenu.top}>

@@ -12,7 +12,7 @@ import type { Context } from "@deepseek-ai/cordis";
 import { writeJsonAtomic } from "@qianji/kernel";
 import {
   BOT_GROUP_EVERYONE, BOT_GROUP_HOP_LIMIT, BOT_GROUP_MIN_MEMBERS, errorMessage, isRecord, mentionedNames,
-  type BotGroupInfo, type BotGroupMessage, type BotGroupReply, type BotGroupView,
+  type BotGroupInfo, type BotGroupMessage, type BotGroupSearchHit, type BotGroupReply, type BotGroupView,
 } from "@qianji/protocol";
 import { asObject, reqString } from "@qianji/rpc";
 import type { Sessions } from "@qianji/session";
@@ -130,6 +130,37 @@ export class BotGroups {
   /** Whether a session is one a group keeps for one of its Bots. */
   isGroupChat(sessionId: string): boolean {
     return this.records.some((g) => Object.values(g.backing).includes(sessionId));
+  }
+
+  /** Every chat the groups keep for their Bots. */
+  groupChats(): string[] {
+    return this.records.flatMap((g) => Object.values(g.backing));
+  }
+
+  /** Messages that contain `query` (any case), newest first. A group whose name matches and
+   * none of whose messages do is found by its latest message. */
+  search(query: string, limit = 20): BotGroupSearchHit[] {
+    const q = query.trim().toLowerCase();
+    if (q === "") return [];
+    const hits: BotGroupSearchHit[] = [];
+    for (const rec of this.records) {
+      const said = rec.messages.filter((m) => m.from !== "system").map((m) => ({ m, text: m.text.replace(/\s+/g, " ") }));
+      let found = said.filter(({ text }) => text.toLowerCase().includes(q));
+      if (found.length === 0 && rec.name.toLowerCase().includes(q)) found = said.slice(-1);
+      for (const { m, text } of found) {
+        const at = text.toLowerCase().indexOf(q);
+        const start = Math.max(0, at - 30);
+        hits.push({
+          groupId: rec.id,
+          groupName: rec.name,
+          messageId: m.id,
+          name: m.from === "user" ? "你" : m.name,
+          snippet: at < 0 ? text.slice(0, 120) : `${start > 0 ? "…" : ""}${text.slice(start, start + 120)}`,
+          at: m.at,
+        });
+      }
+    }
+    return hits.sort((a, b) => b.at - a.at).slice(0, Math.max(1, Math.min(limit, 100)));
   }
 
   list(): BotGroupInfo[] {
@@ -374,6 +405,10 @@ export function registerBotGroupsRpc(ctx: Context, groups: BotGroups, notify: (r
     const group = await refused(() => groups.send(reqString(p, "id"), reqString(p, "text")));
     notify("group-changed");
     return { group };
+  });
+  ctx.rpc.method("bot.group.search", (raw) => {
+    const p = asObject(raw);
+    return { hits: groups.search(reqString(p, "query"), typeof p.limit === "number" ? p.limit : undefined), chats: groups.groupChats() };
   });
   ctx.rpc.method("bot.group.stop", async (raw) => ({ group: await refused(() => groups.stop(reqString(asObject(raw), "id"))) }));
 }

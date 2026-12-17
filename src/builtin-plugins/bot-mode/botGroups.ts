@@ -20,9 +20,18 @@ export function useBotGroupView(): BotGroupView | null {
   return useStoreValue(botGroupViewStore);
 }
 
-export function openGroup(id: string): void {
+/** A message to scroll to once the open group shows it (from search). */
+export const botGroupFocusStore = createReactiveStore<string | null>(null);
+
+export function openGroup(id: string, messageId?: string): void {
   if (botGroupViewStore.get()?.id !== id) botGroupViewStore.set(null);
+  botGroupFocusStore.set(messageId ?? null);
   patchBotUi({ activeGroupId: id, activeView: "chat", modal: null });
+}
+
+/** Groups share the chats' read marks under this key. */
+export function groupSeenKey(id: string): string {
+  return `group:${id}`;
 }
 
 let reading = 0;
@@ -55,7 +64,15 @@ export function subscribeBotGroups(rpc: BotRpcClient): () => void {
     }, 80);
   };
   schedule();
+  // A group opened is read afresh: what came while it was closed is not in the last view.
+  let opened = botUiStore.get().activeGroupId;
   const off = [
+    botUiStore.subscribe(() => {
+      const open = botUiStore.get().activeGroupId;
+      if (open === opened) return;
+      opened = open;
+      if (open !== null) void refreshGroupView(rpc, open);
+    }),
     rpc.onNotification("bot/updated", schedule),
     rpc.subscribe?.(() => { if (rpc.getSnapshot().connected) schedule(); }) ?? (() => {}),
   ];

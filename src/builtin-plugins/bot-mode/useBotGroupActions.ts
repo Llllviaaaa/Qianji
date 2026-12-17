@@ -3,8 +3,9 @@ import { useCallback, useEffect } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { useBotRpcService, useFrontendService, type BotRpcClient } from "@qianji/client";
 import type { BotGroupCreateParams, BotGroupReply } from "@qianji/protocol";
-import { botGroupsStore, botGroupViewStore, openGroup, subscribeBotGroups } from "./botGroups";
-import { botUiStore } from "./botUiAtoms";
+import { botGroupsStore, botGroupViewStore, groupSeenKey, openGroup, subscribeBotGroups } from "./botGroups";
+import { markSessionSeen } from "./botSessionsModel";
+import { botUiStore, patchBotUi } from "./botUiAtoms";
 import { holdSharedSubscription } from "./sharedSubscription";
 
 export function useBotGroupActions(ctx: Context | undefined) {
@@ -54,8 +55,12 @@ export function useBotGroupActions(ctx: Context | undefined) {
     }, [run]),
     send: useCallback(async (id: string, text: string) => {
       const res = await run((rpc) => rpc.call("bot.group.send", { id, text }));
-      if (res) showIfOpen(res.group);
-      return res !== null;
+      if (!res) return false;
+      showIfOpen(res.group);
+      // What you said yourself is read
+      const ui = botUiStore.get();
+      patchBotUi({ sessionView: markSessionSeen(ui.sessionView, { sessionId: groupSeenKey(id), updatedAt: res.group.updatedAt }) });
+      return true;
     }, [run]),
     stop: useCallback(async (id: string) => {
       const res = await run((rpc) => rpc.call("bot.group.stop", { id }));

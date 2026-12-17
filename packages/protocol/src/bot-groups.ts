@@ -57,6 +57,18 @@ export interface BotGroupCreateParams {
   reply?: BotGroupReply;
 }
 
+/** A group message that matches a search. */
+export interface BotGroupSearchHit {
+  groupId: string;
+  groupName: string;
+  messageId: string;
+  /** Who said it: "你" for the user. */
+  name: string;
+  /** The message around the match. */
+  snippet: string;
+  at: number;
+}
+
 export interface BotGroupsRpcMethodMap {
   "bot.group.list": { params: Record<string, never>; result: { groups: BotGroupInfo[] } };
   "bot.group.get": { params: { id: string }; result: { group: BotGroupView } };
@@ -69,6 +81,9 @@ export interface BotGroupsRpcMethodMap {
   "bot.group.send": { params: { id: string; text: string }; result: { group: BotGroupView } };
   /** Stops the Bot answering and drops the ones waiting. */
   "bot.group.stop": { params: { id: string }; result: { group: BotGroupView } };
+  /** Messages in every group that contain `query`, newest first. `chats` are the chats groups keep
+   * for their Bots, which other searches should leave out: they are not shown anywhere. */
+  "bot.group.search": { params: { query: string; limit?: number }; result: { hits: BotGroupSearchHit[]; chats: string[] } };
 }
 
 /** The `@` names in a message, in order, matched against the members' names. Longest names win. */
