@@ -122,6 +122,15 @@ describe("group chats", () => {
     expect(own.sideThreads).toHaveLength(0);
   });
 
+  it("offers a Bot in a group bot_ask but not bot_handoff, whose result could not come back to the group", async () => {
+    const id = await setUp();
+    await send(id, "大家好");
+    const turn = provider.requests.find((r) => isChat(r) && lastText(r).includes("群聊「周报小组」"));
+    const names = turn?.tools?.map((t) => t.name) ?? [];
+    expect(names).toContain("bot_ask");
+    expect(names).not.toContain("bot_handoff");
+  });
+
   it("passes the turn when a Bot names another, and pauses after too many in a row", async () => {
     const id = await setUp({ mode: "all" });
     // Each Bot hands to the next one round the table

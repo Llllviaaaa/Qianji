@@ -42,6 +42,8 @@ export interface BotPeersDeps {
   /** The Bot that owns a session. */
   ownerOf(sessionId: string): BotStateStore;
   notify(reason: string, extra?: Record<string, unknown>): void;
+  /** A chat a group keeps for one of its Bots: a hand-off's result would come back there, unseen. */
+  isGroupChat?(sessionId: string): boolean;
 }
 
 /** A line of the Bot's persona, to tell other Bots what it is for. */
@@ -81,9 +83,10 @@ export class BotPeers {
     return (await this.deps.inUse()).filter((bot) => bot.id !== self);
   }
 
-  tools(peers: readonly BotPeer[]): ToolSchema[] {
+  tools(peers: readonly BotPeer[], sessionId?: string): ToolSchema[] {
     if (peers.length === 0) return [];
     const bot = { type: "string", enum: peers.map((p) => p.name), description: "对方 Bot 的名称" };
+    const inGroup = sessionId !== undefined && this.deps.isGroupChat?.(sessionId) === true;
     return [
       {
         name: "bot_ask",
@@ -95,13 +98,16 @@ export class BotPeers {
         description: "把一件事整个交给另一个 Bot 去做，不等它做完。它做完后，结果会送回这个聊天，你再据此向用户汇报。",
         parameters: { type: "object", properties: { bot, task: { type: "string", description: "要它做的事，写清目标和交付物" } }, required: ["bot", "task"] },
       },
-    ];
+    ].filter((tool) => !(inGroup && tool.name === "bot_handoff"));
   }
 
   async run(name: string, args: Record<string, unknown>, sessionId: string, signal: AbortSignal): Promise<{ text: string; isError?: boolean }> {
     const kind = name === "bot_ask" ? "ask" : "handoff";
     const text = String((kind === "ask" ? args.question : args.task) ?? "").trim();
     if (text === "") return { text: kind === "ask" ? "问题是空的，没有发出。" : "任务是空的，没有发出。", isError: true };
+    if (kind === "handoff" && this.deps.isGroupChat?.(sessionId) === true) {
+      return { text: "群聊里不能移交：结果回不到群里。要群里的成员接手，就在回复里写 @名称。", isError: true };
+    }
     try {
       return { text: await this.send(kind, String(args.bot ?? ""), text, sessionId, signal) };
     } catch (error) {

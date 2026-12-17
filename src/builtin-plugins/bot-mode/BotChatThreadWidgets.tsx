@@ -31,7 +31,11 @@ import type { BotActiveFilePreviewTarget } from "./botUiAtoms";
 
 export { extractBotQuickOptions, filterVisibleBotMessages, stripBotThinking };
 
-export function BotLiveThinkingRow(): ReactElement {
+export function BotLiveThinkingRow(props: {
+  /** Other Bots this turn has asked or handed work to so far. */
+  readonly peerRequests?: readonly BotPeerRequestChip[];
+  readonly onOpenPeer?: (botName: string) => void;
+} = {}): ReactElement {
   return (
     <div
       className="qj-msg-row qj-sanctuary-msg-bot-row is-thinking"
@@ -42,6 +46,19 @@ export function BotLiveThinkingRow(): ReactElement {
         <span className="dot" />
         <span className="dot" />
       </div>
+      {props.peerRequests?.map((chip) => (
+        <button
+          key={`${chip.kind}-${chip.bot}`}
+          type="button"
+          className="qj-bot-peer-chip"
+          data-testid="bot-peer-chip"
+          title={`打开 ${chip.bot}，看它的进度`}
+          onClick={() => props.onOpenPeer?.(chip.bot)}
+        >
+          <ArrowLeftRight size={12} strokeWidth={2} aria-hidden="true" />
+          {chip.kind === "ask" ? "正在询问" : "已交给"} {chip.bot}
+        </button>
+      ))}
     </div>
   );
 }

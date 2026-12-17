@@ -127,6 +127,11 @@ export class BotGroups {
     };
   }
 
+  /** Whether a session is one a group keeps for one of its Bots. */
+  isGroupChat(sessionId: string): boolean {
+    return this.records.some((g) => Object.values(g.backing).includes(sessionId));
+  }
+
   list(): BotGroupInfo[] {
     return this.records.map((rec) => this.info(rec)).sort((a, b) => b.updatedAt - a.updatedAt);
   }

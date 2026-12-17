@@ -186,6 +186,15 @@ describe("Bots asking each other", () => {
 });
 
 describe("chips for a turn's requests", () => {
+  it("shows who is being asked while the turn still runs", async () => {
+    const { filterVisibleBotMessages } = await import("../src/builtin-plugins/bot-mode/botChatMessageFilter");
+    const shown = filterVisibleBotMessages([
+      { role: "user", content: "问问" },
+      { role: "assistant", content: "我去问一下", toolCalls: [{ name: "bot_ask", args: { bot: "代码审查" } }] },
+    ], true);
+    expect(shown.at(-1)).toMatchObject({ content: "", peerRequests: [{ kind: "ask", bot: "代码审查" }] });
+  });
+
   it("lists each Bot asked or handed work once, in order", async () => {
     const { filterVisibleBotMessages } = await import("../src/builtin-plugins/bot-mode/botChatMessageFilter");
     const shown = filterVisibleBotMessages([

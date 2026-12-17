@@ -137,7 +137,7 @@ export function BotChatMessageStream(props: {
             }
             const cleanContent = stripBotThinking(msg.content);
             if (cleanContent.trim() === "" && (msg.deliverables?.length ?? 0) === 0) {
-              return <BotLiveThinkingRow key={msg.id} />;
+              return <BotLiveThinkingRow key={msg.id} peerRequests={msg.peerRequests} onOpenPeer={openPeer} />;
             }
             const reacted = reactedIds[msg.id] === true;
             const replyModel =

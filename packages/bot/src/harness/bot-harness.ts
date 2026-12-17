@@ -333,7 +333,7 @@ export class BotCompanionHarness implements Agents {
               ? native.find((n) => n.name === tool.name) ?? tool : tool),
           ]
         : [...native, ...hostToolSchemas];
-      tools.push(...(this.peers?.tools(peers) ?? []));
+      tools.push(...(this.peers?.tools(peers, session.id) ?? []));
 
       const request: LlmRequest = {
         provider: model.provider,

@@ -154,6 +154,7 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
     inUse: () => roster.inUse(),
     ownerOf: (sessionId) => roster.forSession(sessionId),
     notify: notifyUpdated,
+    isGroupChat: (sessionId) => groups.isGroupChat(sessionId),
   });
   botHarness.setPeers(peers);
   // Hand-offs cut short by the last quit report back once the Host is up.
