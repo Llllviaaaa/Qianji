@@ -600,3 +600,8 @@
 .qj-bset-target > span {
   flex: none;
 }
+
+/* roster.json could not be read */
+.qj-bot-roster-damaged {
+  color: var(--qj-status-danger);
+}

@@ -66,7 +66,8 @@ export interface BotCreateParams {
 
 /** Each call answers with the whole roster, so a client never merges. */
 export interface BotRosterRpcMethodMap {
-  "bot.roster.list": { params: Record<string, never>; result: { bots: BotRosterEntry[] } };
+  /** `damaged` says why roster.json could not be read: the added Bots are then missing from `bots`. */
+  "bot.roster.list": { params: Record<string, never>; result: { bots: BotRosterEntry[]; damaged?: string } };
   "bot.roster.create": { params: BotCreateParams; result: { bot: BotRosterEntry; bots: BotRosterEntry[] } };
   /** Archiving stops the Bot's work and pauses its scheduled tasks. Restoring leaves them paused. */
   "bot.roster.setArchived": { params: { id: string; archived: boolean }; result: { bots: BotRosterEntry[] } };

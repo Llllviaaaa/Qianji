@@ -17,6 +17,13 @@ import { botDataStore, botUiStore, foldBots, patchBotUi } from "./botUiAtoms";
 /** Undefined until the Host has answered, or when it is too old to know about several Bots. */
 export const botRosterStore = createReactiveStore<readonly BotRosterEntry[] | undefined>(undefined);
 
+/** Why roster.json could not be read: the added Bots are then missing. Null when it was read. */
+export const botRosterDamageStore = createReactiveStore<string | null>(null);
+
+export function useBotRosterDamage(): string | null {
+  return useStoreValue(botRosterDamageStore);
+}
+
 const visited = new Map<string, { snapshot: BotSnapshot; memoryContent: string }>();
 
 export function activeBotId(): string {
@@ -148,6 +155,7 @@ export async function refreshRoster(rpc: BotRpcClient): Promise<void> {
   const read = ++reading;
   const result = await rpc.call("bot.roster.list", {}).catch(() => null);
   if (read !== reading || !Array.isArray(result?.bots)) return;
+  botRosterDamageStore.set(typeof result.damaged === "string" ? result.damaged : null);
   const moved = applyRoster(result.bots);
   if (restoreLast(result.bots) || moved) await refreshBotSnapshot(rpc);
 }

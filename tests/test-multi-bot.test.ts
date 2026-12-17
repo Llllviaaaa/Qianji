@@ -301,6 +301,8 @@ describe("several Bots", () => {
     writeFileSync(file, "{ broken", "utf8");
     await start();
     expect(await roster()).toHaveLength(1);
+    // The list says why the added Bots are missing
+    expect((await call<{ damaged?: string }>("bot.roster.list")).damaged).toEqual(expect.any(String));
     await expect(create("新的")).rejects.toThrow("roster.json");
     expect(readFileSync(file, "utf8")).toBe("{ broken");
   });

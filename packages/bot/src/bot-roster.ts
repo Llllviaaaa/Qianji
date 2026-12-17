@@ -146,6 +146,11 @@ export class BotRoster {
     writeJsonAtomic(this.file, { version: 1, bots: this.records });
   }
 
+  /** Why roster.json could not be read, if it could not. */
+  get damage(): string | undefined {
+    return this.damaged;
+  }
+
   get(id: string | undefined): BotStateStore | undefined {
     return id === undefined || id === PRIMARY_BOT_ID ? this.deps.primary : this.children.get(id);
   }
@@ -369,7 +374,10 @@ export function registerBotRosterRpc(ctx: Context, roster: BotRoster, notify: (r
     return runAsBot(store, next);
   });
 
-  ctx.rpc.method("bot.roster.list", async () => ({ bots: await roster.list() }));
+  ctx.rpc.method("bot.roster.list", async () => ({
+    bots: await roster.list(),
+    ...(roster.damage !== undefined ? { damaged: roster.damage } : {}),
+  }));
   ctx.rpc.method("bot.roster.create", async (raw) => {
     const p = asObject(raw);
     const model = isRecord(p.model) && typeof p.model.provider === "string" && typeof p.model.model === "string"
