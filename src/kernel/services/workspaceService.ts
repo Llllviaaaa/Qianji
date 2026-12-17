@@ -86,8 +86,14 @@ export class WorkspaceService extends Service {
       this.publish();
     };
 
-    const offStore = useAppStore.subscribe(() => {
-      const storeCwd = useAppStore.getState().cwd;
+    const offStore = useAppStore.subscribe((next, prev) => {
+      // Streaming updates change messages many times a second. Rebuild the project
+      // list only on writes affecting the fields read by computeSnapshot().
+      if (
+        next.cwd === prev.cwd && next.sessions === prev.sessions && next.git === prev.git
+        && next.connection === prev.connection && next.hostStatus === prev.hostStatus
+      ) return;
+      const storeCwd = next.cwd;
       if (
         storeCwd
         && !sameLocalPath(this.internal.trust.workspace, storeCwd)
@@ -262,11 +268,11 @@ export class WorkspaceService extends Service {
     }
   }
 
-  async pickFolder(): Promise<string | null> {
+  async pickFolder(options?: { select?: boolean }): Promise<string | null> {
     if (!isTauriDesktop()) return null;
     const selected = await openDialog({ directory: true, multiple: false, title: "打开工作区" });
     if (typeof selected !== "string" || selected.trim() === "") return null;
-    this.selectWorkspace(selected);
+    if (options?.select !== false) this.selectWorkspace(selected);
     return selected;
   }
 
@@ -406,10 +412,10 @@ export class WorkspaceService extends Service {
     await this.refreshGit(target);
   }
 
-  async createWorktree(cwd?: string, branch?: string): Promise<string> {
+  async createWorktree(cwd?: string, branch?: string, options?: { select?: boolean }): Promise<string> {
     const target = (cwd ?? this.effectiveCwd()).trim();
     const created = await agent.createWorktree(target, branch);
-    this.selectWorkspace(created.path);
+    if (options?.select !== false) this.selectWorkspace(created.path);
     return created.path;
   }
 

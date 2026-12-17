@@ -562,8 +562,8 @@
   z-index: 120 !important;
   left: 0 !important;
   transform: none !important;
-  top: calc(100% + 6px) !important;
-  bottom: auto !important;
+  top: calc(100% + 6px);
+  bottom: auto;
 }
 
 .codex-shot .environment-context-menu {

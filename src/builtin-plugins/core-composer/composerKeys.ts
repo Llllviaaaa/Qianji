@@ -17,15 +17,18 @@ export interface ChatEnterEventLike {
   isComposing?: boolean;
   keyCode?: number;
   defaultPrevented?: boolean;
+  repeat?: boolean;
 }
 
 export interface ChatEnterOptions {
   requireCtrlEnter: boolean;
   hasActiveSuggestion?: boolean;
+  suggestionLoading?: boolean;
 }
 
 export type ChatEnterAction =
   | "ignore"
+  | "prevent"
   | "accept-suggestion"
   | "submit"
   | "insert-newline";
@@ -41,13 +44,11 @@ export function resolveChatEnterAction(
 
   const mod = event.ctrlKey || event.metaKey;
 
-  if (options.hasActiveSuggestion) {
-    if (event.key === "Tab" && !mod && !event.altKey) {
-      return "accept-suggestion";
-    }
-    if (event.key === "Enter" && !mod && !event.shiftKey && !event.altKey) {
-      return "accept-suggestion";
-    }
+  const plain = !mod && !event.shiftKey && !event.altKey;
+  if (plain && (event.key === "Tab" || event.key === "Enter")) {
+    if (options.hasActiveSuggestion) return event.repeat ? "prevent" : "accept-suggestion";
+    // An incomplete @query must not turn into a message while the lookup is pending.
+    if (event.key === "Enter" && options.suggestionLoading) return "prevent";
   }
 
   // Some Windows/Linux input layers emit "\n" for Ctrl+Enter; normal & numpad Enter emit "Enter".
@@ -56,7 +57,7 @@ export function resolveChatEnterAction(
 
   if (options.requireCtrlEnter) {
     if (mod && !event.shiftKey && !event.altKey) {
-      return "submit";
+      return event.repeat || options.suggestionLoading ? "prevent" : "submit";
     }
     // Native <textarea> inserts a newline on plain Enter and Shift+Enter, but not Alt+Enter.
     if (event.altKey && !mod && !event.shiftKey) {
@@ -66,8 +67,8 @@ export function resolveChatEnterAction(
   }
 
   // Default mode (`requireCtrlEnter === false`): only unmodified Enter sends.
-  if (!mod && !event.shiftKey && !event.altKey) {
-    return "submit";
+  if (plain) {
+    return event.repeat ? "prevent" : "submit";
   }
   // Native <textarea> does not insert a newline on Ctrl/Cmd/Alt+Enter in Chromium/WebView2.
   if ((mod || event.altKey) && !event.shiftKey) {

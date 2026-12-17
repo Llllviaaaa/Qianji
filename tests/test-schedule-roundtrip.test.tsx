@@ -1,11 +1,13 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { nextRunAfter, validateTask } from "../packages/schedule/src/core.ts";
-import { runFromHost, taskFromHost, taskToHost } from "../src/lib/scheduleClient";
+import { runFromHost, scheduleClient, taskFromHost, taskToHost } from "../src/lib/scheduleClient";
+import { harnessRuntimes } from "../src/lib/harnessRuntime";
 import { parseNaturalScheduleInput } from "../src/builtin-plugins/bot-mode/botScheduleParser";
 import { BotScheduledNlQuickBar } from "../src/builtin-plugins/bot-mode/BotScheduledEditorPane";
 import { parseLocalRunAt, toDatetimeLocalValue } from "../src/builtin-plugins/bot-mode/scheduleLocalTime";
+import { duplicateTask, needsAttention, workspaceName } from "../src/components/schedule/scheduleView";
 
 const now = new Date(2026, 11, 12, 21, 30).getTime();
 const base = {
@@ -15,6 +17,37 @@ const base = {
 };
 
 describe("schedule editing keeps the saved timing and historic data", () => {
+  it("requests the task list only once for an empty overview and surfaces RPC failures", async () => {
+    const call = vi.spyOn(harnessRuntimes, "call");
+    try {
+      call.mockResolvedValueOnce({ tasks: [] }).mockResolvedValueOnce({ runs: [] });
+      expect(await scheduleClient.overview()).toEqual({ tasks: [], runs: [] });
+      expect(call.mock.calls.map(([method]) => method)).toEqual(["schedule.list", "schedule.runs"]);
+      call.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce({ runs: [] });
+      await expect(scheduleClient.overview()).rejects.toThrow("offline");
+    } finally {
+      call.mockRestore();
+    }
+  });
+
+  it("labels only the actual default workspace even if a project is called quick-chat", () => {
+    expect(workspaceName("/repos/quick-chat", "/data/quick-chat")).toBe("quick-chat");
+    expect(workspaceName("/data/chat/", "/data/chat")).toBe("默认工作区");
+  });
+
+  it("copies the task configuration without inheriting history or activating another run", () => {
+    const task = { ...base, frequency: "once" as const, runAt: now, lastRunAt: now,
+      lastStatus: "timed-out" as const, lastMessage: "failed", nextRunAt: now + 123 };
+    expect(duplicateTask(task)).toMatchObject({
+      id: "", enabled: false, name: "检查（副本）", prompt: base.prompt, model: base.model,
+      runAt: null, lastStatus: "", lastRunAt: null, nextRunAt: null, lastMessage: "",
+    });
+    expect(task.enabled).toBe(true);
+    expect(needsAttention(task.lastStatus)).toBe(true);
+    expect(needsAttention("interrupted")).toBe(true);
+    expect(needsAttention("cancelled")).toBe(false);
+  });
+
   it.each([5, 7, 30])("round trips %i minutes and calculates the actual next run", (intervalMinutes) => {
     const task = { ...base, frequency: "interval" as const, intervalMinutes };
     const stored = validateTask(taskToHost(task));

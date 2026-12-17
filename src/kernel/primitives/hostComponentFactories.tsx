@@ -8,7 +8,7 @@
  * core/feature plugins via `renderFactory(...)` with zero ESLint boundary
  * violations and full user-plugin override support.
  */
-import { createElement, useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
+import { createElement, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import type {
   ClientSlotsService,
   SlotComponentProps,
@@ -18,12 +18,6 @@ import type {
 import { normalizeWidgetId } from "@qianji/protocol";
 import { IntelligentUiCard } from "../../components/IntelligentUiCard";
 import { ModelPicker } from "../../components/ModelPicker";
-import { ModelsPage } from "../../components/ModelsPage";
-import { PluginsHubPage } from "../../components/PluginsHubPage";
-import { PluginsSettingsPanel } from "../../components/PluginsSettingsPanel";
-import { ScheduledTasksPage } from "../../components/ScheduledTasksPage";
-import { AppearancePage } from "../../components/settings/AppearanceSettingsPage";
-import { GeneralPage } from "../../components/settings/GeneralSettingsPage";
 import { SideChatTab as HostSideChatTab } from "../../components/SideChatTab";
 import { CodeWorkspacePane } from "../../components/workbench/CodeWorkspacePane";
 import { IntelligentUiCanvasTab as HostIntelligentUiCanvasTab } from "../../components/workbench/IntelligentUiCanvasTab";
@@ -117,27 +111,39 @@ declare module "@qianji/client-slots" {
   }
 }
 
+// Only fetch a secondary screen after its factory wins the corresponding slot.
+const ModelsPage = lazy(() => import("../../components/ModelsPage").then(m => ({ default: m.ModelsPage })));
+const PluginsHubPage = lazy(() => import("../../components/PluginsHubPage").then(m => ({ default: m.PluginsHubPage })));
+const PluginsSettingsPanel = lazy(() => import("../../components/PluginsSettingsPanel").then(m => ({ default: m.PluginsSettingsPanel })));
+const ScheduledTasksPage = lazy(() => import("../../components/ScheduledTasksPage").then(m => ({ default: m.ScheduledTasksPage })));
+const AppearancePage = lazy(() => import("../../components/settings/AppearanceSettingsPage").then(m => ({ default: m.AppearancePage })));
+const GeneralPage = lazy(() => import("../../components/settings/GeneralSettingsPage").then(m => ({ default: m.GeneralPage })));
+
+function loadingPage(page: ReactElement): ReactElement {
+  return <Suspense fallback={<div className="pid-wb-empty" role="status">正在加载…</div>}>{page}</Suspense>;
+}
+
 function HostGeneralSettingsFactory(): ReactElement {
   const { form, update } = useLiveAppSettingsForm();
-  return createElement(GeneralPage, { form, update });
+  return loadingPage(createElement(GeneralPage, { form, update }));
 }
 
 function HostAppearanceSettingsFactory(): ReactElement {
   const { form, update } = useLiveAppSettingsForm();
   const contributions = useClientContributions();
   const catalog = useMemo(() => mergeAppearanceCatalog(contributions.themes), [contributions.themes]);
-  return createElement(AppearancePage, { form, update, catalog });
+  return loadingPage(createElement(AppearancePage, { form, update, catalog }));
 }
 
 function HostProvidersSettingsFactory(
   props: SlotComponentProps<HostSettingsPageFactoryProps, "root">,
 ): ReactElement {
   const { form, update } = useLiveAppSettingsForm();
-  return createElement(ModelsPage, {
+  return loadingPage(createElement(ModelsPage, {
     form,
     update,
     ...(props.hideDefaultPreferences === true ? { hideDefaultPreferences: true } : {}),
-  });
+  }));
 }
 
 function HostPluginsSettingsFactory(
@@ -145,7 +151,7 @@ function HostPluginsSettingsFactory(
 ): ReactElement {
   const { form, update } = useLiveAppSettingsForm();
   const storeCwd = useAppStore((s) => s.cwd);
-  return createElement(PluginsSettingsPanel, {
+  return loadingPage(createElement(PluginsSettingsPanel, {
     cwd: props.cwd ?? storeCwd,
     form,
     onSyncAppSetting: update,
@@ -153,17 +159,17 @@ function HostPluginsSettingsFactory(
     ...(props.initialExpandPluginId === undefined
       ? {}
       : { initialExpandPluginId: props.initialExpandPluginId }),
-  });
+  }));
 }
 
 function HostHubPluginsFactory(
   props: SlotComponentProps<HostHubPluginsFactoryProps, "root">,
 ): ReactElement {
   const storeCwd = useAppStore((s) => s.cwd);
-  return createElement(PluginsHubPage, {
+  return loadingPage(createElement(PluginsHubPage, {
     cwd: props.cwd ?? storeCwd,
     ...(props.onReturnToChat === undefined ? {} : { onReturnToChat: props.onReturnToChat }),
-  });
+  }));
 }
 
 function HostComposerModelPickerFactory(
@@ -273,7 +279,7 @@ function HostScheduledHubFactory(
     return [...new Set(merged)];
   }, [cwd, props.cwd, props.workspaces, sessions]);
 
-  return createElement(ScheduledTasksPage, {
+  return loadingPage(createElement(ScheduledTasksPage, {
     workspaces,
     defaultWorkspace,
     onTasksChanged: () => {
@@ -293,7 +299,7 @@ function HostScheduledHubFactory(
         useAppStore.getState().showToast(msg, "error");
       }
     },
-  });
+  }));
 }
 
 function HostCodeWorkspaceFactory(

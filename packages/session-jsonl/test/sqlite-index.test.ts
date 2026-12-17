@@ -77,6 +77,26 @@ describe("SQLite FTS5 derived session index", () => {
     expect(await ctx.sessions.search("SQLite")).toEqual([]);
   });
 
+  it("filters archives before LIMIT for FTS terms and the punctuation LIKE fallback", async () => {
+    dir = mkdtempSync(join(tmpdir(), "pid-sqlite-archive-"));
+    ctx = await openContext(join(dir, "sessions"), join(dir, "index.sqlite"));
+    const archived = ctx.sessions.create({ cwd: "D:/archive" });
+    archived.append("user", { content: text("SharedArchiveWord !!!") });
+    archived.append("label", { archived: true });
+    await archived.flush();
+    const active = ctx.sessions.create({ cwd: "D:/active" });
+    active.append("user", { content: text("SharedArchiveWord !!!") });
+    await active.flush();
+
+    for (const term of ["SharedArchiveWord", "!!!"]) {
+      const options = { includeArchived: true, archivedOnly: true, limit: 1 };
+      expect(await ctx.sessions.search(term, options)).toMatchObject([{ session: { id: archived.id } }]);
+      expect(await ctx.sessions.search(term, { ...options, cwd: "D:/active" })).toEqual([]);
+      expect(await ctx.sessions.search(term)).toMatchObject([{ session: { id: active.id } }]);
+      expect(await ctx.sessions.search(term, { includeArchived: true })).toHaveLength(2);
+    }
+  });
+
   it("rebuilds automatically from JSONL files when index.sqlite is deleted or corrupted", async () => {
     dir = mkdtempSync(join(tmpdir(), "pid-sqlite-rebuild-"));
     const sessionsDir = join(dir, "sessions");

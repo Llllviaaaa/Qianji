@@ -240,9 +240,7 @@ export function CoreShellTopbar(props: SlotComponentProps<CoreShellTopbarProps, 
                       void sessionService
                         ?.archiveSession(sessionFile)
                         .then(() => {
-                          sessionService.clearPersistedTaskState();
                           navigationService?.forgetSessions([sessionFile]);
-                          navigationService?.navigate({ kind: "home", workspace: cwd });
                           navigationService?.showToast("已归档对话", "info");
                         })
                         .catch((error) => {

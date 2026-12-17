@@ -10,7 +10,7 @@
  * without unmounting or losing typed draft state.
  */
 import { parseSlashCommandText } from "@qianji/protocol";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ArrowUp,
   Check,
@@ -39,11 +39,21 @@ import {
   resolveComposerSessionKey,
   STREAMING_BEHAVIOR_OPTIONS,
 } from "./composerHelpers";
+import { MentionPendingContext } from "./mentionPending";
 import { formatSendShortcutHint } from "./composerKeys";
 import { CoreComposerBreadcrumb } from "./CoreComposerControls";
 import { useDismissComposerMenu } from "./useDismissComposerMenu";
 
 const EMPTY_ATTACHMENTS: readonly AttachmentPayload[] = [];
+
+// An interceptor can outlive its input or finish after the user switched the target.
+function useSubmissionVersion(cwd: string, key: string, file: string | null, environment: string, variant: string) {
+  const version = useRef(0);
+  useLayoutEffect(() => () => {
+    version.current++;
+  }, [cwd, key, file, environment, variant]);
+  return useCallback(() => version.current, []);
+}
 
 export function CoreComposerMain({
   cwd: ownerCwd,
@@ -64,6 +74,7 @@ export function CoreComposerMain({
   const composerService = useFrontendService("composerService");
   const sessionService = useFrontendService("sessionService");
   const workspaceService = useFrontendService("workspaceService");
+  const navigationService = useFrontendService("navigationService");
   const sessionState = useSessionState();
   const themeState = useThemeState();
   const workspaceState = useWorkspaceState();
@@ -117,27 +128,43 @@ export function CoreComposerMain({
     composerService.consumePrefill(resolvedSessionKey);
   }, [prefill, composerService, resolvedSessionKey]);
 
-  const [sendingKey, setSendingKey] = useState<string | null>(null);
-  const sendDisabled = sendingKey === resolvedSessionKey || isSwitchingModel || (draft.trim() === "" && attachments.length === 0);
+  const [mentionPending, setMentionPending] = useState(false);
+  const connecting = !isolated && variant === "follow-up" && sessionState?.connection === "starting";
+  const getVersion = useSubmissionVersion(resolvedCwd, resolvedSessionKey, resolvedSessionFile, environment, variant);
+  const hasDraft = draft.trim() !== "" || attachments.length > 0;
+  const readingAttachments = Boolean(composerSnap?.pendingAttachmentReads);
+  const sendDisabled = composerSnap?.sending || connecting || isSwitchingModel || !hasDraft || readingAttachments || mentionPending;
 
   const handleSubmit = useCallback(async () => {
-    const currentDraft = composerService?.getDraft(resolvedSessionKey) ?? draft;
-    const currentAttachments = [...(composerService?.getSnapshot(resolvedSessionKey).attachments ?? attachments)];
-    if (isSwitchingModel || (currentDraft.trim() === "" && currentAttachments.length === 0)) {
-      return;
-    }
-
-    if (sendingKey === resolvedSessionKey) return;
-    setSendingKey(resolvedSessionKey);
-    const commit = composerService?.prepareDraftCommit(resolvedSessionKey);
+    if (!composerService || connecting || isSwitchingModel || mentionPending) return;
+    const latest = composerService.getSnapshot(resolvedSessionKey);
+    const currentDraft = latest.draft;
+    const currentAttachments = [...latest.attachments];
+    if (currentDraft.trim() === "" && currentAttachments.length === 0) return;
+    const release = composerService.acquireDraftSend(resolvedSessionKey);
+    if (!release) return;
     try {
+      const commit = composerService.prepareDraftCommit(resolvedSessionKey);
       const slash = parseSlashCommandText(currentDraft);
-      if (!isolated && slash !== null && composerService !== undefined) {
+      if (!isolated && slash !== null) {
+        const version = getVersion();
+        const origin = sessionService?.getSnapshot();
+        const route = navigationService?.getSnapshot().activeRoute;
+        const workspace = workspaceService?.getSnapshot().draftWorkspace;
         const intercepted = await composerService.tryHandleSlashCommand(slash.command, slash.args, {
           cwd: resolvedCwd,
           sessionFile: resolvedSessionFile,
           variant,
         });
+        // The active session handle forwards to the current runtime, even after a switch.
+        const active = sessionService?.getSnapshot();
+        if (getVersion() !== version || route !== navigationService?.getSnapshot().activeRoute ||
+          active?.runtimeId !== origin?.runtimeId || active?.sessionId !== origin?.sessionId ||
+          active?.sessionFile !== origin?.sessionFile || active?.cwd !== origin?.cwd ||
+          (variant === "task-start" && workspace !== workspaceService?.getSnapshot().draftWorkspace)) {
+          if (!intercepted) showToast("已切换会话或工作区，消息未发送，草稿已保留", "warning");
+          return;
+        }
         if (intercepted) {
           if (composerService.getDraft(resolvedSessionKey) === currentDraft) {
             composerService.setDraft("", resolvedSessionKey);
@@ -151,7 +178,7 @@ export function CoreComposerMain({
         ? (await ownerOnSend(currentDraft, currentAttachments)) !== false
         : await sender?.sendMessage(currentDraft, currentAttachments, isStreaming ? streamingBehavior : undefined);
       if (sent) {
-        commit?.();
+        commit();
         if (!isolated) rewindController.notifyDraftSent();
       } else if (isolated) {
         showToast(handle?.getSnapshot().error ?? "发送失败，草稿已保留，请重试", "error");
@@ -159,24 +186,26 @@ export function CoreComposerMain({
     } catch {
       showToast("发送失败，草稿已保留，请重试", "error");
     } finally {
-      setSendingKey(current => current === resolvedSessionKey ? null : current);
+      release();
     }
   }, [
-    attachments,
     composerService,
-    draft,
+    connecting,
+    getVersion,
     handle,
     isolated,
     isStreaming,
     isSwitchingModel,
+    mentionPending,
+    navigationService,
     ownerOnSend,
     resolvedCwd,
     resolvedSessionFile,
     resolvedSessionKey,
-    sendingKey,
     sessionService,
     streamingBehavior,
     variant,
+    workspaceService,
   ]);
 
   const handleStop = useCallback(() => {
@@ -188,7 +217,7 @@ export function CoreComposerMain({
   }, [handle, isolated, sessionService]);
 
   const placeholder = buildComposerPlaceholder({
-    disabled: false,
+    disabled: connecting,
     isStreaming,
     streamingBehavior,
     variant,
@@ -245,7 +274,7 @@ export function CoreComposerMain({
         className={`composer-card unified ${showWorkspaceChips ? "with-chips" : "follow-up"}`}
         data-composer-card=""
         data-composer-variant={isInlineVariant ? "inline" : "hero"}
-        data-has-attachments={attachments.length > 0 ? "true" : undefined}
+        data-has-attachments={attachments.length > 0 || readingAttachments ? "true" : undefined}
         data-dsh-claude-draft-empty={draft.trim() === "" ? "" : undefined}
       >
         {renderSlot("composer.attachments", {
@@ -258,16 +287,21 @@ export function CoreComposerMain({
             }
           },
         })}
+        {readingAttachments && (
+          <div className="attachment-strip" role="status">
+            <span className="attachment-chip">正在读取附件…</span>
+          </div>
+        )}
 
-        {renderSlot("composer.input", {
-          ...baseChildProps,
-          placeholder,
-          disabled: false,
-          quickChat,
-          onSubmit: () => {
-            void handleSubmit();
-          },
-        })}
+        <MentionPendingContext.Provider value={setMentionPending}>
+          {renderSlot("composer.input", {
+            ...baseChildProps,
+            placeholder,
+            disabled: connecting,
+            quickChat,
+            onSubmit: () => { void handleSubmit(); },
+          })}
+        </MentionPendingContext.Provider>
 
         <div className="composer-toolbar">
           <div className="composer-toolbar-left">
@@ -325,7 +359,7 @@ export function CoreComposerMain({
 
             {renderSlot("composer.status", { ...baseChildProps, position: "after-model" })}
 
-            {isStreaming ? (
+            {isStreaming && (
               <button
                 type="button"
                 className="stop-button dsh-primary-send"
@@ -335,13 +369,17 @@ export function CoreComposerMain({
               >
                 <Square size={11} fill="currentColor" />
               </button>
-            ) : (
+            )}
+            {(!isStreaming || hasDraft) && (
               <button
                 type="button"
                 className="send-button dsh-primary-send"
                 disabled={sendDisabled}
                 aria-label="发送"
-                title={`发送 (${formatSendShortcutHint(requireCtrlEnter)})`}
+                onPointerDown={event => { if (mentionPending) event.preventDefault(); }}
+                title={mentionPending ? "正在查找文件，按 Esc 取消查找"
+                  : readingAttachments ? "附件读取完成后即可发送"
+                  : `发送 (${formatSendShortcutHint(requireCtrlEnter)})${isStreaming ? ` · ${activeStreaming?.label}` : ""}`}
                 onClick={() => void handleSubmit()}
               >
                 <ArrowUp size={16} strokeWidth={2.25} />

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ShieldAlert, ShieldCheck } from "lucide-react";
 import {
   useFrontendService,
@@ -14,7 +14,9 @@ import {
   type HomeQuickActionSlotProps,
   type SlotComponentProps,
 } from "@qianji/client-slots";
-import { errorMessage } from "@qianji/protocol";
+import { errorMessage, sameLocalPath } from "@qianji/protocol";
+
+import { sendHomeDraft } from "./sendHomeDraft";
 
 const NOOP_UNSUB = (): void => undefined;
 
@@ -37,7 +39,7 @@ export function CoreHomeHero(props: SlotComponentProps<HomeHeroSlotProps, "root"
   return (
     <>
       <h1 className="new-task-heading">{headline}</h1>
-      {lastError !== null && lastError !== "" && <p className="new-task-error">{lastError}</p>}
+      {lastError !== null && lastError !== "" && <p role="alert" className="new-task-error">{lastError}</p>}
     </>
   );
 }
@@ -116,15 +118,21 @@ function DefaultHomeComposerFallback({
   readonly onSend: (text: string) => Promise<boolean>;
 }) {
   const [draft, setDraft] = useState("");
+  const [sending, setSending] = useState(false);
+  const [failed, setFailed] = useState(false);
   return (
     <form
       className="composer-fallback-form"
       onSubmit={(event) => {
         event.preventDefault();
         const trimmed = draft.trim();
-        if (trimmed === "") return;
-        setDraft("");
-        void onSend(trimmed);
+        if (trimmed === "" || sending) return;
+        setSending(true);
+        setFailed(false);
+        void onSend(trimmed).then(sent => {
+          if (sent) setDraft(current => current === draft ? "" : current);
+          else setFailed(true);
+        }).catch(() => setFailed(true)).finally(() => setSending(false));
       }}
     >
       <textarea
@@ -134,6 +142,8 @@ function DefaultHomeComposerFallback({
         placeholder="输入任务或问题开始对话…"
         aria-label="输入任务"
       />
+      {failed && <p role="alert">发送失败，草稿已保留。</p>}
+      <button type="submit" className="primary-button" disabled={sending || !draft.trim()}>发送</button>
     </form>
   );
 }
@@ -177,81 +187,53 @@ export function CoreHomeStage(props: SlotComponentProps<CoreShellStageProps, "se
     if (target === "" || sessionService === undefined) return;
     const snap = sessionService.getSnapshot();
     if (snap.isStreaming) return;
-    const normalize = (value: string) => value.replace(/[\\/]+$/, "").toLowerCase();
-    if (snap.connection === "running" && normalize(snap.cwd) === normalize(target)) return;
+    if (snap.connection === "running" && sameLocalPath(snap.cwd, target)) return;
     void sessionService.connect(target);
   }, [effectiveCwd, sessionService]);
 
+  const sending = useRef(false);
   const handleSendFromHome = useCallback(
     async (text: string, attachments?: AttachmentPayload[]): Promise<boolean> => {
-      const trimmed = text.trim();
-      const hasAttachments = Array.isArray(attachments) && attachments.length > 0;
-      if ((trimmed === "" && !hasAttachments) || sessionService === undefined) return false;
-      const snap = sessionService.getSnapshot();
-      const wsSnap = workspaceService?.getSnapshot();
-      let targetCwd = effectiveCwd.trim();
-      if (targetCwd === "" && workspaceService !== undefined) {
-        try {
-          targetCwd = (await workspaceService.quickChatDir()).trim();
-        } catch {
-          targetCwd = "";
-        }
+      if (!sessionService || sending.current) return false;
+      sending.current = true;
+      try {
+        return await sendHomeDraft({
+          cwd: effectiveCwd,
+          worktree: !isQuickChat && environment === "worktree",
+          session: sessionService,
+          workspace: workspaceService,
+          navigation: navigationService,
+        }, text, attachments);
+      } finally {
+        sending.current = false;
       }
-      if (targetCwd === "" && workspaceService !== undefined) {
-        targetCwd = (await workspaceService.pickFolder()) ?? "";
-      }
-      if (targetCwd === "") return false;
-
-      if (!isQuickChat && environment === "worktree" && workspaceService !== undefined) {
-        try {
-          targetCwd = await workspaceService.createWorktree(targetCwd, wsSnap?.git?.branch);
-        } catch (error) {
-          const msg = errorMessage(error);
-          navigationService?.showToast(`创建 Worktree 失败：${msg}`, "error");
-          return false;
-        }
-      }
-
-      const normalize = (value: string) => value.replace(/[\\/]+$/, "").toLowerCase();
-      if (
-        snap.connection !== "running" ||
-        normalize(snap.cwd) !== normalize(targetCwd)
-      ) {
-        if (!isQuickChat || environment === "worktree") {
-          workspaceService?.selectWorkspace(targetCwd);
-        }
-        navigationService?.setDraftMode(false);
-        await sessionService.connect(targetCwd);
-        if (sessionService.getSnapshot().connection !== "running") {
-          navigationService?.setDraftMode(true);
-          return false;
-        }
-      } else {
-        navigationService?.setDraftMode(false);
-      }
-      const sent = await sessionService.sendMessage(trimmed, attachments);
-      if (!sent && sessionService.getSnapshot().messages.length === 0) {
-        navigationService?.setDraftMode(true);
-      }
-      return sent;
     },
     [effectiveCwd, environment, isQuickChat, navigationService, sessionService, workspaceService],
   );
 
-  const quickCtx: HomeQuickActionSlotProps = {
+  const quickCtx = {
     cwd: effectiveCwd,
     sessionFile,
     prefillComposer: (prompt: string) => {
-      composerService?.prefill(prompt);
+      if (!composerService || !prompt.trim()) return;
+      const key = props.sessionId || sessionFile || "__draft__";
+      const current = composerService.getDraft(key);
+      if (!current.trimEnd().endsWith(prompt.trim())) {
+        const separator = current && !current.endsWith("\n") ? "\n" : "";
+        composerService.setDraft(current + separator + prompt, key);
+      }
+      composerService.focusInput(key);
     },
     sendPrompt: (prompt: string) => {
-      void handleSendFromHome(prompt);
+      void handleSendFromHome(prompt).catch((error: unknown) => {
+        navigationService?.showToast(errorMessage(error), "error");
+      });
     },
-  };
+  } satisfies HomeQuickActionSlotProps;
 
   return (
     <>
-      {trust !== undefined && (
+      {trust !== undefined && sameLocalPath(trust.workspace, effectiveCwd) && (
         <HomeWorkspaceTrustBanner
           workspace={effectiveCwd}
           trusted={trust.trusted}
@@ -294,8 +276,18 @@ export function CoreHomeStage(props: SlotComponentProps<CoreShellStageProps, "se
                     quickChat: isQuickChat,
                     environment,
                     onQuickChat: () => {
-                      setEnvironment("local");
-                      workspaceService?.clearDraftWorkspace();
+                      if (!workspaceService) return;
+                      const before = workspaceService.getSnapshot().draftWorkspace;
+                      const route = navigationService?.getSnapshot().activeRoute;
+                      void workspaceService.quickChatDir().then((path) => {
+                        if (workspaceService.getSnapshot().draftWorkspace !== before ||
+                          navigationService?.getSnapshot().activeRoute !== route) return;
+                        if (!path.trim()) throw new Error("请先在设置中选择默认工作区");
+                        setEnvironment("local");
+                        workspaceService.syncDraftWorkspace(path);
+                      }).catch((error: unknown) => {
+                        navigationService?.showToast(errorMessage(error), "error");
+                      });
                     },
                     onEnvironmentChange: setEnvironment,
                     onSend: handleSendFromHome,
@@ -306,7 +298,7 @@ export function CoreHomeStage(props: SlotComponentProps<CoreShellStageProps, "se
 
               {showQuickActions && (
                 <div className="dsh-home-starters" aria-label="快捷指令建议">
-                  {renderSlot("home.quickActions", quickCtx)}
+                  <SlotHost slotKey="home.quickActions" kind="list" scope="root" props={quickCtx} />
                 </div>
               )}
 

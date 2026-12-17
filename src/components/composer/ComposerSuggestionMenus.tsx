@@ -342,6 +342,7 @@ export function ComposerSuggestionMenus({
             id={suggestionsId}
             role="listbox"
             aria-label="引用文件"
+            aria-busy={mentionLoading}
             onMouseLeave={clearHoverPreview}
             onScroll={clearHoverPreview}
           >
@@ -396,7 +397,9 @@ export function ComposerSuggestionMenus({
               );
             })}
             {mentionEntries.length === 0 && (
-              <div className="mention-menu-status">{mentionLoading ? "正在查找工作区文件…" : "没有匹配的文件"}</div>
+              <div className="mention-menu-status" role="status">
+                {mentionLoading ? "正在查找工作区文件…" : "没有匹配的文件，换个关键词试试，或按 Esc 关闭"}
+              </div>
             )}
           </div>
         </SuggestionMenuShell>

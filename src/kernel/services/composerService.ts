@@ -5,10 +5,11 @@
  * steering/follow-up queues, slash commands) plus Cordis-tracked registries for
  * slash interceptors and rewind handlers.
  */
+import { activeSessionKey, DRAFT_COMPOSER_KEY, isActiveSessionAlias, type ComposerSessionBucket } from "./composerDraft";
 import { loadDraft, saveDraft } from "./draftStorage";
 import { Context, Service } from "@deepseek-ai/cordis";
-import { loadAttachmentFiles, mergeAttachments } from "../../lib/attachments";
-import { describeError } from "../../lib/errors";
+import { mergeAttachments } from "../../lib/attachments";
+import { readComposerAttachments, type AttachmentSource } from "./composerAttachments";
 import {
   clientContributions,
   ClientContributionRegistry,
@@ -32,7 +33,6 @@ import type {
   UiMessage,
 } from "../../types";
 import { registerContextEffect, ServiceEmitter, shallowEqualObject, trackContextEffect } from "./shared";
-import { isTauriDesktop } from "../../lib/tauriRuntime";
 
 declare module "@deepseek-ai/cordis" {
   interface Context {
@@ -40,15 +40,11 @@ declare module "@deepseek-ai/cordis" {
   }
 }
 
-export const DRAFT_COMPOSER_KEY = "__draft__";
-
-export interface ComposerSessionBucket {
-  draft: string;
-  prefill: string | null;
-  attachments: AttachmentPayload[];
-}
+export { DRAFT_COMPOSER_KEY, type ComposerSessionBucket } from "./composerDraft";
 
 export interface ComposerSnapshot {
+  readonly pendingAttachmentReads: number;
+  readonly sending: boolean;
   readonly sessionKey: string;
   readonly draft: string;
   readonly prefill: string | null;
@@ -68,24 +64,6 @@ export interface ComposerServiceOptions {
 const EMPTY_ATTACHMENTS: readonly AttachmentPayload[] = [];
 const EMPTY_QUEUE: readonly ManagedQueuedMessage[] = [];
 const EMPTY_UNKNOWN_QUEUE: readonly unknown[] = [];
-
-function activeSessionKey(): string {
-  const s = useAppStore.getState();
-  if (s.sessionId !== null && s.sessionId.trim() !== "") return s.sessionId.trim();
-  if (s.sessionFile !== null && s.sessionFile.trim() !== "") return s.sessionFile.trim();
-  return DRAFT_COMPOSER_KEY;
-}
-
-function isActiveSessionAlias(rawKey: string): boolean {
-  const trimmed = rawKey.trim();
-  if (trimmed === "" || trimmed === "active") return true;
-  const s = useAppStore.getState();
-  const active = activeSessionKey();
-  if (trimmed === active) return true;
-  if (s.sessionId !== null && s.sessionId.trim() !== "" && trimmed === s.sessionId.trim()) return true;
-  if (s.sessionFile !== null && s.sessionFile.trim() !== "" && trimmed === s.sessionFile.trim()) return true;
-  return false;
-}
 
 interface ComposerInternalState {
   readonly registry: ClientContributionRegistry;
@@ -126,6 +104,8 @@ export class ComposerService extends Service {
         key !== DRAFT_COMPOSER_KEY &&
         app.runtimeId !== null &&
         app.runtimeId === prevRuntimeId &&
+        // Opening history sets its file before replacing the Home preview runtime.
+        app.connection !== "starting" &&
         prevSessionFile === null &&
         app.sessionFile !== null
       ) {
@@ -133,7 +113,7 @@ export class ComposerService extends Service {
         const draftBucket = this.internal.buckets.get(DRAFT_COMPOSER_KEY);
         if (
           draftBucket !== undefined &&
-          (draftBucket.draft !== "" || draftBucket.attachments.length > 0) &&
+          (draftBucket.draft !== "" || draftBucket.attachments.length > 0 || draftBucket.pendingAttachmentReads) &&
           !this.internal.buckets.has(key)
         ) {
           this.internal.buckets.set(key, draftBucket);
@@ -229,6 +209,8 @@ export class ComposerService extends Service {
       draft: bucket?.draft ?? "",
       prefill: isActive ? app.composerPrefill : (bucket?.prefill ?? null),
       attachments: bucket ? bucket.attachments : EMPTY_ATTACHMENTS,
+      pendingAttachmentReads: bucket?.pendingAttachmentReads ?? 0,
+      sending: bucket?.sending === true,
       managedFollowUpQueue: isActive ? app.managedFollowUpQueue : EMPTY_QUEUE,
       steeringQueue: isActive ? app.steeringQueue : EMPTY_UNKNOWN_QUEUE,
       followUpQueue: isActive ? app.followUpQueue : EMPTY_UNKNOWN_QUEUE,
@@ -290,6 +272,29 @@ export class ComposerService extends Service {
     return this.internal.buckets.get(key)?.draft ?? "";
   }
 
+  private currentKey(key: string, bucket: ComposerSessionBucket): string | undefined {
+    if (this.internal.buckets.get(key) === bucket) return key;
+    for (const [name, value] of this.internal.buckets) if (value === bucket) return name;
+    return undefined;
+  }
+
+  /** A first send may remount the input and assign a session before it finishes. */
+  acquireDraftSend(sessionKey?: string): (() => void) | undefined {
+    const { key } = this.resolveKey(sessionKey);
+    const bucket = this.getOrCreateBucket(key);
+    if (bucket.sending || bucket.pendingAttachmentReads) return undefined;
+    bucket.sending = true;
+    this.invalidateAndEmit(key);
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      bucket.sending = false;
+      const target = this.currentKey(key, bucket);
+      if (target !== undefined) this.invalidateAndEmit(target);
+    };
+  }
+
   /** Capture the actual bucket. A first send may move it to a new session
    * before acknowledgement. Never clear newer text or new attachments. */
   prepareDraftCommit(sessionKey?: string): () => void {
@@ -297,7 +302,7 @@ export class ComposerService extends Service {
     const bucket = this.getOrCreateBucket(key);
     const { draft, attachments } = bucket;
     return () => {
-      const target = [...this.internal.buckets].find(([, current]) => current === bucket)?.[0];
+      const target = this.currentKey(key, bucket);
       if (target === undefined) return;
       if (bucket.draft === draft) {
         bucket.draft = "";
@@ -353,7 +358,7 @@ export class ComposerService extends Service {
     const { key } = this.resolveKey(sessionKey);
     if (key.startsWith("side-chat:") && !this.loadedKeys.has(key)) return;
     const bucket = this.getOrCreateBucket(key);
-    const merged = mergeAttachments(bucket.attachments, [...items]);
+    const merged = mergeAttachments(bucket.attachments, items);
     if (merged.length === bucket.attachments.length) return;
     bucket.attachments = merged;
     this.invalidateAndEmit(key);
@@ -385,37 +390,34 @@ export class ComposerService extends Service {
     this.invalidateAndEmit(key);
   }
 
-  async attachFiles(paths: readonly string[], sessionKey?: string): Promise<AttachmentPayload[]> {
-    if (paths.length === 0) return [];
-    const loaded = await loadAttachmentFiles([...paths], (error) => {
-      const store = useAppStore.getState();
-      const message = describeError(error);
-      store.appendLog(`附件读取失败：${message}`);
-      store.showToast(`无法添加附件：${message}`, "error");
-    });
-    if (loaded.length > 0) {
-      this.addAttachments(loaded, sessionKey);
+  // Bind the read to the original draft even if a session is switched, assigned or closed.
+  private async readAttachments(source: AttachmentSource, sessionKey?: string): Promise<AttachmentPayload[]> {
+    const { key } = this.resolveKey(sessionKey);
+    if (key.startsWith("side-chat:") && !this.loadedKeys.has(key)) return [];
+    const bucket = this.getOrCreateBucket(key);
+    bucket.pendingAttachmentReads = (bucket.pendingAttachmentReads ?? 0) + 1;
+    this.invalidateAndEmit(key);
+    try {
+      const loaded = await readComposerAttachments(source);
+      if (loaded.length) bucket.attachments = mergeAttachments(bucket.attachments, loaded);
+      return loaded;
+    } finally {
+      bucket.pendingAttachmentReads--;
+      const target = this.currentKey(key, bucket);
+      if (target !== undefined) this.invalidateAndEmit(target);
     }
-    return loaded;
+  }
+
+  async attachFiles(paths: readonly string[], sessionKey?: string): Promise<AttachmentPayload[]> {
+    return paths.length ? this.readAttachments({ paths }, sessionKey) : [];
+  }
+
+  async attachImages(images: readonly File[], sessionKey?: string): Promise<AttachmentPayload[]> {
+    return images.length ? this.readAttachments({ images }, sessionKey) : [];
   }
 
   async pickAttachments(sessionKey?: string): Promise<AttachmentPayload[]> {
-    if (!isTauriDesktop()) {
-      return [];
-    }
-    try {
-      const { open } = await import("@tauri-apps/plugin-dialog");
-      const selected = await open({
-        multiple: true,
-        directory: false,
-        title: "向任务添加文件",
-      });
-      const paths = typeof selected === "string" ? [selected] : (selected ?? []);
-      return this.attachFiles(paths, sessionKey);
-    } catch (error) {
-      useAppStore.getState().showToast(`打开文件选择器失败：${describeError(error)}`, "error");
-      return [];
-    }
+    return this.readAttachments("picker", sessionKey);
   }
 
   moveQueuedMessage(id: string, direction: -1 | 1): void {

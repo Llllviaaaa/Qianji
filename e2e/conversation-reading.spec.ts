@@ -1,0 +1,91 @@
+import { answer, expect, send, settled, test, textReply, userRow } from "./fixtures.ts";
+
+test("reading earlier text during a stream pauses following until explicitly resumed", async ({ app, harness }) => {
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  harness.provider.push(async function* (_request, signal) {
+    signal.addEventListener("abort", release, { once: true });
+    yield { type: "text-delta", index: 0, text: "第一部分\n\n" + "这是一段足够长的回答。\n\n".repeat(40) };
+    await gate;
+    yield { type: "text-delta", index: 0, text: "继续补充。\n\n".repeat(40) + "回答结束" };
+    yield { type: "finish", reason: "stop" };
+  }, textReply("新问题的回答"));
+  const scroller = app.locator(".core-conversation-stage .conversation-scroll");
+  const gap = () => scroller.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop);
+  try {
+    await send(app, "生成一段长文");
+    await expect(answer(app, "第一部分")).toBeVisible();
+    await expect.poll(gap).toBeLessThanOrEqual(3);
+    await scroller.evaluate((el) => { el.scrollTop = 0; });
+    await expect(app.getByRole("button", { name: "最新回复", exact: true })).toBeInViewport();
+  } finally {
+    release();
+  }
+  await expect(answer(app, "回答结束")).toBeVisible();
+  await settled(app);
+  await expect(userRow(app, "生成一段长文")).toBeInViewport();
+  await app.getByRole("button", { name: "回到底部", exact: true }).click();
+  await expect.poll(gap).toBeLessThanOrEqual(3);
+  await scroller.evaluate((el) => { el.scrollTop = 0; });
+  await expect(userRow(app, "生成一段长文")).toBeInViewport();
+  await send(app, "继续");
+  await expect(answer(app, "新问题的回答")).toBeInViewport();
+  await expect.poll(gap).toBeLessThanOrEqual(3);
+});
+
+test("a paged thread keeps absolute turn numbers and can jump to a question from the keyboard", async ({ app, harness }) => {
+  const model = { provider: "scripted", model: "m" };
+  const session = harness.host.host.ctx.sessions.create({ cwd: harness.workspace, model });
+  for (let i = 1; i <= 88; i++) {
+    session.append("user", { content: [{ type: "text", text: `索引检查第${i}次` }] });
+    session.append("assistant", {
+      content: [{ type: "text", text: `答复第${i}次` }],
+      model,
+      usage: { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 },
+      stop: "stop",
+    });
+  }
+  await session.flush();
+  await app.reload();
+  await app.emulateMedia({ reducedMotion: "reduce" });
+  await app.locator(".thread-row", { hasText: "索引检查" }).first().click();
+  const firstPage = userRow(app, "索引检查第9次");
+  await expect(firstPage).toHaveCount(1);
+  await expect(userRow(app, "索引检查第1次")).toHaveCount(0);
+  const rail = app.getByRole("button", { name: /查看对话轮次/ });
+  await expect(rail).toBeInViewport();
+  await rail.focus();
+  await rail.press("Enter");
+  const field = app.getByRole("searchbox", { name: "查找已加载的提问" });
+  await expect(field).toBeFocused();
+  await field.fill("找不到的文本");
+  await expect(app.getByText("没有匹配的提问")).toBeVisible();
+  await field.press("Escape");
+  await expect(field).toHaveCount(0);
+  await expect(rail).toBeFocused();
+  await rail.press("Enter");
+  await field.fill("第9次");
+  await field.dispatchEvent("keydown", { key: "Enter", isComposing: true });
+  await expect(app.getByRole("button", { name: /跳到第 9 轮/ })).toBeInViewport();
+  await expect(app.locator(".dsh-claude-turn-nav-text mark")).toHaveText("第9次");
+  await field.press("Enter");
+  await expect(firstPage).toBeInViewport();
+  await expect(rail).toHaveAccessibleName(/当前第 9 轮/);
+  await rail.press("Alt+ArrowDown");
+  await expect(rail).toHaveAccessibleName(/当前第 10 轮/);
+  await app.locator(".conversation-scroll").evaluate((el) => { el.scrollTop = 0; });
+  await app.getByRole("button", { name: /更早的 8 轮/ }).click();
+  await expect(userRow(app, "索引检查第1次")).toHaveCount(1);
+  await expect(firstPage).toBeInViewport();
+});
+
+test("expanding a collapsed prompt keeps its beginning in view", async ({ app, harness }) => {
+  harness.provider.push(textReply("已收到"));
+  await send(app, "请检查下面的记录。\n" + "需要检查的文本。\n".repeat(65));
+  await expect(answer(app, "已收到")).toBeVisible();
+  await settled(app);
+  await app.locator(".dshc-bubble-expand").click();
+  await expect(app.locator(".dshc-bubble.is-expanded")).toBeVisible();
+  await expect(app.getByRole("button", { name: "回到底部", exact: true })).toBeInViewport({ timeout: 4000 });
+  await expect.poll(() => app.locator(".conversation-scroll").evaluate((el) => el.scrollTop)).toBeLessThan(30);
+});

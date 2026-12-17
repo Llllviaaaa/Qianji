@@ -2,8 +2,11 @@
  * Workspace breadcrumb trail and model/thinking picker controls for
  * `core-composer` (ADR 0023 Wave 2B).
  */
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Check, ChevronDown, Folder, GitBranch, Monitor, Search } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Check, ChevronDown, Folder, GitBranch, Monitor } from "lucide-react";
+import { WorkspacePicker } from "./WorkspacePicker";
+import { useThemeState } from "@qianji/client";
+import { formatSendShortcutHint } from "./composerKeys";
 import { formatWorkspaceName } from "./composerHelpers";
 
 export function CoreComposerBreadcrumb({
@@ -29,7 +32,7 @@ export function CoreComposerBreadcrumb({
 }): ReactNode {
   const [open, setOpen] = useState(false);
   const [envOpen, setEnvOpen] = useState(false);
-  const [query, setQuery] = useState("");
+  const requireCtrlEnter = useThemeState()?.requireCtrlEnter === true;
   const workspaceWrapRef = useRef<HTMLDivElement>(null);
   const envWrapRef = useRef<HTMLDivElement>(null);
 
@@ -43,20 +46,20 @@ export function CoreComposerBreadcrumb({
       if (target === null) return;
       if (open && (workspaceWrapRef.current === null || !workspaceWrapRef.current.contains(target))) {
         setOpen(false);
-        setQuery("");
       }
       if (envOpen && (envWrapRef.current === null || !envWrapRef.current.contains(target))) {
         setEnvOpen(false);
       }
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" || event.isComposing || event.keyCode === 229) return;
       if (open) {
         setOpen(false);
-        setQuery("");
+        workspaceWrapRef.current?.querySelector("button")?.focus();
         event.stopPropagation();
       } else if (envOpen) {
         setEnvOpen(false);
+        envWrapRef.current?.querySelector("button")?.focus();
         event.stopPropagation();
       }
     };
@@ -68,17 +71,15 @@ export function CoreComposerBreadcrumb({
     };
   }, [envOpen, open]);
 
-  const visibleWorkspaces = useMemo(() => {
-    const normalized = query.trim().toLowerCase();
-    return workspaceOptions
-      .filter((item, idx, all) => item !== "" && all.indexOf(item) === idx)
-      .filter((item) => normalized === "" || item.toLowerCase().includes(normalized))
-      .slice(0, 8);
-  }, [query, workspaceOptions]);
+  const closePicker = () => {
+    setOpen(false);
+    workspaceWrapRef.current?.querySelector("button")?.focus();
+  };
 
   return (
     <div className="composer-breadcrumb-trail" aria-label="项目与工作环境">
-      <div className="workspace-context-wrap" ref={workspaceWrapRef}>
+      <div className="workspace-context-wrap" ref={workspaceWrapRef}
+        onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}>
         <button
           type="button"
           className="chip chip-project"
@@ -94,65 +95,14 @@ export function CoreComposerBreadcrumb({
           <ChevronDown size={11} strokeWidth={1.75} />
         </button>
         {open && (
-          <div className="workspace-context-menu">
-            <label>
-              <Search size={13} />
-              <input
-                autoFocus
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="搜索项目"
-              />
-            </label>
-            <div className="workspace-context-list">
-              {visibleWorkspaces.map((item) => (
-                <button
-                  key={item}
-                  type="button"
-                  title={item}
-                  onClick={() => {
-                    onSelectWorkspace(item);
-                    setOpen(false);
-                    setQuery("");
-                  }}
-                >
-                  <span>{formatWorkspaceName(item)}</span>
-                  {!isDefaultWorkspaceMode && item === workspace && <Check size={13} />}
-                </button>
-              ))}
-              {visibleWorkspaces.length === 0 && <small>没有已知项目</small>}
-            </div>
-            <button
-              type="button"
-              className="workspace-context-new"
-              onClick={() => {
-                setOpen(false);
-                setQuery("");
-                onPickWorkspace();
-              }}
-            >
-              打开其他文件夹…
-            </button>
-            {onQuickChat !== undefined && (
-              <button
-                type="button"
-                className="workspace-context-new"
-                onClick={() => {
-                  setOpen(false);
-                  setQuery("");
-                  onQuickChat();
-                }}
-              >
-                <span>默认工作区（快速对话）</span>
-                {isDefaultWorkspaceMode && <Check size={13} />}
-              </button>
-            )}
-          </div>
+          <WorkspacePicker workspace={isDefaultWorkspaceMode ? "" : workspace} options={workspaceOptions}
+            onSelect={onSelectWorkspace} onBrowse={onPickWorkspace} onQuickChat={onQuickChat} close={closePicker} />
         )}
       </div>
 
       {!isDefaultWorkspaceMode && onEnvironmentChange !== undefined && (
-        <div className="environment-context-wrap" ref={envWrapRef}>
+        <div className="environment-context-wrap" ref={envWrapRef}
+          onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setEnvOpen(false); }}>
           <button
             type="button"
             className={`chip chip-env ${environment === "worktree" ? "worktree" : "local"}`}
@@ -207,6 +157,10 @@ export function CoreComposerBreadcrumb({
           <span>{branchLabel}</span>
         </span>
       )}
+      <span className="qj-composer-keys">
+        <kbd>{formatSendShortcutHint(requireCtrlEnter)}</kbd> 发送
+        <kbd>{requireCtrlEnter ? "Enter" : "Shift+Enter"}</kbd> 换行
+      </span>
     </div>
   );
 }

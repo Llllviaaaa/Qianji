@@ -27,7 +27,7 @@ export function taskFromHost(task: Omit<ScheduledTaskInfo, "running"> & { runnin
     enabled: task.enabled,
     lastRunAt: task.lastRunAt ?? null,
     nextRunAt: task.nextRunAt ?? null,
-    lastStatus: (task.lastStatus || "") as ScheduledTask["lastStatus"],
+    lastStatus: task.running ? "running" : (task.lastStatus || "") as ScheduledTask["lastStatus"],
     lastMessage: task.lastMessage,
   };
 }
@@ -92,17 +92,28 @@ async function listenHost<T>(method: string, listener: (payload: T) => void, fro
   return harnessRuntimes.onNotification(method, (params) => listener(fromHost(params)));
 }
 
+async function recentRuns(taskId?: string, limit = 80): Promise<ScheduledRunInfo[]> {
+  try {
+    const { runs } = await harnessRuntimes.call("schedule.runs", { ...(taskId ? { taskId } : {}), limit });
+    return runs.filter(run => run.scope !== "bot");
+  } catch (error) {
+    if (isRpcMethodNotFound(error)) return [];
+    throw error;
+  }
+}
+
 export const scheduleClient = {
-  list: () => hostList(),
+  list: hostList,
+  overview: async () => {
+    // Pair results of the same refresh, including when the catalog is empty.
+    const [tasks, records] = await Promise.all([hostList(), recentRuns()]);
+    const current = new Map(tasks.map(task => [task.id, task]));
+    return { tasks, runs: records.map(run => runFromHost(run, current.get(run.taskId))) };
+  },
   listRuns: async (taskId?: string, limit = 80): Promise<ScheduledRunRecord[]> => {
     if (hostTasks.size === 0) await hostList();
-    try {
-      const { runs } = await harnessRuntimes.call("schedule.runs", { ...(taskId ? { taskId } : {}), limit });
-      return runs.map((run) => runFromHost(run, hostTasks.get(run.taskId)));
-    } catch (error) {
-      if (isRpcMethodNotFound(error)) return [];
-      throw error;
-    }
+    const runs = await recentRuns(taskId, limit);
+    return runs.map(run => runFromHost(run, hostTasks.get(run.taskId)));
   },
   save: async (task: ScheduledTask): Promise<ScheduledTask> => {
     const saved = taskFromHost((await harnessRuntimes.call("schedule.save", { task: taskToHost(task) })).task);

@@ -1,4 +1,4 @@
-import { sameLocalPath } from "@qianji/protocol";
+import { localPathKey, sameLocalPath } from "@qianji/protocol";
 import { useEffect, useRef } from "react";
 import {
   Archive,
@@ -23,6 +23,7 @@ import {
   type SidebarGroupMode,
   type SidebarSessionItem,
 } from "./sidebarHelpers";
+import { SidebarMatch } from "./sidebarSearch";
 import { useClampedPopover, type SidebarMenuPlacement } from "./sidebarPopover";
 
 export function SidebarProjectsHeader({
@@ -140,6 +141,7 @@ export function SidebarProjectsHeader({
 export function SidebarArchivedList({
   loading,
   sessions,
+  snippetByFile,
   displayProjectName,
   onOpen,
   onRestore,
@@ -147,6 +149,7 @@ export function SidebarArchivedList({
 }: {
   readonly loading: boolean;
   readonly sessions: readonly SidebarSessionItem[];
+  readonly snippetByFile?: ReadonlyMap<string, string> | undefined;
   readonly displayProjectName: (workspace: string) => string;
   readonly onOpen: (session: SidebarSessionItem) => void;
   readonly onRestore: (session: SidebarSessionItem) => void;
@@ -161,17 +164,19 @@ export function SidebarArchivedList({
       ) : (
         sessions.map((session) => {
           const title = formatSessionTitle(session);
+          const snippet = snippetByFile?.get(localPathKey(session.file));
           return (
             <div key={session.file} className="dsh-claude-archive-row">
               <button
                 type="button"
+                data-sidebar-result=""
                 className="dsh-claude-archive-open"
                 title={title}
                 onClick={() => onOpen(session)}
               >
-                <span className="dsh-claude-archive-title">{title}</span>
+                <span className="dsh-claude-archive-title"><SidebarMatch text={title} /></span>
                 <span className="dsh-claude-archive-project">
-                  {displayProjectName(session.cwd) || repoName(session.cwd)}
+                  <SidebarMatch text={displayProjectName(session.cwd) || repoName(session.cwd)} />
                 </span>
                 <span className="dsh-claude-archive-time">{compactRelativeTime(session)}</span>
               </button>
@@ -199,6 +204,11 @@ export function SidebarArchivedList({
                   </button>
                 </span>
               </div>
+              {snippet && (
+                <button type="button" className="thread-search-snippet" title={snippet} onClick={() => onOpen(session)}>
+                  <SidebarMatch text={snippet} excerpt />
+                </button>
+              )}
             </div>
           );
         })
@@ -219,6 +229,9 @@ export function SidebarContextMenus<
   onCreateWorktree,
   onBeginRenameProject,
   onArchiveProject,
+  archiveCount,
+  archivePending,
+  filtering,
   onRemoveProject,
   onCloseProjectMenu,
   threadMenu,
@@ -238,6 +251,9 @@ export function SidebarContextMenus<
   readonly onCreateWorktree: (workspace: string) => void;
   readonly onBeginRenameProject: (workspace: string) => void;
   readonly onArchiveProject: (workspace: string) => void;
+  readonly archiveCount?: number;
+  readonly archivePending?: boolean;
+  readonly filtering?: boolean;
   readonly onRemoveProject: (workspace: string) => void;
   readonly onCloseProjectMenu: () => void;
   readonly threadMenu: ({ readonly session: SidebarSessionItem } & SidebarMenuPlacement) | null;
@@ -312,13 +328,14 @@ export function SidebarContextMenus<
           <button
             type="button"
             role="menuitem"
+            disabled={archivePending || archiveCount === 0}
             onClick={() => {
               onArchiveProject(projectMenu.workspace);
               onCloseProjectMenu();
             }}
           >
             <Archive size={15} />
-            归档聊天
+            {filtering ? "归档匹配会话" : "归档聊天"}{archivePending ? "（搜索中）" : archiveCount !== undefined && ` (${archiveCount})`}
           </button>
           {projectItems.length > 0 && <div className="sidebar-popover-separator" />}
           {projectItems.map((item) => (

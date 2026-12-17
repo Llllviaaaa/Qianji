@@ -806,6 +806,8 @@ export interface NavigationServiceBridge extends FrontendSubscribableService {
 }
 
 export interface WorkspaceServiceBridge extends FrontendSubscribableService {
+  pickFolder(options?: { select?: boolean }): Promise<string | null>;
+  createWorktree(cwd?: string, branch?: string, options?: { select?: boolean }): Promise<string>;
   refreshEditors(): Promise<readonly Record<string, unknown>[]>;
   openWorkspaceInPreferredEditor(cwd?: string): Promise<void>;
 }
@@ -817,10 +819,23 @@ export interface WorkbenchServiceBridge extends FrontendSubscribableService {
   replacePane(fromId: string, toId: string): void;
 }
 
-export interface ComposerServiceBridge extends FrontendSubscribableService {
+export interface ComposerSnapshot extends Record<string, unknown> {
+  readonly sessionKey: string;
+  readonly draft: string;
+  readonly prefill: string | null;
+  readonly attachments: readonly AttachmentPayload[];
+  readonly pendingAttachmentReads: number;
+  readonly sending: boolean;
+}
+
+export interface ComposerServiceBridge extends FrontendSubscribableService<ComposerSnapshot> {
   getDraft(sessionKey?: string): string;
   setDraft(text: string, sessionKey?: string): void;
+  attachFiles(paths: readonly string[], sessionKey?: string): Promise<AttachmentPayload[]>;
+  attachImages(images: readonly File[], sessionKey?: string): Promise<AttachmentPayload[]>;
+  pickAttachments(sessionKey?: string): Promise<AttachmentPayload[]>;
   prefill(text: string, sessionKey?: string): void;
+  acquireDraftSend(sessionKey?: string): (() => void) | undefined;
   prepareDraftCommit(sessionKey?: string): () => void;
   onFocusInput(listener: (sessionKey: string) => boolean | void): () => void;
   focusInput(sessionKey?: string): boolean;
@@ -863,7 +878,23 @@ export interface ThemeServiceBridge extends FrontendSubscribableService {
   registerTheme(theme: AppearanceThemeInput): () => void;
 }
 
+interface ClientSessionSummary {
+  file: string;
+  sessionId: string;
+  cwd: string;
+  name?: string;
+  firstMessage?: string;
+  messageCount: number;
+  createdAt?: string;
+  updatedAt?: number;
+}
+
 export interface SessionServiceBridge extends FrontendSubscribableService {
+  listArchivedSessions(): Promise<ClientSessionSummary[]>;
+  searchSessions(
+    query: string,
+    options?: Omit<import("@qianji/protocol").SessionSearchParams, "query">,
+  ): Promise<Array<{ session: ClientSessionSummary; snippet: string }>>;
   clearPersistedTaskState(): void;
   switchSession(cwd: string, sessionFile: string): Promise<void>;
   refreshSessions(): Promise<void>;
@@ -881,7 +912,7 @@ export declare function useSessionHandle(
   explicitCtx?: Context,
 ): SessionHandleHookResult;
 export declare function useWorkspaceState(explicitCtx?: Context): Record<string, unknown> | undefined;
-export declare function useComposerState(sessionKey?: string, explicitCtx?: Context): Record<string, unknown> | undefined;
+export declare function useComposerState(sessionKey?: string, explicitCtx?: Context): ComposerSnapshot | undefined;
 export declare function useWorkbenchState(explicitCtx?: Context): Record<string, unknown> | undefined;
 export declare function useNavigationState(explicitCtx?: Context): Record<string, unknown> | undefined;
 export declare function useThemeState(explicitCtx?: Context): Record<string, unknown> | undefined;

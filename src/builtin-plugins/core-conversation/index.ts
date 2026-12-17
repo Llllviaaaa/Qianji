@@ -89,6 +89,7 @@ export const coreConversationPlugin: Plugin.Object = {
     "workbenchService",
     "navigationService",
     "themeService",
+    "localeService",
   ],
   apply(ctx: Context): void {
     // 1. Main conversation stage on `shell.stage` (chain)

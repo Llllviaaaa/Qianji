@@ -14,6 +14,7 @@ import {
   visibleProjectSessions,
   type SidebarSessionItem,
 } from "./sidebarHelpers";
+import { SidebarMatch } from "./sidebarSearch";
 
 export function CoreSidebarProjectSection({
   workspace,
@@ -64,7 +65,7 @@ export function CoreSidebarProjectSection({
   readonly onToggleExpand: () => void;
   readonly renderSessionRow: (session: SidebarSessionItem) => ReactNode;
 }) {
-  const projectStatus = chats.some((session) =>
+  const projectStatus = !collapsed ? null : chats.some((session) =>
     approvalSessionFiles.some((file) => sameLocalPath(file, session.file)),
   )
     ? "approval"
@@ -73,13 +74,14 @@ export function CoreSidebarProjectSection({
       : null;
 
   const showAll = trimmedQuery !== "" || expanded;
-  const { visible: visibleChats, hiddenCount } = visibleProjectSessions(
+  const { visible: visibleChats, hiddenCount } = collapsed ? { visible: [], hiddenCount: 0 } : visibleProjectSessions(
     chats,
     showAll,
     isImportantSession,
     VISIBLE_THREADS_PER_PROJECT,
   );
   const canCollapse =
+    !collapsed &&
     trimmedQuery === "" &&
     expanded &&
     visibleProjectSessions(chats, false, isImportantSession, VISIBLE_THREADS_PER_PROJECT).hiddenCount > 0;
@@ -104,7 +106,7 @@ export function CoreSidebarProjectSection({
               value={aliasDraft}
               onChange={(event) => onChangeAliasDraft(event.target.value)}
               onKeyDown={(event) => {
-                if (event.key === "Escape") {
+                if (event.key === "Escape" && !event.nativeEvent.isComposing) {
                   event.stopPropagation();
                   onCancelRename();
                 }
@@ -120,7 +122,7 @@ export function CoreSidebarProjectSection({
           </form>
         ) : (
           <>
-            {chats.length > 0 ? (
+            {chats.length > 0 && trimmedQuery === "" ? (
               <button
                 type="button"
                 className={`project-collapse-toggle${collapsed ? " is-collapsed" : ""}`}
@@ -143,11 +145,12 @@ export function CoreSidebarProjectSection({
             <button
               type="button"
               className="project-header"
+              data-sidebar-result={chats.length === 0 || collapsed ? "" : undefined}
               title={workspace}
               onClick={onSelectProject}
             >
               {projectPinned && <Pin className="project-pin-indicator" size={11} aria-label="已置顶项目" />}
-              <span className="project-name">{projectName}</span>
+              <span className="project-name"><SidebarMatch text={projectName} /></span>
               {collapsed && projectStatus !== null && (
                 <span
                   className="project-status"
