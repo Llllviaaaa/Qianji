@@ -129,7 +129,7 @@ export class BotGroups {
     const last = messages.at(-1);
     return {
       ...rest,
-      ...(last ? { snippet: `${last.from === "user" ? "你" : last.name}：${last.text.split("\n")[0]?.slice(0, 80) ?? ""}` } : {}),
+      ...(last ? { snippet: `${last.from === "user" ? "你" : last.name}：${last.text.split("\n")[0]?.slice(0, 80) || (last.images?.length ? "[图片]" : "")}` } : {}),
       ...(turns?.speaking ? { speaking: turns.speaking } : {}),
       ...(turns?.speaking && rec.backing[turns.speaking] ? { speakingSessionId: rec.backing[turns.speaking] } : {}),
       ...(turns && turns.queue.length > 0 ? { queued: [...turns.queue] } : {}),

@@ -240,6 +240,8 @@ describe("group chats", () => {
     await call("bot.group.send", { id, text: "", images: [{ mimeType: "image/png", data: png, name: "截图.png" }] });
     const g = await quiet(id);
     const sent = g.messages[0];
+    // Before anyone answers, the sidebar shows the image as [图片]; afterwards the reply
+    expect(g.snippet).not.toBe("你：");
     expect(sent).toMatchObject({ from: "user", text: "", images: [{ mimeType: "image/png", name: "截图.png" }] });
     const asked = provider.requests.filter((r) => isChat(r) && whose(r) === "代码审查").at(-1);
     const content = JSON.stringify(asked?.messages.at(-1));
