@@ -15,6 +15,25 @@ export const BOT_GROUP_MIN_MEMBERS = 2;
 /** `@所有人` (or `@everyone`) calls every member. */
 export const BOT_GROUP_EVERYONE = "所有人";
 
+/** Images per message, and the size of each, a group takes. */
+export const BOT_GROUP_IMAGE_LIMIT = 4;
+export const BOT_GROUP_IMAGE_BYTES = 5 * 1024 * 1024;
+export const BOT_GROUP_IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"] as const;
+
+/** An image in a group message; its bytes come from `bot.group.image`. */
+export interface BotGroupImage {
+  id: string;
+  mimeType: string;
+  name?: string;
+}
+
+/** An image as sent: base64 without a `data:` prefix. */
+export interface BotGroupImageUpload {
+  mimeType: string;
+  data: string;
+  name?: string;
+}
+
 export interface BotGroupMessage {
   id: string;
   /** "user", a Bot's id, or "system" for the group's own notes. */
@@ -25,6 +44,8 @@ export interface BotGroupMessage {
   at: number;
   /** The Bot could not answer; `text` says why. */
   failed?: boolean;
+  /** Images the user sent with it. */
+  images?: BotGroupImage[];
 }
 
 export interface BotGroupInfo {
@@ -78,7 +99,9 @@ export interface BotGroupsRpcMethodMap {
     result: { groups: BotGroupInfo[] };
   };
   "bot.group.delete": { params: { id: string }; result: { groups: BotGroupInfo[] } };
-  "bot.group.send": { params: { id: string; text: string }; result: { group: BotGroupView } };
+  /** `text` may be empty when there are images. */
+  "bot.group.send": { params: { id: string; text: string; images?: BotGroupImageUpload[] }; result: { group: BotGroupView } };
+  "bot.group.image": { params: { id: string; imageId: string }; result: { mimeType: string; data: string } };
   /** Stops the Bot answering and drops the ones waiting. */
   "bot.group.stop": { params: { id: string }; result: { group: BotGroupView } };
   /** Asks a Bot again for a reply that failed: its latest message, which is replaced. */

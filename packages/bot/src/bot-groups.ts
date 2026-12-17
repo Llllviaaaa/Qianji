@@ -14,6 +14,7 @@ import {
   type BotGroupInfo, type BotGroupMessage, type BotGroupSearchHit, type BotGroupReply, type BotGroupView,
 } from "@qianji/protocol";
 import type { Sessions } from "@qianji/session";
+import { checkUploads, GroupFiles } from "./bot-group-files.ts";
 import { lastAnswer, type BotPeer, type PeerHarness } from "./bot-peers.ts";
 import { runAsBot } from "./bot-scope.ts";
 import { ensureBotFullAccessPermission } from "./store-actions.ts";
@@ -22,6 +23,8 @@ const MAX_GROUPS = 50;
 const MAX_NAME = 40;
 const MAX_TEXT = 20_000;
 const KEPT_MESSAGES = 1_000;
+/** Images a Bot is shown in one turn, the newest first. */
+const SHOWN_IMAGES = 4;
 /** A member that has missed more than this reads the latest ones and is told how many it skipped. */
 const READ_AT_MOST = 30;
 
@@ -89,8 +92,11 @@ export class BotGroups {
   private damaged: string | undefined;
   private readonly turns = new Map<string, Turns>();
 
+  private readonly files: GroupFiles;
+
   constructor(private readonly deps: BotGroupsDeps) {
     this.file = join(deps.dir, "groups.json");
+    this.files = new GroupFiles(deps.dir);
     try {
       this.records = readGroups(this.file);
     } catch (error) {
@@ -133,6 +139,15 @@ export class BotGroups {
   /** Whether a session is one a group keeps for one of its Bots. */
   isGroupChat(sessionId: string): boolean {
     return this.records.some((g) => Object.values(g.backing).includes(sessionId));
+  }
+
+  /** An image of a message in a group, as base64. */
+  image(id: string, imageId: string): { mimeType: string; data: string } {
+    const rec = this.find(id);
+    const image = rec.messages.flatMap((m) => m.images ?? []).find((i) => i.id === imageId);
+    const data = image ? this.files.read(rec.id, image) : undefined;
+    if (!image || data === undefined) throw new Error("这张图片已不存在");
+    return { mimeType: image.mimeType, data };
   }
 
   /** Every chat the groups keep for their Bots. */
@@ -243,6 +258,7 @@ export class BotGroups {
     this.records = this.records.filter((g) => g.id !== id);
     this.save();
     await this.dropChats(rec, Object.keys(rec.backing));
+    this.files.dropGroup(id);
   }
 
   private async dropChats(rec: GroupRecord, botIds: readonly string[]): Promise<void> {
@@ -260,7 +276,7 @@ export class BotGroups {
     rec.messages.push({ ...message, id: `m-${randomUUID().slice(0, 8)}`, at: Date.now() });
     if (rec.messages.length > KEPT_MESSAGES) {
       const cut = rec.messages.length - KEPT_MESSAGES;
-      rec.messages.splice(0, cut);
+      for (const old of rec.messages.splice(0, cut)) this.files.drop(rec.id, old.images ?? []);
       for (const marks of [rec.seen, rec.readFrom ?? {}]) {
         for (const key of Object.keys(marks)) marks[key] = Math.max(0, (marks[key] ?? 0) - cut);
       }
@@ -280,12 +296,14 @@ export class BotGroups {
     turns.draining = draining;
   }
 
-  async send(id: string, raw: string): Promise<BotGroupView> {
+  async send(id: string, raw: string, rawImages?: unknown): Promise<BotGroupView> {
     const rec = this.find(id);
     const text = raw.trim();
-    if (text === "") throw new Error("消息是空的");
+    const uploads = checkUploads(rawImages);
+    if (text === "" && uploads.length === 0) throw new Error("消息是空的");
     if (text.length > MAX_TEXT) throw new Error(`消息不能超过 ${MAX_TEXT} 个字`);
-    this.post(rec, { from: "user", name: "你", text });
+    const images = this.files.save(rec.id, uploads);
+    this.post(rec, { from: "user", name: "你", text, ...(images.length > 0 ? { images } : {}) });
     rec.hops = 0;
     rec.paused = false;
     const members = await this.members(rec);
@@ -432,11 +450,16 @@ export class BotGroups {
       `【群聊「${rec.name}」】成员：你（${bot.name}）、${others.join("、")}，还有用户。`,
       ...(again ? ["你上一次在群里的回复没有完成，用户让你重新回复。"] : []),
       skipped > 0 ? `新消息（更早的 ${skipped} 条略去）：` : "新消息：",
-      ...fresh.map((m) => `${m.from === "user" ? "用户" : m.name}：${m.text}`),
+      ...fresh.map((m) => `${m.from === "user" ? "用户" : m.name}：${m.text}${m.images?.length ? `（附图 ${m.images.length} 张）` : ""}`),
       "",
       "轮到你在群里回复。直接写要说的话，简短，不要复述别人说过的。需要某个成员接着做时，在回复里写 @名称；没有就不要 @ 任何人。",
     ].join("\n");
-    harness.prompt(session, [{ type: "text", text: input }]);
+    // The newest images it has not seen, after the text that names them
+    const pictures = fresh.flatMap((m) => m.images ?? []).slice(-SHOWN_IMAGES).flatMap((image) => {
+      const data = this.files.read(rec.id, image);
+      return data === undefined ? [] : [{ type: "image" as const, data, mimeType: image.mimeType }];
+    });
+    harness.prompt(session, [{ type: "text", text: input }, ...pictures]);
     await harness.idle(session.id);
     const after = await this.deps.sessions.get(session.id);
     return { answer: lastAnswer(after), finished: turnFinished(after) };

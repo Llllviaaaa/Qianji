@@ -1,14 +1,18 @@
 /** A group chat on the stage: the room, who is answering, and a composer that completes `@` names. */
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
-import { RotateCcw, Settings2, Square, Trash2 } from "lucide-react";
+import { ImagePlus, RotateCcw, Settings2, Square, Trash2 } from "lucide-react";
 import { Button, Dialog, Markdown, Select } from "@qianji/client-primitives";
-import { BOT_GROUP_EVERYONE, type BotGroupMessage, type BotRosterEntry } from "@qianji/protocol";
+import {
+  BOT_GROUP_EVERYONE, BOT_GROUP_IMAGE_LIMIT, BOT_GROUP_IMAGE_TYPES,
+  type BotGroupImageUpload, type BotGroupMessage, type BotRosterEntry,
+} from "@qianji/protocol";
 import { useSessionHandle } from "@qianji/client";
 import { useStoreValue } from "@qianji/client-store";
 import { BotCompanionAvatar } from "./BotAvatarArt";
 import { stripBotThinking } from "./botChatMessageFilter";
 import { BotGroupDialog } from "./BotGroupDialog";
+import { MessageImages, PendingImages, readGroupImages } from "./BotGroupImages";
 import { botGroupFocusStore, mentionAt, replyKey, replyOfKey, replyOptions, useBotGroupView } from "./botGroups";
 import { useBotRoster } from "./botRoster";
 import { toBotSessionFile } from "./botUiAtoms";
@@ -23,8 +27,10 @@ export function MemberAvatar(props: { readonly bot?: BotRosterEntry; readonly si
 
 const said = (at: number) => new Date(at).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
-function Message({ message, bot, onRetry }: {
+function Message({ message, bot, onRetry, images }: {
   readonly message: BotGroupMessage;
+  /** The message's images, drawn by the chat, which knows the group. */
+  readonly images?: ReactElement;
   readonly bot?: BotRosterEntry;
   /** Set when this failed reply can be asked for again. */
   readonly onRetry?: () => void;
@@ -33,7 +39,8 @@ function Message({ message, bot, onRetry }: {
   if (message.from === "user") {
     return (
       <div className="qj-bot-group-msg user" data-testid="bot-group-message" data-message-id={message.id} title={said(message.at)}>
-        <div className="qj-bot-group-bubble">{message.text}</div>
+        {images}
+        {message.text !== "" && <div className="qj-bot-group-bubble">{message.text}</div>}
       </div>
     );
   }
@@ -96,14 +103,16 @@ function LiveReply(props: {
   );
 }
 
-/** What was typed in each group and not sent, kept while Qianji runs. */
+/** What was typed or added in each group and not sent, kept while Qianji runs. */
 const drafts = new Map<string, string>();
+const imageDrafts = new Map<string, BotGroupImageUpload[]>();
 
 function Composer(props: {
   readonly groupId: string;
   readonly names: readonly string[];
   readonly busy: boolean;
-  readonly onSend: (text: string) => Promise<boolean>;
+  readonly onSend: (text: string, images: BotGroupImageUpload[]) => Promise<boolean>;
+  readonly onError: (message: string) => void;
   readonly onStop: () => void;
 }): ReactElement {
   const [text, setDraft] = useState(() => drafts.get(props.groupId) ?? "");
@@ -113,6 +122,20 @@ function Composer(props: {
     setDraft(next);
   };
   const [caret, setCaret] = useState(text.length);
+  const [images, setPictures] = useState<BotGroupImageUpload[]>(() => imageDrafts.get(props.groupId) ?? []);
+  const setImages = (next: BotGroupImageUpload[]) => {
+    if (next.length === 0) imageDrafts.delete(props.groupId);
+    else imageDrafts.set(props.groupId, next);
+    setPictures(next);
+  };
+  const picker = useRef<HTMLInputElement>(null);
+  const addFiles = (files: readonly File[]) => {
+    if (files.length === 0) return;
+    const before = imageDrafts.get(props.groupId) ?? [];
+    void readGroupImages(files, BOT_GROUP_IMAGE_LIMIT - before.length, props.onError).then((read) => {
+      if (read.length > 0) setImages([...(imageDrafts.get(props.groupId) ?? []), ...read]);
+    });
+  };
   const [pick, setPick] = useState(0);
   const box = useRef<HTMLTextAreaElement>(null);
   const typing = mentionAt(text, caret);
@@ -129,12 +152,19 @@ function Composer(props: {
     setCaret(at);
     requestAnimationFrame(() => box.current?.setSelectionRange(at, at));
   };
+  const empty = text.trim() === "" && images.length === 0;
   const send = () => {
     const value = text.trim();
-    if (value === "") return;
+    const sending = images;
+    if (value === "" && sending.length === 0) return;
     setText("");
+    setImages([]);
     setCaret(0);
-    void props.onSend(value).then((sent) => { if (!sent) setText(value); });
+    void props.onSend(value, sending).then((sent) => {
+      if (sent) return;
+      setText(value);
+      setImages(sending);
+    });
   };
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.nativeEvent.isComposing) return;
@@ -151,7 +181,16 @@ function Composer(props: {
   };
 
   return (
-    <div className="qj-bot-group-composer">
+    <div
+      className="qj-bot-group-composer"
+      onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }}
+      onDrop={(e) => {
+        if (e.dataTransfer.files.length === 0) return;
+        e.preventDefault();
+        addFiles([...e.dataTransfer.files]);
+      }}
+    >
+      <PendingImages images={images} onRemove={(i) => setImages(images.filter((_, at) => at !== i))} />
       {choices.length > 0 && (
         <ul className="qj-bot-group-mentions" role="listbox" aria-label="提及">
           {choices.map((name, i) => (
@@ -176,11 +215,38 @@ function Composer(props: {
         }}
         onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
         onKeyDown={onKeyDown}
+        onPaste={(e) => {
+          const files = [...e.clipboardData.files].filter((f) => f.type.startsWith("image/"));
+          if (files.length === 0) return;
+          e.preventDefault();
+          addFiles(files);
+        }}
       />
+      <input
+        ref={picker}
+        type="file"
+        accept={BOT_GROUP_IMAGE_TYPES.join(",")}
+        multiple
+        hidden
+        aria-label="选择图片"
+        onChange={(e) => {
+          addFiles([...(e.target.files ?? [])]);
+          e.target.value = "";
+        }}
+      />
+      <button
+        type="button"
+        className="qj-chan-action"
+        aria-label="添加图片"
+        disabled={images.length >= BOT_GROUP_IMAGE_LIMIT}
+        onClick={() => picker.current?.click()}
+      >
+        <ImagePlus size={16} />
+      </button>
       {props.busy && <Button variant="secondary" onClick={props.onStop}><Square size={12} aria-hidden="true" />停止</Button>}
       {/* A message sent while a Bot answers waits its turn */}
-      {(!props.busy || text.trim() !== "") && (
-        <Button variant="primary" onClick={send} disabled={text.trim() === ""}>发送</Button>
+      {(!props.busy || !empty) && (
+        <Button variant="primary" onClick={send} disabled={empty}>发送</Button>
       )}
     </div>
   );
@@ -269,6 +335,7 @@ export function BotGroupChat(props: { readonly ctx?: Context; readonly groupId: 
             message={m}
             bot={botOf(m.from)}
             onRetry={canRetry(m, i) ? () => void actions.retry(group.id, m.id) : undefined}
+            images={m.images?.length ? <MessageImages ctx={props.ctx} groupId={group.id} images={m.images} /> : undefined}
           />
         ))}
         {speaking && (
@@ -287,7 +354,8 @@ export function BotGroupChat(props: { readonly ctx?: Context; readonly groupId: 
         groupId={group.id}
         names={callable.map((m) => m.displayName)}
         busy={busy}
-        onSend={(text) => actions.send(group.id, text)}
+        onSend={(text, images) => actions.send(group.id, text, images)}
+        onError={actions.warn}
         onStop={() => void actions.stop(group.id)}
       />
 

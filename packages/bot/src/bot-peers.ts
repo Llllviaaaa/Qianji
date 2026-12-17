@@ -8,7 +8,7 @@
 import type { BotPeerOrigin, BotSideThreadInfo } from "@qianji/protocol";
 import { errorMessage } from "@qianji/protocol";
 import type { Session, Sessions } from "@qianji/session";
-import type { ToolSchema } from "@qianji/llm";
+import type { ToolSchema, UserContent } from "@qianji/llm";
 import { runAsBot } from "./bot-scope.ts";
 import type { BotStateStore } from "./store.ts";
 
@@ -27,7 +27,7 @@ export interface BotPeer {
 
 /** What the peers need from the harness that runs every Bot's chats. */
 export interface PeerHarness {
-  prompt(session: Session, content: Array<{ type: "text"; text: string }>): unknown;
+  prompt(session: Session, content: UserContent[]): unknown;
   idle(sessionId: string): Promise<void>;
   abort(sessionId: string): Promise<void>;
   status(sessionId: string): { running: boolean };

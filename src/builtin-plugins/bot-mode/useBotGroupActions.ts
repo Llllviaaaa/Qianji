@@ -2,7 +2,7 @@
 import { useCallback, useEffect } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { useBotRpcService, useFrontendService, type BotRpcClient } from "@qianji/client";
-import type { BotGroupCreateParams, BotGroupReply } from "@qianji/protocol";
+import type { BotGroupCreateParams, BotGroupImageUpload, BotGroupReply } from "@qianji/protocol";
 import { botGroupsStore, botGroupViewStore, groupSeenKey, openGroup, subscribeBotGroups } from "./botGroups";
 import { markSessionSeen } from "./botSessionsModel";
 import { botUiStore, patchBotUi } from "./botUiAtoms";
@@ -53,8 +53,8 @@ export function useBotGroupActions(ctx: Context | undefined) {
       botGroupsStore.set(res.groups);
       return true;
     }, [run]),
-    send: useCallback(async (id: string, text: string) => {
-      const res = await run((rpc) => rpc.call("bot.group.send", { id, text }));
+    send: useCallback(async (id: string, text: string, images: BotGroupImageUpload[] = []) => {
+      const res = await run((rpc) => rpc.call("bot.group.send", { id, text, ...(images.length > 0 ? { images } : {}) }));
       if (!res) return false;
       showIfOpen(res.group);
       // What you said yourself is read
@@ -66,6 +66,8 @@ export function useBotGroupActions(ctx: Context | undefined) {
       const res = await run((rpc) => rpc.call("bot.group.retry", { id, messageId }));
       if (res) showIfOpen(res.group);
     }, [run]),
+    /** A note about something the user tried, such as an image that was skipped. */
+    warn: useCallback((message: string) => navigation?.showToast(message, "warning"), [navigation]),
     stop: useCallback(async (id: string) => {
       const res = await run((rpc) => rpc.call("bot.group.stop", { id }));
       if (res) showIfOpen(res.group);

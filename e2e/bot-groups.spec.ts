@@ -145,4 +145,21 @@ test("a group chat: make one, the first Bot answers, @ completes a name and call
   await rail.getByTestId("bot-group-row").filter({ hasText: "评审小组" }).getByRole("button").click();
   await expect(chat.getByRole("heading", { name: "评审小组" })).toBeVisible();
   await expect(box).toHaveValue("只给评审小组的草稿");
+
+  // An image goes with a message, shows in the room, and opens over it
+  const pixel = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+  await chat.getByLabel("选择图片").setInputFiles({ name: "截图.png", mimeType: "image/png", buffer: pixel });
+  await expect(chat.getByTestId("bot-group-pending-images").locator("img")).toHaveCount(1);
+  harness.provider.push(textReply("图里是一个像素。"));
+  await box.fill("看看这张");
+  await box.press("Enter");
+  await expect(said.last()).toContainText("图里是一个像素。");
+  await expect(chat.getByTestId("bot-group-pending-images")).toHaveCount(0);
+  const picture = chat.getByRole("button", { name: "查看截图.png" });
+  await expect(picture).toBeVisible();
+  if (shots) await app.screenshot({ path: `${shots}/group-image.png`, animations: "disabled" });
+  await picture.click();
+  await expect(app.getByRole("dialog", { name: "图片" })).toBeVisible();
+  await app.keyboard.press("Escape");
+  await expect(app.getByRole("dialog", { name: "图片" })).toHaveCount(0);
 });

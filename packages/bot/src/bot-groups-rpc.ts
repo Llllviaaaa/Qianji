@@ -41,7 +41,7 @@ export function registerBotGroupsRpc(ctx: Context, groups: BotGroups, notify: (r
   });
   ctx.rpc.method("bot.group.send", async (raw) => {
     const p = asObject(raw);
-    const group = await refused(() => groups.send(reqString(p, "id"), reqString(p, "text")));
+    const group = await refused(() => groups.send(reqString(p, "id"), typeof p.text === "string" ? p.text : "", p.images));
     notify("group-changed");
     return { group };
   });
@@ -54,6 +54,10 @@ export function registerBotGroupsRpc(ctx: Context, groups: BotGroups, notify: (r
     const group = await refused(() => groups.retry(reqString(p, "id"), reqString(p, "messageId")));
     notify("group-changed");
     return { group };
+  });
+  ctx.rpc.method("bot.group.image", (raw) => {
+    const p = asObject(raw);
+    return refused(() => groups.image(reqString(p, "id"), reqString(p, "imageId")));
   });
   ctx.rpc.method("bot.group.stop", async (raw) => ({ group: await refused(() => groups.stop(reqString(asObject(raw), "id"))) }));
 }

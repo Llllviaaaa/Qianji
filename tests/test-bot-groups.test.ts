@@ -1,5 +1,5 @@
 /** Group chats: who answers, @mentions, Bots calling on each other, and the pause that stops them. */
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -228,6 +228,30 @@ describe("group chats", () => {
     const id = await setUp();
     await expect(call("bot.group.update", { id, name: "新名字", memberIds: [reviewer.id] })).rejects.toThrow("至少要有 2 个");
     expect((await group(id)).name).toBe("周报小组");
+  });
+
+  it("takes images with a message, shows them to the Bot that answers, and deletes them with the group", async () => {
+    const id = await setUp();
+    const png = Buffer.from("89504e470d0a1a0a", "hex").toString("base64");
+    await expect(call("bot.group.send", { id, text: "看", images: [{ mimeType: "text/plain", data: png }] })).rejects.toThrow("只支持");
+    const five = Array.from({ length: 5 }, () => ({ mimeType: "image/png", data: png }));
+    await expect(call("bot.group.send", { id, text: "看", images: five })).rejects.toThrow("最多 4 张");
+
+    await call("bot.group.send", { id, text: "", images: [{ mimeType: "image/png", data: png, name: "截图.png" }] });
+    const g = await quiet(id);
+    const sent = g.messages[0];
+    expect(sent).toMatchObject({ from: "user", text: "", images: [{ mimeType: "image/png", name: "截图.png" }] });
+    const asked = provider.requests.filter((r) => isChat(r) && whose(r) === "代码审查").at(-1);
+    const content = JSON.stringify(asked?.messages.at(-1));
+    expect(content).toContain("（附图 1 张）");
+    expect(content).toContain(`"type":"image"`);
+    const image = sent?.images?.[0];
+    expect(await call("bot.group.image", { id, imageId: image?.id })).toEqual({ mimeType: "image/png", data: png });
+
+    const folder = join(dataDir, "bot-harness", "bot", "group-files", id);
+    expect(existsSync(folder)).toBe(true);
+    await call("bot.group.delete", { id });
+    expect(existsSync(folder)).toBe(false);
   });
 
   it("offers a Bot in a group bot_ask but not bot_handoff, whose result could not come back to the group", async () => {

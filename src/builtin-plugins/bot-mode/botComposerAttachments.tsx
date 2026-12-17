@@ -135,7 +135,7 @@ export function extractRichPastePayload(clipboardData: ClipboardDataLike | null 
   return { kind: "none" };
 }
 
-async function readBlobAsBase64(blob: Blob): Promise<string> {
+export async function readBlobAsBase64(blob: Blob): Promise<string> {
   if (typeof FileReader !== "undefined") {
     return await new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
