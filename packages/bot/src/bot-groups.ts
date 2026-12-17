@@ -275,8 +275,12 @@ export class BotGroups {
     const members = await this.members(rec);
     const responders = respondersFor(text, members, rec.reply);
     const hint = "这个群组只在被 @ 时回复。用 @名称 叫一个 Bot，或 @所有人。";
+    const archived = "默认回复的 Bot 已归档，这条消息没有人回复。用 @名称 叫其他成员，或在「回复」里换一个。";
     if (responders.length === 0 && rec.reply.mode === "mentions" && !rec.messages.some((m) => m.text === hint)) {
       this.post(rec, { from: "system", name: "群组", text: hint });
+    } else if (responders.length === 0 && rec.reply.mode === "bot" && rec.messages.at(-2)?.text !== archived) {
+      // Its Bot is archived: it may come back, so the setting stays, but say why no one answers
+      this.post(rec, { from: "system", name: "群组", text: archived });
     }
     this.save();
     this.enqueue(rec, responders);

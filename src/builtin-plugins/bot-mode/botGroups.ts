@@ -5,6 +5,7 @@
 import type { BotRpcClient } from "@qianji/client";
 import type { BotGroupInfo, BotGroupReply, BotGroupView } from "@qianji/protocol";
 import { createReactiveStore, useStoreValue } from "@qianji/client-store";
+import { markSessionSeen } from "./botSessionsModel";
 import { botUiStore, patchBotUi } from "./botUiAtoms";
 
 /** Undefined until the Host has answered, or when it is too old to have groups. */
@@ -34,12 +35,28 @@ export function groupSeenKey(id: string): string {
   return `group:${id}`;
 }
 
+const GROUPS_TRACKED_KEY = "qianji.bot.groupsTracked";
+
+/** Groups made before unread dots existed count as read, once, so they do not all light up. */
+function readOlderGroups(groups: readonly BotGroupInfo[]): void {
+  try {
+    if (window.localStorage.getItem(GROUPS_TRACKED_KEY) !== null) return;
+    window.localStorage.setItem(GROUPS_TRACKED_KEY, "1");
+  } catch {
+    return;
+  }
+  let view = botUiStore.get().sessionView;
+  for (const g of groups) view = markSessionSeen(view, { sessionId: groupSeenKey(g.id), updatedAt: g.updatedAt });
+  patchBotUi({ sessionView: view });
+}
+
 let reading = 0;
 export async function refreshGroups(rpc: BotRpcClient): Promise<void> {
   const read = ++reading;
   const result = await rpc.call("bot.group.list", {}).catch(() => null);
   if (read !== reading || !Array.isArray(result?.groups)) return;
   botGroupsStore.set(result.groups);
+  readOlderGroups(result.groups);
   const open = botUiStore.get().activeGroupId;
   if (open !== null && !result.groups.some((g) => g.id === open)) patchBotUi({ activeGroupId: null, activeView: "chat" });
 }

@@ -137,6 +137,18 @@ describe("group chats", () => {
     expect(new Set(chats).size).toBe(2);
   });
 
+  it("says why no one answers when the Bot that replies by default is archived, once in a row", async () => {
+    const id = await setUp();
+    await call("bot.roster.setArchived", { id: reviewer.id, archived: true });
+    const note = "默认回复的 Bot 已归档，这条消息没有人回复。用 @名称 叫其他成员，或在「回复」里换一个。";
+    await send(id, "有人吗");
+    const g = await send(id, "还在吗");
+    expect(g.messages.map((m) => m.text)).toEqual(["有人吗", note, "还在吗"]);
+    expect(g.reply).toEqual({ mode: "bot", botId: reviewer.id });
+    // Naming a member still works
+    expect(speakers(await send(id, "@写作搭档 你来"))).toEqual(["群组", "写作搭档"]);
+  });
+
   it("offers a Bot in a group bot_ask but not bot_handoff, whose result could not come back to the group", async () => {
     const id = await setUp();
     await send(id, "大家好");

@@ -21,17 +21,19 @@ export function MemberAvatar(props: { readonly bot?: BotRosterEntry; readonly si
     : <span className="qj-bot-group-gone" style={{ width: size, height: size }} aria-hidden="true" />;
 }
 
+const said = (at: number) => new Date(at).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+
 function Message({ message, bot }: { readonly message: BotGroupMessage; readonly bot?: BotRosterEntry }): ReactElement {
   if (message.from === "system") return <p className="qj-bot-group-note" data-testid="bot-group-note">{message.text}</p>;
   if (message.from === "user") {
     return (
-      <div className="qj-bot-group-msg user" data-testid="bot-group-message" data-message-id={message.id}>
+      <div className="qj-bot-group-msg user" data-testid="bot-group-message" data-message-id={message.id} title={said(message.at)}>
         <div className="qj-bot-group-bubble">{message.text}</div>
       </div>
     );
   }
   return (
-    <div className={`qj-bot-group-msg${message.failed ? " failed" : ""}`} data-testid="bot-group-message" data-message-id={message.id}>
+    <div className={`qj-bot-group-msg${message.failed ? " failed" : ""}`} data-testid="bot-group-message" data-message-id={message.id} title={said(message.at)}>
       <MemberAvatar bot={bot} size={28} />
       <div className="qj-bot-group-said">
         <span className="qj-bot-group-name">{message.name}</span>
@@ -195,7 +197,10 @@ export function BotGroupChat(props: { readonly ctx?: Context; readonly groupId: 
 
   if (!group || group.id !== props.groupId) return <div className="qj-bot-group" data-testid="bot-group-chat" />;
   const inUse = roster.filter((b) => !b.archived && b.loadError === undefined);
-  const members = group.memberIds.flatMap((id) => roster.filter((b) => b.id === id));
+  // Archived members stay in the group, marked, but cannot be called on
+  const members = group.memberIds.flatMap((id) => roster.filter((b) => b.id === id))
+    .map((m) => (m.archived ? { ...m, displayName: `${m.displayName}（已归档）` } : m));
+  const callable = members.filter((m) => !m.archived && m.loadError === undefined);
   const botOf = (id: string) => roster.find((b) => b.id === id);
   const busy = speaking !== undefined || (group.queued ?? []).length > 0;
 
@@ -245,7 +250,7 @@ export function BotGroupChat(props: { readonly ctx?: Context; readonly groupId: 
       </div>
 
       <Composer
-        names={members.map((m) => m.displayName)}
+        names={callable.map((m) => m.displayName)}
         busy={busy}
         onSend={(text) => actions.send(group.id, text)}
         onStop={() => void actions.stop(group.id)}
