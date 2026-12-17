@@ -150,9 +150,11 @@ pub(crate) fn attach_webview_window(app: &AppHandle, window: &tauri::WebviewWind
     let label = window.label().to_string();
     let app_handle = app.clone();
     let label_for_closure = label.clone();
+    let origin = crate::webview_permissions::app_origin(app, window);
+    log_line!("[webview] allowing notifications on {label} for {origin:?}");
     let result = window.with_webview(move |platform_webview| {
         if let Err(err) =
-            crate::webview_permissions::allow_notifications(&platform_webview.controller())
+            crate::webview_permissions::allow_notifications(&platform_webview.controller(), origin)
         {
             log_line!("[webview] could not allow notifications on {label_for_closure}: {err}");
         }
