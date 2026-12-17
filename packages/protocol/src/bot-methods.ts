@@ -327,6 +327,20 @@ export interface BotDesktopNotificationPayload {
   createdAt: number;
 }
 
+/** A Bot finished a reply where the user will want to read it: in one of its chats, or in a group. */
+export interface BotReplyNotice {
+  botId: string;
+  botName: string;
+  /** The chat it answered in; absent for a group. */
+  sessionId?: string;
+  groupId?: string;
+  /** The chat's or the group's title. */
+  where: string;
+  /** The reply's start. */
+  text: string;
+  at: number;
+}
+
 export interface BotFeatureAvailability {
   inbox: boolean;
   liveView: boolean;

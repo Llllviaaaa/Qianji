@@ -1,7 +1,7 @@
 /** A group chat on the stage: the room, who is answering, and a composer that completes `@` names. */
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
-import { ImagePlus, RotateCcw, Settings2, Square, Trash2 } from "lucide-react";
+import { Bell, BellOff, ImagePlus, RotateCcw, Settings2, Square, Trash2 } from "lucide-react";
 import { Button, Dialog, Markdown, Select } from "@qianji/client-primitives";
 import {
   BOT_GROUP_EVERYONE, BOT_GROUP_IMAGE_LIMIT, BOT_GROUP_IMAGE_TYPES,
@@ -13,6 +13,7 @@ import { BotCompanionAvatar } from "./BotAvatarArt";
 import { stripBotThinking } from "./botChatMessageFilter";
 import { BotGroupDialog } from "./BotGroupDialog";
 import { MessageImages, PendingImages, readGroupImages } from "./BotGroupImages";
+import { groupMuteKey, setReplyMuted, useReplyMuted } from "./botReplyNotices";
 import { botGroupFocusStore, mentionAt, replyKey, replyOfKey, replyOptions, useBotGroupView } from "./botGroups";
 import { useBotRoster } from "./botRoster";
 import { toBotSessionFile } from "./botUiAtoms";
@@ -265,6 +266,7 @@ export function BotGroupChat(props: { readonly ctx?: Context; readonly groupId: 
   const roster = useBotRoster() ?? [];
   const actions = useBotGroupActions(props.ctx);
   const [dialog, setDialog] = useState<"edit" | "delete" | null>(null);
+  const muted = useReplyMuted(groupMuteKey(props.groupId));
   const list = useRef<HTMLDivElement>(null);
   const count = group?.messages.length ?? 0;
   const speaking = group?.speaking;
@@ -323,6 +325,16 @@ export function BotGroupChat(props: { readonly ctx?: Context; readonly groupId: 
             onValueChange={(key) => void actions.update(group.id, { reply: replyOfKey(key) })}
           />
         </label>
+        <button
+          type="button"
+          className="qj-chan-action"
+          aria-label="回复时通知"
+          aria-pressed={!muted}
+          title={muted ? "已关闭这个群组的回复通知" : "窗口在后台时，有回复会通知你"}
+          onClick={() => setReplyMuted(groupMuteKey(group.id), !muted)}
+        >
+          {muted ? <BellOff size={15} /> : <Bell size={15} />}
+        </button>
         <button type="button" className="qj-chan-action" aria-label="编辑群组" onClick={() => setDialog("edit")}>
           <Settings2 size={15} />
         </button>

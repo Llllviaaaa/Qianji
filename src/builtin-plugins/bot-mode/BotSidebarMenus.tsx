@@ -2,6 +2,7 @@
 import { useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { Check } from "lucide-react";
 import type { BotRosterEntry, BotSideThreadInfo } from "@qianji/protocol";
+import { botMuteKey, setReplyMuted, useReplyMuted } from "./botReplyNotices";
 
 /**
  * The trigger's bottom edge in the sidebar's own pixels, whatever the UI zoom.
@@ -102,9 +103,13 @@ export function BotMenuItems(props: {
   readonly onDelete: () => void;
 }): ReactElement {
   const { bot } = props;
+  const muted = useReplyMuted(botMuteKey(bot.id));
   return (
     <>
       {bot.loadError === undefined && !bot.archived && <Item onClick={props.onEdit}>编辑 Bot</Item>}
+      {!bot.archived && (
+        <Item checked={!muted} onClick={() => setReplyMuted(botMuteKey(bot.id), !muted)}>回复时通知</Item>
+      )}
       {!bot.isPrimary && (
         <>
           <Item onClick={() => props.onArchive(!bot.archived)}>{bot.archived ? "恢复" : "归档"}</Item>

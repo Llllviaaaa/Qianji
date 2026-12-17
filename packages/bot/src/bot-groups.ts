@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { writeJsonAtomic } from "@qianji/kernel";
 import {
   BOT_GROUP_EVERYONE, BOT_GROUP_HOP_LIMIT, BOT_GROUP_MIN_MEMBERS, errorMessage, isRecord, mentionedNames,
-  type BotGroupInfo, type BotGroupMessage, type BotGroupSearchHit, type BotGroupReply, type BotGroupView,
+  type BotGroupInfo, type BotGroupMessage, type BotGroupSearchHit, type BotGroupReply, type BotGroupView, type BotReplyNotice,
 } from "@qianji/protocol";
 import type { Sessions } from "@qianji/session";
 import { checkUploads, GroupFiles } from "./bot-group-files.ts";
@@ -66,6 +66,7 @@ export interface BotGroupsDeps {
   /** Whether this model may be sent images; without it, none are sent. */
   seesImages?(model: { provider: string; model: string }): Promise<boolean>;
   notify(reason: string, extra?: Record<string, unknown>): void;
+  replied?(notice: BotReplyNotice): void; // a member's reply, posted in full
 }
 
 function readGroups(file: string): GroupRecord[] {
@@ -404,6 +405,7 @@ export class BotGroups {
         }
       }
       turns.speaking = undefined;
+      if (finished && answer !== "") this.deps.replied?.({ botId: bot.id, botName: bot.name, groupId: rec.id, where: rec.name, text: answer, at: Date.now() });
       // Only a finished reply calls on others: one cut short, or stopped, does not
       const called = finished && answer !== "" ? respondersFor(answer, members, rec.reply, bot.id) : [];
       if (called.length > 0) {

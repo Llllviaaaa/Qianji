@@ -1,6 +1,7 @@
 import { useBotRuntimeSync } from "./useBotRuntimeSync";
 import { followPointer } from "./followPointer";
 import {
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -20,6 +21,7 @@ import { featuresOf } from "./botFeatures";
 import { BotGroupChat } from "./BotGroupChat";
 import { BotModals } from "./BotModals";
 import { useNarrowStage } from "./useNarrowStage";
+import { switchToBot, useOpenClickedReply } from "./botReplyNotices";
 import {
   botUiStore,
   clampSplitChatWidth,
@@ -27,6 +29,7 @@ import {
   MIN_SPLIT_CHAT_WIDTH,
   openBotSettings,
   patchBotUi,
+  useBotController,
   useBotUiState,
   useBotSnapshot,
 } from "./botStore";
@@ -42,6 +45,8 @@ export function BotStage(
   const studioUi = useComputerStudioUi();
   const navigationService = useFrontendService("navigationService", ctx);
   useBotRuntimeSync(ctx);
+  const { refresh } = useBotController(ctx);
+  useOpenClickedReply(useCallback((botId: string) => switchToBot(botId, () => void refresh()), [refresh]));
   useComputerStudioRuntimeSync(ctx);
   const [draggingSplit, setDraggingSplit] = useState(false);
   const stage = useRef<HTMLElement>(null);

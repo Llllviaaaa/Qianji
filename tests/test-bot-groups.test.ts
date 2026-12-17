@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { LlmRequest, StreamChunk } from "@qianji/llm";
-import { BOT_GROUP_HOP_LIMIT, mentionedNames, type BotGroupInfo, type BotGroupSearchHit, type BotGroupView, type BotRosterEntry, type BotSnapshotResult } from "@qianji/protocol";
+import { BOT_GROUP_HOP_LIMIT, mentionedNames, type BotReplyNotice, type BotGroupInfo, type BotGroupSearchHit, type BotGroupView, type BotRosterEntry, type BotSnapshotResult } from "@qianji/protocol";
 import { ScriptedProvider, textReply } from "@qianji/testkit";
 import { E2E_MODEL, startE2eHost, type E2eHost } from "../packages/host/test/e2e-host.ts";
 import { connectHarness, type HarnessConnection } from "../src/lib/harnessClient";
@@ -17,6 +17,7 @@ let provider: ScriptedProvider;
 let respond: Responder;
 let e2e: E2eHost;
 let rpc: HarnessConnection;
+let replies: BotReplyNotice[];
 
 beforeEach(async () => {
   dataDir = mkdtempSync(join(tmpdir(), "qianji-bot-groups-"));
@@ -24,6 +25,10 @@ beforeEach(async () => {
   provider = new ScriptedProvider(Array.from({ length: 300 }, () => (request: LlmRequest) => respond(request)));
   e2e = await startE2eHost({ dataDir, pageOrigin: "http://127.0.0.1:5173", token, provider });
   rpc = await connectHarness({ baseUrl: e2e.baseUrl, token }, { name: "test", version: "1" }, { rpcPath: "bot-rpc" });
+  replies = [];
+  rpc.onNotification((method, params) => {
+    if (method === "bot/replied") replies.push(params as BotReplyNotice);
+  });
 });
 
 afterEach(async () => {
@@ -258,6 +263,19 @@ describe("group chats", () => {
     expect(existsSync(folder)).toBe(true);
     await call("bot.group.delete", { id });
     expect(existsSync(folder)).toBe(false);
+  });
+
+  it("tells the window of each reply posted in the group, and not of the chats kept for it", async () => {
+    const id = await setUp();
+    await call("bot.group.send", { id, text: "大家好" });
+    await quiet(id);
+    await until(() => replies.some((r) => r.groupId === id));
+    expect(replies.filter((r) => r.groupId === id)).toEqual([
+      expect.objectContaining({ where: "周报小组", botName: "代码审查", text: "代码审查收到" }),
+    ]);
+    // Each new Bot's greeting in its own chat is told of too; nothing from the chats the group keeps
+    const own = [reviewer.mainSessionId, writer.mainSessionId, (await call<BotSnapshotResult>("bot.getSnapshot")).mainSessionId];
+    expect(replies.filter((r) => r.sessionId !== undefined && !own.includes(r.sessionId))).toEqual([]);
   });
 
   it("tells a Bot whose model cannot read images that one was sent, without sending it", async () => {

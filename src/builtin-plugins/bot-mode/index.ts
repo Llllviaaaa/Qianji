@@ -13,6 +13,7 @@ import { botUiStore, openBotModal, patchBotUi, type BotSettingsTab } from "./bot
 import { toggleAllBotFolds } from "./botRoster";
 import { botSettingsPageId, botSettingsTabOfPage, setBotSettingsNavigator } from "./botSettingsNavigator";
 import { registerBotSettingsPages } from "./botSettingsTabs";
+import { listenForBotReplies } from "./botReplyNotices";
 
 export const BOT_ENTRY_PLUGIN_ID = "bot-entry";
 
@@ -56,6 +57,8 @@ export const botModePlugin: Plugin.Object = {
       },
     });
     ctx.effect(() => () => setBotSettingsNavigator(null));
+    // Replies finished while the window is in the background are told of on the desktop.
+    ctx.effect(() => listenForBotReplies(ctx.rpcService.bot, nav));
     // A page picked in the Settings sidebar is the section the Bot's own links return to.
     const followSettingsPage = (): void => {
       const snap = nav.getSnapshot();

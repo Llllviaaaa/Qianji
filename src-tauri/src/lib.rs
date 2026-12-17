@@ -13,6 +13,7 @@ mod platform;
 mod secret_store;
 mod terminal;
 mod webview_guard;
+mod webview_permissions;
 mod workspace_files;
 
 pub use desktop_log::install_panic_hook;

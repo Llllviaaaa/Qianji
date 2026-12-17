@@ -31,6 +31,7 @@ import { listConnectorsForPlugin } from "./connectors/plugin-identity.ts";
 import { BotStateStore, type BotStoreConfig } from "./store.ts";
 import { BotGroups } from "./bot-groups.ts";
 import { visionCheck } from "./bot-group-files.ts";
+import { BotReplies, replyText } from "./bot-replies.ts";
 import { registerBotGroupsRpc } from "./bot-groups-rpc.ts";
 import { BotPeers } from "./bot-peers.ts";
 import { BotRoster, registerBotRosterRpc } from "./bot-roster.ts";
@@ -75,8 +76,11 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
   store.computer.attachBroadcaster((channel, payload) => {
     ctx.get("rpc")?.broadcast(channel, payload);
   });
+  // Set once the groups exist: a settled turn in a Bot's chat may be a reply to tell of.
+  const replies: { current?: BotReplies } = {};
   const notifyUpdated = (reason: string, extra?: Record<string, unknown>) => {
     ctx.get("rpc")?.broadcast("bot/updated", { reason, ts: Date.now(), ...scopeDetail(), ...extra });
+    if (reason === "turn-settled" && typeof extra?.sessionId === "string") void replies.current?.settled(extra.sessionId).catch(() => undefined);
   };
 
   ctx.provide("botConnectorRuntime", { store, mcpOAuthStore, notifyUpdated });
@@ -150,6 +154,7 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
     defaultModel: () => storeConfig.defaultModel?.(),
     seesImages: visionCheck(() => ctx.get("llm")),
     notify: notifyUpdated,
+    replied: (notice) => ctx.get("rpc")?.broadcast("bot/replied", { ...notice, text: replyText(notice.text) }),
   });
   const peers = new BotPeers({
     sessions: ctx.sessions,
@@ -160,6 +165,12 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
     isGroupChat: (sessionId) => groups.isGroupChat(sessionId),
   });
   botHarness.setPeers(peers);
+  replies.current = new BotReplies({
+    sessions: ctx.sessions,
+    ownerOf: (sessionId) => roster.forSession(sessionId),
+    isGroupChat: (sessionId) => groups.isGroupChat(sessionId),
+    send: (notice) => ctx.get("rpc")?.broadcast("bot/replied", notice),
+  });
   // Hand-offs cut short by the last quit report back once the Host is up.
   const resumeTimer = setTimeout(() => void peers.resumeHandoffs().catch(() => 0), 1_500);
   store.setApprovalListener((reason, extra) => notifyUpdated(reason, extra));

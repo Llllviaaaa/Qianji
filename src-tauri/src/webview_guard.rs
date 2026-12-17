@@ -151,6 +151,11 @@ pub(crate) fn attach_webview_window(app: &AppHandle, window: &tauri::WebviewWind
     let app_handle = app.clone();
     let label_for_closure = label.clone();
     let result = window.with_webview(move |platform_webview| {
+        if let Err(err) =
+            crate::webview_permissions::allow_notifications(&platform_webview.controller())
+        {
+            log_line!("[webview] could not allow notifications on {label_for_closure}: {err}");
+        }
         if let Err(err) = register_process_failed_handler(
             app_handle,
             label_for_closure.clone(),
