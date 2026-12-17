@@ -150,6 +150,17 @@ describe("several Bots", () => {
     expect(systems()[0]).toContain("id=heartbeat");
   });
 
+  it("keeps the first Bot's chats its own when another Bot works in the same folder", async () => {
+    const bot = await create("代码审查", { purpose: "只看代码，不改代码。" });
+    const primary = await snapshot();
+    await call("bot.configure", { botId: bot.id, workspaceDir: primary.botCwd });
+    provider.requests.length = 0;
+    await say(primary.mainSessionId, "你好");
+    const soul = /<bot_soul>[\s\S]*<\/bot_soul>/.exec(systems()[0] ?? "")?.[0];
+    expect(soul).toBeDefined();
+    expect(soul).not.toContain("只看代码，不改代码。");
+  });
+
   it("runs two Bots at once and says which one changed", async () => {
     const bot = await create("资讯助理");
     const primary = await snapshot();

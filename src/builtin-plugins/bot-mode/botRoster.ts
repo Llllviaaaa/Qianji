@@ -49,6 +49,13 @@ export function rosterEntryOf(snapshot: BotSnapshot, listed?: BotRosterEntry): B
   };
 }
 
+/** Snapshots shown while a Bot's own is on its way: not to be read as its settings. */
+const openings = new WeakSet<BotSnapshot>();
+
+export function isOpening(snapshot: BotSnapshot): boolean {
+  return openings.has(snapshot);
+}
+
 /** What all Bots have in common is kept from the Bot being left; the rest waits for the Host. */
 function opening(entry: BotRosterEntry, from: BotSnapshot): BotSnapshot {
   const { features, connectorPlugins, connectorConfigs, connectors, awareness, virtualServer, computerStudio,
@@ -83,6 +90,8 @@ export function switchBot(entry: BotRosterEntry): void {
   if (from.mainSessionId !== "") visited.set(activeBotId(), { snapshot: from, memoryContent: botUiStore.get().memoryContent });
   supersedeBotSnapshot();
   botDataStore.set(opening(entry, from));
+  // The store keeps its own copy: that is what a reader gets
+  openings.add(botDataStore.get());
   patchBotUi({
     activeSessionId: null, activeView: "chat", modal: null, returnModal: null, moreMenuOpen: false,
     memoryContent: visited.get(entry.id)?.memoryContent ?? "",
@@ -92,8 +101,13 @@ export function switchBot(entry: BotRosterEntry): void {
   });
 }
 
+/** Counts reads of the list, so only the latest one is taken. */
+let reading = 0;
+
 /** Take the Host's list. If the Bot on screen is no longer in use, the first one takes its place. */
 export function applyRoster(bots: readonly BotRosterEntry[]): boolean {
+  // A list asked for before this one is older: it must not land after it
+  reading += 1;
   botRosterStore.set(bots);
   for (const id of visited.keys()) if (!bots.some((bot) => bot.id === id)) visited.delete(id);
   const current = bots.find((bot) => bot.id === activeBotId());
@@ -130,7 +144,6 @@ function restoreLast(bots: readonly BotRosterEntry[]): boolean {
   return true;
 }
 
-let reading = 0;
 export async function refreshRoster(rpc: BotRpcClient): Promise<void> {
   const read = ++reading;
   const result = await rpc.call("bot.roster.list", {}).catch(() => null);

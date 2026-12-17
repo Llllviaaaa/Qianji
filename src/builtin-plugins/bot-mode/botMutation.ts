@@ -3,7 +3,15 @@ import type { useFrontendService } from "@qianji/client";
 import { BotSwitchedError } from "./botScope";
 import { botUiStore, patchBotUi } from "./botUiAtoms";
 
-export function useBotMutation(navigation: ReturnType<typeof useFrontendService<"navigationService">>) {
+/**
+ * `sayWhy` shows the Host's own reason when it refuses: only for methods whose errors are
+ * written for people (the roster's), never ones that can echo command arguments.
+ */
+export function useBotMutation(
+  navigation: ReturnType<typeof useFrontendService<"navigationService">>,
+  options: { readonly sayWhy?: boolean } = {},
+) {
+  const { sayWhy = false } = options;
   return useCallback(async <T>(
     label: string,
     request: () => Promise<T> | undefined,
@@ -15,16 +23,18 @@ export function useBotMutation(navigation: ReturnType<typeof useFrontendService<
       if (pending.includes(key)) return null;
       patchBotUi({ pendingActions: [...pending, key] });
     }
+    let reason = "";
     try {
       const result = await request();
       if (result != null && confirmed(result)) return result;
     } catch (error) {
       if (error instanceof BotSwitchedError) return null;
-      // RPC errors can contain private command arguments. Report only the action.
+      // RPC errors can contain private command arguments. Report only the action, unless told otherwise.
+      if (sayWhy && error instanceof Error) reason = error.message;
     } finally {
       if (key) patchBotUi({ pendingActions: botUiStore.get().pendingActions.filter((id) => id !== key) });
     }
-    navigation?.showToast(`未能确认${label}，请检查连接后重试`, "error");
+    navigation?.showToast(reason !== "" ? `未能${label}：${reason}` : `未能确认${label}，请检查连接后重试`, "error");
     return null;
-  }, [navigation]);
+  }, [navigation, sayWhy]);
 }

@@ -167,12 +167,17 @@ export class BotRoster {
     return read.flat();
   }
 
-  /** A session of an added Bot is known by id, or by its folder once its chat has left the list. */
+  /**
+   * A session of an added Bot is known by id, or by its folder once its chat has left the list.
+   * The first Bot's own chats are its own whatever their folder: an added Bot may share it.
+   */
   forSession(sessionId: string, cwd?: string): BotStateStore {
     const children = [...this.children.values()];
-    const owner = children.find((store) => store.isBotSession(sessionId))
-      ?? (cwd ? children.find((store) => normalizeBotPath(store.botWorkspaceDir) === normalizeBotPath(cwd)) : undefined);
-    return owner ?? this.deps.primary;
+    const owner = children.find((store) => store.isBotSession(sessionId));
+    if (owner) return owner;
+    if (this.deps.primary.isBotSession(sessionId)) return this.deps.primary;
+    const byFolder = cwd ? children.find((store) => normalizeBotPath(store.botWorkspaceDir) === normalizeBotPath(cwd)) : undefined;
+    return byFolder ?? this.deps.primary;
   }
 
   private router(): BotStateStore {
@@ -294,7 +299,8 @@ export class BotRoster {
 
   private async stopWork(store: BotStateStore): Promise<void> {
     const harness = this.deps.harness();
-    for (const id of store.sessionIds()) if (harness.status(id).running) await harness.abort(id);
+    // A turn that will not stop must not leave the Bot half archived or half deleted
+    for (const id of store.sessionIds()) if (harness.status(id).running) await harness.abort(id).catch(() => undefined);
   }
 
   async setArchived(id: string, archived: boolean): Promise<void> {

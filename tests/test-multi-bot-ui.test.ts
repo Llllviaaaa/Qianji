@@ -4,7 +4,7 @@ import type { BotRpcClient } from "@qianji/client";
 import type { BotRosterEntry, BotSnapshotResult, ScheduledTaskInfo } from "@qianji/protocol";
 import { FALLBACK_BOT_SNAPSHOT } from "../src/builtin-plugins/bot-mode/botFallbackData";
 import { guardedBotRpc, refreshBotSnapshot } from "../src/builtin-plugins/bot-mode/botFeatureRpc";
-import { activeBotId, applyRoster, switchBot } from "../src/builtin-plugins/bot-mode/botRoster";
+import { activeBotId, applyRoster, botRosterStore, isOpening, refreshRoster, switchBot } from "../src/builtin-plugins/bot-mode/botRoster";
 import { BotSwitchedError } from "../src/builtin-plugins/bot-mode/botScope";
 import { applyScheduleTaskNotification, syncBotScheduledTasks } from "../src/builtin-plugins/bot-mode/botScheduleStore";
 import { BOT_TEMPLATES } from "../src/builtin-plugins/bot-mode/botTemplates";
@@ -123,6 +123,28 @@ describe("switching Bots", () => {
     switchBot(news);
     expect(applyRoster([main])).toBe(true);
     expect(activeBotId()).toBe("main");
+  });
+});
+
+describe("the roster", () => {
+  it("drops a list read before a newer one was taken, so a deleted Bot does not come back", async () => {
+    let answer = (_bots: BotRosterEntry[]) => {};
+    const pending = new Promise<{ bots: BotRosterEntry[] }>((resolve) => { answer = (bots) => resolve({ bots }); });
+    const { rpc } = client((method) => (method === "bot.roster.list" ? pending : snapshotOf(main)));
+    applyRoster([main, review]);
+    const reading = refreshRoster(rpc);
+    // The delete answers first, with the list without the Bot
+    applyRoster([main]);
+    answer([main, review]);
+    await reading;
+    expect(botRosterStore.get()?.map((b) => b.id)).toEqual(["main"]);
+  });
+
+  it("knows a Bot's stand-in snapshot from its own, so its settings are read from the Host", () => {
+    switchBot(news);
+    expect(isOpening(botDataStore.get())).toBe(true);
+    botDataStore.set(snapshotOf(news));
+    expect(isOpening(botDataStore.get())).toBe(false);
   });
 });
 
