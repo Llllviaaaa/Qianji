@@ -318,7 +318,8 @@ export function useBotController(ctx?: Context) {
   const triggerHandoff = useCallback(
     (payload: BotTaskHandoffPayload) => {
       const cwd = payload.targetCwd || workspaceService?.getSnapshot().cwd || "";
-      navigationService?.beginBotHandoff({ ...payload, targetCwd: cwd });
+      const { botId } = botDataStore.get();
+      navigationService?.beginBotHandoff({ ...payload, ...(botId ? { botId } : {}), targetCwd: cwd });
       if (payload.highlightFile) {
         void workbenchService?.openFile(payload.highlightFile, {
           cwd,

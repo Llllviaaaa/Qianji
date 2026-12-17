@@ -10,6 +10,8 @@ import { useEffect, useRef, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { ArrowLeft, ArrowUpRight, MonitorPlay, Plus } from "lucide-react";
 import { useFrontendService } from "@qianji/client";
+import { Select } from "@qianji/client-primitives";
+import { PRIMARY_BOT_ID } from "@qianji/protocol";
 import type { SettingsPageSlotProps, SlotComponentProps } from "@qianji/client-slots";
 import { directConnectorEntries } from "./botDirectConnectors";
 import { getMergedConnectorCatalog } from "./botConnectorCatalog";
@@ -17,12 +19,40 @@ import { featuresOf } from "./botFeatures";
 import { botSettingsTabOfPage } from "./botSettingsNavigator";
 import { isBotSettingsTab, resolveBotSettingsTabLabel } from "./botSettingsTabs";
 import { BotSettingsPaneContent } from "./BotSettingsPanes";
-import { openBotLiveView, openHostSettingsFromBot, useBotSnapshot, useBotUiState, type BotSettingsTab } from "./botStore";
+import { openBotLiveView, openHostSettingsFromBot, useBotController, useBotSnapshot, useBotUiState, type BotSettingsTab } from "./botStore";
 import { closeBotConnectorDrilldown } from "./botUiActions";
 import { useComputerStudioRuntimeSync } from "./computer-studio";
+import { useBotRoster } from "./botRoster";
+import { useBotRosterActions } from "./useBotRosterActions";
 import { useBotRuntimeSync } from "./useBotRuntimeSync";
 
 type PageProps = SlotComponentProps<SettingsPageSlotProps, "root">;
+
+/** The sections that differ from Bot to Bot. The others hold what all Bots share. */
+const PER_BOT_TABS: ReadonlySet<BotSettingsTab> = new Set(["general", "voice", "data"]);
+
+/** Names the Bot these settings are for, and switches to another, once there is more than one. */
+function BotSettingsTarget({ ctx }: { readonly ctx?: Context }): ReactElement | null {
+  const snapshot = useBotSnapshot();
+  const { refresh } = useBotController(ctx);
+  const actions = useBotRosterActions(ctx, refresh);
+  const bots = (useBotRoster() ?? []).filter((bot) => !bot.archived && bot.loadError === undefined);
+  if (bots.length < 2) return null;
+  return (
+    <label className="qj-bset-target">
+      <span>正在设置</span>
+      <Select
+        aria-label="正在设置的 Bot"
+        value={snapshot.botId ?? PRIMARY_BOT_ID}
+        options={bots.map((bot) => ({ value: bot.id, label: bot.displayName }))}
+        onValueChange={(id) => {
+          const bot = bots.find((item) => item.id === id);
+          if (bot) actions.open(bot);
+        }}
+      />
+    </label>
+  );
+}
 
 /** The page a section is drawn on: the section, with the header actions and the connector crumb. */
 export function BotSettingsPage({ ctx, page, renderFactory }: PageProps): ReactElement {
@@ -72,6 +102,7 @@ export function BotSettingsPage({ ctx, page, renderFactory }: PageProps): ReactE
 
   return (
     <div ref={rootRef} className="qj-bset-page" data-bot-settings-current={tab}>
+      {PER_BOT_TABS.has(tab) && <BotSettingsTarget ctx={ctx as Context | undefined} />}
       {(isConnectorDrilldown || hasActions) && (
         <div className="qj-bset-page-bar">
           {isConnectorDrilldown && (

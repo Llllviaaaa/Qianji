@@ -261,7 +261,7 @@ export function BotFeedInstructionsDialog(props: {
           rows={5}
           value={draft}
           onChange={(e) => onChangeDraft(e.target.value)}
-          placeholder="描述你希望千机关注的领域、信息密度与呈现风格…"
+          placeholder="描述你希望 Bot 关注的领域、信息密度与呈现风格…"
         />
 
         <div className="qj-muse-instructions-foot">

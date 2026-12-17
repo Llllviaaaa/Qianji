@@ -264,6 +264,7 @@ export class Schedule extends Service {
       taskName: task.name,
       cwd: task.cwd,
       ...(task.scope ? { scope: task.scope } : {}),
+      ...(task.botId ? { botId: task.botId } : {}),
       ...(preCreatedSession !== undefined ? { sessionId: preCreatedSession.id } : {}),
       trigger,
       status: "running",

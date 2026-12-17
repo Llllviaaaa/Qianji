@@ -1,5 +1,6 @@
 import { useCallback } from "react";
 import type { useFrontendService } from "@qianji/client";
+import { BotSwitchedError } from "./botScope";
 import { botUiStore, patchBotUi } from "./botUiAtoms";
 
 export function useBotMutation(navigation: ReturnType<typeof useFrontendService<"navigationService">>) {
@@ -17,7 +18,8 @@ export function useBotMutation(navigation: ReturnType<typeof useFrontendService<
     try {
       const result = await request();
       if (result != null && confirmed(result)) return result;
-    } catch {
+    } catch (error) {
+      if (error instanceof BotSwitchedError) return null;
       // RPC errors can contain private command arguments. Report only the action.
     } finally {
       if (key) patchBotUi({ pendingActions: botUiStore.get().pendingActions.filter((id) => id !== key) });

@@ -181,7 +181,7 @@ export function BotScheduledEditorForm(props: {
 
       <label className="qj-sched-field">
         <span className="qj-sched-label">执行指令 (Prompt)</span>
-        <textarea rows={3} className="qj-sched-textarea" value={prompt} onChange={(e) => { setManualPrompt(true); setPrompt(e.target.value); }} placeholder="详细描述希望千机按时为你执行的巡检、检索、整理或汇报任务…" />
+        <textarea rows={3} className="qj-sched-textarea" value={prompt} onChange={(e) => { setManualPrompt(true); setPrompt(e.target.value); }} placeholder="详细描述希望 Bot 按时为你执行的巡检、检索、整理或汇报任务…" />
       </label>
 
       <div className="qj-sched-field">

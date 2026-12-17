@@ -128,6 +128,7 @@ describe("Built-in question & permission full-stack plugins", () => {
         rpcHandlers.set(name, handler);
         return () => void rpcHandlers.delete(name);
       }
+      around(): () => void { return () => undefined; }
       methods(): string[] {
         return ["initialize", ...rpcHandlers.keys()];
       }

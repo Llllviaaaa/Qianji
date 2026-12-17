@@ -466,3 +466,173 @@
   justify-content: flex-end;
   gap: 8px;
 }
+
+/* ── The Bots and the form that makes one ──────────────────────────────── */
+
+.qj-bot-roster-head .qj-chan-head-title {
+  cursor: default;
+}
+
+.qj-bot-row-top {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.qj-bot-row-top .qj-chan-name {
+  flex: 1;
+}
+
+.qj-bot-row-status {
+  flex: none;
+  color: var(--qj-text-secondary);
+  font-size: var(--qj-fs-xs);
+}
+
+.qj-bot-row-status::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: var(--qj-status-success);
+  vertical-align: 1px;
+}
+
+.qj-bot-row-status.waiting::before {
+  background: var(--qj-status-warning);
+}
+
+.qj-chan-bot .qj-chan-link:disabled {
+  cursor: default;
+}
+
+.qj-chan-bot.archived .qj-chan-name {
+  color: var(--qj-text-secondary);
+}
+
+.qj-bot-more-popover button.qj-bot-menu-danger {
+  color: var(--qj-status-danger);
+}
+
+.qj-dialog-panel.qj-bot-form-dialog {
+  width: min(560px, calc(100vw - 32px));
+  max-width: none;
+}
+
+.qj-bot-form-templates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.qj-bot-form-templates button {
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--qj-border-default);
+  border-radius: var(--qj-radius-pill);
+  background: transparent;
+  color: var(--qj-text-secondary);
+  font: inherit;
+  font-size: var(--qj-fs-xs);
+  cursor: pointer;
+}
+
+.qj-bot-form-templates button:hover {
+  background: var(--qj-bg-hover);
+}
+
+.qj-bot-form-templates button[aria-checked="true"] {
+  border-color: var(--qj-text-primary);
+  color: var(--qj-text-primary);
+}
+
+.qj-bot-form-avatar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.qj-bot-form-looks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.qj-bot-form-shapes,
+.qj-bot-form-coats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.qj-bot-form-shapes button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--qj-radius-sm);
+  background: transparent;
+  cursor: pointer;
+}
+
+.qj-bot-form-shapes button:hover {
+  background: var(--qj-bg-hover);
+}
+
+.qj-bot-form-shapes button[aria-checked="true"] {
+  border-color: var(--qj-text-primary);
+}
+
+.qj-bot-form-coats button {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--coat-front) 50%, var(--coat-back) 50%);
+  cursor: pointer;
+}
+
+.qj-bot-form-coats button[aria-checked="true"] {
+  outline: 2px solid var(--qj-text-primary);
+  outline-offset: 2px;
+}
+
+.qj-bot-form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--qj-text-secondary);
+  font-size: var(--qj-fs-xs);
+}
+
+.qj-bset-target {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+  color: var(--qj-text-secondary);
+  font-size: var(--qj-fs-sm);
+}
+
+/* What belongs to a Bot is set in under its row. */
+.qj-chan-section > .qj-chan-head,
+.qj-chan-section > .qj-chan-search,
+.qj-chan-section > .qj-chan-scroll,
+.qj-chan-section > .qj-chan-sessions {
+  margin-left: 10px;
+}
+
+.qj-chan-section + .qj-chan-row,
+.qj-chan-row + .qj-chan-section {
+  margin-top: 4px;
+}
+
+.qj-bset-target > span {
+  flex: none;
+}

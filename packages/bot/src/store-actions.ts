@@ -95,10 +95,12 @@ export async function loadOrCreatePersistedBotState(params: {
   botWorkspaceDir: string;
   botSessionIds: Set<string>;
   config: BotStoreConfig;
+  /** Attach what the Bot shares with others before anything reads the state. */
+  adopt?: (state: PersistedBotState) => PersistedBotState;
 }): Promise<PersistedBotState> {
   const { stateFile, sessions, botWorkspaceDir, botSessionIds, config } = params;
   const fallbackModel = () => config.defaultModel?.();
-  const { current } = params;
+  const { current, adopt = (state) => state } = params;
   if (current) {
     const session = await ensureMainBotSession(sessions, botWorkspaceDir, botSessionIds, current.mainSessionId,
       () => current.modelConfig?.primary ?? fallbackModel());
@@ -106,8 +108,9 @@ export async function loadOrCreatePersistedBotState(params: {
     return current;
   }
 
-  const parsed = readSavedBotState(stateFile);
-  if (parsed) {
+  const saved = readSavedBotState(stateFile);
+  if (saved) {
+    const parsed = adopt(saved);
     const resolveModel = () => parsed.modelConfig?.primary ?? fallbackModel();
     parsed.connectorConfigs = ensureBotWorkspaceDefaults(parsed.connectorConfigs ?? buildDefaultConnectorsConfig());
     const mainSession = await ensureMainBotSession(sessions, botWorkspaceDir, botSessionIds, parsed.mainSessionId, resolveModel);
@@ -135,12 +138,12 @@ export async function loadOrCreatePersistedBotState(params: {
     return parsed;
   }
   const mainSession = await ensureMainBotSession(sessions, botWorkspaceDir, botSessionIds, undefined, fallbackModel);
-  const fresh = buildDefaultBotState({
+  const fresh = adopt(buildDefaultBotState({
     mainSessionId: mainSession.id,
     defaultCwd: botWorkspaceDir,
     displayName: config.displayName,
     avatarPreset: config.avatarPreset,
-  });
+  }));
   applyBotConfigOverlay(fresh, config);
   return fresh;
 }

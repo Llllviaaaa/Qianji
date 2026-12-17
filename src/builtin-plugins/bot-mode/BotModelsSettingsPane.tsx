@@ -1,3 +1,4 @@
+import { decodeBotModelKey, encodeBotModelKey } from "./botModelKey";
 import { backgroundModelAvailable, featuresOf } from "./botFeatures";
 /**
  * Native Bot Mode Model Routing & Provider Key Configuration Pane
@@ -14,15 +15,7 @@ import { useFrontendService } from "@qianji/client";
 import type { BoundRenderFactoryFn } from "@qianji/client-slots";
 import { useBotController, useBotSnapshot, useBotUiState } from "./botStore";
 
-export function encodeBotModelKey(ref?: { provider: string; model: string }): string {
-  return ref?.provider && ref?.model ? `${ref.provider}::${ref.model}` : "";
-}
-
-export function decodeBotModelKey(raw: string): { provider: string; model: string } | null {
-  const idx = raw.indexOf("::");
-  if (idx <= 0 || idx >= raw.length - 2) return null;
-  return { provider: raw.slice(0, idx), model: raw.slice(idx + 2) };
-}
+export { decodeBotModelKey, encodeBotModelKey } from "./botModelKey";
 
 export function BotModelsSettingsPane({
   ctx,

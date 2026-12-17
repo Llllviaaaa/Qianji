@@ -62,6 +62,10 @@ export interface BotHarnessHost extends BotNativeToolsHost {
   connectors?: NativeConnectors;
   reflect?: typeof reflectOnSettledTurn;
   isBotSession(sessionId: string): boolean;
+  /** Do a session's work as the Bot that owns it. */
+  enterSession?<T>(sessionId: string, cwd: string, fn: () => T): T;
+  /** Whether this Bot runs the patrol; only the first one does. */
+  runsPatrol?(): boolean;
   ensureLoaded(): Promise<PersistedBotState>;
   forPrompt?(state: PersistedBotState): PersistedBotState;
   readSoul(): string;
@@ -173,7 +177,8 @@ export class BotCompanionHarness implements Agents {
     };
     this.runs.set(session.id, run);
     const release = this.ctx.sessions.hold(session.id);
-    run.done = this.drive(session, run).finally(release);
+    const drive = () => this.drive(session, run);
+    run.done = (this.host.enterSession?.(session.id, session.header.cwd, drive) ?? drive()).finally(release);
   }
 
   private extractLatestUserText(session: Session): string {
@@ -283,6 +288,7 @@ export class BotCompanionHarness implements Agents {
         features: this.host.features?.availability(),
         activeModel: model,
         scheduledTasks: this.host.listScheduledTasks?.() ?? [],
+        runsPatrol: this.host.runsPatrol?.() ?? true,
         localSessionGranted: this.host.hasLocalSessionGrant?.(session.id) === true,
         channel: channelPromptFor(st, session.id),
       });

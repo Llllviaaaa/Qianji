@@ -34,7 +34,8 @@ export function BotStage(
 ): ReactElement {
   const { ctx, cwd = "" } = props;
   const ui = useBotUiState();
-  const features = featuresOf(useBotSnapshot());
+  const snapshot = useBotSnapshot();
+  const features = featuresOf(snapshot);
   const studioUi = useComputerStudioUi();
   const navigationService = useFrontendService("navigationService", ctx);
   useBotRuntimeSync(ctx);
@@ -87,7 +88,8 @@ export function BotStage(
       data-testid="bot-stage"
       onPointerMove={(event) => applyStageGazeMove(event.clientX, event.clientY, event.currentTarget)}
     >
-      <div className="qj-bot-workspace-frame">
+      {/* A fresh frame for each Bot: what the last one was doing must not play out on the next. */}
+      <div key={snapshot.botId ?? "main"} className="qj-bot-workspace-frame">
         <div id="bot-center-wrap" className="qj-bot-center-wrap">
           {showSplitChat && (
             <>

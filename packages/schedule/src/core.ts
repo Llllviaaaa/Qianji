@@ -19,6 +19,8 @@ export interface ScheduledTask {
   runAt?: number;
   /** Optional target mode scope (`"agent"` or `"bot"`). */
   scope?: ScheduleScope;
+  /** The Bot that owns the task, when `scope` is `"bot"`. Absent for the first Bot. */
+  botId?: string;
   hour: number;
   minute: number;
   /** 0 = Sunday … 6 = Saturday, for `weekly`. */
@@ -43,6 +45,7 @@ export interface ScheduledRun {
   taskName: string;
   cwd?: string;
   scope?: ScheduleScope;
+  botId?: string;
   trigger: "scheduled" | "manual";
   status: RunStatus;
   startedAt: number;
@@ -113,6 +116,8 @@ export function validateTask(input: Partial<ScheduledTask>, previous?: Scheduled
         ? previous.scope
         : undefined;
 
+  const resolvedBotId = input.botId ?? previous?.botId;
+
   return {
     id: text(input.id, "id", 120),
     name: text(input.name, "name", 200),
@@ -122,6 +127,7 @@ export function validateTask(input: Partial<ScheduledTask>, previous?: Scheduled
     ...(resolvedInterval === undefined ? {} : { intervalMinutes: resolvedInterval }),
     ...(resolvedRunAt === undefined ? {} : { runAt: resolvedRunAt }),
     ...(resolvedScope === undefined ? {} : { scope: resolvedScope }),
+    ...(resolvedBotId === undefined ? {} : { botId: text(resolvedBotId, "botId", 120) }),
     hour: integer(input.hour ?? previous?.hour ?? 9, "hour", 0, 23),
     minute: integer(input.minute ?? previous?.minute ?? 0, "minute", 0, 59),
     weekday: integer(input.weekday ?? previous?.weekday ?? 1, "weekday", 0, 6),

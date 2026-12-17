@@ -274,12 +274,18 @@ export const botDataStore: typeof rawData = {
       rawUi.set(visibleAccountUi({ ...ui, pluginConnectors }, state, rawUi.get()));
     }
     rawData.set(visibleSnapshot(state));
+    // The main chat of an added Bot goes by its session id, which a reset or a moved workspace changes.
+    if (state.botId !== undefined && state.botId === prev.botId && state.mainSessionId !== prev.mainSessionId &&
+      rawUi.get().activeSessionId === prev.mainSessionId) {
+      rawUi.set({ ...rawUi.get(), activeSessionId: state.mainSessionId, sending: false });
+    }
   },
 };
 
 /** Only the fresh bot.getSnapshot response owns availability. Mutation replies can arrive out of order. */
 export function applyBotActionSnapshot(snapshot: BotSnapshot) {
   const current = botDataStore.get();
+  if (snapshot.botId !== current.botId) return;
   const before = featuresOf(current);
   const flags = featuresOf(snapshot);
   if ((Object.keys(flags) as BotFeature[]).some(key => before[key] !== flags[key])) return;
@@ -324,8 +330,24 @@ export function updateBotDraft(session: string | null, update: (draft: BotDraft)
   });
 }
 
+/**
+ * The key of the current Bot's main chat: `null` for the first Bot, the session
+ * id for the others. Drafts, uploads and sends keyed by it cannot reach another Bot.
+ */
+export function mainChatKey(): string | null {
+  const { botId, mainSessionId } = botDataStore.get();
+  return botId === undefined ? null : mainSessionId;
+}
+
+/** The main chat's draft, whether or not that chat is on screen. */
+export function mainChatDraft(ui: BotUiState): BotDraft | undefined {
+  const key = mainChatKey();
+  return ui.activeSessionId === key ? ui : ui.savedDrafts.get(key);
+}
+
 export function patchBotUi(patch: Partial<BotUiState>): void {
-  const activeSessionId = patch.activeSessionId === botDataStore.get().mainSessionId ? null : patch.activeSessionId;
+  const isMain = patch.activeSessionId === null || patch.activeSessionId === botDataStore.get().mainSessionId;
+  const activeSessionId = isMain ? mainChatKey() : patch.activeSessionId;
   botUiStore.set((prev) => ({
     ...prev,
     ...switchDraft(prev, activeSessionId),

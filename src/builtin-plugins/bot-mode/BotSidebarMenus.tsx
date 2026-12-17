@@ -1,7 +1,7 @@
 /** Popover menus of the channel sidebar: add, filter, channel row and group row. */
 import { useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { Check } from "lucide-react";
-import { BOT_CHANNEL_COLORS, type BotChannelColor, type BotSideGroup, type BotSideThreadInfo } from "@qianji/protocol";
+import { BOT_CHANNEL_COLORS, type BotChannelColor, type BotRosterEntry, type BotSideGroup, type BotSideThreadInfo } from "@qianji/protocol";
 import type { BotChannelView } from "./botChannelsModel";
 
 const COLOR_LABELS: Record<BotChannelColor, string> = {
@@ -179,6 +179,28 @@ export function GroupMenuItems(props: {
       <Item onClick={props.onRename}>重命名分组</Item>
       <DeleteItem what={`分组 ${props.group.name}`} onDelete={props.onDelete} />
       <div className="qj-chan-menu-caption">组内频道会保留</div>
+    </>
+  );
+}
+
+/** What can be done with a Bot from its row. The first Bot is always there, so it can only be edited. */
+export function BotMenuItems(props: {
+  readonly bot: BotRosterEntry;
+  readonly onEdit: () => void;
+  readonly onArchive: (archived: boolean) => void;
+  readonly onDelete: () => void;
+}): ReactElement {
+  const { bot } = props;
+  return (
+    <>
+      {bot.loadError === undefined && !bot.archived && <Item onClick={props.onEdit}>编辑 Bot</Item>}
+      {!bot.isPrimary && (
+        <>
+          <Item onClick={() => props.onArchive(!bot.archived)}>{bot.archived ? "恢复" : "归档"}</Item>
+          <div className="qj-chan-menu-sep" />
+          <Item danger onClick={props.onDelete}>删除…</Item>
+        </>
+      )}
     </>
   );
 }

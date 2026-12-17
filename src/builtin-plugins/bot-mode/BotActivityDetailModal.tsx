@@ -31,6 +31,7 @@ import {
 import { useBotRpcService } from "@qianji/client";
 import { Markdown } from "@qianji/client-primitives";
 import type { BotActivityGetTraceResult, BotActivityEntry, BotActivityTraceStep } from "@qianji/protocol";
+import { botParams } from "./botScope";
 import { formatStepDuration, openBotFilePreview, patchBotUi, useBotController, useBotSnapshot, useBotUiState } from "./botStore";
 
 function buildHonestFallbackSteps(entry: BotActivityEntry): readonly BotActivityTraceStep[] {
@@ -150,10 +151,10 @@ export function BotActivityDetailModal({ ctx }: { readonly ctx?: Context }): Rea
     if (!rpcService || entryId === "") return undefined;
     let cancelled = false;
     rpcService
-      .call("bot.activity.getTrace", {
+      .call("bot.activity.getTrace", botParams("bot.activity.getTrace", {
         activityId: entryId,
         ...(entrySessionId ? { sessionId: entrySessionId } : {}),
-      })
+      }))
       .then((res) => {
         if (cancelled || !res) return;
         setTraceRes(res);

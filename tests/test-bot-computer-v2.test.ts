@@ -59,6 +59,7 @@ class SpyRpc extends Service implements RpcService {
   constructor(ctx: Context) {
     super(ctx, "rpc");
   }
+  around(): () => void { return () => undefined; }
   method(name: string, handler: RpcHandler): () => void {
     this.handlers.set(name, handler);
     return () => {

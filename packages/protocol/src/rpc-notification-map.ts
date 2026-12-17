@@ -28,6 +28,8 @@ import type {
 export interface BotUpdatedNotification {
   reason: string;
   ts: number;
+  /** The Bot that changed. Absent for the first Bot and for what all Bots share. */
+  botId?: string;
   [detail: string]: unknown;
 }
 

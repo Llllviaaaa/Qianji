@@ -87,6 +87,8 @@ export interface BotSideThreadInfo {
 
 export interface BotTaskHandoffPayload {
   id: string;
+  /** The Bot that handed the task over; absent for the first one. */
+  botId?: string;
   title: string;
   kindLabel: string;
   summary: string;
@@ -364,6 +366,8 @@ export const BOT_FEATURE_VIEW_ROUTES = {
 export type BotFeatureViewKey = keyof typeof BOT_FEATURE_VIEW_ROUTES;
 
 export interface BotSnapshotResult {
+  /** The Bot this describes. Absent for the first Bot. */
+  botId?: string;
   /** Live registrations. Absent on older hosts. */
   features?: BotFeatureAvailability;
   /** Mounted connector implementations, independent of saved account preferences. */

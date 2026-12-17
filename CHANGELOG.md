@@ -4,6 +4,7 @@ Notable user-facing changes are documented in this file.
 
 ## Unreleased
 
+- You can have several Bots. Each has its own name, avatar, persona, memory, model, chats, channels, goals, scheduled tasks, approvals and folder, and they can work at the same time; connector accounts, plugins and the computer are shared. The sidebar lists them all with their latest words and whether one is running or waiting for your approval, and the open one shows its channels and sessions beneath it. + makes one, blank or from a template; the ⋯ menu edits, archives or deletes it. Your current Bot stays as it is and is the first in the list. Heartbeat (主动巡检) stays with that first Bot.
 - Sidebar search also finds text inside conversations and marks the match. ↑ and ↓ move through the results and Enter opens one; when nothing matches, 搜索已归档会话 searches the archive instead. Deleting a conversation asks first, and archiving a project's chats says how many; while you search, it archives only the matches.
 - The composer sends a message once, even if you press Enter again or switch conversations meanwhile. It waits for pasted images before sending, and does not send while an `@` file lookup or an input-method composition is unfinished. The home composer shows its send and newline keys.
 - The project picker on the home page can be searched and used from the keyboard, and shows each project's full path. Quick prompts add their text after your draft once instead of replacing it; only the ones marked 直接发送 send right away.
