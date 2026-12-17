@@ -129,12 +129,17 @@ function Composer(props: {
     setPictures(next);
   };
   const picker = useRef<HTMLInputElement>(null);
+  const [reading, setReading] = useState(0);
   const addFiles = (files: readonly File[]) => {
     if (files.length === 0) return;
     const before = imageDrafts.get(props.groupId) ?? [];
+    setReading((n) => n + 1);
     void readGroupImages(files, BOT_GROUP_IMAGE_LIMIT - before.length, props.onError).then((read) => {
-      if (read.length > 0) setImages([...(imageDrafts.get(props.groupId) ?? []), ...read]);
-    });
+      // Another paste may have landed while these were read: the limit holds over both
+      const all = [...(imageDrafts.get(props.groupId) ?? []), ...read];
+      if (all.length > BOT_GROUP_IMAGE_LIMIT) props.onError(`一条消息最多 ${BOT_GROUP_IMAGE_LIMIT} 张图片`);
+      if (read.length > 0) setImages(all.slice(0, BOT_GROUP_IMAGE_LIMIT));
+    }).finally(() => setReading((n) => n - 1));
   };
   const [pick, setPick] = useState(0);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -152,18 +157,21 @@ function Composer(props: {
     setCaret(at);
     requestAnimationFrame(() => box.current?.setSelectionRange(at, at));
   };
-  const empty = text.trim() === "" && images.length === 0;
+  // Images still being read would be left out: wait for them
+  const empty = (text.trim() === "" && images.length === 0) || reading > 0;
   const send = () => {
     const value = text.trim();
     const sending = images;
-    if (value === "" && sending.length === 0) return;
+    if (empty) return;
     setText("");
     setImages([]);
     setCaret(0);
     void props.onSend(value, sending).then((sent) => {
       if (sent) return;
-      setText(value);
-      setImages(sending);
+      // Put it back ahead of whatever was typed or added since
+      const typed = drafts.get(props.groupId) ?? "";
+      setText(typed === "" ? value : `${value}\n${typed}`);
+      setImages([...sending, ...(imageDrafts.get(props.groupId) ?? [])].slice(0, BOT_GROUP_IMAGE_LIMIT));
     });
   };
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {

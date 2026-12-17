@@ -56,29 +56,51 @@ export function PendingImages(props: {
   );
 }
 
-/** Read images, kept while Qianji runs: they do not change. */
+/** Images read lately, kept since they do not change; the oldest go past this many. */
+const KEPT_IMAGES = 24;
 const loaded = new Map<string, string>();
+
+function keep(id: string, url: string): void {
+  loaded.delete(id);
+  loaded.set(id, url);
+  for (const old of loaded.keys()) {
+    if (loaded.size <= KEPT_IMAGES) break;
+    loaded.delete(old);
+  }
+}
 
 function GroupImage(props: { readonly ctx?: Context; readonly groupId: string; readonly image: BotGroupImage; readonly onOpen: (url: string) => void }): ReactElement {
   const { ctx, groupId, image, onOpen } = props;
   const rpc = useBotRpcService(ctx);
   const [url, setUrl] = useState<string | null>(() => loaded.get(image.id) ?? null);
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (loaded.has(image.id) || !rpc) return undefined;
     let current = true;
     void rpc.call("bot.group.image", { id: groupId, imageId: image.id }).then(
       (res) => {
         const made = dataUrl(res);
-        loaded.set(image.id, made);
+        keep(image.id, made);
         if (current) setUrl(made);
       },
       () => { if (current) setFailed(true); },
     );
     return () => { current = false; };
-  }, [rpc, groupId, image.id]);
+  }, [rpc, groupId, image.id, attempt]);
 
-  if (failed) return <span className="qj-bot-group-image missing">图片已不存在</span>;
+  if (failed) {
+    // Gone, or not reachable just now (a reconnect): another try costs nothing
+    return (
+      <button
+        type="button"
+        className="qj-bot-group-image missing"
+        onClick={() => { setFailed(false); setAttempt((n) => n + 1); }}
+      >
+        图片没有载入，点此重试
+      </button>
+    );
+  }
   if (url === null) return <span className="qj-bot-group-image loading" aria-label="正在载入图片" />;
   return (
     <button type="button" className="qj-bot-group-image" onClick={() => onOpen(url)} aria-label={`查看${image.name ?? "图片"}`}>

@@ -6,6 +6,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { writeFileAtomic } from "@qianji/kernel";
+import type { ModelInfo, ProviderInfo } from "@qianji/llm";
 import {
   BOT_GROUP_IMAGE_BYTES, BOT_GROUP_IMAGE_LIMIT, BOT_GROUP_IMAGE_TYPES, isRecord,
   type BotGroupImage, type BotGroupImageUpload,
@@ -23,8 +24,9 @@ export function checkUploads(raw: unknown): BotGroupImageUpload[] {
   return raw.map((item) => {
     if (!isRecord(item) || typeof item.mimeType !== "string" || typeof item.data !== "string") throw new Error("图片格式不对");
     if (!(BOT_GROUP_IMAGE_TYPES as readonly string[]).includes(item.mimeType)) throw new Error("只支持 PNG、JPEG、GIF 和 WebP 图片");
-    // Base64 is a third larger than the bytes it holds
-    if (item.data.length * 0.75 > BOT_GROUP_IMAGE_BYTES) {
+    // Base64 holds 3 bytes in every 4 characters, less its padding
+    const padding = item.data.endsWith("==") ? 2 : item.data.endsWith("=") ? 1 : 0;
+    if ((item.data.length / 4) * 3 - padding > BOT_GROUP_IMAGE_BYTES) {
       throw new Error(`图片不能超过 ${Math.round(BOT_GROUP_IMAGE_BYTES / 1024 / 1024)} MB`);
     }
     return { mimeType: item.mimeType, data: item.data, ...(typeof item.name === "string" ? { name: item.name.slice(0, 120) } : {}) };
@@ -70,4 +72,34 @@ export class GroupFiles {
   dropGroup(groupId: string): void {
     rmSync(this.folder(groupId), { recursive: true, force: true });
   }
+}
+
+/** What the vision check needs from the LLM service. */
+export interface ModelCatalog {
+  listProviders(): ProviderInfo[];
+  listModels(provider: string, signal?: AbortSignal): Promise<ModelInfo[]>;
+}
+
+const SEEN_FOR_MS = 10 * 60 * 1000;
+
+/**
+ * Whether a model can be sent images. Its listed `input` decides; with none listed, only the
+ * Anthropic API is taken to read them (every Claude model does). Unknown means no: an image a
+ * model refuses stays in that Bot's group chat and fails every turn after it.
+ */
+export function visionCheck(catalog: () => ModelCatalog | undefined): (model: { provider: string; model: string }) => Promise<boolean> {
+  const known = new Map<string, { sees: boolean; at: number }>();
+  return async (model) => {
+    const key = `${model.provider}\u0000${model.model}`;
+    const hit = known.get(key);
+    if (hit && Date.now() - hit.at < SEEN_FOR_MS) return hit.sees;
+    const llm = catalog();
+    if (!llm) return false;
+    const provider = llm.listProviders().find((p) => p.id === model.provider);
+    const models = await llm.listModels(model.provider, AbortSignal.timeout(5_000)).catch(() => []);
+    const input = models.find((m) => m.id === model.model)?.input;
+    const sees = input ? input.includes("image") : provider?.api === "anthropic";
+    known.set(key, { sees, at: Date.now() });
+    return sees;
+  };
 }

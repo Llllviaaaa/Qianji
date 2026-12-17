@@ -30,6 +30,7 @@ import { checkConnectorTool } from "./connector-tool-approval.ts";
 import { listConnectorsForPlugin } from "./connectors/plugin-identity.ts";
 import { BotStateStore, type BotStoreConfig } from "./store.ts";
 import { BotGroups } from "./bot-groups.ts";
+import { visionCheck } from "./bot-group-files.ts";
 import { registerBotGroupsRpc } from "./bot-groups-rpc.ts";
 import { BotPeers } from "./bot-peers.ts";
 import { BotRoster, registerBotRosterRpc } from "./bot-roster.ts";
@@ -147,6 +148,7 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
     harness: () => botHarness,
     inUse: () => roster.inUse(),
     defaultModel: () => storeConfig.defaultModel?.(),
+    seesImages: visionCheck(() => ctx.get("llm")),
     notify: notifyUpdated,
   });
   const peers = new BotPeers({

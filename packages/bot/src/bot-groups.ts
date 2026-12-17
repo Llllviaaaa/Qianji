@@ -63,6 +63,8 @@ export interface BotGroupsDeps {
   harness: () => PeerHarness;
   inUse(): Promise<BotPeer[]>;
   defaultModel: () => { provider: string; model: string } | undefined;
+  /** Whether this model may be sent images; without it, none are sent. */
+  seesImages?(model: { provider: string; model: string }): Promise<boolean>;
   notify(reason: string, extra?: Record<string, unknown>): void;
 }
 
@@ -266,6 +268,7 @@ export class BotGroups {
       const sessionId = rec.backing[botId];
       delete rec.backing[botId];
       delete rec.seen[botId];
+      if (rec.readFrom) delete rec.readFrom[botId];
       if (!sessionId) continue;
       if (this.turns.get(rec.id)?.speaking === botId) await this.deps.harness().abort(sessionId).catch(() => undefined);
       await this.deps.sessions.delete(sessionId).catch(() => false);
@@ -368,18 +371,27 @@ export class BotGroups {
         return;
       }
       turns.stopped = false;
+      // Speaking from here on, so 停止 reaches it while its turn is being set up
+      turns.speaking = next;
       const members = await this.members(rec);
       const bot = members.find((m) => m.id === next);
-      if (!bot || !this.records.includes(rec)) continue;
-      turns.speaking = bot.id;
+      const again = turns.retrying.has(next);
+      // Queued again for a message it has read meanwhile: nothing new, no turn
+      const unread = rec.messages.slice(rec.seen[next] ?? 0).some((m) => m.from !== next && m.from !== "system");
+      if (!bot || !this.records.includes(rec) || turns.stopped || (!unread && !again)) {
+        turns.speaking = undefined;
+        continue;
+      }
       this.deps.notify("group-changed", { groupId: rec.id });
       let answer = "";
       let finished = false;
       try {
-        const again = turns.retrying.delete(bot.id);
+        turns.retrying.delete(bot.id);
         ({ answer, finished } = await this.speak(rec, bot, members, again));
         if (turns.stopped) finished = false;
         const cut = turns.stopped ? "（已停止）" : "（没有答完）";
+        // A group deleted, or a Bot that left, mid-turn has nothing to post to
+        if (!this.records.includes(rec) || !rec.memberIds.includes(bot.id)) throw new Error("已离开群组");
         this.post(rec, answer === ""
           ? { from: bot.id, name: bot.name, text: turns.stopped ? "（已停止。）" : "（没有回答。）", failed: true }
           : finished
@@ -454,12 +466,16 @@ export class BotGroups {
       "",
       "轮到你在群里回复。直接写要说的话，简短，不要复述别人说过的。需要某个成员接着做时，在回复里写 @名称；没有就不要 @ 任何人。",
     ].join("\n");
-    // The newest images it has not seen, after the text that names them
-    const pictures = fresh.flatMap((m) => m.images ?? []).slice(-SHOWN_IMAGES).flatMap((image) => {
+    // The newest images it has not seen, after the text that names them, if its model reads images
+    const sent = fresh.flatMap((m) => m.images ?? []);
+    const model = session.state().model;
+    const sees = sent.length > 0 && model !== undefined && (await this.deps.seesImages?.(model).catch(() => false)) === true;
+    const pictures = (sees ? sent.slice(-SHOWN_IMAGES) : []).flatMap((image) => {
       const data = this.files.read(rec.id, image);
       return data === undefined ? [] : [{ type: "image" as const, data, mimeType: image.mimeType }];
     });
-    harness.prompt(session, [{ type: "text", text: input }, ...pictures]);
+    const blind = sent.length > 0 && !sees ? "\n（你的模型不能看图，只知道发了图；需要图里的内容时请用户用文字说明。）" : "";
+    harness.prompt(session, [{ type: "text", text: input + blind }, ...pictures]);
     await harness.idle(session.id);
     const after = await this.deps.sessions.get(session.id);
     return { answer: lastAnswer(after), finished: turnFinished(after) };
@@ -473,8 +489,9 @@ export function turnFinished(session: { readonly events: readonly { type: string
     const event = events[i];
     if (event?.type === "user") return true;
     if (event?.type === "assistant") {
+      // Anything else was cut: aborted, an error, the length limit, or a stop between tool calls
       const stop = isRecord(event.data) ? event.data.stop : undefined;
-      return stop !== "aborted" && stop !== "error";
+      return stop === "stop" || stop === "refusal";
     }
   }
   return true;

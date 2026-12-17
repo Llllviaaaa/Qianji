@@ -56,11 +56,14 @@ export function rosterEntryOf(snapshot: BotSnapshot, listed?: BotRosterEntry): B
   };
 }
 
-/** Snapshots shown while a Bot's own is on its way: not to be read as its settings. */
-const openings = new WeakSet<BotSnapshot>();
+/**
+ * Marks a snapshot shown while a Bot's own is on its way: not to be read as its settings.
+ * A symbol key survives the spread copies made when parts of it change; the Host's never has it.
+ */
+const OPENING = Symbol("bot-opening");
 
 export function isOpening(snapshot: BotSnapshot): boolean {
-  return openings.has(snapshot);
+  return (snapshot as unknown as Record<symbol, unknown>)[OPENING] === true;
 }
 
 /** What all Bots have in common is kept from the Bot being left; the rest waits for the Host. */
@@ -96,9 +99,7 @@ export function switchBot(entry: BotRosterEntry): void {
   if (entry.id === activeBotId()) return;
   if (from.mainSessionId !== "") visited.set(activeBotId(), { snapshot: from, memoryContent: botUiStore.get().memoryContent });
   supersedeBotSnapshot();
-  botDataStore.set(opening(entry, from));
-  // The store keeps its own copy: that is what a reader gets
-  openings.add(botDataStore.get());
+  botDataStore.set({ ...opening(entry, from), [OPENING]: true } as BotSnapshot);
   patchBotUi({
     activeSessionId: null, activeView: "chat", modal: null, returnModal: null, moreMenuOpen: false,
     memoryContent: visited.get(entry.id)?.memoryContent ?? "",

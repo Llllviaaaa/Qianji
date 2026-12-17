@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { LlmRequest, StreamChunk } from "@qianji/llm";
 import { BOT_GROUP_HOP_LIMIT, mentionedNames, type BotGroupInfo, type BotGroupSearchHit, type BotGroupView, type BotRosterEntry, type BotSnapshotResult } from "@qianji/protocol";
 import { ScriptedProvider, textReply } from "@qianji/testkit";
-import { startE2eHost, type E2eHost } from "../packages/host/test/e2e-host.ts";
+import { E2E_MODEL, startE2eHost, type E2eHost } from "../packages/host/test/e2e-host.ts";
 import { connectHarness, type HarnessConnection } from "../src/lib/harnessClient";
 
 const token = "example-bot-groups-token";
@@ -231,6 +231,10 @@ describe("group chats", () => {
   });
 
   it("takes images with a message, shows them to the Bot that answers, and deletes them with the group", async () => {
+    // The model the Bots run on is listed as reading images
+    Object.assign(provider, {
+      listModels: async () => [{ id: E2E_MODEL.model, input: ["text", "image"] }],
+    });
     const id = await setUp();
     const png = Buffer.from("89504e470d0a1a0a", "hex").toString("base64");
     await expect(call("bot.group.send", { id, text: "看", images: [{ mimeType: "text/plain", data: png }] })).rejects.toThrow("只支持");
@@ -254,6 +258,42 @@ describe("group chats", () => {
     expect(existsSync(folder)).toBe(true);
     await call("bot.group.delete", { id });
     expect(existsSync(folder)).toBe(false);
+  });
+
+  it("tells a Bot whose model cannot read images that one was sent, without sending it", async () => {
+    const id = await setUp();
+    const png = Buffer.from("89504e470d0a1a0a", "hex").toString("base64");
+    await call("bot.group.send", { id, text: "看图", images: [{ mimeType: "image/png", data: png }] });
+    await quiet(id);
+    const asked = provider.requests.filter((r) => isChat(r) && whose(r) === "代码审查").at(-1);
+    const content = JSON.stringify(asked?.messages.at(-1));
+    expect(content).toContain("（附图 1 张）");
+    expect(content).toContain("不能看图");
+    expect(content).not.toContain(`"type":"image"`);
+  });
+
+  it("does not post for a Bot taken out of the group while it answers", async () => {
+    const id = await setUp();
+    let release = () => {};
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    respond = (request) => {
+      if (!isChat(request)) return textReply("{}");
+      return (async function* () {
+        await held;
+        yield { type: "text-delta" as const, index: 0, text: "说完了" };
+        yield { type: "finish" as const, reason: "stop" as const };
+      })();
+    };
+    await call("bot.group.send", { id, text: "问一下" });
+    await until(() => provider.requests.some((r) => isChat(r) && whose(r) === "代码审查"));
+    const info = (await call<{ groups: BotGroupInfo[] }>("bot.group.list")).groups.find((g) => g.id === id);
+    const others = info?.memberIds.filter((m) => m !== info.memberIds[0]) ?? [];
+    const removing = call("bot.group.update", { id, memberIds: others });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    release();
+    await removing;
+    const g = await quiet(id);
+    expect(g.messages.filter((m) => m.from === info?.memberIds[0])).toEqual([]);
   });
 
   it("offers a Bot in a group bot_ask but not bot_handoff, whose result could not come back to the group", async () => {
