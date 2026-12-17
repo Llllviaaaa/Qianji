@@ -2,6 +2,7 @@ import { useBotRuntimeSync } from "./useBotRuntimeSync";
 import { followPointer } from "./followPointer";
 import {
   useEffect,
+  useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
@@ -18,6 +19,7 @@ export { installNativeConnectorSections } from "./BotNativeConnectorSections";
 import { featuresOf } from "./botFeatures";
 import { BotGroupChat } from "./BotGroupChat";
 import { BotModals } from "./BotModals";
+import { useNarrowStage } from "./useNarrowStage";
 import {
   botUiStore,
   clampSplitChatWidth,
@@ -42,6 +44,8 @@ export function BotStage(
   useBotRuntimeSync(ctx);
   useComputerStudioRuntimeSync(ctx);
   const [draggingSplit, setDraggingSplit] = useState(false);
+  const stage = useRef<HTMLElement>(null);
+  const narrow = useNarrowStage(stage);
 
   useEffect(() => {
     if (navigationService === undefined) return undefined;
@@ -83,16 +87,23 @@ export function BotStage(
 
   return (
     <section
+      ref={stage}
       id="pane-bot"
       className="qj-bot-stage"
       data-right-closed={showRight ? "false" : "true"}
+      data-narrow={narrow ? "true" : undefined}
       data-bot-view={ui.activeView}
       data-testid="bot-stage"
       onPointerMove={(event) => applyStageGazeMove(event.clientX, event.clientY, event.currentTarget)}
     >
       {/* A fresh frame for each Bot: what the last one was doing must not play out on the next. */}
       <div key={snapshot.botId ?? "main"} className="qj-bot-workspace-frame">
-        <div id="bot-center-wrap" className="qj-bot-center-wrap">
+        <div
+          id="bot-center-wrap"
+          className="qj-bot-center-wrap"
+          // Over the chat, the panel closes when you go back to the chat
+          onPointerDown={narrow && showRight ? () => patchBotUi({ rightPanelOpen: false }) : undefined}
+        >
           {showSplitChat && (
             <>
               <div
@@ -125,7 +136,10 @@ export function BotStage(
           {ui.activeView === "library" && <BotFeatureView ctx={ctx} view={features.files ? "files" : "space-list"} />}
         </div>
 
-        <div id="bot-right-wrap" className={showRight ? "qj-bot-right-wrap" : "qj-bot-right-wrap closed"}>
+        <div
+          id="bot-right-wrap"
+          className={`qj-bot-right-wrap${showRight ? "" : " closed"}${narrow ? " overlay" : ""}`}
+        >
           <BotCompanionPanel ctx={ctx} />
         </div>
       </div>

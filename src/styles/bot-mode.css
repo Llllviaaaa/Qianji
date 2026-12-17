@@ -930,6 +930,21 @@
   pointer-events: none;
 }
 
+/* A narrow window: opened, the panel lays over the chat instead of squeezing it */
+.qj-bot-workspace-frame { position: relative; }
+
+.qj-bot-right-wrap.overlay {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  max-width: 100%;
+  box-shadow: var(--qj-shadow-float);
+}
+
+.qj-bot-right-wrap.overlay.closed { box-shadow: none; }
+
 .qj-bot-sheet {
   position: relative;
   width: 360px;
