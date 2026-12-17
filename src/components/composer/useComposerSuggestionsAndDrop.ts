@@ -1,7 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type ClipboardEvent } from "react";
 import { useSyncOnChange } from "../../hooks/useSyncOnChange";
-import { imageAttachmentFromBlob } from "../../lib/attachments";
-import type { AttachmentPayload, SlashCommand, WorkspaceDirEntry } from "../../types";
+import type { SlashCommand, WorkspaceDirEntry } from "../../types";
 import { filterAndRankSlashCommands } from "./ComposerSuggestionMenus";
 import { MAX_COMMAND_MATCHES, MAX_MENTION_RESULTS } from "./composerHelpers";
 import { isTauriDesktop } from "../../lib/tauriRuntime";
@@ -17,7 +16,7 @@ export interface UseComposerSuggestionsAndDropOptions {
   textareaRef: React.RefObject<HTMLTextAreaElement | null>;
   suggestionMenuRef: React.RefObject<HTMLDivElement | null>;
   onAttachFiles?: (paths: string[]) => void;
-  onAttachPayloads?: (attachments: AttachmentPayload[]) => void;
+  onAttachImages?: (files: File[]) => void;
   onSearchFiles?: (query: string, signal: AbortSignal) => Promise<WorkspaceDirEntry[]>;
 }
 
@@ -32,13 +31,13 @@ export function useComposerSuggestionsAndDrop({
   textareaRef,
   suggestionMenuRef,
   onAttachFiles,
-  onAttachPayloads,
+  onAttachImages,
   onSearchFiles,
 }: UseComposerSuggestionsAndDropOptions) {
   const [suggestionIndex, setSuggestionIndex] = useState(0);
   const [suggestionsDismissedFor, setSuggestionsDismissedFor] = useState<string | null>(null);
   const suggestionsId = useId();
-  const [fileResults, setFileResults] = useState<{ query: string; entries: WorkspaceDirEntry[] } | null>(null);
+  const [fileResults, setFileResults] = useState<{ lookup: object; entries: WorkspaceDirEntry[] } | null>(null);
   const [dragOver, setDragOver] = useState(false);
 
   const attachFilesRef = useRef(onAttachFiles);
@@ -86,21 +85,15 @@ export function useComposerSuggestionsAndDrop({
     };
   }, [canAttachFiles, cardRef]);
 
-  const attachImageFiles = async (files: File[]) => {
-    const payloads = (await Promise.all(files.map(imageAttachmentFromBlob)))
-      .filter((item): item is AttachmentPayload => item !== null);
-    if (payloads.length > 0) onAttachPayloads?.(payloads);
-  };
-
   const handlePaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
-    if (!onAttachPayloads || disabled) return;
+    if (!onAttachImages || disabled) return;
     const images = Array.from(event.clipboardData.files).filter((file) => file.type.startsWith("image/"));
     if (images.length === 0 || event.clipboardData.getData("text/plain")) return;
     event.preventDefault();
-    void attachImageFiles(images);
+    onAttachImages(images);
   };
 
-  const browserDrop = Boolean(onAttachPayloads) && !disabled && !isTauriDesktop();
+  const browserDrop = Boolean(onAttachImages) && !disabled && !isTauriDesktop();
 
   const commandQuery = text.startsWith("/") && !text.includes(" ") && !text.includes("\n") ? text.slice(1) : null;
   const commandMatches = useMemo(
@@ -108,6 +101,7 @@ export function useComposerSuggestionsAndDrop({
     [commandQuery, commands],
   );
   const suggestionsDismissed = suggestionsDismissedFor === text;
+  if (suggestionsDismissedFor !== null && !suggestionsDismissed) setSuggestionsDismissedFor(null);
   const commandMenuOpen = commandMatches.length > 0 && !suggestionsDismissed;
   const activeCommand = commandMenuOpen ? commandMatches[Math.min(suggestionIndex, commandMatches.length - 1)] : undefined;
   const chooseCommand = (command: SlashCommand) => {
@@ -128,33 +122,31 @@ export function useComposerSuggestionsAndDrop({
   }, [caret, disabled, onSearchFiles, text]);
   const mentionQuery = mention?.query ?? null;
   const mentionMenuOpen = mention !== null && !commandMenuOpen && !suggestionsDismissed;
-  const mentionEntries = fileResults?.entries ?? [];
-  const mentionLoading = mentionMenuOpen && fileResults?.query !== mentionQuery;
-  useSyncOnChange([mentionMenuOpen], () => {
-    if (!mentionMenuOpen) setFileResults(null);
-  });
+  // Never offer an old workspace or query's entries while a new search is debounced.
+  const lookup = useMemo(
+    () => mentionMenuOpen && mentionQuery !== null && onSearchFiles ? { query: mentionQuery, search: onSearchFiles } : null,
+    [mentionMenuOpen, mentionQuery, onSearchFiles],
+  );
+  const mentionLoading = lookup !== null && fileResults?.lookup !== lookup;
+  const mentionEntries = fileResults?.lookup === lookup ? fileResults.entries : [];
   const activeEntry = mentionMenuOpen ? mentionEntries[Math.min(suggestionIndex, mentionEntries.length - 1)] : undefined;
 
-  const searchFilesRef = useRef(onSearchFiles);
   useEffect(() => {
-    searchFilesRef.current = onSearchFiles;
-  }, [onSearchFiles]);
-
-  useEffect(() => {
-    if (!mentionMenuOpen || mentionQuery === null) return;
+    if (!lookup) return;
+    const { query, search } = lookup;
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
-      void (searchFilesRef.current?.(mentionQuery, controller.signal) ?? Promise.resolve([]))
+      void search(query, controller.signal)
         .catch((): WorkspaceDirEntry[] => [])
         .then((entries) => {
-          if (!controller.signal.aborted) setFileResults({ query: mentionQuery, entries: entries.slice(0, MAX_MENTION_RESULTS) });
+          if (!controller.signal.aborted) setFileResults({ lookup, entries: entries.slice(0, MAX_MENTION_RESULTS) });
         });
-    }, mentionQuery === "" || mentionQuery.endsWith("/") ? 0 : 120);
+    }, query === "" || query.endsWith("/") ? 0 : 120);
     return () => {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [mentionMenuOpen, mentionQuery]);
+  }, [lookup]);
 
   const chooseEntry = (entry: WorkspaceDirEntry, enterFolder: boolean) => {
     if (!mention) return;
@@ -173,7 +165,7 @@ export function useComposerSuggestionsAndDrop({
   };
 
   const suggestionCount = commandMenuOpen ? commandMatches.length : mentionMenuOpen ? mentionEntries.length : 0;
-  useSyncOnChange([commandQuery, mentionQuery], () => setSuggestionIndex(0));
+  useSyncOnChange([commandQuery, mentionQuery, onSearchFiles], () => setSuggestionIndex(0));
   useEffect(() => {
     if (suggestionCount === 0) return;
     suggestionMenuRef.current
@@ -182,7 +174,7 @@ export function useComposerSuggestionsAndDrop({
   }, [suggestionCount, suggestionIndex, suggestionMenuRef]);
 
   return {
-    dragOver, setDragOver, browserDrop, attachImageFiles, handlePaste,
+    dragOver, setDragOver, browserDrop, handlePaste,
     suggestionIndex, setSuggestionIndex, setSuggestionsDismissedFor, suggestionsId,
     commandQuery, commandMatches, commandMenuOpen, activeCommand, chooseCommand,
     mentionQuery, mentionMenuOpen, mentionEntries, mentionLoading, activeEntry, chooseEntry,

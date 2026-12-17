@@ -16,7 +16,7 @@ import { FEATURE_SLOT_CATALOG } from "../packages/host/src/plugin-dev-catalog";
 import * as UiPrimitives from "../src/components/ui";
 
 const REPO_ROOT = resolve(__dirname, "..");
-const LEGACY_STYLES_WATERMARK = 4338;
+const LEGACY_STYLES_WATERMARK = 4247;
 
 function countPhysicalLines(relPath: string): number {
   const raw = readFileSync(join(REPO_ROOT, relPath), "utf8").replace(/\r\n/g, "\n").replace(/\n$/, "");

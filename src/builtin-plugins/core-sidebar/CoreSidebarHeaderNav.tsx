@@ -9,6 +9,7 @@ import type {
   SidebarHeaderSlotProps,
   SlotComponentProps,
 } from "@qianji/client-slots";
+import { handleSidebarSearchKey } from "./sidebarSearch";
 
 function readIsNarrowViewport(): boolean {
   return typeof window !== "undefined" && window.innerWidth > 0 && window.innerWidth <= 760;
@@ -91,6 +92,7 @@ export function CoreSidebarHeader(props: SlotComponentProps<SidebarHeaderSlotPro
           <Search size={14} strokeWidth={1.75} aria-hidden="true" />
           <input
             ref={searchInputRef}
+            data-sidebar-query=""
             value={query}
             aria-label="搜索会话与项目"
             title={query !== "" ? `搜索：${query} (Ctrl+K)` : "搜索会话与项目 (Ctrl+K)"}
@@ -99,6 +101,7 @@ export function CoreSidebarHeader(props: SlotComponentProps<SidebarHeaderSlotPro
             onFocus={() => setSearchFocused(true)}
             onBlur={() => setSearchFocused(false)}
             onKeyDown={(event) => {
+              handleSidebarSearchKey(event);
               if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
               event.preventDefault();
               event.stopPropagation();

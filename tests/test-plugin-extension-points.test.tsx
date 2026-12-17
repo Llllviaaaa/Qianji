@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { renderResolvedMarkup } from "./support/renderResolvedMarkup";
 import { QueryClientProvider } from "@tanstack/react-query";
 import ts from "typescript";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -500,7 +501,7 @@ describe("settings pages and sections", () => {
   it("falls back to the general page when the requested plugin page is not registered", async () => {
     const { root, registry } = await createCoreUiHarness();
     root.navigationService.openSettings("plugin:missing");
-    const html = renderToStaticMarkup(
+    const html = await renderResolvedMarkup(
       withQueryClient(
         createElement(
           SlotKernelProvider,

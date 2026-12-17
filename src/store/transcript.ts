@@ -201,18 +201,24 @@ export function createTranscriptSlice(set: SetState, get: GetState, ctx: StoreCo
     sendMessage: async (text, attachments = [], behavior) => {
       const payload = buildPromptPayload(text, attachments);
       if (!payload.message && payload.images.length === 0) return false;
+      const connection = ctx.connectionVersion;
       // connect() marks the runtime as running before it has applied the picked model;
       // a prompt sent in that gap would be answered by the runtime's default model.
       if (ctx.pendingConnection && (ctx.queuedModelSelection || ctx.queuedThinkingLevel)) {
         await ctx.pendingConnection.promise.catch(() => undefined);
+        if (ctx.connectionVersion !== connection) return false;
       }
       const initialRuntimeId = get().runtimeId;
+      const originalSession = get().sessionFile;
+      const stillActive = (expectedSession = originalSession) => ctx.connectionVersion === connection
+        && get().runtimeId === initialRuntimeId && get().sessionFile === expectedSession;
       const modelChange = ctx.pendingModelChange?.runtimeId === initialRuntimeId
         ? ctx.pendingModelChange.promise
         : null;
       if (modelChange) {
         try {
           await modelChange;
+          if (!stillActive()) return false;
         } catch {
           return false;
         }
@@ -250,6 +256,7 @@ export function createTranscriptSlice(set: SetState, get: GetState, ctx: StoreCo
               { cwd: get().cwd, sessionFile: get().sessionFile },
             );
             if (handledByClient) return true;
+            if (!stillActive()) return false;
             const trimmedArgs = slash.args.trim();
             const isGoalCreate =
               slash.command === "goal"
@@ -258,9 +265,13 @@ export function createTranscriptSlice(set: SetState, get: GetState, ctx: StoreCo
               && !/^edit(?:\s|$)/i.test(trimmedArgs);
             const needsSession = isGoalCreate && !wasStreaming;
             const commandResult = await harnessRuntimes.runCommand(runtimeId, slash.command, slash.args, { ensureSession: needsSession });
+            if (!stillActive()) return commandResult.handled;
             if (needsSession) {
               ctx.recordStartedSession(runtimeId);
+              // The first /goal creates a session. Protect its new identity while state is read.
+              const startedSession = get().sessionFile;
               const stateInfo = await harnessRuntimes.state(runtimeId).catch(() => null);
+              if (!stillActive(startedSession)) return commandResult.handled;
               if (stateInfo?.sessionId && stateInfo.sessionFile) {
                 ctx.updateRuntime(runtimeId, { sessionFile: stateInfo.sessionFile });
                 if (get().runtimeId === runtimeId) {
@@ -369,6 +380,7 @@ export function createTranscriptSlice(set: SetState, get: GetState, ctx: StoreCo
         } else {
           await harnessRuntimes.prompt(runtimeId, effectivePayload);
           ctx.recordStartedSession(runtimeId);
+          if (ctx.connectionVersion !== connection || get().runtimeId !== runtimeId) return true;
           // The task has started: its model and thinking level now live in the runtime.
           ctx.queuedModelSelection = null;
           ctx.queuedThinkingLevel = null;
@@ -376,7 +388,7 @@ export function createTranscriptSlice(set: SetState, get: GetState, ctx: StoreCo
         return true;
       } catch (error) {
         if (optimistic) ctx.rollbackOptimisticPrompt(runtimeId);
-        if (!wasStreaming) ctx.activeTurnStartedAt = null;
+        if (!wasStreaming && ctx.connectionVersion === connection && get().runtimeId === runtimeId) ctx.activeTurnStartedAt = null;
         ctx.toast(describeError(error), "error");
         return false;
       }

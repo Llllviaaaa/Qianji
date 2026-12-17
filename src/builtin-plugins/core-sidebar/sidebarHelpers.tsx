@@ -1,6 +1,5 @@
 import {
   localPathKey,
-  sameLocalPath,
   parseSlashCommandText,
   splitAttachedFiles,
   splitMessageHeaders,
@@ -173,13 +172,23 @@ export function sortSidebarSessions(
   sessions: readonly SidebarSessionItem[],
   pinnedFiles: readonly string[],
 ): SidebarSessionItem[] {
-  const pinnedSet = new Set(pinnedFiles.map((file) => localPathKey(file)));
-  return [...sessions].sort((left, right) => {
-    const leftPinned = pinnedSet.has(localPathKey(left.file)) ? 1 : 0;
-    const rightPinned = pinnedSet.has(localPathKey(right.file)) ? 1 : 0;
-    if (leftPinned !== rightPinned) return rightPinned - leftPinned;
-    return sessionTimestamp(right) - sessionTimestamp(left);
-  });
+  return sortPinnedFirst(sessions, new Set(pinnedFiles.map(localPathKey)));
+}
+
+function sortPinnedFirst(
+  sessions: readonly SidebarSessionItem[],
+  pinned: ReadonlySet<string>,
+): SidebarSessionItem[] {
+  if (sessions.length < 2) return [...sessions];
+  if (pinned.size === 0) return [...sessions].sort((a, b) => sessionTimestamp(b) - sessionTimestamp(a));
+  return sessions
+    .map((session) => ({
+      session,
+      pinned: Number(pinned.has(localPathKey(session.file))),
+      updated: sessionTimestamp(session),
+    }))
+    .sort((a, b) => b.pinned - a.pinned || b.updated - a.updated)
+    .map(({ session }) => session);
 }
 
 export function groupSessionsByTimeBucket(
@@ -206,7 +215,7 @@ export function groupSessionsByTimeBucket(
     { id: "older", label: "更早", sessions: [] },
   ];
 
-  for (const session of sortSidebarSessions(sessions, pinnedFiles)) {
+  for (const session of sortPinnedFirst(sessions, pinnedSet)) {
     if (pinnedSet.has(localPathKey(session.file))) {
       buckets[0]?.sessions.push(session);
       continue;
@@ -221,70 +230,86 @@ export function groupSessionsByTimeBucket(
   return buckets.filter((bucket) => bucket.sessions.length > 0);
 }
 
+export function indexSidebarProjects(projects: readonly SidebarProjectItem[]) {
+  const index = new Map<string, SidebarProjectItem>();
+  for (const project of projects) {
+    const key = localPathKey(project.path);
+    if (!index.has(key)) index.set(key, project);
+  }
+  return index;
+}
+
 export function buildSidebarProjectGroups(options: {
   readonly query: string;
   readonly sessions: readonly SidebarSessionItem[];
   readonly projects: readonly SidebarProjectItem[];
   readonly pinnedFiles: readonly string[];
   readonly workspaceOrder?: readonly string[];
+  readonly bodyMatches?: ReadonlyMap<string, string>;
 }): Array<[string, SidebarSessionItem[]]> {
-  const normalizedQuery = options.query.trim().toLowerCase();
-  const map = new Map<string, SidebarSessionItem[]>();
-
-  const canonicalKey = (rawWorkspace: string): string => {
-    if (!rawWorkspace) return "未知项目";
-    for (const existing of map.keys()) {
-      if (sameLocalPath(existing, rawWorkspace)) return existing;
-    }
-    const configured = options.projects.find((project) => sameLocalPath(project.path, rawWorkspace));
-    return configured?.path.trim() || rawWorkspace;
-  };
-
-  for (const session of options.sessions) {
-    const config = options.projects.find((project) => sameLocalPath(project.path, session.cwd));
-    if (config?.hidden) continue;
-    const title = formatSessionTitle(session);
-    const projectName = config?.name.trim() || repoName(session.cwd);
-    const haystack = `${title} ${projectName} ${session.cwd}`.toLowerCase();
-    if (normalizedQuery !== "" && !haystack.includes(normalizedQuery)) continue;
-    const key = canonicalKey(session.cwd);
-    const bucket = map.get(key) ?? [];
-    bucket.push(session);
-    map.set(key, bucket);
-  }
-
-  for (const project of options.projects) {
-    if (project.hidden || project.path.trim() === "") continue;
-    if ([...map.keys()].some((existing) => sameLocalPath(existing, project.path))) continue;
-    const projectName = project.name.trim() || repoName(project.path);
-    const haystack = `${projectName} ${project.path}`.toLowerCase();
-    if (normalizedQuery !== "" && !haystack.includes(normalizedQuery)) continue;
-    map.set(project.path, []);
-  }
-
-  const entries: Array<[string, SidebarSessionItem[]]> = [];
-  for (const [workspace, chats] of map.entries()) {
-    entries.push([workspace, sortSidebarSessions(chats, options.pinnedFiles)]);
-  }
-
+  const query = options.query.trim().toLowerCase();
+  const projects = indexSidebarProjects(options.projects);
+  const buckets = new Map<string, [string, SidebarSessionItem[]]>();
+  const pinnedFiles = new Set(options.pinnedFiles.map(localPathKey));
   const orderIndex = new Map<string, number>();
   (options.workspaceOrder ?? []).forEach((ws, idx) => {
     const key = localPathKey(ws);
     if (key !== "" && !orderIndex.has(key)) orderIndex.set(key, idx);
   });
 
-  return entries.sort(([leftPath, leftChats], [rightPath, rightChats]) => {
-    const leftPinned = options.projects.find((p) => sameLocalPath(p.path, leftPath))?.pinned === true ? 1 : 0;
-    const rightPinned = options.projects.find((p) => sameLocalPath(p.path, rightPath))?.pinned === true ? 1 : 0;
-    if (leftPinned !== rightPinned) return rightPinned - leftPinned;
-    const leftIdx = orderIndex.get(localPathKey(leftPath));
-    const rightIdx = orderIndex.get(localPathKey(rightPath));
-    if (leftIdx !== undefined && rightIdx !== undefined && leftIdx !== rightIdx) {
-      return leftIdx - rightIdx;
+  // Use the live session list for membership. An older body hit must never
+  // bring back a conversation that has just been archived or deleted.
+  for (const session of options.sessions) {
+    const workspace = session.cwd || "未知项目";
+    const key = localPathKey(workspace);
+    const config = projects.get(key);
+    if (config?.hidden) continue;
+    if (query !== "" && !options.bodyMatches?.has(localPathKey(session.file))) {
+      const project = config?.name.trim() || repoName(workspace);
+      if (!`${formatSessionTitle(session)} ${project} ${workspace}`.toLowerCase().includes(query)) continue;
     }
-    const leftLatest = leftChats[0] ? sessionTimestamp(leftChats[0]) : 0;
-    const rightLatest = rightChats[0] ? sessionTimestamp(rightChats[0]) : 0;
-    if (leftLatest !== rightLatest) return rightLatest - leftLatest;
-    return repoName(leftPath).localeCompare(repoName(rightPath));
-  });
+    const group = buckets.get(key);
+    if (group) group[1].push(session);
+    else buckets.set(key, [config?.path.trim() || workspace, [session]]);
+  }
+
+  for (const [key, project] of projects) {
+    if (project.hidden || project.path.trim() === "" || buckets.has(key)) continue;
+    if (query !== "") {
+      const name = project.name.trim() || repoName(project.path);
+      if (!`${name} ${project.path}`.toLowerCase().includes(query)) continue;
+    }
+    buckets.set(key, [project.path, []]);
+  }
+
+  return [...buckets].map(([key, [workspace, chats]]) => {
+    const sorted = sortPinnedFirst(chats, pinnedFiles);
+    return {
+      workspace, sorted,
+      pinned: Number(projects.get(key)?.pinned === true),
+      order: orderIndex.get(key),
+      latest: sorted[0] ? sessionTimestamp(sorted[0]) : 0,
+    };
+  }).sort((left, right) => {
+    if (left.pinned !== right.pinned) return right.pinned - left.pinned;
+    if (left.order !== undefined && right.order !== undefined) return left.order - right.order;
+    return right.latest - left.latest || repoName(left.workspace).localeCompare(repoName(right.workspace));
+  }).map(({ workspace, sorted }) => [workspace, sorted]);
+}
+
+/** Avoid flooding the Host with one archive + refresh request per historical row at once. */
+export async function archiveSidebarGroup(
+  chats: readonly SidebarSessionItem[],
+  archive: (chat: SidebarSessionItem) => Promise<void>,
+) {
+  const failures: unknown[] = [];
+  const batchSize = 8;
+  for (let offset = 0; offset < chats.length; offset += batchSize) {
+    const batch = chats.slice(offset, offset + batchSize);
+    const results = await Promise.allSettled(batch.map(archive));
+    for (const result of results) {
+      if (result.status === "rejected") failures.push(result.reason);
+    }
+  }
+  return failures;
 }

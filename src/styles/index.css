@@ -27,6 +27,8 @@
 @import "./intelligent-ui.css" layer(components);
 @import "./ui-primitives.css" layer(components);
 @import "./composer-menus.css" layer(components);
+@import "../components/composer/composerInput.css" layer(components);
+@import "./home.css" layer(components);
 @import "./motion.css" layer(components);
 @import "./conversation-perf.css" layer(components);
 @import "./plugin-extensions.css" layer(components);
@@ -51,6 +53,7 @@
 @import "./plugin-market-search.css" layer(components);
 @import "./desktop-updates.css" layer(components);
 @import "./restore-preview.css";
+@import "./scheduled-tasks.css" layer(components);
 @import "../components/scheduleDialog.css";
 @import "./gallery.css" layer(components);
 

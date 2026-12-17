@@ -34,41 +34,52 @@ export function collapseConsecutiveAssistantMessages(messages: readonly UiMessag
   return out;
 }
 
-export function groupMessagesIntoTurns(messages: readonly UiMessage[]): readonly ConversationTurnGroup[] {
-  const displayMessages = collapseConsecutiveAssistantMessages(messages);
-  const rawTurns: Array<{
-    key: string;
-    userMessage?: UiMessage;
-    assistantMessages: UiMessage[];
-  }> = [];
+// The store replaces individual messages on a delta or edit. Only reuse a turn
+// when every input reference and its position still match, including on rewind.
+const turnCache = new WeakMap<UiMessage, {
+  readonly inputs: readonly UiMessage[];
+  readonly turn: ConversationTurnGroup;
+}>();
 
-  for (const message of displayMessages) {
-    if (message.role === "user") {
-      rawTurns.push({
-        key: `turn-${message.id}`,
-        userMessage: message,
-        assistantMessages: [],
-      });
-      continue;
-    }
-    const current = rawTurns[rawTurns.length - 1];
-    if (current === undefined) {
-      rawTurns.push({
-        key: `turn-leading-${message.id}`,
-        assistantMessages: [message],
-      });
-    } else {
-      current.assistantMessages.push(message);
-    }
+export function groupMessagesIntoTurns(
+  messages: readonly UiMessage[],
+  limit = Infinity,
+): readonly ConversationTurnGroup[] {
+  const starts: number[] = [];
+  for (let i = 0; i < messages.length; i++) {
+    if (i === 0 || messages[i].role === "user") starts.push(i);
   }
 
-  return rawTurns.map((turn, index) => ({
-    key: turn.key,
-    turnIndex: index,
-    ...(turn.userMessage === undefined ? {} : { userMessage: turn.userMessage }),
-    assistantMessages: turn.assistantMessages,
-    isLastTurn: index === rawTurns.length - 1,
-  }));
+  // Count older turns but don't normalize their answers, tools and reasoning
+  // until that page is actually opened.
+  const turns: ConversationTurnGroup[] = [];
+  for (let turnIndex = Math.max(0, starts.length - limit); turnIndex < starts.length; turnIndex++) {
+    const start = starts[turnIndex];
+    const end = starts[turnIndex + 1] ?? messages.length;
+    const first = messages[start];
+    const isLastTurn = end === messages.length;
+    const cached = turnCache.get(first);
+    if (cached !== undefined &&
+        cached.turn.turnIndex === turnIndex &&
+        cached.turn.isLastTurn === isLastTurn &&
+        cached.inputs.length === end - start &&
+        cached.inputs.every((message, offset) => message === messages[start + offset])) {
+      turns.push(cached.turn);
+      continue;
+    }
+    const inputs = messages.slice(start, end);
+    const user = first.role === "user";
+    const turn = {
+      key: user ? `turn-${first.id}` : `turn-leading-${first.id}`,
+      turnIndex,
+      ...(user ? { userMessage: first } : {}),
+      assistantMessages: collapseConsecutiveAssistantMessages(user ? inputs.slice(1) : inputs),
+      isLastTurn,
+    };
+    turnCache.set(first, { inputs, turn });
+    turns.push(turn);
+  }
+  return turns;
 }
 
 export function singleLineExcerpt(text: string, maxLen = 46): string {

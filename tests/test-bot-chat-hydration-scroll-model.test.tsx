@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { renderResolvedMarkup } from "./support/renderResolvedMarkup";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Context } from "@deepseek-ai/cordis";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -290,7 +291,7 @@ describe("Bot Chat History Hydration, Model Routing Single Source of Truth & Top
     root.navigationService.setShellMode("bot");
     openBotModal("settings", "models");
 
-    const html = renderToStaticMarkup(
+    const html = await renderResolvedMarkup(
       createElement(
         QueryClientProvider,
         { client: queryClient },

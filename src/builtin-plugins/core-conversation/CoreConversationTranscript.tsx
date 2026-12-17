@@ -2,10 +2,11 @@
  * Built-in `conversation.turn` and `conversation.transcript` slot components
  * (ADR 0023 `core-conversation`).
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, memo, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronUp, LoaderCircle } from "lucide-react";
 import {
   useFrontendService,
+  useLocaleState,
   useSessionHandle,
   useSessionState,
   useThemeState,
@@ -18,10 +19,40 @@ import type {
   SlotComponentProps,
 } from "@qianji/client-slots";
 import { useSlotScope } from "@qianji/client-slots";
-import { groupMessagesIntoTurns, singleLineExcerpt } from "./conversationHelpers";
+import { groupMessagesIntoTurns, type ConversationTurnGroup } from "./conversationHelpers";
+import { TurnNavigator } from "./TurnNavigator";
 
 const EMPTY_MESSAGES: readonly UiMessage[] = [];
 const INITIAL_VISIBLE_TURNS = 80;
+
+// Share a handle for actions instead of subscribing every visible turn to
+// the full streaming snapshot. Custom transcript owners still get a fallback.
+const TranscriptHandle = createContext<{
+  sessionId: string;
+  handle: ReturnType<typeof useSessionHandle>["handle"];
+} | null>(null);
+
+const TurnSlot = memo(function TurnSlot({
+  turn, cwd, sessionFile, isStreaming, isLastUserTurn, renderSlotChain,
+}: {
+  turn: ConversationTurnGroup;
+  cwd: string;
+  sessionFile: string | null;
+  isStreaming: boolean;
+  isLastUserTurn: boolean;
+  renderSlotChain: SlotComponentProps<ConversationTranscriptSlotProps, "session">["renderSlotChain"];
+}): ReactNode {
+  return renderSlotChain("conversation.turn", {
+    cwd,
+    sessionFile,
+    turnIndex: turn.turnIndex,
+    ...(turn.userMessage === undefined ? {} : { userMessage: turn.userMessage }),
+    assistantMessages: turn.assistantMessages,
+    isStreaming,
+    isLastTurn: turn.isLastTurn,
+    isLastUserTurn,
+  });
+});
 
 export function CoreConversationTurn({
   cwd,
@@ -39,7 +70,10 @@ export function CoreConversationTurn({
   const sessionService = useFrontendService("sessionService");
   const composerService = useFrontendService("composerService");
   const navigationService = useFrontendService("navigationService");
-  const { handle } = useSessionHandle(sessionId);
+  const parent = useContext(TranscriptHandle);
+  const shared = parent?.sessionId === sessionId ? parent : null;
+  const standalone = useSessionHandle(shared === null ? sessionId : null);
+  const handle = shared === null ? standalone.handle : shared.handle;
   // The smart rewind controller and its checkpoint restore act on the main workspace.
   const { isolated } = useSlotScope();
   const canRewind = !isolated && composerService?.hasRewindHandler() === true;
@@ -152,9 +186,11 @@ export function CoreConversationTranscript({
   const sessionState = useSessionState();
   const workspaceState = useWorkspaceState();
   const themeState = useThemeState();
-  const { snapshot: handleSnap } = useSessionHandle(sessionId);
+  const english = useLocaleState()?.locale === "en";
+  const { handle, snapshot: handleSnap } = useSessionHandle(sessionId);
+  const sharedHandle = useMemo(() => ({ sessionId, handle }), [sessionId, handle]);
   const rootRef = useRef<HTMLDivElement>(null);
-  const landedTimerRef = useRef<number | null>(null);
+  const pagingAnchor = useRef<{ scroller: Element; top: number; height: number } | null>(null);
 
   const matchesActiveMain =
     sessionState !== undefined &&
@@ -203,7 +239,6 @@ export function CoreConversationTranscript({
           : null;
   const density = themeState?.transcriptDensity ?? "normal";
 
-  const turns = useMemo(() => groupMessagesIntoTurns(messages), [messages]);
   const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE_TURNS);
   const [pagedSessionId, setPagedSessionId] = useState(sessionId);
   if (pagedSessionId !== sessionId) {
@@ -211,125 +246,26 @@ export function CoreConversationTranscript({
     setVisibleCount(INITIAL_VISIBLE_TURNS);
   }
 
-  const firstVisibleTurnIndex = Math.max(0, turns.length - visibleCount);
-  const visibleTurns = useMemo(() => turns.slice(firstVisibleTurnIndex), [turns, firstVisibleTurnIndex]);
-  const userTurns = useMemo(
-    () => visibleTurns.filter((turn) => turn.userMessage !== undefined),
-    [visibleTurns],
-  );
-  const lastUserTurnId = userTurns[userTurns.length - 1]?.userMessage?.id ?? null;
-  const [activeTurnId, setActiveTurnId] = useState<string | null>(null);
-  const [turnNavOpen, setTurnNavOpen] = useState(false);
-
-  // Track which user turn is currently in view for the turn rail.
-  useEffect(() => {
-    if (compact || typeof window === "undefined" || typeof document === "undefined") return;
-    const scroller = rootRef.current?.closest?.(".conversation-scroll");
-    if (scroller == null || userTurns.length === 0) return;
-
-    let rafId: number | null = null;
-    const updateCurrentTurn = () => {
-      rafId = null;
-      if (typeof scroller.getBoundingClientRect !== "function") return;
-      const scrollerRect = scroller.getBoundingClientRect();
-      const threshold = scrollerRect.top + scrollerRect.height * 0.35;
-      let current = userTurns[0]?.userMessage?.id ?? null;
-      for (const turn of userTurns) {
-        const userId = turn.userMessage?.id;
-        if (userId === undefined) continue;
-        const el = document.getElementById(`message-${userId}`);
-        if (el === null || typeof el.getBoundingClientRect !== "function") continue;
-        const rect = el.getBoundingClientRect();
-        if (rect.top <= threshold) current = userId;
-        else break;
-      }
-      setActiveTurnId((prev) => (prev === current ? prev : current));
-    };
-    const scheduleUpdate = () => {
-      if (rafId !== null || typeof window.requestAnimationFrame !== "function") return;
-      rafId = window.requestAnimationFrame(updateCurrentTurn);
-    };
-    scheduleUpdate();
-    scroller.addEventListener("scroll", scheduleUpdate, { passive: true });
-    window.addEventListener("resize", scheduleUpdate);
-    return () => {
-      if (rafId !== null && typeof window.cancelAnimationFrame === "function") {
-        window.cancelAnimationFrame(rafId);
-      }
-      scroller.removeEventListener("scroll", scheduleUpdate);
-      window.removeEventListener("resize", scheduleUpdate);
-    };
-  }, [compact, userTurns]);
-
-  const jumpToTurn = useCallback((turnId: string) => {
-    if (typeof document === "undefined") return;
-    const el = document.getElementById(`message-${turnId}`);
-    if (el === null) return;
-    if (typeof el.scrollIntoView === "function") {
-      el.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-    setActiveTurnId(turnId);
-    setTurnNavOpen(false);
-    if (typeof document.querySelectorAll === "function") {
-      document.querySelectorAll("[data-dsh-claude-turn-nav-landed]").forEach((node) => {
-        node.removeAttribute("data-dsh-claude-turn-nav-landed");
-      });
-    }
-    el.setAttribute("data-dsh-claude-turn-nav-landed", "");
-    if (typeof window !== "undefined") {
-      if (landedTimerRef.current !== null) window.clearTimeout(landedTimerRef.current);
-      landedTimerRef.current = window.setTimeout(() => {
-        el.removeAttribute("data-dsh-claude-turn-nav-landed");
-        landedTimerRef.current = null;
-      }, 1450);
-    }
-  }, []);
-
-  useEffect(
-    () => () => {
-      if (landedTimerRef.current !== null && typeof window !== "undefined") {
-        window.clearTimeout(landedTimerRef.current);
-      }
-    },
-    [],
-  );
-
-  // Alt+Up / Alt+Down turn navigation
-  useEffect(() => {
-    if (compact || typeof window === "undefined" || typeof document === "undefined" || userTurns.length < 2) {
-      return;
-    }
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-      if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
-      const activeEl = document.activeElement;
-      if (activeEl instanceof HTMLTextAreaElement || activeEl instanceof HTMLInputElement) {
-        if (activeEl.value.trim().length > 0) return;
-      }
-      event.preventDefault();
-      const currentIndex = userTurns.findIndex((turn) => turn.userMessage?.id === activeTurnId);
-      const baseIndex = currentIndex >= 0 ? currentIndex : userTurns.length - 1;
-      const nextIndex =
-        event.key === "ArrowUp"
-          ? Math.max(0, baseIndex - 1)
-          : Math.min(userTurns.length - 1, baseIndex + 1);
-      const targetId = userTurns[nextIndex]?.userMessage?.id;
-      if (targetId !== undefined) jumpToTurn(targetId);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [activeTurnId, compact, jumpToTurn, userTurns]);
+  const visibleTurns = useMemo(() => groupMessagesIntoTurns(messages, visibleCount), [messages, visibleCount]);
+  const firstVisibleTurnIndex = visibleTurns[0]?.turnIndex ?? 0;
+  const previousCount = Math.min(INITIAL_VISIBLE_TURNS, firstVisibleTurnIndex);
+  const lastUserTurnId = visibleTurns[visibleTurns.length - 1]?.userMessage?.id ?? null;
 
   const revealEarlier = () => {
-    const scroller = rootRef.current?.closest?.(".conversation-scroll") ?? null;
-    const previousHeight = scroller?.scrollHeight ?? 0;
-    setVisibleCount((count) => count + INITIAL_VISIBLE_TURNS);
-    if (scroller !== null && typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
-      window.requestAnimationFrame(() => {
-        scroller.scrollTop += scroller.scrollHeight - previousHeight;
-      });
+    const scroller = rootRef.current?.closest?.(".conversation-scroll");
+    if (scroller != null) {
+      pagingAnchor.current = { scroller, top: scroller.scrollTop, height: scroller.scrollHeight };
     }
+    setVisibleCount((count) => count + INITIAL_VISIBLE_TURNS);
   };
+
+  useLayoutEffect(() => {
+    const anchor = pagingAnchor.current;
+    pagingAnchor.current = null;
+    if (!anchor || !anchor.scroller.contains(rootRef.current)) return;
+    // Set an absolute offset. Chromium may already have anchored the viewport.
+    anchor.scroller.scrollTop = anchor.top + anchor.scroller.scrollHeight - anchor.height;
+  }, [visibleCount]);
 
   const isOpeningSession =
     visibleTurns.length === 0 &&
@@ -354,8 +290,16 @@ export function CoreConversationTranscript({
           data-testid="session-loading-indicator"
         >
           <LoaderCircle className="spin" size={14} strokeWidth={1.8} aria-hidden="true" />
-          <span>正在加载会话记录…</span>
+          <span>{english ? "Loading conversation…" : "正在加载会话记录…"}</span>
         </div>
+      )}
+
+      {!compact && visibleTurns.length > 1 && (
+        <TurnNavigator
+          key={sessionId}
+          turns={visibleTurns}
+          leadingNotice={messages[0]?.role !== "user"}
+        />
       )}
 
       {firstVisibleTurnIndex > 0 && (
@@ -365,25 +309,23 @@ export function CoreConversationTranscript({
           onClick={revealEarlier}
         >
           <ChevronUp size={14} strokeWidth={1.8} />
-          更早的 {Math.min(INITIAL_VISIBLE_TURNS, firstVisibleTurnIndex)} 轮对话
+          {english ? `Show ${previousCount} earlier ${previousCount === 1 ? "turn" : "turns"}` : `更早的 ${previousCount} 轮对话`}
         </button>
       )}
 
-      {visibleTurns.map((turn) => (
-        <div key={turn.key} style={{ display: "contents" }}>
-          {renderSlotChain("conversation.turn", {
-            cwd: resolvedCwd,
-            sessionFile: resolvedSessionFile,
-            turnIndex: turn.turnIndex,
-            ...(turn.userMessage === undefined ? {} : { userMessage: turn.userMessage }),
-            assistantMessages: turn.assistantMessages,
-            isStreaming,
-            isLastTurn: turn.isLastTurn,
-            isLastUserTurn:
-              turn.userMessage !== undefined && turn.userMessage.id === lastUserTurnId,
-          })}
-        </div>
-      ))}
+      <TranscriptHandle.Provider value={sharedHandle}>
+        {visibleTurns.map((turn) => (
+          <TurnSlot
+            key={turn.key}
+            turn={turn}
+            cwd={resolvedCwd}
+            sessionFile={resolvedSessionFile}
+            isStreaming={isStreaming}
+            isLastUserTurn={turn.userMessage?.id === lastUserTurnId}
+            renderSlotChain={renderSlotChain}
+          />
+        ))}
+      </TranscriptHandle.Provider>
 
       {isCompacting && (
         <div className="dshc-flow compaction-divider is-compaction" role="status">
@@ -395,61 +337,6 @@ export function CoreConversationTranscript({
         <div className="dshc-flow message-row notice-message" role="status">
           <span>{retryStatus}</span>
         </div>
-      )}
-
-      {!compact && userTurns.length > 1 && (
-        <nav
-          className="dsh-claude-turn-rail"
-          aria-label="对话轮次导航"
-          data-open={turnNavOpen || undefined}
-          onMouseEnter={() => setTurnNavOpen(true)}
-          onMouseLeave={() => setTurnNavOpen(false)}
-        >
-          <div className="dsh-claude-turn-rail-track" aria-hidden={turnNavOpen}>
-            {userTurns.map((turn, index) => {
-              const userMsg = turn.userMessage;
-              if (userMsg === undefined) return null;
-              const isCurrent = (activeTurnId ?? lastUserTurnId) === userMsg.id;
-              return (
-                <button
-                  key={userMsg.id}
-                  type="button"
-                  className="dsh-claude-turn-rail-mark"
-                  data-current={isCurrent || undefined}
-                  title={`第 ${index + 1} 轮：${singleLineExcerpt(userMsg.content, 60)}`}
-                  aria-label={`跳到第 ${index + 1} 轮`}
-                  onClick={() => jumpToTurn(userMsg.id)}
-                />
-              );
-            })}
-          </div>
-          {turnNavOpen && (
-            <div className="dsh-claude-turn-nav dsh-claude-popover-card" data-open="true" role="menu">
-              <div className="dsh-claude-turn-nav-list">
-                {userTurns.map((turn) => {
-                  const userMsg = turn.userMessage;
-                  if (userMsg === undefined) return null;
-                  const isCurrent = (activeTurnId ?? lastUserTurnId) === userMsg.id;
-                  return (
-                    <button
-                      key={userMsg.id}
-                      type="button"
-                      role="menuitem"
-                      className="dsh-claude-turn-nav-row"
-                      data-current={isCurrent || undefined}
-                      onClick={() => jumpToTurn(userMsg.id)}
-                    >
-                      <span className="dsh-claude-turn-nav-text">
-                        {singleLineExcerpt(userMsg.content)}
-                      </span>
-                      <span className="dsh-claude-turn-nav-dash" aria-hidden="true" />
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </nav>
       )}
     </div>
   );

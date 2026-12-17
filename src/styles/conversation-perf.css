@@ -13,3 +13,156 @@
   content-visibility: auto;
   contain-intrinsic-size: auto 180px;
 }
+
+/* Changing max-height over many frames repeatedly lays out the entire thread
+   and can move the first lines of an expanded prompt out of view. */
+.conversation-turn .dshc-bubble.is-collapsible .dshc-bubble-text {
+  transition: none;
+}
+
+/* Keep the navigator beside this transcript, including with the right pane
+   open. Its zero-height anchor doesn't change the message layout. */
+.codex-shot .dsh-claude-turn-rail {
+  position: sticky;
+  top: 50%;
+  right: auto;
+  align-self: flex-end;
+  flex: none;
+  width: 22px;
+  height: 0;
+  margin-right: -20px;
+  margin-bottom: -6px;
+  transform: none;
+}
+
+.codex-shot .dsh-claude-turn-rail-track {
+  flex: none;
+  border: 0;
+  border-radius: var(--qj-radius-sm);
+  background: transparent;
+  transform: translateY(-50%);
+  cursor: pointer;
+}
+
+.codex-shot .dsh-claude-turn-rail-mark {
+  width: 20px;
+}
+
+@container primary-chat (min-width: 420px) {
+  .codex-shot .dsh-claude-turn-rail {
+    display: flex;
+  }
+}
+
+.codex-shot .dsh-claude-turn-nav {
+  display: flex;
+  flex-direction: column;
+  max-width: min(280px, 85cqw);
+  max-height: min(300px, 48vh);
+}
+
+.codex-shot .dsh-claude-turn-nav-list {
+  position: relative;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.codex-shot .dsh-claude-turn-nav-row {
+  flex: none;
+  height: 30px;
+  gap: 8px;
+}
+
+.codex-shot .dsh-claude-turn-nav-row[data-current] {
+  background: var(--qj-brand-soft);
+}
+
+.dsh-claude-turn-nav-text mark {
+  background: var(--qj-brand-soft);
+  color: var(--qj-text-primary);
+  font-weight: 600;
+}
+
+.turn-nav-filter,
+.dsh-claude-turn-nav-list [role="status"] {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 7px 10px;
+  font-size: var(--qj-fs-sm);
+  color: var(--qj-text-secondary);
+}
+
+.turn-nav-filter {
+  margin-bottom: 5px;
+  border-bottom: 1px solid var(--qj-border-default);
+}
+
+.turn-nav-filter:focus-within {
+  border-color: var(--qj-brand-primary);
+}
+
+.turn-nav-filter input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--qj-text-primary);
+  font: inherit;
+}
+
+.turn-nav-number {
+  min-width: 2ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-size: var(--qj-fs-2xs);
+  color: var(--qj-text-secondary);
+}
+
+.conversation-jump-anchor {
+  position: relative;
+  z-index: 3;
+  flex: 0 0 0;
+  height: 0;
+}
+
+.conversation-jump-latest {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--qj-border-strong);
+  border-radius: var(--qj-radius-pill);
+  background: var(--qj-bg-surface);
+  color: var(--qj-text-primary);
+  box-shadow: var(--qj-shadow-md);
+  font-size: var(--qj-fs-xs);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.conversation-jump-latest:hover {
+  border-color: var(--qj-brand-primary);
+  background: var(--qj-bg-elevated);
+}
+
+.conversation-jump-latest:focus-visible,
+.codex-shot .dsh-claude-turn-rail-track:focus-visible,
+.codex-shot .dsh-claude-turn-nav-row:focus-visible {
+  outline: 2px solid var(--qj-brand-primary);
+  outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .codex-shot .dsh-claude-turn-nav,
+  .codex-shot .conversation [data-dsh-claude-turn-nav-landed]::after {
+    animation: none;
+  }
+}

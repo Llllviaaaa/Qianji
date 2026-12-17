@@ -7,7 +7,7 @@
  * `BrowserPreviewTab`, and `DiagramBlock`) into built-in plugins via
  * `renderFactory(...)` while keeping every slot 100% overridable.
  */
-import { createElement, useCallback, useState, type PointerEvent as ReactPointerEvent, type ReactElement, type ReactNode } from "react";
+import { createElement, lazy, Suspense, useCallback, useState, type PointerEvent as ReactPointerEvent, type ReactElement, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, Circle, Clock } from "lucide-react";
 import { sameLocalPath, type PlanGetResult } from "@qianji/protocol";
@@ -21,7 +21,6 @@ import type { DiagramKind } from "../../builtin-plugins/diagram-viewer/diagramEn
 import { DiagramBlock as HostDiagramBlock } from "../../components/DiagramBlock";
 import { BrowserPreviewTab as HostBrowserPreviewTab } from "../../components/workbench/BrowserPreviewTab";
 import { ReviewDiffTab as HostReviewDiffTab } from "../../components/workbench/ReviewDiffTab";
-import { TerminalPanel as HostTerminalPanel } from "../../components/workbench/TerminalPanel";
 import { WorkbenchContextCard } from "../../components/workbench/WorkbenchContextCard";
 import { RestoreChangesDialog } from "../../components/RestoreChangesDialog";
 import type { CodeReviewScope } from "../../lib/codeReview";
@@ -73,12 +72,24 @@ declare module "@qianji/client-slots" {
   }
 }
 
+const HostTerminalPanel = lazy(() =>
+  import("../../components/workbench/TerminalPanel").then(({ TerminalPanel }) => ({ default: TerminalPanel })),
+);
+
 function HostTerminalFactory({
   cwd,
   visible = true,
   compactHeader = false,
 }: SlotComponentProps<HostTerminalFactoryProps, "root">): ReactElement {
-  return createElement(HostTerminalPanel, { cwd, visible, compactHeader });
+  // Hidden tabs stay mounted after activation to preserve the PTY and scrollback.
+  const [opened, setOpened] = useState(visible);
+  if (visible && !opened) setOpened(true);
+  if (!visible && !opened) return <></>;
+  return (
+    <Suspense fallback={<span role="status" className="pid-wb-muted">正在加载终端…</span>}>
+      <HostTerminalPanel cwd={cwd} visible={visible} compactHeader={compactHeader} />
+    </Suspense>
+  );
 }
 
 function HostInspectorContextFactory({

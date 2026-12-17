@@ -384,7 +384,7 @@ export class SessionSqliteIndex {
     const trimmed = query.trim();
     if (trimmed === "") return [];
     const limit = Math.max(1, Math.min(options.limit ?? 30, 100));
-    const includeArchived = options.includeArchived === true;
+    const archived = options.archivedOnly ? 1 : options.includeArchived ? undefined : 0;
     const cwdFilter = options.cwd?.trim();
     const db = this.ensureOpen();
     const ftsQuery = buildFtsMatchQuery(trimmed);
@@ -399,7 +399,7 @@ export class SessionSqliteIndex {
         "JOIN sessions s ON s.id = f.session_id",
         "WHERE sessions_fts MATCH ?",
         "AND s.is_subagent = 0 AND s.is_side = 0",
-        ...(includeArchived ? [] : ["AND s.archived = 0"]),
+        ...(archived === undefined ? [] : [`AND s.archived = ${archived}`]),
         ...(cwdFilter ? ["AND lower(s.cwd) = lower(?)"] : []),
         "ORDER BY bm25(sessions_fts, 0.0, 5.0, 2.0, 1.0), s.updated_at DESC",
         "LIMIT ?",
@@ -416,7 +416,7 @@ export class SessionSqliteIndex {
         "SELECT summary_json, raw_text",
         "FROM sessions",
         "WHERE is_subagent = 0 AND is_side = 0",
-        ...(includeArchived ? [] : ["AND archived = 0"]),
+        ...(archived === undefined ? [] : [`AND archived = ${archived}`]),
         ...(cwdFilter ? ["AND lower(cwd) = lower(?)"] : []),
         "AND (",
         "  COALESCE(json_extract(summary_json, '$.title'), '') LIKE ? ESCAPE '\\'",

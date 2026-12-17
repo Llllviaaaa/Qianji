@@ -408,9 +408,82 @@
   color: var(--qj-text-primary);
 }
 
+.codex-shot .session-search-clear {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: var(--qj-radius-sm);
+  color: var(--qj-text-secondary);
+  cursor: pointer;
+}
+
+.codex-shot .session-search-clear:hover {
+  color: var(--qj-text-primary);
+  background: var(--qj-bg-hover);
+}
+
+.codex-shot .sidebar-search-summary {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 0 14px 6px;
+  color: var(--qj-text-secondary);
+  font-size: var(--qj-fs-2xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.codex-shot .sidebar-search-switch {
+  color: var(--qj-text-primary);
+  border: 1px solid var(--qj-border-strong);
+  border-radius: var(--qj-radius-sm);
+  background: var(--qj-bg-surface);
+  padding: 6px 10px;
+  cursor: pointer;
+  font-size: var(--qj-fs-xs);
+}
+
+.codex-shot .sidebar-search-switch:hover {
+  background: var(--qj-bg-hover);
+}
+
+.codex-shot .sidebar-scroll mark {
+  background: color-mix(in srgb, var(--qj-brand-primary) 22%, transparent);
+  color: var(--qj-text-primary);
+  border-radius: 2px;
+}
+
+.codex-shot .sidebar-scroll [data-sidebar-result]:focus-visible {
+  outline: 1.5px solid var(--qj-brand-primary);
+  outline-offset: -2px;
+}
+
 .codex-shot .thread-search-snippet {
-  padding: 0 8px 5px 10px;
-  color: var(--qj-text-muted);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: 0 8px 0 7px;
+  margin-bottom: 5px;
+  color: var(--qj-text-secondary);
+  font-size: var(--qj-fs-2xs);
+  line-height: 16px;
+}
+
+.codex-shot .dsh-claude-archive-row:has(.thread-search-snippet) {
+  height: auto;
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
+.codex-shot .dsh-claude-archive-row:has(.thread-search-snippet) .dsh-claude-archive-open {
+  height: 30px;
 }
 
 /* ── Inline Rename & Expand Toggle ─────────────────────────────────── */

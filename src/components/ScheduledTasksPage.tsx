@@ -1,35 +1,18 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { ScheduleDialog } from "./ScheduleDialog";
 import { parseLocalRunAt, toDatetimeLocalValue } from "../builtin-plugins/bot-mode/scheduleLocalTime";
 import { queryKeys } from "../lib/queries";
 import { describeError } from "../lib/errors";
-import { sameLocalPath } from "@qianji/protocol";
+import { localPathKey } from "@qianji/protocol";
 import type { UnlistenFn } from "@tauri-apps/api/event";
 import { scheduleClient } from "../lib/scheduleClient";
-import {
-  AlertCircle,
-  CalendarClock,
-  Check,
-  CheckCircle2,
-  ChevronDown,
-  ChevronRight,
-  CircleDashed,
-  Clock3,
-  FolderOpen,
-  LoaderCircle,
-  MessageSquare,
-  Pencil,
-  Play,
-  Plus,
-  RefreshCw,
-  Square,
-  Trash2,
-  X,
-} from "lucide-react";
+import { CalendarClock, FolderOpen, LoaderCircle, Plus, RefreshCw, X } from "lucide-react";
+import { TaskList } from "./schedule/TaskList";
+import { RunHistory } from "./schedule/RunHistory";
+import { duplicateTask, isDefaultWorkspace, workspaceName } from "./schedule/scheduleView";
 import { agent } from "../lib/agent";
-import { formatScheduleTime, scheduleSummary } from "../lib/schedule";
 import type { ScheduledFrequency, ScheduledPermissionMode, ScheduledRunRecord, ScheduledTask } from "../types";
 import { isTauriDesktop } from "../lib/tauriRuntime";
 
@@ -63,67 +46,11 @@ const EMPTY_TASK: ScheduledTask = {
 function uniqueWorkspaces(workspaces: string[]): string[] {
   const seen = new Set<string>();
   return workspaces.filter((workspace) => {
-    const key = workspace.replace(/[\\/]+$/, "").toLowerCase();
+    const key = localPathKey(workspace);
     if (!key || seen.has(key)) return false;
     seen.add(key);
     return true;
   });
-}
-
-function isDefaultWorkspace(path: string, defaultWorkspace?: string): boolean {
-  const trimmed = path.trim().replace(/[\\/]+$/, "");
-  if (!trimmed) return false;
-  if (trimmed.toLowerCase().endsWith("quick-chat")) return true;
-  if (defaultWorkspace && sameLocalPath(trimmed, defaultWorkspace)) return true;
-  return false;
-}
-
-function workspaceName(path: string, defaultWorkspace?: string): string {
-  if (isDefaultWorkspace(path, defaultWorkspace)) return "默认工作区";
-  return path.split(/[\\/]/).filter(Boolean).pop() || path;
-}
-
-function runStatusLabel(status: ScheduledRunRecord["status"] | ScheduledTask["lastStatus"]): string {
-  if (status === "running") return "运行中";
-  if (status === "success") return "成功";
-  if (status === "error") return "失败";
-  if (status === "interrupted") return "已中断";
-  if (status === "cancelled") return "已取消";
-  if (status === "timed-out") return "已超时";
-  return "未运行";
-}
-
-function permissionLabel(mode: ScheduledPermissionMode): string {
-  if (mode === "read-only") return "只读";
-  if (mode === "workspace-write") return "工作区写入";
-  return "先询问";
-}
-
-function formatRunTime(timestamp: number): string {
-  return new Date(timestamp).toLocaleString([], {
-    month: "numeric",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  });
-}
-
-function formatDuration(duration?: number | null): string {
-  if (duration == null) return "进行中";
-  if (duration < 1_000) return "不到 1 秒";
-  const seconds = Math.round(duration / 1_000);
-  if (seconds < 60) return `${seconds} 秒`;
-  const minutes = Math.floor(seconds / 60);
-  const rest = seconds % 60;
-  return rest ? `${minutes} 分 ${rest} 秒` : `${minutes} 分钟`;
-}
-
-function RunStatusIcon({ status }: { status: ScheduledRunRecord["status"] }) {
-  if (status === "running") return <LoaderCircle size={15} className="spinner-icon" />;
-  if (status === "success") return <CheckCircle2 size={15} />;
-  if (status === "error" || status === "timed-out") return <AlertCircle size={15} />;
-  return <CircleDashed size={15} />;
 }
 
 const NO_TASKS: ScheduledTask[] = [];
@@ -152,26 +79,12 @@ export function ScheduledTasksPage({
   const [draft, setDraft] = useState<ScheduledTask>(EMPTY_TASK);
   const [saveError, setSaveError] = useState("");
   const [saving, setSaving] = useState(false);
-  const [runningId, setRunningId] = useState<string | null>(null);
-  const [cancellingId, setCancellingId] = useState<string | null>(null);
-  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const [expandedRunId, setExpandedRunId] = useState<string | null>(null);
 
   const queryClient = useQueryClient();
   const scheduled = useQuery({
     queryKey: queryKeys.scheduled(),
-    queryFn: async () => {
-      try {
-        const [tasks, runs] = await Promise.all([
-          agent.listScheduledTasks(),
-          agent.listScheduledRuns(undefined, 80),
-        ]);
-        return { tasks, runs };
-      } catch (error) {
-        onError(describeError(error));
-        throw error;
-      }
-    },
+    queryFn: scheduleClient.overview,
   });
   const tasks = scheduled.data?.tasks ?? NO_TASKS;
   const runs = scheduled.data?.runs ?? NO_RUNS;
@@ -187,22 +100,32 @@ export function ScheduledTasksPage({
     void scheduled.refetch().finally(() => setManualRefreshing(false));
   };
 
+  const reportSubscriptionError = useEffectEvent((error: unknown) => {
+    onError("定时任务自动刷新不可用，请手动刷新。" + describeError(error));
+  });
   useEffect(() => {
     if (!isTauriDesktop()) return;
     let disposed = false;
+    let reported = false;
     let refreshTimer: number | undefined;
-    let unlisten: UnlistenFn[] = [];
+    const unlisten: UnlistenFn[] = [];
     const queueRefresh = () => {
+      if (disposed) return;
       window.clearTimeout(refreshTimer);
       refreshTimer = window.setTimeout(() => void reload(), 100);
     };
-    void Promise.all([
-      scheduleClient.onTaskUpdated(queueRefresh),
-      scheduleClient.onRunUpdated(queueRefresh),
-    ]).then((listeners) => {
-      if (disposed) listeners.forEach((stop) => stop());
-      else unlisten = listeners;
-    });
+    const subscribe = (registration: Promise<UnlistenFn>) => {
+      void registration.then(stop => {
+        if (disposed) stop();
+        else unlisten.push(stop);
+      }).catch(error => {
+        if (disposed || reported) return;
+        reported = true;
+        reportSubscriptionError(error);
+      });
+    };
+    subscribe(scheduleClient.onTaskUpdated(queueRefresh));
+    subscribe(scheduleClient.onRunUpdated(queueRefresh));
     return () => {
       disposed = true;
       window.clearTimeout(refreshTimer);
@@ -248,7 +171,7 @@ export function ScheduledTasksPage({
     setSaveError("");
     setSaving(true);
     try {
-      await agent.saveScheduledTask({ ...draft });
+      await agent.saveScheduledTask({ ...draft, name: draft.name.trim(), prompt: draft.prompt.trim() });
       setEditorOpen(false);
       await reload();
     } catch (error) {
@@ -258,49 +181,24 @@ export function ScheduledTasksPage({
     }
   };
 
-  const toggle = async (task: ScheduledTask) => {
+  const actOnTask = async (task: ScheduledTask, action: "run" | "toggle" | "cancel" | "remove") => {
     try {
-      await agent.saveScheduledTask({ ...task, enabled: !task.enabled });
-      await reload();
-    } catch (error) {
-      onError(describeError(error));
-    }
-  };
-
-  const runNow = async (task: ScheduledTask) => {
-    setRunningId(task.id);
-    try {
-      const result = await agent.runScheduledTask(task.id);
-      if (!result.success && result.run.status !== "cancelled") onError(result.output || "计划任务执行失败");
-      await reload();
-      onTasksChanged();
-      setExpandedRunId(result.run.id);
+      if (action === "run") {
+        const result = await agent.runScheduledTask(task.id);
+        if (!result.success && result.run.status !== "cancelled") onError("任务未完成，请查看运行记录");
+        onTasksChanged();
+        setExpandedRunId(result.run.id);
+      } else if (action === "cancel") {
+        await agent.cancelScheduledTask(task.id);
+      } else if (action === "toggle") {
+        await agent.saveScheduledTask({ ...task, enabled: !task.enabled });
+      } else {
+        await agent.deleteScheduledTask(task.id);
+      }
     } catch (error) {
       onError(describeError(error));
     } finally {
-      setRunningId(null);
-    }
-  };
-
-  const cancel = async (task: ScheduledTask) => {
-    setCancellingId(task.id);
-    try {
-      await agent.cancelScheduledTask(task.id);
       await reload();
-    } catch (error) {
-      onError(describeError(error));
-    } finally {
-      setCancellingId(null);
-    }
-  };
-
-  const remove = async (id: string) => {
-    try {
-      await agent.deleteScheduledTask(id);
-      setDeleteConfirmId(null);
-      await reload();
-    } catch (error) {
-      onError(describeError(error));
     }
   };
 
@@ -309,76 +207,33 @@ export function ScheduledTasksPage({
       <header className="work-center-header">
         <h1>定时任务</h1>
         <div className="work-center-header-actions">
-          <button type="button" className="icon-button" title="刷新" onClick={refreshNow} disabled={loading}><RefreshCw size={16} className={loading ? "spinner-icon" : ""} /></button>
+          <button type="button" className="icon-button" title="刷新" onClick={refreshNow} disabled={loading}>
+            <RefreshCw size={16} className={loading ? "spinner-icon" : ""} />
+          </button>
           <button type="button" className="primary-button" onClick={openCreate}><Plus size={15} />新建任务</button>
         </div>
       </header>
 
-      {loading && tasks.length === 0 ? (
-        <div className="work-center-empty"><LoaderCircle className="spinner-icon" size={21} /><strong>正在加载计划任务</strong></div>
-      ) : tasks.length === 0 ? (
-        <div className="work-center-empty"><CalendarClock size={23} /><strong>还没有计划任务</strong><span>新建后，千机会在应用运行期间由本地后台 Runner 执行。</span><button type="button" className="primary-button" onClick={openCreate}><Plus size={15} />新建任务</button></div>
-      ) : (
-        <div className="scheduled-task-list">
-          {tasks.map((task) => (
-            <article className={`scheduled-task-row ${task.enabled ? "" : "disabled"}`} key={task.id}>
-              <button type="button" className={`schedule-toggle ${task.enabled ? "enabled" : ""}`} role="switch" aria-label={`${task.enabled ? "停用" : "启用"}${task.name}`} aria-checked={task.enabled} onClick={() => void toggle(task)}><span /></button>
-              <div className="scheduled-task-copy">
-                <div><strong title={task.name}>{task.name}</strong><span className={`run-status ${task.lastStatus || "idle"}`}>{task.lastStatus === "running" ? "运行中" : task.lastStatus ? `上次${runStatusLabel(task.lastStatus)}` : "未运行"}</span></div>
-                <p title={task.prompt}>{task.prompt}</p>
-                <small>{workspaceName(task.cwd, effectiveDefaultWorkspace)} · {permissionLabel(task.permissionMode)} · 超时 {task.timeoutMinutes ?? 30} 分钟 · {scheduleSummary(task)} · 下次 {formatScheduleTime(task.nextRunAt)}</small>
-              </div>
-              <div className="scheduled-task-actions">
-                {deleteConfirmId === task.id ? (
-                  <>
-                    <button type="button" className="danger-text-button" onClick={() => void remove(task.id)}><Check size={14} />确认删除</button>
-                    <button type="button" className="icon-button" title="取消" onClick={() => setDeleteConfirmId(null)}><X size={15} /></button>
-                  </>
-                ) : (
-                  <>
-                    {task.lastStatus === "running" || runningId === task.id
-                      ? <button type="button" className="secondary-button danger-text-button" disabled={cancellingId === task.id} onClick={() => void cancel(task)}>{cancellingId === task.id ? <LoaderCircle size={14} className="spinner-icon" /> : <Square size={13} />}停止</button>
-                      : <button type="button" className="secondary-button" onClick={() => void runNow(task)}><Play size={14} />立即运行</button>}
-                    <button type="button" className="icon-button" title="编辑" disabled={task.lastStatus === "running"} onClick={() => openEdit(task)}><Pencil size={15} /></button>
-                    <button type="button" className="icon-button danger" title="删除" disabled={task.lastStatus === "running"} onClick={() => setDeleteConfirmId(task.id)}><Trash2 size={15} /></button>
-                  </>
-                )}
-              </div>
-            </article>
-          ))}
+      {scheduled.isError && <div className="schedule-load-error" role="alert">
+        <span>{scheduled.data ? "刷新失败，以下是上次的结果。" : "加载定时任务失败。"}{describeError(scheduled.error)}</span>
+        <button type="button" className="secondary-button" disabled={loading} onClick={refreshNow}>重试</button>
+      </div>}
+      {tasks.length > 0 ? (
+        <TaskList tasks={tasks} defaultWorkspace={effectiveDefaultWorkspace}
+          onEdit={openEdit} onDuplicate={task => openEdit(duplicateTask(task))} onAction={actOnTask} />
+      ) : loading ? (
+        <div className="work-center-empty" role="status"><LoaderCircle className="spinner-icon" size={21} />正在加载定时任务…</div>
+      ) : !scheduled.isError && (
+        <div className="work-center-empty">
+          <CalendarClock size={26} />
+          <strong>还没有定时任务</strong>
+          <span>可以先试试让千机在每个工作日早上检查项目，整理待办。</span>
+          <button type="button" className="primary-button" onClick={openCreate}><Plus size={15} />新建任务</button>
         </div>
       )}
 
-      <section className="scheduled-run-history" aria-label="运行记录">
-        <header><div><h2>运行记录</h2><span>{runs.length ? `最近 ${runs.length} 次` : "暂无记录"}</span></div></header>
-        {runs.length === 0 ? (
-          <div className="scheduled-run-empty"><Clock3 size={17} /><span>任务运行后会在这里显示结果</span></div>
-        ) : (
-          <div className="scheduled-run-list">
-            {runs.map((run) => {
-              const expanded = expandedRunId === run.id;
-              const sessionFile = run.sessionFile;
-              return (
-                <article className={`scheduled-run-row ${run.status}`} key={run.id}>
-                  <button type="button" className="scheduled-run-summary" onClick={() => setExpandedRunId(expanded ? null : run.id)} aria-expanded={expanded}>
-                    <span className="scheduled-run-status-icon"><RunStatusIcon status={run.status} /></span>
-                    <span className="scheduled-run-copy"><strong title={run.taskName}>{run.taskName}</strong><small>{formatRunTime(run.startedAt)} · {formatDuration(run.durationMs)} · {permissionLabel(run.permissionMode)} · {run.trigger === "manual" ? "手动运行" : "计划运行"}</small></span>
-                    <span className={`run-status ${run.status}`}>{runStatusLabel(run.status)}</span>
-                    {expanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
-                  </button>
-                  {expanded && (
-                    <div className="scheduled-run-detail">
-                      <div className="scheduled-run-path"><span>{run.cwdFromCurrentTask ? "当前目录（旧记录未保存目录）" : workspaceName(run.cwd, effectiveDefaultWorkspace) || "未记录目录"}</span><code>{run.cwd}</code>{run.exitCode != null && <em>退出码 {run.exitCode}</em>}</div>
-                      <pre>{run.output || (run.status === "running" ? "Agent 正在执行任务..." : "运行完成，没有文本输出。")}</pre>
-                      {sessionFile && <button type="button" className="secondary-button" onClick={() => onOpenSession(run.cwd, sessionFile)}><MessageSquare size={14} />打开会话</button>}
-                    </div>
-                  )}
-                </article>
-              );
-            })}
-          </div>
-        )}
-      </section>
+      {(runs.length > 0 || tasks.length > 0) && <RunHistory runs={runs} defaultWorkspace={effectiveDefaultWorkspace}
+        expandedId={expandedRunId} onExpand={setExpandedRunId} onOpenSession={onOpenSession} />}
 
       {editorOpen && (
         <ScheduleDialog draft={draft} saving={saving} close={() => setEditorOpen(false)}>{(dismiss) => (
@@ -425,6 +280,13 @@ export function ScheduledTasksPage({
               {draft.frequency !== "once" && draft.frequency !== "interval" && <label><span>分钟</span><input type="number" min={0} max={59} value={draft.minute} onChange={(event) => setDraft((current) => ({ ...current, minute: Number(event.target.value) }))} /></label>}
               <label><span>超时（分钟）</span><input type="number" min={1} max={240} value={draft.timeoutMinutes ?? 30} onChange={(event) => setDraft((current) => ({ ...current, timeoutMinutes: Number(event.target.value) }))} /></label>
             </div>
+            <label className="schedule-enable">
+              <input type="checkbox" checked={draft.enabled} onChange={event => {
+                const enabled = event.currentTarget.checked;
+                setDraft(current => ({ ...current, enabled }));
+              }} />
+              保存后启用定时执行
+            </label>
             {saveError && <div role="alert">{saveError}</div>}
             <footer><button type="button" className="secondary-button" onClick={dismiss}>取消</button><button type="submit" className="primary-button" disabled={saving || !draft.name.trim() || !draft.prompt.trim() || !draft.cwd}>{saving && <LoaderCircle size={14} className="spinner-icon" />}保存任务</button></footer>
           </form>

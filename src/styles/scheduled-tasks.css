@@ -1,0 +1,144 @@
+/* Scheduled tasks: search, filters, task list and run history.
+   The page padding and its one header row belong to full-page.css. */
+.scheduled-tasks-page {
+  container: schedule / inline-size;
+  --schedule-width: min(876px, 100%);
+}
+.scheduled-tasks-page :is(.work-center-empty, .scheduled-task-list,
+  .scheduled-run-history, .schedule-controls, .schedule-load-error) {
+  width: var(--schedule-width);
+  margin-inline: auto;
+}
+.scheduled-tasks-page .work-center-empty { gap: 10px; min-height: 214px; padding-inline: 16px; text-align: center; }
+.scheduled-tasks-page .work-center-empty svg { color: var(--qj-text-secondary); }
+.scheduled-tasks-page .work-center-empty span { color: var(--qj-text-secondary); }
+.schedule-load-error, .schedule-no-match {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px 0;
+  font-size: var(--qj-fs-sm);
+  color: var(--qj-text-secondary);
+  overflow-wrap: anywhere;
+}
+.schedule-load-error { color: var(--qj-status-danger); }
+.schedule-no-match button {
+  border: 0;
+  background: transparent;
+  color: var(--qj-text-primary);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.schedule-controls, .schedule-search, .schedule-filters, .schedule-result-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.schedule-controls { margin-bottom: 16px; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.schedule-search {
+  flex: 1 1 196px;
+  max-width: 340px;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--qj-border-default);
+  border-radius: var(--qj-radius-sm);
+  color: var(--qj-text-muted);
+  background: var(--qj-bg-surface);
+}
+.schedule-search:focus-within { border-color: var(--qj-border-strong); }
+.schedule-search input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--qj-text-primary);
+  font-family: var(--qj-font-sans);
+  font-size: var(--qj-fs-sm);
+}
+.schedule-search input::placeholder { color: var(--qj-text-muted); }
+.schedule-filters { gap: 3px; flex-wrap: wrap; }
+.schedule-filters button {
+  padding: 6px 10px;
+  border: none;
+  border-radius: var(--qj-radius-xs);
+  background: transparent;
+  color: var(--qj-text-secondary);
+  font-family: var(--qj-font-sans);
+  font-size: var(--qj-fs-sm);
+  cursor: pointer;
+}
+.schedule-filters button:hover { background: var(--qj-bg-hover); }
+.schedule-filters button[aria-pressed="true"] {
+  background: var(--qj-bg-hover);
+  color: var(--qj-text-primary);
+  font-weight: 500;
+}
+.scheduled-tasks-page button:focus-visible { outline: 2px solid var(--qj-brand-primary); outline-offset: 2px; }
+.scheduled-tasks-page :is(button, input):disabled { opacity: .55; cursor: default; }
+.scheduled-tasks-page .scheduled-task-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  opacity: 1;
+}
+.scheduled-tasks-page .scheduled-task-row.disabled { background: color-mix(in srgb, var(--qj-bg-subtle) 52%, transparent); }
+.scheduled-tasks-page .scheduled-task-row:hover { border-color: var(--qj-border-strong); }
+.scheduled-tasks-page .scheduled-task-copy strong { font-weight: 600; font-size: var(--qj-fs-md); }
+.scheduled-tasks-page .scheduled-task-copy p { margin: 6px 0 8px; font-size: var(--qj-fs-sm); }
+.scheduled-tasks-page .scheduled-task-copy small {
+  display: flex;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+  color: var(--qj-text-secondary);
+  font-size: var(--qj-fs-xs);
+}
+.scheduled-task-copy small b { color: var(--qj-text-primary); font-weight: 500; }
+.scheduled-task-copy small > * { overflow: hidden; text-overflow: ellipsis; }
+.scheduled-tasks-page .run-status { white-space: nowrap; flex: none; }
+.scheduled-tasks-page .scheduled-task-actions { gap: 3px; }
+.scheduled-tasks-page .scheduled-run-history { margin-top: 26px; }
+.scheduled-run-history > header label, .schedule-editor > label.schedule-enable {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--qj-fs-xs);
+  cursor: pointer;
+  color: var(--qj-text-secondary);
+}
+.scheduled-run-history > header input, .schedule-editor > label.schedule-enable input {
+  margin: 0;
+  width: 15px;
+  min-height: 0;
+  height: 15px;
+  padding: 0;
+  cursor: pointer;
+  accent-color: var(--qj-brand-primary);
+}
+.scheduled-tasks-page .scheduled-run-history h2 { font-size: var(--qj-fs-lg); }
+.scheduled-tasks-page .scheduled-run-copy strong { font-size: var(--qj-fs-sm); }
+.scheduled-tasks-page :is(.scheduled-run-copy small, .scheduled-run-history header span, .scheduled-run-path, .scheduled-run-empty) {
+  font-size: var(--qj-fs-xs);
+  color: var(--qj-text-secondary);
+}
+.scheduled-tasks-page .scheduled-run-path > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scheduled-tasks-page .scheduled-run-detail pre {
+  font-family: var(--qj-font-mono);
+  font-size: var(--qj-fs-xs);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.schedule-result-actions { flex-wrap: wrap; }
+@container schedule (max-width: 650px) {
+  .scheduled-tasks-page .scheduled-task-row { grid-template-columns: auto minmax(0, 1fr); padding: 12px; gap: 10px; }
+  .scheduled-tasks-page .scheduled-task-actions { grid-column: 1 / -1; justify-content: flex-end; }
+  .scheduled-tasks-page .scheduled-run-detail { padding-inline: 10px; }
+}
+@container schedule (max-width: 490px) {
+  .schedule-search { max-width: 100%; flex-basis: 100%; }
+  .schedule-filters button { padding-inline: 7px; }
+  .scheduled-tasks-page .scheduled-run-status-icon { display: none; }
+}

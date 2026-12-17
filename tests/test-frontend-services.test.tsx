@@ -19,6 +19,7 @@ import {
   type RpcTransport,
 } from "../src/kernel/services";
 import { agent } from "../src/lib/agent";
+import { sendHomeDraft } from "../src/builtin-plugins/core-home/sendHomeDraft";
 import { ClientContributionRegistry } from "../src/lib/clientContributions";
 import {
   clearClientRenderError,
@@ -433,6 +434,70 @@ describe("ADR 0023 Phase 2: Frontend Cordis Service Mesh", () => {
 
     await root.sessionService.deleteSession("harness:s-1");
     expect(deleteSpy).toHaveBeenCalledWith("harness:s-1");
+  });
+
+  it("sends a new worktree task to the created workspace exactly once", async () => {
+    const { sessionService: session, workspaceService: workspace, navigationService: navigation } = root;
+    workspace.syncDraftWorkspace("/repo/a");
+    vi.spyOn(agent, "createWorktree").mockResolvedValue({ path: "/repo/new", isMain: false });
+    const connect = vi.spyOn(session, "connect").mockImplementation(async (cwd) => {
+      useAppStore.setState({ cwd, connection: "running", runtimeId: "new" });
+    });
+    const send = vi.spyOn(session, "sendMessage").mockResolvedValue(true);
+    expect(await sendHomeDraft({ cwd: "/repo/a", worktree: true, session, workspace, navigation }, " check ")).toBe(true);
+    expect(connect).toHaveBeenCalledWith("/repo/new");
+    expect(send).toHaveBeenCalledExactlyOnceWith("check", undefined);
+    expect(workspace.getSnapshot().draftWorkspace).toBe("/repo/new");
+    expect(navigation.getSnapshot().draftMode).toBe(false);
+  });
+
+  it("keeps a later project selected when a worktree finishes in the background", async () => {
+    const { sessionService: session, workspaceService: workspace, navigationService: navigation } = root;
+    workspace.syncDraftWorkspace("/repo/a");
+    const toast = vi.spyOn(navigation, "showToast").mockImplementation(() => {});
+    const create = vi.spyOn(agent, "createWorktree").mockResolvedValue({ path: "/repo/new", isMain: false });
+    const connect = vi.spyOn(session, "connect").mockResolvedValue(undefined);
+    const sent = sendHomeDraft({ cwd: "/repo/a", worktree: true, session, workspace, navigation }, "check");
+    workspace.syncDraftWorkspace("/repo/b");
+    expect(await sent).toBe(false);
+    expect(create).toHaveBeenCalledOnce();
+    expect(toast).toHaveBeenCalledWith(expect.stringContaining("/repo/new"), "info");
+    expect(connect).not.toHaveBeenCalled();
+    expect(workspace.getSnapshot().draftWorkspace).toBe("/repo/b");
+  });
+
+  it("never sends a stale home action to an already connected history entry", async () => {
+    const { sessionService: session, workspaceService: workspace, navigationService: navigation } = root;
+    const send = vi.spyOn(session, "sendMessage").mockResolvedValue(true);
+    vi.spyOn(navigation, "showToast").mockImplementation(() => {});
+    useAppStore.setState({ cwd: "/a", connection: "running", sessionFile: "harness:history" });
+    expect(await sendHomeDraft({ cwd: "/a", worktree: false, session, workspace, navigation }, "check")).toBe(false);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("does not send the draft to a history entry in the same directory during connect", async () => {
+    const { sessionService: session, workspaceService: workspace, navigationService: navigation } = root;
+    const send = vi.spyOn(session, "sendMessage").mockResolvedValue(true);
+    vi.spyOn(session, "connect").mockImplementation(async (cwd) => {
+      useAppStore.setState({ cwd, connection: "running", sessionFile: "harness:history" });
+      navigation.navigate({ kind: "session", cwd, file: "harness:history" }, { syncStore: false });
+    });
+    expect(await sendHomeDraft({ cwd: "/a", worktree: false, session, workspace, navigation }, "check")).toBe(false);
+    expect(send).not.toHaveBeenCalled();
+    expect(navigation.getSnapshot().activeRoute).toMatchObject({ kind: "session", file: "harness:history" });
+  });
+
+  it("restores the draft after failed sends only if the user is still there", async () => {
+    const { sessionService: session, workspaceService: workspace, navigationService: navigation } = root;
+    useAppStore.setState({ cwd: "/a", connection: "running", runtimeId: "run" });
+    vi.spyOn(session, "sendMessage").mockResolvedValue(false);
+    const origin = { cwd: "/a", worktree: false, session, workspace, navigation };
+    expect(await sendHomeDraft(origin, "check")).toBe(false);
+    expect(navigation.getSnapshot().draftMode).toBe(true);
+    const sent = sendHomeDraft(origin, "check");
+    navigation.setHubView("scheduled");
+    expect(await sent).toBe(false);
+    expect(navigation.getSnapshot().hubView).toBe("scheduled");
   });
 
   it("handles workspaceService selection, options deduplication, trust, git, and file operations", async () => {

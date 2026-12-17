@@ -250,6 +250,7 @@ export function apply(ctx: Context, config: Config = {}): void {
       const hits = await ctx.sessions.search(p.query, {
         ...(cwd === undefined ? {} : { cwd }),
         ...(includeArchived ? { includeArchived: true } : {}),
+        ...(p.archivedOnly === true ? { archivedOnly: true } : {}),
         ...(limit !== undefined && limit > 0 ? { limit } : {}),
       });
       return {

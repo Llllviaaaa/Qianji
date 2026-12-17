@@ -9,8 +9,6 @@
 import { Context, Service } from "@deepseek-ai/cordis";
 import {
   clampSize,
-  readStoredSidebarPinned,
-  readStoredSize,
   SIDEBAR_BOUNDS,
   SIDEBAR_WIDTH_KEY,
   writeStoredSidebarPinned,
@@ -26,7 +24,6 @@ import { useAppStore } from "../../store";
 import type { Toast } from "../../types";
 import {
   bindNativeShellModeListener,
-  NavigationActionBus,
   normalizePluginPageId,
   routeKey,
   type BotTaskHandoffPayload,
@@ -39,7 +36,8 @@ import {
   type SidebarUiCommand,
   type UiShellMode,
 } from "./navigationTypes";
-import { publishSnapshot, ServiceEmitter, trackContextEffect } from "./shared";
+import { createNavigationState } from "./navigationState";
+import { publishSnapshot, trackContextEffect } from "./shared";
 
 export type {
   BotTaskHandoffPayload,
@@ -64,36 +62,7 @@ export class NavigationService extends Service {
 
   constructor(ctx: Context, options?: NavigationServiceOptions) {
     super(ctx, "navigationService");
-    const app = useAppStore.getState();
-    const initialDraft = app.sessionFile === null;
-    const initialRoute: NavigationRoute = app.sessionFile === null
-      ? { kind: "home", workspace: app.cwd }
-      : { kind: "session", cwd: app.cwd, file: app.sessionFile };
-
-    this.internal = {
-      shellMode: app.settings?.uiShellMode === "bot" ? "bot" : "agent",
-      syncedInitialSettingsMode: app.settings !== null,
-      activeBotHandoff: null,
-      handoffBannerText: null,
-      handoffBannerTimer: null,
-      activeRoute: initialRoute,
-      hubView: null,
-      draftMode: initialDraft,
-      settingsOpen: false,
-      settingsPage: "general",
-      sidebarVisible: readStoredSidebarPinned(),
-      sidebarWidth: typeof window !== "undefined"
-        ? readStoredSize(SIDEBAR_WIDTH_KEY, SIDEBAR_BOUNDS)
-        : SIDEBAR_BOUNDS.fallback,
-      backStack: [],
-      forwardStack: [],
-      forwardingShellBridge: false,
-      onSwitchSession: options?.onSwitchSession
-        ?? ((cwd, file) => useAppStore.getState().switchSession(cwd, file)),
-      snapshot: null as unknown as NavigationSnapshot,
-      emitter: new ServiceEmitter("navigationService"),
-      actions: new NavigationActionBus(),
-    };
+    this.internal = createNavigationState(options);
     this.internal.snapshot = this.computeSnapshot();
     writeStoredSidebarPinned(this.internal.sidebarVisible);
 
@@ -277,6 +246,20 @@ export class NavigationService extends Service {
       route.kind !== "session" || !dropped.has(localPathKey(route.file));
     this.internal.backStack = this.internal.backStack.filter(keep);
     this.internal.forwardStack = this.internal.forwardStack.filter(keep);
+    // A hub overlays the current task. Detach that task without closing the hub
+    // or touching a different session selected while the removal was in flight.
+    const app = useAppStore.getState();
+    const current = this.internal.activeRoute;
+    const removed = app.sessionFile !== null && dropped.has(localPathKey(app.sessionFile));
+    if (this.internal.hubView !== null && removed) {
+      this.internal.draftMode = true;
+      this.syncDraftWorkspace(app.cwd);
+      app.prepareNewTask();
+    } else if (current.kind === "session" && !keep(current)) {
+      // Replace in place. navigate() would push the just-removed route back onto history.
+      this.applyRoute({ kind: "home", workspace: current.cwd || this.resolveDraftWorkspace() }, removed);
+      return;
+    }
     this.publish();
   }
 

@@ -1,5 +1,5 @@
 /** Resolve slot contributions, session-specific telemetry and callbacks for the shared message view. */
-import { useCallback, useContext, useMemo, useSyncExternalStore, type ReactElement, type ReactNode } from "react";
+import { useCallback, useContext, useSyncExternalStore, type ReactElement, type ReactNode } from "react";
 import type { SlotComponentProps } from "@qianji/client-slots";
 import { Message } from "../../components/Message";
 import { DEFAULT_TURN_CONTINUE_PROMPT, DEFAULT_TURN_RETRY_PROMPT } from "../../components/message/TurnErrorCard";
@@ -16,6 +16,7 @@ import { hasCustomToolSlot } from "../runtime/featureSlotQueries";
 import { readPluginSearchResult } from "../../lib/pluginSearchReply";
 
 const DEFAULT_THINKING_ENTRY_ID = "core-conversation:thinking";
+const EMPTY_MESSAGES: readonly UiMessage[] = [];
 
 export interface HostAssistantMessageFactoryProps {
   readonly message: UiMessage;
@@ -75,10 +76,8 @@ export function HostAssistantMessageFactory({
   const { handle, snapshot } = useSessionHandle(isolated ? sessionId : null, undefined, ctx);
   const thinkingLevel = useAppStore((s) => isolated ? snapshot?.thinkingLevel : s.thinkingLevel);
   const model = useAppStore((s) => isolated ? snapshot?.model : s.model);
-  const storeMessages = useAppStore((s) => isolated ? snapshot?.messages : s.messages);
-  const globalStreaming = useAppStore((s) => isolated ? snapshot?.isStreaming === true : s.isStreaming);
-  const retryStatus = useAppStore((s) => isolated ? snapshot?.retryStatus : s.retryStatus);
-  const isCompacting = useAppStore((s) => isolated ? snapshot?.isCompacting : s.isCompacting);
+  const retryStatus = useAppStore((s) => isLast && (isolated ? snapshot?.retryStatus : s.retryStatus));
+  const isCompacting = useAppStore((s) => isLast && (isolated ? snapshot?.isCompacting : s.isCompacting));
 
   const showThinking = settings?.showThinking ?? true;
   const transcriptDensity = normalizeTranscriptDensity(settings?.transcriptDensity ?? "normal");
@@ -87,11 +86,14 @@ export function HostAssistantMessageFactory({
     ? (retryStatus || (isCompacting ? "正在压缩上下文…" : undefined))
     : undefined;
 
-  const { turnPlans, latestPlanMessageId } = useMemo(() => {
-    const grouped = groupTranscriptMessages(storeMessages ? [...storeMessages] : []);
-    return deriveTurnPlanState(grouped, globalStreaming);
-  }, [storeMessages, globalStreaming]);
-  const plan = turnPlans.get(message.id);
+  // Keep the array identity for both WeakMap caches. A streaming token should
+  // update this historical row only if the plan it owns actually changed.
+  const plansFor = (state: { messages: readonly UiMessage[]; isStreaming: boolean }) => {
+    const source = isolated ? snapshot : state;
+    return deriveTurnPlanState(groupTranscriptMessages(source?.messages ?? EMPTY_MESSAGES), source?.isStreaming);
+  };
+  const plan = useAppStore((s) => plansFor(s).turnPlans.get(message.id));
+  const canOpenPlan = useAppStore((s) => !isolated && message.id === plansFor(s).latestPlanMessageId);
   const onOpenPlan = useCallback(() => {
     useWorkbenchStore.getState().openSummary("overview");
   }, []);
@@ -125,7 +127,7 @@ export function HostAssistantMessageFactory({
       density={transcriptDensity}
       allowRichContent
       plan={plan}
-      onOpenPlan={!isolated && message.id === latestPlanMessageId ? onOpenPlan : undefined}
+      onOpenPlan={canOpenPlan ? onOpenPlan : undefined}
       inlineCalls={inlineCalls}
       renderThinking={hasCustomThinkingSlot ? renderThinking : undefined}
       renderToolCall={renderToolCall}

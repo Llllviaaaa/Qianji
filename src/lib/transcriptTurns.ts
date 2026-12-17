@@ -77,7 +77,7 @@ function cachedAssistantTurn(messages: UiMessage[]): UiMessage {
 }
 
 /** Collapse consecutive assistant messages from one user turn into a single display row. */
-export function groupTranscriptMessages(messages: UiMessage[]): UiMessage[] {
+export function groupTranscriptMessages(messages: readonly UiMessage[]): UiMessage[] {
   const cached = groupedTranscriptCache.get(messages);
   if (cached) return cached;
 

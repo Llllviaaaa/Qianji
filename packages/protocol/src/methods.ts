@@ -200,6 +200,8 @@ export interface SessionSearchParams {
   query: string;
   cwd?: string;
   includeArchived?: boolean;
+  /** Return only archived sessions, before applying the result limit. Overrides includeArchived. */
+  archivedOnly?: boolean;
   limit?: number;
 }
 

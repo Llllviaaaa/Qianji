@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Archive, Check, MoreHorizontal, Pencil, Pin, X } from "lucide-react";
 import type { SidebarSessionRowSlotProps, SlotComponentProps } from "@qianji/client-slots";
+import { SidebarMatch } from "./sidebarSearch";
 import { compactRelativeTime, formatSessionTitle } from "./sidebarHelpers";
 
 export function CoreSidebarSessionRow(props: SlotComponentProps<SidebarSessionRowSlotProps, "root">) {
@@ -59,7 +60,7 @@ export function CoreSidebarSessionRow(props: SlotComponentProps<SidebarSessionRo
               }
             }}
             onKeyDown={(event) => {
-              if (event.key === "Escape") {
+              if (event.key === "Escape" && !event.nativeEvent.isComposing) {
                 event.stopPropagation();
                 if (controlledEditing !== undefined) onCancelRename?.();
                 else setLocalEditing(false);
@@ -98,6 +99,8 @@ export function CoreSidebarSessionRow(props: SlotComponentProps<SidebarSessionRo
         <button
           type="button"
           className={`thread-row${active ? " active" : ""}`}
+          data-sidebar-result=""
+          aria-current={active ? "true" : undefined}
           onClick={onSelect}
           title={title}
         >
@@ -108,10 +111,10 @@ export function CoreSidebarSessionRow(props: SlotComponentProps<SidebarSessionRo
               title={approval ? "等待审批" : "运行中"}
             />
           ) : null}
-          <span className="thread-title">{title}</span>
+          <span className="thread-title"><SidebarMatch text={title} /></span>
           {pinned && <Pin className="thread-pin-indicator" size={11} aria-label="已置顶" />}
           {projectLabel !== undefined && projectLabel !== "" && (
-            <span className="thread-project-tag">{projectLabel}</span>
+            <span className="thread-project-tag"><SidebarMatch text={projectLabel} /></span>
           )}
           {approval ? (
             <span className="thread-row-time thread-row-badge">待审批</span>
@@ -184,7 +187,7 @@ export function CoreSidebarSessionRow(props: SlotComponentProps<SidebarSessionRo
           onClick={onSelect}
           title={snippet}
         >
-          {snippet}
+          <SidebarMatch text={snippet} excerpt />
         </button>
       )}
     </div>

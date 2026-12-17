@@ -1,0 +1,19 @@
+/* Keep the same cap as the fallback in useTextareaAutoGrow. */
+.composer-input-slot textarea.composer-input {
+  field-sizing: content;
+  max-height: 160px;
+  overscroll-behavior-y: contain;
+}
+
+.composer-card .attachment-strip {
+  max-height: min(110px, 20vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.composer-card .attachment-chip { min-width: 0; max-width: min(240px, 100%); }
+.composer-card .attachment-chip :is(button, svg) { flex-shrink: 0; }
+.composer-card .attachment-chip button:focus-visible {
+  outline: 2px solid var(--qj-brand-primary);
+  outline-offset: 1px;
+}
