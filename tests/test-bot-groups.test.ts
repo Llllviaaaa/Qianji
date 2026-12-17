@@ -200,6 +200,18 @@ describe("the group form and composer", () => {
     expect(effectiveReply("all", ["b"])).toBe("all");
   });
 
+  it("shows only what the Bot has written since the group's last message to it", async () => {
+    const { liveText } = await import("../src/builtin-plugins/bot-mode/BotGroupChat");
+    expect(liveText([
+      { role: "user", content: "上一条" },
+      { role: "assistant", content: "上一条的回答" },
+      { role: "user", content: "新消息" },
+      { role: "assistant", content: "<think>想想</think>写到" },
+      { role: "assistant", content: "" },
+    ])).toBe("写到");
+    expect(liveText([{ role: "assistant", content: "旧回答" }, { role: "user", content: "新消息" }])).toBe("");
+  });
+
   it("finds the @ being typed at the caret", async () => {
     const { mentionAt } = await import("../src/builtin-plugins/bot-mode/botGroups");
     expect(mentionAt("你好 @代码", 7)).toEqual({ query: "代码", start: 3 });

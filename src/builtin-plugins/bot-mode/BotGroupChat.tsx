@@ -4,10 +4,13 @@ import type { Context } from "@deepseek-ai/cordis";
 import { Settings2, Square, Trash2 } from "lucide-react";
 import { Button, Dialog, Markdown, Select } from "@qianji/client-primitives";
 import { BOT_GROUP_EVERYONE, type BotGroupMessage, type BotRosterEntry } from "@qianji/protocol";
+import { useSessionHandle } from "@qianji/client";
 import { BotCompanionAvatar } from "./BotAvatarArt";
+import { stripBotThinking } from "./botChatMessageFilter";
 import { BotGroupDialog } from "./BotGroupDialog";
 import { mentionAt, replyKey, replyOfKey, replyOptions, useBotGroupView } from "./botGroups";
 import { useBotRoster } from "./botRoster";
+import { toBotSessionFile } from "./botUiAtoms";
 import { useBotGroupActions } from "./useBotGroupActions";
 
 export function MemberAvatar(props: { readonly bot?: BotRosterEntry; readonly size: number }): ReactElement {
@@ -32,6 +35,49 @@ function Message({ message, bot }: { readonly message: BotGroupMessage; readonly
       <div className="qj-bot-group-said">
         <span className="qj-bot-group-name">{message.name}</span>
         <div className="qj-bot-group-bubble"><Markdown content={message.text} /></div>
+      </div>
+    </div>
+  );
+}
+
+/** What the Bot answering has written so far: its words after the group's last message to it. */
+export function liveText(messages: ReadonlyArray<{ readonly role: string; readonly content: string }>): string {
+  const lastUser = messages.map((m) => m.role).lastIndexOf("user");
+  const said = messages.slice(lastUser + 1).filter((m) => m.role === "assistant");
+  for (let i = said.length - 1; i >= 0; i -= 1) {
+    const text = stripBotThinking(said[i]?.content ?? "").trim();
+    if (text !== "") return text;
+  }
+  return "";
+}
+
+/** The reply under way, followed in the chat the group keeps for that Bot. */
+function LiveReply(props: {
+  readonly ctx?: Context;
+  readonly sessionId?: string;
+  readonly bot?: BotRosterEntry;
+  readonly name: string;
+}): ReactElement {
+  const cwd = props.bot?.botCwd;
+  // Attaches to the chat as it is: no model or mode is set, so nothing about it changes.
+  const handle = useSessionHandle(
+    props.sessionId && cwd ? toBotSessionFile(props.sessionId) : null,
+    { harness: "bot", isolated: false, autoStart: true, cwd },
+    props.ctx,
+  );
+  const text = liveText(handle.snapshot?.messages ?? []);
+  const row = useRef<HTMLDivElement>(null);
+  // Keep the words being written in view as they grow.
+  useLayoutEffect(() => {
+    row.current?.scrollIntoView?.({ block: "nearest" });
+  }, [text.length]);
+  if (text === "") return <p className="qj-bot-group-typing" data-testid="bot-group-typing">{props.name} 正在回复…</p>;
+  return (
+    <div className="qj-bot-group-msg live" data-testid="bot-group-live" ref={row}>
+      <MemberAvatar bot={props.bot} size={28} />
+      <div className="qj-bot-group-said">
+        <span className="qj-bot-group-name">{props.name} · 正在回复</span>
+        <div className="qj-bot-group-bubble"><Markdown content={text} isStreaming /></div>
       </div>
     </div>
   );
@@ -168,7 +214,13 @@ export function BotGroupChat(props: { readonly ctx?: Context; readonly groupId: 
         )}
         {group.messages.map((m) => <Message key={m.id} message={m} bot={botOf(m.from)} />)}
         {speaking && (
-          <p className="qj-bot-group-typing" data-testid="bot-group-typing">{botOf(speaking)?.displayName ?? "Bot"} 正在回复…</p>
+          <LiveReply
+            key={speaking}
+            ctx={props.ctx}
+            sessionId={group.speakingSessionId}
+            bot={botOf(speaking)}
+            name={botOf(speaking)?.displayName ?? "Bot"}
+          />
         )}
       </div>
 

@@ -122,6 +122,7 @@ export class BotGroups {
       ...rest,
       ...(last ? { snippet: `${last.from === "user" ? "你" : last.name}：${last.text.split("\n")[0]?.slice(0, 80) ?? ""}` } : {}),
       ...(turns?.speaking ? { speaking: turns.speaking } : {}),
+      ...(turns?.speaking && rec.backing[turns.speaking] ? { speakingSessionId: rec.backing[turns.speaking] } : {}),
       ...(turns && turns.queue.length > 0 ? { queued: [...turns.queue] } : {}),
     };
   }
@@ -307,6 +308,8 @@ export class BotGroups {
       });
       rec.backing[bot.id] = session.id;
       rec.seen[bot.id] = 0;
+      // The UI follows the reply in this chat; it was not there when the turn was announced.
+      this.deps.notify("group-changed", { groupId: rec.id });
     }
     bot.store.registerBotSession(session.id);
     const missed = rec.messages.slice(rec.seen[bot.id] ?? 0).filter((m) => m.from !== bot.id && m.from !== "system");

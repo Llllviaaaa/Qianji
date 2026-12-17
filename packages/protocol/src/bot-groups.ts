@@ -38,6 +38,8 @@ export interface BotGroupInfo {
   snippet?: string;
   /** The Bot answering now, if any. */
   speaking?: string;
+  /** The chat it is answering in, to follow its reply as it is written. */
+  speakingSessionId?: string;
   /** Bots waiting their turn. */
   queued?: string[];
   /** Bots called on each other too many times in a row; the next user message resumes. */

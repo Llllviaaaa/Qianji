@@ -27,7 +27,7 @@ test("a group chat: make one, the first Bot answers, @ completes a name and call
 
   // Each Bot answers in its own words
   const answer = (request: LlmRequest) => textReply(`${/你是「([^」]+)」/.exec(request.system ?? "")?.[1] ?? "?"} 收到`);
-  harness.provider.push(...Array.from({ length: 4 }, () => answer));
+  harness.provider.push(...Array.from({ length: 2 }, () => answer));
 
   await rail.getByRole("button", { name: "新建群组" }).click();
   const dialog = app.getByRole("dialog");
@@ -60,9 +60,27 @@ test("a group chat: make one, the first Bot answers, @ completes a name and call
   await expect(chat.getByTestId("bot-group-typing")).toHaveCount(0);
   if (shots) await app.screenshot({ path: `${shots}/group-chat.png`, animations: "disabled" });
 
+  // A reply shows as it is written
+  let finish = () => {};
+  const held = new Promise<void>((resolve) => { finish = resolve; });
+  harness.provider.push(async function* () {
+    yield { type: "text-delta" as const, index: 0, text: "先写到一半" };
+    await held;
+    yield { type: "text-delta" as const, index: 0, text: "，现在写完了。" };
+    yield { type: "finish" as const, reason: "stop" as const };
+  });
+  await box.fill("慢慢说");
+  await box.press("Enter");
+  await expect(chat.getByTestId("bot-group-live")).toContainText("先写到一半");
+  await expect(chat.getByTestId("bot-group-live")).toContainText("千机 · 正在回复");
+  if (shots) await app.screenshot({ path: `${shots}/group-live.png`, animations: "disabled" });
+  finish();
+  await expect(said.last()).toContainText("先写到一半，现在写完了。");
+  await expect(chat.getByTestId("bot-group-live")).toHaveCount(0);
+
   // Opening a Bot's chat leaves the group
   await rail.getByRole("button", { name: "千机 主聊天" }).click();
   await expect(chat).toHaveCount(0);
   await rail.getByTestId("bot-group-row").getByRole("button").click();
-  await expect(app.getByTestId("bot-group-chat").getByTestId("bot-group-message")).toHaveCount(4);
+  await expect(app.getByTestId("bot-group-chat").getByTestId("bot-group-message")).toHaveCount(6);
 });
