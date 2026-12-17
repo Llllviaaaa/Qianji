@@ -36,6 +36,7 @@ import { buildBotSystemPrompt } from "./bot-prompt.ts";
 import { featureTools, isRemoteGui, type BotFeatures } from "../bot-features.ts";
 import type { NativeConnectors } from "../connectors/native.ts";
 import { reflectOnSettledTurn } from "./bot-reflection.ts";
+import { BOT_PEER_TOOL_NAMES, personaLine, type BotPeers } from "../bot-peers.ts";
 import {
   BOT_NATIVE_TOOL_NAMES,
   executeBotNativeTool,
@@ -88,6 +89,12 @@ const MAX_BOT_TURNS = 40;
 
 export class BotCompanionHarness implements Agents {
   private readonly runs = new Map<string, BotRun>();
+  /** Other Bots this one can ask or hand work to; set once the roster is up. */
+  private peers: BotPeers | undefined;
+
+  setPeers(peers: BotPeers): void {
+    this.peers = peers;
+  }
 
   constructor(
     private readonly ctx: Context,
@@ -115,9 +122,9 @@ export class BotCompanionHarness implements Agents {
    * the user's turn but is not a message from them, so the chat shows only the Bot's answer.
    * False when the session is busy or has no model.
    */
-  kickoff(session: Session, note: string): boolean {
+  kickoff(session: Session, note: string, reason = "bot-first-chat"): boolean {
     if (this.runs.has(session.id) || session.state().model === undefined) return false;
-    const event = session.append("custom", { ns: CONTINUATION_NAMESPACE, data: { reason: "bot-first-chat", text: note } });
+    const event = session.append("custom", { ns: CONTINUATION_NAMESPACE, data: { reason, text: note } });
     this.startRun(session, event.seq);
     return true;
   }
@@ -291,6 +298,7 @@ export class BotCompanionHarness implements Agents {
       const model = session.state().model;
       if (!model) throw new NoModelError(session.id);
       const promptState = this.host.forPrompt?.(st) ?? st;
+      const peers = (await this.peers?.reachable(session.id).catch(() => [])) ?? [];
       const system = buildBotSystemPrompt({
         displayName: st.profile.displayName,
         soulMarkdown: this.host.readSoul(),
@@ -301,6 +309,7 @@ export class BotCompanionHarness implements Agents {
         scheduledTasks: this.host.listScheduledTasks?.() ?? [],
         runsPatrol: this.host.runsPatrol?.() ?? true,
         localSessionGranted: this.host.hasLocalSessionGrant?.(session.id) === true,
+        peers: peers.map((p) => ({ name: p.name, purpose: personaLine(p.soul) })),
       });
 
       const allowLocalComputer = (st.localToolPermission ?? "ask") !== "never";
@@ -324,6 +333,7 @@ export class BotCompanionHarness implements Agents {
               ? native.find((n) => n.name === tool.name) ?? tool : tool),
           ]
         : [...native, ...hostToolSchemas];
+      tools.push(...(this.peers?.tools(peers) ?? []));
 
       const request: LlmRequest = {
         provider: model.provider,
@@ -429,6 +439,9 @@ export class BotCompanionHarness implements Agents {
         if (!allowLocal && (LOCAL_COMPUTER_NATIVE_TOOL_NAMES.has(call.name) ||
           (call.name.startsWith("computer_") && !isRemoteGui(this.ctx.tools.get(call.name))))) {
           out = textOutput("已关闭「允许操作本机电脑」，当前仅允许在远程桌面内操作。", true);
+        } else if (BOT_PEER_TOOL_NAMES.has(call.name) && this.peers) {
+          const answer = await this.peers.run(call.name, toolCall.args, session.id, signal);
+          out = textOutput(answer.text, answer.isError === true);
         } else if (BOT_NATIVE_TOOL_NAMES.has(call.name) && !(this.host.features?.managed && featureTools.has(call.name))) {
           out = await executeBotNativeTool(call.name, toolCall.args, env, this.host, {
             llm: this.ctx.get("llm"),

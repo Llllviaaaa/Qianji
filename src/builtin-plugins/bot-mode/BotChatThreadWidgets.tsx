@@ -5,6 +5,7 @@
 import type { ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import {
+  ArrowLeftRight,
   ArrowUpRight,
   GitBranch,
   LoaderCircle,
@@ -23,6 +24,7 @@ import {
   filterVisibleBotMessages,
   stripBotThinking,
 } from "./botChatMessageFilter";
+import type { BotPeerRequestChip } from "./botPeerRequests";
 import { BotDeliverableCardList } from "./BotDeliverableCards";
 import { stripLocalMarkdownImages } from "./botDeliverableFiles";
 import type { BotActiveFilePreviewTarget } from "./botUiAtoms";
@@ -134,6 +136,9 @@ export function BotAssistantBubbleRow(props: {
   readonly replyModel?: string;
   readonly usedSkills?: readonly string[];
   readonly deliverables?: readonly BotDeliverableFileCard[];
+  /** What this turn asked of other Bots; a chip opens that Bot. */
+  readonly peerRequests?: readonly BotPeerRequestChip[];
+  readonly onOpenPeer?: (botName: string) => void;
   readonly isStreaming: boolean;
   readonly reacted: boolean;
   readonly moreOpen: boolean;
@@ -160,6 +165,23 @@ export function BotAssistantBubbleRow(props: {
   return (
     <div className="qj-msg-row qj-sanctuary-msg-bot-row">
       <div className="qj-sanctuary-bubble-bot">
+        {props.peerRequests && (
+          <div className="qj-bot-peer-chips">
+            {props.peerRequests.map((chip) => (
+              <button
+                key={`${chip.kind}-${chip.bot}`}
+                type="button"
+                className="qj-bot-peer-chip"
+                data-testid="bot-peer-chip"
+                title={`打开 ${chip.bot}，在它的会话里看完整过程`}
+                onClick={() => props.onOpenPeer?.(chip.bot)}
+              >
+                <ArrowLeftRight size={12} strokeWidth={2} aria-hidden="true" />
+                {chip.kind === "ask" ? "已询问" : "已交给"} {chip.bot}
+              </button>
+            ))}
+          </div>
+        )}
         {displayBody !== "" && (
           <Markdown
             content={displayBody}

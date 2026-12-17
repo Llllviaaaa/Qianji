@@ -29,6 +29,7 @@ import { createBotHarnessHost } from "./harness/bot-tools-host.ts";
 import { checkConnectorTool } from "./connector-tool-approval.ts";
 import { listConnectorsForPlugin } from "./connectors/plugin-identity.ts";
 import { BotStateStore, type BotStoreConfig } from "./store.ts";
+import { BotPeers } from "./bot-peers.ts";
 import { BotRoster, registerBotRosterRpc } from "./bot-roster.ts";
 import { scopeDetail } from "./bot-scope.ts";
 
@@ -138,6 +139,13 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
   const harnessHost = createBotHarnessHost(store, notifyUpdated, () => ctx.get("schedule"));
   const botHarness = new BotCompanionHarness(ctx, harnessHost);
   store.computer.setHarnessBusyProbe(() => botHarness.isBusy());
+  botHarness.setPeers(new BotPeers({
+    sessions: ctx.sessions,
+    harness: () => botHarness,
+    inUse: () => roster.inUse(),
+    ownerOf: (sessionId) => roster.forSession(sessionId),
+    notify: notifyUpdated,
+  }));
   store.setApprovalListener((reason, extra) => notifyUpdated(reason, extra));
   store.setLocalContinuationListener((cont) => {
     void (async () => {

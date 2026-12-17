@@ -4,7 +4,7 @@
  * Bot on screen passes `onMenu`, because its chats are the ones the sidebar can manage.
  */
 import type { ReactElement } from "react";
-import { Clock3, House, MoreHorizontal } from "lucide-react";
+import { ArrowLeftRight, Clock3, House, MoreHorizontal } from "lucide-react";
 import { isSessionUnread, sidebarTimeLabel, type BotSessionView, type SessionLike } from "./botSessionsModel";
 
 export function BotSessionRows<T extends SessionLike>(props: {
@@ -44,8 +44,12 @@ export function BotSessionRows<T extends SessionLike>(props: {
           onClick={() => props.onOpen(thread)}
           onDoubleClick={props.onRename && (() => props.onRename?.(thread))}
         >
-          <span className="qj-bot-child-icon" aria-hidden="true">
-            {thread.source === "scheduled" && <Clock3 size={12} strokeWidth={2} />}
+          <span
+            className="qj-bot-child-icon"
+            title={thread.from && `${thread.from.name} ${thread.from.kind === "ask" ? "提的问题" : "交来的任务"}`}
+          >
+            {thread.source === "scheduled" && <Clock3 size={12} strokeWidth={2} aria-hidden="true" />}
+            {thread.from && <ArrowLeftRight size={12} strokeWidth={2} aria-hidden="true" data-testid="bot-peer-session" />}
           </span>
           <span className="qj-chan-name">{thread.title}</span>
           {thread.archived === true && <span className="qj-chan-tag">已归档</span>}

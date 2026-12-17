@@ -1,5 +1,5 @@
 /** The Bots of this computer: one row of the sidebar each, and the methods that manage them. */
-import type { BotAvatarPresetId, BotModelConfig, BotProfile, BotSideThreadStatus } from "./bot-methods.ts";
+import type { BotAvatarPresetId, BotModelConfig, BotPeerOrigin, BotProfile, BotSideThreadStatus } from "./bot-methods.ts";
 
 /** The Bot that exists from the first start. It cannot be archived or deleted. */
 export const PRIMARY_BOT_ID = "main";
@@ -22,6 +22,8 @@ export interface BotRosterSession {
   updatedAt: number;
   pinned?: boolean;
   status?: BotSideThreadStatus;
+  /** Another Bot started it, to ask a question or hand over a task. */
+  from?: Pick<BotPeerOrigin, "name" | "kind">;
 }
 
 export interface BotRosterEntry extends BotProfile {

@@ -5,6 +5,7 @@
  */
 import { stripThinkBlocks, type BotDeliverableFileCard } from "@qianji/protocol";
 import { extractBotTurnDeliverables } from "./botDeliverableFiles";
+import { extractPeerRequests, type BotPeerRequestChip } from "./botPeerRequests";
 
 const ORPHAN_BOT_THINK_PREFIX_RE =
   /^(?:(?!(?:<(?:think(?:ing)?|thought)(?:\s|>)))[\s\S])*?<\/(?:think(?:ing)?|thought)\s*>\s*/i;
@@ -72,11 +73,24 @@ function collapseBotAssistantGroup<
     readonly toolCalls?: readonly unknown[];
     readonly usedSkills?: readonly string[];
     readonly deliverables?: readonly BotDeliverableFileCard[];
+    readonly peerRequests?: readonly BotPeerRequestChip[];
   },
 >(group: readonly T[], groupStreaming: boolean): T | undefined {
   const lastMsg = group[group.length - 1];
   if (lastMsg === undefined) return undefined;
   const usedSkills = !groupStreaming ? extractUsedSkillsFromGroup(group) : undefined;
+  const peerRequests = !groupStreaming ? extractPeerRequests(group) : undefined;
+  /** The reply as shown: its text cleaned, with what the turn used and made. */
+  const shown = (msg: T, cleaned: string, deliverables: readonly BotDeliverableFileCard[] | undefined): T =>
+    cleaned === msg.content && usedSkills === undefined && deliverables === undefined && peerRequests === undefined
+      ? msg
+      : {
+          ...msg,
+          content: cleaned,
+          ...(usedSkills !== undefined ? { usedSkills } : {}),
+          ...(deliverables !== undefined ? { deliverables } : {}),
+          ...(peerRequests !== undefined ? { peerRequests } : {}),
+        };
 
   for (let i = group.length - 1; i >= 0; i -= 1) {
     const msg = group[i];
@@ -84,14 +98,7 @@ function collapseBotAssistantGroup<
     if ((msg.toolCalls?.length ?? 0) > 0) break;
     const cleaned = stripBotThinking(msg.content);
     if (cleaned.trim() !== "") {
-      const deliverables = !groupStreaming ? extractBotTurnDeliverables(group, cleaned) : undefined;
-      if (cleaned === msg.content && usedSkills === undefined && deliverables === undefined) return msg;
-      return {
-        ...msg,
-        content: cleaned,
-        ...(usedSkills !== undefined ? { usedSkills } : {}),
-        ...(deliverables !== undefined ? { deliverables } : {}),
-      };
+      return shown(msg, cleaned, !groupStreaming ? extractBotTurnDeliverables(group, cleaned) : undefined);
     }
   }
 
@@ -103,16 +110,7 @@ function collapseBotAssistantGroup<
     const msg = group[i];
     if (msg === undefined) continue;
     const cleaned = stripBotThinking(msg.content);
-    if (cleaned.trim() !== "") {
-      const deliverables = extractBotTurnDeliverables(group, cleaned);
-      if (cleaned === msg.content && usedSkills === undefined && deliverables === undefined) return msg;
-      return {
-        ...msg,
-        content: cleaned,
-        ...(usedSkills !== undefined ? { usedSkills } : {}),
-        ...(deliverables !== undefined ? { deliverables } : {}),
-      };
-    }
+    if (cleaned.trim() !== "") return shown(msg, cleaned, extractBotTurnDeliverables(group, cleaned));
   }
   return undefined;
 }

@@ -2800,6 +2800,32 @@
   background: var(--qj-bg-hover);
 }
 
+/* What a Bot's turn asked of other Bots, above its reply. */
+.qj-bot-peer-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+.qj-bot-peer-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid var(--qj-border-subtle);
+  border-radius: var(--qj-radius-pill);
+  background: var(--qj-bg-subtle);
+  color: var(--qj-text-secondary);
+  font-size: var(--qj-fs-xs);
+  cursor: pointer;
+}
+
+.qj-bot-peer-chip:hover {
+  color: var(--qj-text-primary);
+  background: var(--qj-bg-hover);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .qj-stage-pane-bot,
   .qj-bot-right-wrap,

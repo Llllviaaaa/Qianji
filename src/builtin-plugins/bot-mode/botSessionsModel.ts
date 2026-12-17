@@ -6,7 +6,7 @@
 import type { BotRosterSession, BotSideThreadInfo } from "@qianji/protocol";
 
 /** The part of a chat the sidebar reads. Both the snapshot's threads and the roster's rows have it. */
-export type SessionLike = Pick<BotRosterSession, "id" | "sessionId" | "title" | "updatedAt" | "pinned" | "status"> & {
+export type SessionLike = Pick<BotRosterSession, "id" | "sessionId" | "title" | "updatedAt" | "pinned" | "status" | "from"> & {
   readonly archived?: boolean;
   readonly source?: BotSideThreadInfo["source"];
 };
