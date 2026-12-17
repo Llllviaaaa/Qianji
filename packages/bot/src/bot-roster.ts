@@ -41,7 +41,7 @@ export interface BotRosterDeps {
   sessions: Sessions;
   config: BotStoreConfig;
   primary: BotStateStore;
-  harness: () => Pick<BotCompanionHarness, "status" | "abort">;
+  harness: () => Pick<BotCompanionHarness, "status" | "abort" | "kickoff">;
   schedule: () => Schedule | undefined;
 }
 
@@ -98,6 +98,21 @@ export function rosterSessions(threads: readonly BotSideThreadInfo[]): BotRoster
       ...(t.pinned === true ? { pinned: true } : {}),
       ...(t.status ? { status: t.status } : {}),
     }));
+}
+
+const MAX_FIRST_CHAT = 2_000;
+
+/**
+ * What the model reads as the first turn of a new Bot's main chat. The user has not said
+ * anything yet; the chat shows only the Bot's answer.
+ */
+export function firstChatNote(firstChat?: string): string {
+  const task = firstChat?.trim();
+  return [
+    "（这不是用户发来的消息。）用户刚刚创建了你，这是你们的第一次聊天，用户还没有说话。请你先开口。",
+    task ? `你的第一件事：${task}` : "用一两句话介绍你是谁、能帮用户做什么，再问用户想先让你做什么。",
+    "保持简短。不要假装已经做过任何事；缺什么信息就直接问用户。",
+  ].join("\n");
 }
 
 export class BotRoster {
@@ -218,6 +233,7 @@ export class BotRoster {
     if (name === "") throw new Error("请填写名称");
     if ([...name].length > MAX_NAME) throw new Error(`名称不能超过 ${MAX_NAME} 个字`);
     if ((params.purpose ?? "").length > MAX_PURPOSE) throw new Error("职责说明过长");
+    if ((params.firstChat ?? "").length > MAX_FIRST_CHAT) throw new Error("首次任务说明过长");
     if (this.records.length >= MAX_BOTS) throw new Error(`最多可以有 ${MAX_BOTS} 个 Bot`);
     const record: BotRecord = { id: `bot-${randomUUID().slice(0, 8)}`, createdAt: Date.now(), archived: false };
     const store = this.open(record.id);
@@ -239,7 +255,15 @@ export class BotRoster {
       await this.remove(store);
       throw error;
     }
+    await this.speakFirst(store, params.firstChat).catch(() => false);
     return this.entry(store, record);
+  }
+
+  /** The new Bot opens its main chat itself; nothing happens when it has no model to speak with. */
+  private async speakFirst(store: ChildBotStore, firstChat: string | undefined): Promise<boolean> {
+    const state = await runAsBot(store, () => store.ensureLoaded());
+    const session = await this.deps.sessions.get(state.mainSessionId);
+    return session !== undefined && this.deps.harness().kickoff(session, firstChatNote(firstChat));
   }
 
   private added(id: string): { record: BotRecord; store: ChildBotStore } {
@@ -330,6 +354,7 @@ export function registerBotRosterRpc(ctx: Context, roster: BotRoster, notify: (r
       ...(typeof p.avatarPreset === "string" ? { avatarPreset: p.avatarPreset as BotAvatarPresetId } : {}),
       ...(typeof p.customAvatarDataUrl === "string" ? { customAvatarDataUrl: p.customAvatarDataUrl } : {}),
       ...(typeof p.purpose === "string" ? { purpose: p.purpose } : {}),
+      ...(typeof p.firstChat === "string" ? { firstChat: p.firstChat } : {}),
       ...(model ? { model } : {}),
     }));
     notify("roster-changed");

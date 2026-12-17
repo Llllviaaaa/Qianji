@@ -55,6 +55,11 @@ export interface BotCreateParams {
   /** Who it is and what it does: the body of its SOUL.md. */
   purpose?: string;
   model?: BotModelConfig["primary"];
+  /**
+   * What it does first: once made, the Bot opens its main chat itself and does this (a
+   * template's first task). Without it, it introduces itself and asks what to take on.
+   */
+  firstChat?: string;
 }
 
 /** Each call answers with the whole roster, so a client never merges. */

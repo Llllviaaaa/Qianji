@@ -49,9 +49,14 @@ const call = <T>(method: string, params: Record<string, unknown> = {}): Promise<
   rpc.call(method, params) as Promise<T>;
 const roster = async () => (await call<{ bots: BotRosterEntry[] }>("bot.roster.list")).bots;
 const snapshot = (botId?: string) => call<BotSnapshotResult>("bot.getSnapshot", botId ? { botId } : {});
-const create = async (displayName: string, extra: Record<string, unknown> = {}) =>
-  (await call<{ bot: BotRosterEntry }>("bot.roster.create", { displayName, ...extra })).bot;
 const isRunning = async (sessionId: string) => (await call<{ status: { running: boolean } }>("session.get", { sessionId })).status.running;
+/** A new Bot speaks first; this waits for that opening, and forgets its requests. */
+const create = async (displayName: string, extra: Record<string, unknown> = {}) => {
+  const { bot } = await call<{ bot: BotRosterEntry }>("bot.roster.create", { displayName, ...extra });
+  await until(async () => !(await isRunning(bot.mainSessionId)));
+  provider.requests.length = 0;
+  return bot;
+};
 
 async function until(check: () => boolean | Promise<boolean>): Promise<void> {
   const deadline = Date.now() + 8_000;
@@ -70,6 +75,27 @@ async function say(sessionId: string, text: string): Promise<void> {
 const systems = () => provider.requests.map((r) => r.system ?? "").filter((s) => s.includes("<companion_identity>"));
 
 describe("several Bots", () => {
+  it("lets a new Bot speak first, without a message from the user", async () => {
+    respond = () => textReply("你好，我是代码审查。先告诉我要看哪个仓库？");
+    const { bot } = await call<{ bot: BotRosterEntry }>("bot.roster.create", {
+      displayName: "代码审查",
+      firstChat: "先问用户要覆盖哪些仓库。",
+    });
+    await until(async () => !(await isRunning(bot.mainSessionId)));
+    const opening = provider.requests.find((r) => (r.system ?? "").includes("<companion_identity>"));
+    expect(JSON.stringify(opening?.messages)).toContain("先问用户要覆盖哪些仓库。");
+    const { events } = await call<{ events: Array<{ type: string; data: unknown }> }>("session.subscribe", { sessionId: bot.mainSessionId });
+    expect(events.filter((e) => e.type === "user")).toEqual([]);
+    expect(JSON.stringify(events.filter((e) => e.type === "assistant"))).toContain("先告诉我要看哪个仓库？");
+
+    // Without a first task it introduces itself and asks
+    provider.requests.length = 0;
+    const blank = (await call<{ bot: BotRosterEntry }>("bot.roster.create", { displayName: "空白" })).bot;
+    await until(async () => !(await isRunning(blank.mainSessionId)));
+    const intro = provider.requests.find((r) => (r.system ?? "").includes("<companion_identity>"));
+    expect(JSON.stringify(intro?.messages)).toContain("介绍你是谁");
+  });
+
   it("starts with the Bot that always existed and adds others beside it", async () => {
     const [primary, ...none] = await roster();
     expect(none).toEqual([]);

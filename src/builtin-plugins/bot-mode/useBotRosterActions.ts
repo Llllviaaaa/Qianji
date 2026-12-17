@@ -15,6 +15,8 @@ export interface BotDetails {
   readonly avatarPreset: BotAvatarPresetId;
   readonly purpose: string;
   readonly model?: BotModelConfig["primary"];
+  /** For a new Bot only: what it does when it opens its first chat. */
+  readonly firstChat?: string;
 }
 
 function forBot<M extends string>(botId: string, params: Omit<RpcParamsOf<M>, "botId">): RpcParamsOf<M> {

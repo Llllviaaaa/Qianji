@@ -27,7 +27,7 @@ import {
 } from "@qianji/llm";
 import type { BotActivityEntry } from "@qianji/protocol";
 import type { ScheduledTask } from "@qianji/schedule";
-import type { EventOf, ModelRef, Session } from "@qianji/session";
+import { CONTINUATION_NAMESPACE, type EventOf, type ModelRef, type Session } from "@qianji/session";
 import { textOutput, type ToolCall, type ToolEnv, type ToolOutput } from "@qianji/tools";
 import type { PersistedBotState } from "../defaults.ts";
 import { ensureBotFullAccessPermission } from "../store-actions.ts";
@@ -108,6 +108,18 @@ export class BotCompanionHarness implements Agents {
     const event = session.append("user", { content });
     this.startRun(session, event.seq);
     return event;
+  }
+
+  /**
+   * Lets the Bot speak first, as in a new Bot's first chat. The note is read by the model as
+   * the user's turn but is not a message from them, so the chat shows only the Bot's answer.
+   * False when the session is busy or has no model.
+   */
+  kickoff(session: Session, note: string): boolean {
+    if (this.runs.has(session.id) || session.state().model === undefined) return false;
+    const event = session.append("custom", { ns: CONTINUATION_NAMESPACE, data: { reason: "bot-first-chat", text: note } });
+    this.startRun(session, event.seq);
+    return true;
   }
 
   steer(session: Session, content: UserContent[]): EventOf<"user"> | undefined {

@@ -7,7 +7,7 @@ import { HalfbeatAvatar } from "./avatar/HalfbeatAvatar";
 import { presetOfLook, resolveHalfbeatLook } from "./avatar/halfbeatCoat";
 import { HALFBEAT_COAT_IDS, HALFBEAT_COATS, HALFBEAT_SHAPE_IDS, HALFBEAT_SHAPES } from "./avatar/halfbeatData";
 import { decodeBotModelKey, encodeBotModelKey } from "./botModelKey";
-import { BOT_TEMPLATES, type BotTemplate } from "./botTemplates";
+import { BLANK_FIRST_CHAT_LABEL, BOT_TEMPLATES, type BotTemplate } from "./botTemplates";
 import { useBotUiState } from "./botUiAtoms";
 import type { BotDetails } from "./useBotRosterActions";
 
@@ -90,7 +90,8 @@ export function BotFormDialog(props: {
     event.preventDefault();
     if (name === "" || busy) return;
     setBusy(true);
-    void onSubmit({ ...draft, displayName: name }).then((saved) => (saved ? onClose() : setBusy(false)));
+    const firstChat = bot ? {} : { firstChat: template?.firstChat ?? "" };
+    void onSubmit({ ...draft, displayName: name, ...firstChat }).then((saved) => (saved ? onClose() : setBusy(false)));
   };
 
   const modelKey = encodeBotModelKey(draft.model);
@@ -123,6 +124,11 @@ export function BotFormDialog(props: {
               </button>
             ))}
           </div>
+        )}
+        {!bot && (
+          <p className="qj-bot-form-first" data-testid="bot-form-first-chat">
+            创建后它会先开口：{template?.firstChat ?? BLANK_FIRST_CHAT_LABEL}。
+          </p>
         )}
         <AvatarPicker value={draft.avatarPreset} customDataUrl={bot?.customAvatarDataUrl} onChange={(avatarPreset) => patch({ avatarPreset })} />
         <label className="qj-bot-form-field">

@@ -1,4 +1,4 @@
-import { expect, test, textReply } from "./fixtures.ts";
+import { expect, settled, test, textReply } from "./fixtures.ts";
 
 const shots = process.env.QJ_SHOTS;
 
@@ -24,11 +24,19 @@ test("several Bots: create from a template, switch without mixing chats or draft
   await rail.getByRole("button", { name: "新建 Bot" }).click();
   await app.getByRole("radio", { name: "代码审查" }).click();
   await expect(app.getByRole("textbox", { name: "Bot 名称" })).toHaveValue("代码审查");
+  await expect(app.getByTestId("bot-form-first-chat")).toContainText("问清要审查哪个仓库");
   await shot("create");
+  // Once made, the Bot speaks first: its answer, and no message from the user
+  harness.provider.push(textReply("你好，我是代码审查。要审查哪个仓库？"));
   await app.getByRole("button", { name: "创建", exact: true }).click();
 
   await expect(rows).toHaveCount(2);
   await expect(row("代码审查")).toHaveAttribute("aria-current", "page");
+  await expect(reply.last()).toContainText("要审查哪个仓库？");
+  await expect(app.locator(".qj-sanctuary-bubble-user")).toHaveCount(0);
+  await expect(app.getByTestId("bot-stage")).not.toContainText("问清要审查哪个仓库");
+  await settled(app);
+  await shot("first-chat");
   await expect(composer).toHaveValue("");
   await expect(reply.filter({ hasText: "主 Bot 的回答" })).toHaveCount(0);
   await expect(rows.filter({ hasText: "千机" })).toContainText("主 Bot 的回答");

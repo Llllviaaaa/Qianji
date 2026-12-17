@@ -494,6 +494,14 @@
   color: var(--qj-text-primary);
 }
 
+/* What the new Bot will do first, under the templates. */
+.qj-bot-form-first {
+  margin: 0;
+  color: var(--qj-text-muted);
+  font-size: var(--qj-fs-xs);
+  line-height: 1.5;
+}
+
 .qj-bot-form-avatar {
   display: flex;
   align-items: center;
