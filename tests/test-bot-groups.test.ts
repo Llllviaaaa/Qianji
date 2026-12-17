@@ -149,6 +149,26 @@ describe("group chats", () => {
     expect(speakers(await send(id, "@写作搭档 你来"))).toEqual(["群组", "写作搭档"]);
   });
 
+  it("asks a Bot again for a failed reply, which it answers rereading what it missed", async () => {
+    const id = await setUp();
+    await send(id, "大家好");
+    respond = (request) => (isChat(request) ? textReply(whose(request) === "代码审查" ? "" : "好") : textReply("{}"));
+    const failed = await send(id, "周五前交周报");
+    const bad = failed.messages.at(-1);
+    // An empty turn fails; it does not repeat what the Bot said before
+    expect(bad).toMatchObject({ from: reviewer.id, failed: true, text: "（没有回答。）" });
+    await expect(call("bot.group.retry", { id, messageId: failed.messages[0]?.id })).rejects.toThrow("只有没答上的回复");
+
+    respond = (request) => (isChat(request) ? textReply(`${whose(request) ?? ""}收到`) : textReply("{}"));
+    await call("bot.group.retry", { id, messageId: bad?.id });
+    const g = await quiet(id);
+    expect(g.messages.map((m) => m.text)).toEqual(["大家好", "代码审查收到", "周五前交周报", "代码审查收到"]);
+    const again = provider.requests.filter((r) => isChat(r) && whose(r) === "代码审查").at(-1);
+    expect(lastText(again as LlmRequest)).toContain("重新回复");
+    expect(lastText(again as LlmRequest)).toContain("用户：周五前交周报");
+    await expect(call("bot.group.retry", { id, messageId: bad?.id })).rejects.toThrow("已不存在");
+  });
+
   it("offers a Bot in a group bot_ask but not bot_handoff, whose result could not come back to the group", async () => {
     const id = await setUp();
     await send(id, "大家好");

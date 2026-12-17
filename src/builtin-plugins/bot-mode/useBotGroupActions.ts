@@ -62,6 +62,10 @@ export function useBotGroupActions(ctx: Context | undefined) {
       patchBotUi({ sessionView: markSessionSeen(ui.sessionView, { sessionId: groupSeenKey(id), updatedAt: res.group.updatedAt }) });
       return true;
     }, [run]),
+    retry: useCallback(async (id: string, messageId: string) => {
+      const res = await run((rpc) => rpc.call("bot.group.retry", { id, messageId }));
+      if (res) showIfOpen(res.group);
+    }, [run]),
     stop: useCallback(async (id: string) => {
       const res = await run((rpc) => rpc.call("bot.group.stop", { id }));
       if (res) showIfOpen(res.group);

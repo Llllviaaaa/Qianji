@@ -40,6 +40,8 @@ interface GroupRecord {
   backing: Record<string, string>;
   /** How many of the group's messages each member has read. */
   seen: Record<string, number>;
+  /** Where each member's last turn started reading, to read it again on a retry. */
+  readFrom?: Record<string, number>;
   /** Calls between Bots since the user last spoke. */
   hops: number;
   paused?: boolean;
@@ -47,6 +49,8 @@ interface GroupRecord {
 
 interface Turns {
   queue: string[];
+  /** Bots asked again for a reply that failed. */
+  retrying: Set<string>;
   speaking?: string;
   draining?: Promise<void>;
 }
@@ -108,14 +112,14 @@ export class BotGroups {
   private turnsOf(id: string): Turns {
     let turns = this.turns.get(id);
     if (!turns) {
-      turns = { queue: [] };
+      turns = { queue: [], retrying: new Set() };
       this.turns.set(id, turns);
     }
     return turns;
   }
 
   private info(rec: GroupRecord): BotGroupInfo {
-    const { messages, backing: _backing, seen: _seen, hops: _hops, ...rest } = rec;
+    const { messages, backing: _backing, seen: _seen, readFrom: _readFrom, hops: _hops, ...rest } = rec;
     const turns = this.turns.get(rec.id);
     const last = messages.at(-1);
     return {
@@ -253,13 +257,16 @@ export class BotGroups {
     if (rec.messages.length > KEPT_MESSAGES) {
       const cut = rec.messages.length - KEPT_MESSAGES;
       rec.messages.splice(0, cut);
-      for (const key of Object.keys(rec.seen)) rec.seen[key] = Math.max(0, (rec.seen[key] ?? 0) - cut);
+      for (const marks of [rec.seen, rec.readFrom ?? {}]) {
+        for (const key of Object.keys(marks)) marks[key] = Math.max(0, (marks[key] ?? 0) - cut);
+      }
     }
     rec.updatedAt = Date.now();
   }
 
-  private enqueue(rec: GroupRecord, ids: readonly string[]): void {
+  private enqueue(rec: GroupRecord, ids: readonly string[], retrying: readonly string[] = []): void {
     const turns = this.turnsOf(rec.id);
+    for (const id of retrying) turns.retrying.add(id);
     for (const id of ids) if (id !== turns.speaking && !turns.queue.includes(id)) turns.queue.push(id);
     turns.draining ??= this.drain(rec).finally(() => { turns.draining = undefined; });
   }
@@ -297,6 +304,32 @@ export class BotGroups {
     return this.view(id);
   }
 
+  /** A Bot's failed reply, asked again: the message goes and the Bot rereads what it was answering. */
+  async retry(id: string, messageId: string): Promise<BotGroupView> {
+    const rec = this.find(id);
+    const at = rec.messages.findIndex((m) => m.id === messageId);
+    const message = rec.messages[at];
+    if (!message) throw new Error("这条消息已不存在");
+    if (message.failed !== true) throw new Error("只有没答上的回复可以重试");
+    const bot = (await this.members(rec)).find((m) => m.id === message.from);
+    if (!bot) throw new Error(`「${message.name}」已不在群里或已归档`);
+    if (rec.messages.slice(at + 1).some((m) => m.from === bot.id)) throw new Error("只能重试它最近的一条回复");
+    const turns = this.turnsOf(id);
+    if (turns.speaking === bot.id || turns.queue.includes(bot.id)) throw new Error(`「${bot.name}」正在回复`);
+    rec.messages.splice(at, 1);
+    for (const marks of [rec.seen, rec.readFrom ?? {}]) {
+      for (const key of Object.keys(marks)) if ((marks[key] ?? 0) > at) marks[key] = (marks[key] ?? 0) - 1;
+    }
+    rec.seen[bot.id] = Math.min(rec.seen[bot.id] ?? 0, rec.readFrom?.[bot.id] ?? 0);
+    // Asking again is the user's doing, like a message
+    rec.hops = 0;
+    rec.paused = false;
+    rec.updatedAt = Date.now();
+    this.save();
+    this.enqueue(rec, [bot.id], [bot.id]);
+    return this.view(id);
+  }
+
   private async drain(rec: GroupRecord): Promise<void> {
     const turns = this.turnsOf(rec.id);
     for (let next = turns.queue.shift(); next !== undefined; next = turns.queue.shift()) {
@@ -307,7 +340,8 @@ export class BotGroups {
       this.deps.notify("group-changed", { groupId: rec.id });
       let answer = "";
       try {
-        answer = await this.speak(rec, bot, members);
+        const again = turns.retrying.delete(bot.id);
+        answer = await this.speak(rec, bot, members, again);
         this.post(rec, answer === ""
           ? { from: bot.id, name: bot.name, text: "（没有回答。）", failed: true }
           : { from: bot.id, name: bot.name, text: answer });
@@ -332,7 +366,7 @@ export class BotGroups {
   }
 
   /** One member's turn: it reads what is new since it last spoke and answers in its own chat. */
-  private async speak(rec: GroupRecord, bot: BotPeer, members: readonly BotPeer[]): Promise<string> {
+  private async speak(rec: GroupRecord, bot: BotPeer, members: readonly BotPeer[], again = false): Promise<string> {
     const harness = this.deps.harness();
     const known = rec.backing[bot.id];
     let session = known ? await this.deps.sessions.get(known).catch(() => undefined) : undefined;
@@ -355,10 +389,12 @@ export class BotGroups {
     const missed = rec.messages.slice(rec.seen[bot.id] ?? 0).filter((m) => m.from !== bot.id && m.from !== "system");
     const fresh = missed.slice(-READ_AT_MOST);
     const skipped = missed.length - fresh.length;
+    (rec.readFrom ??= {})[bot.id] = rec.seen[bot.id] ?? 0;
     rec.seen[bot.id] = rec.messages.length;
     const others = members.filter((m) => m.id !== bot.id).map((m) => m.name);
     const input = [
       `【群聊「${rec.name}」】成员：你（${bot.name}）、${others.join("、")}，还有用户。`,
+      ...(again ? ["你上一次在群里的回复没有完成，用户让你重新回复。"] : []),
       skipped > 0 ? `新消息（更早的 ${skipped} 条略去）：` : "新消息：",
       ...fresh.map((m) => `${m.from === "user" ? "用户" : m.name}：${m.text}`),
       "",
@@ -413,6 +449,12 @@ export function registerBotGroupsRpc(ctx: Context, groups: BotGroups, notify: (r
   ctx.rpc.method("bot.group.search", (raw) => {
     const p = asObject(raw);
     return { hits: groups.search(reqString(p, "query"), typeof p.limit === "number" ? p.limit : undefined), chats: groups.groupChats() };
+  });
+  ctx.rpc.method("bot.group.retry", async (raw) => {
+    const p = asObject(raw);
+    const group = await refused(() => groups.retry(reqString(p, "id"), reqString(p, "messageId")));
+    notify("group-changed");
+    return { group };
   });
   ctx.rpc.method("bot.group.stop", async (raw) => ({ group: await refused(() => groups.stop(reqString(asObject(raw), "id"))) }));
 }

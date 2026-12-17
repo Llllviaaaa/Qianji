@@ -210,3 +210,23 @@
 .qj-bot-group-msg.found .qj-bot-group-bubble {
   box-shadow: var(--qj-focus-ring);
 }
+
+/* Asks a Bot again for a reply that failed */
+.qj-bot-group-retry {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  align-self: flex-start;
+  padding: 2px 8px;
+  border: 1px solid var(--qj-border-subtle);
+  border-radius: var(--qj-radius-xs);
+  background: transparent;
+  color: var(--qj-text-secondary);
+  font-size: var(--qj-fs-xs);
+  cursor: pointer;
+}
+
+.qj-bot-group-retry:hover {
+  background: var(--qj-bg-hover);
+  color: var(--qj-text-primary);
+}

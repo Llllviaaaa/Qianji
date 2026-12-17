@@ -52,11 +52,13 @@ export function personaLine(soul: string): string {
   return (line ?? "").slice(0, 80);
 }
 
-/** The last thing the Bot said in a chat: its answer to the request. */
+/** What the Bot said in its latest turn in a chat: its answer to the request. */
 export function lastAnswer(session: Session | undefined): string {
   const messages = session?.state().messages ?? [];
   for (let i = messages.length - 1; i >= 0; i -= 1) {
     const m = messages[i];
+    // Only the latest turn: an empty one has no answer, not the one before it
+    if (m?.role === "user") break;
     if (m?.role !== "assistant") continue;
     const text = m.content.flatMap((c) => (c.type === "text" ? [c.text] : [])).join("\n").trim();
     if (text !== "") return text.length > PEER_ANSWER_LIMIT ? `${text.slice(0, PEER_ANSWER_LIMIT)}…（后略）` : text;

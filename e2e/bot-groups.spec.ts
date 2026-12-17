@@ -111,4 +111,18 @@ test("a group chat: make one, the first Bot answers, @ completes a name and call
   await expect(chat.locator(".qj-bot-group-msg.found")).toContainText("大家好");
   await expect(said.last()).toContainText("稍后再回复你。");
   await expect(groupRow.getByLabel("有新消息")).toHaveCount(0);
+
+  // A reply that failed can be asked for again
+  harness.provider.push(textReply(""));
+  await box.fill("再说一次");
+  await box.press("Enter");
+  await expect(said.last()).toContainText("没有回答");
+  if (shots) await app.screenshot({ path: `${shots}/group-retry.png`, animations: "disabled" });
+  harness.provider.push(textReply("这次答上了。"));
+  await chat.getByRole("button", { name: "重试" }).click();
+  await expect(said.last()).toContainText("这次答上了。");
+  await expect(said.filter({ hasText: "没有回答" })).toHaveCount(0);
+  await expect(chat.getByRole("button", { name: "重试" })).toHaveCount(0);
+  // The search hit's mark has faded
+  await expect(chat.locator(".qj-bot-group-msg.found")).toHaveCount(0);
 });

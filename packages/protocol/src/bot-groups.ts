@@ -81,6 +81,8 @@ export interface BotGroupsRpcMethodMap {
   "bot.group.send": { params: { id: string; text: string }; result: { group: BotGroupView } };
   /** Stops the Bot answering and drops the ones waiting. */
   "bot.group.stop": { params: { id: string }; result: { group: BotGroupView } };
+  /** Asks a Bot again for a reply that failed: its latest message, which is replaced. */
+  "bot.group.retry": { params: { id: string; messageId: string }; result: { group: BotGroupView } };
   /** Messages in every group that contain `query`, newest first. `chats` are the chats groups keep
    * for their Bots, which other searches should leave out: they are not shown anywhere. */
   "bot.group.search": { params: { query: string; limit?: number }; result: { hits: BotGroupSearchHit[]; chats: string[] } };

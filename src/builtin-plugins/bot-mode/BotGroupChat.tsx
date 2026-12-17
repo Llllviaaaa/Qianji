@@ -1,7 +1,7 @@
 /** A group chat on the stage: the room, who is answering, and a composer that completes `@` names. */
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
-import { Settings2, Square, Trash2 } from "lucide-react";
+import { RotateCcw, Settings2, Square, Trash2 } from "lucide-react";
 import { Button, Dialog, Markdown, Select } from "@qianji/client-primitives";
 import { BOT_GROUP_EVERYONE, type BotGroupMessage, type BotRosterEntry } from "@qianji/protocol";
 import { useSessionHandle } from "@qianji/client";
@@ -23,7 +23,12 @@ export function MemberAvatar(props: { readonly bot?: BotRosterEntry; readonly si
 
 const said = (at: number) => new Date(at).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
-function Message({ message, bot }: { readonly message: BotGroupMessage; readonly bot?: BotRosterEntry }): ReactElement {
+function Message({ message, bot, onRetry }: {
+  readonly message: BotGroupMessage;
+  readonly bot?: BotRosterEntry;
+  /** Set when this failed reply can be asked for again. */
+  readonly onRetry?: () => void;
+}): ReactElement {
   if (message.from === "system") return <p className="qj-bot-group-note" data-testid="bot-group-note">{message.text}</p>;
   if (message.from === "user") {
     return (
@@ -38,6 +43,11 @@ function Message({ message, bot }: { readonly message: BotGroupMessage; readonly
       <div className="qj-bot-group-said">
         <span className="qj-bot-group-name">{message.name}</span>
         <div className="qj-bot-group-bubble"><Markdown content={message.text} /></div>
+        {onRetry && (
+          <button type="button" className="qj-bot-group-retry" onClick={onRetry}>
+            <RotateCcw size={12} />重试
+          </button>
+        )}
       </div>
     </div>
   );
@@ -203,6 +213,10 @@ export function BotGroupChat(props: { readonly ctx?: Context; readonly groupId: 
   const callable = members.filter((m) => !m.archived && m.loadError === undefined);
   const botOf = (id: string) => roster.find((b) => b.id === id);
   const busy = speaking !== undefined || (group.queued ?? []).length > 0;
+  // A failed reply can be asked for again while it is its Bot's latest and the Bot is free
+  const canRetry = (m: BotGroupMessage, at: number) =>
+    m.failed === true && callable.some((b) => b.id === m.from) && speaking !== m.from &&
+    !(group.queued ?? []).includes(m.from) && !group.messages.slice(at + 1).some((later) => later.from === m.from);
 
   return (
     <div className="qj-bot-group" data-testid="bot-group-chat">
@@ -237,7 +251,14 @@ export function BotGroupChat(props: { readonly ctx?: Context; readonly groupId: 
             {group.reply.mode === "mentions" ? "这个群组只在被 @ 时回复。" : "发一条消息开始。"}用 @名称 叫某个 Bot，@所有人 叫全部。
           </p>
         )}
-        {group.messages.map((m) => <Message key={m.id} message={m} bot={botOf(m.from)} />)}
+        {group.messages.map((m, i) => (
+          <Message
+            key={m.id}
+            message={m}
+            bot={botOf(m.from)}
+            onRetry={canRetry(m, i) ? () => void actions.retry(group.id, m.id) : undefined}
+          />
+        ))}
         {speaking && (
           <LiveReply
             key={speaking}
