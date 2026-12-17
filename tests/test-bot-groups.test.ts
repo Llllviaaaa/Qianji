@@ -169,6 +169,67 @@ describe("group chats", () => {
     await expect(call("bot.group.retry", { id, messageId: bad?.id })).rejects.toThrow("已不存在");
   });
 
+  it("calls the Bot that is answering again for a message sent meanwhile", async () => {
+    const id = await setUp();
+    let release = () => {};
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    let first = true;
+    respond = (request) => {
+      if (!isChat(request)) return textReply("{}");
+      if (whose(request) === "代码审查" && first) {
+        first = false;
+        return (async function* () {
+          yield { type: "text-delta" as const, index: 0, text: "先看第一条" };
+          await held;
+          yield { type: "finish" as const, reason: "stop" as const };
+        })();
+      }
+      return textReply(`${whose(request) ?? ""}收到`);
+    };
+    await call("bot.group.send", { id, text: "第一条" });
+    await until(async () => (await group(id)).speaking === reviewer.id);
+    await call("bot.group.send", { id, text: "第二条" });
+    release();
+    const g = await quiet(id);
+    expect(speakers(g)).toEqual(["代码审查", "代码审查"]);
+    const again = provider.requests.filter((r) => isChat(r) && whose(r) === "代码审查").at(-1);
+    expect(lastText(again as LlmRequest)).toContain("用户：第二条");
+  });
+
+  it("stops a reply cut short without passing the turn on, and marks it failed", async () => {
+    const id = await setUp();
+    let release = () => {};
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    respond = (request) => {
+      if (!isChat(request)) return textReply("{}");
+      if (whose(request) !== "代码审查") return textReply("不该轮到我");
+      return (async function* () {
+        yield { type: "text-delta" as const, index: 0, text: "@写作搭档 请看第" };
+        await held;
+        yield { type: "text-delta" as const, index: 0, text: "二段" };
+        yield { type: "finish" as const, reason: "stop" as const };
+      })();
+    };
+    await call("bot.group.send", { id, text: "开始" });
+    await until(() => provider.requests.some((r) => isChat(r) && whose(r) === "代码审查"));
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    // 停止 waits for the turn to end, which waits for the held reply
+    const stopping = call("bot.group.stop", { id });
+    await until(async () => (await group(id)).speaking === reviewer.id);
+    release();
+    await stopping;
+    const g = await quiet(id);
+    expect(g.messages.at(-1)).toMatchObject({ from: reviewer.id, failed: true });
+    expect(g.messages.at(-1)?.text).toContain("（已停止）");
+    expect(provider.requests.some((r) => isChat(r) && whose(r) === "写作搭档")).toBe(false);
+  });
+
+  it("leaves a group as it was when an update is refused", async () => {
+    const id = await setUp();
+    await expect(call("bot.group.update", { id, name: "新名字", memberIds: [reviewer.id] })).rejects.toThrow("至少要有 2 个");
+    expect((await group(id)).name).toBe("周报小组");
+  });
+
   it("offers a Bot in a group bot_ask but not bot_handoff, whose result could not come back to the group", async () => {
     const id = await setUp();
     await send(id, "大家好");

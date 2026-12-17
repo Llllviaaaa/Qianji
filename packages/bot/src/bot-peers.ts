@@ -144,7 +144,13 @@ export class BotPeers {
     const opening = kind === "ask"
       ? `【${from.name} 向你提问】\n${text}\n\n（你的回答会交给 ${from.name}。答完整，不要反问；缺信息就说明缺什么。）`
       : `【${from.name} 把这件事交给你】\n${text}\n\n（做完后，你最后的回复会作为结果交回给 ${from.name}，请在最后写清结果。）`;
-    harness.prompt(session, [{ type: "text", text: opening }]);
+    try {
+      harness.prompt(session, [{ type: "text", text: opening }]);
+    } catch (error) {
+      // Never started: there is no result to send back after a restart
+      if (kind === "handoff") await this.markReturned(target, thread.sessionId);
+      throw error;
+    }
 
     if (kind === "handoff") {
       void this.returnResult(target, text, thread.sessionId, fromSessionId);
@@ -197,10 +203,7 @@ export class BotPeers {
       `交出去的事：${task}`,
       `${target.name} 的结果：\n${answer}`,
     ].join("\n\n");
-    const returned = () => runAsBot(target.store, () => target.store.editState((st) => {
-      const record = st.sideThreads.find((t) => t.sessionId === targetSessionId);
-      if (record?.from) record.from.returned = true;
-    })).catch(() => undefined);
+    const returned = () => this.markReturned(target, targetSessionId);
     // The asking chat may be busy; the result waits for it, a few times over.
     for (let attempt = 0; attempt < 20; attempt += 1) {
       const origin = await this.deps.sessions.get(fromSessionId).catch(() => undefined);
@@ -209,8 +212,18 @@ export class BotPeers {
         await harness.idle(fromSessionId);
         continue;
       }
-      if (harness.kickoff(origin, note, "bot-peer-result")) await returned();
+      // Delivered, or the asking chat cannot run (no model): either way, not again on the next start
+      if (!harness.kickoff(origin, note, "bot-peer-result") && harness.status(fromSessionId).running) continue;
+      await returned();
       return;
     }
+  }
+
+  /** The hand-off is settled: a restart does not send its result again. */
+  private async markReturned(target: BotPeer, targetSessionId: string): Promise<void> {
+    await runAsBot(target.store, () => target.store.editState((st) => {
+      const record = st.sideThreads.find((t) => t.sessionId === targetSessionId);
+      if (record?.from) record.from.returned = true;
+    })).catch(() => undefined);
   }
 }

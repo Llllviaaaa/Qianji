@@ -8,16 +8,13 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Context } from "@deepseek-ai/cordis";
 import { writeJsonAtomic } from "@qianji/kernel";
 import {
   BOT_GROUP_EVERYONE, BOT_GROUP_HOP_LIMIT, BOT_GROUP_MIN_MEMBERS, errorMessage, isRecord, mentionedNames,
   type BotGroupInfo, type BotGroupMessage, type BotGroupSearchHit, type BotGroupReply, type BotGroupView,
 } from "@qianji/protocol";
-import { asObject, reqString } from "@qianji/rpc";
 import type { Sessions } from "@qianji/session";
 import { lastAnswer, type BotPeer, type PeerHarness } from "./bot-peers.ts";
-import { refused } from "./bot-roster.ts";
 import { runAsBot } from "./bot-scope.ts";
 import { ensureBotFullAccessPermission } from "./store-actions.ts";
 
@@ -49,6 +46,8 @@ interface GroupRecord {
 
 interface Turns {
   queue: string[];
+  /** Set by 停止 for the turn under way. */
+  stopped?: boolean;
   /** Bots asked again for a reply that failed. */
   retrying: Set<string>;
   speaking?: string;
@@ -222,9 +221,12 @@ export class BotGroups {
 
   async update(id: string, patch: { name?: string; memberIds?: unknown; reply?: BotGroupReply }): Promise<void> {
     const rec = this.find(id);
-    if (patch.name !== undefined) rec.name = BotGroups.checkName(patch.name);
-    if (patch.memberIds !== undefined) {
-      rec.memberIds = await this.checkMembers(patch.memberIds);
+    // Check everything before changing anything: a refused update leaves the group as it was
+    const name = patch.name === undefined ? undefined : BotGroups.checkName(patch.name);
+    const memberIds = patch.memberIds === undefined ? undefined : await this.checkMembers(patch.memberIds);
+    if (name !== undefined) rec.name = name;
+    if (memberIds !== undefined) {
+      rec.memberIds = memberIds;
       // A Bot that leaves takes its chat for the group with it; it starts afresh if it comes back.
       await this.dropChats(rec, Object.keys(rec.backing).filter((id) => !rec.memberIds.includes(id)));
     }
@@ -248,7 +250,9 @@ export class BotGroups {
       const sessionId = rec.backing[botId];
       delete rec.backing[botId];
       delete rec.seen[botId];
-      if (sessionId) await this.deps.sessions.delete(sessionId).catch(() => false);
+      if (!sessionId) continue;
+      if (this.turns.get(rec.id)?.speaking === botId) await this.deps.harness().abort(sessionId).catch(() => undefined);
+      await this.deps.sessions.delete(sessionId).catch(() => false);
     }
   }
 
@@ -267,8 +271,13 @@ export class BotGroups {
   private enqueue(rec: GroupRecord, ids: readonly string[], retrying: readonly string[] = []): void {
     const turns = this.turnsOf(rec.id);
     for (const id of retrying) turns.retrying.add(id);
-    for (const id of ids) if (id !== turns.speaking && !turns.queue.includes(id)) turns.queue.push(id);
-    turns.draining ??= this.drain(rec).finally(() => { turns.draining = undefined; });
+    // The Bot speaking now goes again: it read the group before this message came
+    for (const id of ids) if (!turns.queue.includes(id)) turns.queue.push(id);
+    if (turns.draining || turns.queue.length === 0) return;
+    const draining = this.drain(rec).finally(() => {
+      if (turns.draining === draining) turns.draining = undefined;
+    });
+    turns.draining = draining;
   }
 
   async send(id: string, raw: string): Promise<BotGroupView> {
@@ -298,6 +307,7 @@ export class BotGroups {
     const rec = this.find(id);
     const turns = this.turnsOf(id);
     turns.queue = [];
+    if (turns.speaking !== undefined) turns.stopped = true;
     const speaking = turns.speaking;
     const sessionId = speaking ? rec.backing[speaking] : undefined;
     if (sessionId) await this.deps.harness().abort(sessionId).catch(() => undefined);
@@ -332,24 +342,40 @@ export class BotGroups {
 
   private async drain(rec: GroupRecord): Promise<void> {
     const turns = this.turnsOf(rec.id);
-    for (let next = turns.queue.shift(); next !== undefined; next = turns.queue.shift()) {
+    for (;;) {
+      const next = turns.queue.shift();
+      if (next === undefined) {
+        // Cleared here, not after: a message sent in between must start a new drain
+        turns.draining = undefined;
+        return;
+      }
+      turns.stopped = false;
       const members = await this.members(rec);
       const bot = members.find((m) => m.id === next);
       if (!bot || !this.records.includes(rec)) continue;
       turns.speaking = bot.id;
       this.deps.notify("group-changed", { groupId: rec.id });
       let answer = "";
+      let finished = false;
       try {
         const again = turns.retrying.delete(bot.id);
-        answer = await this.speak(rec, bot, members, again);
+        ({ answer, finished } = await this.speak(rec, bot, members, again));
+        if (turns.stopped) finished = false;
+        const cut = turns.stopped ? "（已停止）" : "（没有答完）";
         this.post(rec, answer === ""
-          ? { from: bot.id, name: bot.name, text: "（没有回答。）", failed: true }
-          : { from: bot.id, name: bot.name, text: answer });
+          ? { from: bot.id, name: bot.name, text: turns.stopped ? "（已停止。）" : "（没有回答。）", failed: true }
+          : finished
+            ? { from: bot.id, name: bot.name, text: answer }
+            : { from: bot.id, name: bot.name, text: `${answer}\n\n${cut}`, failed: true });
       } catch (error) {
-        this.post(rec, { from: bot.id, name: bot.name, text: `没能回答：${errorMessage(error)}`, failed: true });
+        // A group deleted, or a Bot that left, mid-turn has nothing to post to
+        if (this.records.includes(rec) && rec.memberIds.includes(bot.id)) {
+          this.post(rec, { from: bot.id, name: bot.name, text: turns.stopped ? "（已停止。）" : `没能回答：${errorMessage(error)}`, failed: true });
+        }
       }
       turns.speaking = undefined;
-      const called = answer === "" ? [] : respondersFor(answer, members, rec.reply, bot.id);
+      // Only a finished reply calls on others: one cut short, or stopped, does not
+      const called = finished && answer !== "" ? respondersFor(answer, members, rec.reply, bot.id) : [];
       if (called.length > 0) {
         if (rec.hops + 1 > BOT_GROUP_HOP_LIMIT) {
           rec.paused = true;
@@ -366,8 +392,12 @@ export class BotGroups {
   }
 
   /** One member's turn: it reads what is new since it last spoke and answers in its own chat. */
-  private async speak(rec: GroupRecord, bot: BotPeer, members: readonly BotPeer[], again = false): Promise<string> {
+  private async speak(
+    rec: GroupRecord, bot: BotPeer, members: readonly BotPeer[], again = false,
+  ): Promise<{ answer: string; finished: boolean }> {
     const harness = this.deps.harness();
+    // Where this turn starts reading, for a retry, whether or not the turn gets far
+    (rec.readFrom ??= {})[bot.id] = rec.seen[bot.id] ?? 0;
     const known = rec.backing[bot.id];
     let session = known ? await this.deps.sessions.get(known).catch(() => undefined) : undefined;
     if (!session) {
@@ -380,16 +410,22 @@ export class BotGroups {
         created.append("label", { title: `群聊：${rec.name}` });
         return created;
       });
+      if (!this.records.includes(rec) || !rec.memberIds.includes(bot.id)) {
+        // Deleted, or the Bot left, while its chat was being made
+        await this.deps.sessions.delete(session.id).catch(() => false);
+        throw new Error("群组已变更");
+      }
       rec.backing[bot.id] = session.id;
       rec.seen[bot.id] = 0;
+      rec.readFrom[bot.id] = 0;
       // The UI follows the reply in this chat; it was not there when the turn was announced.
       this.deps.notify("group-changed", { groupId: rec.id });
     }
+    if (this.turns.get(rec.id)?.stopped) throw new Error("已停止");
     bot.store.registerBotSession(session.id);
     const missed = rec.messages.slice(rec.seen[bot.id] ?? 0).filter((m) => m.from !== bot.id && m.from !== "system");
     const fresh = missed.slice(-READ_AT_MOST);
     const skipped = missed.length - fresh.length;
-    (rec.readFrom ??= {})[bot.id] = rec.seen[bot.id] ?? 0;
     rec.seen[bot.id] = rec.messages.length;
     const others = members.filter((m) => m.id !== bot.id).map((m) => m.name);
     const input = [
@@ -402,59 +438,21 @@ export class BotGroups {
     ].join("\n");
     harness.prompt(session, [{ type: "text", text: input }]);
     await harness.idle(session.id);
-    return lastAnswer(await this.deps.sessions.get(session.id));
+    const after = await this.deps.sessions.get(session.id);
+    return { answer: lastAnswer(after), finished: turnFinished(after) };
   }
 }
 
-function replyOf(raw: unknown): BotGroupReply | undefined {
-  if (!isRecord(raw)) return undefined;
-  if (raw.mode === "all" || raw.mode === "mentions") return { mode: raw.mode };
-  if (raw.mode === "bot" && typeof raw.botId === "string") return { mode: "bot", botId: raw.botId };
-  return undefined;
-}
-
-export function registerBotGroupsRpc(ctx: Context, groups: BotGroups, notify: (reason: string) => void): void {
-  const changed = () => {
-    notify("group-changed");
-    return groups.list();
-  };
-  ctx.rpc.method("bot.group.list", () => ({ groups: groups.list() }));
-  ctx.rpc.method("bot.group.get", (raw) => refused(() => ({ group: groups.view(reqString(asObject(raw), "id")) })));
-  ctx.rpc.method("bot.group.create", async (raw) => {
-    const p = asObject(raw);
-    const reply = replyOf(p.reply);
-    const group = await refused(() => groups.create({ name: reqString(p, "name"), memberIds: p.memberIds, ...(reply ? { reply } : {}) }));
-    return { group, groups: changed() };
-  });
-  ctx.rpc.method("bot.group.update", async (raw) => {
-    const p = asObject(raw);
-    const reply = replyOf(p.reply);
-    await refused(() => groups.update(reqString(p, "id"), {
-      ...(typeof p.name === "string" ? { name: p.name } : {}),
-      ...(p.memberIds !== undefined ? { memberIds: p.memberIds } : {}),
-      ...(reply ? { reply } : {}),
-    }));
-    return { groups: changed() };
-  });
-  ctx.rpc.method("bot.group.delete", async (raw) => {
-    await refused(() => groups.delete(reqString(asObject(raw), "id")));
-    return { groups: changed() };
-  });
-  ctx.rpc.method("bot.group.send", async (raw) => {
-    const p = asObject(raw);
-    const group = await refused(() => groups.send(reqString(p, "id"), reqString(p, "text")));
-    notify("group-changed");
-    return { group };
-  });
-  ctx.rpc.method("bot.group.search", (raw) => {
-    const p = asObject(raw);
-    return { hits: groups.search(reqString(p, "query"), typeof p.limit === "number" ? p.limit : undefined), chats: groups.groupChats() };
-  });
-  ctx.rpc.method("bot.group.retry", async (raw) => {
-    const p = asObject(raw);
-    const group = await refused(() => groups.retry(reqString(p, "id"), reqString(p, "messageId")));
-    notify("group-changed");
-    return { group };
-  });
-  ctx.rpc.method("bot.group.stop", async (raw) => ({ group: await refused(() => groups.stop(reqString(asObject(raw), "id"))) }));
+/** Whether the latest turn in a chat ended on its own: not stopped, not an error. */
+export function turnFinished(session: { readonly events: readonly { type: string; data: unknown }[] } | undefined): boolean {
+  const events = session?.events ?? [];
+  for (let i = events.length - 1; i >= 0; i -= 1) {
+    const event = events[i];
+    if (event?.type === "user") return true;
+    if (event?.type === "assistant") {
+      const stop = isRecord(event.data) ? event.data.stop : undefined;
+      return stop !== "aborted" && stop !== "error";
+    }
+  }
+  return true;
 }
