@@ -115,6 +115,44 @@ describe("Bots asking each other", () => {
     expect(JSON.stringify(events.filter((e) => e.type === "assistant").at(-1))).toContain("写作搭档已经写好周报了。");
   });
 
+  it("sends back what a handed-over Bot left when Qianji quit before it was done", async () => {
+    await create("写作搭档");
+    const primary = await snapshot();
+    let handed = false;
+    respond = (request) => {
+      if (whose(request) === "写作搭档") {
+        // It is still writing when the app quits
+        return (async function* () {
+          yield { type: "text-delta" as const, index: 0, text: "周报写了一半" };
+          await new Promise(() => {});
+        })();
+      }
+      if (!handed) {
+        handed = true;
+        return toolReply([{ id: "h1", name: "bot_handoff", args: { bot: "写作搭档", task: "写一份周报" } }]);
+      }
+      return textReply("已经交给写作搭档。");
+    };
+    await call("session.prompt", { sessionId: primary.mainSessionId, content: [{ type: "text", text: "让写作搭档写周报" }] });
+    await until(() => provider.requests.some((r) => whose(r) === "写作搭档" && lastText(r).includes("把这件事交给你")));
+    await until(async () => !(await isRunning(primary.mainSessionId)));
+
+    rpc.close();
+    await e2e.stop();
+    provider = new ScriptedProvider(Array.from({ length: 20 }, () => (request: LlmRequest) =>
+      (lastText(request).includes("重启时它可能还没做完") ? textReply("写作搭档没写完，我来接着跟进。") : textReply("{}"))));
+    e2e = await startE2eHost({ dataDir, pageOrigin: "http://127.0.0.1:5173", token, provider });
+    rpc = await connectHarness({ baseUrl: e2e.baseUrl, token }, { name: "test", version: "1" }, { rpcPath: "bot-rpc" });
+
+    await until(() => provider.requests.some((r) => whose(r) === "千机" && lastText(r).includes("重启时它可能还没做完")));
+    const report = provider.requests.find((r) => lastText(r).includes("重启时它可能还没做完"));
+    expect(lastText(report as LlmRequest)).toContain("写一份周报");
+    await until(async () => !(await isRunning(primary.mainSessionId)));
+    const writer = (await call<{ bots: Array<{ id: string; displayName: string }> }>("bot.roster.list")).bots.find((b) => b.displayName === "写作搭档");
+    const thread = (await snapshot(writer?.id)).sideThreads.find((t) => t.from?.kind === "handoff");
+    expect(thread?.from?.returned).toBe(true);
+  });
+
   it("stops a chain of requests at its depth limit and refuses to ask itself", async () => {
     await create("代码审查");
     const primary = await snapshot();

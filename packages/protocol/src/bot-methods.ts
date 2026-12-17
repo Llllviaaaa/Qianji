@@ -75,6 +75,8 @@ export interface BotPeerOrigin {
   depth: number;
   /** The chat that asked, where a hand-off's result goes back to. */
   fromSessionId: string;
+  /** A hand-off's result has gone back; one not yet back when Qianji quit is sent after the restart. */
+  returned?: boolean;
 }
 
 export interface BotTaskHandoffPayload {

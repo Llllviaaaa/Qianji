@@ -148,13 +148,16 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
     defaultModel: () => storeConfig.defaultModel?.(),
     notify: notifyUpdated,
   });
-  botHarness.setPeers(new BotPeers({
+  const peers = new BotPeers({
     sessions: ctx.sessions,
     harness: () => botHarness,
     inUse: () => roster.inUse(),
     ownerOf: (sessionId) => roster.forSession(sessionId),
     notify: notifyUpdated,
-  }));
+  });
+  botHarness.setPeers(peers);
+  // Hand-offs cut short by the last quit report back once the Host is up.
+  const resumeTimer = setTimeout(() => void peers.resumeHandoffs().catch(() => 0), 1_500);
   store.setApprovalListener((reason, extra) => notifyUpdated(reason, extra));
   store.setLocalContinuationListener((cont) => {
     void (async () => {
@@ -187,6 +190,7 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
   }
 
   ctx.effect(() => async () => {
+    clearTimeout(resumeTimer);
     offConnectors?.();
     ctx.tools.setSessionFilter(undefined);
     await store.computer.dispose();

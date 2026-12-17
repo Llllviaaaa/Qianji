@@ -139,7 +139,7 @@ export class BotPeers {
     harness.prompt(session, [{ type: "text", text: opening }]);
 
     if (kind === "handoff") {
-      void this.returnResult(target.name, text, thread.sessionId, fromSessionId);
+      void this.returnResult(target, text, thread.sessionId, fromSessionId);
       return `已交给 ${target.name}，它在自己的会话「${title}」里做。做完后结果会送回这里。`;
     }
 
@@ -159,25 +159,49 @@ export class BotPeers {
     return answer === "" ? `${target.name} 没有给出回答。` : `${target.name} 的回答：\n${answer}`;
   }
 
+  /**
+   * Hand-offs whose result had not gone back when Qianji last quit. The other Bot's turn ended
+   * with the app, so what it left is sent back, said to be possibly unfinished.
+   */
+  async resumeHandoffs(): Promise<number> {
+    let resumed = 0;
+    for (const bot of await this.deps.inUse()) {
+      const st = await runAsBot(bot.store, () => bot.store.ensureLoaded()).catch(() => undefined);
+      for (const thread of st?.sideThreads ?? []) {
+        const from = thread.from;
+        if (from?.kind !== "handoff" || from.returned === true) continue;
+        resumed += 1;
+        void this.returnResult(bot, thread.title, thread.sessionId, from.fromSessionId, true);
+      }
+    }
+    return resumed;
+  }
+
   /** Once the other Bot is done, the asking chat reads its result and carries on. */
-  private async returnResult(targetName: string, task: string, targetSessionId: string, fromSessionId: string): Promise<void> {
+  private async returnResult(target: BotPeer, task: string, targetSessionId: string, fromSessionId: string, cutShort = false): Promise<void> {
     const harness = this.deps.harness();
     await harness.idle(targetSessionId);
     const answer = lastAnswer(await this.deps.sessions.get(targetSessionId)) || "（它没有留下结果。）";
     const note = [
-      `（这不是用户发来的消息。）你之前交给 ${targetName} 的事做完了，下面是它交回的结果。请据此继续，并向用户简短汇报。`,
+      cutShort
+        ? `（这不是用户发来的消息。）你之前交给 ${target.name} 的事，Qianji 重启时它可能还没做完；下面是它留下的最后回复。请据此判断是否完成，并向用户简短汇报。`
+        : `（这不是用户发来的消息。）你之前交给 ${target.name} 的事做完了，下面是它交回的结果。请据此继续，并向用户简短汇报。`,
       `交出去的事：${task}`,
-      `${targetName} 的结果：\n${answer}`,
+      `${target.name} 的结果：\n${answer}`,
     ].join("\n\n");
+    const returned = () => runAsBot(target.store, () => target.store.editState((st) => {
+      const record = st.sideThreads.find((t) => t.sessionId === targetSessionId);
+      if (record?.from) record.from.returned = true;
+    })).catch(() => undefined);
     // The asking chat may be busy; the result waits for it, a few times over.
     for (let attempt = 0; attempt < 20; attempt += 1) {
       const origin = await this.deps.sessions.get(fromSessionId).catch(() => undefined);
-      if (!origin) return;
+      if (!origin) return void (await returned());
       if (harness.status(fromSessionId).running) {
         await harness.idle(fromSessionId);
         continue;
       }
-      if (harness.kickoff(origin, note, "bot-peer-result")) return;
+      if (harness.kickoff(origin, note, "bot-peer-result")) await returned();
       return;
     }
   }

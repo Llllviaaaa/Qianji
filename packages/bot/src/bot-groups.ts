@@ -25,6 +25,8 @@ const MAX_GROUPS = 50;
 const MAX_NAME = 40;
 const MAX_TEXT = 20_000;
 const KEPT_MESSAGES = 1_000;
+/** A member that has missed more than this reads the latest ones and is told how many it skipped. */
+const READ_AT_MOST = 30;
 
 interface GroupRecord {
   id: string;
@@ -180,7 +182,11 @@ export class BotGroups {
   async update(id: string, patch: { name?: string; memberIds?: unknown; reply?: BotGroupReply }): Promise<void> {
     const rec = this.find(id);
     if (patch.name !== undefined) rec.name = BotGroups.checkName(patch.name);
-    if (patch.memberIds !== undefined) rec.memberIds = await this.checkMembers(patch.memberIds);
+    if (patch.memberIds !== undefined) {
+      rec.memberIds = await this.checkMembers(patch.memberIds);
+      // A Bot that leaves takes its chat for the group with it; it starts afresh if it comes back.
+      await this.dropChats(rec, Object.keys(rec.backing).filter((id) => !rec.memberIds.includes(id)));
+    }
     rec.reply = BotGroups.fitReply(patch.reply ?? rec.reply, rec.memberIds);
     if (rec.reply.mode === "bot" && rec.reply.botId === "") rec.reply = { mode: "mentions" };
     this.save();
@@ -190,8 +196,19 @@ export class BotGroups {
     this.find(id);
     await this.stop(id);
     this.turns.delete(id);
+    const rec = this.find(id);
     this.records = this.records.filter((g) => g.id !== id);
     this.save();
+    await this.dropChats(rec, Object.keys(rec.backing));
+  }
+
+  private async dropChats(rec: GroupRecord, botIds: readonly string[]): Promise<void> {
+    for (const botId of botIds) {
+      const sessionId = rec.backing[botId];
+      delete rec.backing[botId];
+      delete rec.seen[botId];
+      if (sessionId) await this.deps.sessions.delete(sessionId).catch(() => false);
+    }
   }
 
   private post(rec: GroupRecord, message: Omit<BotGroupMessage, "id" | "at">): void {
@@ -220,8 +237,9 @@ export class BotGroups {
     rec.paused = false;
     const members = await this.members(rec);
     const responders = respondersFor(text, members, rec.reply);
-    if (responders.length === 0 && rec.reply.mode === "mentions" && members.length > 0) {
-      this.post(rec, { from: "system", name: "群组", text: "这个群组只在被 @ 时回复。用 @名称 叫一个 Bot，或 @所有人。" });
+    const hint = "这个群组只在被 @ 时回复。用 @名称 叫一个 Bot，或 @所有人。";
+    if (responders.length === 0 && rec.reply.mode === "mentions" && !rec.messages.some((m) => m.text === hint)) {
+      this.post(rec, { from: "system", name: "群组", text: hint });
     }
     this.save();
     this.enqueue(rec, responders);
@@ -291,12 +309,14 @@ export class BotGroups {
       rec.seen[bot.id] = 0;
     }
     bot.store.registerBotSession(session.id);
-    const fresh = rec.messages.slice(rec.seen[bot.id] ?? 0).filter((m) => m.from !== bot.id && m.from !== "system");
+    const missed = rec.messages.slice(rec.seen[bot.id] ?? 0).filter((m) => m.from !== bot.id && m.from !== "system");
+    const fresh = missed.slice(-READ_AT_MOST);
+    const skipped = missed.length - fresh.length;
     rec.seen[bot.id] = rec.messages.length;
     const others = members.filter((m) => m.id !== bot.id).map((m) => m.name);
     const input = [
       `【群聊「${rec.name}」】成员：你（${bot.name}）、${others.join("、")}，还有用户。`,
-      "新消息：",
+      skipped > 0 ? `新消息（更早的 ${skipped} 条略去）：` : "新消息：",
       ...fresh.map((m) => `${m.from === "user" ? "用户" : m.name}：${m.text}`),
       "",
       "轮到你在群里回复。直接写要说的话，简短，不要复述别人说过的。需要某个成员接着做时，在回复里写 @名称；没有就不要 @ 任何人。",

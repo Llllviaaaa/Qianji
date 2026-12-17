@@ -1,5 +1,5 @@
 /** Group chats: who answers, @mentions, Bots calling on each other, and the pause that stops them. */
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -152,6 +152,41 @@ describe("group chats", () => {
     await expect(call("bot.group.create", { name: "x", memberIds: [writer.id, "nope"] })).rejects.toThrow("已不存在");
     await call("bot.group.delete", { id });
     expect((await call<{ groups: BotGroupInfo[] }>("bot.group.list")).groups).toHaveLength(0);
+  });
+});
+
+describe("the chats a group keeps for its Bots", () => {
+  it("lets a Bot that missed a lot read only the latest messages, and says how many it skipped", async () => {
+    const id = await setUp({ mode: "mentions" });
+    for (let i = 1; i <= 35; i += 1) await call("bot.group.send", { id, text: `第 ${i} 条` });
+    const g = await send(id, "@代码审查 总结一下");
+    expect(g.messages.filter((m) => m.from === "system")).toHaveLength(1);
+    const read = lastText(provider.requests.filter((r) => isChat(r) && whose(r) === "代码审查").at(-1) as LlmRequest);
+    expect(read).toContain("更早的 6 条略去");
+    expect(read).toContain("第 35 条");
+    expect(read).not.toContain("第 6 条");
+  });
+
+  it("deletes a Bot's chat for the group when it leaves, and all of them with the group", async () => {
+    const id = await setUp({ mode: "all" });
+    await send(id, "大家好");
+    const backing = () => {
+      const file = JSON.parse(readFileSync(join(dataDir, "bot-harness", "bot", "groups.json"), "utf8")) as { groups: Array<{ backing: Record<string, string> }> };
+      return file.groups[0]?.backing ?? {};
+    };
+    const chats = backing();
+    expect(Object.keys(chats)).toHaveLength(3);
+    const exists = (sessionId: string | undefined) =>
+      call("session.get", { sessionId }).then(() => true, () => false);
+
+    await call("bot.group.update", { id, memberIds: [writer.id, primaryId] });
+    expect(Object.keys(backing())).toEqual(expect.not.arrayContaining([reviewer.id]));
+    expect(await exists(chats[reviewer.id])).toBe(false);
+    expect(await exists(chats[writer.id])).toBe(true);
+
+    await call("bot.group.delete", { id });
+    expect(await exists(chats[writer.id])).toBe(false);
+    expect(await exists(chats[primaryId])).toBe(false);
   });
 });
 
