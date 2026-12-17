@@ -13,7 +13,7 @@
 2. **原来的 Bot 原地不动**，它就是第一个 Bot（`PRIMARY_BOT_ID = "main"`），仍在 `<dataDir>/bot/`，不迁移数据，不能归档或删除。新增的 Bot 各占 `<dataDir>/bots/<id>/`，由 `<dataDir>/bot/roster.json` 登记。名册损坏时原样保留，只是不能再新建。
 3. **隔离由作用域承担，不靠每处传参**。`BotRoster` 给出一个路由 store，通过 `AsyncLocalStorage` 指向当前 Bot；已有的工具、RPC 和提示词代码不必知道有几个 Bot。作用域有四个入口：
    - RPC：`ctx.rpc.around("bot.", …)` 读取 `params.botId`，缺省为第一个 Bot；
-   - 会话轮次：按会话 id 或工作目录找到所属 Bot；
+   - 会话轮次：按会话 id 找到记下它的 Bot，不按工作目录猜（Bot 可以共用一个目录）；没有 Bot 记下的会话归第一个 Bot；
    - 定时任务：`ScheduledTaskInfo.botId`，缺省为第一个 Bot；
    - 共用状态：子 store 把读写转给第一个 Bot 的 store。
 4. **客户端一次只显示一个 Bot**。`botDataStore` 的快照带 `botId`；切换时换掉快照，前一个 Bot 迟到的回答和快照一律丢弃。新增 Bot 的主聊天用会话 id 作草稿的键（第一个 Bot 仍是 `null`），草稿、上传和发送因此不会串到别的 Bot。

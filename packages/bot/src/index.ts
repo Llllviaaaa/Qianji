@@ -214,7 +214,7 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
   // Queue external side-effect shell commands and enforce connected MCP & Plugin Connector policies in Bot sessions.
   ctx.on(
     "tools/pre-execute",
-    (call, env) => store.enterSession(env.sessionId, env.cwd, async () => {
+    (call, env) => store.enterSession(env.sessionId, async () => {
       if (!store.isBotSession(env.sessionId)) return undefined;
 
       const def = ctx.tools.get(call.name);
@@ -293,7 +293,7 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
     "tools/execute",
     async (call, env, next) => {
       if (!store.isBotSession(env.sessionId)) return next();
-      const vmOut = await store.enterSession(env.sessionId, env.cwd, () => store.executeToolInVm(call, env));
+      const vmOut = await store.enterSession(env.sessionId, () => store.executeToolInVm(call, env));
       if (vmOut !== undefined) return vmOut;
       return next();
     },

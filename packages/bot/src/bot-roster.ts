@@ -173,23 +173,18 @@ export class BotRoster {
   }
 
   /**
-   * A session of an added Bot is known by id, or by its folder once its chat has left the list.
-   * The first Bot's own chats are its own whatever their folder: an added Bot may share it.
+   * The Bot that recorded this session as its own, as Orca does; never a guess from its folder,
+   * which Bots may share. A session no added Bot recorded is the first Bot's.
    */
-  forSession(sessionId: string, cwd?: string): BotStateStore {
-    const children = [...this.children.values()];
-    const owner = children.find((store) => store.isBotSession(sessionId));
-    if (owner) return owner;
-    if (this.deps.primary.isBotSession(sessionId)) return this.deps.primary;
-    const byFolder = cwd ? children.find((store) => normalizeBotPath(store.botWorkspaceDir) === normalizeBotPath(cwd)) : undefined;
-    return byFolder ?? this.deps.primary;
+  forSession(sessionId: string): BotStateStore {
+    return [...this.children.values()].find((store) => store.isBotSession(sessionId)) ?? this.deps.primary;
   }
 
   private router(): BotStateStore {
     const { primary } = this.deps;
     const own: Partial<BotStateStore> = {
       isBotSession: (id) => primary.isBotSession(id) || [...this.children.values()].some((store) => store.isBotSession(id)),
-      enterSession: (id, cwd, fn) => runAsBot(this.forSession(id, cwd), fn),
+      enterSession: (id, fn) => runAsBot(this.forSession(id), fn),
       enterBot: (id, fn) => {
         const store = this.get(id);
         return store && runAsBot(store, fn);

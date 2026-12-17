@@ -253,7 +253,7 @@ export function botBuiltinPluginDefinitions(params: BotBuiltinDefsParams): Built
       inject: [...memory.inject, "botFeatureRuntime", "rpc"],
       apply(ctx: Context, settings: memory.Config) {
         const { store } = ctx.botFeatureRuntime;
-        memory.apply(ctx, { ...settings, fileFor: (id) => store.enterSession(id, undefined, () => store.memoryFile) });
+        memory.apply(ctx, { ...settings, fileFor: (id) => store.enterSession(id, () => store.memoryFile) });
         botPlugin.mountBotMemory(ctx);
       },
     }, {

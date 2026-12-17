@@ -63,7 +63,7 @@ export interface BotHarnessHost extends BotNativeToolsHost {
   reflect?: typeof reflectOnSettledTurn;
   isBotSession(sessionId: string): boolean;
   /** Do a session's work as the Bot that owns it. */
-  enterSession?<T>(sessionId: string, cwd: string, fn: () => T): T;
+  enterSession?<T>(sessionId: string, fn: () => T): T;
   /** Whether this Bot runs the patrol; only the first one does. */
   runsPatrol?(): boolean;
   ensureLoaded(): Promise<PersistedBotState>;
@@ -196,7 +196,7 @@ export class BotCompanionHarness implements Agents {
     this.runs.set(session.id, run);
     const release = this.ctx.sessions.hold(session.id);
     const drive = () => this.drive(session, run);
-    run.done = (this.host.enterSession?.(session.id, session.header.cwd, drive) ?? drive()).finally(release);
+    run.done = (this.host.enterSession?.(session.id, drive) ?? drive()).finally(release);
   }
 
   private extractLatestUserText(session: Session): string {
