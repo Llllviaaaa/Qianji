@@ -109,7 +109,14 @@ export function BotFormDialog(props: {
       description={bot ? undefined : "它有自己的对话、记忆和定时任务。连接器账号、插件和电脑与其他 Bot 共用。"}
       onOpenChange={(open) => !open && onClose()}
     >
-      <form className="qj-chan-dialog qj-bot-form" onSubmit={submit}>
+      <form
+        className="qj-chan-dialog qj-bot-form"
+        onSubmit={submit}
+        onKeyDown={(event) => {
+          // Ctrl+Enter saves from anywhere in the form, the persona's box included.
+          if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) submit(event);
+        }}
+      >
         {!bot && (
           <div className="qj-bot-form-templates" role="radiogroup" aria-label="从模板开始">
             {[null, ...BOT_TEMPLATES].map((item) => (
@@ -144,7 +151,7 @@ export function BotFormDialog(props: {
         <label className="qj-bot-form-field">
           <span>{bot ? "人格与职责（SOUL.md）" : "它是谁、负责什么（可选）"}</span>
           <textarea
-            className="qj-input qj-chan-instructions"
+            className="qj-input qj-bot-form-purpose"
             aria-label="人格与职责"
             placeholder="例如：负责审查代码改动，只报告会造成错误的地方"
             maxLength={PURPOSE_LIMIT}
@@ -163,7 +170,7 @@ export function BotFormDialog(props: {
         </label>
         <div className="qj-chan-dialog-actions">
           <Button type="button" variant="ghost" onClick={onClose}>取消</Button>
-          <Button variant="primary" type="submit" disabled={name === "" || busy}>{bot ? "保存" : "创建"}</Button>
+          <Button variant="primary" type="submit" title="Ctrl+Enter" disabled={name === "" || busy}>{bot ? "保存" : "创建"}</Button>
         </div>
       </form>
     </Dialog>

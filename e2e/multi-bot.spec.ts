@@ -85,7 +85,8 @@ test("several Bots: create from a template, switch without mixing chats or draft
   await expect(app.getByRole("textbox", { name: "人格与职责" })).toHaveValue(/负责在合并之前审查代码改动/);
   await app.getByRole("textbox", { name: "Bot 名称" }).fill("审查员");
   await shot("edit");
-  await app.getByRole("button", { name: "保存", exact: true }).click();
+  // Ctrl+Enter saves, even from the persona's box
+  await app.getByRole("textbox", { name: "人格与职责" }).press("Control+Enter");
   await expect(row("审查员")).toBeVisible();
   await expect(row("千机")).toBeVisible();
 

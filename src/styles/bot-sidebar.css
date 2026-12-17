@@ -564,6 +564,17 @@
   font-size: var(--qj-fs-xs);
 }
 
+/* Room for a persona of a few lines; it grows on demand. */
+.qj-bot-form-purpose {
+  min-height: 112px;
+  max-height: 320px;
+  padding: 8px 10px;
+  resize: vertical;
+  line-height: 1.5;
+  color: var(--qj-text-primary);
+  font-size: var(--qj-fs-sm);
+}
+
 .qj-bset-target {
   display: flex;
   align-items: center;

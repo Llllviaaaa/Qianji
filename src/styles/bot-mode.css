@@ -541,11 +541,13 @@
   background: var(--qj-bg-subtle);
 }
 
+/* The actions come first; in a narrow chat they wrap to a line below the message. */
 .qj-bot-user-bubble-line {
   display: flex;
+  flex-wrap: wrap-reverse;
   align-items: flex-end;
   justify-content: flex-end;
-  gap: 6px;
+  gap: 2px 6px;
   max-width: 100%;
 }
 
@@ -561,10 +563,12 @@
   word-break: break-word;
 }
 
+/* In a narrow chat the actions drop below the reply instead of squeezing it. */
 .qj-sanctuary-msg-bot-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
-  gap: 8px;
+  gap: 2px 8px;
 }
 
 .qj-sanctuary-bubble-bot {
