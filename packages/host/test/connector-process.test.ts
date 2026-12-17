@@ -174,6 +174,23 @@ describe("out-of-process connectors", () => {
     }
   });
 
+  it("shares one run among status checks, so a connect is not turned away while they are slow", async () => {
+    const { h, worker, install } = await prepare();
+    writeFileSync(worker, `export default async ({ method }) => {
+      if (method === "status") await new Promise(resolve => setTimeout(resolve, 400));
+      return { connected: true, accountLabel: method };
+    }`);
+    await install();
+    const reg = h.ctx.connectors.get("work_journal");
+    const checks = [reg?.status?.(), reg?.status?.(), reg?.status?.(AbortSignal.timeout(5000))];
+    const connected = reg?.connect?.({ config: {} });
+    expect(await connected).toMatchObject({ connected: true, accountLabel: "connect" });
+    for (const check of await Promise.all(checks)) expect(check).toMatchObject({ connected: true, accountLabel: "status" });
+    // An abandoned check does not hold the others up.
+    await expect(reg?.status?.(AbortSignal.timeout(50))).rejects.toThrow();
+    expect(await reg?.status?.()).toMatchObject({ connected: true });
+  });
+
   it("bounds a hanging, crashing or noisy child, pauses repeat failures and recovers after reload", async () => {
     const { h, pkg, worker, manifest, install } = await prepare();
     manifest.qianji.connectorProcess.timeoutMs = 1200;
