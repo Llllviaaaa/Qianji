@@ -96,14 +96,23 @@ function LiveReply(props: {
   );
 }
 
+/** What was typed in each group and not sent, kept while Qianji runs. */
+const drafts = new Map<string, string>();
+
 function Composer(props: {
+  readonly groupId: string;
   readonly names: readonly string[];
   readonly busy: boolean;
   readonly onSend: (text: string) => Promise<boolean>;
   readonly onStop: () => void;
 }): ReactElement {
-  const [text, setText] = useState("");
-  const [caret, setCaret] = useState(0);
+  const [text, setDraft] = useState(() => drafts.get(props.groupId) ?? "");
+  const setText = (next: string) => {
+    if (next === "") drafts.delete(props.groupId);
+    else drafts.set(props.groupId, next);
+    setDraft(next);
+  };
+  const [caret, setCaret] = useState(text.length);
   const [pick, setPick] = useState(0);
   const box = useRef<HTMLTextAreaElement>(null);
   const typing = mentionAt(text, caret);
@@ -158,6 +167,7 @@ function Composer(props: {
         aria-label="群聊消息"
         placeholder="发消息，@ 叫某个 Bot"
         rows={2}
+        autoFocus
         value={text}
         onChange={(e) => {
           setText(e.target.value);
@@ -167,9 +177,11 @@ function Composer(props: {
         onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
         onKeyDown={onKeyDown}
       />
-      {props.busy
-        ? <Button variant="secondary" onClick={props.onStop}><Square size={12} aria-hidden="true" />停止</Button>
-        : <Button variant="primary" onClick={send} disabled={text.trim() === ""}>发送</Button>}
+      {props.busy && <Button variant="secondary" onClick={props.onStop}><Square size={12} aria-hidden="true" />停止</Button>}
+      {/* A message sent while a Bot answers waits its turn */}
+      {(!props.busy || text.trim() !== "") && (
+        <Button variant="primary" onClick={send} disabled={text.trim() === ""}>发送</Button>
+      )}
     </div>
   );
 }
@@ -271,6 +283,8 @@ export function BotGroupChat(props: { readonly ctx?: Context; readonly groupId: 
       </div>
 
       <Composer
+        key={group.id}
+        groupId={group.id}
         names={callable.map((m) => m.displayName)}
         busy={busy}
         onSend={(text) => actions.send(group.id, text)}

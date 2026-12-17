@@ -73,7 +73,13 @@ test("a group chat: make one, the first Bot answers, @ completes a name and call
   await box.press("Enter");
   await expect(chat.getByTestId("bot-group-live")).toContainText("先写到一半");
   await expect(chat.getByTestId("bot-group-live")).toContainText("千机 · 正在回复");
+  // While a Bot answers you can still send, or stop it
+  await box.fill("插一句");
+  await expect(chat.getByRole("button", { name: "发送" })).toBeEnabled();
+  await expect(chat.getByRole("button", { name: "停止" })).toBeVisible();
   if (shots) await app.screenshot({ path: `${shots}/group-live.png`, animations: "disabled" });
+  await box.fill("");
+  await expect(chat.getByRole("button", { name: "发送" })).toHaveCount(0);
   finish();
   await expect(said.last()).toContainText("先写到一半，现在写完了。");
   await expect(chat.getByTestId("bot-group-live")).toHaveCount(0);
@@ -125,4 +131,18 @@ test("a group chat: make one, the first Bot answers, @ completes a name and call
   await expect(chat.getByRole("button", { name: "重试" })).toHaveCount(0);
   // The search hit's mark has faded
   await expect(chat.locator(".qj-bot-group-msg.found")).toHaveCount(0);
+
+  // What you typed stays with its group
+  await box.fill("只给评审小组的草稿");
+  await rail.getByRole("button", { name: "新建群组" }).click();
+  await dialog.getByRole("checkbox", { name: "千机" }).check();
+  await dialog.getByRole("checkbox", { name: "代码审查" }).check();
+  await dialog.getByRole("textbox", { name: "群组名称" }).fill("第二组");
+  await dialog.getByRole("button", { name: "创建" }).click();
+  await expect(chat.getByRole("heading", { name: "第二组" })).toBeVisible();
+  await expect(box).toHaveValue("");
+  await expect(box).toBeFocused();
+  await rail.getByTestId("bot-group-row").filter({ hasText: "评审小组" }).getByRole("button").click();
+  await expect(chat.getByRole("heading", { name: "评审小组" })).toBeVisible();
+  await expect(box).toHaveValue("只给评审小组的草稿");
 });
