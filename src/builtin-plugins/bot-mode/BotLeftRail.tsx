@@ -3,7 +3,7 @@
  * row, with its main chat and its recent chats beneath it. It sits above the workspaces.
  */
 import { useState, type ReactElement } from "react";
-import { ChevronRight, Plus, Search } from "lucide-react";
+import { ChevronRight, ChevronsDownUp, ChevronsUpDown, Plus, Search } from "lucide-react";
 import { useFrontendService, useNavigationState } from "@qianji/client";
 import type { SlotComponentProps } from "@qianji/client-slots";
 import type { BotRosterEntry } from "@qianji/protocol";
@@ -17,9 +17,10 @@ import { BotMenuItems, menuTop, SidebarMenu } from "./BotSidebarMenus";
 import { BotViewsMenu } from "./BotViewsMenu";
 import { featuresOf } from "./botFeatures";
 import { botMenuViews } from "./botMenuViews";
+import { allBotsFolded } from "./botFoldsModel";
 import { buildSessionList } from "./botSessionsModel";
-import { rosterEntryOf, useBotRoster } from "./botRoster";
-import { patchBotUi, useBotController, useBotSnapshot, useBotUiState } from "./botStore";
+import { rosterEntryOf, toggleAllBotFolds, useBotRoster } from "./botRoster";
+import { foldBots, patchBotUi, useBotController, useBotSnapshot, useBotUiState } from "./botStore";
 import { useBotRosterActions } from "./useBotRosterActions";
 import { useCloseOnScroll, useDismissMenu } from "./useDismissMenu";
 
@@ -65,6 +66,14 @@ export function BotLeftRail(
   const inUse = bots.filter((bot) => !bot.archived && bot.displayName.toLowerCase().includes(needle));
   const archived = bots.filter((bot) => bot.archived);
   const menuBot = rowMenu ? bots.find((bot) => bot.id === rowMenu.id) : undefined;
+  const foldable = inUse.filter((bot) => bot.loadError === undefined).map((bot) => bot.id);
+  const allFolded = allBotsFolded(ui.foldedBots, foldable);
+  /** The switch on a Bot's row that folds its chats away, as Orca has it. */
+  const foldOf = (bot: BotRosterEntry) => {
+    if (bot.archived || bot.loadError !== undefined) return undefined;
+    const open = ui.foldedBots[bot.id] !== true;
+    return { open, onToggle: () => foldBots([bot.id], open) };
+  };
 
   /** Bring a Bot up, at its main chat; `then` runs once it is the one on screen. */
   const openBot = (bot: BotRosterEntry, then?: () => void) => {
@@ -81,6 +90,7 @@ export function BotLeftRail(
       avatarState={rosterAvatarState(bot)}
       sub={bot.loadError ? "数据无法读取" : (bot.snippet ?? "还没有动态")}
       current={false}
+      fold={foldOf(bot)}
       menuOpen={rowMenu?.id === bot.id}
       onOpen={() => openBot(bot)}
       onNewSession={bot.archived ? undefined : () => newSession(bot)}
@@ -113,7 +123,7 @@ export function BotLeftRail(
 
   const tree = (bot: BotRosterEntry) => {
     const isCurrent = bot.id === currentId;
-    const listed = !ui.sidebarCollapsed && bot.loadError === undefined;
+    const listed = foldOf(bot)?.open === true;
     return (
       <div key={bot.id} className="qj-bot-tree" data-testid="bot-tree" data-bot-id={bot.id}>
         {isCurrent ? (
@@ -126,6 +136,7 @@ export function BotLeftRail(
               patchBotUi({ moreMenuOpen: !ui.moreMenuOpen });
             }}
             showStage={showStage}
+            fold={foldOf(bot)}
             onNewSession={() => newSession(bot)}
             onEdit={() => setDialog({ kind: "edit", bot })}
             onArchive={() => void actions.setArchived(bot, true)}
@@ -155,6 +166,17 @@ export function BotLeftRail(
       {roster && (
         <div className="qj-chan-head qj-bot-roster-head">
           <span className="qj-chan-head-title">Bots</span>
+          {foldable.length > 0 && (
+            <button
+              type="button"
+              className="qj-chan-action"
+              aria-label={allFolded ? "展开所有 Bot" : "折叠所有 Bot"}
+              title={allFolded ? "展开所有 Bot（Ctrl+J）" : "折叠所有 Bot（Ctrl+J）"}
+              onClick={() => toggleAllBotFolds(foldable)}
+            >
+              {allFolded ? <ChevronsUpDown size={13.5} /> : <ChevronsDownUp size={13.5} />}
+            </button>
+          )}
           <button
             type="button"
             className="qj-chan-action"
@@ -267,6 +289,7 @@ function CurrentBotRow(props: {
   readonly menuAt: number;
   readonly onMenu: (trigger: HTMLButtonElement) => void;
   readonly showStage: () => void;
+  readonly fold?: { readonly open: boolean; readonly onToggle: () => void };
   readonly onNewSession: () => void;
   readonly onEdit: () => void;
   readonly onArchive: () => void;
@@ -292,6 +315,7 @@ function CurrentBotRow(props: {
         }}
         onNewSession={props.onNewSession}
         onMenu={props.onMenu}
+        fold={props.fold}
       />
       {ui.moreMenuOpen && (
         <BotViewsMenu

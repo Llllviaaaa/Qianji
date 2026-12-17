@@ -11,7 +11,8 @@ import { createReactiveStore, useStoreValue } from "@qianji/client-store";
 import { DEFAULT_FEED_INSTRUCTIONS, FALLBACK_BOT_SNAPSHOT } from "./botFallbackData";
 import type { BotSnapshot } from "./botFeatures";
 import { refreshBotSnapshot, supersedeBotSnapshot } from "./botFeatureRpc";
-import { botDataStore, botUiStore, patchBotUi } from "./botUiAtoms";
+import { allBotsFolded } from "./botFoldsModel";
+import { botDataStore, botUiStore, foldBots, patchBotUi } from "./botUiAtoms";
 
 /** Undefined until the Host has answered, or when it is too old to know about several Bots. */
 export const botRosterStore = createReactiveStore<readonly BotRosterEntry[] | undefined>(undefined);
@@ -20,6 +21,12 @@ const visited = new Map<string, { snapshot: BotSnapshot; memoryContent: string }
 
 export function activeBotId(): string {
   return botDataStore.get().botId ?? PRIMARY_BOT_ID;
+}
+
+/** Folds every Bot in use, or opens them all when all are folded already. */
+export function toggleAllBotFolds(ids?: readonly string[]): void {
+  const listed = ids ?? botRosterStore.get()?.filter((bot) => !bot.archived).map((bot) => bot.id) ?? [activeBotId()];
+  foldBots(listed, !allBotsFolded(botUiStore.get().foldedBots, listed));
 }
 
 /** The current Bot's row, read from its snapshot, which is fresher than the list. */

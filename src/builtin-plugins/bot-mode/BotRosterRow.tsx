@@ -1,6 +1,6 @@
 /** One Bot in the sidebar: its face, name, latest activity, and what it needs from you. */
 import type { ReactElement, ReactNode } from "react";
-import { MoreHorizontal, SquarePen } from "lucide-react";
+import { ChevronDown, MoreHorizontal, SquarePen } from "lucide-react";
 import type { BotRosterEntry } from "@qianji/protocol";
 import { BotCompanionAvatar } from "./BotAvatarArt";
 import { HALFBEAT_STATE_LABELS } from "./avatar/halfbeatCoat";
@@ -27,12 +27,15 @@ export function BotRosterRow(props: {
   /** Absent for a Bot that cannot take a new chat (archived). */
   readonly onNewSession?: () => void;
   readonly onMenu: (trigger: HTMLButtonElement) => void;
+  /** Whether its chats are listed beneath it, and the switch; absent when it lists none. */
+  readonly fold?: { readonly open: boolean; readonly onToggle: () => void };
 }): ReactElement {
-  const { bot, avatarState, current } = props;
+  const { bot, avatarState, current, fold } = props;
   const openable = bot.loadError === undefined && !bot.archived;
+  const folded = fold?.open === false;
   return (
     <div
-      className={`qj-chan-row qj-chan-bot${current ? " current" : ""}${bot.archived ? " archived" : ""}`}
+      className={`qj-chan-row qj-chan-bot${current ? " current" : ""}${bot.archived ? " archived" : ""}${folded ? " folded" : ""}`}
       data-testid="bot-roster-row"
       data-bot-id={bot.id}
     >
@@ -77,6 +80,19 @@ export function BotRosterRow(props: {
       >
         <MoreHorizontal size={14} strokeWidth={1.9} aria-hidden="true" />
       </button>
+      {fold && (
+        <button
+          type="button"
+          className="qj-bot-fold"
+          data-testid="bot-fold"
+          aria-expanded={fold.open}
+          aria-label={fold.open ? `折叠 ${bot.displayName}` : `展开 ${bot.displayName}`}
+          title={fold.open ? "折叠会话" : "展开会话"}
+          onClick={fold.onToggle}
+        >
+          <ChevronDown size={13} strokeWidth={2} aria-hidden="true" />
+        </button>
+      )}
     </div>
   );
 }

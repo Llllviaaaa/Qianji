@@ -1,5 +1,5 @@
 /*
- * Qianji Bot — the sidebar section: the Bot's row and its channels (`src/styles/bot-sidebar.css`)
+ * Qianji Bot — the sidebar section: each Bot's row and its chats (`src/styles/bot-sidebar.css`)
  *
  * Bound to the `--qj-*` tokens in `src/styles/tokens.css`.
  * Imported in `src/styles/index.css` under `@layer components`.
@@ -201,6 +201,56 @@
 .qj-chan-bot:hover .qj-chan-lead-text,
 .qj-chan-bot:focus-within .qj-chan-lead-text {
   padding-right: 50px;
+}
+
+/*
+ * A Bot row's actions sit on its first line and the fold switch on its second, as in Orca.
+ * The switch shows on hover, and stays while the Bot is folded, pointing at its hidden chats.
+ */
+.qj-chan-bot > .qj-chan-more {
+  top: 17px;
+  width: 22px;
+  height: 22px;
+}
+
+.qj-chan-bot > .qj-bot-new-session {
+  right: 26px;
+}
+
+.qj-bot-fold {
+  position: absolute;
+  top: 27px;
+  right: 3px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--qj-radius-sm);
+  background: transparent;
+  color: var(--qj-text-muted);
+  cursor: pointer;
+  opacity: 0;
+}
+
+.qj-bot-fold:hover {
+  background: var(--qj-bg-hover);
+  color: var(--qj-text-primary);
+}
+
+.qj-bot-fold[aria-expanded="false"] svg {
+  transform: rotate(-90deg);
+}
+
+.qj-chan-bot:hover > .qj-bot-fold,
+.qj-chan-bot:focus-within > .qj-bot-fold,
+.qj-chan-bot.folded > .qj-bot-fold {
+  opacity: 1;
+}
+
+.qj-chan-bot.folded .qj-chan-sub {
+  padding-right: 22px;
 }
 
 .qj-chan-tag {

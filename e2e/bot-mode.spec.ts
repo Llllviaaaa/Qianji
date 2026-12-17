@@ -134,12 +134,18 @@ test("Agent ⇄ Bot 1:1 Muse layout matches Agent palette, opens Side-Chat drawe
     )
     .toBeLessThanOrEqual(48);
 
-  // Ctrl+J folds the chats under the Bots away; the Bot's own row stays
+  // A Bot's chats fold away from the switch on its row, and Ctrl+J folds every Bot; the row stays
   const chats = app.getByTestId("bot-sessions");
   await expect(chats.getByRole("button", { name: /主聊天$/ })).toBeVisible();
-  await app.keyboard.press("Control+J");
+  await botRow.hover();
+  await app.getByRole("button", { name: "折叠 千机" }).click();
   await expect(chats).toHaveCount(0);
   await expect(botRow).toBeVisible();
+  await expect(app.getByRole("button", { name: "展开 千机" })).toBeVisible();
+  await app.getByRole("button", { name: "展开 千机" }).click();
+  await expect(chats).toHaveCount(1);
+  await app.keyboard.press("Control+J");
+  await expect(chats).toHaveCount(0);
   await app.keyboard.press("Control+J");
   await expect(chats).toHaveCount(1);
 

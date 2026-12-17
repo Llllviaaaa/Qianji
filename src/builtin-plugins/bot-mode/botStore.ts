@@ -20,7 +20,7 @@ import {
 } from "./botScheduleStore";
 import { useBotDiscoveryActions } from "./botDiscoveryActions";
 import { useBotMutation } from "./botMutation";
-import { applyBotActionSnapshot, botDataStore, botFeatureEpoch, botUiStore, patchBotUi, EMPTY_BOT_DRAFT } from "./botUiAtoms";
+import { applyBotActionSnapshot, botDataStore, botFeatureEpoch, botUiStore, patchBotUi, revealCurrentBotChats, EMPTY_BOT_DRAFT } from "./botUiAtoms";
 
 export { DEFAULT_FEED_INSTRUCTIONS, FALLBACK_BOT_SNAPSHOT } from "./botFallbackData";
 export * from "./botUiAtoms";
@@ -112,7 +112,8 @@ export function useBotController(ctx?: Context) {
         title: label,
       }), (r) => !!r.thread?.sessionId, "new-side");
       if (!res) return;
-      patchBotUi({ activeSessionId: res.thread.sessionId, quotedText: quotedText ?? null, activeView: "chat", sidebarCollapsed: false });
+      revealCurrentBotChats();
+      patchBotUi({ activeSessionId: res.thread.sessionId, quotedText: quotedText ?? null, activeView: "chat" });
       await refresh();
       return res.thread;
     }, [mutate, refresh, rpcService],

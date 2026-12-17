@@ -105,7 +105,7 @@ export function BotFormDialog(props: {
       open
       className="qj-bot-form-dialog"
       title={bot ? `编辑 ${bot.displayName}` : "新建 Bot"}
-      description={bot ? undefined : "它有自己的对话、记忆、频道和定时任务。连接器账号、插件和电脑与其他 Bot 共用。"}
+      description={bot ? undefined : "它有自己的对话、记忆和定时任务。连接器账号、插件和电脑与其他 Bot 共用。"}
       onOpenChange={(open) => !open && onClose()}
     >
       <form className="qj-chan-dialog qj-bot-form" onSubmit={submit}>
@@ -210,7 +210,7 @@ export function BotDeleteDialog(props: {
     <Dialog
       open
       title={`删除「${bot.displayName}」？`}
-      description="它的对话、记忆、人格、频道和定时任务会一并删除，无法恢复。工作目录里的文件会保留。"
+      description="它的对话、记忆、人格和定时任务会一并删除，无法恢复。工作目录里的文件会保留。"
       onOpenChange={(open) => !open && onClose()}
     >
       <div className="qj-chan-dialog-actions">

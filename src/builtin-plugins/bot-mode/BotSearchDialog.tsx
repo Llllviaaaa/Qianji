@@ -1,5 +1,5 @@
 import { featuresOf } from "./botFeatures";
-import { botDataStore } from "./botUiAtoms";
+import { botDataStore, revealCurrentBotChats } from "./botUiAtoms";
 /**
  * 1:1 Meta Muse Search Modal (`Ctrl+K`) for Qianji Bot Mode.
  */
@@ -130,8 +130,10 @@ export function BotSearchDialog({
         title: st.title,
         snippet: preview || "独立旁聊会话",
         meta: new Date(st.updatedAt).toLocaleDateString("zh-CN"),
-        onSelect: () =>
-          patchBotUi({ modal: null, activeView: "chat", activeSessionId: st.sessionId, sidebarCollapsed: false }),
+        onSelect: () => {
+          revealCurrentBotChats();
+          patchBotUi({ modal: null, activeView: "chat", activeSessionId: st.sessionId });
+        },
       });
     }
   }
@@ -181,12 +183,8 @@ export function BotSearchDialog({
         snippet: rh.snippet,
         meta: "Bot 会话",
         onSelect: () => {
-          patchBotUi({
-            modal: null,
-            activeView: "chat",
-            activeSessionId: isMain ? null : rh.sessionId,
-            ...(!isMain ? { sidebarCollapsed: false } : {}),
-          });
+          if (!isMain) revealCurrentBotChats();
+          patchBotUi({ modal: null, activeView: "chat", activeSessionId: isMain ? null : rh.sessionId });
         },
       });
     }

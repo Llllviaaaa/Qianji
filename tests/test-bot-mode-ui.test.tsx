@@ -9,7 +9,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
 import { Context } from "@deepseek-ai/cordis";
-import type { PluginInfo } from "@qianji/protocol";
+import { PRIMARY_BOT_ID, type PluginInfo } from "@qianji/protocol";
 import botEntryClient from "../plugins/bot-entry/client";
 import { createBuiltinCorePluginCoordinator, createSafeModeController } from "../src/kernel/runtime";
 import { DEFAULT_BUILTIN_CLIENT_PLUGINS } from "../src/kernel/runtime/registerDefaultBuiltinPlugins";
@@ -28,6 +28,7 @@ import {
   openHostSettingsFromBot,
   patchBotUi,
 } from "../src/builtin-plugins/bot-mode/botStore";
+import { toggleAllBotFolds } from "../src/builtin-plugins/bot-mode/botRoster";
 import { triggerCharacterPoke } from "../src/builtin-plugins/bot-mode/botCharacterState";
 import { BotChatMessageStream } from "../src/builtin-plugins/bot-mode/BotChatMessageStream";
 import { filterVisibleBotMessages, stripBotThinking } from "../src/builtin-plugins/bot-mode/BotChatThreadWidgets";
@@ -199,17 +200,19 @@ describe("Bot Mode Frontend Microkernel & 1:1 Muse Integration", () => {
     expect(botHtml).not.toContain("Qianji-Engine");
     expect(botHtml).not.toContain("Updated main companion conversation");
 
-    // The Bot's row, then its main chat beneath it; Ctrl+J folds the chats away and keeps the row
+    // The Bot's row, then its main chat beneath it; folding the Bot hides the chats and keeps the row
     expect(botHtml).toContain("主聊天");
     expect(botHtml).toContain('data-testid="bot-sessions"');
     expect(botHtml).toContain('的会话"');
     expect(botHtml).not.toContain("频道");
-    patchBotUi({ sidebarCollapsed: true });
+    toggleAllBotFolds([PRIMARY_BOT_ID]);
     const foldedHtml = harness.renderHtml();
     expect(foldedHtml).toContain('data-bot-nav="chat"');
     expect(foldedHtml).toContain('data-testid="bot-tree"');
     expect(foldedHtml).not.toContain('data-testid="bot-sessions"');
-    patchBotUi({ sidebarCollapsed: false });
+    expect(foldedHtml).toContain('aria-label="展开 ');
+    toggleAllBotFolds([PRIMARY_BOT_ID]);
+    expect(harness.renderHtml()).toContain('data-testid="bot-sessions"');
 
     // Composer draft typing engages curious listening state & @App chip renders cleanly
     patchBotUi({ composerDraft: "帮我看看今天邮件", composerApps: ["github"] });
