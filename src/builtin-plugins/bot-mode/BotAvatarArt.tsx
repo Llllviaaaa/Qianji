@@ -5,7 +5,7 @@
 import type { ReactElement } from "react";
 import type { BotAvatarPresetId } from "@qianji/protocol";
 import { HalfbeatAvatar } from "./avatar/HalfbeatAvatar";
-import { resolveHalfbeatCharacter, stateOfExpression } from "./avatar/halfbeatLook";
+import { resolveHalfbeatLook, stateOfExpression } from "./avatar/halfbeatLook";
 import type { HalfbeatState } from "./avatar/halfbeatData";
 import type { BotExpressionId } from "./botUiAtoms";
 
@@ -58,9 +58,11 @@ export function BotCompanionAvatar({
     );
   }
 
+  const look = resolveHalfbeatLook(preset);
   return (
     <HalfbeatAvatar
-      character={resolveHalfbeatCharacter(preset)}
+      character={look.character}
+      coat={look.coat}
       state={status ?? stateOfExpression(expression)}
       size={size}
       label={label}

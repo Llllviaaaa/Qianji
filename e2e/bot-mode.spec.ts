@@ -189,12 +189,26 @@ test("Agent ⇄ Bot 1:1 Muse layout matches Agent palette, opens Side-Chat drawe
   await shot("avatar-settings");
   await characters.getByRole("radio", { name: "飞鳐" }).click();
   await expect(characters.getByRole("radio", { name: "飞鳐" })).toHaveAttribute("aria-checked", "true");
+  // A character keeps its shape in another colour pair
+  const coats = settingsModal.getByRole("radiogroup", { name: "头像配色" });
+  await expect(coats.getByRole("radio")).toHaveCount(8);
+  await expect(coats.getByRole("radio", { name: "薄荷·钴蓝" })).toHaveAttribute("aria-checked", "true");
+  await coats.getByRole("radio", { name: "明黄·橙红" }).click();
+  await expect(coats.getByRole("radio", { name: "明黄·橙红" })).toHaveAttribute("aria-checked", "true");
+  await expect(characters.getByRole("radio", { name: "飞鳐" })).toHaveAttribute("aria-checked", "true");
   await app.getByRole("button", { name: "返回应用" }).click();
-  await expect(charStage).toHaveAttribute("data-preset", "kite");
+  await expect(charStage).toHaveAttribute("data-preset", "kite-sun");
   const stageAvatar = charStage.locator("img.qj-halfbeat");
   await expect(stageAvatar).toHaveAttribute("data-character", "kite");
+  await expect(stageAvatar).toHaveAttribute("data-coat", "sun");
+  // painted through a colour matrix that is in the page
+  const paint = await stageAvatar.evaluate((img: HTMLImageElement) => {
+    const id = /url\("?#([^")]+)"?\)/.exec(getComputedStyle(img).filter)?.[1] ?? "";
+    return document.getElementById(id)?.querySelector("feColorMatrix")?.getAttribute("values") ?? "";
+  });
+  expect(paint).not.toBe("");
   // the sprite really loads: a broken picture has no natural size
-  await expect.poll(() => stageAvatar.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(128);
+  await expect.poll(() => stageAvatar.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(192);
   await shot("stage-kite");
 
   // In local execution mode, right-sidebar remote VNC screen card is hidden; open Computer settings via ⚙️

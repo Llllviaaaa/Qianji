@@ -7,20 +7,26 @@ import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { normalizeBotAvatarPreset } from "@qianji/protocol";
+import { BOT_AVATAR_CHARACTER_COATS, normalizeBotAvatarPreset } from "@qianji/protocol";
 import { HalfbeatAvatar } from "../src/builtin-plugins/bot-mode/avatar/HalfbeatAvatar";
 import { botAvatarState, freshPreset } from "../src/builtin-plugins/bot-mode/avatar/botAvatarStatus";
 import {
   DEFAULT_HALFBEAT_CHARACTER,
   HALFBEAT_CHARACTER_IDS,
+  HALFBEAT_COAT_IDS,
   presetOfCharacter,
+  presetOfLook,
   resolveHalfbeatCharacter,
+  resolveHalfbeatLook,
   stateOfExpression,
+  withCharacter,
 } from "../src/builtin-plugins/bot-mode/avatar/halfbeatLook";
 import {
   HALFBEAT_CHARACTER_LABELS,
+  HALFBEAT_COATS,
   HALFBEAT_STATE_LABELS,
   HALFBEAT_STATES,
+  halfbeatCoatMatrix,
   halfbeatSprite,
 } from "../src/builtin-plugins/bot-mode/avatar/halfbeatData";
 import { celebrates } from "../src/builtin-plugins/bot-mode/avatar/halfbeatHooks";
@@ -43,7 +49,7 @@ describe("Halfbeat sprites", () => {
   it("ships an animation and a still frame of every character in every state, and nothing else", () => {
     expect(readdirSync(SPRITES).sort()).toEqual([...HALFBEAT_CHARACTER_IDS].sort());
     for (const id of HALFBEAT_CHARACTER_IDS) {
-      const expected = HALFBEAT_STATES.flatMap((state) => [`${state}.gif`, `${state}.png`]).sort();
+      const expected = HALFBEAT_STATES.flatMap((state) => [`${state}.webp`, `${state}-still.webp`]).sort();
       expect(readdirSync(join(SPRITES, id)).sort()).toEqual(expected);
       for (const file of expected) expect(statSync(join(SPRITES, id, file)).size).toBeGreaterThan(0);
     }
@@ -77,7 +83,7 @@ describe("Halfbeat characters and states", () => {
     expect(resolveHalfbeatCharacter(undefined)).toBe(DEFAULT_HALFBEAT_CHARACTER);
   });
 
-  it("turns an earlier coat into the character drawn in it, and keeps an earlier silhouette", () => {
+  it("turns an earlier coat into the character drawn in it, and keeps an earlier silhouette in its colours", () => {
     const coats = {
       flare: "bean",
       tang: "shroom",
@@ -91,9 +97,12 @@ describe("Halfbeat characters and states", () => {
     for (const [coat, character] of Object.entries(coats)) expect(normalizeBotAvatarPreset(coat)).toBe(character);
     // eight coats, eight different characters: Bots told apart by colour stay apart
     expect(new Set(Object.values(coats)).size).toBe(8);
+    // a silhouette in its character's own colours is the bare character; in others it keeps them
     expect(normalizeBotAvatarPreset("kite-tide")).toBe("kite");
-    expect(normalizeBotAvatarPreset("bell-ube")).toBe("bell");
-    expect(normalizeBotAvatarPreset("crack-flare")).toBe("crack");
+    expect(normalizeBotAvatarPreset("bell-ube")).toBe("bell-ube");
+    expect(normalizeBotAvatarPreset("crack-flare")).toBe("crack-flare");
+    expect(normalizeBotAvatarPreset("crack-sun")).toBe("crack");
+    expect(normalizeBotAvatarPreset("kite-felt")).toBe("comet");
     expect(normalizeBotAvatarPreset("alabaster-felt")).toBe("bean");
     expect(normalizeBotAvatarPreset("warm-felt")).toBe("crack");
     expect(normalizeBotAvatarPreset("plush-ears")).toBe("bow");
@@ -162,10 +171,10 @@ describe("HalfbeatAvatar", () => {
     expect(html).toContain('height="40"');
   });
 
-  it("never draws the 128 px art larger than it is", () => {
+  it("never draws the 192 px art larger than it is", () => {
     const html = renderToStaticMarkup(createElement(HalfbeatAvatar, { size: 220 }));
-    expect(html).toContain('width="128"');
-    expect(html).toContain('height="128"');
+    expect(html).toContain('width="192"');
+    expect(html).toContain('height="192"');
   });
 
   it("shows a still frame of the same state when animation is off", () => {
@@ -186,6 +195,58 @@ describe("HalfbeatAvatar", () => {
     expect(decorative).toContain('alt=""');
     const named = renderToStaticMarkup(createElement(HalfbeatAvatar, { label: "千机，执行中", animate: false }));
     expect(named).toContain('alt="千机，执行中"');
-    expect(named).not.toContain("aria-hidden");
+    expect(/<img [^>]*aria-hidden/.test(named)).toBe(false);
+  });
+
+  it("paints the sprite in the character's own colours unless given others", () => {
+    const own = renderToStaticMarkup(createElement(HalfbeatAvatar, { character: "kite" }));
+    expect(own).toContain('data-coat="tide"');
+    expect(own).toContain(`values="${halfbeatCoatMatrix("tide")}"`);
+    const painted = renderToStaticMarkup(createElement(HalfbeatAvatar, { character: "kite", coat: "sun" }));
+    expect(painted).toContain('data-coat="sun"');
+    expect(painted).toContain(`values="${halfbeatCoatMatrix("sun")}"`);
+    const filter = /<filter id="([^"]+)"/.exec(painted)?.[1];
+    expect(filter).toBeDefined();
+    expect(painted).toContain(`filter:url(#${filter})`);
+  });
+});
+
+describe("Halfbeat colours", () => {
+  const hex = (value: number) => Math.round(value * 255).toString(16).padStart(2, "0").toUpperCase();
+  const paint = (coat: (typeof HALFBEAT_COAT_IDS)[number], shares: readonly [number, number, number]) => {
+    const rows = halfbeatCoatMatrix(coat).split("  ").map((row) => row.split(" ").map(Number));
+    return `#${rows.slice(0, 3).map((row) => hex(row[0] * shares[0] + row[1] * shares[1] + row[2] * shares[2] + row[4])).join("")}`;
+  };
+
+  it("turns colour shares back into each pair's colours, and cream where no colour is", () => {
+    for (const coat of HALFBEAT_COAT_IDS) {
+      const { back, front, body } = HALFBEAT_COATS[coat];
+      expect(paint(coat, [1, 0, 0])).toBe(back);
+      expect(paint(coat, [0, 1, 0])).toBe(front);
+      expect(paint(coat, [0, 0, 1])).toBe(body);
+      expect(paint(coat, [0, 0, 0])).toBe("#FFFEF2");
+    }
+  });
+
+  it("names eight pairs and gives every character one of them", () => {
+    expect(HALFBEAT_COAT_IDS).toHaveLength(8);
+    for (const coat of HALFBEAT_COAT_IDS) expect(HALFBEAT_COATS[coat].label).not.toBe("");
+    for (const id of HALFBEAT_CHARACTER_IDS) expect(HALFBEAT_COAT_IDS).toContain(BOT_AVATAR_CHARACTER_COATS[id]);
+  });
+
+  it("stores a character in its own colours as the bare character, and in others with them", () => {
+    for (const character of HALFBEAT_CHARACTER_IDS) {
+      for (const coat of HALFBEAT_COAT_IDS) {
+        const preset = presetOfLook({ character, coat });
+        expect(preset).toBe(coat === BOT_AVATAR_CHARACTER_COATS[character] ? character : `${character}-${coat}`);
+        expect(resolveHalfbeatLook(preset)).toEqual({ character, coat });
+      }
+    }
+    expect(resolveHalfbeatLook("custom")).toEqual({ character: "comet", coat: "candy" });
+  });
+
+  it("keeps given colours when the character changes, and own colours as the new one's own", () => {
+    expect(withCharacter({ character: "kite", coat: "tide" }, "comet")).toEqual({ character: "comet", coat: "candy" });
+    expect(withCharacter({ character: "kite", coat: "sun" }, "comet")).toEqual({ character: "comet", coat: "sun" });
   });
 });
