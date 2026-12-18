@@ -20,6 +20,8 @@ export interface BotPromptBuildInput {
   localSessionGranted?: boolean;
   /** False for the Bots that do not own the patrol. Default true. */
   runsPatrol?: boolean;
+  /** The other Bots this chat may ask or hand work to; none when it is too deep in a chain. */
+  peers?: ReadonlyArray<{ name: string; purpose: string }>;
   now?: Date;
 }
 
@@ -215,10 +217,21 @@ export function buildBotSystemPrompt(input: BotPromptBuildInput): string {
         ].join("\n")
       : "";
 
+  const peers = input.peers ?? [];
+  const peersSection = peers.length === 0 ? "" : [
+    "<other_bots>",
+    "用户还有这些 Bot，各管一摊：",
+    ...peers.map((p) => `- ${p.name}${p.purpose ? `：${p.purpose}` : ""}`),
+    "某件事明显归它们管、或者需要它们的意见时：用 `bot_ask` 问一句并等回答；用 `bot_handoff` 把整件事交给它，做完后结果会送回这里。",
+    "用户明确交给你的事自己做，不要随手推出去；转交前想清楚对方是否更合适，并把背景写全。",
+    "</other_bots>",
+  ].join("\n");
+
   return [
     companionIdentity,
     activeModelSection,
     soulSection,
+    peersSection,
     profileSection,
     scheduledSection,
     awarenessSection,

@@ -97,6 +97,7 @@ export function rosterSessions(threads: readonly BotSideThreadInfo[]): BotRoster
       id: t.id, sessionId: t.sessionId, title: t.title, updatedAt: t.updatedAt,
       ...(t.pinned === true ? { pinned: true } : {}),
       ...(t.status ? { status: t.status } : {}),
+      ...(t.from ? { from: { name: t.from.name, kind: t.from.kind } } : {}),
     }));
 }
 
@@ -147,6 +148,23 @@ export class BotRoster {
 
   get(id: string | undefined): BotStateStore | undefined {
     return id === undefined || id === PRIMARY_BOT_ID ? this.deps.primary : this.children.get(id);
+  }
+
+  /** Every Bot that is in use and can be read: who another Bot may ask or hand work to. */
+  async inUse(): Promise<Array<{ id: string; store: BotStateStore; name: string; soul: string }>> {
+    const stores = [this.deps.primary, ...this.records.filter((r) => !r.archived).flatMap((r) => {
+      const store = this.children.get(r.id);
+      return store ? [store] : [];
+    })];
+    const read = await Promise.all(stores.map(async (store) => {
+      try {
+        const st = await runAsBot(store, () => store.ensureLoaded());
+        return [{ id: store.botId, store, name: st.profile.displayName, soul: runAsBot(store, () => store.readSoul()) }];
+      } catch {
+        return [];
+      }
+    }));
+    return read.flat();
   }
 
   /** A session of an added Bot is known by id, or by its folder once its chat has left the list. */

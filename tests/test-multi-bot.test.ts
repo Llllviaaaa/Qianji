@@ -143,7 +143,9 @@ describe("several Bots", () => {
 
     provider.requests.length = 0;
     await say(primary.mainSessionId, "你好");
-    expect(systems()[0]).not.toContain("只看代码，不改代码。");
+    // Its own persona is not the other Bot's; it only sees that Bot listed among the others
+    expect(/<bot_soul>[\s\S]*<\/bot_soul>/.exec(systems()[0] ?? "")?.[0]).not.toContain("只看代码，不改代码。");
+    expect(systems()[0]).toContain("<other_bots>");
     expect(systems()[0]).not.toContain("先说结论");
     expect(systems()[0]).toContain("id=heartbeat");
   });

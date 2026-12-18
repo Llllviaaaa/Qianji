@@ -4,6 +4,15 @@ const shots = process.env.QJ_SHOTS;
 
 test("several Bots: create from a template, switch without mixing chats or drafts, edit, archive, restore, delete", async ({ app, harness }) => {
   await app.setViewportSize({ width: 1360, height: 900 });
+  // Answer background reflection (`:reflect`) out-of-band so it never takes a chat's scripted reply
+  const baseStream = harness.provider.stream.bind(harness.provider);
+  harness.provider.stream = async function* (request, signal) {
+    if (request.sessionId?.endsWith(":reflect")) {
+      yield* textReply("{}");
+      return;
+    }
+    yield* baseStream(request, signal);
+  };
   const shot = async (name: string) => {
     if (shots) await app.screenshot({ path: `${shots}/${name}.png`, animations: "disabled" });
   };

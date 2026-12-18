@@ -62,6 +62,19 @@ export interface BotSideThreadInfo {
   status?: BotSideThreadStatus;
   source?: BotSideThreadSource;
   scheduledTaskId?: string;
+  /** Set when another Bot started this chat, to ask a question or hand over a task. */
+  from?: BotPeerOrigin;
+}
+
+/** Another Bot's request that a chat was opened for. */
+export interface BotPeerOrigin {
+  botId: string;
+  name: string;
+  kind: "ask" | "handoff";
+  /** 1 for a request from a chat the user started; one more for each Bot in the chain. */
+  depth: number;
+  /** The chat that asked, where a hand-off's result goes back to. */
+  fromSessionId: string;
 }
 
 export interface BotTaskHandoffPayload {
