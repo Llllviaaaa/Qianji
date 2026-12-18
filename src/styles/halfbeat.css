@@ -11,3 +11,12 @@
   object-fit: contain;
   user-select: none;
 }
+
+/* The colour matrix the avatar is painted with: defined beside it, takes no room. */
+.qj-halfbeat-paint {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}

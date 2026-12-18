@@ -10,13 +10,17 @@ import { normalizeAvatarPreset } from "../packages/bot/src/defaults.ts";
 import { BotAvatarSettings } from "../src/builtin-plugins/bot-mode/avatar/BotAvatarSettings";
 import {
   HALFBEAT_CHARACTER_IDS,
+  HALFBEAT_COAT_IDS,
   presetOfCharacter,
+  presetOfLook,
   resolveHalfbeatCharacter,
+  resolveHalfbeatLook,
   stateOfTaskPhase,
 } from "../src/builtin-plugins/bot-mode/avatar/halfbeatLook";
 import {
   HALFBEAT_STATE_LABELS,
   type HalfbeatCharacterId,
+  type HalfbeatCoatId,
 } from "../src/builtin-plugins/bot-mode/avatar/halfbeatData";
 import { BotChatHeroStage } from "../src/builtin-plugins/bot-mode/BotCharacterStage";
 import { BotCompanionPanel } from "../src/builtin-plugins/bot-mode/BotCompanionPanel";
@@ -39,9 +43,9 @@ import {
 const EMOJI_RE = /\p{Extended_Pictographic}/u;
 const PLUSHIE_SLOP_RE = /毛茸茸|耳朵都要被揉热|绒偶|玩偶/;
 
-/** The preset ids and the avatar's characters are one list: this fails to compile when they drift apart. */
+/** The preset ids and the avatar's looks are one list: this fails to compile when they drift apart. */
 type PresetLooks = Exclude<BotAvatarPresetId, "custom">;
-type LookPresets = HalfbeatCharacterId;
+type LookPresets = HalfbeatCharacterId | `${HalfbeatCharacterId}-${HalfbeatCoatId}`;
 const presetsAreLooks: [PresetLooks] extends [LookPresets]
   ? [LookPresets] extends [PresetLooks]
     ? true
@@ -162,15 +166,19 @@ describe("Bot companion stage", () => {
       const stored = presetOfCharacter(character);
       expect(normalizeAvatarPreset(stored)).toBe(stored);
       expect(resolveHalfbeatCharacter(stored)).toBe(character);
+      for (const coat of HALFBEAT_COAT_IDS) {
+        const look = presetOfLook({ character, coat });
+        expect(normalizeAvatarPreset(look)).toBe(look);
+      }
     }
     expect(normalizeAvatarPreset("custom")).toBe("custom");
-    // What earlier versions stored reads as the same character in both places.
+    // What earlier versions stored reads as the same look in both places.
     for (const legacy of ["alabaster-felt", "warm-felt", "plush-ears", "flare", "candy", "kite-tide", "bell-ube"]) {
       const host = normalizeAvatarPreset(legacy);
       expect(host).not.toBe("custom");
-      expect(resolveHalfbeatCharacter(legacy)).toBe(host);
+      expect(presetOfLook(resolveHalfbeatLook(legacy))).toBe(host);
     }
-    for (const odd of ["nonsense", "kite-", "comet-flare", "KITE-tide", ""]) {
+    for (const odd of ["nonsense", "kite-", "comet-felt", "KITE-tide", ""]) {
       expect(normalizeAvatarPreset(odd)).toBe("comet");
     }
     expect(normalizeAvatarPreset(undefined)).toBe("comet");
@@ -239,13 +247,15 @@ describe("Bot companion stage", () => {
     expect(pokedPanelHtml).toContain('data-state="wink"');
   });
 
-  it("offers every character and shows every state in the avatar settings", () => {
+  it("offers every character and colour pair and shows every state in the avatar settings", () => {
     const html = renderToStaticMarkup(createElement(BotAvatarSettings));
     for (const character of HALFBEAT_CHARACTER_IDS) expect(html).toContain(`data-character="${character}"`);
     expect(html).toContain('aria-label="头像形象"');
-    expect(html.match(/role="radio"/g)).toHaveLength(HALFBEAT_CHARACTER_IDS.length);
-    // The default character is chosen, and nothing else.
-    expect(html.match(/aria-checked="true"/g)).toHaveLength(1);
+    expect(html).toContain('aria-label="头像配色"');
+    expect(html.match(/role="radio"/g)).toHaveLength(HALFBEAT_CHARACTER_IDS.length + HALFBEAT_COAT_IDS.length);
+    for (const coat of HALFBEAT_COAT_IDS) expect(html).toContain(`data-coat="${coat}"`);
+    // The default character in its own colours is chosen, and nothing else.
+    expect(html.match(/aria-checked="true"/g)).toHaveLength(2);
     for (const label of Object.values(HALFBEAT_STATE_LABELS)) expect(html).toContain(label);
     expect(html).toContain("使用自己的头像图片");
     expect(html).not.toContain("Live2D");

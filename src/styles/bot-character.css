@@ -504,6 +504,34 @@
   box-shadow: 0 0 0 1px var(--qj-brand-primary);
 }
 
+.qj-settings-coat-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.qj-settings-coat-swatch {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid var(--qj-bg-subtle);
+  cursor: pointer;
+  background: linear-gradient(135deg, var(--coat-front) 50%, var(--coat-back) 50%);
+  box-shadow: 0 0 0 1px var(--qj-border-default);
+  transition:
+    transform 140ms ease-out,
+    box-shadow 140ms ease-out;
+}
+
+.qj-settings-coat-swatch:hover {
+  transform: scale(1.08);
+}
+
+.qj-settings-coat-swatch.active {
+  box-shadow: 0 0 0 2px var(--qj-brand-primary);
+}
+
 .qj-settings-state-strip {
   padding: 14px 16px;
   border-radius: var(--qj-radius-lg);
