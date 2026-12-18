@@ -150,6 +150,33 @@ describe("several Bots", () => {
     expect(systems()[0]).toContain("id=heartbeat");
   });
 
+  it("keeps the first Bot's chats its own when another Bot works in the same folder", async () => {
+    const bot = await create("代码审查", { purpose: "只看代码，不改代码。" });
+    const primary = await snapshot();
+    await call("bot.configure", { botId: bot.id, workspaceDir: primary.botCwd });
+    provider.requests.length = 0;
+    await say(primary.mainSessionId, "你好");
+    const soul = /<bot_soul>[\s\S]*<\/bot_soul>/.exec(systems()[0] ?? "")?.[0];
+    expect(soul).toBeDefined();
+    expect(soul).not.toContain("只看代码，不改代码。");
+  });
+
+  it("knows each added Bot's chats by what it recorded, not by a folder they share", async () => {
+    const first = await create("代码审查", { purpose: "只看代码，不改代码。" });
+    const second = await create("资讯助理", { purpose: "每天整理资讯。" });
+    await call("bot.configure", { botId: second.id, workspaceDir: first.botCwd });
+    const sideChat = await call<{ thread: { sessionId: string } }>("bot.sideChat.create", { botId: second.id });
+    // Moving a Bot's folder moves its main chat to a new session.
+    const { mainSessionId } = await snapshot(second.id);
+    for (const sessionId of [mainSessionId, sideChat.thread.sessionId]) {
+      provider.requests.length = 0;
+      await say(sessionId, "你好");
+      const soul = /<bot_soul>[\s\S]*<\/bot_soul>/.exec(systems()[0] ?? "")?.[0] ?? "";
+      expect(soul).toContain("每天整理资讯。");
+      expect(soul).not.toContain("只看代码，不改代码。");
+    }
+  });
+
   it("runs two Bots at once and says which one changed", async () => {
     const bot = await create("资讯助理");
     const primary = await snapshot();
@@ -290,6 +317,8 @@ describe("several Bots", () => {
     writeFileSync(file, "{ broken", "utf8");
     await start();
     expect(await roster()).toHaveLength(1);
+    // The list says why the added Bots are missing
+    expect((await call<{ damaged?: string }>("bot.roster.list")).damaged).toEqual(expect.any(String));
     await expect(create("新的")).rejects.toThrow("roster.json");
     expect(readFileSync(file, "utf8")).toBe("{ broken");
   });

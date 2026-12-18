@@ -50,7 +50,7 @@ import {
   readConnectorSecrets, readPersistedAppPolicySync, seedPersistedBotSessionIds,
 } from "./store-proactive.ts";
 import {
-  bridgeScheduledRunToBotState, buildBotActivityTrace, isUntitledSideChatTitle, normalizeBotPath,
+  bridgeScheduledRunToBotState, buildBotActivityTrace, isUntitledSideChatTitle,
   recordSettledBotTurn, recordTurnProgressInState, updateSideChatRecord, type TurnRecordOptions,
 } from "./store-threads.ts";
 import { applyVirtualServerPatch, refreshLiveLocalMetrics, runVirtualServerAction, type ServerRuntimeDeps } from "./virtual-server.ts";
@@ -143,7 +143,6 @@ export class BotStateStore {
   get isRemoteBoxEnabled(): boolean { return this.state?.executionNode?.enabled === true; }
   isBotSession(sessionId: string): boolean { return this.botSessionIds.has(sessionId); }
   registerBotSession(sessionId: string): void { if (sessionId) this.botSessionIds.add(sessionId); }
-  matchesBotWorkspace(cwd?: string): boolean { return Boolean(cwd && normalizeBotPath(cwd) === normalizeBotPath(this.botWorkspaceDir)); }
   readSoul(): string { return this.features.active("soul") ? readBotSoulFile(this.soulFile) : ""; }
   readMemory(): string { return this.features.active("memory") ? readBotMemoryFile(this.memoryFile) : ""; }
   saveMemory(content: string): { content: string; updatedAt: string } {
@@ -161,7 +160,7 @@ export class BotStateStore {
   get loadedState(): PersistedBotState | undefined { return this.state; }
   sessionIds(): string[] { return [...this.botSessionIds]; }
   /** Run for the Bot that owns a session, or for a named one (nothing happens if it is gone). The roster's router switches Bots here. */
-  enterSession<T>(_sessionId: string, _cwd: string | undefined, fn: () => T): T { return fn(); }
+  enterSession<T>(_sessionId: string, fn: () => T): T { return fn(); }
   enterBot<T>(_botId: string | undefined, fn: () => T): T | undefined { return fn(); }
 
   private async syncRuntimePaths(st: PersistedBotState, prevWs: string, prevStorage: string, migrateFiles = true): Promise<void> {

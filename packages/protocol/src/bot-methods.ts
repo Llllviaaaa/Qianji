@@ -75,6 +75,8 @@ export interface BotPeerOrigin {
   depth: number;
   /** The chat that asked, where a hand-off's result goes back to. */
   fromSessionId: string;
+  /** A hand-off's result has gone back; one not yet back when Qianji quit is sent after the restart. */
+  returned?: boolean;
 }
 
 export interface BotTaskHandoffPayload {
@@ -323,6 +325,20 @@ export interface BotDesktopNotificationPayload {
   body: string;
   urgency: "urgent" | "normal";
   createdAt: number;
+}
+
+/** A Bot finished a reply where the user will want to read it: in one of its chats, or in a group. */
+export interface BotReplyNotice {
+  botId: string;
+  botName: string;
+  /** The chat it answered in; absent for a group. */
+  sessionId?: string;
+  groupId?: string;
+  /** The chat's or the group's title. */
+  where: string;
+  /** The reply's start. */
+  text: string;
+  at: number;
 }
 
 export interface BotFeatureAvailability {

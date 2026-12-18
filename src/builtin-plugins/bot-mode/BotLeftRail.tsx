@@ -19,9 +19,10 @@ import { featuresOf } from "./botFeatures";
 import { botMenuViews } from "./botMenuViews";
 import { allBotsFolded } from "./botFoldsModel";
 import { buildSessionList } from "./botSessionsModel";
-import { rosterEntryOf, toggleAllBotFolds, useBotRoster } from "./botRoster";
+import { rosterEntryOf, toggleAllBotFolds, useBotRoster, useBotRosterDamage } from "./botRoster";
 import { foldBots, patchBotUi, useBotController, useBotSnapshot, useBotUiState } from "./botStore";
 import { useBotRosterActions } from "./useBotRosterActions";
+import { BotGroupSection } from "./BotGroupSection";
 import { useCloseOnScroll, useDismissMenu } from "./useDismissMenu";
 
 type RosterDialog = { readonly kind: "create" } | { readonly kind: "edit" | "delete"; readonly bot: BotRosterEntry };
@@ -32,6 +33,7 @@ export function BotLeftRail(
   const ui = useBotUiState();
   const snapshot = useBotSnapshot();
   const roster = useBotRoster();
+  const damage = useBotRosterDamage();
   const { refresh, createSideChat } = useBotController(props.ctx);
   const actions = useBotRosterActions(props.ctx, refresh);
   const navigationService = useFrontendService("navigationService", props.ctx);
@@ -213,6 +215,11 @@ export function BotLeftRail(
         />
       )}
 
+      {damage !== null && (
+        <p className="qj-chan-empty qj-bot-roster-damaged" role="alert" title={damage}>
+          roster.json 无法读取，新加的 Bot 暂时不显示。修复或删除该文件后重启千机。
+        </p>
+      )}
       {inUse.map(tree)}
       {inUse.length === 0 && <p className="qj-chan-empty">没有匹配的 Bot</p>}
 
@@ -230,6 +237,8 @@ export function BotLeftRail(
         </div>
       )}
       {showArchived && archived.map(row)}
+
+      <BotGroupSection ctx={props.ctx} onStage={onStage} showStage={showStage} />
 
       {rowMenu && menuBot && (
         <SidebarMenu key={menuBot.id} label={`${menuBot.displayName} 操作菜单`} top={rowMenu.top}>

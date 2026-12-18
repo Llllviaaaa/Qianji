@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { LlmRequest, StreamChunk } from "@qianji/llm";
-import type { BotRosterEntry, BotSnapshotResult } from "@qianji/protocol";
+import type { BotReplyNotice, BotRosterEntry, BotSnapshotResult } from "@qianji/protocol";
 import { ScriptedProvider, textReply, toolReply } from "@qianji/testkit";
 import { startE2eHost, type E2eHost } from "../packages/host/test/e2e-host.ts";
 import { connectHarness, type HarnessConnection } from "../src/lib/harnessClient";
@@ -17,6 +17,7 @@ let provider: ScriptedProvider;
 let respond: Responder;
 let e2e: E2eHost;
 let rpc: HarnessConnection;
+let replies: BotReplyNotice[];
 
 beforeEach(async () => {
   dataDir = mkdtempSync(join(tmpdir(), "qianji-bot-peers-"));
@@ -24,6 +25,10 @@ beforeEach(async () => {
   provider = new ScriptedProvider(Array.from({ length: 200 }, () => (request: LlmRequest) => respond(request)));
   e2e = await startE2eHost({ dataDir, pageOrigin: "http://127.0.0.1:5173", token, provider });
   rpc = await connectHarness({ baseUrl: e2e.baseUrl, token }, { name: "test", version: "1" }, { rpcPath: "bot-rpc" });
+  replies = [];
+  rpc.onNotification((method, params) => {
+    if (method === "bot/replied") replies.push(params as BotReplyNotice);
+  });
 });
 
 afterEach(async () => {
@@ -87,6 +92,10 @@ describe("Bots asking each other", () => {
     expect(request?.from).toMatchObject({ name: "千机", kind: "ask", depth: 1, fromSessionId: primary.mainSessionId });
     expect(request?.title).toContain("来自 千机");
     expect(turns("代码审查").some((r) => lastText(r).includes("千机 向你提问"))).toBe(true);
+    // The user hears of the answer in their own chat, not of the exchange between the Bots
+    await until(() => replies.some((r) => r.sessionId === primary.mainSessionId));
+    expect(replies.find((r) => r.sessionId === primary.mainSessionId)).toMatchObject({ botName: "千机", where: "主聊天", text: "代码审查说第 12 行会空指针。" });
+    expect(replies.some((r) => r.sessionId === request?.sessionId)).toBe(false);
   });
 
   it("hands a task over and brings the result back to the chat that asked", async () => {
@@ -113,6 +122,44 @@ describe("Bots asking each other", () => {
       "session.subscribe", { sessionId: primary.mainSessionId });
     expect(events.filter((e) => e.type === "user")).toHaveLength(1);
     expect(JSON.stringify(events.filter((e) => e.type === "assistant").at(-1))).toContain("写作搭档已经写好周报了。");
+  });
+
+  it("sends back what a handed-over Bot left when Qianji quit before it was done", async () => {
+    await create("写作搭档");
+    const primary = await snapshot();
+    let handed = false;
+    respond = (request) => {
+      if (whose(request) === "写作搭档") {
+        // It is still writing when the app quits
+        return (async function* () {
+          yield { type: "text-delta" as const, index: 0, text: "周报写了一半" };
+          await new Promise(() => {});
+        })();
+      }
+      if (!handed) {
+        handed = true;
+        return toolReply([{ id: "h1", name: "bot_handoff", args: { bot: "写作搭档", task: "写一份周报" } }]);
+      }
+      return textReply("已经交给写作搭档。");
+    };
+    await call("session.prompt", { sessionId: primary.mainSessionId, content: [{ type: "text", text: "让写作搭档写周报" }] });
+    await until(() => provider.requests.some((r) => whose(r) === "写作搭档" && lastText(r).includes("把这件事交给你")));
+    await until(async () => !(await isRunning(primary.mainSessionId)));
+
+    rpc.close();
+    await e2e.stop();
+    provider = new ScriptedProvider(Array.from({ length: 20 }, () => (request: LlmRequest) =>
+      (lastText(request).includes("重启时它可能还没做完") ? textReply("写作搭档没写完，我来接着跟进。") : textReply("{}"))));
+    e2e = await startE2eHost({ dataDir, pageOrigin: "http://127.0.0.1:5173", token, provider });
+    rpc = await connectHarness({ baseUrl: e2e.baseUrl, token }, { name: "test", version: "1" }, { rpcPath: "bot-rpc" });
+
+    await until(() => provider.requests.some((r) => whose(r) === "千机" && lastText(r).includes("重启时它可能还没做完")));
+    const report = provider.requests.find((r) => lastText(r).includes("重启时它可能还没做完"));
+    expect(lastText(report as LlmRequest)).toContain("写一份周报");
+    await until(async () => !(await isRunning(primary.mainSessionId)));
+    const writer = (await call<{ bots: Array<{ id: string; displayName: string }> }>("bot.roster.list")).bots.find((b) => b.displayName === "写作搭档");
+    const thread = (await snapshot(writer?.id)).sideThreads.find((t) => t.from?.kind === "handoff");
+    expect(thread?.from?.returned).toBe(true);
   });
 
   it("stops a chain of requests at its depth limit and refuses to ask itself", async () => {
@@ -148,6 +195,15 @@ describe("Bots asking each other", () => {
 });
 
 describe("chips for a turn's requests", () => {
+  it("shows who is being asked while the turn still runs", async () => {
+    const { filterVisibleBotMessages } = await import("../src/builtin-plugins/bot-mode/botChatMessageFilter");
+    const shown = filterVisibleBotMessages([
+      { role: "user", content: "问问" },
+      { role: "assistant", content: "我去问一下", toolCalls: [{ name: "bot_ask", args: { bot: "代码审查" } }] },
+    ], true);
+    expect(shown.at(-1)).toMatchObject({ content: "", peerRequests: [{ kind: "ask", bot: "代码审查" }] });
+  });
+
   it("lists each Bot asked or handed work once, in order", async () => {
     const { filterVisibleBotMessages } = await import("../src/builtin-plugins/bot-mode/botChatMessageFilter");
     const shown = filterVisibleBotMessages([

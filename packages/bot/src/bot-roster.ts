@@ -146,6 +146,11 @@ export class BotRoster {
     writeJsonAtomic(this.file, { version: 1, bots: this.records });
   }
 
+  /** Why roster.json could not be read, if it could not. */
+  get damage(): string | undefined {
+    return this.damaged;
+  }
+
   get(id: string | undefined): BotStateStore | undefined {
     return id === undefined || id === PRIMARY_BOT_ID ? this.deps.primary : this.children.get(id);
   }
@@ -167,19 +172,19 @@ export class BotRoster {
     return read.flat();
   }
 
-  /** A session of an added Bot is known by id, or by its folder once its chat has left the list. */
-  forSession(sessionId: string, cwd?: string): BotStateStore {
-    const children = [...this.children.values()];
-    const owner = children.find((store) => store.isBotSession(sessionId))
-      ?? (cwd ? children.find((store) => normalizeBotPath(store.botWorkspaceDir) === normalizeBotPath(cwd)) : undefined);
-    return owner ?? this.deps.primary;
+  /**
+   * The Bot that recorded this session as its own, as Orca does; never a guess from its folder,
+   * which Bots may share. A session no added Bot recorded is the first Bot's.
+   */
+  forSession(sessionId: string): BotStateStore {
+    return [...this.children.values()].find((store) => store.isBotSession(sessionId)) ?? this.deps.primary;
   }
 
   private router(): BotStateStore {
     const { primary } = this.deps;
     const own: Partial<BotStateStore> = {
       isBotSession: (id) => primary.isBotSession(id) || [...this.children.values()].some((store) => store.isBotSession(id)),
-      enterSession: (id, cwd, fn) => runAsBot(this.forSession(id, cwd), fn),
+      enterSession: (id, fn) => runAsBot(this.forSession(id), fn),
       enterBot: (id, fn) => {
         const store = this.get(id);
         return store && runAsBot(store, fn);
@@ -294,7 +299,8 @@ export class BotRoster {
 
   private async stopWork(store: BotStateStore): Promise<void> {
     const harness = this.deps.harness();
-    for (const id of store.sessionIds()) if (harness.status(id).running) await harness.abort(id);
+    // A turn that will not stop must not leave the Bot half archived or half deleted
+    for (const id of store.sessionIds()) if (harness.status(id).running) await harness.abort(id).catch(() => undefined);
   }
 
   async setArchived(id: string, archived: boolean): Promise<void> {
@@ -342,6 +348,15 @@ export class BotRoster {
 /** The first Bot alone owns these: they act on state all Bots share. */
 const PRIMARY_ONLY = ["bot.patrol."];
 
+/** Runs a request; what it refuses reaches the user as invalid params, in its own words. */
+export async function refused<T>(work: () => Promise<T> | T): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    throw new RpcError(ErrorCode.InvalidParams, errorMessage(error));
+  }
+}
+
 export function registerBotRosterRpc(ctx: Context, roster: BotRoster, notify: (reason: string) => void): void {
   ctx.rpc.around("bot.", (method, raw, next) => {
     const botId = isRecord(raw) ? raw.botId : undefined;
@@ -354,14 +369,10 @@ export function registerBotRosterRpc(ctx: Context, roster: BotRoster, notify: (r
     return runAsBot(store, next);
   });
 
-  const refused = async <T>(work: () => Promise<T>): Promise<T> => {
-    try {
-      return await work();
-    } catch (error) {
-      throw new RpcError(ErrorCode.InvalidParams, errorMessage(error));
-    }
-  };
-  ctx.rpc.method("bot.roster.list", async () => ({ bots: await roster.list() }));
+  ctx.rpc.method("bot.roster.list", async () => ({
+    bots: await roster.list(),
+    ...(roster.damage !== undefined ? { damaged: roster.damage } : {}),
+  }));
   ctx.rpc.method("bot.roster.create", async (raw) => {
     const p = asObject(raw);
     const model = isRecord(p.model) && typeof p.model.provider === "string" && typeof p.model.model === "string"

@@ -467,6 +467,19 @@
   max-width: none;
 }
 
+/* A short window: the form scrolls, its buttons stay in view */
+.qj-bot-form-dialog .qj-dialog-body {
+  padding-bottom: 0;
+}
+
+.qj-bot-form-dialog .qj-chan-dialog-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  padding: 12px 0 16px;
+  background: var(--qj-bg-surface);
+}
+
 .qj-bot-form-templates {
   display: flex;
   flex-wrap: wrap;
@@ -586,4 +599,9 @@
 
 .qj-bset-target > span {
   flex: none;
+}
+
+/* roster.json could not be read */
+.qj-bot-roster-damaged {
+  color: var(--qj-status-danger);
 }

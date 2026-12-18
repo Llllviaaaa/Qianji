@@ -5,7 +5,7 @@ import { useBotRpcService, useFrontendService } from "@qianji/client";
 import type { BotAvatarPresetId, BotCreateParams, BotModelConfig, BotRosterEntry, RpcParamsOf } from "@qianji/protocol";
 import { useFeatureRpc } from "./botFeatureRpc";
 import { useBotMutation } from "./botMutation";
-import { activeBotId, applyRoster, refreshRoster, rememberBot, subscribeBotRoster, switchBot } from "./botRoster";
+import { activeBotId, applyRoster, isOpening, refreshRoster, rememberBot, subscribeBotRoster, switchBot } from "./botRoster";
 import { botDataStore } from "./botUiAtoms";
 import { holdSharedSubscription } from "./sharedSubscription";
 
@@ -31,7 +31,8 @@ export function useBotRosterActions(ctx: Context | undefined, refresh: () => Pro
   const client = useBotRpcService(ctx);
   const rpc = useFeatureRpc(client);
   const navigation = useFrontendService("navigationService", ctx);
-  const mutate = useBotMutation(navigation);
+  // The roster refuses in words meant for the user ("最多可以有 50 个 Bot")
+  const mutate = useBotMutation(navigation, { sayWhy: true });
 
   useEffect(
     () => client && holdSharedSubscription(client, "bot-roster", () => subscribeBotRoster(client)),
@@ -60,8 +61,10 @@ export function useBotRosterActions(ctx: Context | undefined, refresh: () => Pro
   }, [mutate, open, rpc, take]);
 
   const readDetails = useCallback(async (entry: BotRosterEntry): Promise<BotDetails | null> => {
-    const snapshot = entry.id === activeBotId()
-      ? botDataStore.get()
+    // The Bot on screen, once its own snapshot has come; until then the Host has the facts
+    const shown = botDataStore.get();
+    const snapshot = entry.id === activeBotId() && !isOpening(shown)
+      ? shown
       : await rpc?.call("bot.getSnapshot", forBot<"bot.getSnapshot">(entry.id, {})).catch(() => null);
     if (!snapshot) return null;
     return {

@@ -79,7 +79,8 @@ function collapseBotAssistantGroup<
   const lastMsg = group[group.length - 1];
   if (lastMsg === undefined) return undefined;
   const usedSkills = !groupStreaming ? extractUsedSkillsFromGroup(group) : undefined;
-  const peerRequests = !groupStreaming ? extractPeerRequests(group) : undefined;
+  // Asking another Bot can take minutes, so who was asked shows while the turn still runs.
+  const peerRequests = extractPeerRequests(group);
   /** The reply as shown: its text cleaned, with what the turn used and made. */
   const shown = (msg: T, cleaned: string, deliverables: readonly BotDeliverableFileCard[] | undefined): T =>
     cleaned === msg.content && usedSkills === undefined && deliverables === undefined && peerRequests === undefined
@@ -103,6 +104,7 @@ function collapseBotAssistantGroup<
   }
 
   if (groupStreaming) {
+    if (peerRequests !== undefined) return { ...lastMsg, content: "", peerRequests };
     return lastMsg.content === "" ? lastMsg : { ...lastMsg, content: "" };
   }
 

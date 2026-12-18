@@ -17,6 +17,13 @@ import { botDataStore, botUiStore, foldBots, patchBotUi } from "./botUiAtoms";
 /** Undefined until the Host has answered, or when it is too old to know about several Bots. */
 export const botRosterStore = createReactiveStore<readonly BotRosterEntry[] | undefined>(undefined);
 
+/** Why roster.json could not be read: the added Bots are then missing. Null when it was read. */
+export const botRosterDamageStore = createReactiveStore<string | null>(null);
+
+export function useBotRosterDamage(): string | null {
+  return useStoreValue(botRosterDamageStore);
+}
+
 const visited = new Map<string, { snapshot: BotSnapshot; memoryContent: string }>();
 
 export function activeBotId(): string {
@@ -47,6 +54,16 @@ export function rosterEntryOf(snapshot: BotSnapshot, listed?: BotRosterEntry): B
     status: running || listed?.status === "running" ? "running" : "idle",
     pendingApprovals: snapshot.pendingApprovals.length,
   };
+}
+
+/**
+ * Marks a snapshot shown while a Bot's own is on its way: not to be read as its settings.
+ * A symbol key survives the spread copies made when parts of it change; the Host's never has it.
+ */
+const OPENING = Symbol("bot-opening");
+
+export function isOpening(snapshot: BotSnapshot): boolean {
+  return (snapshot as unknown as Record<symbol, unknown>)[OPENING] === true;
 }
 
 /** What all Bots have in common is kept from the Bot being left; the rest waits for the Host. */
@@ -82,7 +99,7 @@ export function switchBot(entry: BotRosterEntry): void {
   if (entry.id === activeBotId()) return;
   if (from.mainSessionId !== "") visited.set(activeBotId(), { snapshot: from, memoryContent: botUiStore.get().memoryContent });
   supersedeBotSnapshot();
-  botDataStore.set(opening(entry, from));
+  botDataStore.set({ ...opening(entry, from), [OPENING]: true } as BotSnapshot);
   patchBotUi({
     activeSessionId: null, activeView: "chat", modal: null, returnModal: null, moreMenuOpen: false,
     memoryContent: visited.get(entry.id)?.memoryContent ?? "",
@@ -92,8 +109,13 @@ export function switchBot(entry: BotRosterEntry): void {
   });
 }
 
+/** Counts reads of the list, so only the latest one is taken. */
+let reading = 0;
+
 /** Take the Host's list. If the Bot on screen is no longer in use, the first one takes its place. */
 export function applyRoster(bots: readonly BotRosterEntry[]): boolean {
+  // A list asked for before this one is older: it must not land after it
+  reading += 1;
   botRosterStore.set(bots);
   for (const id of visited.keys()) if (!bots.some((bot) => bot.id === id)) visited.delete(id);
   const current = bots.find((bot) => bot.id === activeBotId());
@@ -130,11 +152,11 @@ function restoreLast(bots: readonly BotRosterEntry[]): boolean {
   return true;
 }
 
-let reading = 0;
 export async function refreshRoster(rpc: BotRpcClient): Promise<void> {
   const read = ++reading;
   const result = await rpc.call("bot.roster.list", {}).catch(() => null);
   if (read !== reading || !Array.isArray(result?.bots)) return;
+  botRosterDamageStore.set(typeof result.damaged === "string" ? result.damaged : null);
   const moved = applyRoster(result.bots);
   if (restoreLast(result.bots) || moved) await refreshBotSnapshot(rpc);
 }

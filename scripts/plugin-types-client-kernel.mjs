@@ -803,6 +803,8 @@ export interface NavigationServiceBridge extends FrontendSubscribableService {
   markSidebarSearchPending(): void;
   consumeSidebarSearchPending(): boolean;
   answerExtension(response: { value?: string; confirmed?: boolean; cancelled?: true }, requestId?: string): Promise<void>;
+  /** A desktop notification, shown only while the window is in the background and notifications are on; resolves to whether it was shown. A click brings the window forward, then runs onClick. */
+  notifyDesktop(notice: { readonly id: string; readonly title: string; readonly body: string; readonly onClick?: () => void }): Promise<boolean>;
 }
 
 export interface WorkspaceServiceBridge extends FrontendSubscribableService {

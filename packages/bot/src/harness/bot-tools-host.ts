@@ -79,7 +79,7 @@ export function createBotHarnessHost(
       return store.memoryFile;
     },
     isBotSession: (sessionId) => store.isBotSession(sessionId),
-    enterSession: (sessionId, cwd, fn) => store.enterSession(sessionId, cwd, fn),
+    enterSession: (sessionId, fn) => store.enterSession(sessionId, fn),
     runsPatrol: () => store.botId === PRIMARY_BOT_ID,
     ensureLoaded: () => store.ensureLoaded(),
     forPrompt: (state) => store.features.view(store.connectorsHub.native.forPrompt(state)),

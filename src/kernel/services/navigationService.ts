@@ -22,6 +22,7 @@ import {
 } from "../../lib/shellBridge";
 import { useAppStore } from "../../store";
 import type { Toast } from "../../types";
+import { notifyDesktop, type DesktopNotice } from "../../notifications";
 import {
   bindNativeShellModeListener,
   normalizePluginPageId,
@@ -445,6 +446,14 @@ export class NavigationService extends Service {
 
   showToast(message: string, kind: Toast["kind"] | "success" = "info"): void {
     useAppStore.getState().showToast(message, kind === "success" ? "info" : kind);
+  }
+
+  /**
+   * A desktop notification, shown only while the window is in the background and the user's
+   * notification settings allow it. Resolves to whether it was shown.
+   */
+  notifyDesktop(notice: DesktopNotice): Promise<boolean> {
+    return notifyDesktop(notice);
   }
 
   dismissToast(id: string): void {

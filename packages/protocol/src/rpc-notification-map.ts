@@ -4,7 +4,7 @@
  * types what is received. A third-party plugin's notifications are not listed.
  */
 import type { BotComputerEventNotification } from "./bot-computer.ts";
-import type { BotDesktopNotificationPayload } from "./bot-methods.ts";
+import type { BotDesktopNotificationPayload, BotReplyNotice } from "./bot-methods.ts";
 import type { CommandChangedNotification, WorkbenchOpenNotification } from "./feature-methods.ts";
 import type {
   McpChangedNotification,
@@ -41,6 +41,7 @@ export interface UiCancelNotification {
 export interface RpcNotificationMap {
   "bot/computer": BotComputerEventNotification;
   "bot/desktopNotification": BotDesktopNotificationPayload;
+  "bot/replied": BotReplyNotice;
   "bot/updated": BotUpdatedNotification;
   "command/changed": CommandChangedNotification;
   "mcp/changed": McpChangedNotification;

@@ -8,7 +8,7 @@
 import type { BotPeerOrigin, BotSideThreadInfo } from "@qianji/protocol";
 import { errorMessage } from "@qianji/protocol";
 import type { Session, Sessions } from "@qianji/session";
-import type { ToolSchema } from "@qianji/llm";
+import type { ToolSchema, UserContent } from "@qianji/llm";
 import { runAsBot } from "./bot-scope.ts";
 import type { BotStateStore } from "./store.ts";
 
@@ -27,7 +27,7 @@ export interface BotPeer {
 
 /** What the peers need from the harness that runs every Bot's chats. */
 export interface PeerHarness {
-  prompt(session: Session, content: Array<{ type: "text"; text: string }>): unknown;
+  prompt(session: Session, content: UserContent[]): unknown;
   idle(sessionId: string): Promise<void>;
   abort(sessionId: string): Promise<void>;
   status(sessionId: string): { running: boolean };
@@ -42,6 +42,8 @@ export interface BotPeersDeps {
   /** The Bot that owns a session. */
   ownerOf(sessionId: string): BotStateStore;
   notify(reason: string, extra?: Record<string, unknown>): void;
+  /** A chat a group keeps for one of its Bots: a hand-off's result would come back there, unseen. */
+  isGroupChat?(sessionId: string): boolean;
 }
 
 /** A line of the Bot's persona, to tell other Bots what it is for. */
@@ -50,11 +52,13 @@ export function personaLine(soul: string): string {
   return (line ?? "").slice(0, 80);
 }
 
-/** The last thing the Bot said in a chat: its answer to the request. */
+/** What the Bot said in its latest turn in a chat: its answer to the request. */
 export function lastAnswer(session: Session | undefined): string {
   const messages = session?.state().messages ?? [];
   for (let i = messages.length - 1; i >= 0; i -= 1) {
     const m = messages[i];
+    // Only the latest turn: an empty one has no answer, not the one before it
+    if (m?.role === "user") break;
     if (m?.role !== "assistant") continue;
     const text = m.content.flatMap((c) => (c.type === "text" ? [c.text] : [])).join("\n").trim();
     if (text !== "") return text.length > PEER_ANSWER_LIMIT ? `${text.slice(0, PEER_ANSWER_LIMIT)}…（后略）` : text;
@@ -81,9 +85,10 @@ export class BotPeers {
     return (await this.deps.inUse()).filter((bot) => bot.id !== self);
   }
 
-  tools(peers: readonly BotPeer[]): ToolSchema[] {
+  tools(peers: readonly BotPeer[], sessionId?: string): ToolSchema[] {
     if (peers.length === 0) return [];
     const bot = { type: "string", enum: peers.map((p) => p.name), description: "对方 Bot 的名称" };
+    const inGroup = sessionId !== undefined && this.deps.isGroupChat?.(sessionId) === true;
     return [
       {
         name: "bot_ask",
@@ -95,13 +100,16 @@ export class BotPeers {
         description: "把一件事整个交给另一个 Bot 去做，不等它做完。它做完后，结果会送回这个聊天，你再据此向用户汇报。",
         parameters: { type: "object", properties: { bot, task: { type: "string", description: "要它做的事，写清目标和交付物" } }, required: ["bot", "task"] },
       },
-    ];
+    ].filter((tool) => !(inGroup && tool.name === "bot_handoff"));
   }
 
   async run(name: string, args: Record<string, unknown>, sessionId: string, signal: AbortSignal): Promise<{ text: string; isError?: boolean }> {
     const kind = name === "bot_ask" ? "ask" : "handoff";
     const text = String((kind === "ask" ? args.question : args.task) ?? "").trim();
     if (text === "") return { text: kind === "ask" ? "问题是空的，没有发出。" : "任务是空的，没有发出。", isError: true };
+    if (kind === "handoff" && this.deps.isGroupChat?.(sessionId) === true) {
+      return { text: "群聊里不能移交：结果回不到群里。要群里的成员接手，就在回复里写 @名称。", isError: true };
+    }
     try {
       return { text: await this.send(kind, String(args.bot ?? ""), text, sessionId, signal) };
     } catch (error) {
@@ -136,10 +144,16 @@ export class BotPeers {
     const opening = kind === "ask"
       ? `【${from.name} 向你提问】\n${text}\n\n（你的回答会交给 ${from.name}。答完整，不要反问；缺信息就说明缺什么。）`
       : `【${from.name} 把这件事交给你】\n${text}\n\n（做完后，你最后的回复会作为结果交回给 ${from.name}，请在最后写清结果。）`;
-    harness.prompt(session, [{ type: "text", text: opening }]);
+    try {
+      harness.prompt(session, [{ type: "text", text: opening }]);
+    } catch (error) {
+      // Never started: there is no result to send back after a restart
+      if (kind === "handoff") await this.markReturned(target, thread.sessionId);
+      throw error;
+    }
 
     if (kind === "handoff") {
-      void this.returnResult(target.name, text, thread.sessionId, fromSessionId);
+      void this.returnResult(target, text, thread.sessionId, fromSessionId);
       return `已交给 ${target.name}，它在自己的会话「${title}」里做。做完后结果会送回这里。`;
     }
 
@@ -159,26 +173,57 @@ export class BotPeers {
     return answer === "" ? `${target.name} 没有给出回答。` : `${target.name} 的回答：\n${answer}`;
   }
 
+  /**
+   * Hand-offs whose result had not gone back when Qianji last quit. The other Bot's turn ended
+   * with the app, so what it left is sent back, said to be possibly unfinished.
+   */
+  async resumeHandoffs(): Promise<number> {
+    let resumed = 0;
+    for (const bot of await this.deps.inUse()) {
+      const st = await runAsBot(bot.store, () => bot.store.ensureLoaded()).catch(() => undefined);
+      for (const thread of st?.sideThreads ?? []) {
+        const from = thread.from;
+        if (from?.kind !== "handoff" || from.returned === true) continue;
+        resumed += 1;
+        void this.returnResult(bot, thread.title, thread.sessionId, from.fromSessionId, true);
+      }
+    }
+    return resumed;
+  }
+
   /** Once the other Bot is done, the asking chat reads its result and carries on. */
-  private async returnResult(targetName: string, task: string, targetSessionId: string, fromSessionId: string): Promise<void> {
+  private async returnResult(target: BotPeer, task: string, targetSessionId: string, fromSessionId: string, cutShort = false): Promise<void> {
     const harness = this.deps.harness();
     await harness.idle(targetSessionId);
     const answer = lastAnswer(await this.deps.sessions.get(targetSessionId)) || "（它没有留下结果。）";
     const note = [
-      `（这不是用户发来的消息。）你之前交给 ${targetName} 的事做完了，下面是它交回的结果。请据此继续，并向用户简短汇报。`,
+      cutShort
+        ? `（这不是用户发来的消息。）你之前交给 ${target.name} 的事，Qianji 重启时它可能还没做完；下面是它留下的最后回复。请据此判断是否完成，并向用户简短汇报。`
+        : `（这不是用户发来的消息。）你之前交给 ${target.name} 的事做完了，下面是它交回的结果。请据此继续，并向用户简短汇报。`,
       `交出去的事：${task}`,
-      `${targetName} 的结果：\n${answer}`,
+      `${target.name} 的结果：\n${answer}`,
     ].join("\n\n");
+    const returned = () => this.markReturned(target, targetSessionId);
     // The asking chat may be busy; the result waits for it, a few times over.
     for (let attempt = 0; attempt < 20; attempt += 1) {
       const origin = await this.deps.sessions.get(fromSessionId).catch(() => undefined);
-      if (!origin) return;
+      if (!origin) return void (await returned());
       if (harness.status(fromSessionId).running) {
         await harness.idle(fromSessionId);
         continue;
       }
-      if (harness.kickoff(origin, note, "bot-peer-result")) return;
+      // Delivered, or the asking chat cannot run (no model): either way, not again on the next start
+      if (!harness.kickoff(origin, note, "bot-peer-result") && harness.status(fromSessionId).running) continue;
+      await returned();
       return;
     }
+  }
+
+  /** The hand-off is settled: a restart does not send its result again. */
+  private async markReturned(target: BotPeer, targetSessionId: string): Promise<void> {
+    await runAsBot(target.store, () => target.store.editState((st) => {
+      const record = st.sideThreads.find((t) => t.sessionId === targetSessionId);
+      if (record?.from) record.from.returned = true;
+    })).catch(() => undefined);
   }
 }

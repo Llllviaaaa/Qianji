@@ -28,10 +28,17 @@ test("one Bot asks another: a chip on its reply, and the question listed under t
   await settled(app);
 
   await row("千机").click();
-  // Each Bot's turns, answered by who is asking
+  // Each Bot's turns, answered by who is asking; 代码审查 answers once the test lets it
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
   const answer = (request: LlmRequest) => {
     const system = request.system ?? "";
-    if (system.includes("你是「代码审查」")) return textReply("第 12 行会空指针。");
+    if (system.includes("你是「代码审查」")) {
+      return (async function* () {
+        await held;
+        yield* textReply("第 12 行会空指针。");
+      })();
+    }
     return request.messages.at(-1)?.role === "tool-result"
       ? textReply("代码审查说第 12 行会空指针。")
       : toolReply([{ id: "a1", name: "bot_ask", args: { bot: "代码审查", question: "这段改动有问题吗？" } }]);
@@ -40,6 +47,9 @@ test("one Bot asks another: a chip on its reply, and the question listed under t
   await composer.fill("帮我问问代码审查");
   await composer.press("Enter");
 
+  // While it waits for the answer, the chat says whom it asked
+  await expect(app.getByTestId("bot-live-thinking").getByTestId("bot-peer-chip")).toHaveText("正在询问 代码审查");
+  release();
   await expect(reply.last()).toContainText("代码审查说第 12 行会空指针。");
   const chip = app.getByTestId("bot-peer-chip");
   await expect(chip).toHaveText("已询问 代码审查");
