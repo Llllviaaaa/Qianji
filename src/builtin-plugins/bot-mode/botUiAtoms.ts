@@ -5,13 +5,15 @@ import type {
   BotConnectorPluginKey, UnattendedPermission, Frequency, BotActivityEntry, BotDocumentItem,
   BotPluginConnectorCatalogItem, BotSnapshotResult, BotSpaceSummary, McpServerStatus,
 } from "@qianji/protocol";
+import { PRIMARY_BOT_ID } from "@qianji/protocol";
 import { availableConnectors, connectorKeys, mountedConnectors, visibleConnectorUi } from "./botConnectorPlugins";
 import { accountKeys, availableAccounts, visibleAccountUi, type AccountProvider } from "./botAccountConnectors";
 import { featuresOf, visibleBotUi, visibleSnapshot, type BotFeature, type BotSnapshot } from "./botFeatures";
 import type { AttachmentPayload, SessionServiceSnapshot } from "@qianji/client";
 import { createReactiveStore, useStoreValue } from "@qianji/client-store";
 import { FALLBACK_BOT_SNAPSHOT } from "./botFallbackData";
-import { createChannelView, type BotChannelView } from "./botChannelsModel";
+import { readBotFolds, withBotsFolded, type BotFolds } from "./botFoldsModel";
+import { createSessionView, type BotSessionView } from "./botSessionsModel";
 
 export type BotCatalogModel = SessionServiceSnapshot["availableModels"][number];
 
@@ -135,8 +137,9 @@ export const EMPTY_BOT_DRAFT: BotDraft = {
 export interface BotUiState extends BotDraft {
   readonly savedDrafts: ReadonlyMap<string | null, BotDraft>;
   readonly activeView: BotRailView;
-  readonly sidebarCollapsed: boolean;
-  readonly channelView: BotChannelView;
+  /** Bots whose chats the sidebar folds away. */
+  readonly foldedBots: BotFolds;
+  readonly sessionView: BotSessionView;
   readonly activeSessionId: string | null;
   readonly rightPanelOpen: boolean;
   readonly rightTab: BotCompanionTab;
@@ -181,8 +184,8 @@ export interface BotUiState extends BotDraft {
 export const INITIAL_BOT_UI_STATE: BotUiState = {
   ...EMPTY_BOT_DRAFT, savedDrafts: new Map(),
   activeView: "chat",
-  sidebarCollapsed: false,
-  channelView: createChannelView(),
+  foldedBots: readBotFolds(),
+  sessionView: createSessionView(),
   activeSessionId: null,
   rightPanelOpen: true,
   rightTab: "activity",
@@ -274,12 +277,18 @@ export const botDataStore: typeof rawData = {
       rawUi.set(visibleAccountUi({ ...ui, pluginConnectors }, state, rawUi.get()));
     }
     rawData.set(visibleSnapshot(state));
+    // The main chat of an added Bot goes by its session id, which a reset or a moved workspace changes.
+    if (state.botId !== undefined && state.botId === prev.botId && state.mainSessionId !== prev.mainSessionId &&
+      rawUi.get().activeSessionId === prev.mainSessionId) {
+      rawUi.set({ ...rawUi.get(), activeSessionId: state.mainSessionId, sending: false });
+    }
   },
 };
 
 /** Only the fresh bot.getSnapshot response owns availability. Mutation replies can arrive out of order. */
 export function applyBotActionSnapshot(snapshot: BotSnapshot) {
   const current = botDataStore.get();
+  if (snapshot.botId !== current.botId) return;
   const before = featuresOf(current);
   const flags = featuresOf(snapshot);
   if ((Object.keys(flags) as BotFeature[]).some(key => before[key] !== flags[key])) return;
@@ -324,8 +333,35 @@ export function updateBotDraft(session: string | null, update: (draft: BotDraft)
   });
 }
 
+/**
+ * The key of the current Bot's main chat: `null` for the first Bot, the session
+ * id for the others. Drafts, uploads and sends keyed by it cannot reach another Bot.
+ */
+export function mainChatKey(): string | null {
+  const { botId, mainSessionId } = botDataStore.get();
+  return botId === undefined ? null : mainSessionId;
+}
+
+/** The main chat's draft, whether or not that chat is on screen. */
+export function mainChatDraft(ui: BotUiState): BotDraft | undefined {
+  const key = mainChatKey();
+  return ui.activeSessionId === key ? ui : ui.savedDrafts.get(key);
+}
+
+/** Folds or opens these Bots' chats in the sidebar. */
+export function foldBots(ids: readonly string[], folded: boolean): void {
+  botUiStore.set((prev) => ({ ...prev, foldedBots: withBotsFolded(prev.foldedBots, ids, folded) }));
+}
+
+/** Opens the chats of the Bot on screen, so the chat about to be shown is listed. */
+export function revealCurrentBotChats(): void {
+  const id = botDataStore.get().botId ?? PRIMARY_BOT_ID;
+  if (botUiStore.get().foldedBots[id]) foldBots([id], false);
+}
+
 export function patchBotUi(patch: Partial<BotUiState>): void {
-  const activeSessionId = patch.activeSessionId === botDataStore.get().mainSessionId ? null : patch.activeSessionId;
+  const isMain = patch.activeSessionId === null || patch.activeSessionId === botDataStore.get().mainSessionId;
+  const activeSessionId = isMain ? mainChatKey() : patch.activeSessionId;
   botUiStore.set((prev) => ({
     ...prev,
     ...switchDraft(prev, activeSessionId),

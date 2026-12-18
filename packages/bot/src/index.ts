@@ -29,6 +29,8 @@ import { createBotHarnessHost } from "./harness/bot-tools-host.ts";
 import { checkConnectorTool } from "./connector-tool-approval.ts";
 import { listConnectorsForPlugin } from "./connectors/plugin-identity.ts";
 import { BotStateStore, type BotStoreConfig } from "./store.ts";
+import { BotRoster, registerBotRosterRpc } from "./bot-roster.ts";
+import { scopeDetail } from "./bot-scope.ts";
 
 export { BotCompanionHarness, BotStateStore, LocalPathGuardError, ProactivePulseEngine, VirtualComputerManager, type BotStoreConfig };
 export * from "./defaults.ts";
@@ -53,7 +55,15 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
   }
   const credentials = ctx.get("credentials");
   const mcpOAuthStore = new McpOAuthTokenStore(() => ctx.get("credentials"));
-  const store = new BotStateStore(ctx.sessions, { ...config, managedFeatures: true }, credentials);
+  const storeConfig = { ...config, managedFeatures: true };
+  const roster = new BotRoster({
+    sessions: ctx.sessions,
+    config: storeConfig,
+    primary: new BotStateStore(ctx.sessions, storeConfig, credentials),
+    harness: () => botHarness,
+    schedule: () => ctx.get("schedule"),
+  });
+  const { store } = roster;
   store.connectorsHub.setMcpGetter(() => ctx.get("mcp"));
   ctx.inject(["mcp"], (inner) => {
     inner.mcp.setAuthProvider(mcpAuth(mcpOAuthStore, store.connectorsHub.native));
@@ -62,7 +72,7 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
     ctx.get("rpc")?.broadcast(channel, payload);
   });
   const notifyUpdated = (reason: string, extra?: Record<string, unknown>) => {
-    ctx.get("rpc")?.broadcast("bot/updated", { reason, ts: Date.now(), ...extra });
+    ctx.get("rpc")?.broadcast("bot/updated", { reason, ts: Date.now(), ...scopeDetail(), ...extra });
   };
 
   ctx.provide("botConnectorRuntime", { store, mcpOAuthStore, notifyUpdated });
@@ -168,7 +178,7 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
   // Queue external side-effect shell commands and enforce connected MCP & Plugin Connector policies in Bot sessions.
   ctx.on(
     "tools/pre-execute",
-    async (call, env) => {
+    (call, env) => store.enterSession(env.sessionId, env.cwd, async () => {
       if (!store.isBotSession(env.sessionId)) return undefined;
 
       const def = ctx.tools.get(call.name);
@@ -239,7 +249,7 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
         return { allow: true };
       }
       return undefined;
-    },
+    }),
     true,
   );
 
@@ -247,7 +257,7 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
     "tools/execute",
     async (call, env, next) => {
       if (!store.isBotSession(env.sessionId)) return next();
-      const vmOut = await store.executeToolInVm(call, env);
+      const vmOut = await store.enterSession(env.sessionId, env.cwd, () => store.executeToolInVm(call, env));
       if (vmOut !== undefined) return vmOut;
       return next();
     },
@@ -255,6 +265,7 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
   );
 
   ctx.inject(["rpc"], (rpcCtx) => {
+    registerBotRosterRpc(rpcCtx, roster, notifyUpdated);
     registerBotRpcMethods(rpcCtx, store, undefined, config.pluginManager, mcpOAuthStore);
   });
 }

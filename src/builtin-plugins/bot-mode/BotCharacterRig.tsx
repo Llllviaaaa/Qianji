@@ -88,8 +88,8 @@ export function BotCharacterRig({
         data-expression={expression}
         data-action={action}
         data-task-phase={taskPhase}
-        aria-label={`千机：${EXPRESSION_LABELS[expression]} · ${ACTION_LABELS[action]}，点击互动`}
-        title="点击与千机协作互动"
+        aria-label={`Bot：${EXPRESSION_LABELS[expression]} · ${ACTION_LABELS[action]}，点击互动`}
+        title="点击互动"
         onClick={() => onPoke?.()}
       >
         {stageBody}

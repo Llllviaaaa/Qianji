@@ -7,7 +7,7 @@ import { join } from "node:path";
 import type { Context } from "@deepseek-ai/cordis";
 import { writeFileAtomic } from "@qianji/kernel";
 import { BlockAssembler } from "@qianji/llm";
-import { BOT_IDEA_CAPABILITY_KINDS } from "@qianji/protocol";
+import { BOT_IDEA_CAPABILITY_KINDS, PRIMARY_BOT_ID } from "@qianji/protocol";
 import type {
   BotIdeaBuildStatus, BotIdeaCapabilityItem, BotIdeaCapabilityKind,
   BotIdeaItem, BotIdeaSection, BotIdeaSentiment,
@@ -408,9 +408,9 @@ export async function refreshPersonalizedIdeas(options: {
 
 export function launchIdeaRecord(options: {
   features?: import("./bot-features.ts").BotFeatures;
-  st: PersistedBotState; botWorkspaceDir: string; id: string; scheduleSvc?: Schedule;
+  st: PersistedBotState; botWorkspaceDir: string; id: string; scheduleSvc?: Schedule; botId?: string;
 }): IdeaLaunchOutcome {
-  const { st, botWorkspaceDir, id, scheduleSvc } = options;
+  const { st, botWorkspaceDir, id, scheduleSvc, botId = PRIMARY_BOT_ID } = options;
   reconcileIdeaSectionsInState(st);
   const found = st.ideaSections.flatMap((s) => s.items).find((it) => it.id === id);
   if (found === undefined) return { idea: null, launchPrompt: "" };
@@ -443,12 +443,12 @@ export function launchIdeaRecord(options: {
     } else if (cap.kind === "schedule" && scheduleSvc !== undefined) {
       const preset = cap.schedulePreset ?? { name: truncateCodepoints(cap.title || found.title, 24), prompt: found.seedPrompt, frequency: "daily" as const, hour: 9, minute: 0 };
       const existingTask = scheduleSvc.list().find(
-        (t) => (t.scope === "bot" || t.cwd === botWorkspaceDir) && t.name.trim().toLowerCase() === preset.name.trim().toLowerCase(),
+        (t) => (t.botId ?? PRIMARY_BOT_ID) === botId && (t.scope === "bot" || t.cwd === botWorkspaceDir) && t.name.trim().toLowerCase() === preset.name.trim().toLowerCase(),
       );
       const saved = existingTask
         ? scheduleSvc.save({ ...existingTask, scope: "bot", cwd: botWorkspaceDir, enabled: true })
         : scheduleSvc.save({
-            name: preset.name, prompt: preset.prompt, cwd: botWorkspaceDir, scope: "bot", frequency: preset.frequency,
+            name: preset.name, prompt: preset.prompt, cwd: botWorkspaceDir, scope: "bot", ...(botId === PRIMARY_BOT_ID ? {} : { botId }), frequency: preset.frequency,
             ...(typeof preset.intervalMinutes === "number" ? { intervalMinutes: preset.intervalMinutes } : {}),
             hour: typeof preset.hour === "number" ? preset.hour : 9,
             minute: typeof preset.minute === "number" ? preset.minute : 0,

@@ -49,7 +49,7 @@ export function BotCompanionAvatar({
       >
         <img
           src={customDataUrl}
-          alt="千机"
+          alt={label ?? "Bot 头像"}
           width={size}
           height={size}
           style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}

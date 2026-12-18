@@ -12,7 +12,6 @@ import type {
   BotAvatarPresetId,
   BotConnectorTestKind,
   BotSideChatUpdateParams,
-  BotSideThreadKind,
   BotServerActionKind,
   BotTaskHandoffPayload,
 } from "@qianji/protocol";
@@ -20,9 +19,8 @@ import {
   syncBotScheduledTasks,
 } from "./botScheduleStore";
 import { useBotDiscoveryActions } from "./botDiscoveryActions";
-import { useBotGroupActions } from "./botGroupActions";
 import { useBotMutation } from "./botMutation";
-import { applyBotActionSnapshot, botDataStore, botFeatureEpoch, botUiStore, patchBotUi, EMPTY_BOT_DRAFT } from "./botUiAtoms";
+import { applyBotActionSnapshot, botDataStore, botFeatureEpoch, botUiStore, patchBotUi, revealCurrentBotChats, EMPTY_BOT_DRAFT } from "./botUiAtoms";
 
 export { DEFAULT_FEED_INSTRUCTIONS, FALLBACK_BOT_SNAPSHOT } from "./botFallbackData";
 export * from "./botUiAtoms";
@@ -107,15 +105,15 @@ export function useBotController(ctx?: Context) {
   );
 
   const createSideChat = useCallback(
-    async (title?: string, quotedText?: string, kind?: BotSideThreadKind) => {
+    async (title?: string, quotedText?: string) => {
       const timeStr = new Date().toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
-      const label = title?.trim() || `${kind === "session" ? "新会话" : "新旁聊"} · ${timeStr}`;
-      const res = await mutate("创建旁聊", () => rpcService?.call("bot.sideChat.create", {
+      const label = title?.trim() || `新会话 · ${timeStr}`;
+      const res = await mutate("新建会话", () => rpcService?.call("bot.sideChat.create", {
         title: label,
-        ...(kind === "session" ? { kind } : {}),
       }), (r) => !!r.thread?.sessionId, "new-side");
       if (!res) return;
-      patchBotUi({ activeSessionId: res.thread.sessionId, quotedText: quotedText ?? null, activeView: "chat", sidebarCollapsed: false });
+      revealCurrentBotChats();
+      patchBotUi({ activeSessionId: res.thread.sessionId, quotedText: quotedText ?? null, activeView: "chat" });
       await refresh();
       return res.thread;
     }, [mutate, refresh, rpcService],
@@ -123,12 +121,10 @@ export function useBotController(ctx?: Context) {
 
   const updateSideChat = useCallback(
     async (id: string, patch: Omit<BotSideChatUpdateParams, "id">) => {
-      const res = await mutate("更新频道", () => rpcService?.call("bot.sideChat.update", { id, ...patch }), (r) => !!r.thread);
+      const res = await mutate("更新会话", () => rpcService?.call("bot.sideChat.update", { id, ...patch }), (r) => !!r.thread);
       if (res) await refresh();
     }, [mutate, refresh, rpcService],
   );
-
-  const groupActions = useBotGroupActions(mutate, refresh, rpcService);
 
   const deleteSideChat = useCallback(
     async (id: string) => {
@@ -318,7 +314,8 @@ export function useBotController(ctx?: Context) {
   const triggerHandoff = useCallback(
     (payload: BotTaskHandoffPayload) => {
       const cwd = payload.targetCwd || workspaceService?.getSnapshot().cwd || "";
-      navigationService?.beginBotHandoff({ ...payload, targetCwd: cwd });
+      const { botId } = botDataStore.get();
+      navigationService?.beginBotHandoff({ ...payload, ...(botId ? { botId } : {}), targetCwd: cwd });
       if (payload.highlightFile) {
         void workbenchService?.openFile(payload.highlightFile, {
           cwd,
@@ -341,7 +338,6 @@ export function useBotController(ctx?: Context) {
     createSideChat,
     updateSideChat,
     deleteSideChat,
-    ...groupActions,
     resolveApproval,
     clearApprovalHistory,
     saveSoul,

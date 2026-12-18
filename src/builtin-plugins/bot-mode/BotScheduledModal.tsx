@@ -260,7 +260,7 @@ export function BotScheduledModal({ ctx }: { readonly ctx?: Context }): ReactEle
             <div className="qj-sched-head">
               <div className="qj-sched-head-titles">
                 <h2 className="qj-sched-title">预定任务</h2>
-                <p className="qj-sched-subtitle">由千机在后台按计划自动执行并留存每次记录</p>
+                <p className="qj-sched-subtitle">由 Bot 在后台按计划自动执行并留存每次记录</p>
               </div>
               <div className="qj-sched-head-actions">
                 {flags.schedule && (<button

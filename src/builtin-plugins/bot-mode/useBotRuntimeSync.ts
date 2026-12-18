@@ -3,6 +3,7 @@ import type { Context } from "@deepseek-ai/cordis";
 import { useBotRpcService, useFrontendService, type BotRpcClient } from "@qianji/client";
 import { applyScheduleRunNotification, applyScheduleTaskNotification } from "./botScheduleStore";
 import { needsBotSnapshot, refreshBotSnapshot, suspendBotFeatures, withdrawAccount, withdrawBotFeature, withdrawConnector } from "./botFeatureRpc";
+import { activeBotId } from "./botRoster";
 import { providerForPlugin } from "./botAccountConnectors";
 import { connectorKey } from "./botConnectorPlugins";
 import { featureName, featuresOf } from "./botFeatures";
@@ -75,6 +76,8 @@ export function subscribeBotRuntime(
         const account = providerForPlugin(event.pluginId);
         if (account) withdrawAccount(account);
       }
+      // Another Bot's news shows on its row in the sidebar.
+      if (typeof event?.botId === "string" && event.botId !== activeBotId()) return;
       schedule();
     }),
     rpc.onNotification("plugin/changed", () => {

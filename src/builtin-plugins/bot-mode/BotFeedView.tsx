@@ -175,7 +175,7 @@ export function BotFeedView(props: {
               </div>
               <p className="qj-muse-empty-headline">还没有主动动态简报</p>
               <p className="qj-muse-empty-caption">
-                千机会结合你的近期对话关注点、长期记忆与连接器信号，主动主编简洁高密度的专属动态刊。
+                {snapshot.profile.displayName}会结合你的近期对话关注点、长期记忆与连接器信号，主动主编简洁高密度的专属动态刊。
               </p>
               <button
                 type="button"

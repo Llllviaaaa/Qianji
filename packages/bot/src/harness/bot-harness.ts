@@ -27,13 +27,12 @@ import {
 } from "@qianji/llm";
 import type { BotActivityEntry } from "@qianji/protocol";
 import type { ScheduledTask } from "@qianji/schedule";
-import type { EventOf, ModelRef, Session } from "@qianji/session";
+import { CONTINUATION_NAMESPACE, type EventOf, type ModelRef, type Session } from "@qianji/session";
 import { textOutput, type ToolCall, type ToolEnv, type ToolOutput } from "@qianji/tools";
 import type { PersistedBotState } from "../defaults.ts";
 import { ensureBotFullAccessPermission } from "../store-actions.ts";
 import type { TurnRecordOptions } from "../store-threads.ts";
 import { buildBotSystemPrompt } from "./bot-prompt.ts";
-import { channelPromptFor } from "../store-channels.ts";
 import { featureTools, isRemoteGui, type BotFeatures } from "../bot-features.ts";
 import type { NativeConnectors } from "../connectors/native.ts";
 import { reflectOnSettledTurn } from "./bot-reflection.ts";
@@ -62,6 +61,10 @@ export interface BotHarnessHost extends BotNativeToolsHost {
   connectors?: NativeConnectors;
   reflect?: typeof reflectOnSettledTurn;
   isBotSession(sessionId: string): boolean;
+  /** Do a session's work as the Bot that owns it. */
+  enterSession?<T>(sessionId: string, cwd: string, fn: () => T): T;
+  /** Whether this Bot runs the patrol; only the first one does. */
+  runsPatrol?(): boolean;
   ensureLoaded(): Promise<PersistedBotState>;
   forPrompt?(state: PersistedBotState): PersistedBotState;
   readSoul(): string;
@@ -105,6 +108,18 @@ export class BotCompanionHarness implements Agents {
     const event = session.append("user", { content });
     this.startRun(session, event.seq);
     return event;
+  }
+
+  /**
+   * Lets the Bot speak first, as in a new Bot's first chat. The note is read by the model as
+   * the user's turn but is not a message from them, so the chat shows only the Bot's answer.
+   * False when the session is busy or has no model.
+   */
+  kickoff(session: Session, note: string): boolean {
+    if (this.runs.has(session.id) || session.state().model === undefined) return false;
+    const event = session.append("custom", { ns: CONTINUATION_NAMESPACE, data: { reason: "bot-first-chat", text: note } });
+    this.startRun(session, event.seq);
+    return true;
   }
 
   steer(session: Session, content: UserContent[]): EventOf<"user"> | undefined {
@@ -173,7 +188,8 @@ export class BotCompanionHarness implements Agents {
     };
     this.runs.set(session.id, run);
     const release = this.ctx.sessions.hold(session.id);
-    run.done = this.drive(session, run).finally(release);
+    const drive = () => this.drive(session, run);
+    run.done = (this.host.enterSession?.(session.id, session.header.cwd, drive) ?? drive()).finally(release);
   }
 
   private extractLatestUserText(session: Session): string {
@@ -283,8 +299,8 @@ export class BotCompanionHarness implements Agents {
         features: this.host.features?.availability(),
         activeModel: model,
         scheduledTasks: this.host.listScheduledTasks?.() ?? [],
+        runsPatrol: this.host.runsPatrol?.() ?? true,
         localSessionGranted: this.host.hasLocalSessionGrant?.(session.id) === true,
-        channel: channelPromptFor(st, session.id),
       });
 
       const allowLocalComputer = (st.localToolPermission ?? "ask") !== "never";

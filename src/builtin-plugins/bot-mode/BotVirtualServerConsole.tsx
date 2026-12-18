@@ -359,8 +359,8 @@ export function VirtualServerConsole({ ctx }: { readonly ctx?: Context }): React
                 </div>
                 <div className="qj-bset-row-desc">
                   {localComputer.permission !== "never"
-                    ? "开启中：远程桌面为主运行环境，同时允许千机按下方模式与审批策略访问这台电脑"
-                    : "已关闭：千机仅可操作远程桌面，禁止读取本机文件、执行本机命令或控制本机屏幕"}
+                    ? "开启中：远程桌面为主运行环境，同时允许 Bot 按下方模式与审批策略访问这台电脑"
+                    : "已关闭：Bot 仅可操作远程桌面，禁止读取本机文件、执行本机命令或控制本机屏幕"}
                 </div>
               </div>
               <span data-testid="local-computer-master-switch">
@@ -422,7 +422,7 @@ export function VirtualServerConsole({ ctx }: { readonly ctx?: Context }): React
               <div className="qj-bset-row">
                 <div className="qj-bset-row-copy">
                   <div className="qj-bset-row-title">本机操作审批方式</div>
-                  <div className="qj-bset-row-desc">控制千机在本机执行命令或工作区外写入前是否先请求确认</div>
+                  <div className="qj-bset-row-desc">控制 Bot 在本机执行命令或工作区外写入前是否先请求确认</div>
                 </div>
                 <div
                   className="qj-cs-perm-seg"

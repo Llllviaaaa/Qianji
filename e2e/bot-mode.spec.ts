@@ -37,7 +37,8 @@ test("Agent ⇄ Bot 1:1 Muse layout matches Agent palette, opens Side-Chat drawe
   // The Bot's row in the sidebar puts the Bot on the stage
   await app.locator('[data-bot-nav="chat"]').click();
   await expect(app.locator(".app-shell")).toHaveAttribute("data-shell-mode", "bot");
-  await expect(botRow).toHaveAttribute("aria-current", "page");
+  // ...at its main chat, which the row beneath the Bot marks
+  await expect(app.getByTestId("bot-main-chat-row").getByRole("button")).toHaveAttribute("aria-current", "page");
   await app.waitForTimeout(360);
 
   // Verify zero prototype demo conversations & removed dashboard clutter
@@ -133,14 +134,20 @@ test("Agent ⇄ Bot 1:1 Muse layout matches Agent palette, opens Side-Chat drawe
     )
     .toBeLessThanOrEqual(48);
 
-  // The channel list folds to its header; the Bot's own row stays
-  const sectionHead = app.getByTestId("bot-channels").getByRole("button", { name: "频道", exact: true });
-  await expect(sectionHead).toHaveAttribute("aria-expanded", "true");
-  await sectionHead.click();
-  await expect(sectionHead).toHaveAttribute("aria-expanded", "false");
+  // A Bot's chats fold away from the switch on its row, and Ctrl+J folds every Bot; the row stays
+  const chats = app.getByTestId("bot-sessions");
+  await expect(chats.getByRole("button", { name: /主聊天$/ })).toBeVisible();
+  await botRow.hover();
+  await app.getByRole("button", { name: "折叠 千机" }).click();
+  await expect(chats).toHaveCount(0);
   await expect(botRow).toBeVisible();
-  await sectionHead.click();
-  await expect(sectionHead).toHaveAttribute("aria-expanded", "true");
+  await expect(app.getByRole("button", { name: "展开 千机" })).toBeVisible();
+  await app.getByRole("button", { name: "展开 千机" }).click();
+  await expect(chats).toHaveCount(1);
+  await app.keyboard.press("Control+J");
+  await expect(chats).toHaveCount(0);
+  await app.keyboard.press("Control+J");
+  await expect(chats).toHaveCount(1);
 
   // The frame around the stage is the Agent's: same menubar, sidebar and background
   const botMetrics = await app.evaluate(() => {

@@ -57,7 +57,8 @@ export function BotSettingsPaneContent({
     const clean = nextDir.trim();
     setWsDraft(clean);
     if (!await ctrl.configureBot({ workspaceDir: clean })) return;
-    if (appSettings !== null) {
+    // The app setting is the first Bot's folder.
+    if (appSettings !== null && snapshot.botId === undefined) {
       await saveAppSettings({ ...appSettings, botWorkspaceDir: clean });
     }
     navigationService?.showToast(
@@ -128,7 +129,7 @@ export function BotSettingsPaneContent({
               key={snapshot.profile.displayName}
               defaultValue={snapshot.profile.displayName}
               onBlur={(e) => {
-                const displayName = e.target.value.trim() || "千机";
+                const displayName = e.target.value.trim() || (snapshot.botId ? snapshot.profile.displayName : "千机");
                 if (displayName !== snapshot.profile.displayName) void ctrl.updateProfile({ displayName });
               }}
               onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) e.currentTarget.blur(); }}

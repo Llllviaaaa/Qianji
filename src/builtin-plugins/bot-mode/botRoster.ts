@@ -1,0 +1,165 @@
+/**
+ * The list of Bots in the sidebar, and switching between them.
+ *
+ * `botDataStore` holds one Bot at a time, and its `botId` says which (absent for
+ * the first one). Switching swaps that snapshot: the last one read for the Bot,
+ * or a placeholder made from its row, until the Host answers with a fresh one.
+ */
+import type { BotRpcClient } from "@qianji/client";
+import { PRIMARY_BOT_ID, type BotRosterEntry } from "@qianji/protocol";
+import { createReactiveStore, useStoreValue } from "@qianji/client-store";
+import { DEFAULT_FEED_INSTRUCTIONS, FALLBACK_BOT_SNAPSHOT } from "./botFallbackData";
+import type { BotSnapshot } from "./botFeatures";
+import { refreshBotSnapshot, supersedeBotSnapshot } from "./botFeatureRpc";
+import { allBotsFolded } from "./botFoldsModel";
+import { botDataStore, botUiStore, foldBots, patchBotUi } from "./botUiAtoms";
+
+/** Undefined until the Host has answered, or when it is too old to know about several Bots. */
+export const botRosterStore = createReactiveStore<readonly BotRosterEntry[] | undefined>(undefined);
+
+const visited = new Map<string, { snapshot: BotSnapshot; memoryContent: string }>();
+
+export function activeBotId(): string {
+  return botDataStore.get().botId ?? PRIMARY_BOT_ID;
+}
+
+/** Folds every Bot in use, or opens them all when all are folded already. */
+export function toggleAllBotFolds(ids?: readonly string[]): void {
+  const listed = ids ?? botRosterStore.get()?.filter((bot) => !bot.archived).map((bot) => bot.id) ?? [activeBotId()];
+  foldBots(listed, !allBotsFolded(botUiStore.get().foldedBots, listed));
+}
+
+/** The current Bot's row, read from its snapshot, which is fresher than the list. */
+export function rosterEntryOf(snapshot: BotSnapshot, listed?: BotRosterEntry): BotRosterEntry {
+  const running = snapshot.sideThreads.some((t) => t.status === "running");
+  return {
+    id: snapshot.botId ?? PRIMARY_BOT_ID,
+    isPrimary: snapshot.botId === undefined,
+    archived: false,
+    createdAt: listed?.createdAt ?? 0,
+    updatedAt: listed?.updatedAt ?? 0,
+    snippet: listed?.snippet,
+    mainUpdatedAt: listed?.mainUpdatedAt,
+    sessionCount: snapshot.sideThreads.filter((t) => t.archived !== true).length,
+    ...snapshot.profile,
+    mainSessionId: snapshot.mainSessionId,
+    botCwd: snapshot.botCwd,
+    status: running || listed?.status === "running" ? "running" : "idle",
+    pendingApprovals: snapshot.pendingApprovals.length,
+  };
+}
+
+/** What all Bots have in common is kept from the Bot being left; the rest waits for the Host. */
+function opening(entry: BotRosterEntry, from: BotSnapshot): BotSnapshot {
+  const { features, connectorPlugins, connectorConfigs, connectors, awareness, virtualServer, computerStudio,
+    inboxEnabled, inboxAddress, inboxItems, defaultModel } = from;
+  const shared = { connectorPlugins, connectorConfigs, connectors, awareness, virtualServer, computerStudio,
+    inboxEnabled, inboxAddress, inboxItems, defaultModel };
+  const known = visited.get(entry.id)?.snapshot;
+  // The patrol belongs to the first Bot, so its availability is not carried over.
+  const ownFeatures = features && { ...features, patrol: entry.isPrimary && known?.features?.patrol === true };
+  if (known) return { ...known, ...shared, features: ownFeatures };
+  return {
+    ...FALLBACK_BOT_SNAPSHOT, ...shared,
+    features: ownFeatures,
+    ...(entry.isPrimary ? {} : { botId: entry.id }),
+    mainSessionId: entry.mainSessionId,
+    mainSessionFile: entry.mainSessionId ? `bot-harness:${entry.mainSessionId}` : "",
+    botCwd: entry.botCwd,
+    profile: {
+      displayName: entry.displayName, avatarPreset: entry.avatarPreset,
+      ...(entry.customAvatarDataUrl ? { customAvatarDataUrl: entry.customAvatarDataUrl } : {}),
+    },
+    soulContent: "", soulUpdatedAt: "", memoryUpdatedAt: "",
+    feedInstructions: DEFAULT_FEED_INSTRUCTIONS,
+    ideaSections: [],
+  };
+}
+
+/** Show another Bot, at its main chat. The caller brings the stage up and reads the rest. */
+export function switchBot(entry: BotRosterEntry): void {
+  const from = botDataStore.get();
+  if (entry.id === activeBotId()) return;
+  if (from.mainSessionId !== "") visited.set(activeBotId(), { snapshot: from, memoryContent: botUiStore.get().memoryContent });
+  supersedeBotSnapshot();
+  botDataStore.set(opening(entry, from));
+  patchBotUi({
+    activeSessionId: null, activeView: "chat", modal: null, returnModal: null, moreMenuOpen: false,
+    memoryContent: visited.get(entry.id)?.memoryContent ?? "",
+    scheduledTasks: [], selectedScheduledTaskId: null, activeActivityEntry: null, activeDoc: null,
+    activeFilePreview: null, activeSpace: null, activeIdeaId: null, lastDismissedIdea: null,
+    activeGoalId: null, activeGoalFocusSubGoal: false, serverFeedback: null,
+  });
+}
+
+/** Take the Host's list. If the Bot on screen is no longer in use, the first one takes its place. */
+export function applyRoster(bots: readonly BotRosterEntry[]): boolean {
+  botRosterStore.set(bots);
+  for (const id of visited.keys()) if (!bots.some((bot) => bot.id === id)) visited.delete(id);
+  const current = bots.find((bot) => bot.id === activeBotId());
+  const primary = bots.find((bot) => bot.isPrimary);
+  if ((current && !current.archived) || !primary) return false;
+  switchBot(primary);
+  return true;
+}
+
+const LAST_BOT_KEY = "qianji.bot.active";
+let restored = false;
+
+export function rememberBot(id: string): void {
+  try {
+    window.localStorage.setItem(LAST_BOT_KEY, id);
+  } catch {
+    // Without storage the next start opens the first Bot.
+  }
+}
+
+/** After a start, go back to the Bot that was on screen when the app was closed. */
+function restoreLast(bots: readonly BotRosterEntry[]): boolean {
+  if (restored) return false;
+  restored = true;
+  let last: string | null = null;
+  try {
+    last = window.localStorage.getItem(LAST_BOT_KEY);
+  } catch {
+    return false;
+  }
+  const entry = bots.find((bot) => bot.id === last && !bot.archived && bot.loadError === undefined);
+  if (!entry || entry.id === activeBotId()) return false;
+  switchBot(entry);
+  return true;
+}
+
+let reading = 0;
+export async function refreshRoster(rpc: BotRpcClient): Promise<void> {
+  const read = ++reading;
+  const result = await rpc.call("bot.roster.list", {}).catch(() => null);
+  if (read !== reading || !Array.isArray(result?.bots)) return;
+  const moved = applyRoster(result.bots);
+  if (restoreLast(result.bots) || moved) await refreshBotSnapshot(rpc);
+}
+
+/** Keep the rows of the Bots that are not on screen current. */
+export function subscribeBotRoster(rpc: BotRpcClient): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const schedule = () => {
+    timer ??= setTimeout(() => {
+      timer = undefined;
+      void refreshRoster(rpc);
+    }, 120);
+  };
+  schedule();
+  const off = [
+    rpc.onNotification("bot/updated", schedule),
+    rpc.onNotification("plugin/changed", schedule),
+    rpc.subscribe?.(() => { if (rpc.getSnapshot().connected) schedule(); }) ?? (() => {}),
+  ];
+  return () => {
+    clearTimeout(timer);
+    for (const dispose of off) dispose();
+  };
+}
+
+export function useBotRoster(): readonly BotRosterEntry[] | undefined {
+  return useStoreValue(botRosterStore);
+}

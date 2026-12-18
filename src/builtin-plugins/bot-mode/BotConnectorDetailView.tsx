@@ -18,7 +18,7 @@ import { ConnectorBrandIcon } from "./BotConnectorLogos";
 import { BotConnectorPermissionSection } from "./BotConnectorPermissionSection";
 import { BotAccountModals } from "./BotAccountModals";
 import { BotPluginConfigModal } from "./BotPluginsSettingsPane";
-import { patchBotUi, showBotStage, useBotController, useBotSnapshot, useBotUiState } from "./botStore";
+import { mainChatDraft, patchBotUi, showBotStage, useBotController, useBotSnapshot, useBotUiState } from "./botStore";
 import { useBotConnectorActions } from "./useBotConnectorActions";
 import { useFeatureRpc } from "./botFeatureRpc";
 
@@ -92,7 +92,7 @@ export function BotConnectorDetailView({
     : googleSync ? entry.id === "gmail" ? "email" : "calendar" : null;
 
   const tryInChat = (promptText: string) => {
-    const main = ui.activeSessionId === null ? ui : ui.savedDrafts.get(null);
+    const main = mainChatDraft(ui);
     const apps = main?.composerApps ?? [];
     const composerApps = apps.includes(entry.id) ? apps : [...apps, entry.id];
     const composerDraft = [main?.composerDraft, promptText].filter(Boolean).join("\n");

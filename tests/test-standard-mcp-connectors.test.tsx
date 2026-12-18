@@ -87,6 +87,7 @@ class LocalRpc extends Service implements RpcService {
       if (this.handlers.get(name) === handler) this.handlers.delete(name);
     };
   }
+  around(): () => void { return () => undefined; }
   methods(): string[] {
     return [...this.handlers.keys()];
   }

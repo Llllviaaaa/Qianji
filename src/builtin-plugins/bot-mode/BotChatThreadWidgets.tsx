@@ -100,8 +100,8 @@ export function BotChatFloatingTopbar(props: {
             type="button"
             data-testid="bot-header-computer-btn"
             aria-pressed={computerOpen}
-            title={computerOpen ? "收起千机的电脑面板" : "打开千机的电脑面板"}
-            aria-label={computerOpen ? "收起千机的电脑面板" : "打开千机的电脑面板"}
+            title={computerOpen ? "收起电脑面板" : "打开电脑面板"}
+            aria-label={computerOpen ? "收起电脑面板" : "打开电脑面板"}
             className={`qj-muse-pill-icon-btn qj-cs-header-monitor-btn${computerOpen ? " active" : ""}${computerTakeoverAlert ? " is-alert" : ""}`}
             onClick={onToggleComputer}
           >

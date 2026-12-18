@@ -1,15 +1,15 @@
 /**
  * Atomic `<dataDir>/bot/` state store, WSL2/SSH VM orchestration & session coordinator.
  */
-import type { BotProactivePatch, BotVirtualServerPatch } from "@qianji/protocol";
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { Context } from "@deepseek-ai/cordis";
 import { pluginBinding } from "./connectors/plugin-identity.ts";
 import { writeFileAtomic, writeJsonAtomic } from "@qianji/kernel";
 import type { Credentials } from "@qianji/llm";
+import { PRIMARY_BOT_ID } from "@qianji/protocol";
 import type {
-  BotActivityEntry, BotActivityGetTraceParams, BotActivityGetTraceResult, BotConnectorTestKind,
+  BotActivityEntry, BotProactivePatch, BotVirtualServerPatch, BotActivityGetTraceParams, BotActivityGetTraceResult, BotConnectorTestKind,
   BotFeedCreateParams, BotFeedGenerateEditionParams, BotFeedItem, BotFeedToggleLikeParams,
   BotGoalCreateParams, BotGoalItem, BotGoalUpdateParams, BotGoalViewPrefs, BotHandoffCompleteParams,
   BotIdeaItem, BotIdeaSentiment, BotProfile, BotServerActionKind, BotServerActionResult,
@@ -54,10 +54,15 @@ import {
   recordSettledBotTurn, recordTurnProgressInState, updateSideChatRecord, type TurnRecordOptions,
 } from "./store-threads.ts";
 import { applyVirtualServerPatch, refreshLiveLocalMetrics, runVirtualServerAction, type ServerRuntimeDeps } from "./virtual-server.ts";
-import { applyBotConfigOverlay, readBotMemoryFile, readBotSoulFile, readFileMtimeShortDate, writeBotSoulFile, type BotStoreConfig } from "./workspace-scanner.ts";
+import { readBotMemoryFile, readBotSoulFile, readFileMtimeShortDate, writeBotSoulFile, type BotStoreConfig } from "./workspace-scanner.ts";
+import { currentBot } from "./bot-scope.ts";
 import { BotFeatures, isFileTransferApproval, untilUnmount, type BotFeature } from "./bot-features.ts";
 export type { BotStoreConfig };
 const REMOTE_SECRET_ID = "bot/remote-ssh-password";
+interface BotStoreListeners {
+  approval?: (reason: string, extra?: Record<string, unknown>) => void;
+  continuation?: (cont: LocalApprovalContinuation) => void;
+}
 export class BotStateStore {
   readonly features: BotFeatures;
   readonly botDir: string;
@@ -69,52 +74,59 @@ export class BotStateStore {
   readonly computer: VirtualComputerManager;
   readonly connectorsHub: ConnectorHub;
   readonly vault: BotSecretVault;
-  private state: PersistedBotState | undefined;
+  protected state: PersistedBotState | undefined;
   private readonly botSessionIds = new Set<string>();
   private readonly pendingCommands = new Map<string, string>();
-  private approvalListener: ((reason: string, extra?: Record<string, unknown>) => void) | undefined;
-  private localContinuationListener: ((cont: LocalApprovalContinuation) => void) | undefined;
+  /** Shared by all Bots of this computer, as is the set of their stores. */
+  private readonly listeners: BotStoreListeners;
+  readonly family: Set<BotStateStore>;
   constructor(
     private readonly sessions: Sessions,
     private config: BotStoreConfig,
     credentials?: Credentials,
+    readonly botId: string = PRIMARY_BOT_ID,
+    /** The first Bot, for the Bots added later (`ChildBotStore`). */
+    protected readonly parent?: BotStateStore,
   ) {
-    this.features = new BotFeatures(config.managedFeatures);
-    this.botDir = join(config.dataDir, "bot");
+    this.features = parent?.features ?? new BotFeatures(config.managedFeatures);
+    this.listeners = parent?.listeners ?? {};
+    this.family = parent?.family ?? new Set();
+    this.family.add(this);
+    this.botDir = parent ? join(config.dataDir, "bots", botId) : join(config.dataDir, "bot");
     this.stateFile = join(this.botDir, "state.json");
     this.soulFile = join(this.botDir, "SOUL.md");
-    this.memoryFile = join(config.dataDir, "memory.md");
+    this.memoryFile = parent ? join(this.botDir, "MEMORY.md") : join(config.dataDir, "memory.md");
     mkdirSync(this.botDir, { recursive: true });
     mkdirSync(this.botStorageDir, { recursive: true });
     mkdirSync(this.botWorkspaceDir, { recursive: true });
     seedPersistedBotSessionIds(this.stateFile, this.botSessionIds);
-    this.vault = new BotSecretVault(credentials);
-    this.connectorsHub = createConnectorHub(config.processProbe, this.features.managed);
-    this.computer = new VirtualComputerManager({
+    this.vault = parent?.vault ?? new BotSecretVault(credentials);
+    this.connectorsHub = parent?.connectorsHub ?? createConnectorHub(config.processProbe, this.features.managed);
+    // One computer serves every Bot, each with its own workspace and approvals.
+    const active = () => currentBot() ?? this;
+    this.computer = parent?.computer ?? new VirtualComputerManager({
       dataDir: config.dataDir, managedLiveView: this.features.managed,
-      ensureLoaded: () => this.ensureLoaded(),
-      persist: () => this.persistState(),
-      getBotWorkspaceDir: () => this.botWorkspaceDir,
+      ensureLoaded: () => active().ensureLoaded(),
+      persist: () => active().persistState(),
+      getBotWorkspaceDir: () => active().botWorkspaceDir,
       getComputerHelperPath: () => this.config.computerHelperPath,
       vault: this.vault,
       approvalBridge: {
-        enqueueApproval: (entry, rawCommand, ttlMs) => this.enqueueApproval(entry, rawCommand, ttlMs),
-        retireApprovals: (ids, reason) => this.retireApprovals(ids, reason),
+        enqueueApproval: (entry, rawCommand, ttlMs) => active().enqueueApproval(entry, rawCommand, ttlMs),
+        retireApprovals: async (ids, reason) => {
+          for (const store of this.family) if (store === this || store.state) await store.retireApprovals(ids, reason);
+        },
       },
       fetchFn: config.fetchFn,
     });
   }
 
-  get dataDir(): string {
-    return this.config.dataDir;
-  }
-  get botStorageDir(): string {
-    return resolveBotStorageDir(this.config.dataDir, this.state?.virtualServer.local.customStorageDir ?? this.config.storageDir);
-  }
+  get dataDir(): string { return this.config.dataDir; }
+  get botStorageDir(): string { return resolveBotStorageDir(this.config.dataDir, this.state?.virtualServer.local.customStorageDir ?? this.config.storageDir); }
   get botWorkspaceDir(): string {
     return resolveBotWorkspaceDir(this.config.dataDir, this.state?.customWorkspaceDir ?? this.config.workspaceDir, this.state?.virtualServer.local.customStorageDir ?? this.config.storageDir);
   }
-  private getServerDeps(): ServerRuntimeDeps {
+  serverDeps(): ServerRuntimeDeps {
     return {
       botDir: this.botDir, botStorageDir: this.botStorageDir, botWorkspaceDir: this.botWorkspaceDir,
       customStorageDir: this.state?.virtualServer.local.customStorageDir ?? this.config.storageDir ?? "",
@@ -145,6 +157,13 @@ export class BotStateStore {
     return chosen?.provider && chosen?.model ? { provider: chosen.provider, model: chosen.model } : undefined;
   }
 
+  /** The state as last read, without loading it. */
+  get loadedState(): PersistedBotState | undefined { return this.state; }
+  sessionIds(): string[] { return [...this.botSessionIds]; }
+  /** Run for the Bot that owns a session, or for a named one (nothing happens if it is gone). The roster's router switches Bots here. */
+  enterSession<T>(_sessionId: string, _cwd: string | undefined, fn: () => T): T { return fn(); }
+  enterBot<T>(_botId: string | undefined, fn: () => T): T | undefined { return fn(); }
+
   private async syncRuntimePaths(st: PersistedBotState, prevWs: string, prevStorage: string, migrateFiles = true): Promise<void> {
     await syncBotRuntimePaths({
       sessions: this.sessions, st, prevWorkspaceDir: prevWs, nextWorkspaceDir: this.botWorkspaceDir,
@@ -154,27 +173,6 @@ export class BotStateStore {
       ensureFullAccess: ensureBotFullAccessPermission,
       setLiveViewPaths: async (n) => this.liveView?.setPaths(n),
     });
-  }
-
-  updateConfig(next: Partial<BotStoreConfig>): void {
-    const prevWs = this.botWorkspaceDir, prevStorage = this.botStorageDir;
-    this.config = { ...this.config, ...next };
-    if (this.state !== undefined) {
-      const st = this.state;
-      applyBotConfigOverlay(st, this.config);
-      void this.syncRuntimePaths(st, prevWs, prevStorage)
-        .then(async () => {
-          const target = this.resolvePrimaryModel(st);
-          if (target) {
-            const mainSess = await this.sessions.get(st.mainSessionId).catch(() => undefined);
-            if (mainSess && (mainSess.state().model?.provider !== target.provider || mainSess.state().model?.model !== target.model)) {
-              mainSess.setModel(target);
-            }
-          }
-          this.persistState();
-        })
-        .catch(() => undefined);
-    }
   }
 
   saveSoul(content: string): { content: string; updatedAt: string } {
@@ -195,7 +193,8 @@ export class BotStateStore {
     return !!pluginId && policy.pluginBinding === pluginBinding(pluginId, this.config.pluginManager?.()?.getCandidate(pluginId)?.publicConfig);
   }
 
-  private persistState(): void {
+  protected adoptState(state: PersistedBotState): PersistedBotState { return state; }
+  protected persistState(): void {
     if (this.state !== undefined) writeJsonAtomic(this.stateFile, this.state);
   }
 
@@ -204,11 +203,11 @@ export class BotStateStore {
     // Install the shared promise before session creation can trigger another reader.
     return this.loading ??= Promise.resolve().then(() => this.loadState()).finally(() => { this.loading = undefined; });
   }
-  private async loadState(): Promise<PersistedBotState> {
+  protected async loadState(): Promise<PersistedBotState> {
     const current = this.state, mainId = current?.mainSessionId;
     const loaded = await loadOrCreatePersistedBotState({
       current, stateFile: this.stateFile, sessions: this.sessions, botWorkspaceDir: this.botWorkspaceDir,
-      botSessionIds: this.botSessionIds, config: this.config,
+      botSessionIds: this.botSessionIds, config: this.config, adopt: (state) => this.adoptState(state),
     });
     if (current !== this.state) throw new Error("分身数据已重置，请重试");
     if (current) {
@@ -225,7 +224,7 @@ export class BotStateStore {
 
   async snapshot(): Promise<BotSnapshotResult> {
     const st = await this.ensureLoaded();
-    await refreshLiveLocalMetrics(st, this.getServerDeps());
+    await refreshLiveLocalMetrics(st, this.serverDeps());
     const computerStudio = this.computer.buildEmbeddedSnapshot(st);
     this.connectorsHub.ensureConfig(st);
     if (!st.awareness) st.awareness = buildDefaultAwareness();
@@ -299,11 +298,11 @@ export class BotStateStore {
     if (patch.customAvatarDataUrl !== undefined) st.profile.customAvatarDataUrl = patch.customAvatarDataUrl;
     this.persistState(); return st.profile;
   }
-  async createSideChat(title?: string, kind?: "channel" | "session"): Promise<BotSideThreadInfo> {
+  async createSideChat(title?: string): Promise<BotSideThreadInfo> {
     const st = await this.ensureLoaded();
     const info = createSideChatRecord({
       sessions: this.sessions, st, botWorkspaceDir: this.botWorkspaceDir, botSessionIds: this.botSessionIds,
-      defaultModel: st.modelConfig?.primary ?? this.config.defaultModel?.(), title, kind,
+      defaultModel: st.modelConfig?.primary ?? this.config.defaultModel?.(), title,
     });
     if (title !== undefined && title.trim() !== "" && !isUntitledSideChatTitle(title)) info.userRenamed = true;
     this.persistState(); return info;
@@ -328,8 +327,8 @@ export class BotStateStore {
     return bridged;
   }
 
-  setApprovalListener(fn: ((reason: string, extra?: Record<string, unknown>) => void) | undefined): void { this.approvalListener = fn; }
-  setLocalContinuationListener(fn: ((cont: LocalApprovalContinuation) => void) | undefined): void { this.localContinuationListener = fn; }
+  setApprovalListener(fn: ((reason: string, extra?: Record<string, unknown>) => void) | undefined): void { this.listeners.approval = fn; }
+  setLocalContinuationListener(fn: ((cont: LocalApprovalContinuation) => void) | undefined): void { this.listeners.continuation = fn; }
   async enqueueApproval(
     entry: Omit<PendingBotApproval, "id" | "createdAt" | "expiresAt">,
     rawCommand?: string,
@@ -343,13 +342,13 @@ export class BotStateStore {
     signal?.throwIfAborted();
     const created = enqueueBotApprovalRecord(state, this.pendingCommands, bound.entry, rawCommand, ttlMs, bound.sign);
     this.persistState();
-    this.approvalListener?.("approval-queued", { approvalId: created.id });
+    this.listeners.approval?.("approval-queued", { approvalId: created.id });
     return created;
   }
   async retireApprovals(ids: readonly string[], reason: string): Promise<void> {
     if (retireBotApprovalsRecord(await this.ensureLoaded(), ids, reason, this.pendingCommands)) {
       this.persistState();
-      this.approvalListener?.("approval-retired");
+      this.listeners.approval?.("approval-retired");
     }
   }
   async approvePendingForSession(sessionId: string): Promise<ResolvedBotApproval[]> {
@@ -357,7 +356,7 @@ export class BotStateStore {
       (item) => this.features.active("files") || !isFileTransferApproval(item.commandSignature));
     if (resolved.length > 0) {
       this.persistState();
-      this.approvalListener?.("approval-resolved");
+      this.listeners.approval?.("approval-resolved");
     }
     return resolved;
   }
@@ -371,8 +370,8 @@ export class BotStateStore {
     });
     this.pendingCommands.delete(id);
     this.persistState();
-    this.approvalListener?.("approval-resolved", { approvalId: id, decision });
-    if (continuation !== undefined) this.localContinuationListener?.(continuation);
+    this.listeners.approval?.("approval-resolved", { approvalId: id, decision });
+    if (continuation !== undefined) this.listeners.continuation?.(continuation);
     return resolved;
   }
   async clearApprovalHistory(): Promise<number> {
@@ -438,7 +437,7 @@ export class BotStateStore {
     const restored = restoreDismissedIdeaRecord(await this.featureState("ideas"), id); if (restored) this.persistState(); return restored;
   }
   async launchIdea(id: string, scheduleSvc?: Schedule): Promise<IdeaLaunchOutcome> {
-    const out = launchIdeaRecord({ features: this.features, st: await this.featureState("ideas"), botWorkspaceDir: this.botWorkspaceDir, id, scheduleSvc });
+    const out = launchIdeaRecord({ features: this.features, st: await this.featureState("ideas"), botWorkspaceDir: this.botWorkspaceDir, id, scheduleSvc, botId: this.botId });
     if (out.idea !== null) this.persistState(); return out;
   }
   async refreshIdeas(ctx?: Context, model?: ModelRef): Promise<BotIdeaItem[]> {
@@ -461,14 +460,14 @@ export class BotStateStore {
     if (typeof patch.storageDir === "string" && patch.storageDir.trim() === "") this.config = { ...this.config, storageDir: undefined };
     applyVirtualServerPatch(st, patch, this.botWorkspaceDir);
     await this.syncRuntimePaths(st, prevWs, prevStorage);
-    await refreshLiveLocalMetrics(st, this.getServerDeps(), true);
+    await refreshLiveLocalMetrics(st, this.serverDeps(), true);
     st.virtualServer.computerStudio = this.computer.buildEmbeddedSnapshot(st);
     this.persistState();
     return st.virtualServer;
   }
   async performServerAction(action: BotServerActionKind): Promise<BotServerActionResult> {
     const st = await this.ensureLoaded();
-    const res = await runVirtualServerAction(st, action, this.getServerDeps(), (act) => appendActivityRecord(st, act));
+    const res = await runVirtualServerAction(st, action, this.serverDeps(), (act) => appendActivityRecord(st, act));
     st.virtualServer.computerStudio = this.computer.buildEmbeddedSnapshot(st);
     this.persistState();
     return res;
@@ -484,7 +483,7 @@ export class BotStateStore {
   }
   async resetAllBotData(): Promise<BotSnapshotResult> {
     const prev = await this.ensureLoaded();
-    this.computer.reset();
+    if (!this.parent) this.computer.reset();
     await this.sessions.delete(prev.mainSessionId).catch(() => false);
     for (const side of prev.sideThreads) await this.sessions.delete(side.sessionId).catch(() => false);
     this.botSessionIds.clear();

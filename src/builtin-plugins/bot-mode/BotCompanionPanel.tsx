@@ -103,7 +103,7 @@ export function BotCompanionPanel({ ctx }: { readonly ctx?: Context }): ReactEle
   const statusLabel = isIdlePhase
     ? serverStatus.label
     : (taskPresence.activeToolLabel ?? taskPresence.badgeLabelZh);
-  const statusTitle = isIdlePhase ? "点击配置千机的电脑环境" : "点击查看当前任务详情";
+  const statusTitle = isIdlePhase ? "点击配置 Bot 的电脑环境" : "点击查看当前任务详情";
 
   const isActiveRunPhase =
     taskPresence.phase === "thinking-stream" ||

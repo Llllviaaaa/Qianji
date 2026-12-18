@@ -1,12 +1,13 @@
 import { featuresOf } from "./botFeatures";
-import { botDataStore } from "./botUiAtoms";
+import { botDataStore, revealCurrentBotChats } from "./botUiAtoms";
 /**
  * 1:1 Meta Muse Search Modal (`Ctrl+K`) for Qianji Bot Mode.
  */
-import { useEffect, useState, type ReactElement } from "react";
+import { useEffect, useEffectEvent, useState, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { MessageCircle, Search } from "lucide-react";
 import { useBotRpcService, useSessionHandle } from "@qianji/client";
+import { useBotRoster } from "./botRoster";
 import { stripBotThinking } from "./BotChatThreadWidgets";
 import type { BotSpaceSummary } from "@qianji/protocol";
 import { patchBotUi, toBotSessionFile, useBotSnapshot } from "./botStore";
@@ -40,6 +41,8 @@ export function distinctRemoteHits(query: string, result: { query: string; hits:
   });
 }
 
+const folderKey = (path: string) => path.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+
 export function BotSearchDialog({
   ctx,
   onClose,
@@ -48,6 +51,7 @@ export function BotSearchDialog({
   readonly onClose: () => void;
 }): ReactElement {
   const snapshot = useBotSnapshot();
+  const roster = useBotRoster() ?? [];
   const botRpcService = useBotRpcService(ctx);
   const { snapshot: mainChatSnap } = useSessionHandle(
     snapshot.mainSessionId ? toBotSessionFile(snapshot.mainSessionId) : null,
@@ -61,6 +65,11 @@ export function BotSearchDialog({
   const [remote, setRemote] = useState<{ query: string; hits: RemoteHit[]; error?: boolean } | null>(null);
   const [attempt, setAttempt] = useState(0);
 
+  /** The Host searches the chats of every Bot; only this one's can be opened here. */
+  const ownSession = useEffectEvent((id: string, cwd: string) =>
+    id === snapshot.mainSessionId || snapshot.sideThreads.some((t) => t.sessionId === id) ||
+    roster.length < 2 || folderKey(cwd) === folderKey(snapshot.botCwd));
+
   useEffect(() => {
     const q = searchQuery.trim();
     if (q.length < 2 || !botRpcService) {
@@ -69,13 +78,13 @@ export function BotSearchDialog({
     let cancelled = false;
     const timer = setTimeout(() => {
       void botRpcService
-        .call("session.search", { query: q, limit: 6 })
+        .call("session.search", { query: q, limit: 30 })
         .then((res) => {
           if (cancelled) return;
           if (!Array.isArray(res?.hits)) throw new Error("无效的会话搜索结果");
           setRemote({
             query: q,
-            hits: res.hits.map((h) => ({
+            hits: res.hits.filter((h) => ownSession(h.session.id, h.session.cwd)).slice(0, 6).map((h) => ({
               sessionId: h.session.id,
               name: h.session.title || h.session.firstMessage || "Bot 会话",
               snippet: h.snippet,
@@ -121,8 +130,10 @@ export function BotSearchDialog({
         title: st.title,
         snippet: preview || "独立旁聊会话",
         meta: new Date(st.updatedAt).toLocaleDateString("zh-CN"),
-        onSelect: () =>
-          patchBotUi({ modal: null, activeView: "chat", activeSessionId: st.sessionId, sidebarCollapsed: false }),
+        onSelect: () => {
+          revealCurrentBotChats();
+          patchBotUi({ modal: null, activeView: "chat", activeSessionId: st.sessionId });
+        },
       });
     }
   }
@@ -172,12 +183,8 @@ export function BotSearchDialog({
         snippet: rh.snippet,
         meta: "Bot 会话",
         onSelect: () => {
-          patchBotUi({
-            modal: null,
-            activeView: "chat",
-            activeSessionId: isMain ? null : rh.sessionId,
-            ...(!isMain ? { sidebarCollapsed: false } : {}),
-          });
+          if (!isMain) revealCurrentBotChats();
+          patchBotUi({ modal: null, activeView: "chat", activeSessionId: isMain ? null : rh.sessionId });
         },
       });
     }

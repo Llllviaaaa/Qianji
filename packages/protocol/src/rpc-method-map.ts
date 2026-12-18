@@ -12,6 +12,7 @@ import type { BotCoreRpcMethodMap } from "./bot-core-methods.ts";
 import type { BotDiscoveryRpcMethodMap } from "./bot-discovery.ts";
 import type { BotFilesRpcMethodMap } from "./bot-files.ts";
 import type { BotThreadsRpcMethodMap } from "./bot-methods.ts";
+import type { BotRosterRpcMethodMap } from "./bot-roster.ts";
 import type { FeatureRpcMethodMap } from "./feature-methods.ts";
 import type { IntelligentUiRpcMethodMap } from "./intelligent-ui-spec.ts";
 import type { PluginRpcMethodMap } from "./plugin-methods.ts";
@@ -25,6 +26,7 @@ export interface RpcMethodMap
     BotCoreRpcMethodMap,
     BotDiscoveryRpcMethodMap,
     BotFilesRpcMethodMap,
+    BotRosterRpcMethodMap,
     BotThreadsRpcMethodMap,
     FeatureRpcMethodMap,
     IntelligentUiRpcMethodMap,

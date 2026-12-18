@@ -301,7 +301,7 @@
 }
 
 /* The Bot list and the workspaces are two regions: a hairline between them, as in Orca. */
-.codex-shot .pid-sidebar-scroll-area:has(.qj-chan-section) .pid-sidebar-region {
+.codex-shot .pid-sidebar-scroll-area:has(.qj-chan-sidebar) .pid-sidebar-region {
   margin-top: 10px;
   padding-top: 10px;
   border-top: 1px solid var(--qj-border-default);

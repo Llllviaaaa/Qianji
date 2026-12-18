@@ -18,8 +18,8 @@ export interface BotPromptBuildInput {
   activeModel?: { readonly provider: string; readonly model: string };
   scheduledTasks?: readonly ScheduledTask[];
   localSessionGranted?: boolean;
-  /** Set when the turn runs in a channel that has its own instructions. */
-  channel?: { readonly name: string; readonly instructions: string };
+  /** False for the Bots that do not own the patrol. Default true. */
+  runsPatrol?: boolean;
   now?: Date;
 }
 
@@ -150,7 +150,7 @@ export function buildBotSystemPrompt(input: BotPromptBuildInput): string {
     .join("\n");
   const scheduledSection = [
     "<scheduled_routines>",
-    available?.patrol !== false && heartbeatLine,
+    available?.patrol !== false && input.runsPatrol !== false && heartbeatLine,
     available?.schedule !== false && (routineLines || "- 暂无自定义预定任务（用户提出定时提醒、早报、周期检查时，请主动调用 `bot_manage_schedule` 创建）"),
     available?.schedule !== false && ("提示：支持通过 `bot_manage_schedule` 执行 `create`（支持 `daily`/`weekdays`/`weekly`/`hourly`/`interval` 及 `once` + `delayMinutes`/`runAtIso`）、`list`、`toggle`、`update`、`delete`、`run_now`。"),
     "</scheduled_routines>",
@@ -215,16 +215,11 @@ export function buildBotSystemPrompt(input: BotPromptBuildInput): string {
         ].join("\n")
       : "";
 
-  const channelSection = input.channel
-    ? `<channel>\n当前对话是频道「#${input.channel.name}」。以下频道说明只在本频道生效：\n${input.channel.instructions}\n</channel>`
-    : "";
-
   return [
     companionIdentity,
     activeModelSection,
     soulSection,
     profileSection,
-    channelSection,
     scheduledSection,
     awarenessSection,
     safetySection,

@@ -27,6 +27,8 @@ export const inject = ["tools", "systemPrompt"];
 export interface Config {
   /** Global user memory file, e.g. `<dataDir>/memory.md`. */
   file: string;
+  /** The user memory of a session that has its own, such as a chat of an added Bot. Default `file`. */
+  fileFor?: (sessionId: string) => string | undefined;
   /** Inject global `<memory>` section into the system prompt. Default `true`. */
   userEnabled?: boolean;
   /** Inject workspace `<project-memory>` section into the system prompt. Default `true`. */
@@ -63,6 +65,7 @@ export async function saveMemory(path: string, content: string, signal?: AbortSi
 export interface MemoryToolOptions {
   lifetime?: AbortSignal;
   file: string;
+  fileFor?: Config["fileFor"];
   ctx?: Context;
   isTrusted?: (cwd: string) => boolean;
 }
@@ -114,7 +117,7 @@ export function memoryTool(
       if (scope === "project" && options.isTrusted?.(env.cwd) === false) {
         return textOutput("Project memory is disabled because the current workspace is not trusted.", true);
       }
-      const targetPath = scope === "project" ? projectMemoryPath(env.cwd) : options.file;
+      const targetPath = scope === "project" ? projectMemoryPath(env.cwd) : options.fileFor?.(env.sessionId) ?? options.file;
       const current = await readMemory(targetPath);
       signal.throwIfAborted();
       if (action === "search") {
@@ -220,6 +223,7 @@ export function apply(ctx: Context, config: Config): void {
         ctx.tools.register(
           memoryTool({
             file: config.file,
+            fileFor: config.fileFor,
             lifetime: signal,
             ctx,
             ...(config.isTrusted === undefined ? {} : { isTrusted: config.isTrusted }),

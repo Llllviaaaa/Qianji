@@ -63,7 +63,7 @@ export function BotModals({
   if (ui.modal === "shortcuts") {
     const rows: ReadonlyArray<readonly [string, string]> = [
       ["展开 / 收起左侧面板", "Ctrl + B"],
-      ["展开 / 收起频道侧栏", "Ctrl + J"],
+      ["折叠 / 展开所有 Bot 的会话", "Ctrl + J"],
       ["全局搜索", "Ctrl + K"],
       ["打开设置", "Ctrl + ,"],
       ["丝滑切换 Agent / Bot", "Ctrl + Shift + M"],

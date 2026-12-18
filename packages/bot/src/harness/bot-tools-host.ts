@@ -2,7 +2,7 @@
  * Bridges `BotCompanionHarness` native tools (`bot_*`) & `ProactivePulseEngine`
  * to `BotStateStore` & `@qianji/schedule`.
  */
-import type { PendingBotApproval } from "@qianji/protocol";
+import { PRIMARY_BOT_ID, type PendingBotApproval } from "@qianji/protocol";
 import type { Schedule, ScheduledTask } from "@qianji/schedule";
 import { createSpaceRecord } from "../store-actions.ts";
 import { isExplicitUserApprovalReply } from "../store-approvals.ts";
@@ -62,8 +62,12 @@ export function createBotHarnessHost(
   const listBotTasks = (): ScheduledTask[] => {
     const svc = getSchedule();
     if (!svc) return [];
-    return store.isPrimaryAgentHost ? svc.list() : svc.list().filter((t) => t.scope === "bot");
+    const owned = svc.list().filter((t) => (t.botId ?? PRIMARY_BOT_ID) === store.botId);
+    return store.isPrimaryAgentHost ? owned : owned.filter((t) => t.scope === "bot");
   };
+
+  /** Tasks name their Bot, except those of the first one. */
+  const owner = () => (store.botId === PRIMARY_BOT_ID ? {} : { botId: store.botId });
 
   return {
     features: store.features,
@@ -75,6 +79,8 @@ export function createBotHarnessHost(
       return store.memoryFile;
     },
     isBotSession: (sessionId) => store.isBotSession(sessionId),
+    enterSession: (sessionId, cwd, fn) => store.enterSession(sessionId, cwd, fn),
+    runsPatrol: () => store.botId === PRIMARY_BOT_ID,
     ensureLoaded: () => store.ensureLoaded(),
     forPrompt: (state) => store.features.view(store.connectorsHub.native.forPrompt(state)),
     readSoul: () => store.readSoul(),
@@ -216,6 +222,7 @@ export function createBotHarnessHost(
       const st = await store.featureState("schedule");
       if (input.id?.trim().toLowerCase() === "heartbeat" || input.name?.trim().toLowerCase() === "heartbeat") {
         store.features.require("patrol");
+        if (store.botId !== PRIMARY_BOT_ID) return "主动巡检由主 Bot 负责，这里不能调整。需要定时做事请新建定时任务。";
         if (input.action === "toggle" || input.action === "update") {
           const nextEnabled = typeof input.enabled === "boolean" ? input.enabled : !(st.pacing?.heartbeatEnabled ?? true);
           const nextInterval = typeof input.intervalMinutes === "number" ? input.intervalMinutes : st.pacing?.heartbeatIntervalMinutes ?? 30;
@@ -234,7 +241,7 @@ export function createBotHarnessHost(
 
       const botTasks = listBotTasks();
       if (input.action === "list") {
-        const heartbeat = store.features.active("patrol")
+        const heartbeat = store.features.active("patrol") && store.botId === PRIMARY_BOT_ID
           ? [`Heartbeat: ${st.pacing?.heartbeatEnabled !== false ? "enabled" : "paused"} (${st.pacing?.heartbeatIntervalMinutes ?? 30}m)`]
           : [];
         if (botTasks.length === 0) return [...heartbeat, "Custom Bot scheduled tasks: (none)"].join("\n");
@@ -253,12 +260,16 @@ export function createBotHarnessHost(
           (runAt !== undefined ? "once" : typeof input.intervalMinutes === "number" ? "interval" : "daily");
         const name = input.name?.trim() || truncateCodepoints(input.prompt?.trim() || "预定提醒任务", 24);
         const prompt = input.prompt?.trim() || name;
+        const id = input.id?.trim();
+        // Saving under a used id replaces that task, which may be another Bot's.
+        const taken = scheduleSvc.list().some((t) => t.id === id) && !botTasks.some((t) => t.id === id);
         const saved = scheduleSvc.save({
-          ...(input.id?.trim() ? { id: input.id.trim() } : {}),
+          ...(id && !taken ? { id } : {}),
           name,
           prompt,
           cwd: store.botWorkspaceDir,
           scope: "bot",
+          ...owner(),
           frequency,
           ...(typeof input.intervalMinutes === "number" ? { intervalMinutes: input.intervalMinutes } : {}),
           ...(runAt !== undefined ? { runAt } : {}),
@@ -273,7 +284,7 @@ export function createBotHarnessHost(
         return `Created Bot scheduled task (id: ${saved.id}): "${saved.name}" [frequency=${saved.frequency}, enabled=${saved.enabled}]`;
       }
 
-      const target = findBotScheduledTask(botTasks, input) ?? findBotScheduledTask(scheduleSvc.list(), input);
+      const target = findBotScheduledTask(botTasks, input);
       if (!target) {
         return `未找到匹配的预定任务（id=${input.id ?? ""}, name=${input.name ?? ""}），请先调用 action="list" 核对。`;
       }

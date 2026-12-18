@@ -4,6 +4,7 @@ import type { BotConnectorPluginKey, RpcParamsOf } from "@qianji/protocol";
 import { availableConnectors, connectorDependencies, mountedConnectors, noConnectors } from "./botConnectorPlugins";
 import { backgroundModelAvailable, featuresOf, ideaFeatures, ideaUnavailable, noFeatures, type BotFeature } from "./botFeatures";
 import { botDataStore, botFeatureEpoch, patchBotUi } from "./botUiAtoms";
+import { botParams, BotSwitchedError, watchBotSwitch } from "./botScope";
 import { accountDependencies, accountKeys, accountProviders, availableAccounts, type AccountProvider } from "./botAccountConnectors";
 
 function requiredBy(method: string, params: unknown): BotFeature[] {
@@ -40,11 +41,17 @@ const sources = new WeakMap<BotRpcClient, BotRpcClient>();
 export function guardedBotRpc(rpc: BotRpcClient): BotRpcClient {
   const guarded: BotRpcClient = {
     ...rpc,
-    async call<T = never, M extends string = string>(method: M, params?: RpcParamsOf<M>, options?: Parameters<BotRpcClient["call"]>[2]) {
+    async call<T = never, M extends string = string>(method: M, input?: RpcParamsOf<M>, options?: Parameters<BotRpcClient["call"]>[2]) {
       const snapshot = botDataStore.get();
+      const params = botParams(method, input);
+      const left = watchBotSwitch(method);
       const required = [...requiredBy(method, params), ...connectorDependencies(method, params, snapshot),
         ...accountDependencies(method, params, snapshot)];
-      if (!required.length) return rpc.call<T, M>(method, params, options);
+      if (!required.length) {
+        const result = await rpc.call<T, M>(method, params, options);
+        if (left?.()) throw new BotSwitchedError();
+        return result;
+      }
       const flags = { ...featuresOf(snapshot), ...availableConnectors(snapshot), ...availableAccounts(snapshot) };
       if (required.some(key => !flags[key])) throw new Error("此分身插件已停用或不可用");
       const epochs = required.map(botFeatureEpoch);
@@ -53,10 +60,14 @@ export function guardedBotRpc(rpc: BotRpcClient): BotRpcClient {
       // Stop waiting for an unmounted plugin even if its transport has not timed out yet.
       let unsubscribe: () => void = () => {};
       const unloaded = new Promise<never>((_, reject) => {
-        unsubscribe = botDataStore.subscribe(() => { if (expired()) reject(changed()); });
+        unsubscribe = botDataStore.subscribe(() => {
+          if (left?.()) reject(new BotSwitchedError());
+          else if (expired()) reject(changed());
+        });
       });
       try {
         const result = await Promise.race([rpc.call<T, M>(method, params, options), unloaded]);
+        if (left?.()) throw new BotSwitchedError();
         if (expired()) throw changed();
         return result;
       } finally {
@@ -85,6 +96,8 @@ export async function refreshBotConnectorCatalog(rpc: BotRpcClient) {
 }
 let failed = false;
 export function needsBotSnapshot() { return failed; }
+/** Another Bot is on screen now: reads of the previous one must not land. */
+export function supersedeBotSnapshot() { request++; }
 /** A feature can be unloaded while slower, unrelated refreshes are still in flight. */
 export function withdrawBotFeature(key: BotFeature) {
   request++;
@@ -148,7 +161,7 @@ export async function readFeatureCenterSnapshot(rpc: BotRpcClient) {
 
 async function fetchSnapshot(rpc: BotRpcClient, generation: number) {
   try {
-    const result = await rpc.call("bot.getSnapshot", {});
+    const result = await rpc.call("bot.getSnapshot", botParams("bot.getSnapshot", {}));
     if (generation !== request) return null;
     if (!result || typeof result.mainSessionId !== "string") throw new Error("缺少分身状态");
     botDataStore.set(result);

@@ -36,6 +36,7 @@ export function BotHandoffReturnChip({ ctx }: { readonly ctx?: Context }): React
     setSubmitting(true);
     try {
       await rpcService?.call("bot.handoff.complete", {
+        ...(handoff.botId ? { botId: handoff.botId } : {}),
         handoffId: handoff.id,
         title: handoff.title,
         summary: handoff.summary || `已在 Agent 工作台完成深度核验与变更审查：${handoff.title}`,

@@ -24,7 +24,6 @@ import type {
   BotModelConfig,
   BotPacingConfig,
   BotProfile,
-  BotSideGroup,
   BotSideThreadInfo,
   BotSpaceSummary,
   BotTaskHandoffPayload,
@@ -58,7 +57,6 @@ export interface PersistedBotState {
   customWorkspaceDir?: string;
   profile: BotProfile;
   sideThreads: BotSideThreadInfo[];
-  sideGroups?: BotSideGroup[];
   soulUpdatedAt: string;
   learnedPreferences: string[];
   activityGroups: BotActivityGroup[];

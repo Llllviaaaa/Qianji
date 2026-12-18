@@ -259,6 +259,7 @@ describe("Official bundled feature plugins suite", () => {
           handlers.delete(name);
         };
       }
+      around(): () => void { return () => undefined; }
       methods(): string[] {
         return ["initialize", ...handlers.keys()];
       }

@@ -17,7 +17,7 @@ test("Bot keeps main/side drafts, quotes and uploads separate across switches", 
   };
 
   const composer = app.locator("#muse-msg-input");
-  const channelRow = app.getByTestId("bot-channel-row");
+  const sessionRow = app.getByTestId("bot-session-row");
   const attachment = app.getByRole("button", { name: "移除 main-only.txt" });
   const quote = app.getByRole("button", { name: "取消引用" });
   harness.provider.push(textReply("主聊的模拟回执"));
@@ -34,11 +34,8 @@ test("Bot keeps main/side drafts, quotes and uploads separate across switches", 
   await expect(attachment).toBeVisible();
   await expect(quote).toBeVisible();
 
-  await app.getByRole("button", { name: "新建频道或分组" }).click();
-  await app.getByRole("menuitem", { name: "新建频道" }).click();
-  await app.getByRole("textbox", { name: "频道名称" }).fill("发版 检查");
-  await app.getByRole("button", { name: "创建", exact: true }).click();
-  await expect(channelRow).toContainText("发版-检查");
+  await app.getByRole("button", { name: /^新建 .+ 的会话$/ }).click();
+  await expect(sessionRow).toContainText("新会话");
   await expect(composer).toHaveValue("");
   await expect(attachment).toHaveCount(0);
   await expect(quote).toHaveCount(0);
@@ -48,7 +45,7 @@ test("Bot keeps main/side drafts, quotes and uploads separate across switches", 
   await expect(attachment).toBeVisible();
   await expect(quote).toBeVisible();
 
-  await channelRow.locator(".qj-chan-link").click();
+  await sessionRow.locator(".qj-chan-link").click();
   await expect(composer).toHaveValue("独立旁聊草稿");
   harness.provider.push(textReply("旁聊已收到"));
   await composer.press("Enter");

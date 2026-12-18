@@ -10,6 +10,7 @@
 import type { Context, Plugin } from "@deepseek-ai/cordis";
 import { lazy } from "react";
 import { botUiStore, openBotModal, patchBotUi, type BotSettingsTab } from "./botStore";
+import { toggleAllBotFolds } from "./botRoster";
 import { botSettingsPageId, botSettingsTabOfPage, setBotSettingsNavigator } from "./botSettingsNavigator";
 import { registerBotSettingsPages } from "./botSettingsTabs";
 
@@ -109,13 +110,10 @@ export const botModePlugin: Plugin.Object = {
       id: `${BOT_ENTRY_PLUGIN_ID}:toggle-sidebar`,
       pluginId: BOT_ENTRY_PLUGIN_ID,
       key: "Ctrl+J",
-      label: "收起或展开分身分区",
+      label: "折叠或展开所有 Bot 的会话",
       allowInEditable: true,
       when: (sc) => isBotActive() && !sc.inTerminal,
-      run: () => {
-        const cur = botUiStore.get();
-        patchBotUi({ sidebarCollapsed: !cur.sidebarCollapsed });
-      },
+      run: () => toggleAllBotFolds(),
     });
 
     ctx.shortcutService.register({

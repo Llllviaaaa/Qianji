@@ -25,7 +25,7 @@ import {
   type InitializeResult,
   type JsonRpcMessage,
 } from "@qianji/protocol";
-import { RpcError, type RpcHandler, type RpcService } from "@qianji/rpc";
+import { RpcError, type RpcAround, type RpcHandler, type RpcService } from "@qianji/rpc";
 import { WebSocket, WebSocketServer } from "ws";
 import "./web-server.ts";
 import "./host-info.ts";
@@ -63,6 +63,7 @@ export class RpcGateway extends Service implements RpcService {
 
   private readonly handlers = new Map<string, RpcHandler>();
   private readonly handlerPlugins = new Map<string, string>();
+  private readonly arounds = new Map<string, RpcAround>();
   private readonly connections = new Set<Connection>();
   /** Numbers the calls, so a call's log lines can be found together. */
   private nextTrace = 0;
@@ -117,6 +118,14 @@ export class RpcGateway extends Service implements RpcService {
       }
     }
     return once;
+  }
+
+  around(prefix: string, around: RpcAround): () => void {
+    if (this.arounds.has(prefix)) throw new Error(`RPC calls to ${prefix}* are already wrapped`);
+    this.arounds.set(prefix, around);
+    return this.ctx.effect(() => () => {
+      if (this.arounds.get(prefix) === around) this.arounds.delete(prefix);
+    }, `rpc.around:${prefix}`) as unknown as () => void;
   }
 
   /** The method names this host answers, `initialize` included. */
@@ -208,7 +217,13 @@ export class RpcGateway extends Service implements RpcService {
     const logger = this.ctx.logger("rpc");
     try {
       const notify = (method: string, params?: unknown) => this.send(connection, notification(method, params));
-      const result = await handler(message.params, { signal: connection.closed.signal, notify });
+      let run = (): unknown => handler(message.params, { signal: connection.closed.signal, notify });
+      for (const [prefix, around] of this.arounds) {
+        if (!message.method.startsWith(prefix)) continue;
+        const next = run;
+        run = () => around(message.method, message.params, next);
+      }
+      const result = await run();
       this.send(connection, success(message.id, result ?? null));
       logger.debug("%s %s ok %dms", trace, message.method, elapsed());
     } catch (error) {
