@@ -1,6 +1,6 @@
-import { sameLocalPath, errorMessage } from "@qianji/protocol";
-import type { MouseEvent as ReactMouseEvent } from "react";
-import { useFrontendService, useMenusState } from "@qianji/client";
+import { localPathKey, sameLocalPath, errorMessage } from "@qianji/protocol";
+import { memo, type MouseEvent as ReactMouseEvent } from "react";
+import { useFrontendService, useMenusState, useNavigationState, useSessionState, useWorkspaceState } from "@qianji/client";
 import {
   SlotHost,
   type SidebarThreadsSlotProps,
@@ -14,6 +14,7 @@ import {
 import { CoreSidebarPinnedSection } from "./CoreSidebarPinnedSection";
 import { CoreSidebarProjectSection } from "./CoreSidebarProjectSection";
 import { CoreSidebarSessionRow } from "./CoreSidebarSessionRow";
+import { openSessionContextMenu } from "./sidebarSessionContextMenu";
 import {
   formatSessionTitle,
   groupSessionsByTimeBucket,
@@ -22,7 +23,8 @@ import {
   type SidebarSessionItem,
 } from "./sidebarHelpers";
 import type { SidebarMenuPlacement } from "./sidebarPopover";
-import { useCoreSidebarThreads } from "./useCoreSidebarThreads";
+import { handleSidebarSearchKey, SidebarQuery } from "./sidebarSearch";
+import { useCoreSidebarThreads, type SidebarThreadData } from "./useCoreSidebarThreads";
 
 export { CoreSidebarSessionRow };
 
@@ -118,20 +120,41 @@ export function openSidebarSessionMenu(
   );
 }
 
+const EMPTY_LIST: readonly never[] = [];
+
+// Token updates replace the full session snapshot. Keep the list subscribed
+// only to catalog, navigation and activity fields that can change its rows.
 export function CoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSlotProps, "root">) {
+  const sessions = useSessionState(props.ctx);
+  const nav = useNavigationState(props.ctx);
+  const workspace = useWorkspaceState(props.ctx);
+  return (
+    <SidebarThreadList
+      ctx={props.ctx}
+      searchQuery={props.searchQuery}
+      activeCwd={props.cwd ?? workspace?.cwd ?? sessions?.cwd ?? ""}
+      activeSessionFile={props.activeSessionFile === undefined ? sessions?.sessionFile ?? null : props.activeSessionFile}
+      newTaskActive={(nav?.newTask ?? true) && (nav?.hubView ?? null) === null}
+      sessions={sessions?.sessions ?? EMPTY_LIST}
+      runningSessionFiles={sessions?.runningSessionFiles ?? EMPTY_LIST}
+      approvalSessionFiles={sessions?.approvalSessionFiles ?? EMPTY_LIST}
+      projects={workspace?.projects ?? EMPTY_LIST}
+    />
+  );
+}
+
+const SidebarThreadList = memo(function SidebarThreadList(props: SidebarThreadData) {
   const menuService = useFrontendService("menuService", props.ctx);
   useMenusState(props.ctx);
   const state = useCoreSidebarThreads(props);
 
   const renderSessionRow = (session: SidebarSessionItem, projectLabel?: string) => {
-    const isActive = !state.newTaskActive && sameLocalPath(session.file, state.activeSessionFile);
-    const isRunning = state.runningSessionFiles.some((file) => sameLocalPath(file, session.file));
-    const isApproval = state.approvalSessionFiles.some((file) => sameLocalPath(file, session.file));
-    const isPinned = state.pinnedFiles.some((file) => sameLocalPath(file, session.file));
-    const snippet =
-      state.trimmedQuery !== ""
-        ? state.snippetByFile.get(session.file.replace(/\\/g, "/").toLowerCase())
-        : undefined;
+    const key = localPathKey(session.file);
+    const isActive = state.activeKey === key;
+    const isRunning = state.runningKeys.has(key);
+    const isApproval = state.approvalKeys.has(key);
+    const isPinned = state.pinnedKeys.has(key);
+    const snippet = state.snippetByFile?.get(key);
     const isEditing =
       state.editingSessionFile !== null && sameLocalPath(session.file, state.editingSessionFile);
     const isMenuOpen =
@@ -165,7 +188,7 @@ export function CoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSlotP
             onOpenMenu: (event: ReactMouseEvent<HTMLElement>) =>
               openSidebarSessionMenu(event, session, state, { toggle: true }),
             onContextMenu: (event: ReactMouseEvent<HTMLElement>) =>
-              openSidebarSessionMenu(event, session, state, { toggle: false }),
+              openSessionContextMenu(event, computeMenuPlacement(event, "context"), session, state, menuService),
           }}
         />
       </div>
@@ -192,16 +215,21 @@ export function CoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSlotP
         }) ?? [])
       : [];
 
-  const isPinnedSession = (session: SidebarSessionItem) =>
-    state.pinnedFiles.some((file) => sameLocalPath(file, session.file));
-  const pinnedSessions = state.recentSessions.filter(isPinnedSession);
-
   const showAllRecent = state.recentExpanded || state.trimmedQuery !== "";
-  const noSearchResults = state.trimmedQuery !== "" && (
-    state.workspaceView === "archived"
-      ? !state.archivedLoading && state.filteredArchivedSessions.length === 0
-      : state.groupMode === "recent" ? state.recentSessions.length === 0 : state.groups.length === 0
-  );
+  const searching = state.trimmedQuery !== "";
+  const archived = state.workspaceView === "archived";
+  const resultCount = archived
+    ? state.filteredArchivedSessions.length
+    : state.groups.reduce((total, [, chats]) => total + chats.length, 0);
+  const noSearchResults = searching && resultCount === 0 &&
+    (archived || state.groupMode === "recent" || state.groups.length === 0);
+  const pending = state.searchPending || (archived && state.archivedLoading);
+  const resultLabel = resultCount > 0 ? `${resultCount} 个会话` : `${state.groups.length} 个项目`;
+  const showArchived = () => {
+    state.setArchivedLoading(true);
+    state.setWorkspaceView("archived");
+    state.setFilterMenuOpen(false);
+  };
   const { visible: visibleRecent, hiddenCount: hiddenRecentCount } = visibleProjectSessions(
     state.recentSessions,
     showAllRecent,
@@ -219,10 +247,10 @@ export function CoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSlotP
     ).hiddenCount > 0;
 
   return (
-    <>
-      {state.workspaceView !== "archived" && state.groupMode !== "recent" && !noSearchResults && (
+    <SidebarQuery.Provider value={state.trimmedQuery}>
+      {!archived && state.groupMode !== "recent" && !noSearchResults && (
         <CoreSidebarPinnedSection
-          sessions={pinnedSessions}
+          sessions={state.pinnedSessions}
           displayProjectName={state.displayProjectName}
           renderSessionRow={renderSessionRow}
         />
@@ -239,10 +267,10 @@ export function CoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSlotP
         onCloseFilterMenu={() => state.setFilterMenuOpen(false)}
         onSelectGroupMode={state.selectGroupMode}
         onToggleArchivedView={() => {
-          const nextView = state.workspaceView === "archived" ? "active" : "archived";
-          if (nextView === "archived") state.setArchivedLoading(true);
-          state.setWorkspaceView(nextView);
-          state.setFilterMenuOpen(false);
+          if (archived) {
+            state.setWorkspaceView("active");
+            state.setFilterMenuOpen(false);
+          } else showArchived();
         }}
         onBackFromArchived={() => state.setWorkspaceView("active")}
         onPickFolder={() => {
@@ -256,17 +284,37 @@ export function CoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSlotP
         }}
       />
 
+      {searching && (!noSearchResults || pending) && (
+        <div className="sidebar-search-summary">
+          <span role="status">
+            {pending ? "正在搜索…" : resultLabel}
+          </span>
+          {!noSearchResults && <span>↑↓ 选择 · Enter 打开</span>}
+        </div>
+      )}
       <div
         className="sidebar-scroll"
+        onKeyDown={handleSidebarSearchKey}
         data-dsh-claude-ws-view={state.workspaceView}
         onScroll={() => {
           if (state.projectMenu !== null) state.setProjectMenu(null);
           if (state.threadMenu !== null) state.setThreadMenu(null);
         }}
       >
-        {noSearchResults ? (
+        {noSearchResults ? pending ? null : (
           <div className="sidebar-empty">
-            <span>没有匹配项</span>
+            <span role="status">{archived ? "已归档会话中没有匹配项" : "当前会话和项目中没有匹配项"}</span>
+            <button
+              type="button"
+              className="sidebar-search-switch"
+              onClick={() => {
+                if (archived) state.setWorkspaceView("active");
+                else showArchived();
+                state.navigationService?.emitSidebarCommand({ type: "focus-search" });
+              }}
+            >
+              {archived ? "返回当前会话" : "搜索已归档会话"}
+            </button>
             <button
               type="button"
               className="text-link"
@@ -279,6 +327,7 @@ export function CoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSlotP
           <SidebarArchivedList
             loading={state.archivedLoading}
             sessions={state.filteredArchivedSessions}
+            snippetByFile={state.snippetByFile}
             displayProjectName={state.displayProjectName}
             onOpen={(session) => {
               state.setWorkspaceView("active");
@@ -296,18 +345,7 @@ export function CoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSlotP
                   state.navigationService?.showToast(`恢复失败：${msg}`, "error");
                 });
             }}
-            onDelete={(session) => {
-              void state.sessionService
-                ?.deleteSession(session.file)
-                .then(() => {
-                  state.setArchivedSessions((prev) => prev.filter((item) => item.file !== session.file));
-                  state.navigationService?.showToast("已删除对话", "info");
-                })
-                .catch((error) => {
-                  const msg = errorMessage(error);
-                  state.navigationService?.showToast(`删除失败：${msg}`, "error");
-                });
-            }}
+            onDelete={state.handleDeleteSession}
           />
         ) : state.groups.length === 0 ? (
           <div className="sidebar-empty">
@@ -329,6 +367,14 @@ export function CoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSlotP
           </div>
         ) : state.groupMode === "recent" ? (
           <div className="thread-list-recent">
+            {state.recentSessions.length === 0 && (
+              <div className="sidebar-empty">
+                <span>暂无最近会话</span>
+                <button type="button" className="text-link" onClick={() => state.selectGroupMode("project")}>
+                  按项目查看
+                </button>
+              </div>
+            )}
             {groupSessionsByTimeBucket(visibleRecent, state.pinnedFiles).map((bucket) => (
               <section key={bucket.id} className="thread-bucket-section">
                 <div className="thread-bucket-label">{bucket.label}</div>
@@ -351,12 +397,10 @@ export function CoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSlotP
           </div>
         ) : (
           state.groups.map(([workspace, allChats]) => {
-            const chats = allChats.filter((session) => !isPinnedSession(session));
-            if (state.trimmedQuery !== "" && allChats.length > 0 && chats.length === 0) return null;
+            const chats = allChats.filter((session) => !state.pinnedKeys.has(localPathKey(session.file)));
+            if (searching && allChats.length > 0 && chats.length === 0) return null;
             const cfg = state.projectConfigFor(workspace);
-            const collapsed =
-              state.trimmedQuery === "" &&
-              state.collapsedProjects.some((p) => sameLocalPath(p, workspace));
+            const collapsed = !searching && state.collapsedKeys.has(localPathKey(workspace));
             return (
               <CoreSidebarProjectSection
                 key={workspace}
@@ -423,6 +467,9 @@ export function CoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSlotP
           state.setAliasDraft(state.displayProjectName(workspace));
         }}
         onArchiveProject={state.handleArchiveProject}
+        archiveCount={projectMenuChats.length}
+        archivePending={pending}
+        filtering={searching}
         onRemoveProject={state.handleRemoveProject}
         onCloseProjectMenu={() => state.setProjectMenu(null)}
         threadMenu={state.threadMenu}
@@ -438,6 +485,6 @@ export function CoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSlotP
         onDeleteSession={state.handleDeleteSession}
         onCloseThreadMenu={() => state.setThreadMenu(null)}
       />
-    </>
+    </SidebarQuery.Provider>
   );
-}
+});

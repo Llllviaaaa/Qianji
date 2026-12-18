@@ -1,7 +1,7 @@
 import type { Context } from "@deepseek-ai/cordis";
 import { errorMessage } from "@qianji/protocol";
 import { useState } from "react";
-import { CheckCircle2, Clock, RefreshCw, X } from "lucide-react";
+import { CheckCircle2, RefreshCw, X } from "lucide-react";
 import { callHostRpc, openPluginPage, showToast, useFrontendService, useHostRpcQuery } from "@qianji/client";
 import type { RecoveryItem } from "./shared.ts";
 import "./style.css";
@@ -109,7 +109,7 @@ function RecoveryPage({ onClose }: { onClose?: () => void }) {
 
 export function apply(ctx: Context) {
   ctx.slots.register("hub.pages", {
-    id: "task-recovery:page", key: name, meta: { label: "任务恢复", icon: <Clock size={16} /> },
+    id: "task-recovery:page", key: name,
     component: ({ onClose }) => <RecoveryPage onClose={onClose} />,
   });
   ctx.composerService.registerSlashInterceptor({

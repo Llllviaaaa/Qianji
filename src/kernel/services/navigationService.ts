@@ -9,8 +9,6 @@
 import { Context, Service } from "@deepseek-ai/cordis";
 import {
   clampSize,
-  readStoredSidebarPinned,
-  readStoredSize,
   SIDEBAR_BOUNDS,
   SIDEBAR_WIDTH_KEY,
   writeStoredSidebarPinned,
@@ -24,9 +22,9 @@ import {
 } from "../../lib/shellBridge";
 import { useAppStore } from "../../store";
 import type { Toast } from "../../types";
+import { notifyDesktop, type DesktopNotice } from "../../notifications";
 import {
   bindNativeShellModeListener,
-  NavigationActionBus,
   normalizePluginPageId,
   routeKey,
   type BotTaskHandoffPayload,
@@ -39,7 +37,8 @@ import {
   type SidebarUiCommand,
   type UiShellMode,
 } from "./navigationTypes";
-import { publishSnapshot, ServiceEmitter, trackContextEffect } from "./shared";
+import { createNavigationState } from "./navigationState";
+import { publishSnapshot, trackContextEffect } from "./shared";
 
 export type {
   BotTaskHandoffPayload,
@@ -64,36 +63,7 @@ export class NavigationService extends Service {
 
   constructor(ctx: Context, options?: NavigationServiceOptions) {
     super(ctx, "navigationService");
-    const app = useAppStore.getState();
-    const initialDraft = app.sessionFile === null;
-    const initialRoute: NavigationRoute = app.sessionFile === null
-      ? { kind: "home", workspace: app.cwd }
-      : { kind: "session", cwd: app.cwd, file: app.sessionFile };
-
-    this.internal = {
-      shellMode: app.settings?.uiShellMode === "bot" ? "bot" : "agent",
-      syncedInitialSettingsMode: app.settings !== null,
-      activeBotHandoff: null,
-      handoffBannerText: null,
-      handoffBannerTimer: null,
-      activeRoute: initialRoute,
-      hubView: null,
-      draftMode: initialDraft,
-      settingsOpen: false,
-      settingsPage: "general",
-      sidebarVisible: readStoredSidebarPinned(),
-      sidebarWidth: typeof window !== "undefined"
-        ? readStoredSize(SIDEBAR_WIDTH_KEY, SIDEBAR_BOUNDS)
-        : SIDEBAR_BOUNDS.fallback,
-      backStack: [],
-      forwardStack: [],
-      forwardingShellBridge: false,
-      onSwitchSession: options?.onSwitchSession
-        ?? ((cwd, file) => useAppStore.getState().switchSession(cwd, file)),
-      snapshot: null as unknown as NavigationSnapshot,
-      emitter: new ServiceEmitter("navigationService"),
-      actions: new NavigationActionBus(),
-    };
+    this.internal = createNavigationState(options);
     this.internal.snapshot = this.computeSnapshot();
     writeStoredSidebarPinned(this.internal.sidebarVisible);
 
@@ -226,7 +196,14 @@ export class NavigationService extends Service {
     return trackContextEffect(this.ctx, rawUnsub);
   }
 
+  /** Every route is drawn on the Agent stage, so going to one uncovers it: no Bot stage, no settings. */
+  private uncoverStage(): void {
+    this.setShellMode("agent");
+    this.closeSettings();
+  }
+
   navigate(target: NavigationRoute, options?: { syncStore?: boolean }): void {
+    this.uncoverStage();
     const current = this.internal.activeRoute;
     const normalized: NavigationRoute = target.kind === "hub" && target.view.startsWith("plugin:")
       ? { kind: "plugin-page", pageId: normalizePluginPageId(target.view) }
@@ -241,6 +218,7 @@ export class NavigationService extends Service {
 
   goBack(options?: { syncStore?: boolean }): boolean {
     if (this.internal.backStack.length === 0) return false;
+    this.uncoverStage();
     const nextBack = [...this.internal.backStack];
     const target = nextBack.pop();
     if (!target) return false;
@@ -252,6 +230,7 @@ export class NavigationService extends Service {
 
   goForward(options?: { syncStore?: boolean }): boolean {
     if (this.internal.forwardStack.length === 0) return false;
+    this.uncoverStage();
     const nextForward = [...this.internal.forwardStack];
     const target = nextForward.pop();
     if (!target) return false;
@@ -268,6 +247,20 @@ export class NavigationService extends Service {
       route.kind !== "session" || !dropped.has(localPathKey(route.file));
     this.internal.backStack = this.internal.backStack.filter(keep);
     this.internal.forwardStack = this.internal.forwardStack.filter(keep);
+    // A hub overlays the current task. Detach that task without closing the hub
+    // or touching a different session selected while the removal was in flight.
+    const app = useAppStore.getState();
+    const current = this.internal.activeRoute;
+    const removed = app.sessionFile !== null && dropped.has(localPathKey(app.sessionFile));
+    if (this.internal.hubView !== null && removed) {
+      this.internal.draftMode = true;
+      this.syncDraftWorkspace(app.cwd);
+      app.prepareNewTask();
+    } else if (current.kind === "session" && !keep(current)) {
+      // Replace in place. navigate() would push the just-removed route back onto history.
+      this.applyRoute({ kind: "home", workspace: current.cwd || this.resolveDraftWorkspace() }, removed);
+      return;
+    }
     this.publish();
   }
 
@@ -453,6 +446,14 @@ export class NavigationService extends Service {
 
   showToast(message: string, kind: Toast["kind"] | "success" = "info"): void {
     useAppStore.getState().showToast(message, kind === "success" ? "info" : kind);
+  }
+
+  /**
+   * A desktop notification, shown only while the window is in the background and the user's
+   * notification settings allow it. Resolves to whether it was shown.
+   */
+  notifyDesktop(notice: DesktopNotice): Promise<boolean> {
+    return notifyDesktop(notice);
   }
 
   dismissToast(id: string): void {

@@ -17,6 +17,8 @@ import type {
 import { useBotUiState, useBotSnapshot } from "../botStore";
 import { botDataStore, botFeatureEpoch } from "../botUiAtoms";
 import { featuresOf } from "../botFeatures";
+import { botSettingsTabOfPage } from "../botSettingsNavigator";
+import { holdSharedSubscription } from "../sharedSubscription";
 import { useFeatureRpc } from "../botFeatureRpc";
 import {
   applyComputerEventNotification,
@@ -65,13 +67,16 @@ export function useComputerStudioRuntimeSync(ctx?: Context): void {
   const navState = useNavigationState(ctx);
   const botUi = useBotUiState();
   const liveView = featuresOf(useBotSnapshot()).liveView;
-  const shouldHydrate = navState?.shellMode === "bot" || botUi.modal !== null;
+  const onBotSettingsPage = navState?.settingsOpen === true && botSettingsTabOfPage(navState.settingsPage) !== null;
+  const shouldHydrate = navState?.shellMode === "bot" || botUi.modal !== null || onBotSettingsPage;
 
   useEffect(() => {
     syncComputerStudioFromBotSnapshot(botDataStore.get());
     if (rpcService === undefined) return undefined;
-    const offComputer = rpcService.onNotification("bot/computer", applyComputerEventNotification);
-    return () => offComputer();
+    // The stage and the Bot's Settings pages both ask for this; the notification is applied once.
+    return holdSharedSubscription(rpcService, "bot-computer", () =>
+      rpcService.onNotification("bot/computer", applyComputerEventNotification),
+    );
   }, [rpcService]);
 
   useEffect(() => {

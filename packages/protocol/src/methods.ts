@@ -1,4 +1,5 @@
 /** Host RPC parameters and results (ADR 0002). The host validates parameters at runtime. */
+import type { ScheduleOwner } from "./bot-roster.ts";
 import type { TaskPlanStep } from "./task-plan.ts";
 export interface HostInfoResult {
   version: string;
@@ -200,6 +201,8 @@ export interface SessionSearchParams {
   query: string;
   cwd?: string;
   includeArchived?: boolean;
+  /** Return only archived sessions, before applying the result limit. Overrides includeArchived. */
+  archivedOnly?: boolean;
   limit?: number;
 }
 
@@ -426,7 +429,7 @@ export type Frequency = "interval" | "hourly" | "daily" | "weekdays" | "weekly" 
 export const FREQUENCIES: readonly Frequency[] = ["interval", "hourly", "daily", "weekdays", "weekly", "once"];
 export type ScheduledRunStatus = "running" | "success" | "error" | "cancelled" | "timed-out" | "interrupted";
 
-export interface ScheduledTaskInfo {
+export interface ScheduledTaskInfo extends ScheduleOwner {
   id: string;
   name: string;
   prompt: string;
@@ -434,7 +437,6 @@ export interface ScheduledTaskInfo {
   frequency: Frequency;
   intervalMinutes?: number;
   runAt?: number;
-  scope?: "agent" | "bot";
   hour: number;
   minute: number;
   /** 0 = Sunday … 6 = Saturday. */
@@ -450,12 +452,11 @@ export interface ScheduledTaskInfo {
   running: boolean;
 }
 
-export interface ScheduledRunInfo {
+export interface ScheduledRunInfo extends ScheduleOwner {
   id: string;
   taskId: string;
   taskName: string;
   cwd?: string;
-  scope?: "agent" | "bot";
   trigger: "scheduled" | "manual";
   status: ScheduledRunStatus;
   startedAt: number;

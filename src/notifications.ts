@@ -6,6 +6,7 @@ import {
   type NotificationDraft,
 } from "./lib/notificationCenter";
 import type { NotificationPlan } from "./lib/eventNotifications";
+import { bringWindowForward, flashTaskbar } from "./lib/windowAttention";
 
 /** Toast and notification operations, kept out of the conversation module.
  *  The shell store still owns the fields so existing selectors keep working. */
@@ -28,6 +29,36 @@ let active: NoticeApi | null = null;
 export function showToast(message: string, kind: Toast["kind"] = "info") {
   active?.showToast(message, kind);
 }
+
+/** A desktop notification for something done while the window was in the background. */
+export interface DesktopNotice {
+  /** One per thing told about: a newer notice with the same id replaces the shown one. */
+  readonly id: string;
+  readonly title: string;
+  readonly body: string;
+  /** Runs after the window is brought forward when the notice is clicked. */
+  readonly onClick?: () => void;
+}
+
+/** Shows `notice` if notifications are on and the window is not in front; says whether it did. */
+export function notifyDesktop(notice: DesktopNotice): Promise<boolean> {
+  return active?.desktop(notice) ?? Promise.resolve(false);
+}
+
+/** Asked once, when there is something to show: the desktop shell grants it without a prompt. */
+async function notificationsAllowed(): Promise<boolean> {
+  if (typeof window === "undefined" || !("Notification" in window)) return false;
+  if (Notification.permission === "default") {
+    try {
+      await Notification.requestPermission();
+    } catch {
+      return false;
+    }
+  }
+  return Notification.permission === "granted";
+}
+
+const inFront = () => typeof document !== "undefined" && document.visibilityState === "visible" && document.hasFocus();
 
 export function createNotices(deps: NoticeDeps) {
   const systemNotifications = new Map<string, Notification>();
@@ -81,26 +112,50 @@ export function createNotices(deps: NoticeDeps) {
     return added;
   };
 
-  const notify = (id: string, title: string, body: string, approval = false) => {
+  const show = (id: string, title: string, body: string, onClick?: () => void): boolean => {
+    closeSystemNotification(id);
+    let notification: Notification;
+    try {
+      notification = new Notification(redactSensitiveText(title), { body: redactSensitiveText(body), tag: id });
+    } catch {
+      // An embedded webview may expose Notification without supporting the constructor.
+      return false;
+    }
+    systemNotifications.set(id, notification);
+    notification.onclose = () => systemNotifications.delete(id);
+    notification.onclick = () => {
+      closeSystemNotification(id);
+      void bringWindowForward().then(() => onClick?.());
+    };
+    return true;
+  };
+
+  const notify = async (id: string, title: string, body: string, approval = false) => {
     const settings = deps.get().settings;
     if (!settings?.notificationsEnabled) return;
     if (approval ? !settings.notifyOnApproval : !settings.notifyOnCompletion) return;
     if (settings.notifyOnlyWhenUnfocused && document.hasFocus()) return;
-    if (!("Notification" in window) || Notification.permission !== "granted") return;
-    closeSystemNotification(id);
-    const notification = new Notification(redactSensitiveText(title), { body: redactSensitiveText(body) });
-    systemNotifications.set(id, notification);
-    notification.onclose = () => systemNotifications.delete(id);
+    if (!(await notificationsAllowed())) return;
+    if (show(id, title, body)) void flashTaskbar();
+  };
+
+  const desktop = async (notice: DesktopNotice): Promise<boolean> => {
+    const settings = deps.get().settings;
+    if (!settings?.notificationsEnabled || !settings.notifyOnCompletion || inFront()) return false;
+    if (!(await notificationsAllowed()) || inFront()) return false;
+    if (!show(notice.id, notice.title, notice.body, notice.onClick)) return false;
+    void flashTaskbar();
+    return true;
   };
 
   const raise = (plan: NotificationPlan | null) => {
     if (!plan) return;
     if (addNotification(plan.draft)) {
-      notify(plan.draft.id, plan.osTitle, plan.osBody, plan.requiresApproval);
+      void notify(plan.draft.id, plan.osTitle, plan.osBody, plan.requiresApproval);
     }
   };
 
-  const api = { showToast, addNotification, raise, removeNotifications };
+  const api = { showToast, addNotification, raise, removeNotifications, desktop };
   active = api;
   return api;
 }

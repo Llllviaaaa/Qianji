@@ -16,7 +16,7 @@ import { FEATURE_SLOT_CATALOG } from "../packages/host/src/plugin-dev-catalog";
 import * as UiPrimitives from "../src/components/ui";
 
 const REPO_ROOT = resolve(__dirname, "..");
-const LEGACY_STYLES_WATERMARK = 4338;
+const LEGACY_STYLES_WATERMARK = 4247;
 
 function countPhysicalLines(relPath: string): number {
   const raw = readFileSync(join(REPO_ROOT, relPath), "utf8").replace(/\r\n/g, "\n").replace(/\n$/, "");
@@ -270,8 +270,8 @@ describe("Phase 5: Architectural guardrails, watermarks, ESLint gates & template
     }
   }, 90_000);
 
-  it("ensures session Markdown export is deduplicated in CoreShellMenubar, CoreShellTopbar, and useMicrokernelBootstrap", () => {
-    const menubarSource = readFileSync(join(REPO_ROOT, "src/builtin-plugins/core-shell/CoreShellMenubar.tsx"), "utf8");
+  it("ensures session Markdown export is deduplicated in CoreShellAppMenu, CoreShellTopbar, and useMicrokernelBootstrap", () => {
+    const menubarSource = readFileSync(join(REPO_ROOT, "src/builtin-plugins/core-shell/CoreShellAppMenu.tsx"), "utf8");
     const topbarSource = readFileSync(join(REPO_ROOT, "src/builtin-plugins/core-shell/CoreShellTopbar.tsx"), "utf8");
     const bootstrapSource = readFileSync(join(REPO_ROOT, "src/kernel/runtime/useMicrokernelBootstrap.ts"), "utf8");
     const appSource = readFileSync(join(REPO_ROOT, "src/App.tsx"), "utf8");
@@ -282,7 +282,7 @@ describe("Phase 5: Architectural guardrails, watermarks, ESLint gates & template
     assert.equal(
       menubarCalls.length,
       1,
-      `CoreShellMenubar.tsx must invoke requestExportMarkdown() in exactly one menu item (found ${menubarCalls.length})`,
+      `CoreShellAppMenu.tsx must invoke requestExportMarkdown() in exactly one menu item (found ${menubarCalls.length})`,
     );
     assert.equal(
       topbarCalls.length,

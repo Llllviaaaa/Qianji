@@ -1,25 +1,23 @@
 import { NativeConnectorSection } from "./BotNativeConnectorSections";
 import { backgroundModelAvailable, featuresOf } from "./botFeatures";
 /**
- * Primary content panes (`general` | `server` | `connectors` | `plugins`) +
+ * Primary content panes (`general` | `features` | `server` | `connectors`) +
  * delegation to `BotSettingsSecondaryPane` for the Bot Settings shell.
  */
 import { useState, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
-import { ArrowRight, CalendarClock, Moon, Monitor, Play, Sun } from "lucide-react";
-import { useAppStore, useFrontendService, useThemeState } from "@qianji/client";
+import { ArrowRight, CalendarClock, Play } from "lucide-react";
+import { useAppStore, useFrontendService } from "@qianji/client";
 import { Switch } from "@qianji/client-primitives";
-import type { BoundRenderFactoryFn } from "@qianji/client-slots";
 import { BotConnectorsConsole } from "./BotConnectorsConsole";
 import { BotFeatureCenter } from "./BotFeatureCenter";
-import { BotModelsSettingsPane, decodeBotModelKey, encodeBotModelKey } from "./BotModelsSettingsPane";
-import { BotPluginsSettingsPane } from "./BotPluginsSettingsPane";
+import { decodeBotModelKey, encodeBotModelKey } from "./botModelKey";
 import { BotSettingsSecondaryPane } from "./BotSettingsSecondaryPanes";
 import { VirtualServerConsole } from "./BotVirtualServerConsole";
 import {
   openBotScheduledModal,
-  openHostSettingsFromBot,
-  patchBotUi,
+  openBotSettings,
+  type BotSettingsTab,
   useBotController,
   useBotSnapshot,
   useBotUiState,
@@ -27,21 +25,17 @@ import {
 
 export function BotSettingsPaneContent({
   ctx,
-  renderFactory,
-  onClose,
+  tab,
 }: {
   readonly ctx?: Context;
-  readonly renderFactory?: BoundRenderFactoryFn;
-  readonly onClose: () => void;
+  readonly tab: BotSettingsTab;
 }): ReactElement {
   const ui = useBotUiState();
   const snapshot = useBotSnapshot();
   const flags = featuresOf(snapshot);
   const ctrl = useBotController(ctx);
-  const themeService = useFrontendService("themeService", ctx);
   const navigationService = useFrontendService("navigationService", ctx);
   const workspaceService = useFrontendService("workspaceService", ctx);
-  const themeSnap = useThemeState(ctx);
   const appSettings = useAppStore((s) => s.settings);
   const saveAppSettings = useAppStore((s) => s.saveSettings);
 
@@ -56,7 +50,8 @@ export function BotSettingsPaneContent({
     const clean = nextDir.trim();
     setWsDraft(clean);
     if (!await ctrl.configureBot({ workspaceDir: clean })) return;
-    if (appSettings !== null) {
+    // The app setting is the first Bot's folder.
+    if (appSettings !== null && snapshot.botId === undefined) {
       await saveAppSettings({ ...appSettings, botWorkspaceDir: clean });
     }
     navigationService?.showToast(
@@ -65,38 +60,23 @@ export function BotSettingsPaneContent({
     );
   };
 
-  const rawThemeId = themeSnap?.themeId ?? "";
-  const activeThemeMode =
-    rawThemeId === "light" || rawThemeId === "dark" || rawThemeId === "system"
-      ? rawThemeId
-      : (themeSnap?.resolvedScheme ?? "light") === "light"
-        ? "light"
-        : "dark";
   const closeToTray = appSettings?.closeToTrayInBotMode ?? true;
   const availableModels = ui.availableModels;
   const pacing = snapshot.pacing;
   const modelCfg = snapshot.modelConfig;
 
-  if (ui.settingsTab === "models") {
-    return <BotModelsSettingsPane ctx={ctx} renderFactory={renderFactory} />;
-  }
+  if (tab === "features") return <BotFeatureCenter ctx={ctx} />;
 
-  if (ui.settingsTab === "features") return <BotFeatureCenter ctx={ctx} />;
-
-  if (ui.settingsTab === "server") {
+  if (tab === "server") {
     return <VirtualServerConsole ctx={ctx} />;
   }
 
-  if (ui.settingsTab === "connectors") {
+  if (tab === "connectors") {
     return <BotConnectorsConsole ctx={ctx} />;
   }
 
-  if (ui.settingsTab === "plugins") {
-    return <BotPluginsSettingsPane ctx={ctx} />;
-  }
-
-  if (ui.settingsTab !== "general") {
-    return <BotSettingsSecondaryPane ctx={ctx} onClose={onClose} />;
+  if (tab !== "general") {
+    return <BotSettingsSecondaryPane ctx={ctx} tab={tab} />;
   }
 
   return (
@@ -104,11 +84,11 @@ export function BotSettingsPaneContent({
       {/* 1. Identity & Appearance */}
       <section className="qj-bset-group">
         <div className="qj-bset-group-head">
-          <span className="qj-bset-group-title">身份与界面偏好</span>
+          <span className="qj-bset-group-title">身份</span>
           <button
             type="button"
             className="qj-bset-text-link"
-            onClick={() => patchBotUi({ settingsTab: "voice" })}
+            onClick={() => openBotSettings("voice")}
           >
             <span>定制虚拟形象</span>
             <ArrowRight size={12.5} />
@@ -127,45 +107,12 @@ export function BotSettingsPaneContent({
               key={snapshot.profile.displayName}
               defaultValue={snapshot.profile.displayName}
               onBlur={(e) => {
-                const displayName = e.target.value.trim() || "千机";
+                const displayName = e.target.value.trim() || (snapshot.botId ? snapshot.profile.displayName : "千机");
                 if (displayName !== snapshot.profile.displayName) void ctrl.updateProfile({ displayName });
               }}
               onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) e.currentTarget.blur(); }}
               className="qj-bset-input sm"
             />
-          </div>
-
-          <div className="qj-bset-row">
-            <div className="qj-bset-row-copy">
-              <div className="qj-bset-row-title">外观模式</div>
-              <div className="qj-bset-row-desc">
-                同步切换千机 Agent 工作台与 Bot 形态配色，或{" "}
-                <button
-                  type="button"
-                  className="qj-bset-inline-jump"
-                  onClick={() => openHostSettingsFromBot(navigationService, "appearance")}
-                >
-                  定制主题与字号 ↗
-                </button>
-              </div>
-            </div>
-            <div className="qj-bset-seg" role="group" aria-label="外观模式切换">
-              {([
-                ["light", "浅色", Sun],
-                ["dark", "深色", Moon],
-                ["system", "系统", Monitor],
-              ] as const).map(([mode, label, Icon]) => (
-                <button
-                  key={mode}
-                  type="button"
-                  className={`qj-bset-seg-btn${activeThemeMode === mode ? " active" : ""}`}
-                  onClick={() => void themeService?.setTheme(mode)}
-                >
-                  <Icon size={12.5} />
-                  <span>{label}</span>
-                </button>
-              ))}
-            </div>
           </div>
 
           <div className="qj-bset-row">
@@ -183,26 +130,6 @@ export function BotSettingsPaneContent({
               }}
             />
           </div>
-          <div className="qj-bset-row">
-            <div className="qj-bset-row-copy">
-              <div className="qj-bset-row-title">千机应用更新</div>
-              <button type="button" className="qj-bset-text-link"
-                onClick={() => window.dispatchEvent(new Event("qianji:open-update-center"))}>
-                检查更新 <ArrowRight size={12} />
-              </button>
-            </div>
-            <select className="qj-bset-select compact" aria-label="应用更新方式"
-              value={appSettings?.desktopUpdateMode ?? "auto"}
-              onChange={({ target: { value } }) => {
-                if (appSettings && (value === "notify" || value === "auto" || value === "manual")) {
-                  void saveAppSettings({ ...appSettings, desktopUpdateMode: value });
-                }
-              }}>
-              <option value="auto">自动下载，提醒安装</option>
-              <option value="notify">仅提醒</option>
-              <option value="manual">手动检查</option>
-            </select>
-          </div>
         </div>
       </section>
 
@@ -213,7 +140,7 @@ export function BotSettingsPaneContent({
           <button
             type="button"
             className="qj-bset-text-link"
-            onClick={() => patchBotUi({ settingsTab: "models" })}
+            onClick={() => openBotSettings("models")}
           >
             <span>配置模型供应商与密钥</span>
             <ArrowRight size={12.5} />
@@ -223,11 +150,11 @@ export function BotSettingsPaneContent({
         <div className="qj-bset-card qj-bset-card-pad">
           {availableModels.length === 0 && (
             <div className="qj-bset-callout">
-              <span>当前尚未配置可用模型密钥，可在分身设置内直接添加 API 密钥或自定义服务商。</span>
+              <span>当前尚未配置可用模型密钥，请先在「模型」中添加 API 密钥或自定义服务商。</span>
               <button
                 type="button"
                 className="qj-bset-btn soft xs"
-                onClick={() => patchBotUi({ settingsTab: "models" })}
+                onClick={() => openBotSettings("models")}
               >
                 去配置密钥
               </button>
@@ -239,6 +166,7 @@ export function BotSettingsPaneContent({
               <span className="qj-bset-field-label">主力对话与理解模型</span>
               <select
                 aria-label="主力对话模型"
+                data-testid="bot-primary-model-select"
                 value={encodeBotModelKey(modelCfg.primary)}
                 onChange={(e) => {
                   const nextPrimary = decodeBotModelKey(e.target.value);
@@ -259,6 +187,7 @@ export function BotSettingsPaneContent({
               <span className="qj-bset-field-label">{flags.patrol ? "后台轻巡检模型" : "后台总结模型"}</span>
               <select
                 aria-label={flags.patrol ? "后台轻巡检模型" : "后台总结模型"}
+                data-testid={flags.patrol ? "bot-patrol-model-select" : "bot-background-model-select"}
                 value={encodeBotModelKey(modelCfg.patrol)}
                 onChange={(e) => {
                   const nextPatrol = decodeBotModelKey(e.target.value);

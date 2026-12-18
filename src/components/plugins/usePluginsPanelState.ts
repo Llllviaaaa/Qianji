@@ -159,14 +159,10 @@ export function usePluginsPanelState(cwd: string, form?: AppSettings, initialExp
   }, [plugins, search]);
 
   const counts = useMemo(() => {
-    const bundledCount = matching.filter((item) => isBundledFeaturePlugin(item)).length;
-    const coreCount = matching.filter((item) => item.tier === "builtin" && CORE_EXTENSION_SET.has(item.id)).length;
     const userCount = matching.filter((item) => item.tier === "user").length;
     const wsCount = matching.filter((item) => item.tier === "workspace").length;
     return {
       all: matching.length,
-      bundled: bundledCount,
-      builtin: coreCount,
       user: userCount,
       workspace: wsCount,
     };
@@ -180,9 +176,7 @@ export function usePluginsPanelState(cwd: string, form?: AppSettings, initialExp
     const core: PluginInfo[] = [];
     const system: PluginInfo[] = [];
     for (const item of matching) {
-      if (filter === "bundled" && !isBundledFeaturePlugin(item)) continue;
-      else if (filter === "builtin" && (item.tier !== "builtin" || !CORE_EXTENSION_SET.has(item.id))) continue;
-      else if ((filter === "user" || filter === "workspace") && item.tier !== filter) continue;
+      if (filter !== "all" && item.tier !== filter) continue;
       if (item.tier === "user" || item.tier === "workspace") installed.push(item);
       else if (CORE_EXTENSION_SET.has(item.id)) core.push(item);
       else if (isBundledFeaturePlugin(item)) bundled.push(item);

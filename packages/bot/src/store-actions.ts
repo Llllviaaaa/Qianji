@@ -21,6 +21,7 @@ import {
   buildDefaultGoalViewPrefs,
   buildDefaultPacingConfig,
   DEFAULT_FEED_INSTRUCTIONS,
+  normalizeAvatarPreset,
   type PersistedBotState,
 } from "./defaults.ts";
 import {
@@ -84,7 +85,24 @@ function readSavedBotState(path: string): PersistedBotState | undefined {
   if (!isRecord(value) || value.version !== 2 || typeof value.mainSessionId !== "string") {
     throw new Error("无法识别分身数据版本，已保留原始 state.json");
   }
-  return value as unknown as PersistedBotState;
+  return dropChannelFields(value as unknown as PersistedBotState);
+}
+
+/**
+ * Earlier versions let a side chat be a channel with a group, a colour and standing instructions.
+ * Every side chat is now a session under its Bot, so those fields are dropped when read.
+ */
+function dropChannelFields(state: PersistedBotState): PersistedBotState {
+  const legacy = state as PersistedBotState & { sideGroups?: unknown };
+  delete legacy.sideGroups;
+  for (const thread of state.sideThreads ?? []) {
+    const old = thread as typeof thread & Record<"kind" | "instructions" | "color" | "groupId", unknown>;
+    delete old.kind;
+    delete old.instructions;
+    delete old.color;
+    delete old.groupId;
+  }
+  return state;
 }
 
 export async function loadOrCreatePersistedBotState(params: {
@@ -94,10 +112,12 @@ export async function loadOrCreatePersistedBotState(params: {
   botWorkspaceDir: string;
   botSessionIds: Set<string>;
   config: BotStoreConfig;
+  /** Attach what the Bot shares with others before anything reads the state. */
+  adopt?: (state: PersistedBotState) => PersistedBotState;
 }): Promise<PersistedBotState> {
   const { stateFile, sessions, botWorkspaceDir, botSessionIds, config } = params;
   const fallbackModel = () => config.defaultModel?.();
-  const { current } = params;
+  const { current, adopt = (state) => state } = params;
   if (current) {
     const session = await ensureMainBotSession(sessions, botWorkspaceDir, botSessionIds, current.mainSessionId,
       () => current.modelConfig?.primary ?? fallbackModel());
@@ -105,12 +125,15 @@ export async function loadOrCreatePersistedBotState(params: {
     return current;
   }
 
-  const parsed = readSavedBotState(stateFile);
-  if (parsed) {
+  const saved = readSavedBotState(stateFile);
+  if (saved) {
+    const parsed = adopt(saved);
     const resolveModel = () => parsed.modelConfig?.primary ?? fallbackModel();
     parsed.connectorConfigs = ensureBotWorkspaceDefaults(parsed.connectorConfigs ?? buildDefaultConnectorsConfig());
     const mainSession = await ensureMainBotSession(sessions, botWorkspaceDir, botSessionIds, parsed.mainSessionId, resolveModel);
     parsed.mainSessionId = mainSession.id;
+    // An avatar saved by an earlier version (three characters) becomes the coat that came closest.
+    parsed.profile.avatarPreset = normalizeAvatarPreset(parsed.profile.avatarPreset);
     reconcileBotDiscoveryState(parsed);
     sanitizeApprovalHistory(parsed);
     parsed.activityGroups = regroupAndSanitizeActivities(parsed.activityGroups ?? []);
@@ -132,12 +155,12 @@ export async function loadOrCreatePersistedBotState(params: {
     return parsed;
   }
   const mainSession = await ensureMainBotSession(sessions, botWorkspaceDir, botSessionIds, undefined, fallbackModel);
-  const fresh = buildDefaultBotState({
+  const fresh = adopt(buildDefaultBotState({
     mainSessionId: mainSession.id,
     defaultCwd: botWorkspaceDir,
     displayName: config.displayName,
     avatarPreset: config.avatarPreset,
-  });
+  }));
   applyBotConfigOverlay(fresh, config);
   return fresh;
 }
@@ -169,7 +192,7 @@ export function createSideChatRecord(params: {
     session.setModel({ provider: defaultModel.provider, model: defaultModel.model });
   }
   botSessionIds.add(session.id);
-  const resolvedTitle = title?.trim() || `新旁聊 · ${formatClock()}`;
+  const resolvedTitle = title?.trim() || `新会话 · ${formatClock()}`;
   session.append("label", { title: resolvedTitle });
   const info: BotSideThreadInfo = {
     id: `side-${randomUUID().slice(0, 8)}`,
@@ -251,7 +274,6 @@ export function buildBotSnapshotResult(params: {
       ...t,
       sessionFile: t.sessionFile.startsWith("bot-harness:") ? t.sessionFile : `bot-harness:${t.sessionId}`,
     })),
-    sideGroups: st.sideGroups ?? [],
     soulContent,
     soulUpdatedAt: st.soulUpdatedAt,
     memoryUpdatedAt,

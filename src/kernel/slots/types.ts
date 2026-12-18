@@ -120,6 +120,13 @@ export interface RenderSlotOptions {
   readonly compact?: boolean;
   /** Optional fallback element when no candidate matches (or a session-scoped slot has no sessionId). */
   readonly fallback?: ReactNode;
+  /** `"list"` slots only: wraps each entry's output, to put host chrome around one contribution. */
+  readonly wrapEntry?: (
+    entry: { readonly id: string; readonly pluginId: string; readonly meta?: SlotEntryMeta },
+    node: ReactNode,
+  ) => ReactNode;
+  /** `"list"` slots only: host-drawn items listed among the entries by `order`, ahead of entries of equal order. */
+  readonly hostItems?: readonly { readonly key: string; readonly order: number; readonly node: ReactNode }[];
 }
 
 export interface RenderSlotChainOptions {
@@ -229,7 +236,7 @@ export type SlotComponentProps<
     readonly selected?: TSelected;
   };
 
-/** How a keyed entry names itself where the host lists it: pane switcher, bottom tabs, settings and page navigation. */
+/** How an entry names itself where the host lists it: pane switcher, bottom tabs, settings, page navigation and sidebar. */
 export interface SlotEntryMeta {
   readonly label?: string;
   readonly icon?: ReactNode;
@@ -237,6 +244,8 @@ export interface SlotEntryMeta {
   readonly heading?: string;
   readonly subtitle?: string;
   readonly wide?: boolean;
+  /** Settings pages: the section of the Settings sidebar that lists the page (default `扩展`). */
+  readonly group?: string;
 }
 
 export interface SlotRegistrationInput<

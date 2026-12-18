@@ -4,6 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { renderResolvedMarkup } from "./support/renderResolvedMarkup";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Context } from "@deepseek-ai/cordis";
@@ -98,7 +99,7 @@ async function createSettingsAndSidebarHarness() {
   return { root, registry };
 }
 
-function renderWithExtensionFixtures(cwd: string, element: ReactElement): string {
+function renderWithExtensionFixtures(cwd: string, element: ReactElement): Promise<string> {
   const client = createQueryClient();
   const samplePlugins: PluginInfo[] = [
     {
@@ -153,7 +154,7 @@ function renderWithExtensionFixtures(cwd: string, element: ReactElement): string
   client.setQueryData(queryKeys.plugins(cwd), samplePlugins);
   client.setQueryData(queryKeys.mcpStatus(), []);
   client.setQueryData(queryKeys.skills(cwd), sampleSkills);
-  return renderToStaticMarkup(createElement(QueryClientProvider, { client }, element));
+  return renderResolvedMarkup(createElement(QueryClientProvider, { client }, element));
 }
 
 describe("Unified Plugins Hub, MCP and Skills navigation", () => {
@@ -203,7 +204,7 @@ describe("Unified Plugins Hub, MCP and Skills navigation", () => {
       );
     };
 
-    const mcpHtml = renderSettingsFor("mcp");
+    const mcpHtml = await renderSettingsFor("mcp");
     expect(mcpHtml).toContain("扩展插件");
     expect(mcpHtml).not.toContain('aria-label="扩展能力模块"');
     expect(mcpHtml).not.toContain("打开 MCP 服务面板");
@@ -213,21 +214,21 @@ describe("Unified Plugins Hub, MCP and Skills navigation", () => {
     expect(mcpHtml).toContain("高级能力探测（Resources · Prompts）");
     expect(mcpHtml).not.toContain("搜索技能、/skill 命令或插件来源…");
 
-    const skillsHtml = renderSettingsFor("skills");
+    const skillsHtml = await renderSettingsFor("skills");
     expect(skillsHtml).not.toContain('aria-label="扩展能力模块"');
     expect(skillsHtml).toContain("插件附带 1 项");
     expect(skillsHtml).toContain("搜索技能、/skill 命令或插件来源…");
     expect(skillsHtml).toContain("插件 · demo-pack");
     expect(skillsHtml).not.toContain("工具调用安全确认");
 
-    const pluginsHtml = renderSettingsFor("plugins");
+    const pluginsHtml = await renderSettingsFor("plugins");
     expect(pluginsHtml).toContain("扩展插件");
     expect(pluginsHtml).not.toContain('aria-label="扩展能力模块"');
-    expect(pluginsHtml).toContain("官方插件");
+    expect(pluginsHtml).not.toContain("官方插件");
     expect(pluginsHtml).toContain("项目级");
   });
 
-  it("renders a single 扩展插件 sidebar button in CoreSidebarPrimaryNav wired to main-stage navigation", async () => {
+  it("renders a single 扩展插件 sidebar row wired to main-stage navigation", async () => {
     const { root, registry } = await createSettingsAndSidebarHarness();
     root.navigationService.setHubView("plugins");
 
@@ -237,16 +238,16 @@ describe("Unified Plugins Hub, MCP and Skills navigation", () => {
           SlotKernelProvider,
           { registry, ctx: root },
           createElement(SlotHost, {
-            slotKey: "sidebar.nav",
-            kind: "list",
+            slotKey: "shell.sidebar",
+            kind: "single",
             scope: "root",
-            props: { cwd: "/repo", sessionFile: null, activeView: "plugins" },
+            props: { visible: true, width: 260 },
           }),
         ),
       ),
     );
-    expect(navHtml).toContain("扩展插件");
-    expect(navHtml).toContain("nav-item active");
+    expect(navHtml.match(/>扩展插件</g)).toHaveLength(1);
+    expect(navHtml).toContain('class="nav-item active" aria-current="page"');
     expect(navHtml).not.toContain("MCP 服务");
     expect(navHtml).not.toContain(">技能<");
   });
@@ -257,8 +258,7 @@ describe("Unified Plugins Hub, MCP and Skills navigation", () => {
     })));
     expect(hubHtml).not.toContain('aria-label="扩展能力模块"');
     expect(hubHtml).toContain("全部");
-    expect(hubHtml).toContain("官方插件");
-    expect(hubHtml).toContain("核心能力");
+    expect(hubHtml).not.toContain("官方插件");
     expect(hubHtml).toContain("已安装");
     expect(hubHtml).toContain("项目级");
   });

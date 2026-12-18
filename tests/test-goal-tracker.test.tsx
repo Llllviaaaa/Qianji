@@ -208,6 +208,7 @@ async function setupGoalHost(options?: {
         handlers.delete(methodName);
       };
     }
+    around(): () => void { return () => undefined; }
     methods(): string[] {
       return [...handlers.keys()];
     }

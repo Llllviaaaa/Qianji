@@ -1,7 +1,7 @@
 import type { Context } from "@deepseek-ai/cordis";
 import { errorMessage } from "@qianji/protocol";
 import { useState } from "react";
-import { Search, X } from "lucide-react";
+import { X } from "lucide-react";
 import { callHostRpc, openPluginPage, useFrontendService, useHostRpcQuery, useNavigationState } from "@qianji/client";
 import { SessionArea, SlotHost } from "@qianji/client-slots";
 import { busy, scopes, states, verdicts, type Preview, type Review, type State } from "./shared.ts";
@@ -116,7 +116,7 @@ function ReviewPanel({ sessionId, cwd }: { sessionId: string; cwd?: string }) {
 
 export function apply(ctx: Context) {
   ctx.slots.register("hub.pages", {
-    id: "deep-review:page", key: name, meta: { label: "深度审查", icon: <Search size={16} /> },
+    id: "deep-review:page", key: name,
     component: ({ sessionFile, cwd, onClose }) => <section aria-label="深度审查" className="dr-page">
       <main>
         <header><h2>深度审查</h2><button aria-label="返回会话" onClick={onClose}><X size={16} /></button></header>

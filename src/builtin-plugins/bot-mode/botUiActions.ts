@@ -1,15 +1,15 @@
 /** UI actions that more than one Bot view triggers. */
 import { useEffect } from "react";
 import { patchBotUi, type BotUiState } from "./botUiAtoms";
+import { openBotSettings } from "./botUiModals";
 
 /** Leave a connector's detail view, returning to the settings tab it was opened from. */
 export function closeBotConnectorDrilldown(originTab: BotUiState["connectorOriginTab"]): void {
-  const cleared = { activeConnectorId: null, connectorOriginTab: null, serverFeedback: null };
   if (originTab !== null && originTab !== "connectors") {
-    patchBotUi({ settingsTab: originTab, ...cleared });
+    openBotSettings(originTab);
     return;
   }
-  patchBotUi(cleared);
+  patchBotUi({ activeConnectorId: null, connectorOriginTab: null, serverFeedback: null });
 }
 
 /** Close a modal layer on Escape, before the layers beneath it see the key. */

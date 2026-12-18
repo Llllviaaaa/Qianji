@@ -18,8 +18,10 @@ export interface BotPromptBuildInput {
   activeModel?: { readonly provider: string; readonly model: string };
   scheduledTasks?: readonly ScheduledTask[];
   localSessionGranted?: boolean;
-  /** Set when the turn runs in a channel that has its own instructions. */
-  channel?: { readonly name: string; readonly instructions: string };
+  /** False for the Bots that do not own the patrol. Default true. */
+  runsPatrol?: boolean;
+  /** The other Bots this chat may ask or hand work to; none when it is too deep in a chain. */
+  peers?: ReadonlyArray<{ name: string; purpose: string }>;
   now?: Date;
 }
 
@@ -150,7 +152,7 @@ export function buildBotSystemPrompt(input: BotPromptBuildInput): string {
     .join("\n");
   const scheduledSection = [
     "<scheduled_routines>",
-    available?.patrol !== false && heartbeatLine,
+    available?.patrol !== false && input.runsPatrol !== false && heartbeatLine,
     available?.schedule !== false && (routineLines || "- 暂无自定义预定任务（用户提出定时提醒、早报、周期检查时，请主动调用 `bot_manage_schedule` 创建）"),
     available?.schedule !== false && ("提示：支持通过 `bot_manage_schedule` 执行 `create`（支持 `daily`/`weekdays`/`weekly`/`hourly`/`interval` 及 `once` + `delayMinutes`/`runAtIso`）、`list`、`toggle`、`update`、`delete`、`run_now`。"),
     "</scheduled_routines>",
@@ -215,16 +217,22 @@ export function buildBotSystemPrompt(input: BotPromptBuildInput): string {
         ].join("\n")
       : "";
 
-  const channelSection = input.channel
-    ? `<channel>\n当前对话是频道「#${input.channel.name}」。以下频道说明只在本频道生效：\n${input.channel.instructions}\n</channel>`
-    : "";
+  const peers = input.peers ?? [];
+  const peersSection = peers.length === 0 ? "" : [
+    "<other_bots>",
+    "用户还有这些 Bot，各管一摊：",
+    ...peers.map((p) => `- ${p.name}${p.purpose ? `：${p.purpose}` : ""}`),
+    "某件事明显归它们管、或者需要它们的意见时：用 `bot_ask` 问一句并等回答；用 `bot_handoff` 把整件事交给它，做完后结果会送回这里。",
+    "用户明确交给你的事自己做，不要随手推出去；转交前想清楚对方是否更合适，并把背景写全。",
+    "</other_bots>",
+  ].join("\n");
 
   return [
     companionIdentity,
     activeModelSection,
     soulSection,
+    peersSection,
     profileSection,
-    channelSection,
     scheduledSection,
     awarenessSection,
     safetySection,

@@ -15,7 +15,7 @@
 
 .pi-iui-card {
   border: 1px solid var(--muse-divider, var(--border));
-  border-radius: 18px;
+  border-radius: var(--qj-radius-lg);
   background: var(--panel);
   color: var(--text);
   box-shadow: var(--muse-elevation-pill);
@@ -28,7 +28,7 @@
 }
 
 .pi-iui-card-inline.is-artifact-collapsed {
-  border-radius: 14px;
+  border-radius: var(--qj-radius-lg);
 }
 
 .pi-iui-card-inline.is-artifact-collapsed > .pi-iui-header {
@@ -54,11 +54,11 @@
   gap: 4px;
   height: 26px;
   padding: 0 8px;
-  border-radius: 6px;
+  border-radius: var(--qj-radius-xs);
   border: 1px solid var(--border);
   background: var(--panel);
   color: var(--text-2);
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
   cursor: pointer;
   transition: background 120ms ease, color 120ms ease;
 }
@@ -75,7 +75,7 @@
 }
 
 .pi-iui-card-canvas {
-  border-radius: 16px;
+  border-radius: var(--qj-radius-lg);
 }
 
 .pi-iui-card-canvas[data-widget-engine="html"] {
@@ -138,7 +138,7 @@
   justify-content: center;
   width: 26px;
   height: 26px;
-  border-radius: 6px;
+  border-radius: var(--qj-radius-xs);
   border: 1px solid var(--border);
   background: var(--panel);
   color: var(--accent);
@@ -161,7 +161,7 @@
 
 .pi-iui-title {
   margin: 0;
-  font-size: 13.5px;
+  font-size: var(--qj-fs-md);
   font-weight: 600;
   line-height: 1.35;
   color: var(--text);
@@ -169,10 +169,10 @@
 }
 
 .pi-iui-engine-tag {
-  font-size: 10.5px;
+  font-size: var(--qj-fs-2xs);
   line-height: 1;
   padding: 3px 6px;
-  border-radius: 4px;
+  border-radius: var(--qj-radius-2xs);
   background: var(--panel-soft);
   border: 1px solid var(--border);
   color: var(--text-3);
@@ -180,10 +180,10 @@
 }
 
 .pi-iui-live-pill {
-  font-size: 10.5px;
+  font-size: var(--qj-fs-2xs);
   line-height: 1;
   padding: 3px 6px;
-  border-radius: 4px;
+  border-radius: var(--qj-radius-2xs);
   background: color-mix(in srgb, var(--accent) 14%, transparent);
   color: var(--accent);
   font-weight: 500;
@@ -191,7 +191,7 @@
 
 .pi-iui-subtitle {
   margin: 0;
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
   line-height: 1.4;
   color: var(--text-3);
   overflow: hidden;
@@ -212,7 +212,7 @@
   display: inline-flex;
   align-items: center;
   padding: 2px;
-  border-radius: 6px;
+  border-radius: var(--qj-radius-xs);
   background: var(--panel-soft);
   border: 1px solid var(--border);
   gap: 1px;
@@ -226,10 +226,10 @@
   height: 22px;
   padding: 0 7px;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--qj-radius-2xs);
   background: transparent;
   color: var(--text-2);
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
@@ -245,7 +245,7 @@
 .pi-iui-seg-btn.is-active {
   background: var(--panel);
   color: var(--text);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  box-shadow: 0 1px 2px var(--qj-black-04);
 }
 
 .pi-iui-icon-btn,
@@ -256,11 +256,11 @@
   gap: 4px;
   height: 26px;
   padding: 0 8px;
-  border-radius: 6px;
+  border-radius: var(--qj-radius-xs);
   border: 1px solid var(--border);
   background: var(--panel);
   color: var(--text-2);
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
   font-weight: 500;
   cursor: pointer;
   transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
@@ -304,14 +304,14 @@
 
 .pi-iui-block-title {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   font-weight: 600;
   color: var(--text-2);
   letter-spacing: 0.01em;
 }
 
 .pi-iui-block-subtitle {
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
   color: var(--text-3);
   font-variant-numeric: tabular-nums;
 }
@@ -328,7 +328,7 @@
   flex-direction: column;
   gap: 6px;
   padding: 9px 11px;
-  border-radius: 8px;
+  border-radius: var(--qj-radius-sm);
   border: 1px solid var(--border);
   background: color-mix(in srgb, var(--panel-soft) 45%, var(--panel));
 }
@@ -341,13 +341,13 @@
 }
 
 .pi-iui-control-label {
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   font-weight: 500;
   color: var(--text-2);
 }
 
 .pi-iui-control-value {
-  font-size: 12.5px;
+  font-size: var(--qj-fs-sm);
   font-weight: 600;
   color: var(--text);
   font-variant-numeric: tabular-nums;
@@ -355,12 +355,12 @@
 }
 
 .pi-iui-control-unit {
-  font-size: 11px;
+  font-size: var(--qj-fs-2xs);
   color: var(--text-3);
 }
 
 .pi-iui-control-help {
-  font-size: 11px;
+  font-size: var(--qj-fs-2xs);
   color: var(--text-3);
   line-height: 1.35;
 }
@@ -376,11 +376,11 @@
   width: 100%;
   height: 30px;
   padding: 0 9px;
-  border-radius: 6px;
+  border-radius: var(--qj-radius-xs);
   border: 1px solid var(--border-strong, var(--border));
   background: var(--panel);
   color: var(--text);
-  font-size: 12.5px;
+  font-size: var(--qj-fs-sm);
   font-variant-numeric: tabular-nums;
   outline: none;
   transition: border-color 120ms ease;
@@ -412,7 +412,7 @@
   width: 34px;
   height: 19px;
   padding: 0;
-  border-radius: 999px;
+  border-radius: var(--qj-radius-pill);
   border: 1px solid var(--border-strong, var(--border));
   background: var(--panel-strong, var(--panel-soft));
   cursor: pointer;
@@ -432,7 +432,7 @@
   width: 13px;
   height: 13px;
   border-radius: 50%;
-  background: #ffffff;
+  background: var(--qj-gray-0);
   transition: transform 140ms ease;
 }
 
@@ -452,7 +452,7 @@
   flex-direction: column;
   gap: 3px;
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: var(--qj-radius-sm);
   border: 1px solid var(--border);
   background: var(--panel);
 }
@@ -471,12 +471,12 @@
 }
 
 .pi-iui-stat-label {
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
   color: var(--text-3);
 }
 
 .pi-iui-stat-value {
-  font-size: 18px;
+  font-size: var(--qj-fs-2xl);
   font-weight: 600;
   line-height: 1.25;
   color: var(--text);
@@ -485,14 +485,14 @@
 }
 
 .pi-iui-stat-caption {
-  font-size: 11px;
+  font-size: var(--qj-fs-2xs);
   color: var(--text-3);
 }
 
 /* Charts */
 .pi-iui-chart-block {
   padding: 11px 13px;
-  border-radius: 8px;
+  border-radius: var(--qj-radius-sm);
   border: 1px solid var(--border);
   background: color-mix(in srgb, var(--panel-soft) 35%, var(--panel));
 }
@@ -514,7 +514,7 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
 }
 
 .pi-iui-bar-label {
@@ -526,19 +526,19 @@
   color: var(--text);
   font-variant-numeric: tabular-nums;
   font-family: var(--code-font);
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
 }
 
 .pi-iui-bar-track {
   height: 7px;
-  border-radius: 999px;
+  border-radius: var(--qj-radius-pill);
   background: var(--panel-strong, var(--border));
   overflow: hidden;
 }
 
 .pi-iui-bar-fill {
   height: 100%;
-  border-radius: 999px;
+  border-radius: var(--qj-radius-pill);
   background: var(--accent);
   transition: width 180ms ease;
 }
@@ -564,7 +564,7 @@
 
 .pi-iui-svg-axis {
   fill: var(--text-3);
-  font-size: 10.5px;
+  font-size: var(--qj-fs-2xs);
   font-variant-numeric: tabular-nums;
 }
 
@@ -583,12 +583,12 @@
 
 .pi-iui-donut-total-label {
   fill: var(--text-3);
-  font-size: 10.5px;
+  font-size: var(--qj-fs-2xs);
 }
 
 .pi-iui-donut-total-value {
   fill: var(--text);
-  font-size: 13px;
+  font-size: var(--qj-fs-sm);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -605,8 +605,8 @@
   align-items: center;
   gap: 8px;
   padding: 4px 6px;
-  border-radius: 5px;
-  font-size: 12px;
+  border-radius: var(--qj-radius-xs);
+  font-size: var(--qj-fs-xs);
 }
 
 .pi-iui-donut-legend-row.is-active {
@@ -629,7 +629,7 @@
   color: var(--text);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
 }
 
 /* Table */
@@ -639,7 +639,7 @@
   gap: 5px;
   height: 26px;
   padding: 0 8px;
-  border-radius: 6px;
+  border-radius: var(--qj-radius-xs);
   border: 1px solid var(--border);
   background: var(--panel);
   color: var(--text-3);
@@ -649,7 +649,7 @@
   border: 0;
   background: transparent;
   color: var(--text);
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
   outline: none;
   width: 128px;
 }
@@ -657,13 +657,13 @@
 .pi-iui-table-scroll {
   overflow-x: auto;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--qj-radius-sm);
 }
 
 .pi-iui-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   font-variant-numeric: tabular-nums;
 }
 
@@ -677,7 +677,7 @@
   background: var(--panel-soft);
   color: var(--text-2);
   font-weight: 600;
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
 }
 
 .pi-iui-table tbody tr:last-child td {
@@ -702,7 +702,7 @@
 
 .pi-iui-sort-arrow {
   color: var(--accent);
-  font-size: 11px;
+  font-size: var(--qj-fs-2xs);
 }
 
 .pi-iui-table-empty {
@@ -714,7 +714,7 @@
 /* Tabs */
 .pi-iui-tabs-block {
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--qj-radius-sm);
   overflow: hidden;
 }
 
@@ -731,10 +731,10 @@
 .pi-iui-tab-btn {
   padding: 4px 10px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--qj-radius-xs);
   background: transparent;
   color: var(--text-2);
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
@@ -751,7 +751,7 @@
 
 .pi-iui-tab-prose {
   margin: 0 0 8px;
-  font-size: 12.5px;
+  font-size: var(--qj-fs-sm);
   color: var(--text-2);
   line-height: 1.55;
 }
@@ -760,14 +760,14 @@
 .pi-iui-form-block,
 .pi-iui-checklist-block {
   padding: 11px 13px;
-  border-radius: 8px;
+  border-radius: var(--qj-radius-sm);
   border: 1px solid var(--border);
   background: color-mix(in srgb, var(--panel-soft) 35%, var(--panel));
 }
 
 .pi-iui-form-desc {
   margin: 3px 0 0;
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   color: var(--text-3);
 }
 
@@ -783,11 +783,11 @@
   gap: 6px;
   height: 30px;
   padding: 0 12px;
-  border-radius: 6px;
+  border-radius: var(--qj-radius-xs);
   border: 1px solid var(--accent);
   background: var(--accent);
-  color: var(--accent-text, #ffffff);
-  font-size: 12px;
+  color: var(--accent-text, var(--qj-gray-0));
+  font-size: var(--qj-fs-xs);
   font-weight: 500;
   cursor: pointer;
   transition: opacity 120ms ease;
@@ -813,7 +813,7 @@
   align-items: flex-start;
   gap: 8px;
   padding: 6px 8px;
-  border-radius: 6px;
+  border-radius: var(--qj-radius-xs);
   cursor: pointer;
   transition: background 120ms ease;
 }
@@ -834,19 +834,19 @@
 }
 
 .pi-iui-check-label {
-  font-size: 12.5px;
+  font-size: var(--qj-fs-sm);
   color: var(--text);
 }
 
 .pi-iui-check-detail {
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
   color: var(--text-3);
 }
 
 /* Callout */
 .pi-iui-callout {
   padding: 9px 12px;
-  border-radius: 7px;
+  border-radius: var(--qj-radius-sm);
   border: 1px solid var(--border);
   border-left: 3px solid var(--text-3);
   background: var(--panel-soft);
@@ -868,14 +868,14 @@
 }
 
 .pi-iui-callout-title {
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   font-weight: 600;
   color: var(--text);
 }
 
 .pi-iui-callout-body {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   color: var(--text-2);
   line-height: 1.5;
 }
@@ -884,7 +884,7 @@
 .pi-iui-source-view {
   max-height: 380px;
   overflow: auto;
-  border-radius: 7px;
+  border-radius: var(--qj-radius-sm);
   border: 1px solid var(--border);
   background: var(--panel-soft);
   padding: 10px 12px;
@@ -929,7 +929,7 @@
 .pi-iui-overflow-dot {
   width: 5px;
   height: 5px;
-  border-radius: 999px;
+  border-radius: var(--qj-radius-pill);
   background: var(--accent);
   flex-shrink: 0;
 }
@@ -957,7 +957,7 @@
 .pi-iui-resize-grip {
   width: 34px;
   height: 4px;
-  border-radius: 999px;
+  border-radius: var(--qj-radius-pill);
   background: color-mix(in srgb, var(--text-3) 45%, transparent);
   transition: background 120ms ease, width 120ms ease;
 }
@@ -969,7 +969,7 @@
 }
 
 .pi-iui-resize-status {
-  font-size: 11px;
+  font-size: var(--qj-fs-2xs);
   color: var(--text-3);
   white-space: nowrap;
   overflow: hidden;
@@ -993,7 +993,7 @@
 }
 
 .pi-iui-footer-hint {
-  font-size: 11px;
+  font-size: var(--qj-fs-2xs);
   color: var(--text-3);
 }
 
@@ -1005,7 +1005,7 @@
   border: 0;
   background: transparent;
   color: var(--accent);
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
   font-weight: 500;
   cursor: pointer;
 }
@@ -1046,11 +1046,11 @@
   gap: 5px;
   height: 26px;
   padding: 0 9px;
-  border-radius: 6px;
+  border-radius: var(--qj-radius-xs);
   border: 1px solid var(--border);
   background: var(--panel-soft);
   color: var(--text-2);
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
   cursor: pointer;
   white-space: nowrap;
 }
@@ -1064,7 +1064,7 @@
 
 .pi-iui-canvas-pill small {
   color: var(--text-3);
-  font-size: 10.5px;
+  font-size: var(--qj-fs-2xs);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1074,11 +1074,11 @@
   gap: 4px;
   height: 26px;
   padding: 0 9px;
-  border-radius: 6px;
+  border-radius: var(--qj-radius-xs);
   border: 1px solid var(--border);
   background: var(--panel);
   color: var(--text-2);
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
   cursor: pointer;
   flex-shrink: 0;
 }
@@ -1125,7 +1125,7 @@
   justify-content: center;
   width: 34px;
   height: 34px;
-  border-radius: 8px;
+  border-radius: var(--qj-radius-sm);
   border: 1px solid var(--border);
   background: var(--panel-soft);
   color: var(--accent);
@@ -1133,24 +1133,24 @@
 
 .pi-iui-canvas-empty-hero h3 {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--qj-fs-md);
   font-weight: 600;
   color: var(--text);
 }
 
 .pi-iui-canvas-empty-hero p {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   line-height: 1.55;
   color: var(--text-3);
 }
 
 .pi-iui-canvas-empty-hero code {
   padding: 1px 5px;
-  border-radius: 4px;
+  border-radius: var(--qj-radius-2xs);
   background: var(--panel-soft);
   font-family: var(--code-font);
-  font-size: 11px;
+  font-size: var(--qj-fs-2xs);
   color: var(--text-2);
 }
 
@@ -1161,7 +1161,7 @@
 }
 
 .pi-iui-canvas-starters-heading {
-  font-size: 11px;
+  font-size: var(--qj-fs-2xs);
   font-weight: 600;
   color: var(--text-3);
 }
@@ -1172,7 +1172,7 @@
   align-items: flex-start;
   gap: 3px;
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: var(--qj-radius-sm);
   border: 1px solid var(--border);
   background: var(--panel);
   text-align: left;
@@ -1190,7 +1190,7 @@
   align-items: center;
   gap: 6px;
   color: var(--text);
-  font-size: 12.5px;
+  font-size: var(--qj-fs-sm);
 }
 
 .pi-iui-starter-title-row svg {
@@ -1198,7 +1198,7 @@
 }
 
 .pi-iui-starter-card span {
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
   color: var(--text-3);
   line-height: 1.4;
 }

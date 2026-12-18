@@ -16,6 +16,8 @@ export * from "./plugin-catalog.ts";
 export * from "./plugin-search.ts";
 export * from "./bot-methods.ts";
 export * from "./bot-files.ts";
+export * from "./bot-roster.ts";
+export * from "./bot-groups.ts";
 export * from "./message-formats.ts";
 export * from "./code-review.ts";
 export * from "./user-message.ts";

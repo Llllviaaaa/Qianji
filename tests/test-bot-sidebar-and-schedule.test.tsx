@@ -3,9 +3,9 @@
  * Muse-surpassing Left Sidebar, Natural-Language Scheduled Tasks Hub, and
  * 2-Column Step-by-Step Activity Execution Trace (`<= 440` lines).
  */
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
@@ -24,7 +24,7 @@ import * as botHostPlugin from "../packages/bot/src/index";
 import { BOT_VIEW_KEYS, loadLazyViews } from "./helpers/lazyViews";
 import { botModePlugin } from "../src/builtin-plugins/bot-mode";
 import { BotScheduledNlQuickBar } from "../src/builtin-plugins/bot-mode/BotScheduledEditorPane";
-import { FilterMenuItems, ThreadMenuItems } from "../src/builtin-plugins/bot-mode/BotSidebarMenus";
+import { SessionMenuItems } from "../src/builtin-plugins/bot-mode/BotSidebarMenus";
 import {
   formatBotScheduleCadence,
   formatRelativeNextRun,
@@ -41,6 +41,7 @@ import {
   patchBotUi,
 } from "../src/builtin-plugins/bot-mode/botStore";
 import { coreShellPlugin } from "../src/builtin-plugins/core-shell";
+import { coreSidebarPlugin } from "../src/builtin-plugins/core-sidebar";
 import { registerFrontendServices } from "../src/kernel/services";
 
 const FIXED_WED_MORNING = new Date(2026, 10, 25, 8, 0, 0, 0).getTime(); // Wed 2026-11-25 08:00
@@ -51,6 +52,7 @@ async function createBotShellHarness() {
   await root.plugin(ClientSlotsService, registry);
   await registerFrontendServices(root, { shortcutTarget: null });
   const shellFiber = await root.plugin(coreShellPlugin);
+  const sidebarFiber = await root.plugin(coreSidebarPlugin);
   const botFiber = await root.plugin(botModePlugin);
   await loadLazyViews(registry, BOT_VIEW_KEYS);
   return {
@@ -58,6 +60,7 @@ async function createBotShellHarness() {
     renderHtml: () => renderToStaticMarkup(createElement(SlotRoot, { registry, ctx: root })),
     dispose: async () => {
       await botFiber.dispose();
+      await sidebarFiber.dispose();
       await shellFiber.dispose();
     },
   };
@@ -253,7 +256,7 @@ describe("Bot Sidebar, Natural-Language Scheduled Tasks & Step Execution Trace",
     expect(trace.summary).toContain("已定位到重连心跳未清理旧定时器");
   });
 
-  it("integrates the channel sidebar, BotCompanionPanel scheduled/activity sections, BotScheduledModal, and BotActivityDetailModal", async () => {
+  it("integrates the session sidebar, BotCompanionPanel scheduled/activity sections, BotScheduledModal, and BotActivityDetailModal", async () => {
     const harness = await createBotShellHarness();
     cleanups.push(harness.dispose);
     harness.root.navigationService.setShellMode("bot", { persist: false });
@@ -304,9 +307,6 @@ describe("Bot Sidebar, Natural-Language Scheduled Tasks & Step Execution Trace",
       botDataStore.get().pacing,
     );
 
-    const botModeCss = readFileSync(resolve(__dirname, "../src/styles/bot-mode.css"), "utf8");
-    expect(botModeCss).toMatch(/\.qj-bot-rail-layer\s*\{[^}]*flex:\s*0 0 auto/);
-
     patchBotUi({ moreMenuOpen: true });
     const drawerHtml = harness.renderHtml();
     expect(drawerHtml).toContain('data-testid="bot-left-rail"');
@@ -316,13 +316,12 @@ describe("Bot Sidebar, Natural-Language Scheduled Tasks & Step Execution Trace",
     expect(drawerHtml).not.toContain('data-bot-nav="scheduled"');
     expect(drawerHtml).not.toContain('data-testid="bot-scheduled-view"');
 
-    // The sidebar lists conversations only
-    expect(drawerHtml).toContain('data-testid="bot-channels"');
+    // The sidebar lists conversations only: the main chat, then the Bot's chats, pinned first
+    expect(drawerHtml).toContain('data-testid="bot-sessions"');
     expect(drawerHtml).not.toContain('data-testid="bot-drawer-activity-row"');
-    for (const label of ["主聊天", "置顶", "Q4 核心架构评审纪要", "频道", "预定任务自然语言解析调优"]) {
-      expect(drawerHtml).toContain(label);
-    }
-    expect(drawerHtml).toContain('aria-label="排序与筛选"');
+    expect(drawerHtml).toContain("主聊天");
+    expect(drawerHtml).toContain("Q4 核心架构评审纪要");
+    expect(drawerHtml).not.toContain("频道");
     expect(drawerHtml).not.toContain("旧版原型归档记录");
 
     // Right CompanionPanel owns Scheduled Tasks (`Heartbeat` + custom + `+` + `查看所有预定任务`) & Activity rows
@@ -335,29 +334,17 @@ describe("Bot Sidebar, Natural-Language Scheduled Tasks & Step Execution Trace",
     expect(drawerHtml).toContain("查看所有预定任务");
     expect(drawerHtml).toContain('data-testid="bot-activity-row"');
 
-    const view = botUiStore.get().channelView;
-    patchBotUi({ channelView: { ...view, showArchived: true } });
-    expect(harness.renderHtml()).toContain("旧版原型归档记录");
-
-    const filterHtml = renderToStaticMarkup(createElement(FilterMenuItems, {
-      view, archivedCount: 1, onChange: () => undefined,
-    }));
-    for (const label of ["按最近活动", "按名称", "只看未读", "显示已归档（1）"]) {
-      expect(filterHtml).toContain(label);
-    }
-
-    const rowMenuHtml = renderToStaticMarkup(createElement(ThreadMenuItems, {
+    const rowMenuHtml = renderToStaticMarkup(createElement(SessionMenuItems, {
       thread: {
         id: "th-side", sessionId: "sess-side", sessionFile: "harness:sess-side",
-        title: "频道", createdAt: FIXED_WED_MORNING, updatedAt: FIXED_WED_MORNING,
+        title: "会话", createdAt: FIXED_WED_MORNING, updatedAt: FIXED_WED_MORNING, archived: true,
       },
-      groups: [{ id: "group-1", name: "千机开发" }],
-      onPatch: () => undefined, onRename: () => undefined, onInstructions: () => undefined,
-      onHandoff: () => undefined, onDelete: () => undefined,
+      onPatch: () => undefined, onRename: () => undefined, onHandoff: () => undefined, onDelete: () => undefined,
     }));
-    for (const action of ["置顶", "重命名", "频道说明", "移到分组", "千机开发", "归档", "在工作台中打开", "删除"]) {
+    for (const action of ["置顶", "重命名", "取消归档", "在工作台中打开", "删除"]) {
       expect(rowMenuHtml).toContain(action);
     }
+    expect(rowMenuHtml).not.toContain("频道说明");
 
     // Companion `+` quick-create opens `<BotScheduledModal>` directly in `"新建预定任务"` mode
     openBotScheduledModal("create");

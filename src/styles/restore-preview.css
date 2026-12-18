@@ -21,7 +21,7 @@
 
   .qj-restore code {
     white-space: pre-wrap;
-    font-size: 12px;
+    font-size: var(--qj-fs-xs);
     line-height: 1.55;
   }
 }

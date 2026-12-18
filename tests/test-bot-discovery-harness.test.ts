@@ -28,6 +28,7 @@ class MockRpc extends Service implements RpcService {
   private readonly handlers = new Map<string, RpcHandler>();
   readonly broadcasts: Array<{ method: string; params: unknown }> = [];
   constructor(ctx: Context) { super(ctx, "rpc"); }
+  around(): () => void { return () => undefined; }
   method(name: string, handler: RpcHandler): () => void {
     this.handlers.set(name, handler);
     return () => { if (this.handlers.get(name) === handler) this.handlers.delete(name); };

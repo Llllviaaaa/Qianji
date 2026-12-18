@@ -223,6 +223,7 @@ export function CoreSettingsShell({
           icon: meta?.icon ?? <Boxes {...ICON_PROPS} />,
           wide: meta?.wide === true,
           contributedBy: entry.pluginId,
+          ...(meta?.group === undefined ? {} : { group: meta.group }),
         });
       }
     }
@@ -274,6 +275,9 @@ export function CoreSettingsShell({
             <div className={`settings-stage-header-inner ${isWideGrid ? "is-wide" : ""}`}>
               <div className="settings-header-titles">
                 <h1>{activeMeta?.heading ?? "设置"}</h1>
+                {activeMeta?.subtitle !== undefined && activeMeta.subtitle !== "" && (
+                  <p className="settings-header-sub">{activeMeta.subtitle}</p>
+                )}
               </div>
               <div className="settings-header-actions">
                 <button
@@ -304,10 +308,6 @@ export function CoreSettingsShell({
 
           <div ref={pageScrollRef} className="settings-page-scroll">
             <div className={`settings-page ${isWideGrid ? "is-wide" : ""}`} data-active-settings-page={shownPage}>
-              {activeMeta?.subtitle !== undefined && activeMeta.subtitle !== "" && (
-                <p className="settings-header-sub">{activeMeta.subtitle}</p>
-              )}
-
               {renderSlot("settings.pages", { cwd, sessionFile, page: shownPage, closeSettings }, { key: shownPage })}
 
               {renderSlot("settings.sections", { cwd, sessionFile, page: shownPage, closeSettings })}

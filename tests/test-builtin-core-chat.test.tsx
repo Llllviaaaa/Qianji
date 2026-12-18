@@ -751,6 +751,46 @@ describe("ADR 0023 Wave 2B: core-conversation & core-composer built-in plugins",
     }
   });
 
+  it("rejects duplicate submits and never forwards a slow slash command into a newly selected session", async () => {
+    const env = await bootCoreChatKernel();
+    const original = useAppStore.getState().sendMessage;
+    const sendMessage = vi.fn(async () => true);
+    useAppStore.setState({ sendMessage });
+    let resume = () => {};
+    const intercept = vi.fn(() => new Promise<boolean>(resolve => { resume = () => resolve(false); }));
+    const unregister = env.contributions.registerSlashInterceptor({ id: "delayed", onSlashCommand: intercept });
+    const composer = env.root.composerService;
+    composer.setDraft("/slow private", "sess-main-1");
+    composer.setDraft("unrelated draft", "sess-main-2");
+    const mounted = mountDom(
+      <SlotKernelProvider registry={env.registry} ctx={env.root}>
+        <SessionConversationSurface sessionId="sess-main-1" isolated={false} />
+      </SlotKernelProvider>,
+    );
+    try {
+      const submit = mounted.container.findOne(el => el.getAttribute("aria-label") === "发送");
+      expect(submit).toBeDefined();
+      act(() => {
+        submit?.dispatchEvent(new MiniEvent("click"));
+        submit?.dispatchEvent(new MiniEvent("click"));
+      });
+      expect(intercept).toHaveBeenCalledTimes(1);
+      expect(composer.getSnapshot("sess-main-1").sending).toBe(true);
+      act(() => {
+        useAppStore.setState({ sessionId: "sess-main-2", sessionFile: "harness:sess-main-2" });
+      });
+      await act(async () => { resume(); });
+      expect(sendMessage).not.toHaveBeenCalled();
+      expect(composer.getSnapshot("sess-main-1")).toMatchObject({ draft: "/slow private", sending: false });
+      expect(composer.getDraft("sess-main-2")).toBe("unrelated draft");
+    } finally {
+      mounted.unmount();
+      unregister();
+      useAppStore.setState({ sendMessage: original });
+      await env.dispose();
+    }
+  });
+
   it("preserves typed composer draft under display:none during higher-priority overlay:true takeover on composer.main", async () => {
     const env = await bootCoreChatKernel();
 

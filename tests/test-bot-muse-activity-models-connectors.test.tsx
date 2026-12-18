@@ -48,6 +48,7 @@ import {
   patchBotUi,
 } from "../src/builtin-plugins/bot-mode/botStore";
 import { coreShellPlugin } from "../src/builtin-plugins/core-shell";
+import { coreSettingsPlugin } from "../src/builtin-plugins/core-settings";
 import { registerHostComponentFactories } from "../src/kernel/primitives/hostComponentFactories";
 import { registerFrontendServices } from "../src/kernel/services";
 
@@ -322,6 +323,7 @@ describe("Bot Mode Muse Task Summary, Native Model Settings & Plugin Connectors"
     await registerFrontendServices(root, { shortcutTarget: null });
     const disposeHostFactories = registerHostComponentFactories(root.slots);
     const shellFiber = await root.plugin(coreShellPlugin);
+    const settingsFiber = await root.plugin(coreSettingsPlugin);
     const botFiber = await root.plugin(botModePlugin);
     await loadLazyViews(registry, BOT_VIEW_KEYS);
 
@@ -343,6 +345,7 @@ describe("Bot Mode Muse Task Summary, Native Model Settings & Plugin Connectors"
       disposeCustomSlot();
       disposeHostFactories();
       await botFiber.dispose();
+      await settingsFiber.dispose();
       await shellFiber.dispose();
     });
 
@@ -400,14 +403,14 @@ describe("Bot Mode Muse Task Summary, Native Model Settings & Plugin Connectors"
       );
     root.navigationService.setShellMode("bot", { persist: false });
 
-    // 1. Native Bot Models & Providers tab renders `host.settings.providers` inside Bot Settings without opening Host Settings
-    openBotModal("settings", "models");
+    // 1. The Bot's own models are chosen on its 基本设置 page; keys live on the app's 模型 page.
+    openBotModal("settings", "general");
     const modelsTabHtml = renderHtml();
-    expect(modelsTabHtml).toContain('data-testid="bot-models-settings-pane"');
     expect(modelsTabHtml).toContain('data-testid="bot-primary-model-select"');
     expect(modelsTabHtml).toContain('data-testid="bot-patrol-model-select"');
-    expect(modelsTabHtml).toContain('data-testid="bot-embedded-providers-host"');
-    expect(root.navigationService.getSnapshot().settingsOpen).toBe(false);
+    openBotModal("settings", "models");
+    expect(root.navigationService.getSnapshot()).toMatchObject({ settingsOpen: true, settingsPage: "providers" });
+    expect(renderHtml()).not.toContain("bot-models-settings-pane");
 
     // 2. Inject plugin connector into reactive Bot state and verify ALL Bot surfaces
     const firstConnectorManifest = parsedManifest?.[0];
@@ -481,7 +484,8 @@ describe("Bot Mode Muse Task Summary, Native Model Settings & Plugin Connectors"
     // Chat view topbar model button & `@飞书企业知识库` composer chip + Muse activity detail modal
     patchBotUi({ modal: null, activeView: "chat", composerApps: ["feishu_wiki"] });
     const chatHtml = renderHtml();
-    expect(chatHtml).toContain('data-testid="bot-topbar-model-btn"');
+    expect(chatHtml).toContain('data-testid="bot-composer-model-btn"');
+    expect(chatHtml).toContain('data-testid="bot-composer-permission-btn"');
     expect(chatHtml).toContain("@飞书企业知识库");
     expect(chatHtml).toContain("等待确认 · 10:15");
 

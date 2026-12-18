@@ -6,16 +6,20 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
-import { createElement } from "react";
+import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { renderResolvedMarkup } from "./support/renderResolvedMarkup";
 import { QueryClientProvider } from "@tanstack/react-query";
 import ts from "typescript";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Context } from "@deepseek-ai/cordis";
 import * as qianjiClient from "@qianji/client";
+import type { BoundRenderSlotFn, RenderSlotOptions } from "@qianji/client-slots";
 import type { PluginInfo } from "@qianji/protocol";
 import { coreSettingsPlugin } from "../src/builtin-plugins/core-settings";
 import { coreSidebarPlugin } from "../src/builtin-plugins/core-sidebar";
+import { CoreSidebarMoreMenu } from "../src/builtin-plugins/core-sidebar/CoreSidebarNav";
+import { setSidebarPin } from "../src/builtin-plugins/core-sidebar/sidebarPins";
 import { SidebarContextMenus } from "../src/builtin-plugins/core-sidebar/CoreSidebarMenus";
 import { PluginMenuItems, visibleMenuItems } from "../src/components/common/PluginMenuItems";
 import { Markdown } from "../src/components/Markdown";
@@ -470,11 +474,14 @@ describe("settings pages and sections", () => {
     client.setQueryData(queryKeys.plugins("/repo"), plugins);
     client.setQueryData(queryKeys.mcpStatus(), []);
     client.setQueryData(queryKeys.skills("/repo"), []);
-    const panelHtml = renderToStaticMarkup(createElement(
+    const panel = (initialExpandPluginId?: string): string => renderToStaticMarkup(createElement(
       QueryClientProvider,
       { client },
-      createElement(PluginsSettingsPanel, { cwd: "/repo" }),
+      createElement(PluginsSettingsPanel, { cwd: "/repo", initialExpandPluginId }),
     ));
+    // Bundled plugins stay folded until something links to one of them.
+    expect(panel()).not.toContain('data-plugin-id="observability"');
+    const panelHtml = panel("observability");
 
     const cardChunk = (id: string): string => {
       const marker = `data-plugin-id="${id}"`;
@@ -494,7 +501,7 @@ describe("settings pages and sections", () => {
   it("falls back to the general page when the requested plugin page is not registered", async () => {
     const { root, registry } = await createCoreUiHarness();
     root.navigationService.openSettings("plugin:missing");
-    const html = renderToStaticMarkup(
+    const html = await renderResolvedMarkup(
       withQueryClient(
         createElement(
           SlotKernelProvider,
@@ -512,18 +519,28 @@ describe("settings pages and sections", () => {
     expect(html).toContain("对话与输入");
   });
 
-  it("renders plugin pages inside CoreSidebarRoot sidebar-main-nav with overflow folding and places sidebar.sections above sidebar-footer", async () => {
+  it("lists sidebar rows by order in one list, with unpinned rows waiting in the 更多 menu", async () => {
     const { root, registry } = await createCoreUiHarness();
-    ["一", "二", "三", "四"].forEach((numeral, index) => {
-      const id = `p${index + 1}`;
+    const page = (id: string, label: string): void => {
       registry.register("hub.pages", {
         id,
-        pluginId: `ext-${index + 1}`,
+        pluginId: `ext-${id}`,
         tier: "user",
         key: id,
-        meta: { label: `扩展页${numeral}` },
+        meta: { label },
         component: () => null,
       });
+    };
+    page("p1", "扩展页一");
+    page("p2", "扩展页二");
+    // A page without a label is opened by its plugin's own command and gets no row.
+    registry.register("hub.pages", { id: "p3", pluginId: "ext-p3", tier: "user", key: "p3", component: () => null });
+    registry.register("sidebar.nav", {
+      id: "own-row",
+      pluginId: "ext-own",
+      tier: "user",
+      order: 50,
+      component: () => createElement("button", { type: "button", className: "nav-item" }, "自绘入口"),
     });
     registry.register("sidebar.sections", {
       id: "sidebar-status-card",
@@ -532,37 +549,74 @@ describe("settings pages and sections", () => {
       component: ({ cwd }) => createElement("div", { className: "plugin-sidebar-card" }, `状态:${cwd}`),
     });
     root.workspaceService.selectWorkspace("/repo");
-    root.navigationService.openPluginPage("p4");
+    root.navigationService.openPluginPage("p2");
 
-    const html = renderToStaticMarkup(
-      withQueryClient(
-        createElement(
-          SlotKernelProvider,
-          { registry, ctx: root },
-          createElement(SlotHost, {
-            slotKey: "shell.sidebar",
-            kind: "single",
-            scope: "root",
-            props: { visible: true, width: 260 },
-          }),
-        ),
-      ),
+    const inKernel = (node: ReactNode): string => renderToStaticMarkup(
+      withQueryClient(createElement(SlotKernelProvider, { registry, ctx: root }, node)),
     );
+    const render = (): string => inKernel(createElement(SlotHost, {
+      slotKey: "shell.sidebar",
+      kind: "single",
+      scope: "root",
+      props: { visible: true, width: 260 },
+    }));
+    const navOf = (html: string): string => /<nav class="sidebar-main-nav"[^>]*>([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? "";
+    const inOrder = (html: string, labels: readonly string[]): void => {
+      const at = labels.map((label) => html.indexOf(`>${label}<`));
+      expect(at.every((index) => index >= 0)).toBe(true);
+      expect(at).toEqual([...at].sort((a, b) => a - b));
+    };
 
-    const navMatch = /<nav class="sidebar-main-nav">([\s\S]*?)<\/nav>/.exec(html);
-    expect(navMatch).not.toBeNull();
-    const navHtml = navMatch?.[1] ?? "";
-    expect(navHtml).not.toContain("扩展页一");
-    expect(navHtml).not.toContain("扩展页二");
-    expect(navHtml).not.toContain("扩展页三");
-    expect(navHtml).toContain("扩展页四");
-    expect(navHtml).toContain("更多扩展 (3)");
-    expect(navHtml).toMatch(/class="nav-item pid-sidebar-plugin-nav-btn active"[^>]*data-qj-contributed-by="ext-4"/);
+    const html = render();
+    const navHtml = navOf(html);
+    inOrder(navHtml, ["扩展插件", "定时任务", "自绘入口", "扩展页一", "扩展页二", "更多"]);
+    expect(navHtml).not.toContain("p3");
+    expect(navHtml).toMatch(/class="nav-item pid-sidebar-plugin-nav-btn active" aria-current="page" data-qj-contributed-by="ext-p2"/);
+    // The rail draws no pin buttons; New Session stays in the list column, not on it.
+    expect(navHtml).not.toContain("固定");
+    expect(navHtml).not.toContain("新会话");
+
+    setSidebarPin("page:scheduled", false);
+    setSidebarPin("page:p1", false);
+    setSidebarPin("nav:own-row", false);
+    const repinned = navOf(render());
+    expect(repinned).not.toContain("扩展页一");
+    expect(repinned).not.toContain("定时任务");
+    expect(repinned).toContain(">扩展页二<");
+    // A row the plugin draws itself stays mounted and is only hidden.
+    expect(repinned).toMatch(/class="pid-sidebar-row pid-rail-own" hidden=""[\s\S]*?自绘入口/);
+
+    const renderSlot = ((key: "sidebar.nav", props: Record<string, unknown>, options?: RenderSlotOptions) =>
+      createElement(SlotHost, {
+        slotKey: key,
+        kind: "list",
+        scope: "root",
+        props,
+        wrapEntry: options?.wrapEntry,
+        hostItems: options?.hostItems,
+      })) as unknown as BoundRenderSlotFn;
+    const menu = inKernel(createElement(CoreSidebarMoreMenu, {
+      ctx: root,
+      renderSlot,
+      slotProps: { cwd: "/repo", sessionFile: null },
+      placement: { top: 0 },
+      onClose: () => undefined,
+    }));
+    inOrder(menu, ["定时任务", "自绘入口", "扩展页一", "扩展页二", "浏览更多插件", "创建你的插件"]);
+    // Each entry but the plugin hub is listed once, with a pin that says whether it is on the rail.
+    expect(menu).toContain('aria-checked="false" aria-label="固定到图标栏：扩展页一"');
+    expect(menu).toContain('aria-checked="true" aria-label="从图标栏移除：扩展页二"');
+    expect(menu).toContain('aria-checked="false" aria-label="固定到图标栏：ext-own"');
+    expect(menu).not.toContain("扩展插件");
+    expect(menu.split(">扩展页二<").length).toBe(2);
+    expect(menu).not.toContain("图标栏显示");
 
     const slotIdx = html.indexOf("pid-sidebar-plugin-slot");
     const footerIdx = html.indexOf("sidebar-footer");
     expect(slotIdx).toBeGreaterThan(-1);
-    expect(footerIdx).toBeGreaterThan(slotIdx);
+    // The footer sits at the bottom of the rail, ahead of the list column.
+    expect(footerIdx).toBeGreaterThan(html.indexOf('class="pid-rail"'));
+    expect(footerIdx).toBeLessThan(slotIdx);
     expect(html).toContain("状态:/repo");
     expect(html).toContain('data-qj-slot="sidebar.sections"');
   });

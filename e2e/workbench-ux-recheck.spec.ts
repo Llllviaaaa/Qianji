@@ -70,24 +70,31 @@ test("one pane menu at a time, Esc returns focus, and actual split direction tra
   await expect(files.getByRole("button", { name: "切换为左右分屏" })).toBeVisible();
 });
 
-test("dismissing project search clears its filter by keyboard, explicit reset or outside click", async ({ app }) => {
-  const toggle = app.getByRole("button", { name: "搜索会话与项目" });
-  const search = app.getByPlaceholder("搜索会话标题、正文或项目…");
+test("the sidebar search keeps its filter in view and clears by keyboard, the field's button or the list's reset", async ({ app }) => {
+  const search = app.getByRole("textbox", { name: "搜索会话与项目" });
   const clear = app.getByRole("button", { name: "清除筛选", exact: true });
-  for (const action of ["Escape", "reset", "outside"]) {
-    await toggle.click();
+  await expect(search).toHaveAttribute("title", "搜索会话与项目 (Ctrl+K)");
+  await app.keyboard.press("Control+k");
+  await expect(search).toBeFocused();
+  await search.press("Escape");
+  await expect(search).not.toBeFocused();
+  for (const action of ["Escape", "field", "reset"]) {
     await expect(search).toHaveValue("");
     await search.fill("missing-project-9cd972487");
     await expect(clear).toBeVisible();
-    if (action === "Escape") {
-      await search.press("Escape");
-      await expect(toggle).toBeFocused();
-    } else if (action === "reset") await clear.click();
-    else await composer(app).click();
-    await expect(search).toHaveCount(0);
+    if (action === "Escape") await search.press("Escape");
+    else if (action === "field") await app.getByRole("button", { name: "清空搜索" }).click();
+    else await clear.click();
+    await expect(search).toHaveValue("");
     await expect(clear).toHaveCount(0);
-    await expect(toggle).toHaveAttribute("title", "搜索会话与项目 (Ctrl+K)");
   }
+
+  // Leaving the field keeps the filter, so it never hides in a closed popover.
+  await search.fill("missing-project-9cd972487");
+  await composer(app).click();
+  await expect(search).toHaveValue("missing-project-9cd972487");
+  await expect(clear).toBeVisible();
+  await clear.click();
 });
 
 test("preview separates an unconfirmed guess from a response and accepts local query URLs", async ({ app }) => {

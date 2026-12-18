@@ -26,6 +26,7 @@ class InMemoryRpc extends Service implements RpcService {
     super(ctx, "rpc");
   }
 
+  around(): () => void { return () => undefined; }
   method(name: string, handler: RpcHandler): () => void {
     this.handlers.set(name, handler);
     return () => {

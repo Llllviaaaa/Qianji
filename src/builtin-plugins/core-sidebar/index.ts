@@ -1,6 +1,7 @@
 import type { Context, Plugin } from "@deepseek-ai/cordis";
 import { CORE_SLOT_SPECS } from "@qianji/client-slots";
-import { CoreSidebarHeader, CoreSidebarPrimaryNav, SidebarPluginNavItems } from "./CoreSidebarHeaderNav";
+import { CoreSidebarHeader } from "./CoreSidebarHeaderNav";
+import { CoreSidebarNavList, CoreSidebarNewSession } from "./CoreSidebarNav";
 import { CoreSidebarFooter, CoreSidebarRoot } from "./CoreSidebarPlugin";
 import {
   computeMenuPlacement,
@@ -14,6 +15,7 @@ import {
   resolvePopoverContainer,
   type SidebarMenuPlacement,
 } from "./sidebarPopover";
+import { handleSidebarWheel } from "./sidebarScroll";
 
 export const CORE_SIDEBAR_PLUGIN_ID = "core-sidebar";
 
@@ -22,14 +24,15 @@ export {
   computeMenuPlacement,
   CoreSidebarFooter,
   CoreSidebarHeader,
-  CoreSidebarPrimaryNav,
+  CoreSidebarNavList,
+  CoreSidebarNewSession,
   CoreSidebarRoot,
   CoreSidebarSessionRow,
   CoreSidebarThreads,
+  handleSidebarWheel,
   openSidebarProjectMenu,
   openSidebarSessionMenu,
   resolvePopoverContainer,
-  SidebarPluginNavItems,
   type SidebarMenuPlacement,
 };
 
@@ -66,14 +69,6 @@ export const coreSidebarPlugin: Plugin.Object = {
       tier: "builtin",
       priority: 0,
       component: CoreSidebarHeader,
-    });
-
-    ctx.slots.register("sidebar.nav", {
-      id: `${CORE_SIDEBAR_PLUGIN_ID}:nav`,
-      pluginId: CORE_SIDEBAR_PLUGIN_ID,
-      tier: "builtin",
-      order: 10,
-      component: CoreSidebarPrimaryNav,
     });
 
     ctx.slots.register("sidebar.threads", {

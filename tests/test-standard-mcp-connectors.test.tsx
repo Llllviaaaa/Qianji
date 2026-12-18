@@ -55,6 +55,7 @@ import {
   patchBotUi,
 } from "../src/builtin-plugins/bot-mode/botStore";
 import { coreShellPlugin } from "../src/builtin-plugins/core-shell";
+import { coreSettingsPlugin } from "../src/builtin-plugins/core-settings";
 import { registerHostComponentFactories } from "../src/kernel/primitives/hostComponentFactories";
 import { registerFrontendServices } from "../src/kernel/services";
 
@@ -86,6 +87,7 @@ class LocalRpc extends Service implements RpcService {
       if (this.handlers.get(name) === handler) this.handlers.delete(name);
     };
   }
+  around(): () => void { return () => undefined; }
   methods(): string[] {
     return [...this.handlers.keys()];
   }
@@ -505,11 +507,13 @@ describe("Industry-Standard MCP Connectors, OAuth 2.1 Refresh & Gmail Inbox Sync
     await registerFrontendServices(uiRoot, { shortcutTarget: null });
     const disposeFactories = registerHostComponentFactories(uiRoot.slots);
     const shellFiber = await uiRoot.plugin(coreShellPlugin);
+    const settingsFiber = await uiRoot.plugin(coreSettingsPlugin);
     const botFiber = await uiRoot.plugin(botModePlugin);
     await loadLazyViews(registry, BOT_VIEW_KEYS);
     cleanups.push(async () => {
       disposeFactories();
       await botFiber.dispose();
+      await settingsFiber.dispose();
       await shellFiber.dispose();
     });
 
@@ -547,12 +551,6 @@ describe("Industry-Standard MCP Connectors, OAuth 2.1 Refresh & Gmail Inbox Sync
     const githubDetailHtml = renderUi();
     expect(githubDetailHtml).toContain('data-testid="connector-detail-github"');
     expect(githubDetailHtml).toContain('data-testid="edit-github-oauth-creds-btn"');
-
-    // Settings -> Vault renders the GitHub OAuth Credential Center card
-    openBotModal("settings", "vault");
-    const vaultHtml = renderUi();
-    expect(vaultHtml).toContain('data-testid="github-oauth-config-card"');
-    expect(vaultHtml).toContain("GitHub OAuth 应用凭据");
   });
 
   it("connects Gmail, Calendar & Drive via 1-click Google OAuth 2.0 + official Google REST APIs, refreshes on 401, and sends approved replies", async () => {

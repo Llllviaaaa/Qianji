@@ -14,6 +14,10 @@ import {
   BotLiveThinkingRow,
   stripBotThinking,
 } from "./BotChatThreadWidgets";
+import type { BotPeerRequestChip } from "./botPeerRequests";
+import { useBotRoster } from "./botRoster";
+import { patchBotUi, useBotController } from "./botStore";
+import { useBotRosterActions } from "./useBotRosterActions";
 import type { BotActiveFilePreviewTarget } from "./botUiAtoms";
 import { BotUserBubbleRow, type BotAttachedImage } from "./BotUserBubble";
 import { formatBotDividerTimestamp } from "./useBotChatScroll";
@@ -26,6 +30,7 @@ export interface BotChatVisibleMessage {
   readonly images?: readonly BotAttachedImage[];
   readonly usedSkills?: readonly string[];
   readonly deliverables?: readonly BotDeliverableFileCard[];
+  readonly peerRequests?: readonly BotPeerRequestChip[];
 }
 
 export function BotChatMessageStream(props: {
@@ -57,6 +62,17 @@ export function BotChatMessageStream(props: {
   readonly onTriggerHandoff: (task: BotTaskHandoffPayload) => void;
   readonly onOpenModels: () => void;
 }): ReactElement {
+  const roster = useBotRoster();
+  const { refresh } = useBotController(props.ctx);
+  const rosterActions = useBotRosterActions(props.ctx, refresh);
+  /** Bring up the Bot that was asked, at the latest chat another Bot started there. */
+  const openPeer = (name: string) => {
+    const entry = roster?.find((bot) => bot.displayName === name && !bot.archived);
+    if (!entry) return;
+    rosterActions.open(entry);
+    const asked = (entry.sessions ?? []).filter((t) => t.from !== undefined).sort((a, b) => b.updatedAt - a.updatedAt)[0];
+    if (asked) patchBotUi({ activeSessionId: asked.sessionId, activeView: "chat" });
+  };
   const {
     ctx,
     isMain,
@@ -121,7 +137,7 @@ export function BotChatMessageStream(props: {
             }
             const cleanContent = stripBotThinking(msg.content);
             if (cleanContent.trim() === "" && (msg.deliverables?.length ?? 0) === 0) {
-              return <BotLiveThinkingRow key={msg.id} />;
+              return <BotLiveThinkingRow key={msg.id} peerRequests={msg.peerRequests} onOpenPeer={openPeer} />;
             }
             const reacted = reactedIds[msg.id] === true;
             const replyModel =
@@ -137,6 +153,8 @@ export function BotChatMessageStream(props: {
                 replyModel={replyModel}
                 usedSkills={msg.usedSkills}
                 deliverables={msg.deliverables}
+                peerRequests={msg.peerRequests}
+                onOpenPeer={openPeer}
                 isStreaming={isStreaming}
                 reacted={reacted}
                 moreOpen={moreMsgId === msg.id}

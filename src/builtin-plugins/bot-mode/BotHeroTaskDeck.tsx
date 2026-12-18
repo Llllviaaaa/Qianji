@@ -15,7 +15,7 @@ import {
   CO_PILOT_TASK_PROMPTS,
   setHoveredHeroTaskPreview,
   type HoveredHeroTaskPreview,
-} from "./live2d/botTaskChoreographer";
+} from "./botTaskChoreographer";
 
 interface HeroStarterCapsuleSpec {
   readonly id: string;

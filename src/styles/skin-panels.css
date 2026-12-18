@@ -28,7 +28,7 @@
 .codex-shot .workspace-panel label:has(> input[type="search"]),
 .codex-shot .workspace-panel label:has(> input[placeholder]) {
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--qj-radius-sm);
   background: var(--panel);
   color: var(--text-3);
 }
@@ -37,7 +37,7 @@
 
 .codex-shot .inspector-panel {
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--qj-radius-md);
   background: var(--popover);
   color: var(--text);
   box-shadow: var(--pi-shadow-deck);
@@ -72,31 +72,22 @@
   align-items: center;
 }
 
-.codex-shot .work-center-icon {
-  display: none;
-}
-
 .codex-shot .work-center-header h1 {
   margin: 0 0 4px;
-  font-size: 20px;
-  font-weight: 560;
+  font-size: var(--qj-fs-3xl);
+  font-weight: 500;
   letter-spacing: -0.015em;
   color: var(--text);
-}
-
-.codex-shot .work-center-header p {
-  color: var(--text-2);
-  font-size: 12.5px;
 }
 
 .codex-shot .work-center-header .primary-button {
   min-height: 32px;
   padding: 0 13px;
-  border-radius: 8px;
+  border-radius: var(--qj-radius-sm);
   border: 1px solid var(--accent);
   background: var(--accent);
   color: var(--accent-text);
-  font-size: 12.5px;
+  font-size: var(--qj-fs-sm);
   font-weight: 500;
   box-shadow: none;
 }
@@ -110,18 +101,18 @@
 .codex-shot .work-center-empty {
   min-height: 220px;
   border: 1px dashed var(--border);
-  border-radius: 14px;
+  border-radius: var(--qj-radius-lg);
   background: transparent;
 }
 
 .codex-shot .work-center-empty strong {
-  font-size: 13.5px;
-  font-weight: 520;
+  font-size: var(--qj-fs-md);
+  font-weight: 500;
   color: var(--text);
 }
 
 .codex-shot .work-center-empty span {
-  font-size: 12.5px;
+  font-size: var(--qj-fs-sm);
   color: var(--text-3);
 }
 
@@ -133,7 +124,7 @@
   min-height: 68px;
   padding: 14px 16px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--qj-radius-md);
   background: var(--panel);
   box-shadow: none;
   transition: border-color 120ms ease;
@@ -144,18 +135,18 @@
 }
 
 .codex-shot .scheduled-task-copy strong {
-  font-size: 13.5px;
-  font-weight: 540;
+  font-size: var(--qj-fs-md);
+  font-weight: 500;
   color: var(--text);
 }
 
 .codex-shot .scheduled-task-copy small {
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
   color: var(--text-3);
 }
 
 .codex-shot .scheduled-task-copy p {
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   color: var(--text-2);
 }
 
@@ -183,7 +174,7 @@
 .codex-shot .status-chip,
 .codex-shot .run-status {
   padding: 2px 8px;
-  font-size: 11px;
+  font-size: var(--qj-fs-2xs);
   font-weight: 500;
   background: var(--panel-soft);
   color: var(--text-2);
@@ -212,11 +203,11 @@
 .codex-shot .scheduled-task-actions .secondary-button {
   min-height: 28px;
   padding: 0 10px;
-  border-radius: 7px;
+  border-radius: var(--qj-radius-sm);
   border: 1px solid var(--border);
   background: var(--app);
   color: var(--text-2);
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
 }
 
 .codex-shot .scheduled-task-actions .secondary-button:hover {
@@ -227,10 +218,10 @@
 .codex-shot .danger-text-button {
   height: 28px;
   padding: 0 10px;
-  border-radius: 7px;
+  border-radius: var(--qj-radius-sm);
   background: transparent;
   color: var(--text-3);
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   transition: background-color 120ms ease, color 120ms ease;
 }
 
@@ -240,23 +231,23 @@
 }
 
 .codex-shot .scheduled-run-history > header h2 {
-  font-size: 13.5px;
-  font-weight: 540;
+  font-size: var(--qj-fs-md);
+  font-weight: 500;
 }
 
 .codex-shot .scheduled-run-history header span,
 .codex-shot .scheduled-run-empty,
 .codex-shot .scheduled-run-copy small {
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
 }
 
 .codex-shot .scheduled-run-copy strong {
-  font-size: 12.5px;
-  font-weight: 520;
+  font-size: var(--qj-fs-sm);
+  font-weight: 500;
 }
 
 .codex-shot .schedule-editor {
-  border-radius: 14px;
+  border-radius: var(--qj-radius-lg);
   background: var(--panel);
   border: 1px solid var(--border);
   box-shadow: var(--pi-shadow-deck);
@@ -264,20 +255,20 @@
 }
 
 .codex-shot .schedule-editor label > span {
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   font-weight: 500;
 }
 
 .codex-shot .schedule-editor .schedule-field-help {
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
 }
 
 .codex-shot .schedule-editor input,
 .codex-shot .schedule-editor select,
 .codex-shot .schedule-editor textarea {
-  border-radius: 8px;
+  border-radius: var(--qj-radius-sm);
   background: var(--app);
-  font-size: 12.5px;
+  font-size: var(--qj-fs-sm);
 }
 
 .codex-shot .schedule-editor input:focus,

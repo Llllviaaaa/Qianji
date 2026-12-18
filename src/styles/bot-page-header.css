@@ -1,0 +1,98 @@
+/*
+ * The Bot's pages (动态, 点子, 目标, 资源库) share one header with the plugin and
+ * scheduled-task pages: 48px, the title at the left, a hairline beneath, the
+ * page's actions at the right. Sections of a page are tabs beside the title.
+ */
+
+.qj-bot-page-header {
+  flex: none;
+  min-height: 48px;
+  padding: 0 20px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  border-bottom: 1px solid var(--qj-border-default);
+  background: var(--dsh-claude-canvas, var(--qj-bg-app));
+}
+
+.qj-bot-page-title {
+  margin: 0;
+  color: var(--qj-text-primary);
+  font: 600 15px/20px var(--qj-font-sans);
+  letter-spacing: 0;
+}
+
+.qj-bot-page-tabs {
+  align-self: stretch;
+  display: flex;
+  align-items: stretch;
+  gap: 20px;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.qj-bot-page-tabs button {
+  margin-bottom: -1px;
+  padding: 2px 2px 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--qj-text-secondary);
+  font: 500 13px/1.4 var(--qj-font-sans);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.qj-bot-page-tabs button:hover {
+  color: var(--qj-text-primary);
+}
+
+.qj-bot-page-tabs button[aria-pressed="true"] {
+  color: var(--qj-text-primary);
+  border-bottom-color: var(--qj-brand-primary);
+}
+
+.qj-bot-page-tabs button:focus-visible {
+  outline: 2px solid var(--qj-focus-ring, var(--qj-brand-primary));
+  outline-offset: -2px;
+  border-radius: var(--qj-radius-2xs);
+}
+
+.qj-bot-page-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* The page's icon actions are quiet 28px squares, like the title row's. */
+.qj-bot-page-actions .qj-muse-circle-action,
+.qj-bot-page-actions .qj-muse-open-split-btn {
+  position: static;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--qj-radius-sm);
+  background: transparent;
+  color: var(--qj-text-secondary);
+}
+
+.qj-bot-page-actions .qj-muse-circle-action:hover,
+.qj-bot-page-actions .qj-muse-circle-action.active,
+.qj-bot-page-actions .qj-muse-open-split-btn:hover {
+  background: var(--qj-bg-hover);
+  color: var(--qj-text-primary);
+}
+
+.qj-bot-page-search {
+  width: 200px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: var(--qj-radius-sm);
+}
+
+/* The page body scrolls beneath the header. */
+.qj-sanctuary-view > .qj-sanctuary-scroll,
+.qj-muse-library-shell > .qj-muse-lib-main {
+  padding-top: 24px;
+}

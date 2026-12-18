@@ -1,0 +1,101 @@
+/*
+ * Qianji — full pages beside the icon rail (`full-page.css`)
+ *
+ * Follows Orca's pages: the page takes the whole work area and opens with one
+ * header (title at the top-left, actions at the right, a hairline below).
+ * Uses `--qj-*` tokens only.
+ */
+
+/* The workbench stays mounted, so a running terminal survives a visit to a page. */
+.codex-shot[data-page-open="true"] .work-surface .pid-right-workbench,
+.codex-shot[data-page-open="true"] .pid-bottom-workbench,
+.codex-shot[data-page-open="true"] .pid-wb-topbar-controls {
+  display: none;
+}
+
+/* The page's own header is the top row; the conversation's title bar has nothing to show here. */
+.codex-shot[data-page-open="true"] .stage-canvas header.topbar {
+  display: none;
+}
+
+/* ── One header for every page ─────────────────────────────────────────── */
+
+.codex-shot .scheduled-tasks-page,
+.codex-shot .plugins-hub-page {
+  --qj-page-gutter: 20px;
+  padding: 0 var(--qj-page-gutter) 48px;
+}
+
+.codex-shot .scheduled-tasks-page > .work-center-header,
+.codex-shot .plugins-hub-page .plugin-market-nav {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  width: auto;
+  min-height: 48px;
+  margin: 0 calc(-1 * var(--qj-page-gutter)) 20px;
+  padding: 0 var(--qj-page-gutter);
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--qj-border-default);
+  background: var(--dsh-claude-canvas, var(--app));
+}
+
+.codex-shot .scheduled-tasks-page .work-center-header h1,
+.codex-shot .plugins-hub-page .plugin-market-nav h1 {
+  margin: 0;
+  color: var(--qj-text-primary);
+  font: 600 15px/20px var(--qj-font-sans);
+  letter-spacing: 0;
+}
+
+/* The two views sit beside the title, their underline on the header's hairline. */
+.codex-shot .plugins-hub-page .plugin-market-nav {
+  gap: 20px;
+}
+
+.codex-shot .plugins-hub-page .plugin-market-nav h1 {
+  margin-right: 8px;
+}
+
+.codex-shot .plugins-hub-page .plugin-market-nav button {
+  align-self: stretch;
+  padding: 2px 2px 0;
+  margin-bottom: -1px;
+  font-size: var(--qj-fs-sm);
+}
+
+/* The body keeps the panel's old column, so settings and the hub lay out alike. */
+.plugins-panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* The header spans the page; the reading column below it stays centred. */
+.codex-shot .plugins-hub-inner {
+  width: 100%;
+}
+
+.codex-shot .plugins-hub-page .plugins-panel {
+  gap: 0;
+}
+
+.codex-shot .plugins-hub-page .plugins-panel-body {
+  width: min(980px, 100%);
+  margin-inline: auto;
+}
+
+/* One primary colour per page: the header's action looks like the one in the body. */
+.codex-shot .scheduled-tasks-page .work-center-header .primary-button {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--app);
+}
+
+/* ── Settings keeps the rail ───────────────────────────────────────────── */
+
+.codex-shot .pid-rail .footer-account.active {
+  background: var(--qj-bg-hover, var(--hover));
+  color: var(--qj-text-primary);
+}

@@ -17,7 +17,7 @@ import { useFeatureRpc } from "./botFeatureRpc";
 import { ConnectorBrandIcon } from "./BotConnectorLogos";
 import {
   GitHubCredentialSetupGuide,
-} from "./BotGitHubOAuthConfigCard";
+} from "./GitHubCredentialSetupGuide";
 import { clearGitHubCredentials, saveGitHubCredentials } from "./githubOAuthCredentials";
 
 export function BotGitHubOAuthModal({

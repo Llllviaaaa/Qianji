@@ -40,11 +40,16 @@ export type RpcMethodTable<A extends unknown[] = [params: unknown, call: RpcCall
   [M in RpcMethodName]?: RpcDeclaredHandler<M, A>;
 } & Record<string, (...args: A) => unknown>;
 
+/** Runs a call, or refuses it by throwing. `next` answers with the handler's result. */
+export type RpcAround = (method: string, params: unknown, next: () => unknown) => unknown;
+
 export interface RpcService {
   /** Register a JSON-RPC method; returns a disposer that unregisters it. */
   method<M extends RpcMethodName>(name: M, handler: RpcDeclaredHandler<M>): () => void;
   /** A method that is not declared. A declared name does not match this overload. */
   method<M extends string>(name: M extends RpcMethodName ? never : M, handler: RpcHandler): () => void;
+  /** Pass every call whose method starts with `prefix` through `around`. One per prefix; returns a disposer. */
+  around(prefix: string, around: RpcAround): () => void;
   /** The method names this host currently answers, `initialize` included. */
   methods(): string[];
   /** Send a JSON-RPC notification to every initialized connection. */

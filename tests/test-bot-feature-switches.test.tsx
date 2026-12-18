@@ -15,8 +15,9 @@ import {
 } from "../src/builtin-plugins/bot-mode/botStore";
 import { syncBotScheduledTasks } from "../src/builtin-plugins/bot-mode/botScheduleStore";
 import { subscribeBotRuntime } from "../src/builtin-plugins/bot-mode/useBotRuntimeSync";
-import { resolveTaskCompanionPresence } from "../src/builtin-plugins/bot-mode/live2d/botTaskChoreographer";
+import { resolveTaskCompanionPresence } from "../src/builtin-plugins/bot-mode/botTaskChoreographer";
 import { coreShellPlugin } from "../src/builtin-plugins/core-shell";
+import { coreSidebarPlugin } from "../src/builtin-plugins/core-sidebar";
 import { registerFrontendServices } from "../src/kernel/services";
 import { BOT_VIEW_KEYS, loadLazyViews } from "./helpers/lazyViews";
 
@@ -61,6 +62,7 @@ describe("Bot feature lifecycle", () => {
     await root.plugin(ClientSlotsService, registry);
     await registerFrontendServices(root, { shortcutTarget: null });
     const shell = await root.plugin(coreShellPlugin);
+    await root.plugin(coreSidebarPlugin);
     const bot = await root.plugin(botModePlugin);
     await loadLazyViews(registry, BOT_VIEW_KEYS);
     root.navigationService.setShellMode("bot");

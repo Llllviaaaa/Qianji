@@ -25,7 +25,7 @@ Follow these placement rules for every UI plugin unless the user explicitly asks
 | **Session-scoped tool panel** (SQLite browser, trace viewer, Git graph, search, diagram canvas, multi-agent board) | `workbench.panes` | `menubar.tools` item, `/slash` interceptor, or `conversation.toolCall` jump link | `workbench.topbarControls`, `hub.pages`, `sidebar.sections` |
 | **Lightweight session status / telemetry / summary** (environment card, active skills/MCP, checklist, quota) | `workbench.inspector.sections` (default) or `conversation.turnFooter` (per-turn) | `composer.status` *(only for tiny 1-line inline pill beside model picker)* | `shell.statusbar`, `sidebar.sections`, `workbench.topbarControls` |
 | **Streaming output / terminal-adjacent drawer** (build logs, test runner, problems list, port/process manager) | `workbench.bottom.tabs` | `menubar.tools` item or a shortcut | `workbench.topbarControls`, `shell.overlays` |
-| **Cross-session full-screen Hub** (plugin marketplace, memory library, global task board, Mini-App gallery) | `hub.pages` *(a `meta.label` adds 1 `sidebar.nav` item; 2+ plugin pages collapse into "更多扩展")* | `menubar.tools` or a shortcut | Using `hub.pages` for session-only helpers |
+| **Cross-session full-screen Hub** (plugin marketplace, memory library, global task board, Mini-App gallery) | `hub.pages` *(a `meta.label` adds 1 icon to the sidebar rail, placed by `order`, that the user can switch off; leave the label out for a page opened only by a command)* | `menubar.tools` or a shortcut | Using `hub.pages` for session-only helpers |
 | **Rich rendering for a specific tool, file type, or code fence** | `conversation.toolCall`, `workbench.fileViewer`, or `conversation.markdown.codeBlock` | None — zero persistent chrome | Permanent tabs, topbar buttons, sidebar widgets |
 | **Action on a single message or file path** | `conversation.message.actions` or `ctx.menuService` (`file.context` / `thread.more` / `sidebar.thread`) | A shortcut | Global topbar or composer toolbar buttons |
 | **Starter workflow template on New Chat screen** | `home.quickActions` or `home.sections` | None | `sidebar.nav`, `workbench.topbarControls` |
@@ -51,7 +51,7 @@ Treat the following slots as **opt-in by explicit user request only**:
    - *Why*: Steals vertical space from the workspace & thread list permanently.
    - *Use instead*: `workbench.inspector.sections`.
 4. **`sidebar.nav` & `hub.pages`**
-   - *Why*: Top-level left navigation is scarce (a single plugin entry shows directly; two or more collapse into "更多扩展").
+   - *Why*: Top-level navigation is a column of icons on the 40px rail, and space there is scarce. Unless the page is something the user visits daily, register it without `meta.label` and open it from a slash command with `openPluginPage`. A `sidebar.nav` component is drawn as an icon only: render a `button.nav-item` with a 15px icon; its text stays available to screen readers but is not shown, `meta.label` is the tooltip, and a row without an icon gets a generic one.
    - *Use instead*: Reserve for genuine cross-session full-screen workspaces; put session-bound tools in `workbench.panes`.
 5. **`composer.toolbar`**
    - *Why*: Crowds the primary message input bar on every turn.

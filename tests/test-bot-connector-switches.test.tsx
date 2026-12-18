@@ -19,6 +19,7 @@ import {
   openBotModal, patchBotUi, useBotController,
 } from "../src/builtin-plugins/bot-mode/botStore";
 import { coreShellPlugin } from "../src/builtin-plugins/core-shell";
+import { coreSettingsPlugin } from "../src/builtin-plugins/core-settings";
 import { registerFrontendServices } from "../src/kernel/services";
 import { BOT_VIEW_KEYS, loadLazyViews } from "./helpers/lazyViews";
 
@@ -55,6 +56,7 @@ describe("independent Bot connector plugins", () => {
     await ctx.plugin(ClientSlotsService, registry);
     await registerFrontendServices(ctx, { shortcutTarget: null });
     const shell = await ctx.plugin(coreShellPlugin);
+    const settingsFiber = await ctx.plugin(coreSettingsPlugin);
     const bot = await ctx.plugin(botModePlugin);
     const slot = "bot.connector.sections";
     const owners = () => registry.getEntries(slot).map(entry => entry.pluginId);
@@ -70,9 +72,6 @@ describe("independent Bot connector plugins", () => {
       expect(render()).not.toContain("Telegram Bot");
       expect(render()).toContain("飞书机器人");
       expect(owners()).not.toContain("bot-telegram");
-      openBotModal("settings", "vault");
-      expect(render()).toContain("飞书 渠道密钥");
-      expect(render()).not.toContain("Telegram 渠道密钥");
       openBotConnector("builtin:notion", "plugins");
       expect(render()).toContain("Notion 集成令牌");
       withdrawConnector("slack");
@@ -92,6 +91,7 @@ describe("independent Bot connector plugins", () => {
       expect(render()).not.toContain('data-testid="bot-direct-notion"');
     } finally {
       await bot.dispose();
+      await settingsFiber.dispose();
       await shell.dispose();
     }
     botDataStore.set(snapshot());

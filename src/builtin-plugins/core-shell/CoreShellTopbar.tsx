@@ -10,7 +10,7 @@ import {
   useWorkspaceState,
 } from "@qianji/client";
 import type { CoreShellTopbarProps, SlotComponentProps } from "@qianji/client-slots";
-import { BotHandoffReturnChip } from "./CoreShellModeSwitch";
+import { BotHandoffReturnChip } from "./CoreShellChrome";
 import { resolveActiveSessionTitle } from "./shellHelpers";
 import { useDismissMenu } from "./useDismissMenu";
 import { useSlotRegistryVersion } from "./useSlotRegistryVersion";
@@ -240,9 +240,7 @@ export function CoreShellTopbar(props: SlotComponentProps<CoreShellTopbarProps, 
                       void sessionService
                         ?.archiveSession(sessionFile)
                         .then(() => {
-                          sessionService.clearPersistedTaskState();
                           navigationService?.forgetSessions([sessionFile]);
-                          navigationService?.navigate({ kind: "home", workspace: cwd });
                           navigationService?.showToast("已归档对话", "info");
                         })
                         .catch((error) => {

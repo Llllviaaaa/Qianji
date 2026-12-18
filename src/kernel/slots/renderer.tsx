@@ -5,7 +5,7 @@
  * onion decorators (`ctx.slots.wrap`), ownership-bound `renderSlot` / `renderSlotChain`,
  * and `<SlotRoot>`. Boundaries, chain logic, and factory hosting live in sibling modules.
  */
-import { Suspense, useContext, useMemo, useSyncExternalStore, type ReactNode } from "react";
+import { Fragment, Suspense, useContext, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import {
   createResourceCell,
@@ -97,6 +97,8 @@ export function createBoundRenderers(
         sessionId={options?.sessionId}
         compact={options?.compact}
         fallback={options?.fallback}
+        wrapEntry={options?.wrapEntry}
+        hostItems={options?.hostItems}
         registry={registry}
         rootCtx={rootCtx}
       />
@@ -289,8 +291,30 @@ export interface SlotHostProps {
   readonly sessionId?: string | null;
   readonly compact?: boolean;
   readonly fallback?: ReactNode;
+  readonly wrapEntry?: RenderSlotOptions["wrapEntry"];
+  readonly hostItems?: RenderSlotOptions["hostItems"];
   readonly registry?: SlotRegistry;
   readonly rootCtx?: Context;
+}
+
+/** A list slot's entries, wrapped for the host, with the host's own items placed among them. */
+function mergeListRows(
+  entries: readonly SlotEntryRecord[],
+  renderEntry: (entry: SlotEntryRecord) => ReactNode,
+  wrapEntry: RenderSlotOptions["wrapEntry"],
+  hostItems: RenderSlotOptions["hostItems"],
+): ReactNode {
+  const rows = [
+    ...(hostItems ?? []).map((item) => ({ key: `host:${item.key}`, order: item.order, node: item.node })),
+    ...entries.map((entry) => ({
+      key: entry.id,
+      order: entry.order,
+      node: wrapEntry === undefined
+        ? renderEntry(entry)
+        : wrapEntry({ id: entry.id, pluginId: entry.pluginId, meta: entry.meta }, renderEntry(entry)),
+    })),
+  ];
+  return <>{rows.sort((a, b) => a.order - b.order).map((row) => <Fragment key={row.key}>{row.node}</Fragment>)}</>;
 }
 
 export function SlotHost({
@@ -303,6 +327,8 @@ export function SlotHost({
   sessionId,
   compact = false,
   fallback = null,
+  wrapEntry,
+  hostItems,
   registry: explicitRegistry,
   rootCtx: explicitCtx,
 }: SlotHostProps): ReactNode {
@@ -385,8 +411,10 @@ export function SlotHost({
   let body: ReactNode;
   if (resolvedKind === "list") {
     const entries = registry.getListEntries(slotKey);
-    if (entries.length === 0) return fallback;
-    body = <>{entries.map((entry) => renderEntry(entry))}</>;
+    if (entries.length === 0 && (hostItems?.length ?? 0) === 0) return fallback;
+    body = wrapEntry === undefined && hostItems === undefined
+      ? <>{entries.map((entry) => renderEntry(entry))}</>
+      : mergeListRows(entries, (entry) => renderEntry(entry), wrapEntry, hostItems);
   } else if (resolvedKind === "chain") {
     const chainItems = resolveChainItems(slotKey, registry.getRankedCandidates(slotKey), ownerProps, registry);
     if (chainItems.length === 0) return fallback;

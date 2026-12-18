@@ -25,7 +25,7 @@ export interface DerivedTurnActivitySummary {
   hasError: boolean; turnStartSeq: number; turnEndSeq?: number; messageCount: number;
 }
 
-export const UNTITLED_SIDE_CHAT_RE = /^新(?:旁聊|任务)(?:\s*·.*)?$/;
+export const UNTITLED_SIDE_CHAT_RE = /^新(?:旁聊|任务|会话)(?:\s*·.*)?$/;
 const CONNECTOR_PREFIX_RE = /^\s*\[已关联连接器上下文:[^\]]*\]\s*/i;
 const TRIVIAL_GREETING_RE = /^(?:你好|您好|嗨|在吗|早|hi|hey)[!！~～。.，,\s]*$/i;
 const SHORT_CONFIRM_RE =

@@ -1,7 +1,7 @@
 /**
  * Frontend microkernel integration tests for Qianji Bot Mode (`bot-entry` + `core-shell`):
- * 1. Dual-mounted `Agent ⇄ Bot` shell attributes, `#mode-pill` capsule, `72px` `bot.rail`, & `bot.stage`.
- * 2. Clean 1:1 Muse state across `聊天` / `频道侧栏` / `动态` / `点子` / `目标` / `资源库` / `创建空间`.
+ * 1. Dual-mounted `Agent ⇄ Bot` shell attributes, the sidebar's `bot.rail` section, & `bot.stage`.
+ * 2. Clean 1:1 Muse state across `聊天` / `会话侧栏` / `动态` / `点子` / `目标` / `资源库` / `创建空间`.
  * 3. Companion tabs (`动态` / `批准` / `身份` / `邮箱`), 9-tab Settings, and Virtual Server console.
  * 4. Bidirectional `Bot ⇄ Agent` task handoff (`#handoff-ribbon` + `bot-handoff-return` chip).
  */
@@ -9,7 +9,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
 import { Context } from "@deepseek-ai/cordis";
-import type { PluginInfo } from "@qianji/protocol";
+import { PRIMARY_BOT_ID, type PluginInfo } from "@qianji/protocol";
 import botEntryClient from "../plugins/bot-entry/client";
 import { createBuiltinCorePluginCoordinator, createSafeModeController } from "../src/kernel/runtime";
 import { DEFAULT_BUILTIN_CLIENT_PLUGINS } from "../src/kernel/runtime/registerDefaultBuiltinPlugins";
@@ -25,13 +25,16 @@ import {
   openBotConnector,
   openBotLiveView,
   openBotModal,
-  openHostSettingsFromBot,
+  openBotSettings,
   patchBotUi,
 } from "../src/builtin-plugins/bot-mode/botStore";
+import { toggleAllBotFolds } from "../src/builtin-plugins/bot-mode/botRoster";
 import { triggerCharacterPoke } from "../src/builtin-plugins/bot-mode/botCharacterState";
 import { BotChatMessageStream } from "../src/builtin-plugins/bot-mode/BotChatMessageStream";
 import { filterVisibleBotMessages, stripBotThinking } from "../src/builtin-plugins/bot-mode/BotChatThreadWidgets";
 import { CORE_SHELL_PLUGIN_ID, coreShellPlugin } from "../src/builtin-plugins/core-shell";
+import { coreSettingsPlugin } from "../src/builtin-plugins/core-settings";
+import { coreSidebarPlugin } from "../src/builtin-plugins/core-sidebar";
 import { registerFrontendServices } from "../src/kernel/services";
 
 async function createBotShellHarness(options?: { enableBotPlugin?: boolean }) {
@@ -40,6 +43,8 @@ async function createBotShellHarness(options?: { enableBotPlugin?: boolean }) {
   await root.plugin(ClientSlotsService, registry);
   await registerFrontendServices(root, { shortcutTarget: null });
   const shellFiber = await root.plugin(coreShellPlugin);
+  const settingsFiber = await root.plugin(coreSettingsPlugin);
+  const sidebarFiber = await root.plugin(coreSidebarPlugin);
 
   let botFiber: Awaited<ReturnType<typeof root.plugin>> | null = null;
   if (options?.enableBotPlugin !== false) {
@@ -62,6 +67,8 @@ async function createBotShellHarness(options?: { enableBotPlugin?: boolean }) {
     },
     dispose: async () => {
       if (botFiber) await botFiber.dispose();
+      await sidebarFiber.dispose();
+      await settingsFiber.dispose();
       await shellFiber.dispose();
     },
   };
@@ -107,7 +114,7 @@ describe("Bot Mode Frontend Microkernel & 1:1 Muse Integration", () => {
     await coordinator.sync();
     expect(findSlash()).toBeUndefined();
     expect(renderHtml()).toContain('data-shell-mode="agent"');
-    expect(renderHtml()).not.toContain('id="mode-pill"');
+    expect(renderHtml()).not.toContain('data-testid="bot-left-rail"');
     root.navigationService.beginBotHandoff({ id: "keep", title: "交接", kindLabel: "任务", summary: "待回传", targetCwd: "" });
     expect(renderHtml()).not.toContain('data-testid="bot-handoff-return"');
 
@@ -115,7 +122,7 @@ describe("Bot Mode Frontend Microkernel & 1:1 Muse Integration", () => {
     await coordinator.sync();
     expect(registry.getFactoryCandidates("bot.stage")).toHaveLength(1);
     expect(renderHtml()).toContain('data-testid="bot-handoff-return"');
-    expect(renderHtml()).toContain('id="mode-pill"');
+    expect(renderHtml()).toContain('data-testid="bot-left-rail"');
 
     entry = { ...builtin, tier: "user", overridesBuiltin: true };
     await coordinator.sync();
@@ -151,15 +158,12 @@ describe("Bot Mode Frontend Microkernel & 1:1 Muse Integration", () => {
     expect(harness.renderHtml()).not.toContain("connector-detail-github");
     openBotModal("settings", "channels");
     expect(harness.renderHtml()).not.toContain("GitHub 仓库动态");
-    openBotModal("settings", "vault");
-    expect(harness.renderHtml()).not.toContain("github-oauth-config-card");
     botDataStore.set(both);
-    expect(harness.renderHtml()).toContain("github-oauth-config-card");
     openBotModal("settings", "connectors");
     expect(harness.renderHtml()).toContain("Gmail");
   });
 
-  it("mounts Agent mode by default with #mode-pill and clean 1:1 Muse Bot stage", async () => {
+  it("mounts Agent mode by default with the Bot section and clean 1:1 Muse Bot stage", async () => {
     const harness = await createBotShellHarness();
     cleanups.push(harness.dispose);
 
@@ -170,8 +174,6 @@ describe("Bot Mode Frontend Microkernel & 1:1 Muse Integration", () => {
     const agentHtml = harness.renderHtml();
     expect(agentHtml).toContain('data-shell-mode="agent"');
     expect(agentHtml).toContain('data-bot-available="true"');
-    expect(agentHtml).toContain('id="mode-pill"');
-    expect(agentHtml).toContain('data-mode="agent"');
     expect(agentHtml).toContain('data-testid="bot-left-rail"');
     expect(agentHtml).toContain('data-testid="bot-stage"');
 
@@ -180,7 +182,6 @@ describe("Bot Mode Frontend Microkernel & 1:1 Muse Integration", () => {
 
     const botHtml = harness.renderHtml();
     expect(botHtml).toContain('data-shell-mode="bot"');
-    expect(botHtml).toContain('data-mode="bot"');
     expect(botHtml).toContain('data-testid="bot-character-stage"');
     expect(botHtml).not.toContain('data-testid="bot-mini-screen"');
     expect(botHtml).not.toContain('data-testid="bot-computer-preview"');
@@ -188,7 +189,7 @@ describe("Bot Mode Frontend Microkernel & 1:1 Muse Integration", () => {
     expect(botHtml).not.toContain('data-testid="bot-interact-bar"');
     expect(botHtml).not.toContain('data-testid="bot-emote-strip"');
     expect(botHtml).toContain('data-testid="bot-vserver-pill"');
-    expect(botHtml).toContain('data-testid="bot-channels"');
+    expect(botHtml).toContain('data-testid="bot-tree"');
     expect(botHtml).toContain('data-expression="calm"');
     expect(botHtml).toContain('data-action="idle"');
     expect(botHtml).toContain("已连接");
@@ -196,13 +197,19 @@ describe("Bot Mode Frontend Microkernel & 1:1 Muse Integration", () => {
     expect(botHtml).not.toContain("Qianji-Engine");
     expect(botHtml).not.toContain("Updated main companion conversation");
 
-    // The sidebar folds to a strip without the channel list
+    // The Bot's row, then its main chat beneath it; folding the Bot hides the chats and keeps the row
     expect(botHtml).toContain("主聊天");
-    expect(botHtml).toContain('aria-label="新建频道或分组"');
-    patchBotUi({ sidebarCollapsed: true });
-    expect(harness.renderHtml()).not.toContain('data-testid="bot-channels"');
-    expect(harness.renderHtml()).toContain('aria-label="展开侧栏"');
-    patchBotUi({ sidebarCollapsed: false });
+    expect(botHtml).toContain('data-testid="bot-sessions"');
+    expect(botHtml).toContain('的会话"');
+    expect(botHtml).not.toContain("频道");
+    toggleAllBotFolds([PRIMARY_BOT_ID]);
+    const foldedHtml = harness.renderHtml();
+    expect(foldedHtml).toContain('data-bot-nav="chat"');
+    expect(foldedHtml).toContain('data-testid="bot-tree"');
+    expect(foldedHtml).not.toContain('data-testid="bot-sessions"');
+    expect(foldedHtml).toContain('aria-label="展开 ');
+    toggleAllBotFolds([PRIMARY_BOT_ID]);
+    expect(harness.renderHtml()).toContain('data-testid="bot-sessions"');
 
     // Composer draft typing engages curious listening state & @App chip renders cleanly
     patchBotUi({ composerDraft: "帮我看看今天邮件", composerApps: ["github"] });
@@ -418,7 +425,9 @@ describe("Bot Mode Frontend Microkernel & 1:1 Muse Integration", () => {
 
     openBotModal("settings", "server");
     const localServerHtml = harness.renderHtml();
-    expect(localServerHtml).toContain('data-testid="bot-settings-modal"');
+    expect(harness.root.navigationService.getSnapshot()).toMatchObject({ settingsOpen: true, settingsPage: "plugin:bot:server" });
+    expect(localServerHtml).toContain('data-bot-settings-current="server"');
+    expect(localServerHtml).toContain("分身");
     expect(localServerHtml).toContain("运行环境");
     expect(localServerHtml).toContain("Bot 的运行环境");
     expect(localServerHtml).toContain('data-testid="vserver-manage-btn"');
@@ -455,8 +464,10 @@ describe("Bot Mode Frontend Microkernel & 1:1 Muse Integration", () => {
 
     openBotModal("settings", "plugins");
     const botPluginsHtml = harness.renderHtml();
+    // The Bot's plugin sharing is a section of the app's 插件 page, not a page under 分身.
+    expect(botPluginsHtml).toContain('data-testid="bot-plugins-settings-section"');
     expect(botPluginsHtml).toContain('data-testid="bot-plugins-settings-pane"');
-    expect(botPluginsHtml).toContain("插件与双端共享");
+    expect(botPluginsHtml).toContain("在分身中使用");
 
     // Unconnected view has 1-click 连接 CTA and zero inline credential input boxes
     openBotConnector("github");
@@ -500,29 +511,32 @@ describe("Bot Mode Frontend Microkernel & 1:1 Muse Integration", () => {
     expect(customMcpHtml).toContain("添加自定义 MCP 服务器");
     expect(customMcpHtml).toContain("OAuth 2.1 自动网页授权");
 
-    // Dual-mode toggle (`弹窗视图 ⇄ 页面视图`), origin-aware breadcrumbs & reversible sub-modals
-    patchBotUi({ settingsPageMode: true });
+    // The Bot's pages sit in the app's Settings under 分身, with one sidebar and no window of their own.
     const pageSettingsHtml = harness.renderHtml();
-    expect(pageSettingsHtml).toContain("返回分身");
-    expect(pageSettingsHtml).toContain("弹窗视图");
-    patchBotUi({ settingsPageMode: false });
+    expect(pageSettingsHtml).toContain('data-settings-nav-group="分身"');
+    expect(pageSettingsHtml).toContain("返回应用");
+    expect(pageSettingsHtml).not.toContain("qj-bset-shell");
 
+    // Origin-aware breadcrumbs & reversible sub-modals
     openBotConnector("github", "channels");
     const githubFromChannelsHtml = harness.renderHtml();
     expect(githubFromChannelsHtml).toContain("返回消息渠道");
 
     openBotModal("settings", "server");
     openBotLiveView(undefined, { returnToCurrent: true });
+    // The live view is a Bot modal, so Settings steps aside for it and comes back when it closes.
+    expect(harness.root.navigationService.getSnapshot().settingsOpen).toBe(false);
     expect(botUiStore.get().modal).toBe("live-view");
     expect(botUiStore.get().returnModal).toBe("settings");
     closeActiveBotModal();
-    expect(botUiStore.get().modal).toBe("settings");
+    expect(botUiStore.get().modal).toBeNull();
     expect(botUiStore.get().settingsTab).toBe("server");
+    expect(harness.root.navigationService.getSnapshot()).toMatchObject({ settingsOpen: true, settingsPage: "plugin:bot:server" });
 
-    openHostSettingsFromBot(harness.root.navigationService, "providers");
+    // The Agent's pages are one click from the Bot's: this is a move within Settings, not a hand-off.
+    openBotSettings("models");
     expect(harness.root.navigationService.getSnapshot().shellMode).toBe("bot");
-    expect(harness.root.navigationService.getSnapshot().settingsOpen).toBe(true);
-    expect(botUiStore.get().suspendedForHostSettings).toBe(true);
+    expect(harness.root.navigationService.getSnapshot()).toMatchObject({ settingsOpen: true, settingsPage: "providers" });
   });
 
   it("supports bidirectional Bot ⇄ Agent task handoff and falls back cleanly when bot-entry is disabled", async () => {
@@ -552,7 +566,7 @@ describe("Bot Mode Frontend Microkernel & 1:1 Muse Integration", () => {
     await harness.disableBot();
     const disabledHtml = harness.renderHtml();
     expect(disabledHtml).toContain('data-shell-mode="agent"');
-    expect(disabledHtml).not.toContain('id="mode-pill"');
+    expect(disabledHtml).not.toContain('data-testid="bot-left-rail"');
     expect(disabledHtml).not.toContain('data-testid="bot-stage"');
   });
 });

@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { Markdown } from "@qianji/client-primitives";
 import type { BotFileCardKind } from "@qianji/protocol";
-import { openBotFilePreview } from "./botUiAtoms";
+import { openBotFilePreview } from "./botUiModals";
 import { renderBotFileKindIcon } from "./botFileDisplay";
 
 function buildSvgStageDocument(svgSource: string): string {

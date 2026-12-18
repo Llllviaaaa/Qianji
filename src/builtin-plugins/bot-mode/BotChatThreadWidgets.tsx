@@ -2,25 +2,21 @@
  * Message stream helpers, Muse Floating Topbar, and Quick-Option Bubble renderer
  * for `BotChatView` (`src/builtin-plugins/bot-mode/BotChatThreadWidgets.tsx`).
  */
-import { useRef, useState, type ReactElement } from "react";
+import type { ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import {
+  ArrowLeftRight,
   ArrowUpRight,
-  Check,
-  ChevronDown,
-  Cpu,
   GitBranch,
   LoaderCircle,
   Monitor,
   MoreHorizontal,
   PanelRight,
   Reply,
-  Settings2,
   ShieldAlert,
   Smile,
   Sparkles,
 } from "lucide-react";
-import type { SessionServiceSnapshot } from "@qianji/client";
 import { Markdown } from "@qianji/client-primitives";
 import type { BotDeliverableFileCard } from "@qianji/protocol";
 import {
@@ -28,16 +24,18 @@ import {
   filterVisibleBotMessages,
   stripBotThinking,
 } from "./botChatMessageFilter";
+import type { BotPeerRequestChip } from "./botPeerRequests";
 import { BotDeliverableCardList } from "./BotDeliverableCards";
 import { stripLocalMarkdownImages } from "./botDeliverableFiles";
 import type { BotActiveFilePreviewTarget } from "./botUiAtoms";
-import { useDismissMenu } from "./useDismissMenu";
 
 export { extractBotQuickOptions, filterVisibleBotMessages, stripBotThinking };
 
-type BotCatalogModel = SessionServiceSnapshot["availableModels"][number];
-
-export function BotLiveThinkingRow(): ReactElement {
+export function BotLiveThinkingRow(props: {
+  /** Other Bots this turn has asked or handed work to so far. */
+  readonly peerRequests?: readonly BotPeerRequestChip[];
+  readonly onOpenPeer?: (botName: string) => void;
+} = {}): ReactElement {
   return (
     <div
       className="qj-msg-row qj-sanctuary-msg-bot-row is-thinking"
@@ -48,6 +46,19 @@ export function BotLiveThinkingRow(): ReactElement {
         <span className="dot" />
         <span className="dot" />
       </div>
+      {props.peerRequests?.map((chip) => (
+        <button
+          key={`${chip.kind}-${chip.bot}`}
+          type="button"
+          className="qj-bot-peer-chip"
+          data-testid="bot-peer-chip"
+          title={`打开 ${chip.bot}，看它的进度`}
+          onClick={() => props.onOpenPeer?.(chip.bot)}
+        >
+          <ArrowLeftRight size={12} strokeWidth={2} aria-hidden="true" />
+          {chip.kind === "ask" ? "正在询问" : "已交给"} {chip.bot}
+        </button>
+      ))}
     </div>
   );
 }
@@ -63,150 +74,38 @@ export function BotHistoryHydratingState(): ReactElement {
 
 export function BotChatFloatingTopbar(props: {
   readonly topTitle: string;
+  readonly botName: string;
   readonly isMain: boolean;
   readonly compactSplit: boolean;
   readonly rightPanelOpen: boolean;
   readonly computerOpen?: boolean;
   readonly computerTakeoverAlert?: boolean;
   readonly pendingApprovalsCount: number;
-  readonly modelLabel?: string;
-  readonly availableModels?: readonly BotCatalogModel[];
-  readonly selectedPrimaryKey?: string;
-  readonly defaultModelLabel?: string;
-  readonly onSelectPrimaryModel?: (next: { provider: string; model: string } | null) => void;
-  readonly onOpenModels?: () => void;
   readonly onOpenApprovals: () => void;
   readonly onToggleComputer?: () => void;
   readonly onOpenRightPanel: () => void;
 }): ReactElement {
   const {
     topTitle,
+    botName,
     isMain,
     compactSplit,
     rightPanelOpen,
     computerOpen = false,
     computerTakeoverAlert = false,
     pendingApprovalsCount,
-    modelLabel,
-    availableModels = [],
-    selectedPrimaryKey = "",
-    defaultModelLabel,
-    onSelectPrimaryModel,
-    onOpenModels,
     onOpenApprovals,
     onToggleComputer,
     onOpenRightPanel,
   } = props;
 
-  const [menuOpen, setMenuOpen] = useState(false);
-  const anchorRef = useRef<HTMLDivElement | null>(null);
-
-  useDismissMenu(menuOpen, anchorRef, () => setMenuOpen(false));
-
-  const canShowQuickMenu = availableModels.length > 0 && onSelectPrimaryModel !== undefined;
-
   return (
     <header className="qj-muse-float-topbar" data-tauri-drag-region="">
       <div className="qj-bot-topbar-left">
-        {!isMain && <span className="qj-muse-pill-label">{topTitle}</span>}
+        <span className="qj-muse-pill-label">{isMain ? botName : topTitle}</span>
       </div>
 
       <div className="qj-bot-topbar-right">
-        {!compactSplit && (onOpenModels || canShowQuickMenu) && (
-          <div ref={anchorRef} className="qj-bot-model-anchor">
-            <button
-              type="button"
-              className={`qj-muse-pill-btn${menuOpen ? " active" : ""}`}
-              data-testid="bot-topbar-model-btn"
-              aria-haspopup={canShowQuickMenu ? "listbox" : undefined}
-              aria-expanded={canShowQuickMenu ? menuOpen : undefined}
-              title="切换当前分身对话模型或管理 API 密钥"
-              onClick={() => {
-                if (canShowQuickMenu) {
-                  setMenuOpen((prev) => !prev);
-                } else {
-                  onOpenModels?.();
-                }
-              }}
-            >
-              <Cpu size={13.5} strokeWidth={1.85} aria-hidden="true" />
-              <span>{modelLabel || "配置模型"}</span>
-              {canShowQuickMenu && <ChevronDown size={12.5} strokeWidth={1.9} aria-hidden="true" />}
-            </button>
-
-            {menuOpen && canShowQuickMenu && (
-              <div
-                className="qj-bot-model-popover"
-                data-testid="bot-topbar-model-menu"
-                role="listbox"
-                aria-label="切换分身对话模型"
-              >
-                <div className="qj-bot-model-popover-scroll">
-                  <button
-                    type="button"
-                    role="option"
-                    aria-selected={selectedPrimaryKey === ""}
-                    data-testid="bot-model-opt-default"
-                    className={`qj-bot-model-opt${selectedPrimaryKey === "" ? " active" : ""}`}
-                    onClick={() => {
-                      setMenuOpen(false);
-                      onSelectPrimaryModel(null);
-                    }}
-                  >
-                    <div className="qj-bot-model-opt-copy">
-                      <span className="qj-bot-model-opt-name">跟随默认模型</span>
-                      {defaultModelLabel && <span className="qj-bot-model-opt-sub">{defaultModelLabel}</span>}
-                    </div>
-                    {selectedPrimaryKey === "" && <Check size={14} strokeWidth={2.1} />}
-                  </button>
-
-                  {availableModels.map((m) => {
-                    const key = `${m.provider}::${m.id}`;
-                    const isSelected = selectedPrimaryKey === key;
-                    return (
-                      <button
-                        key={key}
-                        type="button"
-                        role="option"
-                        aria-selected={isSelected}
-                        data-testid={`bot-model-opt-${m.provider}-${m.id}`}
-                        className={`qj-bot-model-opt${isSelected ? " active" : ""}`}
-                        onClick={() => {
-                          setMenuOpen(false);
-                          onSelectPrimaryModel({ provider: m.provider, model: m.id });
-                        }}
-                      >
-                        <div className="qj-bot-model-opt-copy">
-                          <span className="qj-bot-model-opt-name">{m.name || m.id}</span>
-                          <span className="qj-bot-model-opt-sub">{m.provider}</span>
-                        </div>
-                        {isSelected && <Check size={14} strokeWidth={2.1} />}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {onOpenModels && (
-                  <div className="qj-bot-model-popover-foot">
-                    <button
-                      type="button"
-                      data-testid="bot-topbar-open-model-settings"
-                      className="qj-bot-model-settings-btn"
-                      onClick={() => {
-                        setMenuOpen(false);
-                        onOpenModels();
-                      }}
-                    >
-                      <Settings2 size={13} strokeWidth={1.85} />
-                      <span>管理供应商与 API 密钥…</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        )}
-
         {pendingApprovalsCount > 0 && (
           <button type="button" className="qj-muse-pill-btn alert" onClick={onOpenApprovals}>
             <ShieldAlert size={14} strokeWidth={1.85} aria-hidden="true" />
@@ -220,8 +119,8 @@ export function BotChatFloatingTopbar(props: {
             type="button"
             data-testid="bot-header-computer-btn"
             aria-pressed={computerOpen}
-            title={computerOpen ? "收起千机的电脑面板" : "打开千机的电脑面板"}
-            aria-label={computerOpen ? "收起千机的电脑面板" : "打开千机的电脑面板"}
+            title={computerOpen ? "收起电脑面板" : "打开电脑面板"}
+            aria-label={computerOpen ? "收起电脑面板" : "打开电脑面板"}
             className={`qj-muse-pill-icon-btn qj-cs-header-monitor-btn${computerOpen ? " active" : ""}${computerTakeoverAlert ? " is-alert" : ""}`}
             onClick={onToggleComputer}
           >
@@ -254,6 +153,9 @@ export function BotAssistantBubbleRow(props: {
   readonly replyModel?: string;
   readonly usedSkills?: readonly string[];
   readonly deliverables?: readonly BotDeliverableFileCard[];
+  /** What this turn asked of other Bots; a chip opens that Bot. */
+  readonly peerRequests?: readonly BotPeerRequestChip[];
+  readonly onOpenPeer?: (botName: string) => void;
   readonly isStreaming: boolean;
   readonly reacted: boolean;
   readonly moreOpen: boolean;
@@ -280,6 +182,23 @@ export function BotAssistantBubbleRow(props: {
   return (
     <div className="qj-msg-row qj-sanctuary-msg-bot-row">
       <div className="qj-sanctuary-bubble-bot">
+        {props.peerRequests && (
+          <div className="qj-bot-peer-chips">
+            {props.peerRequests.map((chip) => (
+              <button
+                key={`${chip.kind}-${chip.bot}`}
+                type="button"
+                className="qj-bot-peer-chip"
+                data-testid="bot-peer-chip"
+                title={`打开 ${chip.bot}，在它的会话里看完整过程`}
+                onClick={() => props.onOpenPeer?.(chip.bot)}
+              >
+                <ArrowLeftRight size={12} strokeWidth={2} aria-hidden="true" />
+                {chip.kind === "ask" ? "已询问" : "已交给"} {chip.bot}
+              </button>
+            ))}
+          </div>
+        )}
         {displayBody !== "" && (
           <Markdown
             content={displayBody}

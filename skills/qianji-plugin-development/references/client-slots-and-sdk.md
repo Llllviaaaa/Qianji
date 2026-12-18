@@ -175,7 +175,7 @@ Consume services in `apply(ctx)` via `export const inject = [...]`, or inside Re
 | `workspaceService` | Active workspace `cwd`, directory listing, Git status/diff/restore, trust status, file read & external open (`selectWorkspace`, `pickFolder`, `refreshGit`, `restoreGitFiles`, `listDir`, `readFile`, `openExternal`, `openInFileManager`) | `useWorkspaceState()`, `useActiveWorkspace()` |
 | `composerService` | Per-session draft bucket, prefill, attachments, queued messages (`setDraft`, `prefill`, `consumePrefill`, `addAttachments`, `removeAttachment`, `clearAttachments`, `moveQueuedMessage`, `removeQueuedMessage`, `steerQueuedMessage`) | `useComposerState(sessionKey?)` |
 | `workbenchService` | Right/bottom workbench visibility, split tiling tree, file editor, review, preview, summary, terminal (`openPane`, `closePane`, `togglePane`, `activateExtensionPane`, `swapOrDockPanes`, `setSplitNodeRatio`, `setTwoPaneDirection`, `toggleMaximizePane`, `toggleInspector`, `toggleBottom`, `openFile`, `openReview`, `openPreview`, `openSummary`, `bumpTerminalCreateNonce`, `toggleFileDrawer`) | `useWorkbenchState()` |
-| `navigationService` | Main stage routes, back/forward history, Settings modal/page, sidebar width/collapse, toasts, notification center, extension approval queue (`navigate`, `goBack`, `goForward`, `openSettings`, `closeSettings`, `openPluginPage`, `setHubView`, `setDraftMode`, `showToast`, `dismissToast`, `markNotificationRead`, `markAllNotificationsRead`, `dismissNotification`, `answerExtension`) | `useNavigationState()` |
+| `navigationService` | Main stage routes, back/forward history, Settings modal/page, sidebar width/collapse, toasts, notification center, extension approval queue (`navigate`, `goBack`, `goForward`, `openSettings`, `closeSettings`, `openPluginPage`, `setHubView`, `setDraftMode`, `showToast`, `notifyDesktop`, `dismissToast`, `markNotificationRead`, `markAllNotificationsRead`, `dismissNotification`, `answerExtension`) | `useNavigationState()` |
 | `themeService` | Appearance theme catalog, light/dark scheme, accent color, UI scale, transcript density (`registerTheme`, `setTheme`, `setTranscriptDensity`, `cycleTranscriptDensity`, `setUiScale`) | `useThemeState()`, `useAppearanceTheme()` |
 | `shortcutService` | Global keyboard shortcut registration & dispatch; reserves Safe Mode chord (`register`, `attach`, `match`, `dispatch`, `getSnapshot`, `subscribe`) | `useShortcutsState()` |
 | `menuService` | Unified registry for window menubar, thread, sidebar, and file context menus (`register`, `hasItems`, `getItems`, `executeItem`, `getSnapshot`, `subscribe`) | `useMenusState()` |
@@ -320,7 +320,7 @@ export function apply(ctx: Context): void {
 
 | You want | Register into | Entry fields | Props your component receives |
 | :--- | :--- | :--- | :--- |
-| Full page in the main stage | `hub.pages` | `key` (page id), `meta.label` (lists it in the sidebar), `meta.icon?` | `pageId`, `cwd`, `sessionFile`, `onClose` |
+| Full page in the main stage | `hub.pages` | `key` (page id), `meta.label` (puts its icon on the sidebar rail), `meta.icon?`, `order` (position; 扩展插件 is 0, 定时任务 10, default 100) | `pageId`, `cwd`, `sessionFile`, `onClose` |
 | Right workbench panel | `workbench.panes` | `key` (pane id), `meta.label`, `meta.icon?` | `paneId`, `active`, `cwd`, `sessionFile`, `onClose` |
 | Bottom panel tab | `workbench.bottom.tabs` | `key` (tab id), `meta.label`, `meta.icon?` | `tabId`, `active`, `cwd`, `sessionFile` |
 | Left sidebar block | `sidebar.sections` | `order?` | `cwd`, `sessionFile` |
@@ -335,7 +335,7 @@ export function apply(ctx: Context): void {
 | Viewer for a file type | `workbench.fileViewer` | `matchKey(key)`, called with the file path and then its MIME type | `path`, `content`, `isBinary`, `mimeType`, `dataBase64`, `size`, `truncated`, `cwd` |
 | Renderer for a code fence | `conversation.markdown.codeBlock` | `key`: fence language(s). Replaces the built-in Mermaid/PlantUML renderer if you claim those | `language`, `code`, `cwd`, `sessionFile` |
 | Starter on the New Chat screen | `home.quickActions` | `order?` | `prefillComposer`, `sendPrompt`, `cwd`, `sessionFile` |
-| Settings page | `settings.pages` | `key: "plugin:<id>"`, `meta: { label, icon?, heading?, subtitle?, wide? }` | `page`, `closeSettings`, `cwd`, `sessionFile` |
+| Settings page | `settings.pages` | `key: "plugin:<id>"`, `meta: { label, icon?, heading?, subtitle?, wide?, group? }` | `page`, `closeSettings`, `cwd`, `sessionFile` |
 | Section on a Settings page | `settings.sections` | `order?`; drawn on every page, so return `null` unless `page` is yours | `page`, `closeSettings`, `cwd`, `sessionFile` |
 
 Things that are not UI go to a service:
@@ -382,7 +382,7 @@ export function apply(ctx: Context): void {
 
 ### 8.4 Settings, Menus, Shortcuts, Slash Commands & Code Fences
 
-- **Settings pages**: each gets an entry under the collapsible **扩展** group in the Settings sidebar (searchable at 6+ extension pages). `openSettingsPage("<id>")` opens Settings on it. Pages use the narrow column (`740px`) unless `meta.wide` is set. A plugin with a Settings page no longer shows the inline **配置** button on its card under **扩展插件**, so configuration has one owner.
+- **Settings pages**: each gets an entry under the collapsible **扩展** group in the Settings sidebar (searchable at 6+ extension pages); `meta.group` lists it under a section of its own instead, such as the built-in **分身** section. `openSettingsPage("<id>")` opens Settings on it. Pages use the narrow column (`740px`) unless `meta.wide` is set. A plugin with a Settings page no longer shows the inline **配置** button on its card under **扩展插件**, so configuration has one owner.
 - **Settings sections**: draw your own `<section className="settings-layered-section settings-plugin-section">` with a heading. Store values with your plugin's `configSchema` and `usePluginConfig`, or through your own Host RPC methods.
 - **Menu items**: `location` picks the menu and the context type:
 
@@ -483,6 +483,7 @@ export function apply(ctx: Context): void {
 - `openWorkspaceFile(path, line?)` → Open a file in Right Workbench Code Editor / Custom File Viewer (optionally jumping to 1-based `line`).
 - `sendChatPrompt(text, { prefillOnly?, attachments?, behavior? })` → Prefill Composer or send a message in the active session.
 - `showToast(message, kind?)` → Non-blocking toast (`"info" | "success" | "warning" | "error"`).
+- `navigationService.notifyDesktop({ id, title, body, onClick? })` → Desktop notification, shown only while the window is in the background and the user's notification settings allow it; resolves to whether it was shown. A click brings the window forward, then runs `onClick`.
 - `openSettingsPage(pageId?)` → Open Settings on a built-in page (`"general"`, `"appearance"`, `"providers"`, `"plugins"`, `"slots"`) or on your `settings.pages` entry. Returns `false` before the shell has mounted.
 - `openPluginPage(pageId)` → Show your `hub.pages` entry in the main stage (closes Settings if open).
 - `getActiveSessionSnapshot()` / `subscribeSessionActivity(listener)` → Synchronous read & activity subscription without touching internal stores.

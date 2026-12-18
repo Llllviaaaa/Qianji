@@ -17,7 +17,7 @@ test("run a scheduled task now", async ({ app, harness }) => {
     enabled: true,
   });
   harness.provider.push(textReply("Notes summarized."));
-  await app.getByRole("button", { name: "定时任务" }).click();
+  await app.getByRole("button", { name: "定时任务", exact: true }).click();
   const scheduledPage = app.locator(".scheduled-tasks-page");
   await expect(scheduledPage.getByText("Nightly notes")).toBeVisible();
   await scheduledPage.getByRole("button", { name: "立即运行" }).click();
@@ -39,7 +39,7 @@ test("long text scheduled task does not overflow row or page layout", async ({ a
     model: E2E_MODEL,
     enabled: true,
   });
-  await app.getByRole("button", { name: "定时任务" }).click();
+  await app.getByRole("button", { name: "定时任务", exact: true }).click();
   await expect(app.locator(".scheduled-task-row")).toHaveCount(1);
 
   const metrics = await app.evaluate(() => {
@@ -63,7 +63,9 @@ test("long text scheduled task does not overflow row or page layout", async ({ a
 test("save a custom provider in minimalist 4-module settings", async ({ app, harness }) => {
   await app.getByRole("button", { name: "设置" }).click();
   const nav = app.locator(".settings-nav-scroll");
-  await expect(nav.locator("button")).toHaveText(["通用", "外观", "模型", "插件"]);
+  // The rail itself stays four modules; the Bot's pages sit in their own folded-away 分身 section.
+  await expect(nav.locator(":scope > button")).toHaveText(["通用", "外观", "模型", "插件"]);
+  await expect(nav.locator(".settings-nav-group-label")).toHaveText(["分身"]);
   await nav.getByRole("button", { name: "模型" }).click();
 
   await app.getByRole("button", { name: "添加自定义提供商" }).click();
@@ -103,4 +105,47 @@ test("switch settings between standalone page and centered modal", async ({ app 
   await expect(modeGroup.getByRole("radio", { name: "居中弹窗" })).toHaveAttribute("aria-checked", "true");
   await modeGroup.getByRole("radio", { name: "独立页面" }).click();
   await expect(app.getByRole("region", { name: "设置" })).toHaveAttribute("data-settings-mode", "page");
+});
+
+test("a full page shares the rail; settings covers the window and hands it back", async ({ app }) => {
+  const rail = (name: string) => app.locator(".pid-rail").getByRole("button", { name, exact: true });
+  await app.locator('.pid-wb-topbar-controls [data-wb-tab="files"]').click();
+  await expect(app.locator(".pid-right-workbench")).toBeVisible();
+
+  // A page takes the whole work area, with one header: the title top-left, actions to the right.
+  await rail("定时任务").click();
+  await expect(app.locator(".pid-right-workbench")).toBeHidden();
+  await expect(app.locator(".pid-wb-topbar-controls")).toBeHidden();
+  const header = app.locator(".scheduled-tasks-page > .work-center-header");
+  await expect(header.getByRole("heading", { name: "定时任务" })).toBeVisible();
+  const [page, head, action] = await Promise.all([
+    app.locator(".scheduled-tasks-page").boundingBox(),
+    header.getByRole("heading").boundingBox(),
+    header.getByRole("button", { name: "新建任务" }).boundingBox(),
+  ]);
+  expect(head && page && head.x - page.x).toBeLessThan(40);
+  expect(action && page && page.x + page.width - (action.x + action.width)).toBeLessThan(40);
+
+  await rail("扩展插件").click();
+  await expect(app.locator(".plugins-hub-page .plugin-market-nav h1")).toHaveText("扩展插件");
+
+  // Settings covers the whole window under the title bar (no strip left beside it) and the rail
+  // marks it as the current page. 返回应用 hands back the page that was open underneath.
+  await rail("设置").click();
+  await expect(app.getByTestId("core-settings-shell")).toBeVisible();
+  await expect(rail("设置")).toHaveAttribute("aria-current", "page");
+  await expect(rail("扩展插件")).not.toHaveAttribute("aria-current", "page");
+  const settingsBox = await app.getByTestId("core-settings-backdrop").boundingBox();
+  expect(settingsBox?.x).toBe(0);
+  await app.getByRole("button", { name: "返回应用" }).click();
+  await expect(app.getByTestId("core-settings-shell")).toHaveCount(0);
+  await expect(app.locator(".plugins-hub-page")).toBeVisible();
+
+  await rail("定时任务").click();
+  await expect(app.locator(".scheduled-tasks-page")).toBeVisible();
+
+  // 会话 leaves the page, and the workbench comes back.
+  await rail("会话").click();
+  await expect(app.locator(".scheduled-tasks-page")).toHaveCount(0);
+  await expect(app.locator(".pid-right-workbench")).toBeVisible();
 });

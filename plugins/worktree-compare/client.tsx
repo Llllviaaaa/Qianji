@@ -1,6 +1,6 @@
 import type { Context } from "@deepseek-ai/cordis";
 import { useState } from "react";
-import { GitBranch, X } from "lucide-react";
+import { X } from "lucide-react";
 import { openPluginPage, useHostRpcQuery } from "@qianji/client";
 import type { Comparison, Delta, Side } from "./shared.ts";
 import "./style.css";
@@ -69,7 +69,7 @@ function WorktreeReport({ sessionId }: { sessionId: string }) {
 
 export function apply(ctx: Context) {
   ctx.slots.register("hub.pages", {
-    id: "worktree-compare:page", key: name, meta: { label: "方案对比", icon: <GitBranch size={15} /> },
+    id: "worktree-compare:page", key: name,
     component: ({ sessionFile, onClose }) => <section className="wc-page" aria-label="方案对比">
       <main>
         <header><h2>方案对比</h2><button aria-label="返回会话" onClick={onClose}><X size={16} /></button></header>

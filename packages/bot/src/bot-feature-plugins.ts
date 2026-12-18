@@ -193,8 +193,10 @@ export function mountBotSchedule(ctx: Context): void {
     inner.on("schedule/run", (run: ScheduledRun) => {
       const task = inner.get("schedule")?.list().find((t) => t.id === run.taskId);
       const scope = run.scope ?? task?.scope;
-      if (run.sessionId && (store.isPrimaryAgentHost || scope === "bot")) store.registerBotSession(run.sessionId);
-      void store.recordScheduledRun(run, run.cwd ?? task?.cwd, scope).then((bridged) => {
+      void store.enterBot(run.botId ?? task?.botId, () => {
+        if (run.sessionId && (store.isPrimaryAgentHost || scope === "bot")) store.registerBotSession(run.sessionId);
+        return store.recordScheduledRun(run, run.cwd ?? task?.cwd, scope);
+      })?.then((bridged) => {
         if (bridged && !signal.aborted) {
           notifyUpdated("scheduled-run", { runId: run.id, taskId: run.taskId, status: run.status, sessionId: run.sessionId });
         }

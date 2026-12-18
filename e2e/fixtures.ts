@@ -15,17 +15,31 @@ import { E2E_ORIGIN } from "../playwright.config.ts";
 export { expect };
 export { textReply, toolReply } from "@qianji/testkit";
 
+const PLUGIN_PAGES: Record<string, readonly [plugin: string, command: string]> = {
+  报错定位: ["debug-trace", "/debug-trace"],
+  深度审查: ["deep-review", "/deep-review"],
+  会话导入: ["session-import", "/import-session"],
+  任务恢复: ["task-recovery", "/recover"],
+  开发工作流: ["workflow-runner", "/workflow"],
+  方案对比: ["worktree-compare", "/compare-fork"],
+};
+
+/** The bundled workbench pages have no sidebar row; each opens with its plugin's slash command. */
 export async function openHubPlugin(app: Page, name: string) {
-  const page = app.getByRole("button", { name, exact: true });
-  const more = app.getByRole("button", { name: /^更多扩展/ });
-  // Plugins register asynchronously. A visible item may move into the overflow
-  // while Playwright waits for a stable click, especially after a Host restart.
-  await app.addLocatorHandler(more, async () => { await more.click(); });
-  try {
-    await page.click({ timeout: 15_000 });
-  } finally {
-    await app.removeLocatorHandler(more);
-  }
+  const [plugin, command] = PLUGIN_PAGES[name] ?? [];
+  // The plugin's client loads asynchronously; sent any earlier, the command would be a chat message.
+  await expect(app.locator(`style[data-qj-plugin-style="${plugin}"]`).first()).toBeAttached({ timeout: 15_000 });
+  const input = app.locator(".composer-area textarea").first();
+  await input.fill(`${command} `);
+  await input.press("Enter");
+  await expect(app.getByRole("region", { name, exact: true })).toBeVisible();
+}
+
+/** Opens one of the application menu's menus (文件, 编辑, 视图, 帮助, 工具) and returns its items. */
+export async function openAppMenu(page: Page, menu: string): Promise<Locator> {
+  await page.getByRole("button", { name: "应用菜单" }).click();
+  await page.locator(".app-menu-dropdown.menu-root").getByRole("menuitem", { name: menu, exact: true }).click();
+  return page.locator(".app-menu-dropdown.menu-sub");
 }
 
 /** The other Bot views live in the sidebar's `更多` menu. */

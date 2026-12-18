@@ -1,5 +1,5 @@
 /*
- * Qianji Bot Mode — channel sidebar (`src/styles/bot-sidebar.css`)
+ * Qianji Bot — the sidebar section: each Bot's row and its chats (`src/styles/bot-sidebar.css`)
  *
  * Bound to the `--qj-*` tokens in `src/styles/tokens.css`.
  * Imported in `src/styles/index.css` under `@layer components`.
@@ -10,7 +10,7 @@
 .qj-muse-drawer-search {
   height: 36px;
   padding: 0 10px 0 12px;
-  border-radius: 9999px;
+  border-radius: var(--qj-radius-pill);
   background: var(--qj-bg-subtle);
   border: 1px solid transparent;
   transition: border-color 150ms ease, background-color 150ms ease;
@@ -22,53 +22,25 @@
 }
 
 .qj-muse-drawer-search input {
-  font-size: 13px;
+  font-size: var(--qj-fs-sm);
 }
 
-/* ── Sidebar frame ─────────────────────────────────────────────────────── */
+/* ── Section frame ─────────────────────────────────────────────────────── */
 
 .qj-chan-sidebar {
-  position: relative;
-  width: 260px;
-  padding: 10px 8px;
-  gap: 2px;
-  min-height: 0;
+  margin: 8px 0;
+  user-select: none;
 }
 
-.qj-chan-sidebar.is-collapsed {
-  width: 56px;
-  align-items: center;
-}
-
-.qj-chan-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  margin-bottom: 8px;
-}
-
-.qj-chan-identity,
-.qj-chan-main,
 .qj-chan-link,
 .qj-chan-action,
-.qj-chan-more {
+.qj-chan-more,
+.qj-chan-head-title {
   border: 0;
   background: transparent;
   color: inherit;
   font: inherit;
   cursor: pointer;
-}
-
-.qj-chan-identity {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  padding: 0 4px;
-  color: var(--qj-text-primary);
-  font-size: 14px;
-  font-weight: 600;
 }
 
 .qj-chan-action,
@@ -79,7 +51,7 @@
   width: 26px;
   height: 26px;
   padding: 0;
-  border-radius: 8px;
+  border-radius: var(--qj-radius-sm);
   color: var(--qj-text-secondary);
 }
 
@@ -90,49 +62,13 @@
   color: var(--qj-text-primary);
 }
 
-.qj-chan-main {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  min-height: 34px;
-  padding: 0 10px;
-  border-radius: 10px;
-  color: var(--qj-text-primary);
-  font-size: 13px;
-  text-align: left;
-}
-
-.qj-chan-sidebar.is-collapsed .qj-chan-main {
-  justify-content: center;
-  width: 36px;
-  padding: 0;
-}
-
-.qj-chan-main:hover {
-  background: var(--qj-bg-hover);
-}
-
-.qj-chan-main.active {
-  background: var(--qj-bg-active);
-  font-weight: 600;
-}
-
-.qj-chan-spacer {
-  flex: 1;
-}
-
-.qj-chan-bottom {
-  margin-top: 6px;
-  padding-top: 6px;
-  border-top: 1px solid var(--qj-border-default);
-}
-
-.qj-chan-sidebar .qj-bot-more-popover {
-  left: 0;
-  bottom: calc(100% + 6px);
+.qj-bot-rail-more-anchor .qj-bot-more-popover {
+  bottom: auto;
+  left: auto;
+  right: 8px;
   width: 220px;
+  max-height: 62vh;
+  overflow-y: auto;
 }
 
 .qj-chan-menu-label {
@@ -141,27 +77,41 @@
   gap: 8px;
 }
 
-/* ── Channel list ──────────────────────────────────────────────────────── */
-
-.qj-chan-section {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  margin-top: 10px;
-}
+/* ── The Bots and the chats under each ──────────────────────────────── */
 
 .qj-chan-head {
   display: flex;
   align-items: center;
   gap: 2px;
-  padding: 0 2px 4px 10px;
+  height: 28px;
+  padding: 0 2px 0 8px;
   color: var(--qj-text-secondary);
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
 }
 
-.qj-chan-head > span {
+.qj-chan-head-title {
   flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  text-align: left;
+}
+
+.qj-chan-head-title svg {
+  opacity: 0;
+  transition: transform 120ms ease, opacity 120ms ease;
+}
+
+.qj-chan-head:hover .qj-chan-head-title svg,
+.qj-chan-head-title:focus-visible svg,
+.qj-chan-head-title[aria-expanded="false"] svg {
+  opacity: 1;
+}
+
+.qj-chan-head-title[aria-expanded="true"] svg {
+  transform: rotate(90deg);
 }
 
 .qj-chan-search {
@@ -169,34 +119,13 @@
   margin-bottom: 6px;
 }
 
-.qj-chan-scroll {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-
-.qj-chan-scroll > * {
-  flex: none;
-}
-
-.qj-chan-caption {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 8px 10px 3px;
-  color: var(--qj-text-muted);
-  font-size: 11.5px;
-}
-
 .qj-chan-row {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 2px;
   padding-right: 3px;
-  border-radius: 10px;
+  border-radius: var(--qj-radius-sm);
 }
 
 .qj-chan-row:hover {
@@ -213,16 +142,22 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 32px;
-  padding: 0 6px 0 10px;
+  height: 30px;
+  padding: 0 6px 0 8px;
   color: var(--qj-text-primary);
-  font-size: 13px;
+  font-size: var(--qj-fs-sm);
   text-align: left;
 }
 
 .qj-chan-row.active .qj-chan-name,
 .qj-chan-row.unread .qj-chan-name {
-  font-weight: 620;
+  font-weight: 600;
+}
+
+/* A selected row sits on a darker fill, so its secondary text steps up one level to keep 4.5:1. */
+.qj-chan-row.active .qj-chan-time,
+.qj-chan-row.active .qj-chan-sub {
+  color: var(--qj-text-secondary);
 }
 
 .qj-chan-name {
@@ -233,70 +168,95 @@
   white-space: nowrap;
 }
 
-.qj-chan-more {
+/*
+ * A row's actions take no room until the pointer is on it: they sit over the end of the row,
+ * where the time is, as in Orca, so names are not cut short by buttons nobody can see.
+ */
+.qj-chan-row > .qj-chan-more {
+  position: absolute;
+  top: 50%;
+  right: 3px;
+  transform: translateY(-50%);
   opacity: 0;
 }
 
-.qj-chan-row:hover .qj-chan-more,
-.qj-chan-row:focus-within .qj-chan-more,
-.qj-chan-row.active .qj-chan-more {
+.qj-chan-row > .qj-bot-new-session {
+  right: 29px;
+}
+
+.qj-chan-row:hover > .qj-chan-more,
+.qj-chan-row:focus-within > .qj-chan-more,
+.qj-chan-row > .qj-chan-more[aria-expanded="true"] {
   opacity: 1;
 }
 
-.qj-chan-icon,
-.qj-chan-folder {
-  flex: none;
+.qj-chan-row:hover .qj-chan-time,
+.qj-chan-row:focus-within .qj-chan-time,
+.qj-chan-row:hover .qj-bot-row-status,
+.qj-chan-row:focus-within .qj-bot-row-status {
+  visibility: hidden;
+}
+
+/* The Bot row has two actions; its text stops short of them. */
+.qj-chan-bot:hover .qj-chan-lead-text,
+.qj-chan-bot:focus-within .qj-chan-lead-text {
+  padding-right: 50px;
+}
+
+/*
+ * A Bot row's actions sit on its first line and the fold switch on its second, as in Orca.
+ * The switch shows on hover, and stays while the Bot is folded, pointing at its hidden chats.
+ */
+.qj-chan-bot > .qj-chan-more {
+  top: 17px;
+  width: 22px;
+  height: 22px;
+}
+
+.qj-chan-bot > .qj-bot-new-session {
+  right: 26px;
+}
+
+.qj-bot-fold {
+  position: absolute;
+  top: 27px;
+  right: 3px;
   display: grid;
   place-items: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 5px;
-}
-
-.qj-chan-icon {
-  background: var(--qj-bg-elevated);
-  color: var(--qj-text-secondary);
-}
-
-.qj-chan-folder {
-  color: var(--qj-text-secondary);
-}
-
-.qj-chan-icon[data-color],
-.qj-chan-swatch {
-  color: #fff;
-}
-
-[data-color="blue"] { --qj-channel: #2f6fed; }
-[data-color="green"] { --qj-channel: #1f8a5b; }
-[data-color="violet"] { --qj-channel: #7c5cbf; }
-[data-color="amber"] { --qj-channel: #b7791f; }
-[data-color="rose"] { --qj-channel: #c2456b; }
-[data-color="slate"] { --qj-channel: #64748b; }
-
-.qj-chan-icon[data-color],
-.qj-chan-swatch {
-  background: var(--qj-channel);
-}
-
-.qj-chan-group-body {
-  margin-left: 14px;
-  padding-left: 4px;
-  border-left: 1px solid var(--qj-border-default);
-}
-
-.qj-chan-count {
-  display: flex;
-  align-items: center;
-  gap: 1px;
+  width: 22px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--qj-radius-sm);
+  background: transparent;
   color: var(--qj-text-muted);
-  font-size: 11.5px;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.qj-bot-fold:hover {
+  background: var(--qj-bg-hover);
+  color: var(--qj-text-primary);
+}
+
+.qj-bot-fold[aria-expanded="false"] svg {
+  transform: rotate(-90deg);
+}
+
+.qj-chan-bot:hover > .qj-bot-fold,
+.qj-chan-bot:focus-within > .qj-bot-fold,
+.qj-chan-bot.folded > .qj-bot-fold {
+  opacity: 1;
+}
+
+.qj-chan-bot.folded .qj-chan-sub {
+  padding-right: 22px;
 }
 
 .qj-chan-tag {
   flex: none;
   color: var(--qj-text-muted);
-  font-size: 11px;
+  font-size: var(--qj-fs-2xs);
 }
 
 .qj-chan-dot {
@@ -311,12 +271,87 @@
   background: var(--qj-status-success);
 }
 
+.qj-chan-dot.waiting {
+  background: var(--qj-status-warning);
+}
+
 .qj-chan-empty {
   margin: 0;
   padding: 6px 10px;
   color: var(--qj-text-muted);
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   line-height: 1.6;
+}
+
+.qj-chan-time {
+  flex: none;
+  color: var(--qj-text-muted);
+  font-size: var(--qj-fs-xs);
+}
+
+/* The Bot's row: its face, its name, and its latest words. */
+.qj-chan-row.qj-chan-bot .qj-chan-link {
+  height: 52px;
+  gap: 10px;
+  padding-left: 4px;
+}
+
+.qj-chan-lead-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.35;
+}
+
+.qj-chan-lead-text .qj-chan-name {
+  flex: none;
+  font-weight: 600;
+}
+
+.qj-chan-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--qj-text-muted);
+  font-size: var(--qj-fs-xs);
+}
+
+/* One Bot and its chats; a little air between Bots. */
+.qj-bot-tree + .qj-bot-tree {
+  margin-top: 6px;
+}
+
+.qj-bot-children {
+  display: flex;
+  flex-direction: column;
+}
+
+/* A chat's icon sits under the right half of the face, its name under the Bot's name (4 + 40 + 10). */
+.qj-bot-child .qj-chan-link {
+  height: 30px;
+  padding-left: 30px;
+}
+
+.qj-bot-child-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  color: var(--qj-text-secondary);
+}
+
+.qj-bot-main-name {
+  font-weight: 600;
+}
+
+.qj-bot-show-all .qj-chan-name {
+  color: var(--qj-text-muted);
+  font-size: var(--qj-fs-xs);
+}
+
+.qj-bot-show-all:hover .qj-chan-name {
+  color: var(--qj-text-primary);
 }
 
 /* ── Menus and dialogs ─────────────────────────────────────────────────── */
@@ -329,7 +364,7 @@
   max-height: calc(100% - 16px);
   overflow-y: auto;
   padding: 6px;
-  border-radius: 14px;
+  border-radius: var(--qj-radius-lg);
   background: var(--muse-dialog-bg);
   border: 1px solid var(--qj-border-default);
   box-shadow: var(--muse-elevation-popover);
@@ -343,11 +378,11 @@
   width: 100%;
   padding: 7px 10px;
   border: 0;
-  border-radius: 9px;
+  border-radius: var(--qj-radius-sm);
   background: transparent;
   color: var(--qj-text-primary);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--qj-fs-sm);
   text-align: left;
   cursor: pointer;
 }
@@ -365,47 +400,208 @@
   border-top: 1px solid var(--qj-border-default);
 }
 
-.qj-chan-menu-caption {
-  padding: 6px 10px 2px;
-  color: var(--qj-text-muted);
-  font-size: 11.5px;
-}
-
-.qj-chan-swatches {
-  display: flex;
-  justify-content: space-between;
-  padding: 7px 10px;
-}
-
-.qj-chan-swatch {
-  width: 18px;
-  height: 18px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  cursor: pointer;
-}
-
-.qj-chan-swatch[aria-pressed="true"] {
-  outline: 2px solid var(--qj-text-primary);
-  outline-offset: 2px;
-}
-
 .qj-chan-dialog {
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
 
-.qj-chan-instructions {
-  height: 132px;
-  padding: 9px 11px;
-  line-height: 1.6;
-  resize: vertical;
-}
-
 .qj-chan-dialog-actions {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+}
+
+/* ── The Bots and the form that makes one ──────────────────────────────── */
+
+.qj-bot-roster-head .qj-chan-head-title {
+  cursor: default;
+}
+
+.qj-bot-row-top {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.qj-bot-row-top .qj-chan-name {
+  flex: 1;
+}
+
+.qj-bot-row-status {
+  flex: none;
+  color: var(--qj-text-secondary);
+  font-size: var(--qj-fs-xs);
+}
+
+.qj-bot-row-status::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: var(--qj-status-success);
+  vertical-align: 1px;
+}
+
+.qj-bot-row-status.waiting::before {
+  background: var(--qj-status-warning);
+}
+
+.qj-chan-bot .qj-chan-link:disabled {
+  cursor: default;
+}
+
+.qj-chan-bot.archived .qj-chan-name {
+  color: var(--qj-text-secondary);
+}
+
+.qj-bot-more-popover button.qj-bot-menu-danger {
+  color: var(--qj-status-danger);
+}
+
+.qj-dialog-panel.qj-bot-form-dialog {
+  width: min(560px, calc(100vw - 32px));
+  max-width: none;
+}
+
+/* A short window: the form scrolls, its buttons stay in view */
+.qj-bot-form-dialog .qj-dialog-body {
+  padding-bottom: 0;
+}
+
+.qj-bot-form-dialog .qj-chan-dialog-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  padding: 12px 0 16px;
+  background: var(--qj-bg-surface);
+}
+
+.qj-bot-form-templates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.qj-bot-form-templates button {
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--qj-border-default);
+  border-radius: var(--qj-radius-pill);
+  background: transparent;
+  color: var(--qj-text-secondary);
+  font: inherit;
+  font-size: var(--qj-fs-xs);
+  cursor: pointer;
+}
+
+.qj-bot-form-templates button:hover {
+  background: var(--qj-bg-hover);
+}
+
+.qj-bot-form-templates button[aria-checked="true"] {
+  border-color: var(--qj-text-primary);
+  color: var(--qj-text-primary);
+}
+
+/* What the new Bot will do first, under the templates. */
+.qj-bot-form-first {
+  margin: 0;
+  color: var(--qj-text-muted);
+  font-size: var(--qj-fs-xs);
+  line-height: 1.5;
+}
+
+.qj-bot-form-avatar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.qj-bot-form-looks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.qj-bot-form-shapes,
+.qj-bot-form-coats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.qj-bot-form-shapes button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--qj-radius-sm);
+  background: transparent;
+  cursor: pointer;
+}
+
+.qj-bot-form-shapes button:hover {
+  background: var(--qj-bg-hover);
+}
+
+.qj-bot-form-shapes button[aria-checked="true"] {
+  border-color: var(--qj-text-primary);
+}
+
+.qj-bot-form-coats button {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--coat-front) 50%, var(--coat-back) 50%);
+  cursor: pointer;
+}
+
+.qj-bot-form-coats button[aria-checked="true"] {
+  outline: 2px solid var(--qj-text-primary);
+  outline-offset: 2px;
+}
+
+.qj-bot-form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--qj-text-secondary);
+  font-size: var(--qj-fs-xs);
+}
+
+/* Room for a persona of a few lines; it grows on demand. */
+.qj-bot-form-purpose {
+  min-height: 112px;
+  max-height: 320px;
+  padding: 8px 10px;
+  resize: vertical;
+  line-height: 1.5;
+  color: var(--qj-text-primary);
+  font-size: var(--qj-fs-sm);
+}
+
+.qj-bset-target {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+  color: var(--qj-text-secondary);
+  font-size: var(--qj-fs-sm);
+}
+
+.qj-bset-target > span {
+  flex: none;
+}
+
+/* roster.json could not be read */
+.qj-bot-roster-damaged {
+  color: var(--qj-status-danger);
 }

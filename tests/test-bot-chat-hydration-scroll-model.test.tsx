@@ -7,13 +7,14 @@
  *    + `<active_model>` anti-poisoning prompt block) so switching to Grok never calls
  *    a stale `deepseek-v4` model or hallucinates old model identity from prior turns.
  * 3. `resolveEffectiveBotModel` priority order, inline Topbar quick model switcher,
- *    and `hideDefaultPreferences` in `BotModelsSettingsPane`.
+ *    and the Bot keeping its keys on the app's own 模型 page.
  */
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { renderResolvedMarkup } from "./support/renderResolvedMarkup";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Context } from "@deepseek-ai/cordis";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -29,6 +30,7 @@ import { BOT_VIEW_KEYS, loadLazyViews } from "./helpers/lazyViews";
 import { botModePlugin } from "../src/builtin-plugins/bot-mode";
 import { BotChatMessageStream } from "../src/builtin-plugins/bot-mode/BotChatMessageStream";
 import { BotChatFloatingTopbar, filterVisibleBotMessages } from "../src/builtin-plugins/bot-mode/BotChatThreadWidgets";
+import { BotComposerModelPicker } from "../src/builtin-plugins/bot-mode/BotComposerPickers";
 import {
   botDataStore,
   botUiStore,
@@ -38,6 +40,7 @@ import {
 } from "../src/builtin-plugins/bot-mode/botStore";
 import { resolveEffectiveBotModel } from "../src/builtin-plugins/bot-mode/useBotChatScroll";
 import { coreShellPlugin } from "../src/builtin-plugins/core-shell";
+import { coreSettingsPlugin } from "../src/builtin-plugins/core-settings";
 import { registerHostComponentFactories } from "../src/kernel/primitives/hostComponentFactories";
 import { registerFrontendServices } from "../src/kernel/services";
 import { harnessRuntimes } from "../src/lib/harnessRuntime";
@@ -240,39 +243,47 @@ describe("Bot Chat History Hydration, Model Routing Single Source of Truth & Top
     expect(settingsFallback.provider).toBe("xai");
     expect(settingsFallback.modelId).toBe("grok-4.7");
 
-    // 3. Topbar renders model label with quick-switcher trigger
-    const topbarHtml = renderToStaticMarkup(
-      createElement(BotChatFloatingTopbar, {
-        topTitle: "聊天",
-        isMain: true,
-        compactSplit: false,
-        rightPanelOpen: true,
-        pendingApprovalsCount: 0,
+    // 3. The composer renders the model label with its quick-switcher trigger, and the topbar no longer does
+    const pickerHtml = renderToStaticMarkup(
+      createElement(BotComposerModelPicker, {
         modelLabel: "Grok 4.7",
         availableModels: models,
         selectedPrimaryKey: "xai::grok-4.7",
         onSelectPrimaryModel: () => undefined,
         onOpenModels: () => undefined,
+      }),
+    );
+    expect(pickerHtml).toContain('data-testid="bot-composer-model-btn"');
+    expect(pickerHtml).toContain("Grok 4.7");
+    const topbarHtml = renderToStaticMarkup(
+      createElement(BotChatFloatingTopbar, {
+        topTitle: "聊天",
+        botName: "千机",
+        isMain: true,
+        compactSplit: false,
+        rightPanelOpen: true,
+        pendingApprovalsCount: 0,
         onOpenApprovals: () => undefined,
         onOpenRightPanel: () => undefined,
       }),
     );
-    expect(topbarHtml).toContain('data-testid="bot-topbar-model-btn"');
-    expect(topbarHtml).toContain("Grok 4.7");
+    expect(topbarHtml).not.toContain("bot-topbar-model-btn");
 
-    // 4. BotModelsSettingsPane hides duplicate DefaultPreferencesCard ("默认偏好")
+    // 4. The Bot's keys are the app's 模型 page; the Bot draws no second providers page.
     const root = new Context();
     const registry = new SlotRegistry();
     await root.plugin(ClientSlotsService, registry);
     await registerFrontendServices(root, { shortcutTarget: null });
     const disposeHostFactories = registerHostComponentFactories(registry);
     const shellFiber = await root.plugin(coreShellPlugin);
+    const settingsFiber = await root.plugin(coreSettingsPlugin);
     const botFiber = await root.plugin(botModePlugin);
     await loadLazyViews(registry, BOT_VIEW_KEYS);
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     cleanups.push(async () => {
       queryClient.clear();
       await botFiber.dispose();
+      await settingsFiber.dispose();
       await shellFiber.dispose();
       disposeHostFactories();
     });
@@ -280,16 +291,16 @@ describe("Bot Chat History Hydration, Model Routing Single Source of Truth & Top
     root.navigationService.setShellMode("bot");
     openBotModal("settings", "models");
 
-    const html = renderToStaticMarkup(
+    const html = await renderResolvedMarkup(
       createElement(
         QueryClientProvider,
         { client: queryClient },
         createElement(SlotRoot, { registry, ctx: root }),
       ),
     );
-    expect(html).toContain('data-testid="bot-models-settings-pane"');
+    expect(root.navigationService.getSnapshot()).toMatchObject({ settingsOpen: true, settingsPage: "providers" });
+    expect(html).not.toContain('data-testid="bot-models-settings-pane"');
     expect(html).toContain("服务商与 API 密钥");
-    expect(html).not.toContain("默认对话模型");
   });
 
   it("collapses Grok 4.7 multi-step tool sub-messages and <thinking> blocks from hydrated SessionHandle snapshots", async () => {

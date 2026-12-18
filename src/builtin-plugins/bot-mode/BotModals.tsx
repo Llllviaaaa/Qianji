@@ -2,36 +2,29 @@
 import { useEffect, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { CloseCircleBtn } from "./BotPersonalizationEditor";
-import type { BoundRenderFactoryFn } from "@qianji/client-slots";
 import { BotActivityDetailModal } from "./BotActivityDetailModal";
 import { BotIssueForm } from "./BotIssueForm";
 import { BotFeatureView } from "./botFeatureViews";
 import { featuresOf } from "./botFeatures";
 import { BotSearchDialog } from "./BotSearchDialog";
-import { BotSettingsShell } from "./BotSettingsShell";
 import {
   closeActiveBotModal,
   useBotController,
   useBotSnapshot,
   useBotUiState,
 } from "./botStore";
-import { useLive2DDirectorState } from "./live2d/live2dDirectorStore";
-import { Live2DShowcaseModal } from "./live2d/Live2DShowcaseModal";
 
 export function BotModals({
   ctx,
-  renderFactory,
 }: {
   readonly ctx?: Context;
-  readonly renderFactory?: BoundRenderFactoryFn;
 }): ReactElement | null {
   const ui = useBotUiState();
-  const director = useLive2DDirectorState();
   const snapshot = useBotSnapshot();
   const ctrl = useBotController(ctx);
 
   useEffect(() => {
-    if (ui.modal === null || director.showcaseOpen || typeof window === "undefined") {
+    if (ui.modal === null || typeof window === "undefined") {
       return undefined;
     }
     const onKeyDown = (event: KeyboardEvent) => {
@@ -44,11 +37,7 @@ export function BotModals({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [director.showcaseOpen, ui.modal]);
-
-  if (director.showcaseOpen) {
-    return <Live2DShowcaseModal ctx={ctx} />;
-  }
+  }, [ui.modal]);
 
   if (ui.modal === null) return null;
 
@@ -74,7 +63,7 @@ export function BotModals({
   if (ui.modal === "shortcuts") {
     const rows: ReadonlyArray<readonly [string, string]> = [
       ["展开 / 收起左侧面板", "Ctrl + B"],
-      ["展开 / 收起频道侧栏", "Ctrl + J"],
+      ["折叠 / 展开所有 Bot 的会话", "Ctrl + J"],
       ["全局搜索", "Ctrl + K"],
       ["打开设置", "Ctrl + ,"],
       ["丝滑切换 Agent / Bot", "Ctrl + Shift + M"],
@@ -167,5 +156,5 @@ export function BotModals({
     );
   }
 
-  return <BotSettingsShell ctx={ctx} renderFactory={renderFactory} onClose={closeModal} />;
+  return null;
 }

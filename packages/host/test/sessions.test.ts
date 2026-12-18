@@ -268,6 +268,31 @@ describe("unloading idle sessions", () => {
   });
 });
 
+describe("session search scope", () => {
+  it("applies archivedOnly before the limit and preserves active and combined searches", async () => {
+    const { port, cwd } = await startHost(new ScriptedProvider([]));
+    const client = await connect(port);
+    const query = "HistoryMatch47";
+    const create = async () => {
+      const sessionId = (await client.call("session.create", { cwd })).result.session.id as string;
+      await client.call("session.rename", { sessionId, title: query });
+      return sessionId;
+    };
+    const archived = await create();
+    await client.call("session.archive", { sessionId: archived });
+    const active = await create();
+    const hits = async (options: Record<string, unknown>) =>
+      (await client.call("session.search", { query, ...options })).result.hits;
+    expect(await hits({})).toMatchObject([{ session: { id: active } }]);
+    expect(await hits({ includeArchived: true })).toHaveLength(2);
+    expect(await hits({ archivedOnly: true, limit: 1 })).toMatchObject([{ session: { id: archived } }]);
+    expect(await hits({ archivedOnly: true, includeArchived: true })).toMatchObject([{ session: { id: archived } }]);
+    await client.call("session.archive", { sessionId: archived, archived: false });
+    expect(await hits({ archivedOnly: true })).toEqual([]);
+    await client.close();
+  });
+});
+
 describe("deleting and exporting", () => {
   it("export the current branch as Markdown and delete idle sessions", async () => {
     const provider = new ScriptedProvider([textReply("Hello there.")]);

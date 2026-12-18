@@ -28,7 +28,7 @@ export function BotCompanionIdentityTab({ ctx }: { readonly ctx?: Context }): Re
               onChange={(e) => setNameDraft(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
-                  void ctrl.updateProfile({ displayName: nameDraft.trim() || "千机" }).then((ok) => { if (ok) setEditingName(false); });
+                  void ctrl.updateProfile({ displayName: nameDraft.trim() || (snapshot.botId ? snapshot.profile.displayName : "千机") }).then((ok) => { if (ok) setEditingName(false); });
                 }
               }}
               className="qj-sheet-inline-input"
@@ -37,7 +37,7 @@ export function BotCompanionIdentityTab({ ctx }: { readonly ctx?: Context }): Re
               type="button"
               className="qj-primary-pill-btn qj-sheet-pill-sm"
               onClick={() => {
-                void ctrl.updateProfile({ displayName: nameDraft.trim() || "千机" }).then((ok) => { if (ok) setEditingName(false); });
+                void ctrl.updateProfile({ displayName: nameDraft.trim() || (snapshot.botId ? snapshot.profile.displayName : "千机") }).then((ok) => { if (ok) setEditingName(false); });
               }}
             >
               保存

@@ -29,3 +29,20 @@ export function useDismissMenu(
     };
   }, [open, anchor, dismiss]);
 }
+
+/**
+ * A sidebar menu is placed once, so scrolling the sidebar under it closes it.
+ * Other scrollers, such as a reply streaming in the chat, leave it open.
+ */
+export function useCloseOnScroll(open: boolean, menu: string, close: () => void): void {
+  useEffect(() => {
+    if (!open || typeof document === "undefined") return undefined;
+    const onScroll = (event: Event) => {
+      const scrolled = event.target;
+      const element = document.querySelector(menu);
+      if (scrolled instanceof Element && scrolled !== element && element !== null && scrolled.contains(element)) close();
+    };
+    document.addEventListener("scroll", onScroll, true);
+    return () => document.removeEventListener("scroll", onScroll, true);
+  }, [open, menu, close]);
+}

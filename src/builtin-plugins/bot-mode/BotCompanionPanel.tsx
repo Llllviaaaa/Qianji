@@ -2,7 +2,7 @@ import { featuresOf } from "./botFeatures";
 /**
  * 1:1 Meta Muse Right `360px` Companion Sheet (`BotCompanionPanel`).
  *
- * Frameless Live2D companion portrait, companion name + consolidated single
+ * The companion portrait, companion name + consolidated single
  * live status line (`bot-vserver-pill`: `已连接` at idle, morphing seamlessly to
  * active tool/approval/hover status during tasks) paired with a clean borderless
  * `OpenMausBot`-style Computer open trigger, `9999px` 4-icon pill switcher
@@ -25,7 +25,7 @@ import {
   formatVirtualServerStatus, openBotActivityDetail, openBotModal, openBotScheduledModal,
   patchBotUi, useBotController, useBotSnapshot, useBotUiState, type BotCompanionTab,
 } from "./botStore";
-import type { ResolvedTaskCompanionPresence } from "./live2d/botTaskChoreographer";
+import type { ResolvedTaskCompanionPresence } from "./botTaskChoreographer";
 
 const RIGHT_TABS: ReadonlyArray<{ readonly id: BotCompanionTab; readonly label: string; readonly Icon: typeof Activity }> = [
   { id: "activity", label: "动态", Icon: Activity },
@@ -103,7 +103,7 @@ export function BotCompanionPanel({ ctx }: { readonly ctx?: Context }): ReactEle
   const statusLabel = isIdlePhase
     ? serverStatus.label
     : (taskPresence.activeToolLabel ?? taskPresence.badgeLabelZh);
-  const statusTitle = isIdlePhase ? "点击配置千机的电脑环境" : "点击查看当前任务详情";
+  const statusTitle = isIdlePhase ? "点击配置 Bot 的电脑环境" : "点击查看当前任务详情";
 
   const isActiveRunPhase =
     taskPresence.phase === "thinking-stream" ||

@@ -1,35 +1,23 @@
 /**
- * Frameless 4K Live2D Companion Rig (`BotCharacterRig`).
- *
- * Renders `<Live2DViewport>` floating airily in a soft unboxed ambient aura
- * with silky bottom waist feathering (`framingMode="half-body"` default),
- * honoring user-bound Task-Stage Live2D expressions & motions while preserving
- * 100% backward selector and export parity.
+ * The companion on the Bot's stage (`BotCharacterRig`): the Halfbeat comet, or the picture the
+ * user uploaded, at stage size. What the comet shows follows the task phase the choreographer
+ * resolved; the stage's own attributes (`data-expression`, `data-action`, `data-task-phase`)
+ * stay the way tests and styles read them.
  */
-import { useRef, type ReactElement } from "react";
+import type { ReactElement } from "react";
 import type { BotAvatarPresetId } from "@qianji/protocol";
+import { BotCompanionAvatar } from "./BotAvatarArt";
+import { stateOfTaskPhase } from "./avatar/halfbeatCoat";
 import {
   ACTION_LABELS,
   applyGazePointerMove,
   applyStageGazeMove,
   EXPRESSION_LABELS,
   resetGazePointer,
-  resolveCharacterPresence,
   triggerCharacterPoke,
 } from "./botCharacterState";
-import { type BotActionId, type BotExpressionId, type BotMoodMode } from "./botUiAtoms";
-import type { CompanionTaskPhaseId } from "./live2d/botTaskChoreographer";
-import {
-  recordLive2DHitBanner,
-  reportLive2DCatalog,
-  reportLive2DExpression,
-  reportLive2DHeadTrackingStatus,
-  reportLive2DMotion,
-  resolveBoundTaskStagePose,
-  useLive2DDirectorState,
-} from "./live2d/live2dDirectorStore";
-import { Live2DViewport } from "./live2d/Live2DViewport";
-import { resolveLive2DPresetMeta, type Live2DFramingMode } from "./live2d/types";
+import { type BotActionId, type BotExpressionId } from "./botUiAtoms";
+import type { CompanionTaskPhaseId } from "./botTaskChoreographer";
 
 export {
   ACTION_LABELS,
@@ -37,7 +25,6 @@ export {
   applyStageGazeMove,
   EXPRESSION_LABELS,
   resetGazePointer,
-  resolveCharacterPresence,
   triggerCharacterPoke,
 };
 
@@ -47,15 +34,10 @@ export interface BotCharacterRigProps {
   readonly expression: BotExpressionId;
   readonly action: BotActionId;
   readonly taskPhase?: CompanionTaskPhaseId;
-  readonly moodMode?: BotMoodMode;
   readonly size?: number;
   readonly width?: number;
   readonly height?: number;
-  readonly stageVariant?: "companion" | "hero" | "card-preview";
-  readonly framingMode?: Live2DFramingMode;
-  readonly isStreaming?: boolean;
-  readonly voiceActive?: boolean;
-  readonly speechText?: string | null;
+  readonly stageVariant?: "companion" | "hero";
   readonly interactive?: boolean;
   readonly burstNonce?: number;
   readonly onPoke?: () => void;
@@ -68,91 +50,31 @@ export function BotCharacterRig({
   expression,
   action,
   taskPhase,
-  moodMode = "auto",
   size = 220,
   width,
   height,
   stageVariant = "companion",
-  framingMode = "half-body",
-  isStreaming = false,
-  voiceActive = false,
-  speechText = null,
   interactive = false,
   burstNonce = 0,
   onPoke,
   className = "",
 }: BotCharacterRigProps): ReactElement {
-  const director = useLive2DDirectorState();
-  const zoneHandledClickRef = useRef(false);
   const stageWidth = width ?? size;
   const stageHeight = height ?? Math.round(stageWidth * 1.08);
-  const presetMeta = resolveLive2DPresetMeta(preset);
-
-  const customPhotoUrl =
-    preset === "custom" &&
-    director.customModelSource === null &&
-    typeof customDataUrl === "string" &&
-    customDataUrl.length > 0
-      ? customDataUrl
-      : null;
-
-  const boundPose =
-    !director.demoReelActive && moodMode !== "manual" && taskPhase !== undefined
-      ? resolveBoundTaskStagePose(taskPhase, director)
-      : null;
-
-  const effectiveMotionId = director.demoReelActive
-    ? director.selectedMotionId
-    : (boundPose?.motionId ?? null);
-  const effectiveExpressionId = director.demoReelActive
-    ? director.selectedExpressionId
-    : (boundPose?.expressionId ?? null);
+  const avatarSize = Math.min(stageWidth, stageHeight);
 
   const stageBody = (
     <span
-      className={`qj-l2d-aura-stage qj-l2d-stage-${stageVariant}`}
-      style={{
-        width: stageWidth,
-        height: stageHeight,
-        ["--portal-accent" as string]: presetMeta.accentHex,
-        ["--portal-rim" as string]: presetMeta.glowHex,
-      }}
-      data-burst={burstNonce}
-      data-bound-expression={effectiveExpressionId ?? undefined}
-      data-bound-motion={effectiveMotionId ?? undefined}
+      className={`qj-char-stage qj-char-stage-${stageVariant}`}
+      style={{ width: stageWidth, height: stageHeight }}
+      data-action={action}
+      data-burst-parity={burstNonce > 0 ? burstNonce % 2 : undefined}
     >
-      <Live2DViewport
+      <BotCompanionAvatar
         preset={preset}
-        customModelSource={director.customModelSource}
-        customModelUrl={customPhotoUrl}
-        expression={expression}
-        action={action}
-        activeMotionId={effectiveMotionId}
-        motionNonce={director.motionNonce + burstNonce}
-        activeExpressionId={effectiveExpressionId}
-        expressionNonce={director.expressionNonce + burstNonce}
-        showcaseStepIndex={director.demoReelActive ? director.demoReelStepIndex : null}
-        showcaseStepNonce={director.motionNonce}
-        isStreaming={isStreaming}
-        voiceActive={voiceActive}
-        speechText={speechText}
-        stageVariant={stageVariant}
-        framingMode={framingMode}
-        width={stageWidth}
-        height={stageHeight}
-        backdropTheme={director.backdropTheme}
-        parallaxStrength={director.parallaxStrength}
-        headTrackingEnabled={director.headTrackingEnabled}
-        interactive={interactive}
-        onCatalogReady={reportLive2DCatalog}
-        onMotionChange={reportLive2DMotion}
-        onExpressionChange={reportLive2DExpression}
-        onHitZone={(zone, motion, _exp, combo) => {
-          zoneHandledClickRef.current = true;
-          recordLive2DHitBanner(zone, motion, combo);
-          onPoke?.();
-        }}
-        onHeadTrackingStatusChange={reportLive2DHeadTrackingStatus}
+        customDataUrl={customDataUrl}
+        size={avatarSize}
+        status={stateOfTaskPhase(taskPhase, expression)}
       />
     </span>
   );
@@ -166,15 +88,9 @@ export function BotCharacterRig({
         data-expression={expression}
         data-action={action}
         data-task-phase={taskPhase}
-        aria-label={`千机：${EXPRESSION_LABELS[expression]} · ${ACTION_LABELS[action]}，点击互动`}
-        title="点击与千机协作互动"
-        onClick={() => {
-          if (zoneHandledClickRef.current) {
-            zoneHandledClickRef.current = false;
-            return;
-          }
-          onPoke?.();
-        }}
+        aria-label={`Bot：${EXPRESSION_LABELS[expression]} · ${ACTION_LABELS[action]}，点击互动`}
+        title="点击互动"
+        onClick={() => onPoke?.()}
       >
         {stageBody}
       </button>

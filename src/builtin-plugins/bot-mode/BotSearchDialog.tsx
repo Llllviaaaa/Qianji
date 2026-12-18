@@ -1,14 +1,16 @@
 import { featuresOf } from "./botFeatures";
-import { botDataStore } from "./botUiAtoms";
+import { botDataStore, revealCurrentBotChats } from "./botUiAtoms";
 /**
  * 1:1 Meta Muse Search Modal (`Ctrl+K`) for Qianji Bot Mode.
  */
-import { useEffect, useState, type ReactElement } from "react";
+import { useEffect, useEffectEvent, useState, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
-import { MessageCircle, Search } from "lucide-react";
+import { MessageCircle, Search, Users } from "lucide-react";
 import { useBotRpcService, useSessionHandle } from "@qianji/client";
+import { useBotRoster } from "./botRoster";
 import { stripBotThinking } from "./BotChatThreadWidgets";
-import type { BotSpaceSummary } from "@qianji/protocol";
+import type { BotGroupSearchHit, BotSpaceSummary } from "@qianji/protocol";
+import { openGroup, useBotGroups } from "./botGroups";
 import { patchBotUi, toBotSessionFile, useBotSnapshot } from "./botStore";
 
 interface RemoteHit {
@@ -19,6 +21,7 @@ interface RemoteHit {
 
 interface SearchHit {
   readonly id: string;
+  readonly group?: boolean;
   readonly title: string;
   readonly snippet: string;
   readonly meta: string;
@@ -40,6 +43,8 @@ export function distinctRemoteHits(query: string, result: { query: string; hits:
   });
 }
 
+const folderKey = (path: string) => path.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+
 export function BotSearchDialog({
   ctx,
   onClose,
@@ -48,6 +53,7 @@ export function BotSearchDialog({
   readonly onClose: () => void;
 }): ReactElement {
   const snapshot = useBotSnapshot();
+  const roster = useBotRoster() ?? [];
   const botRpcService = useBotRpcService(ctx);
   const { snapshot: mainChatSnap } = useSessionHandle(
     snapshot.mainSessionId ? toBotSessionFile(snapshot.mainSessionId) : null,
@@ -59,7 +65,14 @@ export function BotSearchDialog({
 
   const [searchQuery, setSearchQuery] = useState("");
   const [remote, setRemote] = useState<{ query: string; hits: RemoteHit[]; error?: boolean } | null>(null);
+  const [inGroups, setInGroups] = useState<{ query: string; hits: BotGroupSearchHit[]; chats: string[] } | null>(null);
+  const groups = useBotGroups() ?? [];
   const [attempt, setAttempt] = useState(0);
+
+  /** The Host searches the chats of every Bot; only this one's can be opened here. */
+  const ownSession = useEffectEvent((id: string, cwd: string) =>
+    id === snapshot.mainSessionId || snapshot.sideThreads.some((t) => t.sessionId === id) ||
+    roster.length < 2 || folderKey(cwd) === folderKey(snapshot.botCwd));
 
   useEffect(() => {
     const q = searchQuery.trim();
@@ -68,14 +81,20 @@ export function BotSearchDialog({
     }
     let cancelled = false;
     const timer = setTimeout(() => {
+      // Groups first: their chats are left out of the session hits. A Host without groups finds none.
+      const grouped = botRpcService.call("bot.group.search", { query: q, limit: 6 })
+        .then((res) => ({ hits: Array.isArray(res?.hits) ? res.hits : [], chats: Array.isArray(res?.chats) ? res.chats : [] }))
+        .catch(() => ({ hits: [], chats: [] }));
+      void grouped.then((res) => { if (!cancelled) setInGroups({ query: q, ...res }); });
       void botRpcService
-        .call("session.search", { query: q, limit: 6 })
-        .then((res) => {
+        .call("session.search", { query: q, limit: 30 })
+        .then(async (res) => {
+          const hidden = new Set((await grouped).chats);
           if (cancelled) return;
           if (!Array.isArray(res?.hits)) throw new Error("无效的会话搜索结果");
           setRemote({
             query: q,
-            hits: res.hits.map((h) => ({
+            hits: res.hits.filter((h) => !hidden.has(h.session.id) && ownSession(h.session.id, h.session.cwd)).slice(0, 6).map((h) => ({
               sessionId: h.session.id,
               name: h.session.title || h.session.firstMessage || "Bot 会话",
               snippet: h.snippet,
@@ -121,10 +140,35 @@ export function BotSearchDialog({
         title: st.title,
         snippet: preview || "独立旁聊会话",
         meta: new Date(st.updatedAt).toLocaleDateString("zh-CN"),
-        onSelect: () =>
-          patchBotUi({ modal: null, activeView: "chat", activeSessionId: st.sessionId, sidebarCollapsed: false }),
+        onSelect: () => {
+          revealCurrentBotChats();
+          patchBotUi({ modal: null, activeView: "chat", activeSessionId: st.sessionId });
+        },
       });
     }
+  }
+
+  const groupHits = q.length >= 2 && inGroups?.query === searchQuery.trim() ? inGroups.hits : [];
+  for (const g of groups) {
+    if (q === "" ? g.snippet === undefined : !g.name.toLowerCase().includes(q) || groupHits.some((h) => h.groupId === g.id)) continue;
+    hits.push({
+      id: `group-${g.id}`,
+      group: true,
+      title: g.name,
+      snippet: g.snippet ?? "群组",
+      meta: "群组",
+      onSelect: () => openGroup(g.id),
+    });
+  }
+  for (const h of groupHits) {
+    hits.push({
+      id: `group-${h.groupId}-${h.messageId}`,
+      group: true,
+      title: h.groupName,
+      snippet: `${h.name}：${h.snippet}`,
+      meta: new Date(h.at).toLocaleDateString("zh-CN"),
+      onSelect: () => openGroup(h.groupId, h.messageId),
+    });
   }
 
   for (const sp of snapshot.spaces) {
@@ -172,12 +216,8 @@ export function BotSearchDialog({
         snippet: rh.snippet,
         meta: "Bot 会话",
         onSelect: () => {
-          patchBotUi({
-            modal: null,
-            activeView: "chat",
-            activeSessionId: isMain ? null : rh.sessionId,
-            ...(!isMain ? { sidebarCollapsed: false } : {}),
-          });
+          if (!isMain) revealCurrentBotChats();
+          patchBotUi({ modal: null, activeView: "chat", activeSessionId: isMain ? null : rh.sessionId });
         },
       });
     }
@@ -218,7 +258,7 @@ export function BotSearchDialog({
             hits.map((it) => (
               <button key={it.id} type="button" className="qj-muse-search-hit" onClick={it.onSelect}>
                 <span className="qj-muse-search-hit-icon">
-                  <MessageCircle size={15} strokeWidth={1.8} />
+                  {it.group ? <Users size={15} strokeWidth={1.8} /> : <MessageCircle size={15} strokeWidth={1.8} />}
                 </span>
                 <span className="qj-muse-search-hit-copy">
                   <span className="qj-muse-search-hit-title">{it.title}</span>

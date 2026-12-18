@@ -55,7 +55,9 @@ export function CoreComposerAttachments({
       {attachments.map((attachment, index) => (
         <div className="attachment-chip" key={attachment.path}>
           {attachment.kind === "image" ? <ImageIcon size={14} /> : <File size={14} />}
-          <span>{attachment.fileName}</span>
+          <span title={attachment.path.startsWith("pasted:") ? attachment.fileName : attachment.path}>
+            {attachment.fileName}
+          </span>
           <button
             type="button"
             title="移除附件"

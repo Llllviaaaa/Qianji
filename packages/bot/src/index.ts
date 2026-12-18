@@ -29,6 +29,13 @@ import { createBotHarnessHost } from "./harness/bot-tools-host.ts";
 import { checkConnectorTool } from "./connector-tool-approval.ts";
 import { listConnectorsForPlugin } from "./connectors/plugin-identity.ts";
 import { BotStateStore, type BotStoreConfig } from "./store.ts";
+import { BotGroups } from "./bot-groups.ts";
+import { visionCheck } from "./bot-group-files.ts";
+import { BotReplies, replyText } from "./bot-replies.ts";
+import { registerBotGroupsRpc } from "./bot-groups-rpc.ts";
+import { BotPeers } from "./bot-peers.ts";
+import { BotRoster, registerBotRosterRpc } from "./bot-roster.ts";
+import { scopeDetail } from "./bot-scope.ts";
 
 export { BotCompanionHarness, BotStateStore, LocalPathGuardError, ProactivePulseEngine, VirtualComputerManager, type BotStoreConfig };
 export * from "./defaults.ts";
@@ -53,7 +60,15 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
   }
   const credentials = ctx.get("credentials");
   const mcpOAuthStore = new McpOAuthTokenStore(() => ctx.get("credentials"));
-  const store = new BotStateStore(ctx.sessions, { ...config, managedFeatures: true }, credentials);
+  const storeConfig = { ...config, managedFeatures: true };
+  const roster = new BotRoster({
+    sessions: ctx.sessions,
+    config: storeConfig,
+    primary: new BotStateStore(ctx.sessions, storeConfig, credentials),
+    harness: () => botHarness,
+    schedule: () => ctx.get("schedule"),
+  });
+  const { store } = roster;
   store.connectorsHub.setMcpGetter(() => ctx.get("mcp"));
   ctx.inject(["mcp"], (inner) => {
     inner.mcp.setAuthProvider(mcpAuth(mcpOAuthStore, store.connectorsHub.native));
@@ -61,8 +76,11 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
   store.computer.attachBroadcaster((channel, payload) => {
     ctx.get("rpc")?.broadcast(channel, payload);
   });
+  // Set once the groups exist: a settled turn in a Bot's chat may be a reply to tell of.
+  const replies: { current?: BotReplies } = {};
   const notifyUpdated = (reason: string, extra?: Record<string, unknown>) => {
-    ctx.get("rpc")?.broadcast("bot/updated", { reason, ts: Date.now(), ...extra });
+    ctx.get("rpc")?.broadcast("bot/updated", { reason, ts: Date.now(), ...scopeDetail(), ...extra });
+    if (reason === "turn-settled" && typeof extra?.sessionId === "string") void replies.current?.settled(extra.sessionId).catch(() => undefined);
   };
 
   ctx.provide("botConnectorRuntime", { store, mcpOAuthStore, notifyUpdated });
@@ -128,6 +146,33 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
   const harnessHost = createBotHarnessHost(store, notifyUpdated, () => ctx.get("schedule"));
   const botHarness = new BotCompanionHarness(ctx, harnessHost);
   store.computer.setHarnessBusyProbe(() => botHarness.isBusy());
+  const groups = new BotGroups({
+    dir: (roster.get(undefined) ?? store).botDir,
+    sessions: ctx.sessions,
+    harness: () => botHarness,
+    inUse: () => roster.inUse(),
+    defaultModel: () => storeConfig.defaultModel?.(),
+    seesImages: visionCheck(() => ctx.get("llm")),
+    notify: notifyUpdated,
+    replied: (notice) => ctx.get("rpc")?.broadcast("bot/replied", { ...notice, text: replyText(notice.text) }),
+  });
+  const peers = new BotPeers({
+    sessions: ctx.sessions,
+    harness: () => botHarness,
+    inUse: () => roster.inUse(),
+    ownerOf: (sessionId) => roster.forSession(sessionId),
+    notify: notifyUpdated,
+    isGroupChat: (sessionId) => groups.isGroupChat(sessionId),
+  });
+  botHarness.setPeers(peers);
+  replies.current = new BotReplies({
+    sessions: ctx.sessions,
+    ownerOf: (sessionId) => roster.forSession(sessionId),
+    isGroupChat: (sessionId) => groups.isGroupChat(sessionId),
+    send: (notice) => ctx.get("rpc")?.broadcast("bot/replied", notice),
+  });
+  // Hand-offs cut short by the last quit report back once the Host is up.
+  const resumeTimer = setTimeout(() => void peers.resumeHandoffs().catch(() => 0), 1_500);
   store.setApprovalListener((reason, extra) => notifyUpdated(reason, extra));
   store.setLocalContinuationListener((cont) => {
     void (async () => {
@@ -160,6 +205,7 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
   }
 
   ctx.effect(() => async () => {
+    clearTimeout(resumeTimer);
     offConnectors?.();
     ctx.tools.setSessionFilter(undefined);
     await store.computer.dispose();
@@ -168,7 +214,7 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
   // Queue external side-effect shell commands and enforce connected MCP & Plugin Connector policies in Bot sessions.
   ctx.on(
     "tools/pre-execute",
-    async (call, env) => {
+    (call, env) => store.enterSession(env.sessionId, async () => {
       if (!store.isBotSession(env.sessionId)) return undefined;
 
       const def = ctx.tools.get(call.name);
@@ -239,7 +285,7 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
         return { allow: true };
       }
       return undefined;
-    },
+    }),
     true,
   );
 
@@ -247,7 +293,7 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
     "tools/execute",
     async (call, env, next) => {
       if (!store.isBotSession(env.sessionId)) return next();
-      const vmOut = await store.executeToolInVm(call, env);
+      const vmOut = await store.enterSession(env.sessionId, () => store.executeToolInVm(call, env));
       if (vmOut !== undefined) return vmOut;
       return next();
     },
@@ -255,6 +301,8 @@ export function apply(ctx: Context, config: BotStoreConfig): void {
   );
 
   ctx.inject(["rpc"], (rpcCtx) => {
+    registerBotRosterRpc(rpcCtx, roster, notifyUpdated);
+    registerBotGroupsRpc(rpcCtx, groups, notifyUpdated);
     registerBotRpcMethods(rpcCtx, store, undefined, config.pluginManager, mcpOAuthStore);
   });
 }

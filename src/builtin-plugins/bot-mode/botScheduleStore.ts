@@ -38,9 +38,17 @@ type ExtendedTaskWire = Omit<Partial<BotScheduledSummary>, "id" | "name" | "cron
 };
 
 const botScheduleRunsStore = createReactiveStore<readonly ScheduledRunInfo[]>([]);
+/** The history is of all Bots together, so a quiet one needs a deeper read. */
+const RUNS_READ = 200;
 const botScheduleLoadingStore = createReactiveStore<boolean>(false);
 let scheduleRefresh = 0;
+let runsOf: string | undefined;
 botDataStore.subscribe(() => {
+  const { botId } = botDataStore.get();
+  if (botId !== runsOf) {
+    runsOf = botId;
+    botScheduleRunsStore.set([]);
+  }
   if (featuresOf(botDataStore.get()).schedule) return;
   scheduleRefresh++;
   if (botScheduleRunsStore.get().length) botScheduleRunsStore.set([]);
@@ -111,6 +119,11 @@ export function formatRelativeNextRun(nextRunAt?: number | null, nowMs: number =
   return `${target.getMonth() + 1}月${target.getDate()}日 ${hm}`;
 }
 
+/** Tasks and runs name their Bot, except those of the first one. */
+function ofCurrentBot(item: { readonly botId?: string }): boolean {
+  return item.botId === botDataStore.get().botId;
+}
+
 export function mapWireTaskToSummary(raw: ExtendedTaskWire): BotScheduledSummary {
   return {
     ...raw,
@@ -138,7 +151,7 @@ export function syncBotScheduledTasks(
     scheduledTasks: [
       ...heartbeat,
       ...wireTasks
-        .filter((t) => t.id !== "heartbeat" && (t as { scope?: string }).scope !== "agent")
+        .filter((t) => t.id !== "heartbeat" && (t as { scope?: string }).scope !== "agent" && ofCurrentBot(t as { botId?: string }))
         .map(mapWireTaskToSummary),
     ],
   });
@@ -152,7 +165,7 @@ export function applyScheduleTaskNotification(payload: ScheduleTaskNotification)
     patchBotUi({ scheduledTasks: current.filter((t) => t.id !== payload.id) });
     return;
   }
-  if (payload.task.scope === "agent") return;
+  if (payload.task.scope === "agent" || !ofCurrentBot(payload.task)) return;
   const prevItem = current.find((t) => t.id === payload.id);
   const updated = mapWireTaskToSummary({ ...payload.task, running: prevItem?.running });
   const exists = current.some((t) => t.id === payload.id);
@@ -161,7 +174,7 @@ export function applyScheduleTaskNotification(payload: ScheduleTaskNotification)
 
 export function applyScheduleRunNotification(run: ScheduledRunInfo): void {
   if (!featuresOf(botDataStore.get()).schedule) return;
-  if (typeof run?.id !== "string" || typeof run.taskId !== "string") return;
+  if (typeof run?.id !== "string" || typeof run.taskId !== "string" || !ofCurrentBot(run)) return;
   botScheduleRunsStore.set((prev) =>
     prev.some((r) => r.id === run.id) ? prev.map((r) => (r.id === run.id ? run : r)) : [run, ...prev].slice(0, 100),
   );
@@ -213,12 +226,12 @@ export function useBotScheduleManager(ctx?: Context) {
     try {
       const [tasks, history] = await Promise.allSettled([
         rpcService.call("schedule.list", {}),
-        rpcService.call("schedule.runs", { limit: 40 }),
+        rpcService.call("schedule.runs", { limit: RUNS_READ }),
       ]);
       if (generation !== scheduleRefresh) return;
       if (tasks.status === "fulfilled") syncBotScheduledTasks(tasks.value.tasks);
       else reportError("刷新预定任务失败", tasks.reason);
-      if (history.status === "fulfilled") botScheduleRunsStore.set(history.value.runs);
+      if (history.status === "fulfilled") botScheduleRunsStore.set(history.value.runs.filter(ofCurrentBot).slice(0, 40));
       else reportError("读取任务历史失败", history.reason);
     } finally {
       if (generation === scheduleRefresh) botScheduleLoadingStore.set(false);
@@ -227,7 +240,7 @@ export function useBotScheduleManager(ctx?: Context) {
 
   useEffect(() => {
     if (enabled && rpcService) void refreshSchedules();
-  }, [enabled, refreshSchedules, rpcService]);
+  }, [enabled, refreshSchedules, rpcService, snapshot.botId]);
 
   const saveTask = useCallback(
     async (draft: BotScheduleSaveDraft): Promise<ScheduledTaskInfo | null> => {
@@ -236,7 +249,7 @@ export function useBotScheduleManager(ctx?: Context) {
       try {
         const cwd = draft.cwd || snapshot.botCwd || workspaceService?.getSnapshot().cwd || "";
         const res = await requireRpc().call("schedule.save", {
-          task: { ...draft, scope: "bot", cwd, permissionMode: draft.permissionMode ?? "ask" },
+          task: { ...draft, scope: "bot", ...(snapshot.botId ? { botId: snapshot.botId } : {}), cwd, permissionMode: draft.permissionMode ?? "ask" },
         });
         if (!res?.task?.id) throw new Error("后台未返回任务");
         applyScheduleTaskNotification({ id: res.task.id, task: res.task });
@@ -249,7 +262,7 @@ export function useBotScheduleManager(ctx?: Context) {
         setSaving(false);
       }
     },
-    [navigationService, reportError, requireRpc, saving, snapshot.botCwd, workspaceService],
+    [navigationService, reportError, requireRpc, saving, snapshot.botCwd, snapshot.botId, workspaceService],
   );
 
   const toggleTaskEnabled = useCallback(
@@ -336,8 +349,8 @@ export function useBotScheduleManager(ctx?: Context) {
     if (!featuresOf(botDataStore.get()).schedule || taskId === "heartbeat") return [];
     try {
       const { runs } = await requireRpc().call("schedule.runs", { ...(taskId ? { taskId } : {}), limit });
-      if (!taskId) botScheduleRunsStore.set(runs);
-      return runs;
+      if (!taskId) botScheduleRunsStore.set(runs.filter(ofCurrentBot));
+      return taskId ? runs : runs.filter(ofCurrentBot);
     } catch (err) {
       reportError("读取任务历史失败", err);
       return botScheduleRunsStore.get().filter((run) => !taskId || run.taskId === taskId);

@@ -26,6 +26,7 @@ import { registerBotComputerRpc } from "./computer/bot-computer-rpc.ts";
 import type { ProactivePulseEngine } from "./harness/bot-proactive-pulse.ts";
 import { registerBotPluginConnectorRpc } from "./plugin-connector-rpc.ts";
 import type { BotStateStore } from "./store.ts";
+import { scopeDetail } from "./bot-scope.ts";
 import { registerBotMemory, registerBotSoul } from "./bot-personalization.ts";
 
 const VALID_SERVER_ACTIONS = new Set<BotServerActionKind>([
@@ -47,7 +48,7 @@ export function registerBotRpcMethods(
   ),
 ): void {
   const notifyUpdated = (reason: string) => {
-    rpcCtx.rpc.broadcast("bot/updated", { reason, ts: Date.now() });
+    rpcCtx.rpc.broadcast("bot/updated", { reason, ts: Date.now(), ...scopeDetail() });
   };
 
   registerBotPluginConnectorRpc(rpcCtx, store, getPluginManager, notifyUpdated);

@@ -17,6 +17,7 @@ import {
 } from "../src/builtin-plugins/bot-mode/botStore";
 import { subscribeBotRuntime } from "../src/builtin-plugins/bot-mode/useBotRuntimeSync";
 import { coreShellPlugin } from "../src/builtin-plugins/core-shell";
+import { coreSettingsPlugin } from "../src/builtin-plugins/core-settings";
 import { registerFrontendServices } from "../src/kernel/services";
 import { BOT_VIEW_KEYS, loadLazyViews } from "./helpers/lazyViews";
 
@@ -97,6 +98,7 @@ describe("official Bot account providers", () => {
     await ctx.plugin(ClientSlotsService, registry);
     await registerFrontendServices(ctx, { shortcutTarget: null });
     const shell = await ctx.plugin(coreShellPlugin);
+    const settingsFiber = await ctx.plugin(coreSettingsPlugin);
     const bot = await ctx.plugin(botModePlugin);
     const owners = () => registry.getEntries("bot.connector.sections").map(entry => entry.pluginId);
     const render = () => renderToStaticMarkup(<SlotRoot ctx={ctx} registry={registry} />);
@@ -112,8 +114,6 @@ describe("official Bot account providers", () => {
       withdrawAccount("google");
       expect(botUiStore.get()).toMatchObject({ settingsTab: "features", activeConnectorId: null, connectorOriginTab: null });
       expect(owners()).not.toContain("bot-google-workspace");
-      openBotModal("settings", "vault");
-      expect(render()).not.toMatch(/github-oauth-config-card|Google OAuth/);
       openBotModal("settings", "channels");
       expect(render()).toContain("外部邮箱 · IMAP");
       expect(render()).not.toMatch(/GitHub 仓库动态|Gmail · Google OAuth/);
@@ -126,6 +126,7 @@ describe("official Bot account providers", () => {
       expect(result).not.toContain("插件参数配置");
     } finally {
       await bot.dispose();
+      await settingsFiber.dispose();
       await shell.dispose();
     }
   });

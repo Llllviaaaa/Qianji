@@ -36,8 +36,6 @@ const ALLOWED: Record<string, string> = {
   "packages/prompt-context/src/cache.ts#getCacheStats": TEST_SEAM,
   "packages/prompt-context/src/cache.ts#clearPromptContextCaches": TEST_SEAM,
   "src/builtin-plugins/bot-mode/computer-studio/computerStudioStore.ts#resetComputerStudioStores": TEST_SEAM,
-  "src/builtin-plugins/bot-mode/live2d/live2dDirectorStore.ts#resetLive2DDirectorStore": TEST_SEAM,
-  "src/builtin-plugins/bot-mode/live2d/live2dLoader.ts#getRegisteredZipPackage": TEST_SEAM,
   "src/builtin-plugins/swarm/swarmStore.ts#resetSwarmStores": TEST_SEAM,
   "src/kernel/runtime/slotOverrides.ts#clearPluginTiers": TEST_SEAM,
   "src/lib/clientPluginBootstrap.ts#getBuiltinCorePluginCoordinator": TEST_SEAM,

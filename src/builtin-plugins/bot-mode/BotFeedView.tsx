@@ -28,13 +28,13 @@ import {
 import { Markdown } from "@qianji/client-primitives";
 import { formatFeedRelativeTime, type BotFeedItem } from "@qianji/protocol";
 import {
-  BotDiscoverySplitToggle,
   BotFeedHtmlWidget,
   BotFeedImageLightbox,
   BotFeedInstructionsDialog,
   BotFeedWhyDialog,
   type BotLightboxState,
 } from "./BotFeedModals";
+import { BotPageHeader } from "./BotPageHeader";
 import {
   DEFAULT_FEED_INSTRUCTIONS,
   formatFeedEditionLabel,
@@ -135,44 +135,39 @@ export function BotFeedView(props: {
 
   return (
     <main className="qj-animate-page-in qj-sanctuary-view" data-testid="bot-feed-view">
-      <BotDiscoverySplitToggle splitChatOpen={ui.splitChatOpen} />
+      <BotPageHeader title="动态" splitChatOpen={ui.splitChatOpen}>
+        <button
+          type="button"
+          className="qj-muse-circle-action is-ghost"
+          title="生成今日专属动态刊"
+          aria-label="生成今日专属动态刊"
+          data-testid="feed-patrol-btn"
+          disabled={ui.pendingActions.includes("feed-generate")}
+          onClick={() => void ctrl.generateFeedEdition()}
+        >
+          <RotateCw
+            size={15}
+            strokeWidth={1.85}
+            className={ui.pendingActions.includes("feed-generate") ? "qj-muse-spin" : undefined}
+          />
+        </button>
+        <button
+          type="button"
+          className="qj-muse-circle-action"
+          title="编辑动态版块指示"
+          aria-label="编辑动态版块指示"
+          data-testid="feed-instructions-btn"
+          onClick={() => {
+            setInstructionsDraft(currentInstructions);
+            setInstructionsOpen(true);
+          }}
+        >
+          <SlidersHorizontal size={16} strokeWidth={1.85} />
+        </button>
+      </BotPageHeader>
 
       <div className="qj-sanctuary-scroll">
         <div className="qj-muse-doc-col">
-          <header className="qj-muse-doc-head">
-            <h1 className="qj-muse-doc-title">动态</h1>
-            <div className="qj-muse-head-actions">
-              <button
-                type="button"
-                className="qj-muse-circle-action is-ghost"
-                title="生成今日专属动态刊"
-                aria-label="生成今日专属动态刊"
-                data-testid="feed-patrol-btn"
-                disabled={ui.pendingActions.includes("feed-generate")}
-                onClick={() => void ctrl.generateFeedEdition()}
-              >
-                <RotateCw
-                  size={15}
-                  strokeWidth={1.85}
-                  className={ui.pendingActions.includes("feed-generate") ? "qj-muse-spin" : undefined}
-                />
-              </button>
-              <button
-                type="button"
-                className="qj-muse-circle-action"
-                title="编辑动态版块指示"
-                aria-label="编辑动态版块指示"
-                data-testid="feed-instructions-btn"
-                onClick={() => {
-                  setInstructionsDraft(currentInstructions);
-                  setInstructionsOpen(true);
-                }}
-              >
-                <SlidersHorizontal size={16} strokeWidth={1.85} />
-              </button>
-            </div>
-          </header>
-
           {snapshot.feed.length === 0 ? (
             <div className="qj-muse-empty-block" data-testid="feed-empty-state">
               <div className="qj-muse-empty-glyph" aria-hidden="true">
@@ -180,7 +175,7 @@ export function BotFeedView(props: {
               </div>
               <p className="qj-muse-empty-headline">还没有主动动态简报</p>
               <p className="qj-muse-empty-caption">
-                千机会结合你的近期对话关注点、长期记忆与连接器信号，主动主编简洁高密度的专属动态刊。
+                {snapshot.profile.displayName}会结合你的近期对话关注点、长期记忆与连接器信号，主动主编简洁高密度的专属动态刊。
               </p>
               <button
                 type="button"

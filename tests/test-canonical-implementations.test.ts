@@ -469,8 +469,8 @@ describe("canonical implementations", () => {
       visit(source);
       return found;
     });
-    // The one entry is a single "loading" line, not a second providers page.
-    expect(withFallback).toEqual(["src/builtin-plugins/bot-mode/BotModelsSettingsPane.tsx host.settings.providers"]);
+    // No built-in plugin draws the providers page a second time.
+    expect(withFallback).toEqual([]);
   });
 
   it("reads a caught value's message through `errorMessage`", () => {

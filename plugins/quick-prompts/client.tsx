@@ -28,10 +28,12 @@ export function apply(ctx: Context, rawConfig: QuickPromptsConfig = {}): void {
         <button
           type="button"
           className="dsh-home-starter-pill"
+          title={(sendImmediately ? "直接发送\n" : "添加到输入框\n") + prompt}
           onClick={() => (sendImmediately ? sendPrompt : prefillComposer)(prompt)}
         >
           {icon}
           <span>{label}</span>
+          {sendImmediately && <small>直接发送</small>}
         </button>
       ),
     });

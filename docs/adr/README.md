@@ -31,6 +31,7 @@ V2 重构（[REFACTOR_V2_PLAN.md](../archive/REFACTOR_V2_PLAN.md)）期间的架
 | [0025](0025-architecture-entropy-governance.md) | 架构熵减治理与机械化约束基线 | 已接受，部分由 0026 修订 |
 | [0026](0026-canonical-implementation-ledger.md) | 熵减第二轮：规范实现账本、克隆棘轮与契约下沉 | 已接受 |
 | [0027](0027-retire-compatibility-layers.md) | 清除旧兼容层，并确认四项结构调整 | 已接受（实施中） |
+| [0028](0028-several-bots.md) | 多个 Bot：一个名册，各自隔离 | 已接受 |
 
 ## 旧名对照
 

@@ -1,0 +1,57 @@
+/*
+ * Qianji — the application menu (`app-menu.css`)
+ *
+ * One ⋯ in the title row, as in Orca. It lists the menus; the one under the
+ * pointer opens its items beside the list. Uses `--qj-*` tokens only.
+ */
+
+.codex-shot .app-menu-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin: 0 2px 0 0;
+}
+
+.codex-shot .app-menu-trigger {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--qj-radius-sm);
+  color: var(--qj-text-secondary);
+}
+
+.codex-shot .app-menu-trigger:hover,
+.codex-shot .app-menu-trigger.active {
+  background: var(--qj-bg-hover);
+  color: var(--qj-text-primary);
+}
+
+.codex-shot .app-menu-dropdown {
+  top: calc(100% + 4px);
+  left: 0;
+  width: 168px;
+}
+
+/* The items of the entry under the pointer, level with the list. */
+.codex-shot .app-menu-dropdown.menu-sub {
+  left: 174px;
+  width: 240px;
+}
+
+.codex-shot .app-menu-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.codex-shot .app-menu-entry svg {
+  color: var(--qj-text-muted);
+}
+
+.codex-shot .app-menu-entry.active {
+  background: var(--qj-bg-hover);
+}

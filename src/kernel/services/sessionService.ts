@@ -9,7 +9,7 @@ import { Context, Service } from "@deepseek-ai/cordis";
 import { agent } from "../../lib/agent";
 import { isBotHarnessSessionFile, stripAnyHarnessSessionPrefix } from "../../lib/botHarnessRuntime";
 import type { RewindExecutionResult, RewindMode } from "../../lib/harnessRuntime";
-import { sameLocalPath } from "@qianji/protocol";
+import { sameLocalPath, type SessionSearchParams } from "@qianji/protocol";
 import { clearPersistedTaskState } from "../../lib/storageKeys";
 import { useAppStore } from "../../store";
 import type {
@@ -264,7 +264,7 @@ export class SessionService extends Service {
 
   async searchSessions(
     query: string,
-    options?: { cwd?: string; includeArchived?: boolean; limit?: number },
+    options?: Omit<SessionSearchParams, "query">,
   ): Promise<SessionSearchMatch[]> {
     return agent.searchSessions(query, options);
   }
@@ -325,7 +325,10 @@ export class SessionService extends Service {
     if (state.sessionFile !== null && sameLocalPath(state.sessionFile, sessionFile)) {
       clearPersistedTaskState();
       await state.abort().catch(() => undefined);
-      await state.disconnect().catch(() => undefined);
+      const current = useAppStore.getState();
+      if (current.runtimeId === state.runtimeId && sameLocalPath(current.sessionFile, sessionFile)) {
+        await current.disconnect().catch(() => undefined);
+      }
     }
     await agent.deleteSession(sessionFile);
     await state.refreshSessions();

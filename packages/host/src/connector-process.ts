@@ -201,8 +201,24 @@ export function connectorProcessPlugin(id: string, host: string, spec: Connector
           throw error;
         } finally { active--; }
       }
+      /**
+       * Status checks come from every read of the connector directory and may outlast their
+       * callers on a slow machine. They share one run, so they never fill both slots and turn
+       * away the user's connect or a tool call.
+       */
+      let statusRun: Promise<unknown> | undefined;
+      function sharedStatus(signal?: AbortSignal): Promise<unknown> {
+        const pending = statusRun ??= run("status").finally(() => { statusRun = undefined; });
+        if (!signal) return pending;
+        signal.throwIfAborted();
+        return new Promise((resolve, reject) => {
+          const abort = () => reject(signal.reason);
+          signal.addEventListener("abort", abort, { once: true });
+          pending.then(resolve, reject).finally(() => signal.removeEventListener("abort", abort));
+        });
+      }
       async function status(method: string, signal?: AbortSignal) {
-        const value = await run(method, {}, signal);
+        const value = method === "status" ? await sharedStatus(signal) : await run(method, {}, signal);
         if (!isRecord(value) || typeof value.connected !== "boolean") throw new Error("连接器返回的状态无效");
         return { connected: value.connected,
           accountLabel: typeof value.accountLabel === "string" ? value.accountLabel.slice(0, 200) : undefined,

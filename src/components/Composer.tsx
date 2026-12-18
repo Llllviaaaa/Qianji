@@ -6,9 +6,10 @@ import { ComposerSuggestionMenus } from "./composer/ComposerSuggestionMenus";
 import { useComposerSuggestionsAndDrop } from "./composer/useComposerSuggestionsAndDrop";
 import { useTextareaAutoGrow } from "./composer/useTextareaAutoGrow";
 import { insertNewlineAtSelection, resolveChatEnterAction, restoreCaret } from "../builtin-plugins/core-composer/composerKeys";
+import { useMentionPending } from "../builtin-plugins/core-composer/mentionPending";
 import { findMentionCandidates } from "../lib/workspaceSearch";
 import { useAppStore } from "../store";
-import type { AttachmentPayload, SlashCommand } from "../types";
+import type { SlashCommand } from "../types";
 import { useComposerState, useFrontendService, useSessionHandle, useSessionState, useThemeState } from "@qianji/client";
 
 export interface ComposerProps {
@@ -130,9 +131,9 @@ export function Composer({
     [composerService, sessionKey],
   );
 
-  const onAttachPayloads = useCallback(
-    (payloads: AttachmentPayload[]) => {
-      composerService?.addAttachments(payloads, sessionKey);
+  const onAttachImages = useCallback(
+    (files: File[]) => {
+      void composerService?.attachImages(files, sessionKey);
     },
     [composerService, sessionKey],
   );
@@ -157,9 +158,10 @@ export function Composer({
     textareaRef,
     suggestionMenuRef,
     onAttachFiles,
-    onAttachPayloads,
+    onAttachImages,
     onSearchFiles,
   });
+  useMentionPending(suggest.mentionLoading);
 
   // Reflect `dragOver` onto `[data-composer-card]` and attach browser HTML5 drop listeners on the card.
   useEffect(() => {
@@ -174,11 +176,6 @@ export function Composer({
       card.removeAttribute("data-drag-over");
     };
   }, [suggest.dragOver]);
-
-  const attachImageFilesRef = useRef(suggest.attachImageFiles);
-  useEffect(() => {
-    attachImageFilesRef.current = suggest.attachImageFiles;
-  }, [suggest.attachImageFiles]);
 
   const setDragOver = suggest.setDragOver;
   useEffect(() => {
@@ -200,7 +197,7 @@ export function Composer({
       if (!event.dataTransfer?.types.includes("Files")) return;
       event.preventDefault();
       setDragOver(false);
-      void attachImageFilesRef.current(Array.from(event.dataTransfer.files));
+      onAttachImages(Array.from(event.dataTransfer.files));
     };
 
     card.addEventListener("dragover", onDragOver);
@@ -211,7 +208,7 @@ export function Composer({
       card.removeEventListener("dragleave", onDragLeave);
       card.removeEventListener("drop", onDrop);
     };
-  }, [setDragOver, suggest.browserDrop]);
+  }, [onAttachImages, setDragOver, suggest.browserDrop]);
 
   const isStreaming = handleSnap?.isStreaming ?? (!isolated && sessionState?.isStreaming === true);
   const menuOpen = suggest.commandMenuOpen || suggest.mentionMenuOpen;
@@ -278,8 +275,10 @@ export function Composer({
           }}
           onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
           onPaste={suggest.handlePaste}
+          onBlur={() => { if (menuOpen) suggest.setSuggestionsDismissedFor(text); }}
           onKeyDown={(event) => {
-            if (menuOpen && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
+            if (event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+            if (menuOpen && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
               if (event.key === "Escape") {
                 event.preventDefault();
                 event.stopPropagation();
@@ -303,13 +302,15 @@ export function Composer({
                 metaKey: event.metaKey,
                 shiftKey: event.shiftKey,
                 altKey: event.altKey,
-                isComposing: event.nativeEvent.isComposing,
-                keyCode: event.nativeEvent.keyCode,
-                defaultPrevented: event.defaultPrevented,
+                repeat: event.repeat,
               },
-              { requireCtrlEnter, hasActiveSuggestion: menuOpen && suggest.suggestionCount > 0 },
+              { requireCtrlEnter, hasActiveSuggestion: suggest.suggestionCount > 0, suggestionLoading: suggest.mentionLoading },
             );
 
+            if (action === "prevent") {
+              event.preventDefault();
+              return;
+            }
             if (action === "accept-suggestion") {
               event.preventDefault();
               if (suggest.activeCommand !== undefined) {

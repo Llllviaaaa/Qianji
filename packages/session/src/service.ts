@@ -43,6 +43,8 @@ export interface SessionDelta {
 export interface SessionSearchOptions {
   cwd?: string;
   includeArchived?: boolean;
+  /** Return only archived sessions, before applying the result limit. Overrides includeArchived. */
+  archivedOnly?: boolean;
   limit?: number;
 }
 
@@ -381,26 +383,20 @@ export class Sessions extends Service {
     if (trimmed === "") return [];
     const limit = Math.max(1, Math.min(options.limit ?? 30, 100));
     const activeSearcher = this.searchers.at(-1);
-    if (activeSearcher !== undefined) {
-      const hits = await activeSearcher(trimmed, { ...options, limit });
+    const indexed = activeSearcher ?? this.storage.search?.bind(this.storage);
+    if (indexed !== undefined) {
+      const hits = await indexed(trimmed, { ...options, limit });
       return hits.map((hit) => {
         const live = this.open.get(hit.session.id);
         return live === undefined ? hit : { ...hit, session: live.summary() };
-      });
-    }
-    if (this.storage.search !== undefined) {
-      const hits = await this.storage.search(trimmed, { ...options, limit });
-      return hits.map((hit) => {
-        const live = this.open.get(hit.session.id);
-        return live === undefined ? hit : { ...hit, session: live.summary() };
-      });
+      }).filter((hit) => !options.archivedOnly || hit.session.archived);
     }
     const lower = trimmed.toLowerCase();
     const all = await this.list();
     const hits: SessionSearchHit[] = [];
     for (const summary of all) {
       if (summary.parent !== undefined || summary.side === true) continue;
-      if (options.includeArchived !== true && summary.archived) continue;
+      if (options.archivedOnly ? !summary.archived : !options.includeArchived && summary.archived) continue;
       if (options.cwd !== undefined && options.cwd !== "" && summary.cwd.toLowerCase() !== options.cwd.toLowerCase()) continue;
       const loaded = await this.get(summary.id);
       const bodyParts: string[] = [];

@@ -1,16 +1,14 @@
-import { sameLocalPath, errorMessage } from "@qianji/protocol";
+import { sameLocalPath, localPathKey, errorMessage } from "@qianji/protocol";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  useFrontendService,
-  useNavigationState,
-  useSessionState,
-  useWorkspaceState,
-} from "@qianji/client";
+import { useFrontendService } from "@qianji/client";
 import type { SidebarThreadsSlotProps, SlotComponentProps } from "@qianji/client-slots";
+import { useBotStageOpen } from "./CoreSidebarNav";
 import {
+  archiveSidebarGroup,
   buildSidebarProjectGroups,
   COLLAPSED_PROJECTS_KEY,
   formatSessionTitle,
+  indexSidebarProjects,
   PINNED_SESSIONS_KEY,
   readGroupMode,
   readStringList,
@@ -24,17 +22,26 @@ import {
   type SidebarProjectItem,
   type SidebarSessionItem,
 } from "./sidebarHelpers";
+import { confirmSidebarDelete } from "./sidebarSearch";
 import type { SidebarMenuPlacement } from "./sidebarPopover";
 
-export function useCoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSlotProps, "root">) {
-  const { ctx } = props;
+export type SidebarThreadData = Pick<SlotComponentProps<SidebarThreadsSlotProps, "root">, "ctx" | "searchQuery"> & {
+  readonly activeCwd: string;
+  readonly activeSessionFile: string | null;
+  readonly newTaskActive: boolean;
+  readonly sessions: readonly SidebarSessionItem[];
+  readonly runningSessionFiles: readonly string[];
+  readonly approvalSessionFiles: readonly string[];
+  readonly projects: readonly SidebarProjectItem[];
+};
+
+export function useCoreSidebarThreads(props: SidebarThreadData) {
+  const {
+    ctx, activeCwd, activeSessionFile, newTaskActive, sessions, runningSessionFiles, approvalSessionFiles, projects,
+  } = props;
   const navigationService = useFrontendService("navigationService", ctx);
   const sessionService = useFrontendService("sessionService", ctx);
   const workspaceService = useFrontendService("workspaceService", ctx);
-
-  const navSnap = useNavigationState(ctx);
-  const sessionSnap = useSessionState(ctx);
-  const workspaceSnap = useWorkspaceState(ctx);
 
   const [query, setQuery] = useState(props.searchQuery ?? "");
   const [workspaceView, setWorkspaceView] = useState<"active" | "archived">("active");
@@ -53,11 +60,6 @@ export function useCoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSl
   const [aliasDraft, setAliasDraft] = useState("");
   const [editingSessionFile, setEditingSessionFile] = useState<string | null>(null);
   const [sessionTitleDraft, setSessionTitleDraft] = useState("");
-  const [ftsMatches, setFtsMatches] = useState<{
-    readonly query: string;
-    readonly includeArchived: boolean;
-    readonly items: ReadonlyArray<{ readonly session: SidebarSessionItem; readonly snippet: string }>;
-  }>({ query: "", includeArchived: false, items: [] });
 
   useEffect(() => {
     if (navigationService === undefined) return undefined;
@@ -100,128 +102,109 @@ export function useCoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSl
   const trimmedQuery = effectiveQuery.trim();
   const includeArchivedSearch = workspaceView === "archived";
 
+  // Full-text hits include titles. When a rename or rewind replaces the catalog,
+  // discard old excerpts immediately, without subscribing to streamed text.
+  const catalog = includeArchivedSearch ? archivedSessions : sessions;
+  const search = useMemo(
+    () => ({ trimmedQuery, includeArchivedSearch, catalog }),
+    [trimmedQuery, includeArchivedSearch, catalog],
+  );
+  const [result, setResult] = useState<{
+    readonly search: typeof search;
+    readonly snippets: ReadonlyMap<string, string>;
+  } | null>(null);
+
   useEffect(() => {
-    if (trimmedQuery === "" || sessionService === undefined) return undefined;
+    if (!search.trimmedQuery || !search.catalog.length || !sessionService) return undefined;
     let cancelled = false;
-    const timer =
-      typeof window !== "undefined"
-        ? window.setTimeout(() => {
-            void sessionService
-              .searchSessions(trimmedQuery, { includeArchived: includeArchivedSearch, limit: 50 })
-              .then((matches) => {
-                if (cancelled) return;
-                setFtsMatches({
-                  query: trimmedQuery,
-                  includeArchived: includeArchivedSearch,
-                  items: matches.map((m) => ({ session: m.session, snippet: m.snippet })),
-                });
-              })
-              .catch(() => undefined);
-          }, 120)
-        : undefined;
+    const timer = window.setTimeout(() => {
+      void sessionService.searchSessions(search.trimmedQuery, {
+        archivedOnly: search.includeArchivedSearch,
+        limit: search.includeArchivedSearch ? 100 : 50,
+      }).then((matches) => {
+        if (cancelled) return;
+        const snippets = new Map(matches.map((item) => [localPathKey(item.session.file), item.snippet]));
+        setResult({ search, snippets });
+      }).catch(() => {
+        if (!cancelled) setResult({ search, snippets: new Map() });
+      });
+    }, 120);
     return () => {
       cancelled = true;
-      if (timer !== undefined && typeof window !== "undefined") window.clearTimeout(timer);
+      window.clearTimeout(timer);
     };
-  }, [includeArchivedSearch, sessionService, trimmedQuery]);
+  }, [search, sessionService]);
 
-  const activeFtsMatches = useMemo(
-    () =>
-      trimmedQuery !== "" &&
-      ftsMatches.query === trimmedQuery &&
-      ftsMatches.includeArchived === includeArchivedSearch
-        ? ftsMatches.items
-        : [],
-    [ftsMatches, includeArchivedSearch, trimmedQuery],
-  );
-  const snippetByFile = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const item of activeFtsMatches) {
-      if (item.snippet.trim() !== "") {
-        map.set(item.session.file.replace(/\\/g, "/").toLowerCase(), item.snippet);
-      }
-    }
-    return map;
-  }, [activeFtsMatches]);
+  // Identity distinguishes a new search from reopening an old query after
+  // deleting, archiving or restoring a result.
+  const snippetByFile = result?.search === search ? result.snippets : undefined;
+  const searchPending = trimmedQuery !== "" && catalog.length > 0 && sessionService !== undefined && !snippetByFile;
 
-  const sessions = useMemo(() => sessionSnap?.sessions ?? [], [sessionSnap?.sessions]);
-  const projects = useMemo(() => workspaceSnap?.projects ?? [], [workspaceSnap?.projects]);
-  const runningSessionFiles = useMemo(() => sessionSnap?.runningSessionFiles ?? [], [sessionSnap?.runningSessionFiles]);
-  const approvalSessionFiles = useMemo(() => sessionSnap?.approvalSessionFiles ?? [], [sessionSnap?.approvalSessionFiles]);
-  const activeSessionFile =
-    props.activeSessionFile !== undefined ? props.activeSessionFile : (sessionSnap?.sessionFile ?? null);
-  const activeCwd = props.cwd ?? workspaceSnap?.cwd ?? sessionSnap?.cwd ?? "";
-  const newTaskActive = (navSnap?.newTask ?? true) && (navSnap?.hubView ?? null) === null;
-
+  const projectIndex = useMemo(() => indexSidebarProjects(projects), [projects]);
   const projectConfigFor = useCallback(
     (workspace: string): SidebarProjectItem =>
-      projects.find((project) => sameLocalPath(project.path, workspace)) ?? {
+      projectIndex.get(localPathKey(workspace)) ?? {
         path: workspace,
         name: "",
         pinned: false,
         hidden: false,
       },
-    [projects],
+    [projectIndex],
   );
   const displayProjectName = useCallback(
     (workspace: string) => projectConfigFor(workspace).name.trim() || repoName(workspace),
     [projectConfigFor],
   );
 
-  const groups = useMemo(() => {
-    const base = buildSidebarProjectGroups({
-      query: effectiveQuery,
-      sessions,
-      projects,
-      pinnedFiles,
-      workspaceOrder,
-    });
-    if (activeFtsMatches.length === 0 || includeArchivedSearch) return base;
-    const existingFiles = new Set(
-      base.flatMap(([, chats]) => chats.map((c) => c.file.replace(/\\/g, "/").toLowerCase())),
-    );
-    const byWorkspace = new Map<string, SidebarSessionItem[]>(base.map(([ws, chats]) => [ws, [...chats]]));
-    for (const match of activeFtsMatches) {
-      const key = match.session.file.replace(/\\/g, "/").toLowerCase();
-      if (existingFiles.has(key)) continue;
-      const cfg = projects.find((p) => sameLocalPath(p.path, match.session.cwd));
-      if (cfg?.hidden) continue;
-      const resolved = sessions.find((s) => sameLocalPath(s.file, match.session.file)) ?? match.session;
-      existingFiles.add(key);
-      const wsKey =
-        [...byWorkspace.keys()].find((existing) => sameLocalPath(existing, resolved.cwd)) ??
-        cfg?.path.trim() ??
-        resolved.cwd;
-      const list = byWorkspace.get(wsKey) ?? [];
-      list.push(resolved);
-      byWorkspace.set(wsKey, list);
-    }
-    return [...byWorkspace.entries()];
-  }, [activeFtsMatches, effectiveQuery, includeArchivedSearch, pinnedFiles, projects, sessions, workspaceOrder]);
+  const groups = useMemo(() => includeArchivedSearch ? [] : buildSidebarProjectGroups({
+    query: trimmedQuery,
+    sessions,
+    projects,
+    pinnedFiles,
+    workspaceOrder,
+    ...(snippetByFile ? { bodyMatches: snippetByFile } : {}),
+  }), [trimmedQuery, includeArchivedSearch, pinnedFiles, projects, sessions, workspaceOrder, snippetByFile]);
 
   const recentSessions = useMemo(
-    () => sortSidebarSessions(groups.flatMap(([, chats]) => chats), pinnedFiles),
-    [groups, pinnedFiles],
+    () => groupMode === "recent" ? sortSidebarSessions(groups.flatMap(([, chats]) => chats), pinnedFiles) : [],
+    [groups, pinnedFiles, groupMode],
   );
 
   const filteredArchivedSessions = useMemo(() => {
+    if (!includeArchivedSearch) return [];
     const sorted = [...archivedSessions].sort((a, b) => sessionTimestamp(b) - sessionTimestamp(a));
     if (trimmedQuery === "") return sorted;
     const lower = trimmedQuery.toLowerCase();
     return sorted.filter((session) => {
-      const key = session.file.replace(/\\/g, "/").toLowerCase();
+      if (snippetByFile?.has(localPathKey(session.file))) return true;
       const haystack = `${formatSessionTitle(session)} ${displayProjectName(session.cwd)} ${session.cwd}`.toLowerCase();
-      return haystack.includes(lower) || snippetByFile.has(key);
+      return haystack.includes(lower);
     });
-  }, [archivedSessions, displayProjectName, snippetByFile, trimmedQuery]);
+  }, [archivedSessions, displayProjectName, snippetByFile, trimmedQuery, includeArchivedSearch]);
 
-  const isImportantSession = useCallback(
-    (session: SidebarSessionItem) =>
-      (!newTaskActive && sameLocalPath(session.file, activeSessionFile)) ||
-      runningSessionFiles.some((file) => sameLocalPath(file, session.file)) ||
-      approvalSessionFiles.some((file) => sameLocalPath(file, session.file)),
-    [activeSessionFile, approvalSessionFiles, newTaskActive, runningSessionFiles],
+  const pinnedKeys = useMemo(() => new Set(pinnedFiles.map(localPathKey)), [pinnedFiles]);
+  // Pinned chats from every project, listed above the projects. Not derived from
+  // recentSessions, which stays empty outside the "recent" grouping.
+  const pinnedSessions = useMemo(
+    () => groupMode === "recent" || pinnedKeys.size === 0
+      ? []
+      : sortSidebarSessions(
+        groups.flatMap(([, chats]) => chats).filter((session) => pinnedKeys.has(localPathKey(session.file))),
+        pinnedFiles,
+      ),
+    [groupMode, groups, pinnedFiles, pinnedKeys],
   );
+  const collapsedKeys = useMemo(() => new Set(collapsedProjects.map(localPathKey)), [collapsedProjects]);
+  const runningKeys = useMemo(() => new Set(runningSessionFiles.map(localPathKey)), [runningSessionFiles]);
+  const approvalKeys = useMemo(() => new Set(approvalSessionFiles.map(localPathKey)), [approvalSessionFiles]);
+  // While the Bot has the stage no session row is the current one.
+  const botStage = useBotStageOpen(ctx);
+  const activeKey = newTaskActive || botStage || !activeSessionFile ? null : localPathKey(activeSessionFile);
+  const isImportantSession = useCallback((session: SidebarSessionItem) => {
+    if (activeKey === null && runningKeys.size === 0 && approvalKeys.size === 0) return false;
+    const key = localPathKey(session.file);
+    return key === activeKey || runningKeys.has(key) || approvalKeys.has(key);
+  }, [activeKey, approvalKeys, runningKeys]);
 
   const unpinSession = useCallback((file: string) => {
     setPinnedFiles((prev) => {
@@ -279,12 +262,8 @@ export function useCoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSl
     (session: SidebarSessionItem) => {
       unpinSession(session.file);
       navigationService?.forgetSessions([session.file]);
-      if (sameLocalPath(session.file, activeSessionFile)) {
-        sessionService?.clearPersistedTaskState();
-        navigationService?.navigate({ kind: "home", workspace: session.cwd || activeCwd });
-      }
     },
-    [activeCwd, activeSessionFile, navigationService, sessionService, unpinSession],
+    [navigationService, unpinSession],
   );
 
   const handleArchiveSession = useCallback(
@@ -306,11 +285,12 @@ export function useCoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSl
 
   const handleDeleteSession = useCallback(
     (session: SidebarSessionItem) => {
-      if (sessionService === undefined) return;
+      if (sessionService === undefined || !confirmSidebarDelete(session)) return;
       void sessionService
         .deleteSession(session.file)
         .then(() => {
           cleanupAfterRemovedActive(session);
+          setArchivedSessions((prev) => prev.filter((item) => item.file !== session.file));
           navigationService?.showToast("已删除对话", "info");
         })
         .catch((error) => {
@@ -373,17 +353,23 @@ export function useCoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSl
       if (sessionService === undefined) return;
       const chats = groups.find(([ws]) => sameLocalPath(ws, workspace))?.[1] ?? [];
       if (chats.length === 0) return;
-      void Promise.all(chats.map((chat) => sessionService.archiveSession(chat.file)))
-        .then(() => {
-          for (const chat of chats) cleanupAfterRemovedActive(chat);
+      const scope = trimmedQuery === "" ? "全部" : "匹配的";
+      if (!window.confirm(`归档“${displayProjectName(workspace)}”中${scope} ${chats.length} 个会话？可在已归档会话中恢复。`)) return;
+      void archiveSidebarGroup(chats, async (chat) => {
+        await sessionService.archiveSession(chat.file);
+        cleanupAfterRemovedActive(chat);
+      }).then((failed) => {
+        // Concurrent archives can share a refresh that started before the last write.
+        if (chats.length > 1) void sessionService.refreshSessions();
+        if (failed.length > 0) {
+          const count = chats.length - failed.length;
+          navigationService?.showToast(`已归档 ${count} 个会话，${failed.length} 个失败：${errorMessage(failed[0])}`, "error");
+        } else {
           navigationService?.showToast(`已归档 ${chats.length} 个会话`, "info");
-        })
-        .catch((error) => {
-          const msg = errorMessage(error);
-          navigationService?.showToast(`批量归档失败：${msg}`, "error");
-        });
+        }
+      });
     },
-    [cleanupAfterRemovedActive, groups, navigationService, sessionService],
+    [cleanupAfterRemovedActive, displayProjectName, groups, navigationService, sessionService, trimmedQuery],
   );
 
   const handleRemoveProject = useCallback(
@@ -425,7 +411,11 @@ export function useCoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSl
     filterMenuOpen,
     setFilterMenuOpen,
     pinnedFiles,
-    collapsedProjects,
+    collapsedKeys,
+    pinnedKeys,
+    runningKeys,
+    approvalKeys,
+    activeKey,
     expandedProjects,
     setExpandedProjects,
     recentExpanded,
@@ -446,16 +436,16 @@ export function useCoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSl
     sessionTitleDraft,
     setSessionTitleDraft,
     trimmedQuery,
+    searchPending,
     snippetByFile,
     runningSessionFiles,
     approvalSessionFiles,
-    activeSessionFile,
     activeCwd,
-    newTaskActive,
     projectConfigFor,
     displayProjectName,
     groups,
     recentSessions,
+    pinnedSessions,
     filteredArchivedSessions,
     isImportantSession,
     togglePinned,

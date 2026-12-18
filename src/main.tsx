@@ -8,8 +8,14 @@ import { AppErrorBoundary } from "./components/AppErrorBoundary";
 import { installGlobalErrorHandlers } from "./lib/crashLogger";
 import { queryClient } from "./lib/queryClient";
 // dsh-claude-style's bundled faces (OFL): Inter for the UI, Noto Serif for prose, JetBrains Mono for code.
+// Noto Sans SC carries the CJK glyphs: without it Chinese falls back to whatever the OS ships, which
+// has only regular and bold, so every in-between weight snapped to bold and Latin/CJK weights disagreed.
 import "@fontsource-variable/inter/wght.css";
+import "@fontsource-variable/noto-sans-sc/wght.css";
 import "@fontsource-variable/noto-serif/wght.css";
+// Noto Serif SC sets the home greeting. The package is cut into unicode-range slices, so the window
+// fetches only the few that hold the glyphs actually drawn.
+import "@fontsource-variable/noto-serif-sc/wght.css";
 import "@fontsource-variable/jetbrains-mono/wght.css";
 
 // tokens.css defaults to the dark palette; until App reads settings, follow the system so the

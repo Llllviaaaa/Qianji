@@ -8,7 +8,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@deepseek-ai/cordis": "^4.0.5",
+    "@deepseek-ai/cordis": "^4.2.0",
     "@qianji/agent": "*",
     "@qianji/commands": "*",
     "@qianji/kernel": "*",
@@ -16,6 +16,6 @@
     "@qianji/session": "*",
     "@qianji/tools": "*",
     "@qianji/ui": "*",
-    "playwright-core": "1.64.1"
+    "playwright-core": "1.66.0"
   }
 }

@@ -23,7 +23,18 @@ export type BotServerMode = "local" | "remote";
 
 export type BotServerLifecycleState = "running" | "sleeping" | "connecting" | "offline";
 
-export type BotAvatarPresetId = "alabaster-felt" | "warm-felt" | "plush-ears" | "custom";
+/** The eight colour coats of the Bot's avatar. */
+export type BotAvatarCoatId = "flare" | "tang" | "sun" | "citron" | "tide" | "bolt" | "ube" | "candy";
+
+/** The silhouettes other than the comet, which is the bare coat. */
+export type BotAvatarShapeId = "kite" | "bell" | "crack";
+
+/**
+ * The Bot's avatar: a coat (the comet in it), a silhouette and a coat (`kite-tide`), or `custom`
+ * for an uploaded picture. Older stores hold `alabaster-felt`, `warm-felt` and `plush-ears`;
+ * they read as `flare`, `sun` and `ube`.
+ */
+export type BotAvatarPresetId = BotAvatarCoatId | `${BotAvatarShapeId}-${BotAvatarCoatId}` | "custom";
 
 export interface BotProfile {
   displayName: string;
@@ -35,17 +46,7 @@ export type BotSideThreadStatus = "idle" | "running" | "awaiting-approval" | "er
 
 export type BotSideThreadSource = "chat" | "scheduled" | "space" | "handoff";
 
-/** Icon colors a Bot channel (side chat) can use. */
-export const BOT_CHANNEL_COLORS = ["blue", "green", "violet", "amber", "rose", "slate"] as const;
-export type BotChannelColor = (typeof BOT_CHANNEL_COLORS)[number];
-
-export const BOT_CHANNEL_INSTRUCTIONS_LIMIT = 1000;
-
-export interface BotSideGroup {
-  id: string;
-  name: string;
-}
-
+/** A chat with the Bot besides its main chat: listed under the Bot in the sidebar. */
 export interface BotSideThreadInfo {
   id: string;
   sessionId: string;
@@ -61,14 +62,27 @@ export interface BotSideThreadInfo {
   status?: BotSideThreadStatus;
   source?: BotSideThreadSource;
   scheduledTaskId?: string;
-  /** Standing instructions added to the system prompt of this chat only. */
-  instructions?: string;
-  color?: BotChannelColor;
-  groupId?: string;
+  /** Set when another Bot started this chat, to ask a question or hand over a task. */
+  from?: BotPeerOrigin;
+}
+
+/** Another Bot's request that a chat was opened for. */
+export interface BotPeerOrigin {
+  botId: string;
+  name: string;
+  kind: "ask" | "handoff";
+  /** 1 for a request from a chat the user started; one more for each Bot in the chain. */
+  depth: number;
+  /** The chat that asked, where a hand-off's result goes back to. */
+  fromSessionId: string;
+  /** A hand-off's result has gone back; one not yet back when Qianji quit is sent after the restart. */
+  returned?: boolean;
 }
 
 export interface BotTaskHandoffPayload {
   id: string;
+  /** The Bot that handed the task over; absent for the first one. */
+  botId?: string;
   title: string;
   kindLabel: string;
   summary: string;
@@ -313,6 +327,20 @@ export interface BotDesktopNotificationPayload {
   createdAt: number;
 }
 
+/** A Bot finished a reply where the user will want to read it: in one of its chats, or in a group. */
+export interface BotReplyNotice {
+  botId: string;
+  botName: string;
+  /** The chat it answered in; absent for a group. */
+  sessionId?: string;
+  groupId?: string;
+  /** The chat's or the group's title. */
+  where: string;
+  /** The reply's start. */
+  text: string;
+  at: number;
+}
+
 export interface BotFeatureAvailability {
   inbox: boolean;
   liveView: boolean;
@@ -346,6 +374,8 @@ export const BOT_FEATURE_VIEW_ROUTES = {
 export type BotFeatureViewKey = keyof typeof BOT_FEATURE_VIEW_ROUTES;
 
 export interface BotSnapshotResult {
+  /** The Bot this describes. Absent for the first Bot. */
+  botId?: string;
   /** Live registrations. Absent on older hosts. */
   features?: BotFeatureAvailability;
   /** Mounted connector implementations, independent of saved account preferences. */
@@ -356,7 +386,6 @@ export interface BotSnapshotResult {
   customBotCwd?: string;
   profile: BotProfile;
   sideThreads: BotSideThreadInfo[];
-  sideGroups?: BotSideGroup[];
   soulContent: string;
   soulUpdatedAt: string;
   memoryUpdatedAt: string;
@@ -436,10 +465,6 @@ export interface BotSideChatUpdateParams {
   title?: string;
   pinned?: boolean;
   archived?: boolean;
-  /** An empty string clears the field. */
-  instructions?: string;
-  color?: BotChannelColor | "";
-  groupId?: string;
 }
 
 export interface BotSideChatUpdateResult {

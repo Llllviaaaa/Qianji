@@ -1,6 +1,6 @@
 import type { Context } from "@deepseek-ai/cordis";
 import { useState } from "react";
-import { Terminal, X } from "lucide-react";
+import { X } from "lucide-react";
 import { errorMessage } from "@qianji/protocol";
 import {
   callHostRpc, openPluginPage, openWorkspaceFile, sendChatPrompt, showToast, useComposerState, useFrontendService,
@@ -120,7 +120,7 @@ export function apply(ctx: Context) {
   const cache: Cache = new Map();
   ctx.effect(() => () => cache.clear(), "debug-trace: clear locations");
   ctx.slots.register("hub.pages", {
-    id: "debug-trace:page", key: name, meta: { label: "报错定位", icon: <Terminal size={16} /> },
+    id: "debug-trace:page", key: name,
     component: ({ sessionFile, cwd, onClose }) => <section aria-label="报错定位" className="trace-page">
       <main>
         <header><h2>报错定位</h2><button aria-label="返回会话" onClick={onClose}><X size={16} /></button></header>

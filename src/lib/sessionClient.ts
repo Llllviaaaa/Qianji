@@ -1,3 +1,4 @@
+import type { SessionSearchParams } from "@qianji/protocol";
 import type { SessionInfo, SessionSearchMatch, UiMessage } from "../types";
 import { HARNESS_SESSION_PREFIX, harnessRuntimes } from "./harnessRuntime";
 import { sessionInfoFromHost } from "./hostSessions";
@@ -48,7 +49,7 @@ export const sessionClient = {
   },
   async search(
     query: string,
-    options: { cwd?: string; includeArchived?: boolean; limit?: number } = {},
+    options: Omit<SessionSearchParams, "query"> = {},
   ): Promise<SessionSearchMatch[]> {
     const trimmed = query.trim();
     if (!trimmed) return [];
@@ -56,11 +57,13 @@ export const sessionClient = {
       const { hits } = await harnessRuntimes.call("session.search", {
         query: trimmed,
         ...(options.cwd ? { cwd: options.cwd } : {}),
-        ...(options.includeArchived ? { includeArchived: true } : {}),
+        ...(options.includeArchived || options.archivedOnly ? { includeArchived: true } : {}),
+        ...(options.archivedOnly ? { archivedOnly: true } : {}),
         ...(options.limit ? { limit: options.limit } : {}),
       });
       return hits
-        .filter((hit) => hit.session.parent === undefined && hit.session.side !== true)
+        .filter((hit) => hit.session.parent === undefined && hit.session.side !== true &&
+          (!options.archivedOnly || hit.session.archived))
         .map((hit) => ({ session: sessionInfoFromHost(hit.session), snippet: hit.snippet }));
     } catch {
       return [];

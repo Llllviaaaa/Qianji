@@ -5,13 +5,15 @@ import type {
   BotConnectorPluginKey, UnattendedPermission, Frequency, BotActivityEntry, BotDocumentItem,
   BotPluginConnectorCatalogItem, BotSnapshotResult, BotSpaceSummary, McpServerStatus,
 } from "@qianji/protocol";
+import { PRIMARY_BOT_ID } from "@qianji/protocol";
 import { availableConnectors, connectorKeys, mountedConnectors, visibleConnectorUi } from "./botConnectorPlugins";
 import { accountKeys, availableAccounts, visibleAccountUi, type AccountProvider } from "./botAccountConnectors";
 import { featuresOf, visibleBotUi, visibleSnapshot, type BotFeature, type BotSnapshot } from "./botFeatures";
 import type { AttachmentPayload, SessionServiceSnapshot } from "@qianji/client";
 import { createReactiveStore, useStoreValue } from "@qianji/client-store";
 import { FALLBACK_BOT_SNAPSHOT } from "./botFallbackData";
-import { createChannelView, type BotChannelView } from "./botChannelsModel";
+import { readBotFolds, withBotsFolded, type BotFolds } from "./botFoldsModel";
+import { createSessionView, type BotSessionView } from "./botSessionsModel";
 
 export type BotCatalogModel = SessionServiceSnapshot["availableModels"][number];
 
@@ -62,7 +64,6 @@ export type BotSettingsTab =
   | "browser"
   | "connectors"
   | "plugins"
-  | "vault"
   | "permissions"
   | "channels"
   | "data"
@@ -135,18 +136,19 @@ export const EMPTY_BOT_DRAFT: BotDraft = {
 export interface BotUiState extends BotDraft {
   readonly savedDrafts: ReadonlyMap<string | null, BotDraft>;
   readonly activeView: BotRailView;
-  readonly sidebarCollapsed: boolean;
-  readonly channelView: BotChannelView;
+  /** Bots whose chats the sidebar folds away. */
+  readonly foldedBots: BotFolds;
+  readonly sessionView: BotSessionView;
   readonly activeSessionId: string | null;
+  /** The group chat on the stage, in place of the Bot's chat. Opening any Bot chat or view closes it. */
+  readonly activeGroupId: string | null;
   readonly rightPanelOpen: boolean;
   readonly rightTab: BotCompanionTab;
   readonly libSection: BotLibrarySection;
   readonly modal: BotModalKind;
   readonly returnModal: BotModalKind;
   readonly settingsTab: BotSettingsTab;
-  readonly settingsPageMode: boolean;
   readonly connectorOriginTab: BotSettingsTab | null;
-  readonly suspendedForHostSettings: boolean;
   readonly modalNonce: number;
   readonly moreMenuOpen: boolean;
   readonly voiceCallActive: boolean;
@@ -183,18 +185,17 @@ export interface BotUiState extends BotDraft {
 export const INITIAL_BOT_UI_STATE: BotUiState = {
   ...EMPTY_BOT_DRAFT, savedDrafts: new Map(),
   activeView: "chat",
-  sidebarCollapsed: false,
-  channelView: createChannelView(),
+  foldedBots: readBotFolds(),
+  sessionView: createSessionView(),
   activeSessionId: null,
+  activeGroupId: null,
   rightPanelOpen: true,
   rightTab: "activity",
   libSection: "spaces",
   modal: null,
   returnModal: null,
   settingsTab: "general",
-  settingsPageMode: false,
   connectorOriginTab: null,
-  suspendedForHostSettings: false,
   modalNonce: 0,
   moreMenuOpen: false,
   voiceCallActive: false,
@@ -278,12 +279,18 @@ export const botDataStore: typeof rawData = {
       rawUi.set(visibleAccountUi({ ...ui, pluginConnectors }, state, rawUi.get()));
     }
     rawData.set(visibleSnapshot(state));
+    // The main chat of an added Bot goes by its session id, which a reset or a moved workspace changes.
+    if (state.botId !== undefined && state.botId === prev.botId && state.mainSessionId !== prev.mainSessionId &&
+      rawUi.get().activeSessionId === prev.mainSessionId) {
+      rawUi.set({ ...rawUi.get(), activeSessionId: state.mainSessionId, sending: false });
+    }
   },
 };
 
 /** Only the fresh bot.getSnapshot response owns availability. Mutation replies can arrive out of order. */
 export function applyBotActionSnapshot(snapshot: BotSnapshot) {
   const current = botDataStore.get();
+  if (snapshot.botId !== current.botId) return;
   const before = featuresOf(current);
   const flags = featuresOf(snapshot);
   if ((Object.keys(flags) as BotFeature[]).some(key => before[key] !== flags[key])) return;
@@ -328,151 +335,47 @@ export function updateBotDraft(session: string | null, update: (draft: BotDraft)
   });
 }
 
+/**
+ * The key of the current Bot's main chat: `null` for the first Bot, the session
+ * id for the others. Drafts, uploads and sends keyed by it cannot reach another Bot.
+ */
+export function mainChatKey(): string | null {
+  const { botId, mainSessionId } = botDataStore.get();
+  return botId === undefined ? null : mainSessionId;
+}
+
+/** The main chat's draft, whether or not that chat is on screen. */
+export function mainChatDraft(ui: BotUiState): BotDraft | undefined {
+  const key = mainChatKey();
+  return ui.activeSessionId === key ? ui : ui.savedDrafts.get(key);
+}
+
+/** Folds or opens these Bots' chats in the sidebar. */
+export function foldBots(ids: readonly string[], folded: boolean): void {
+  botUiStore.set((prev) => ({ ...prev, foldedBots: withBotsFolded(prev.foldedBots, ids, folded) }));
+}
+
+/** Opens the chats of the Bot on screen, so the chat about to be shown is listed. */
+export function revealCurrentBotChats(): void {
+  const id = botDataStore.get().botId ?? PRIMARY_BOT_ID;
+  if (botUiStore.get().foldedBots[id]) foldBots([id], false);
+}
+
 export function patchBotUi(patch: Partial<BotUiState>): void {
-  const activeSessionId = patch.activeSessionId === botDataStore.get().mainSessionId ? null : patch.activeSessionId;
+  const isMain = patch.activeSessionId === null || patch.activeSessionId === botDataStore.get().mainSessionId;
+  const activeSessionId = isMain ? mainChatKey() : patch.activeSessionId;
   botUiStore.set((prev) => ({
     ...prev,
     ...switchDraft(prev, activeSessionId),
     ...patch,
     ...(activeSessionId !== undefined ? { activeSessionId } : {}),
+    ...((patch.activeSessionId !== undefined || patch.activeView !== undefined) && patch.activeGroupId === undefined
+      ? { activeGroupId: null }
+      : {}),
     ...(patch.splitChatWidth !== undefined
       ? { splitChatWidth: clampSplitChatWidth(patch.splitChatWidth) }
       : {}),
   }));
-}
-
-export function openBotModal(
-  modal: Exclude<BotModalKind, null>,
-  settingsTab?: BotSettingsTab,
-  options?: { readonly returnToCurrent?: boolean },
-): void {
-  botUiStore.set((prev) => ({
-    ...prev,
-    modal,
-    returnModal:
-      options?.returnToCurrent === true && prev.modal !== null && prev.modal !== modal
-        ? prev.modal
-        : null,
-    moreMenuOpen: false,
-    serverFeedback: null,
-    suspendedForHostSettings: false,
-    ...(modal === "settings" ? { activeConnectorId: null, connectorOriginTab: null } : {}),
-    modalNonce: prev.modalNonce + 1,
-    ...(settingsTab !== undefined ? { settingsTab } : {}),
-  }));
-}
-
-export function closeActiveBotModal(): void {
-  botUiStore.set((prev) => {
-    if (prev.returnModal !== null && prev.returnModal !== prev.modal) {
-      return {
-        ...prev,
-        modal: prev.returnModal,
-        returnModal: null,
-      };
-    }
-    return {
-      ...prev,
-      modal: null,
-      returnModal: null,
-      connectorOriginTab: null,
-    };
-  });
-}
-
-export function openBotScheduledModal(
-  taskId?: string | null,
-  options?: { readonly returnToCurrent?: boolean },
-): void {
-  botUiStore.set((prev) => ({
-    ...prev,
-    modal: "scheduled",
-    returnModal:
-      options?.returnToCurrent === true && prev.modal !== null && prev.modal !== "scheduled"
-        ? prev.modal
-        : null,
-    selectedScheduledTaskId: taskId ?? null,
-    moreMenuOpen: false,
-    suspendedForHostSettings: false,
-    modalNonce: prev.modalNonce + 1,
-  }));
-}
-
-export function openBotActivityDetail(entry: BotActivityEntry): void {
-  botUiStore.set((prev) => ({
-    ...prev,
-    modal: "activity-detail",
-    returnModal: null,
-    activeActivityEntry: entry,
-    moreMenuOpen: false,
-    modalNonce: prev.modalNonce + 1,
-  }));
-}
-
-export function openBotConnector(
-  connectorId: string | null,
-  originTab?: BotSettingsTab | null,
-): void {
-  botUiStore.set((prev) => ({
-    ...prev,
-    modal: "settings",
-    returnModal: null,
-    settingsTab: "connectors",
-    activeConnectorId: connectorId,
-    connectorOriginTab: originTab ?? null,
-    moreMenuOpen: false,
-    serverFeedback: null,
-    suspendedForHostSettings: false,
-    modalNonce: prev.modalNonce + 1,
-  }));
-}
-
-export function openBotLiveView(
-  targetUrl?: string,
-  options?: { readonly returnToCurrent?: boolean },
-): void {
-  botUiStore.set((prev) => ({
-    ...prev,
-    modal: "live-view",
-    returnModal:
-      options?.returnToCurrent === true && prev.modal !== null && prev.modal !== "live-view"
-        ? prev.modal
-        : null,
-    liveViewTargetUrl: targetUrl?.trim() ? targetUrl.trim() : null,
-    moreMenuOpen: false,
-    suspendedForHostSettings: false,
-    modalNonce: prev.modalNonce + 1,
-  }));
-}
-
-export function openBotFilePreview(
-  target: BotActiveFilePreviewTarget,
-  options?: { readonly returnToCurrent?: boolean },
-): void {
-  botUiStore.set((prev) => ({
-    ...prev,
-    modal: "file-preview",
-    returnModal:
-      options?.returnToCurrent === true && prev.modal !== null && prev.modal !== "file-preview"
-        ? prev.modal
-        : null,
-    activeFilePreview: target,
-    moreMenuOpen: false,
-    suspendedForHostSettings: false,
-    modalNonce: prev.modalNonce + 1,
-  }));
-}
-
-export function openHostSettingsFromBot(
-  navigationService: { openSettings(page?: string): void } | undefined,
-  page: string,
-): void {
-  if (!navigationService) return;
-  const fromBotSettings = botUiStore.get().modal === "settings";
-  if (fromBotSettings) {
-    patchBotUi({ modal: null, returnModal: null, suspendedForHostSettings: true });
-  }
-  navigationService.openSettings(page);
 }
 
 export function formatVirtualServerStatus(

@@ -1,5 +1,7 @@
 # Bot 频道第一步：侧栏、分组、频道说明
 
+> 已被取代：有了多个 Bot 之后，频道和分组已删除，每个 Bot 下直接是主聊天和会话，见 [ADR 0028](../adr/0028-several-bots.md)。下文只作历史记录，提到的 `store-channels.ts`、`BotSidebarChannels` 等文件已不存在。
+
 状态：三步都已在 `feat/bot-channels` 分支实现。交互参照画板《千机 Agent 与 Bot 页面设计稿》的 Bot 屏。
 
 与下文方案的差别：

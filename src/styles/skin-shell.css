@@ -36,34 +36,26 @@
 
 .codex-shot ::-webkit-scrollbar-thumb {
   background: var(--dsh-claude-scrollbar);
-  border-radius: 9999px;
+  border-radius: var(--qj-radius-pill);
 }
 
 .codex-shot ::-webkit-scrollbar-thumb:hover {
   background: var(--dsh-claude-scrollbar-hover);
 }
 
-/* Inset Floating Stage (Linear / Codex Desktop style) */
+/*
+ * Flat stage. The content fills the window edge to edge; the sidebar is a tint beside it and a
+ * hairline is the only divider. (This was an inset, rounded, shadowed sheet floating on the
+ * sidebar colour; that read as a card inside a card.) The divider belongs to the sidebar panel.
+ */
 .codex-shot .work-surface {
-  margin: 0 8px 8px 0;
-  border: 1px solid var(--pi-stage-border, var(--border));
-  border-radius: 12px;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
   background: var(--dsh-claude-canvas, var(--app));
-  box-shadow: var(--pi-shadow-stage);
+  box-shadow: none;
   overflow: hidden;
-  transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
-}
-
-.codex-shot [data-sidebar-panel-state="closed"] ~ .work-surface,
-.codex-shot [data-sidebar-panel-state="preview"] ~ .work-surface {
-  margin-left: 8px;
-}
-
-@media (max-width: 720px) {
-  .codex-shot .work-surface {
-    margin: 0 6px 6px 6px;
-    border-radius: 10px;
-  }
+  transition: background-color 180ms ease, border-color 180ms ease;
 }
 
 .codex-shot .stage-canvas {
@@ -88,26 +80,6 @@
   border-right: 0;
 }
 
-.codex-shot .primary-sidebar-panel[data-sidebar-panel-state="preview"] {
-  position: absolute;
-  top: 8px;
-  bottom: 12px;
-  left: 10px;
-  z-index: 60;
-  flex: none;
-  width: var(--sidebar-width, 250px);
-  max-width: min(var(--sidebar-width, 250px), calc(var(--ui-vw, 100vw) - 20px));
-  height: auto;
-  border: 1px solid var(--qj-border-default);
-  border-radius: 16px;
-  background: var(--muse-dialog-bg, var(--qj-bg-surface));
-  box-shadow: var(--muse-elevation-popover);
-  display: flex;
-  flex-direction: column;
-  overflow: visible;
-  transition: none;
-}
-
 .codex-shot .primary-sidebar-panel .sidebar.codex-sidebar {
   position: relative;
   inset: auto;
@@ -115,17 +87,6 @@
   flex: 1 1 0%;
   height: 100%;
   min-height: 0;
-  box-shadow: none;
-}
-
-.codex-shot .primary-sidebar-panel.hover-preview .sidebar.codex-sidebar {
-  margin: 0;
-  flex: 1 1 0%;
-  height: 100%;
-  min-height: 0;
-  border: 0;
-  border-radius: 16px;
-  background: transparent;
   box-shadow: none;
 }
 
@@ -150,7 +111,7 @@
   bottom: 20px;
   left: 50%;
   width: 2px;
-  border-radius: 999px;
+  border-radius: var(--qj-radius-pill);
   transform: translateX(-50%);
   background: color-mix(in srgb, var(--accent) 65%, var(--border-strong));
   opacity: 0;
@@ -181,15 +142,15 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
 .codex-shot .app-menu-trigger,
 .codex-shot .window-menubar .window-control {
   color: var(--text-2);
-  border-radius: 6px;
+  border-radius: var(--qj-radius-xs);
   transition: background-color 0.12s ease, color 0.12s ease;
 }
 
 .codex-shot .app-menu-trigger {
   height: 24px;
   padding: 0 8px;
-  font-size: 12px;
-  font-weight: 480;
+  font-size: var(--qj-fs-xs);
+  font-weight: 500;
 }
 
 .codex-shot .window-nav-button:hover:not(:disabled),
@@ -206,7 +167,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
 
 .codex-shot .window-menubar .window-control.close:hover {
   background: #cf3d40;
-  color: #ffffff;
+  color: var(--qj-gray-0);
 }
 
 .codex-shot .window-nav-button:disabled {
@@ -221,7 +182,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
 .codex-shot .sidebar-popover {
   padding: 6px;
   border: 0;
-  border-radius: 18px;
+  border-radius: var(--qj-radius-lg);
   background: var(--panel);
   color: var(--text);
   box-shadow: var(--muse-elevation-popover);
@@ -232,10 +193,10 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
 .codex-shot .sidebar-popover button {
   min-height: 34px;
   padding: 4px 11px;
-  border-radius: 12px;
+  border-radius: var(--qj-radius-md);
   color: var(--text);
   font-family: var(--font-ui);
-  font-size: 13px;
+  font-size: var(--qj-fs-sm);
   line-height: 20px;
   transition: background-color 0.12s ease, color 0.12s ease;
 }
@@ -308,10 +269,9 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   height: 32px;
   padding: 0 3px;
   border: 1px solid var(--qj-border-default);
-  border-radius: 9px;
-  background: color-mix(in srgb, var(--qj-bg-surface) 88%, var(--qj-bg-subtle));
-  backdrop-filter: saturate(180%) blur(16px);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  border-radius: var(--qj-radius-sm);
+  background: var(--qj-bg-surface);
+  box-shadow: none;
 }
 
 .codex-shot .panel-toggles.codex-layout-chrome {
@@ -321,10 +281,9 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   height: 32px;
   padding: 0 3px;
   border: 1px solid var(--qj-border-default);
-  border-radius: 9px;
-  background: color-mix(in srgb, var(--qj-bg-surface) 88%, var(--qj-bg-subtle));
-  backdrop-filter: saturate(180%) blur(16px);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  border-radius: var(--qj-radius-sm);
+  background: var(--qj-bg-surface);
+  box-shadow: none;
 }
 
 .codex-shot .panel-toggles.codex-layout-chrome:not(:has(button)) {
@@ -347,20 +306,20 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   height: 26px;
   padding: 0 8px;
   gap: 6px;
-  border-radius: 6px;
+  border-radius: var(--qj-radius-xs);
   color: var(--qj-text-primary);
   font-family: var(--font-ui);
-  font-weight: 550;
+  font-weight: 500;
   letter-spacing: -0.01em;
 }
 
 .codex-shot .chat-title span {
-  font-size: 13px;
+  font-size: var(--qj-fs-sm);
 }
 
 .codex-shot .topbar .icon-button {
   color: var(--qj-text-secondary);
-  border-radius: 6px;
+  border-radius: var(--qj-radius-xs);
 }
 
 .codex-shot .topbar .icon-button {
@@ -387,10 +346,10 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
 
 .codex-shot .title-input {
   border: 1px solid var(--border-strong);
-  border-radius: 7px;
+  border-radius: var(--qj-radius-sm);
   background: var(--panel);
   color: var(--text);
-  font-size: 13px;
+  font-size: var(--qj-fs-sm);
 }
 
 /* ── Primary Sidebar ───────────────────────────────────────────────── */
@@ -402,36 +361,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   padding: 10px 10px 8px;
 }
 
-/* Brand lockup + quick search/bell actions */
-.codex-shot .sidebar-brand-row[data-dsh-claude-search-row] {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  height: 30px;
-  padding: 0 2px;
-  margin: 0 0 10px;
-  gap: 6px;
-}
-
-.codex-shot .sidebar-brand-row[data-dsh-claude-search-row] > .codex-brand {
-  justify-self: start;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 28px;
-  padding: 0 7px 0 4px;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--text);
-  cursor: pointer;
-  transition: background-color 0.12s ease;
-}
-
-.codex-shot .sidebar-brand-row[data-dsh-claude-search-row] > .codex-brand:hover {
-  background: var(--dsh-claude-hover-bg, var(--hover));
-}
-
+/* The brand mark, in the title row */
 .codex-shot .dsh-claude-brand-mark {
   flex: none;
   width: 20px;
@@ -442,25 +372,11 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   background-size: contain;
 }
 
-.codex-shot .codex-brand-name {
-  font-family: var(--font-ui);
-  font-size: 13.5px;
-  font-weight: 560;
-  letter-spacing: -0.015em;
-  color: var(--text);
-}
-
-.codex-shot .sidebar-brand-actions {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-}
-
 .codex-shot .sidebar .icon-button {
   width: 28px;
   height: 28px;
   color: var(--qj-text-muted);
-  border-radius: 7px;
+  border-radius: var(--qj-radius-sm);
   transition: background-color 120ms ease, color 120ms ease;
 }
 
@@ -493,8 +409,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   margin-bottom: 14px;
 }
 
-.codex-shot .nav-item,
-.codex-shot .dsh-claude-new-session {
+.codex-shot .nav-item {
   position: relative;
   display: flex;
   align-items: center;
@@ -503,20 +418,19 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   gap: 9px;
   padding: 0 10px;
   margin: 0;
-  border-radius: 12px;
+  border-radius: var(--qj-radius-md);
   border: 0;
   background: transparent;
   box-shadow: none;
   color: var(--text);
   font-family: var(--font-ui);
-  font-size: 13.5px;
-  font-weight: 460;
+  font-size: var(--qj-fs-md);
+  font-weight: 500;
   line-height: 20px;
   transition: background-color 0.14s ease, color 0.14s ease;
 }
 
-.codex-shot .nav-item svg,
-.codex-shot .dsh-claude-new-session svg {
+.codex-shot .nav-item svg {
   width: 16px;
   height: 16px;
   margin: 0;
@@ -525,50 +439,24 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   transition: color 0.14s ease;
 }
 
-.codex-shot .nav-item:hover,
-.codex-shot .dsh-claude-new-session:hover {
+.codex-shot .nav-item:hover {
   background: var(--muse-soft-fill);
   color: var(--text);
 }
 
-.codex-shot .nav-item:hover svg,
-.codex-shot .dsh-claude-new-session:hover svg {
+.codex-shot .nav-item:hover svg {
   color: var(--text);
 }
 
-.codex-shot .nav-item.active,
-.codex-shot .dsh-claude-new-session.active {
+.codex-shot .nav-item.active {
   background: var(--qj-bg-active);
   color: var(--text);
-  font-weight: 560;
+  font-weight: 500;
   box-shadow: none;
 }
 
-.codex-shot .nav-item.active > svg,
-.codex-shot .dsh-claude-new-session.active > svg {
+.codex-shot .nav-item.active > svg {
   color: var(--text);
-}
-
-.codex-shot .dsh-claude-new-session-label {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.codex-shot .dsh-claude-new-session-shortcut {
-  margin-left: auto;
-  color: var(--text-3);
-  font-family: var(--font-ui);
-  font-size: 11px;
-  font-weight: 450;
-  opacity: 0;
-  transition: opacity 0.14s ease;
-}
-
-.codex-shot .dsh-claude-new-session:hover .dsh-claude-new-session-shortcut {
-  opacity: 0.8;
 }
 
 /* Workspace section header */
@@ -584,7 +472,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   padding: 0;
   color: var(--text-3);
   font-family: var(--font-ui);
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
   font-weight: 500;
   line-height: 16px;
   user-select: none;
@@ -598,11 +486,11 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   margin-left: -4px;
   padding: 0 6px 0 2px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--qj-radius-xs);
   background: transparent;
   color: var(--text-2);
   font-family: var(--font-ui);
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
   font-weight: 500;
   cursor: pointer;
 }
@@ -626,7 +514,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   height: 22px;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--qj-radius-xs);
   background: transparent;
   color: var(--text-3);
   cursor: pointer;
@@ -651,7 +539,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   padding: 4px 8px 2px;
   color: var(--text-3);
   font-family: var(--font-ui);
-  font-size: 11px;
+  font-size: var(--qj-fs-2xs);
   font-weight: 500;
   line-height: 16px;
 }
@@ -689,12 +577,12 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   gap: 6px;
   height: 30px;
   padding: 0 9px;
-  border-radius: 8px;
+  border-radius: var(--qj-radius-sm);
   cursor: pointer;
   color: var(--text-2);
   font-family: var(--font-ui);
-  font-size: 12.5px;
-  font-weight: 450;
+  font-size: var(--qj-fs-sm);
+  font-weight: 500;
   transition: background-color 0.12s ease, color 0.12s ease;
 }
 
@@ -714,7 +602,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
 .codex-shot .dsh-claude-archive-time {
   flex: none;
   color: var(--text-3);
-  font-size: 11px;
+  font-size: var(--qj-fs-2xs);
 }
 
 .codex-shot .dsh-claude-archive-row:hover .dsh-claude-archive-time {
@@ -739,7 +627,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   height: 22px;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--qj-radius-xs);
   background: transparent;
   color: var(--text-3);
   cursor: pointer;
@@ -759,7 +647,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
 .codex-shot .dsh-claude-archive-status {
   padding: 8px;
   color: var(--text-3);
-  font-size: 12px;
+  font-size: var(--qj-fs-xs);
 }
 
 /* Active project & session tree */
@@ -813,7 +701,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   min-height: 27px;
   padding: 0 8px;
   gap: 3px;
-  border-radius: 7px;
+  border-radius: var(--qj-radius-sm);
 }
 
 .codex-shot .project-header,
@@ -825,12 +713,12 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   flex: 0 1 auto;
   gap: 5px;
   padding: 0;
-  border-radius: 7px;
+  border-radius: var(--qj-radius-sm);
   background: transparent;
   color: var(--text-2);
   font-family: var(--font-ui);
-  font-size: 12.5px;
-  font-weight: 540;
+  font-size: var(--qj-fs-sm);
+  font-weight: 500;
   line-height: 18px;
 }
 
@@ -839,8 +727,8 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
 }
 
 .codex-shot .project-name {
-  font-size: 12.5px;
-  font-weight: 540;
+  font-size: var(--qj-fs-sm);
+  font-weight: 500;
   color: var(--text-2);
   transition: color 0.12s ease;
 }
@@ -855,7 +743,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   width: 14px;
   height: 14px;
   padding: 0;
-  border-radius: 4px;
+  border-radius: var(--qj-radius-2xs);
   color: var(--text-3);
 }
 
@@ -885,7 +773,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
 }
 
 .codex-shot .thread-row-shell {
-  border-radius: 12px;
+  border-radius: var(--qj-radius-md);
 }
 
 .codex-shot .thread-search-snippet {
@@ -896,7 +784,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   padding: 0 10px 5px 12px;
   color: var(--text-3);
   font-family: var(--font-ui);
-  font-size: 11px;
+  font-size: var(--qj-fs-2xs);
   line-height: 1.35;
   text-align: left;
   overflow: hidden;
@@ -914,13 +802,13 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   min-height: 34px;
   gap: 7px;
   padding: 0 10px;
-  border-radius: 12px;
+  border-radius: var(--qj-radius-md);
   border: 0;
   box-shadow: none;
   color: var(--text);
   font-family: var(--font-ui);
-  font-size: 13px;
-  font-weight: 450;
+  font-size: var(--qj-fs-sm);
+  font-weight: 500;
   line-height: 20px;
   transition: background-color 0.14s ease, color 0.14s ease;
 }
@@ -937,7 +825,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   border-color: transparent;
   box-shadow: none;
   color: var(--text);
-  font-weight: 550;
+  font-weight: 500;
 }
 
 /* Minimalist status indicator: hidden when idle/active, shown only when running or awaiting approval */
@@ -976,11 +864,11 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
 
 .codex-shot .thread-row-time.thread-row-badge {
   padding: 0 5px;
-  border-radius: 4px;
+  border-radius: var(--qj-radius-2xs);
   background: color-mix(in srgb, var(--yellow) 15%, transparent);
   color: var(--yellow);
-  font-size: 10.5px;
-  font-weight: 540;
+  font-size: var(--qj-fs-2xs);
+  font-weight: 500;
 }
 
 .codex-shot .project-header .project-status {
@@ -991,10 +879,10 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   flex: 0 0 auto;
   margin-left: 4px;
   padding: 0 5px;
-  border-radius: 999px;
+  border-radius: var(--qj-radius-pill);
   background: color-mix(in srgb, var(--text) 6%, transparent);
   color: var(--text-3);
-  font-size: 10.5px;
+  font-size: var(--qj-fs-2xs);
   font-weight: 500;
   line-height: 16px;
   font-variant-numeric: tabular-nums;
@@ -1003,7 +891,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
 .codex-shot .thread-row-time {
   flex: 0 0 auto;
   color: var(--text-3);
-  font-size: 11px;
+  font-size: var(--qj-fs-2xs);
   line-height: 16px;
   font-variant-numeric: tabular-nums;
 }
@@ -1015,7 +903,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
 
 .codex-shot .thread-row-actions button {
   color: var(--text-3);
-  border-radius: 6px;
+  border-radius: var(--qj-radius-xs);
 }
 
 .codex-shot .thread-row-actions button:hover,
@@ -1033,7 +921,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
 .codex-shot .sidebar-empty,
 .codex-shot .text-link {
   color: var(--text-3);
-  font-size: 11.5px;
+  font-size: var(--qj-fs-xs);
 }
 
 .codex-shot .expand-threads:hover,
@@ -1046,7 +934,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   margin: 0 0 10px;
   padding: 0 12px;
   border: 0;
-  border-radius: 9999px;
+  border-radius: var(--qj-radius-pill);
   background: var(--muse-soft-fill);
   color: var(--text-2);
   box-shadow: none;
@@ -1060,7 +948,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
 
 .codex-shot .session-search input {
   color: var(--text);
-  font-size: 13px;
+  font-size: var(--qj-fs-sm);
 }
 
 /* Direct Minimalist Settings Footer */
@@ -1082,7 +970,7 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   padding: 0 10px;
   margin: 0;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--qj-radius-md);
   background: transparent;
   color: var(--text);
   cursor: pointer;
@@ -1109,8 +997,8 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   flex: 1 1 auto;
   text-align: left;
   font-family: var(--font-ui);
-  font-size: 13px;
-  font-weight: 480;
+  font-size: var(--qj-fs-sm);
+  font-weight: 500;
   color: inherit;
 }
 
@@ -1118,8 +1006,8 @@ body.sidebar-is-resizing .codex-shot .sidebar-resizer::after {
   flex: none;
   color: var(--text-3);
   font-family: var(--font-ui);
-  font-size: 11px;
-  font-weight: 450;
+  font-size: var(--qj-fs-2xs);
+  font-weight: 500;
   opacity: 0;
   transition: opacity 0.14s ease;
 }

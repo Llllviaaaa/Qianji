@@ -58,7 +58,7 @@ import type { StoreDecl } from "@qianji/client-store";
 export interface CoreSlotMap {
   root: SlotSpec<{ readonly safeMode?: boolean }, "single", "root">;
   "shell.menubar": SlotSpec<{ readonly title?: string; readonly sidebarVisible?: boolean; readonly onToggleSidebar?: () => void }, "single", "root">;
-  "shell.sidebar": SlotSpec<{ readonly visible?: boolean; readonly width?: number; readonly onResize?: (width: number) => void }, "single", "root">;
+  "shell.sidebar": SlotSpec<{ readonly visible?: boolean; readonly listOpen?: boolean; readonly width?: number; readonly onResize?: (width: number) => void }, "single", "root">;
   "shell.topbar": SlotSpec<{ readonly cwd?: string; readonly sessionFile?: string | null; readonly title?: string }, "single", "root">;
   "shell.stage": SlotSpec<{ readonly route?: unknown; readonly cwd?: string; readonly sessionFile?: string | null; readonly hubView?: string | null; readonly draftMode?: boolean }, "chain", "session-maybe">;
   "shell.workbench.right": SlotSpec<{ readonly cwd?: string; readonly sessionFile?: string | null; readonly open?: boolean; readonly maximized?: boolean }, "single", "session-maybe">;
@@ -230,6 +230,13 @@ export interface RenderSlotOptions {
   readonly sessionId?: string | null;
   readonly compact?: boolean;
   readonly fallback?: ReactNode;
+  /** \`"list"\` slots only: wraps each entry's output, to put host chrome around one contribution. */
+  readonly wrapEntry?: (
+    entry: { readonly id: string; readonly pluginId: string; readonly meta?: SlotEntryMeta },
+    node: ReactNode,
+  ) => ReactNode;
+  /** \`"list"\` slots only: host-drawn items listed among the entries by \`order\`, ahead of entries of equal order. */
+  readonly hostItems?: readonly { readonly key: string; readonly order: number; readonly node: ReactNode }[];
 }
 
 export interface RenderSlotChainOptions {
@@ -329,7 +336,7 @@ export type SlotComponentProps<
     readonly selected?: TSelected;
   };
 
-/** How a keyed entry names itself where the host lists it: pane switcher, bottom tabs, settings and page navigation. */
+/** How an entry names itself where the host lists it: pane switcher, bottom tabs, settings, page navigation and sidebar. */
 export interface SlotEntryMeta {
   readonly label?: string;
   readonly icon?: ReactNode;
@@ -337,6 +344,8 @@ export interface SlotEntryMeta {
   readonly heading?: string;
   readonly subtitle?: string;
   readonly wide?: boolean;
+  /** Settings pages: the section of the Settings sidebar that lists the page (default \`扩展\`). */
+  readonly group?: string;
 }
 
 export interface SlotRegistrationInput<
@@ -794,9 +803,13 @@ export interface NavigationServiceBridge extends FrontendSubscribableService {
   markSidebarSearchPending(): void;
   consumeSidebarSearchPending(): boolean;
   answerExtension(response: { value?: string; confirmed?: boolean; cancelled?: true }, requestId?: string): Promise<void>;
+  /** A desktop notification, shown only while the window is in the background and notifications are on; resolves to whether it was shown. A click brings the window forward, then runs onClick. */
+  notifyDesktop(notice: { readonly id: string; readonly title: string; readonly body: string; readonly onClick?: () => void }): Promise<boolean>;
 }
 
 export interface WorkspaceServiceBridge extends FrontendSubscribableService {
+  pickFolder(options?: { select?: boolean }): Promise<string | null>;
+  createWorktree(cwd?: string, branch?: string, options?: { select?: boolean }): Promise<string>;
   refreshEditors(): Promise<readonly Record<string, unknown>[]>;
   openWorkspaceInPreferredEditor(cwd?: string): Promise<void>;
 }
@@ -808,10 +821,23 @@ export interface WorkbenchServiceBridge extends FrontendSubscribableService {
   replacePane(fromId: string, toId: string): void;
 }
 
-export interface ComposerServiceBridge extends FrontendSubscribableService {
+export interface ComposerSnapshot extends Record<string, unknown> {
+  readonly sessionKey: string;
+  readonly draft: string;
+  readonly prefill: string | null;
+  readonly attachments: readonly AttachmentPayload[];
+  readonly pendingAttachmentReads: number;
+  readonly sending: boolean;
+}
+
+export interface ComposerServiceBridge extends FrontendSubscribableService<ComposerSnapshot> {
   getDraft(sessionKey?: string): string;
   setDraft(text: string, sessionKey?: string): void;
+  attachFiles(paths: readonly string[], sessionKey?: string): Promise<AttachmentPayload[]>;
+  attachImages(images: readonly File[], sessionKey?: string): Promise<AttachmentPayload[]>;
+  pickAttachments(sessionKey?: string): Promise<AttachmentPayload[]>;
   prefill(text: string, sessionKey?: string): void;
+  acquireDraftSend(sessionKey?: string): (() => void) | undefined;
   prepareDraftCommit(sessionKey?: string): () => void;
   onFocusInput(listener: (sessionKey: string) => boolean | void): () => void;
   focusInput(sessionKey?: string): boolean;
@@ -854,7 +880,23 @@ export interface ThemeServiceBridge extends FrontendSubscribableService {
   registerTheme(theme: AppearanceThemeInput): () => void;
 }
 
+interface ClientSessionSummary {
+  file: string;
+  sessionId: string;
+  cwd: string;
+  name?: string;
+  firstMessage?: string;
+  messageCount: number;
+  createdAt?: string;
+  updatedAt?: number;
+}
+
 export interface SessionServiceBridge extends FrontendSubscribableService {
+  listArchivedSessions(): Promise<ClientSessionSummary[]>;
+  searchSessions(
+    query: string,
+    options?: Omit<import("@qianji/protocol").SessionSearchParams, "query">,
+  ): Promise<Array<{ session: ClientSessionSummary; snippet: string }>>;
   clearPersistedTaskState(): void;
   switchSession(cwd: string, sessionFile: string): Promise<void>;
   refreshSessions(): Promise<void>;
@@ -872,7 +914,7 @@ export declare function useSessionHandle(
   explicitCtx?: Context,
 ): SessionHandleHookResult;
 export declare function useWorkspaceState(explicitCtx?: Context): Record<string, unknown> | undefined;
-export declare function useComposerState(sessionKey?: string, explicitCtx?: Context): Record<string, unknown> | undefined;
+export declare function useComposerState(sessionKey?: string, explicitCtx?: Context): ComposerSnapshot | undefined;
 export declare function useWorkbenchState(explicitCtx?: Context): Record<string, unknown> | undefined;
 export declare function useNavigationState(explicitCtx?: Context): Record<string, unknown> | undefined;
 export declare function useThemeState(explicitCtx?: Context): Record<string, unknown> | undefined;

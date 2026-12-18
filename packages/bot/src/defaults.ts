@@ -7,7 +7,9 @@
  */
 import type {
   BotActivityGroup,
+  BotAvatarCoatId,
   BotAvatarPresetId,
+  BotAvatarShapeId,
   BotBoxHandoffState,
   BotConnectorItem,
   BotConnectorsConfig,
@@ -22,7 +24,6 @@ import type {
   BotModelConfig,
   BotPacingConfig,
   BotProfile,
-  BotSideGroup,
   BotSideThreadInfo,
   BotSpaceSummary,
   BotTaskHandoffPayload,
@@ -56,7 +57,6 @@ export interface PersistedBotState {
   customWorkspaceDir?: string;
   profile: BotProfile;
   sideThreads: BotSideThreadInfo[];
-  sideGroups?: BotSideGroup[];
   soulUpdatedAt: string;
   learnedPreferences: string[];
   activityGroups: BotActivityGroup[];
@@ -170,9 +170,26 @@ export function buildDefaultAwareness(): BotLiveAwarenessSummary {
   };
 }
 
+const AVATAR_COATS: readonly BotAvatarCoatId[] = ["flare", "tang", "sun", "citron", "tide", "bolt", "ube", "candy"];
+const AVATAR_SHAPES: readonly BotAvatarShapeId[] = ["kite", "bell", "crack"];
+
+/** Avatars of earlier versions, which were three characters, now stand for the coat that came closest. */
+const LEGACY_AVATAR_PRESETS: Readonly<Record<string, BotAvatarPresetId>> = {
+  "alabaster-felt": "flare",
+  "warm-felt": "sun",
+  "plush-ears": "ube",
+};
+
 export function normalizeAvatarPreset(raw: string | undefined): BotAvatarPresetId {
-  if (raw === "warm-felt" || raw === "plush-ears" || raw === "custom") return raw;
-  return "alabaster-felt";
+  if (raw === undefined) return "flare";
+  if (raw === "custom") return "custom";
+  const legacy = LEGACY_AVATAR_PRESETS[raw];
+  if (legacy !== undefined) return legacy;
+  for (const coat of AVATAR_COATS) {
+    if (raw === coat) return coat;
+    for (const shape of AVATAR_SHAPES) if (raw === `${shape}-${coat}`) return `${shape}-${coat}`;
+  }
+  return "flare";
 }
 
 export function formatShortDate(ts = Date.now()): string {

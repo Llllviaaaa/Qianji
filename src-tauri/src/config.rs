@@ -341,7 +341,7 @@ impl Default for AppSettings {
             shortcut_toggle_shell_mode: "Ctrl+Shift+M".to_string(),
             ui_shell_mode: "agent".to_string(),
             bot_display_name: "千机".to_string(),
-            bot_avatar_preset: "alabaster-felt".to_string(),
+            bot_avatar_preset: "flare".to_string(),
             bot_right_panel_open: true,
             bot_heartbeat_enabled: true,
             bot_heartbeat_interval_minutes: 30,
