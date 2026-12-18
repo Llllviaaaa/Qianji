@@ -295,3 +295,25 @@ function resolvePresence(params: {
     activeToolLabel: null, quickActions: buildIdleCheckInActions(snapshot, runningWorkbenchCount),
   };
 }
+
+/** What one render tells the "task just finished" flag to do. */
+export type JustRepliedChange = "enter" | "clear" | "keep";
+
+interface StreamingSample {
+  readonly sessionFile: string;
+  readonly isStreaming: boolean;
+}
+
+/**
+ * Only a reply that ends in the session on show counts. Switching to another Bot or chat clears
+ * the flag, and the first sample of the new session is not an edge, so one Bot's finished task
+ * never shows on the next.
+ */
+export function nextJustReplied(
+  previous: StreamingSample,
+  current: StreamingSample & { readonly paused: boolean },
+): JustRepliedChange {
+  if (previous.sessionFile !== current.sessionFile) return "clear";
+  if (current.isStreaming || current.paused) return "clear";
+  return previous.isStreaming ? "enter" : "keep";
+}
