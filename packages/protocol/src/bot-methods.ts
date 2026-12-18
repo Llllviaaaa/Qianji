@@ -5,6 +5,7 @@
  * feed/ideas/goals/spaces/library/inbox, Local & Remote Virtual Server management,
  * and cross-mode Agent Workbench handoff.
  */
+import type { BotAvatarPresetId } from "./bot-avatar.ts";
 import type { BotComputerStudioSnapshot } from "./bot-computer.ts";
 import type { BotConnectorAvailability, BotConnectorItem, BotConnectorPluginKey, BotConnectorsConfig } from "./bot-connectors.ts";
 import type {
@@ -22,19 +23,6 @@ export type UiShellMode = "agent" | "bot";
 export type BotServerMode = "local" | "remote";
 
 export type BotServerLifecycleState = "running" | "sleeping" | "connecting" | "offline";
-
-/** The eight colour coats of the Bot's avatar. */
-export type BotAvatarCoatId = "flare" | "tang" | "sun" | "citron" | "tide" | "bolt" | "ube" | "candy";
-
-/** The silhouettes other than the comet, which is the bare coat. */
-export type BotAvatarShapeId = "kite" | "bell" | "crack";
-
-/**
- * The Bot's avatar: a coat (the comet in it), a silhouette and a coat (`kite-tide`), or `custom`
- * for an uploaded picture. Older stores hold `alabaster-felt`, `warm-felt` and `plush-ears`;
- * they read as `flare`, `sun` and `ube`.
- */
-export type BotAvatarPresetId = BotAvatarCoatId | `${BotAvatarShapeId}-${BotAvatarCoatId}` | "custom";
 
 export interface BotProfile {
   displayName: string;

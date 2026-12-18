@@ -7,9 +7,7 @@
  */
 import type {
   BotActivityGroup,
-  BotAvatarCoatId,
   BotAvatarPresetId,
-  BotAvatarShapeId,
   BotBoxHandoffState,
   BotConnectorItem,
   BotConnectorsConfig,
@@ -33,6 +31,7 @@ import type {
   PendingBotApproval,
   ResolvedBotApproval,
 } from "@qianji/protocol";
+import { normalizeBotAvatarPreset } from "@qianji/protocol";
 import { buildDefaultExecutionNodeRecord, type PersistedExecutionNodeRecord } from "./computer/manager.ts";
 
 export const MAX_SOUL_BYTES = 128 * 1024;
@@ -170,26 +169,9 @@ export function buildDefaultAwareness(): BotLiveAwarenessSummary {
   };
 }
 
-const AVATAR_COATS: readonly BotAvatarCoatId[] = ["flare", "tang", "sun", "citron", "tide", "bolt", "ube", "candy"];
-const AVATAR_SHAPES: readonly BotAvatarShapeId[] = ["kite", "bell", "crack"];
-
-/** Avatars of earlier versions, which were three characters, now stand for the coat that came closest. */
-const LEGACY_AVATAR_PRESETS: Readonly<Record<string, BotAvatarPresetId>> = {
-  "alabaster-felt": "flare",
-  "warm-felt": "sun",
-  "plush-ears": "ube",
-};
-
+/** Any stored avatar value to the avatar it stands for (earlier coats and silhouettes included). */
 export function normalizeAvatarPreset(raw: string | undefined): BotAvatarPresetId {
-  if (raw === undefined) return "flare";
-  if (raw === "custom") return "custom";
-  const legacy = LEGACY_AVATAR_PRESETS[raw];
-  if (legacy !== undefined) return legacy;
-  for (const coat of AVATAR_COATS) {
-    if (raw === coat) return coat;
-    for (const shape of AVATAR_SHAPES) if (raw === `${shape}-${coat}`) return `${shape}-${coat}`;
-  }
-  return "flare";
+  return normalizeBotAvatarPreset(raw);
 }
 
 export function formatShortDate(ts = Date.now()): string {

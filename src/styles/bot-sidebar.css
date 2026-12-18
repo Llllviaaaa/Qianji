@@ -521,20 +521,14 @@
   gap: 16px;
 }
 
-.qj-bot-form-looks {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+/* Twelve characters in two rows of six. */
+.qj-bot-form-characters {
+  display: grid;
+  grid-template-columns: repeat(6, 36px);
+  gap: 6px;
 }
 
-.qj-bot-form-shapes,
-.qj-bot-form-coats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.qj-bot-form-shapes button {
+.qj-bot-form-characters button {
   display: grid;
   place-items: center;
   width: 36px;
@@ -546,27 +540,12 @@
   cursor: pointer;
 }
 
-.qj-bot-form-shapes button:hover {
+.qj-bot-form-characters button:hover {
   background: var(--qj-bg-hover);
 }
 
-.qj-bot-form-shapes button[aria-checked="true"] {
+.qj-bot-form-characters button[aria-checked="true"] {
   border-color: var(--qj-text-primary);
-}
-
-.qj-bot-form-coats button {
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: linear-gradient(135deg, var(--coat-front) 50%, var(--coat-back) 50%);
-  cursor: pointer;
-}
-
-.qj-bot-form-coats button[aria-checked="true"] {
-  outline: 2px solid var(--qj-text-primary);
-  outline-offset: 2px;
 }
 
 .qj-bot-form-field {

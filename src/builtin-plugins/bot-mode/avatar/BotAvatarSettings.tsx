@@ -1,36 +1,20 @@
 /**
- * The Bot's avatar settings (`settingsTab === "voice"`): the silhouette and the colour coat of
- * the Halfbeat avatar, a preview of what it shows in each state, and an uploaded picture as
- * the alternative.
+ * The Bot's avatar settings (`settingsTab === "voice"`): which Halfbeat character the Bot is,
+ * a preview of what it shows in each state, and an uploaded picture as the alternative.
  */
-import { useRef, useState, type ChangeEvent, type CSSProperties, type DragEvent, type ReactElement } from "react";
+import { useRef, useState, type ChangeEvent, type DragEvent, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { Image as ImageIcon, RotateCcw } from "lucide-react";
 import { BotCompanionAvatar } from "../BotAvatarArt";
 import { useBotController, useBotSnapshot } from "../botStore";
 import { HalfbeatAvatar } from "./HalfbeatAvatar";
+import { HALFBEAT_CHARACTER_IDS, presetOfCharacter, resolveHalfbeatCharacter } from "./halfbeatLook";
 import {
+  HALFBEAT_CHARACTER_LABELS,
   HALFBEAT_STATE_LABELS,
-  presetOfLook,
-  resolveHalfbeatLook,
-  type HalfbeatLook,
-} from "./halfbeatCoat";
-import {
-  HALFBEAT_COAT_IDS,
-  HALFBEAT_COATS,
-  HALFBEAT_SHAPE_IDS,
-  HALFBEAT_SHAPES,
-  type HalfbeatState,
+  HALFBEAT_STATES,
+  type HalfbeatCharacterId,
 } from "./halfbeatData";
-
-const PREVIEW_STATES = [
-  "idle",
-  "thinking",
-  "working",
-  "waiting",
-  "blocked",
-  "done",
-] as const satisfies readonly HalfbeatState[];
 
 export function BotAvatarSettings({ ctx }: { readonly ctx?: Context }): ReactElement {
   const snapshot = useBotSnapshot();
@@ -41,11 +25,11 @@ export function BotAvatarSettings({ ctx }: { readonly ctx?: Context }): ReactEle
 
   const { avatarPreset, customAvatarDataUrl } = snapshot.profile;
   const isCustom = avatarPreset === "custom";
-  const look = resolveHalfbeatLook(avatarPreset);
+  const character = resolveHalfbeatCharacter(avatarPreset);
 
-  const chooseLook = (next: HalfbeatLook) => {
+  const chooseCharacter = (next: HalfbeatCharacterId) => {
     setUploadError(null);
-    void ctrl.updateProfile({ avatarPreset: presetOfLook(next) });
+    void ctrl.updateProfile({ avatarPreset: presetOfCharacter(next) });
   };
 
   const applyImageFile = (file: File) => {
@@ -91,55 +75,28 @@ export function BotAvatarSettings({ ctx }: { readonly ctx?: Context }): ReactEle
 
         <div className="qj-settings-avatar-choices">
           <div className="qj-settings-choice-group">
-            <div className="qj-settings-choice-title">形态</div>
-            <div className="qj-settings-shape-row" role="radiogroup" aria-label="头像形态">
-              {HALFBEAT_SHAPE_IDS.map((shape) => {
-                const active = !isCustom && look.shape === shape;
+            <div className="qj-settings-choice-title">形象</div>
+            <div className="qj-settings-character-row" role="radiogroup" aria-label="头像形象">
+              {HALFBEAT_CHARACTER_IDS.map((id) => {
+                const active = !isCustom && character === id;
                 return (
                   <button
-                    key={shape}
+                    key={id}
                     type="button"
                     role="radio"
                     aria-checked={active}
-                    className={`qj-settings-shape-card${active ? " active" : ""}`}
-                    data-shape={shape}
-                    onClick={() => chooseLook({ shape, coat: look.coat })}
+                    className={`qj-settings-character-card${active ? " active" : ""}`}
+                    data-character={id}
+                    onClick={() => chooseCharacter(id)}
                   >
-                    <HalfbeatAvatar shape={shape} coat={look.coat} size={52} animate={false} />
-                    <span>{HALFBEAT_SHAPES[shape].label}</span>
+                    <HalfbeatAvatar character={id} size={48} animate={false} />
+                    <span>{HALFBEAT_CHARACTER_LABELS[id]}</span>
                   </button>
                 );
               })}
             </div>
-            <p className="qj-settings-choice-note">
-              彗星的身形会随任务变化；其他形态保持轮廓，用眼神表达状态。
-            </p>
-          </div>
-
-          <div className="qj-settings-choice-group">
-            <div className="qj-settings-choice-title">配色</div>
-            <div className="qj-settings-coat-row" role="radiogroup" aria-label="头像配色">
-              {HALFBEAT_COAT_IDS.map((coat) => {
-                const palette = HALFBEAT_COATS[coat];
-                const active = !isCustom && look.coat === coat;
-                return (
-                  <button
-                    key={coat}
-                    type="button"
-                    role="radio"
-                    aria-checked={active}
-                    aria-label={palette.label}
-                    title={palette.label}
-                    className={`qj-settings-coat-swatch${active ? " active" : ""}`}
-                    data-coat={coat}
-                    style={{ "--coat-back": palette.back, "--coat-front": palette.front } as CSSProperties}
-                    onClick={() => chooseLook({ shape: look.shape, coat })}
-                  />
-                );
-              })}
-            </div>
             <div className="qj-settings-choice-note">
-              {isCustom ? "正在使用上传的图片" : HALFBEAT_COATS[look.coat].label}
+              {isCustom ? "正在使用上传的图片" : `${HALFBEAT_CHARACTER_LABELS[character]} · 每个形象都会随任务换表情和动作`}
             </div>
           </div>
         </div>
@@ -148,9 +105,9 @@ export function BotAvatarSettings({ ctx }: { readonly ctx?: Context }): ReactEle
       <section className="qj-settings-state-strip" aria-label="头像状态">
         <div className="qj-settings-upload-title">头像会随任务变化</div>
         <ul className="qj-settings-state-list">
-          {PREVIEW_STATES.map((state) => (
+          {HALFBEAT_STATES.map((state) => (
             <li key={state} className="qj-settings-state-item" data-state={state}>
-              <HalfbeatAvatar shape={look.shape} coat={look.coat} state={state} size={44} animate={false} />
+              <HalfbeatAvatar character={character} state={state} size={48} />
               <span>{HALFBEAT_STATE_LABELS[state]}</span>
             </li>
           ))}
@@ -201,7 +158,7 @@ export function BotAvatarSettings({ ctx }: { readonly ctx?: Context }): ReactEle
               className="qj-soft-btn qj-settings-upload-pill"
               title="改用内置形象"
               aria-label="改用内置形象"
-              onClick={() => chooseLook({ shape: "comet", coat: look.coat })}
+              onClick={() => chooseCharacter(character)}
             >
               <RotateCcw size={12.5} />
             </button>

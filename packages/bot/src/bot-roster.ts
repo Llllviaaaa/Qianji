@@ -216,7 +216,7 @@ export class BotRoster {
       st = await runAsBot(store, () => store.ensureLoaded());
     } catch (error) {
       return {
-        ...base, displayName: "无法读取的 Bot", avatarPreset: "flare", mainSessionId: "", updatedAt: base.createdAt,
+        ...base, displayName: "无法读取的 Bot", avatarPreset: "comet", mainSessionId: "", updatedAt: base.createdAt,
         status: "idle", pendingApprovals: 0, loadError: errorMessage(error),
       };
     }

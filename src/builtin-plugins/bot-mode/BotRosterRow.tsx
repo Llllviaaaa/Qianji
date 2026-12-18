@@ -3,8 +3,7 @@ import type { ReactElement, ReactNode } from "react";
 import { ChevronDown, MoreHorizontal, SquarePen } from "lucide-react";
 import type { BotRosterEntry } from "@qianji/protocol";
 import { BotCompanionAvatar } from "./BotAvatarArt";
-import { HALFBEAT_STATE_LABELS } from "./avatar/halfbeatCoat";
-import type { HalfbeatState } from "./avatar/halfbeatData";
+import { HALFBEAT_STATE_LABELS, type HalfbeatState } from "./avatar/halfbeatData";
 import { sidebarTimeLabel } from "./botSessionsModel";
 
 /** What stands at the end of the row: someone is waiting, work is going on, or when it last did something. */
