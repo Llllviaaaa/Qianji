@@ -1,11 +1,11 @@
 /** The form for a new Bot or an existing one, and the question asked before one is deleted. */
-import { useEffect, useState, type CSSProperties, type FormEvent, type ReactElement } from "react";
+import { useEffect, useState, type FormEvent, type ReactElement } from "react";
 import { Button, Dialog, Input, Select } from "@qianji/client-primitives";
 import type { BotRosterEntry } from "@qianji/protocol";
 import { BotCompanionAvatar } from "./BotAvatarArt";
 import { HalfbeatAvatar } from "./avatar/HalfbeatAvatar";
-import { presetOfLook, resolveHalfbeatLook } from "./avatar/halfbeatCoat";
-import { HALFBEAT_COAT_IDS, HALFBEAT_COATS, HALFBEAT_SHAPE_IDS, HALFBEAT_SHAPES } from "./avatar/halfbeatData";
+import { HALFBEAT_CHARACTER_IDS, presetOfCharacter, resolveHalfbeatCharacter } from "./avatar/halfbeatLook";
+import { HALFBEAT_CHARACTER_LABELS } from "./avatar/halfbeatData";
 import { decodeBotModelKey, encodeBotModelKey } from "./botModelKey";
 import { BLANK_FIRST_CHAT_LABEL, BOT_TEMPLATES, type BotTemplate } from "./botTemplates";
 import { useBotUiState } from "./botUiAtoms";
@@ -20,41 +20,25 @@ function AvatarPicker(props: {
   readonly onChange: (value: BotDetails["avatarPreset"]) => void;
 }): ReactElement {
   const { value, onChange } = props;
-  const look = resolveHalfbeatLook(value);
+  const character = resolveHalfbeatCharacter(value);
   const isCustom = value === "custom";
   return (
     <div className="qj-bot-form-avatar">
       <BotCompanionAvatar preset={value} customDataUrl={props.customDataUrl} size={64} status="idle" label="头像预览" />
-      <div className="qj-bot-form-looks">
-        <div className="qj-bot-form-shapes" role="radiogroup" aria-label="头像形态">
-          {HALFBEAT_SHAPE_IDS.map((shape) => (
-            <button
-              key={shape}
-              type="button"
-              role="radio"
-              aria-checked={!isCustom && look.shape === shape}
-              aria-label={HALFBEAT_SHAPES[shape].label}
-              title={HALFBEAT_SHAPES[shape].label}
-              onClick={() => onChange(presetOfLook({ shape, coat: look.coat }))}
-            >
-              <HalfbeatAvatar shape={shape} coat={look.coat} size={26} animate={false} />
-            </button>
-          ))}
-        </div>
-        <div className="qj-bot-form-coats" role="radiogroup" aria-label="头像配色">
-          {HALFBEAT_COAT_IDS.map((coat) => (
-            <button
-              key={coat}
-              type="button"
-              role="radio"
-              aria-checked={!isCustom && look.coat === coat}
-              aria-label={HALFBEAT_COATS[coat].label}
-              title={HALFBEAT_COATS[coat].label}
-              style={{ "--coat-back": HALFBEAT_COATS[coat].back, "--coat-front": HALFBEAT_COATS[coat].front } as CSSProperties}
-              onClick={() => onChange(presetOfLook({ shape: look.shape, coat }))}
-            />
-          ))}
-        </div>
+      <div className="qj-bot-form-characters" role="radiogroup" aria-label="头像形象">
+        {HALFBEAT_CHARACTER_IDS.map((id) => (
+          <button
+            key={id}
+            type="button"
+            role="radio"
+            aria-checked={!isCustom && character === id}
+            aria-label={HALFBEAT_CHARACTER_LABELS[id]}
+            title={HALFBEAT_CHARACTER_LABELS[id]}
+            onClick={() => onChange(presetOfCharacter(id))}
+          >
+            <HalfbeatAvatar character={id} size={28} animate={false} />
+          </button>
+        ))}
       </div>
     </div>
   );

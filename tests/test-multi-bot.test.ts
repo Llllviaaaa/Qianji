@@ -102,8 +102,8 @@ describe("several Bots", () => {
     expect(primary).toMatchObject({ id: PRIMARY_BOT_ID, isPrimary: true, archived: false, status: "idle" });
     expect((await snapshot()).botId).toBeUndefined();
 
-    const bot = await create("代码审查", { purpose: "只看代码，不改代码。", avatarPreset: "kite-tide" });
-    expect(bot).toMatchObject({ displayName: "代码审查", avatarPreset: "kite-tide", isPrimary: false, archived: false });
+    const bot = await create("代码审查", { purpose: "只看代码，不改代码。", avatarPreset: "kite" });
+    expect(bot).toMatchObject({ displayName: "代码审查", avatarPreset: "kite", isPrimary: false, archived: false });
     expect(bot.mainSessionId).not.toBe(primary?.mainSessionId);
     expect(bot.botCwd).not.toBe(primary?.botCwd);
 

@@ -9,16 +9,14 @@ import type { BotAvatarPresetId } from "@qianji/protocol";
 import { normalizeAvatarPreset } from "../packages/bot/src/defaults.ts";
 import { BotAvatarSettings } from "../src/builtin-plugins/bot-mode/avatar/BotAvatarSettings";
 import {
-  HALFBEAT_STATE_LABELS,
-  presetOfLook,
-  resolveHalfbeatLook,
+  HALFBEAT_CHARACTER_IDS,
+  presetOfCharacter,
+  resolveHalfbeatCharacter,
   stateOfTaskPhase,
-} from "../src/builtin-plugins/bot-mode/avatar/halfbeatCoat";
+} from "../src/builtin-plugins/bot-mode/avatar/halfbeatLook";
 import {
-  HALFBEAT_COAT_IDS,
-  HALFBEAT_SHAPE_IDS,
-  type HalfbeatCoatId,
-  type HalfbeatShapeId,
+  HALFBEAT_STATE_LABELS,
+  type HalfbeatCharacterId,
 } from "../src/builtin-plugins/bot-mode/avatar/halfbeatData";
 import { BotChatHeroStage } from "../src/builtin-plugins/bot-mode/BotCharacterStage";
 import { BotCompanionPanel } from "../src/builtin-plugins/bot-mode/BotCompanionPanel";
@@ -32,6 +30,7 @@ import {
 } from "../src/builtin-plugins/bot-mode/botStore";
 import {
   extractLiveSessionToolActivity,
+  nextJustReplied,
   resolveTaskCompanionPresence,
   setHoveredHeroTaskPreview,
   type CompanionTaskPhaseId,
@@ -40,9 +39,9 @@ import {
 const EMOJI_RE = /\p{Extended_Pictographic}/u;
 const PLUSHIE_SLOP_RE = /毛茸茸|耳朵都要被揉热|绒偶|玩偶/;
 
-/** The preset ids and the avatar's coats and silhouettes are one list: this fails to compile when they drift apart. */
+/** The preset ids and the avatar's characters are one list: this fails to compile when they drift apart. */
 type PresetLooks = Exclude<BotAvatarPresetId, "custom">;
-type LookPresets = HalfbeatCoatId | `${Exclude<HalfbeatShapeId, "comet">}-${HalfbeatCoatId}`;
+type LookPresets = HalfbeatCharacterId;
 const presetsAreLooks: [PresetLooks] extends [LookPresets]
   ? [LookPresets] extends [PresetLooks]
     ? true
@@ -119,6 +118,19 @@ describe("Bot companion stage", () => {
     expect(hoverPresence.expression).toBe("patrol");
   });
 
+  it("shows a finished task only in the session whose reply just ended", () => {
+    const a = (isStreaming: boolean) => ({ sessionFile: "bot-a.jsonl", isStreaming });
+    const b = (isStreaming: boolean) => ({ sessionFile: "bot-b.jsonl", isStreaming });
+    expect(nextJustReplied(a(true), { ...a(false), paused: false })).toBe("enter");
+    expect(nextJustReplied(a(false), { ...a(false), paused: false })).toBe("keep");
+    expect(nextJustReplied(a(false), { ...a(true), paused: false })).toBe("clear");
+    expect(nextJustReplied(a(true), { ...a(false), paused: true })).toBe("clear");
+    // Switching Bots drops the last Bot's finished task, and is not itself a reply ending
+    expect(nextJustReplied(a(false), { ...b(false), paused: false })).toBe("clear");
+    expect(nextJustReplied(a(true), { ...b(false), paused: false })).toBe("clear");
+    expect(nextJustReplied(b(false), { ...b(false), paused: false })).toBe("keep");
+  });
+
   it("shows the avatar state the task phase asks for, and leaves the rest to the expression", () => {
     const expected: ReadonlyArray<readonly [CompanionTaskPhaseId, string]> = [
       ["awaiting-approval", "waiting"],
@@ -126,8 +138,8 @@ describe("Bot companion stage", () => {
       ["task-completed", "done"],
       ["tool-editing", "working"],
       ["tool-command", "working"],
-      ["tool-reading", "working"],
-      ["tool-web", "working"],
+      ["tool-reading", "clue"],
+      ["tool-web", "clue"],
       ["patrol-running", "working"],
       ["thinking-stream", "thinking"],
       ["listening-draft", "thinking"],
@@ -135,7 +147,7 @@ describe("Bot companion stage", () => {
     for (const [phase, state] of expected) expect(stateOfTaskPhase(phase, "calm")).toBe(state);
 
     // A phase that says nothing about the work lets a poke (a happy expression) through.
-    expect(stateOfTaskPhase("idle-ready", "happy")).toBe("done");
+    expect(stateOfTaskPhase("idle-ready", "happy")).toBe("wink");
     expect(stateOfTaskPhase("idle-ready", "calm")).toBe("idle");
     expect(stateOfTaskPhase(undefined, undefined)).toBe("idle");
     // A pending approval is not covered up by the happy face the choreographer gives it.
@@ -145,27 +157,26 @@ describe("Bot companion stage", () => {
 
   it("keeps the preset ids, the looks and the older preset names in step", () => {
     expect(presetsAreLooks).toBe(true);
-    for (const shape of HALFBEAT_SHAPE_IDS) {
-      for (const coat of HALFBEAT_COAT_IDS) {
-        // every look the picker can store survives the host's normalisation unchanged
-        const stored = presetOfLook({ shape, coat });
-        expect(normalizeAvatarPreset(stored)).toBe(stored);
-        expect(resolveHalfbeatLook(stored)).toEqual({ shape, coat });
-      }
+    for (const character of HALFBEAT_CHARACTER_IDS) {
+      // every character the picker can store survives the host's normalisation unchanged
+      const stored = presetOfCharacter(character);
+      expect(normalizeAvatarPreset(stored)).toBe(stored);
+      expect(resolveHalfbeatCharacter(stored)).toBe(character);
     }
     expect(normalizeAvatarPreset("custom")).toBe("custom");
-    // What earlier versions stored reads as the coat that came closest, in both places.
-    for (const [legacy, coat] of [["alabaster-felt", "flare"], ["warm-felt", "sun"], ["plush-ears", "ube"]] as const) {
-      expect(normalizeAvatarPreset(legacy)).toBe(coat);
-      expect(resolveHalfbeatLook(legacy)).toEqual({ shape: "comet", coat });
+    // What earlier versions stored reads as the same character in both places.
+    for (const legacy of ["alabaster-felt", "warm-felt", "plush-ears", "flare", "candy", "kite-tide", "bell-ube"]) {
+      const host = normalizeAvatarPreset(legacy);
+      expect(host).not.toBe("custom");
+      expect(resolveHalfbeatCharacter(legacy)).toBe(host);
     }
-    for (const odd of ["nonsense", "kite-", "kite-nonsense", "comet-flare", "KITE-tide", ""]) {
-      expect(normalizeAvatarPreset(odd)).toBe("flare");
+    for (const odd of ["nonsense", "kite-", "comet-flare", "KITE-tide", ""]) {
+      expect(normalizeAvatarPreset(odd)).toBe("comet");
     }
-    expect(normalizeAvatarPreset(undefined)).toBe("flare");
+    expect(normalizeAvatarPreset(undefined)).toBe("comet");
   });
 
-  it("consolidates status into one pill and shows the comet on the stage", () => {
+  it("consolidates status into one pill and shows the avatar on the stage", () => {
     const idlePanelHtml = renderToStaticMarkup(createElement(BotCompanionPanel));
     expect(idlePanelHtml).toContain('data-testid="bot-vserver-pill"');
     expect(idlePanelHtml).toContain('data-task-phase="idle-ready"');
@@ -225,18 +236,16 @@ describe("Bot companion stage", () => {
     const pokedPanelHtml = renderToStaticMarkup(createElement(BotCompanionPanel));
     expect(pokedPanelHtml).not.toContain('data-testid="bot-companion-speech-bubble"');
     expect(pokedPanelHtml).toContain('data-action="wave"');
-    expect(pokedPanelHtml).toContain('data-state="done"');
+    expect(pokedPanelHtml).toContain('data-state="wink"');
   });
 
-  it("offers every silhouette and coat and shows every state in the avatar settings", () => {
+  it("offers every character and shows every state in the avatar settings", () => {
     const html = renderToStaticMarkup(createElement(BotAvatarSettings));
-    for (const shape of HALFBEAT_SHAPE_IDS) expect(html).toContain(`data-shape="${shape}"`);
-    for (const coat of HALFBEAT_COAT_IDS) expect(html).toContain(`data-coat="${coat}"`);
-    expect(html).toContain('aria-label="头像形态"');
-    expect(html).toContain('aria-label="头像配色"');
-    expect(html.match(/role="radio"/g)).toHaveLength(HALFBEAT_SHAPE_IDS.length + HALFBEAT_COAT_IDS.length);
-    // The default look is chosen: the comet, in flare, and nothing else in either group.
-    expect(html.match(/aria-checked="true"/g)).toHaveLength(2);
+    for (const character of HALFBEAT_CHARACTER_IDS) expect(html).toContain(`data-character="${character}"`);
+    expect(html).toContain('aria-label="头像形象"');
+    expect(html.match(/role="radio"/g)).toHaveLength(HALFBEAT_CHARACTER_IDS.length);
+    // The default character is chosen, and nothing else.
+    expect(html.match(/aria-checked="true"/g)).toHaveLength(1);
     for (const label of Object.values(HALFBEAT_STATE_LABELS)) expect(html).toContain(label);
     expect(html).toContain("使用自己的头像图片");
     expect(html).not.toContain("Live2D");

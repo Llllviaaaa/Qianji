@@ -237,7 +237,7 @@ export const FALLBACK_BOT_SNAPSHOT: BotSnapshotResult = {
   customBotCwd: "",
   profile: {
     displayName: "千机",
-    avatarPreset: "flare",
+    avatarPreset: "comet",
   },
   sideThreads: [],
   soulContent: [

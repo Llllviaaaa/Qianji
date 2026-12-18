@@ -1,13 +1,13 @@
 /**
- * The companion on the Bot's stage (`BotCharacterRig`): the Halfbeat comet, or the picture the
- * user uploaded, at stage size. What the comet shows follows the task phase the choreographer
+ * The companion on the Bot's stage (`BotCharacterRig`): the Halfbeat character, or the picture the
+ * user uploaded, at stage size. What it shows follows the task phase the choreographer
  * resolved; the stage's own attributes (`data-expression`, `data-action`, `data-task-phase`)
  * stay the way tests and styles read them.
  */
 import type { ReactElement } from "react";
 import type { BotAvatarPresetId } from "@qianji/protocol";
 import { BotCompanionAvatar } from "./BotAvatarArt";
-import { stateOfTaskPhase } from "./avatar/halfbeatCoat";
+import { stateOfTaskPhase } from "./avatar/halfbeatLook";
 import {
   ACTION_LABELS,
   applyGazePointerMove,

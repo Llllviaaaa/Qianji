@@ -49,7 +49,6 @@ test("several Bots: create from a template, switch without mixing chats or draft
   await expect(composer).toHaveValue("");
   await expect(reply.filter({ hasText: "主 Bot 的回答" })).toHaveCount(0);
   await expect(rows.filter({ hasText: "千机" })).toContainText("主 Bot 的回答");
-  await expect(app.getByTestId("bot-stage").getByText("任务刚刚完成")).toHaveCount(0, { timeout: 500 });
   await shot("new-bot");
   harness.provider.push(textReply("审查 Bot 的回答"));
   await composer.fill("你负责什么");

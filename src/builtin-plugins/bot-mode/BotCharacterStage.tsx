@@ -31,6 +31,7 @@ import {
 import {
   CO_PILOT_TASK_PROMPTS,
   extractLiveSessionToolActivity,
+  nextJustReplied,
   resolveTaskCompanionPresence,
   useHoveredHeroTaskPreview,
   type LiveSessionMessageLike,
@@ -82,29 +83,28 @@ export function useCompanionTaskRuntime(
 
   const runningWorkbenchCount = 0;
 
-  const prevStreamingRef = useRef(isStreaming);
+  const prevSampleRef = useRef({ sessionFile: targetSessionFile, isStreaming });
   const [justReplied, setJustReplied] = useState(false);
   const [idleLookAround, setIdleLookAround] = useState(false);
   const shouldTrackIdle = options?.trackIdleLook === true;
 
   useEffect(() => {
-    const wasStreaming = prevStreamingRef.current;
-    prevStreamingRef.current = isStreaming;
+    const previous = prevSampleRef.current;
+    prevSampleRef.current = { sessionFile: targetSessionFile, isStreaming };
     if (typeof window === "undefined") return undefined;
-    if (isStreaming || ui.modal === "settings") {
-      const clearTimer = window.setTimeout(() => setJustReplied(false), 0);
-      return () => window.clearTimeout(clearTimer);
-    }
-    if (wasStreaming && !isStreaming) {
-      const enterTimer = window.setTimeout(() => setJustReplied(true), 0);
-      const exitTimer = window.setTimeout(() => setJustReplied(false), 8000);
-      return () => {
-        window.clearTimeout(enterTimer);
-        window.clearTimeout(exitTimer);
-      };
-    }
-    return undefined;
-  }, [isStreaming, ui.modal]);
+    const change = nextJustReplied(previous, {
+      sessionFile: targetSessionFile, isStreaming, paused: ui.modal === "settings",
+    });
+    if (change === "keep") return undefined;
+    const timer = window.setTimeout(() => setJustReplied(change === "enter"), 0);
+    return () => window.clearTimeout(timer);
+  }, [isStreaming, targetSessionFile, ui.modal]);
+
+  useEffect(() => {
+    if (!justReplied || typeof window === "undefined") return undefined;
+    const exitTimer = window.setTimeout(() => setJustReplied(false), 8000);
+    return () => window.clearTimeout(exitTimer);
+  }, [justReplied]);
 
   useEffect(() => {
     if (!shouldTrackIdle || typeof window === "undefined" || typeof document === "undefined") {
