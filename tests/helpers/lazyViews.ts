@@ -19,7 +19,7 @@ export async function loadLazyViews(registry: SlotRegistry, keys: readonly strin
   await vi.dynamicImportSettled();
 }
 
-export const BOT_VIEW_KEYS = ["bot.rail", "bot.stage", "settings.pages"] as const;
+export const BOT_VIEW_KEYS = ["bot.rail", "bot.stage", "settings.pages", "settings.sections"] as const;
 
 export const SWARM_VIEW_KEYS = [
   "workbench.inspector.sections",

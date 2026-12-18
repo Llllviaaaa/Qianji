@@ -136,7 +136,15 @@ test("Bot files can be switched off while spaces, connectors and text drafts sta
 test("Bot inbox and live view preserve mail setup, remote execution and the local access policy", async ({ app }) => {
   await app.setViewportSize({ width: 1440, height: 900 });
   const goBot = () => app.locator('[data-bot-nav="chat"]').click();
-  const tab = (id: string) => app.locator('[data-settings-page="bot:' + id + '"]').click();
+  // Plugin sharing is a section of the app's 插件 page; the other sections are pages under 分身.
+  const tab = async (id: string) => {
+    // The 分身 section of the Settings sidebar starts folded; a page in it is opened through it.
+    if (id !== "plugins") {
+      const group = app.locator('[data-settings-nav-group="分身"] .settings-nav-group-toggle');
+      if (await group.getAttribute("aria-expanded") === "false") await group.click();
+    }
+    await app.locator('[data-settings-page="' + (id === "plugins" ? id : "bot:" + id) + '"]').click();
+  };
   const inbox = app.locator('[data-companion-tab="inbox"]');
   const toggle = async (id: string, enabled: boolean) => {
     const control = app.locator('[data-bot-plugin="' + id + '"]').getByRole("switch");

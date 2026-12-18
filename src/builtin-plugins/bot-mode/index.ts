@@ -20,6 +20,8 @@ export const BOT_ENTRY_PLUGIN_ID = "bot-entry";
 // The Bot views and their renderer libraries load when Bot mode is first shown.
 const BotLeftRail = lazy(() => import("./BotLeftRail").then((m) => ({ default: m.BotLeftRail })));
 const BotSettingsPage = lazy(() => import("./BotSettingsPages").then((m) => ({ default: m.BotSettingsPage })));
+const BotPluginsSettingsSection = lazy(() =>
+  import("./BotPluginsSettingsSection").then((m) => ({ default: m.BotPluginsSettingsSection })));
 
 export const botModePlugin: Plugin.Object = {
   name: BOT_ENTRY_PLUGIN_ID,
@@ -47,6 +49,14 @@ export const botModePlugin: Plugin.Object = {
 
     // The Bot's settings are pages of the app's Settings, under 分身.
     registerBotSettingsPages(ctx, BOT_ENTRY_PLUGIN_ID, BotSettingsPage);
+    // Which plugins the Bot uses is set on the app's 插件 page, under the app's own plugin list.
+    ctx.slots.register("settings.sections", {
+      id: `${BOT_ENTRY_PLUGIN_ID}:settings:plugins`,
+      pluginId: BOT_ENTRY_PLUGIN_ID,
+      tier: "builtin",
+      order: 20,
+      component: BotPluginsSettingsSection,
+    });
     const nav = ctx.navigationService;
     setBotSettingsNavigator({
       open: (page) => nav.openSettings(page),

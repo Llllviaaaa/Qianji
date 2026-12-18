@@ -38,31 +38,26 @@ export function CoreSettingsNav({
   onSelectPage,
   onClose,
 }: CoreSettingsNavProps): ReactElement {
-  const [foldedGroups, setFoldedGroups] = useState<ReadonlySet<string>>(() => new Set());
+  // A section the user opened or folded stays so; otherwise only 扩展 starts open.
+  const [openChoices, setOpenChoices] = useState<ReadonlyMap<string, boolean>>(() => new Map());
   const [extFilterQuery, setExtFilterQuery] = useState("");
-  const [lastSyncedPage, setLastSyncedPage] = useState(shownPage);
+  const [lastSyncedPage, setLastSyncedPage] = useState<string | null>(null);
 
+  // Opening a page in a folded section opens the section, from the first render on.
   if (lastSyncedPage !== shownPage) {
     setLastSyncedPage(shownPage);
     const shown = extensionNav.find((item) => item.id === shownPage);
     if (shown !== undefined) {
       const shownGroup = shown.group ?? EXTENSION_NAV_GROUP;
-      if (foldedGroups.has(shownGroup)) {
-        const next = new Set(foldedGroups);
-        next.delete(shownGroup);
-        setFoldedGroups(next);
+      if (openChoices.get(shownGroup) !== true) {
+        setOpenChoices(new Map(openChoices).set(shownGroup, true));
       }
       const needle = extFilterQuery.trim().toLowerCase();
-      if (needle !== "") {
-        const activeExt = extensionNav.find((item) => item.id === shownPage);
-        if (
-          activeExt !== undefined &&
-          !`${activeExt.label} ${activeExt.heading} ${activeExt.contributedBy ?? ""}`
-            .toLowerCase()
-            .includes(needle)
-        ) {
-          setExtFilterQuery("");
-        }
+      if (
+        needle !== ""
+        && !`${shown.label} ${shown.heading} ${shown.contributedBy ?? ""}`.toLowerCase().includes(needle)
+      ) {
+        setExtFilterQuery("");
       }
     }
   }
@@ -76,10 +71,9 @@ export function CoreSettingsNav({
   const groupNames = [...groups.keys()].sort(
     (a, b) => Number(a === EXTENSION_NAV_GROUP) - Number(b === EXTENSION_NAV_GROUP),
   );
+  const isOpen = (name: string): boolean => openChoices.get(name) ?? name === EXTENSION_NAV_GROUP;
   const toggleGroup = (name: string): void => {
-    const next = new Set(foldedGroups);
-    if (!next.delete(name)) next.add(name);
-    setFoldedGroups(next);
+    setOpenChoices(new Map(openChoices).set(name, !isOpen(name)));
   };
 
   const extNeedle = extFilterQuery.trim().toLowerCase();
@@ -130,7 +124,7 @@ export function CoreSettingsNav({
         {builtinNav.map(renderNavButton)}
         {groupNames.map((name) => {
           const items = groups.get(name) ?? [];
-          const open = !foldedGroups.has(name);
+          const open = isOpen(name);
           const isExtensions = name === EXTENSION_NAV_GROUP;
           const shown = isExtensions ? filterExtensions(items) : items;
           return (

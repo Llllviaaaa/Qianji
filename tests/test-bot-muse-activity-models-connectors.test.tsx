@@ -403,15 +403,14 @@ describe("Bot Mode Muse Task Summary, Native Model Settings & Plugin Connectors"
       );
     root.navigationService.setShellMode("bot", { persist: false });
 
-    // 1. Native Bot Models & Providers tab renders `host.settings.providers` inside Bot Settings without opening Host Settings
-    openBotModal("settings", "models");
+    // 1. The Bot's own models are chosen on its 基本设置 page; keys live on the app's 模型 page.
+    openBotModal("settings", "general");
     const modelsTabHtml = renderHtml();
-    expect(modelsTabHtml).toContain('data-testid="bot-models-settings-pane"');
     expect(modelsTabHtml).toContain('data-testid="bot-primary-model-select"');
     expect(modelsTabHtml).toContain('data-testid="bot-patrol-model-select"');
-    expect(modelsTabHtml).toContain('data-testid="bot-embedded-providers-host"');
-    // It is the Bot's own page of Settings, not the Agent's 模型 page.
-    expect(root.navigationService.getSnapshot()).toMatchObject({ settingsOpen: true, settingsPage: "plugin:bot:models" });
+    openBotModal("settings", "models");
+    expect(root.navigationService.getSnapshot()).toMatchObject({ settingsOpen: true, settingsPage: "providers" });
+    expect(renderHtml()).not.toContain("bot-models-settings-pane");
 
     // 2. Inject plugin connector into reactive Bot state and verify ALL Bot surfaces
     const firstConnectorManifest = parsedManifest?.[0];

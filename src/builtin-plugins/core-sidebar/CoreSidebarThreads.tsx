@@ -14,6 +14,7 @@ import {
 import { CoreSidebarPinnedSection } from "./CoreSidebarPinnedSection";
 import { CoreSidebarProjectSection } from "./CoreSidebarProjectSection";
 import { CoreSidebarSessionRow } from "./CoreSidebarSessionRow";
+import { openSessionContextMenu } from "./sidebarSessionContextMenu";
 import {
   formatSessionTitle,
   groupSessionsByTimeBucket,
@@ -187,7 +188,7 @@ const SidebarThreadList = memo(function SidebarThreadList(props: SidebarThreadDa
             onOpenMenu: (event: ReactMouseEvent<HTMLElement>) =>
               openSidebarSessionMenu(event, session, state, { toggle: true }),
             onContextMenu: (event: ReactMouseEvent<HTMLElement>) =>
-              openSidebarSessionMenu(event, session, state, { toggle: false }),
+              openSessionContextMenu(event, computeMenuPlacement(event, "context"), session, state, menuService),
           }}
         />
       </div>

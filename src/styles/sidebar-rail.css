@@ -183,19 +183,49 @@
   background: transparent;
 }
 
-/* ── Rail switches in the More menu ────────────────────────────────────── */
+/* ── The rail pin on each row of the More menu ─────────────────────────── */
 
-.codex-shot .pid-rail-switch-caption {
-  padding: 4px 10px 2px;
-  color: var(--qj-text-muted);
-  font-size: var(--qj-fs-xs);
+/* Leaves room at the end of the row for the pin. */
+.codex-shot .pid-sidebar-more-menu .pid-sidebar-more-row > .pid-sidebar-more-item,
+.codex-shot .pid-sidebar-more-menu .pid-sidebar-more-own .nav-item {
+  padding-right: 34px;
 }
 
-.codex-shot .pid-rail-switch-check {
+.codex-shot .pid-sidebar-more-menu .pid-rail-pin {
+  position: absolute;
+  top: 50%;
+  right: 4px;
   display: grid;
   place-items: center;
-  width: 16px;
-  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--qj-radius-sm);
+  background: transparent;
+  color: var(--qj-text-muted);
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(-50%);
+}
+
+/* Shown while the row is hovered or focused, and always while the entry is on the rail. */
+.codex-shot .pid-sidebar-more-row:hover .pid-rail-pin,
+.codex-shot .pid-sidebar-more-row:focus-within .pid-rail-pin,
+.codex-shot .pid-sidebar-more-menu .pid-rail-pin[aria-checked="true"] {
+  opacity: 1;
+}
+
+.codex-shot .pid-sidebar-more-menu .pid-rail-pin[aria-checked="true"] {
+  color: var(--qj-text-secondary);
+}
+
+.codex-shot .pid-sidebar-more-menu .pid-rail-pin[aria-checked="true"] svg {
+  fill: currentColor;
+}
+
+.codex-shot .pid-sidebar-more-menu .pid-rail-pin:hover {
+  color: var(--qj-text-primary);
 }
 
 /* ── The Bot stage sits on the same canvas as the conversation ─────────── */

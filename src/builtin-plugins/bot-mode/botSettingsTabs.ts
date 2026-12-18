@@ -7,12 +7,9 @@
 import { createElement, type ComponentType } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import {
-  Blocks,
-  Cpu,
   Database,
   Globe,
   HardDrive,
-  KeyRound,
   LayoutGrid,
   ListChecks,
   MessageSquare,
@@ -22,7 +19,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { SettingsPageSlotProps, SlotComponentProps } from "@qianji/client-slots";
-import { botSettingsPageId } from "./botSettingsNavigator";
+import { botSettingsPageId, HOST_PAGE_OF_BOT_TAB } from "./botSettingsNavigator";
 import type { BotSettingsTab } from "./botUiAtoms";
 
 /** The section of the Settings sidebar the Bot's pages are listed in. */
@@ -38,7 +35,7 @@ export interface BotSettingsTabMeta {
 }
 
 export const BOT_SETTINGS_TABS: readonly BotSettingsTabMeta[] = [
-  { id: "general", name: "偏好设置", heading: "分身通用", subtitle: "配置分身身份、外观主题、专属模型与通知", Icon: Settings },
+  { id: "general", name: "基本设置", heading: "基本设置", subtitle: "名称、专属模型、后台巡检与工作区", Icon: Settings },
   {
     id: "features",
     name: "功能中心",
@@ -46,14 +43,6 @@ export const BOT_SETTINGS_TABS: readonly BotSettingsTabMeta[] = [
     subtitle: "按用途管理分身功能与应用。变更前可查看影响范围。",
     wide: true,
     Icon: ListChecks,
-  },
-  {
-    id: "models",
-    name: "服务商与密钥",
-    heading: "分身模型与服务商",
-    subtitle: "在分身内直接配置模型服务商、API 密钥、自定义端点与专属模型路由",
-    wide: true,
-    Icon: Cpu,
   },
   {
     id: "voice",
@@ -72,14 +61,6 @@ export const BOT_SETTINGS_TABS: readonly BotSettingsTabMeta[] = [
     Icon: LayoutGrid,
   },
   { id: "channels", name: "消息渠道", heading: "消息渠道", subtitle: "管理当前可用的消息服务与账号", Icon: MessageSquare },
-  {
-    id: "plugins",
-    name: "双端共享",
-    heading: "插件与双端共享",
-    subtitle: "控制已装插件在 Agent 工作台与 Bot 分身之间的共享作用域及连接器扩展",
-    wide: true,
-    Icon: Blocks,
-  },
   {
     id: "server",
     name: "电脑",
@@ -103,13 +84,6 @@ export const BOT_SETTINGS_TABS: readonly BotSettingsTabMeta[] = [
     Icon: Shield,
   },
   {
-    id: "vault",
-    name: "安全存储",
-    heading: "系统级密钥保险箱",
-    subtitle: "所有模型 API Key 与连接器凭据均由 OS Keychain 加密托管，绝不明文落盘",
-    Icon: KeyRound,
-  },
-  {
     id: "data",
     name: "数据控制",
     heading: "透明档案与数据控制",
@@ -120,7 +94,7 @@ export const BOT_SETTINGS_TABS: readonly BotSettingsTabMeta[] = [
 
 export function resolveBotSettingsTabLabel(tabId: BotSettingsTab | null): string {
   if (!tabId) return "连接器";
-  return BOT_SETTINGS_TABS.find((t) => t.id === tabId)?.name ?? "设置";
+  return BOT_SETTINGS_TABS.find((t) => t.id === tabId)?.name ?? HOST_PAGE_OF_BOT_TAB[tabId]?.label ?? "设置";
 }
 
 export function isBotSettingsTab(value: string | null): value is BotSettingsTab {

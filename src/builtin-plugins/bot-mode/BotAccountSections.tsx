@@ -3,7 +3,6 @@ import { SlotHost } from "@qianji/client-slots";
 import { accountKeys, accountProviders, isAccountCard, type AccountProvider } from "./botAccountConnectors";
 import { accountDirectory } from "./botAccountDirectory";
 import { BotConnectorDetailView } from "./BotConnectorDetailView";
-import { BotGitHubOAuthConfigCard } from "./BotGitHubOAuthConfigCard";
 import { botDataStore, botUiStore, useBotSnapshot, useBotUiState } from "./botUiAtoms";
 import { closeBotConnectorDrilldown } from "./botUiActions";
 
@@ -18,7 +17,6 @@ function AccountSettings({ ctx, connectorId, provider }: {
   const row = accountDirectory(snapshot, ui.pluginConnectors, ui.mcpStatus)
     .find(item => item.key === provider && item.entry.id === connectorId);
   if (!row) return null;
-  if (ui.settingsTab === "vault" && provider === "github") return <BotGitHubOAuthConfigCard ctx={ctx} />;
   return <BotConnectorDetailView key={connectorId} ctx={ctx} connectorId={connectorId} pluginEntry={row.entry}
     mcpStatus={ui.mcpStatus} onBack={() => closeBotConnectorDrilldown(ui.connectorOriginTab)} />;
 }

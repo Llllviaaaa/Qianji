@@ -8,8 +8,7 @@
  */
 import { useEffect, useRef, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
-import { ArrowLeft, ArrowUpRight, MonitorPlay, Plus } from "lucide-react";
-import { useFrontendService } from "@qianji/client";
+import { ArrowLeft, MonitorPlay } from "lucide-react";
 import { Select } from "@qianji/client-primitives";
 import { PRIMARY_BOT_ID } from "@qianji/protocol";
 import type { SettingsPageSlotProps, SlotComponentProps } from "@qianji/client-slots";
@@ -19,7 +18,7 @@ import { featuresOf } from "./botFeatures";
 import { botSettingsTabOfPage } from "./botSettingsNavigator";
 import { isBotSettingsTab, resolveBotSettingsTabLabel } from "./botSettingsTabs";
 import { BotSettingsPaneContent } from "./BotSettingsPanes";
-import { openBotLiveView, openHostSettingsFromBot, useBotController, useBotSnapshot, useBotUiState, type BotSettingsTab } from "./botStore";
+import { openBotLiveView, useBotController, useBotSnapshot, useBotUiState, type BotSettingsTab } from "./botStore";
 import { closeBotConnectorDrilldown } from "./botUiActions";
 import { useComputerStudioRuntimeSync } from "./computer-studio";
 import { useBotRoster } from "./botRoster";
@@ -55,7 +54,7 @@ function BotSettingsTarget({ ctx }: { readonly ctx?: Context }): ReactElement | 
 }
 
 /** The page a section is drawn on: the section, with the header actions and the connector crumb. */
-export function BotSettingsPage({ ctx, page, renderFactory }: PageProps): ReactElement {
+export function BotSettingsPage({ ctx, page }: PageProps): ReactElement {
   const requested = botSettingsTabOfPage(page);
   const tab: BotSettingsTab = isBotSettingsTab(requested) ? requested : "general";
   // These pages stand on their own when the Bot's stage is not shown, so they keep the Bot's data current.
@@ -63,7 +62,6 @@ export function BotSettingsPage({ ctx, page, renderFactory }: PageProps): ReactE
   useComputerStudioRuntimeSync(ctx as Context | undefined);
   const ui = useBotUiState();
   const snapshot = useBotSnapshot();
-  const navigationService = useFrontendService("navigationService", ctx);
   const rootRef = useRef<HTMLDivElement | null>(null);
 
   // Opening or leaving a connector's detail starts the page again from its top.
@@ -98,7 +96,7 @@ export function BotSettingsPage({ ctx, page, renderFactory }: PageProps): ReactE
       : "返回连接器";
 
   const showLiveView = tab === "browser" && featuresOf(snapshot).liveView;
-  const hasActions = showLiveView || tab === "plugins";
+  const hasActions = showLiveView;
 
   return (
     <div ref={rootRef} className="qj-bset-page" data-bot-settings-current={tab}>
@@ -126,21 +124,10 @@ export function BotSettingsPage({ ctx, page, renderFactory }: PageProps): ReactE
                 <span>查看实时画面</span>
               </button>
             )}
-            {tab === "plugins" && (
-              <button
-                type="button"
-                className="qj-bset-head-cta"
-                onClick={() => openHostSettingsFromBot(navigationService, "plugins")}
-              >
-                <Plus size={13.5} />
-                <span>安装 / 开发插件</span>
-                <ArrowUpRight size={12.5} />
-              </button>
-            )}
           </div>
         </div>
       )}
-      <BotSettingsPaneContent ctx={ctx as Context | undefined} renderFactory={renderFactory} tab={tab} />
+      <BotSettingsPaneContent ctx={ctx as Context | undefined} tab={tab} />
     </div>
   );
 }
