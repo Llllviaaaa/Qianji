@@ -2,6 +2,11 @@
 
 Notable user-facing changes are documented in this file.
 
+## 0.6.2
+
+- The Bot's avatar can be recoloured again: 设置 › 分身 › 虚拟形象 has the 配色 row back, with the eight colour pairs, and each of the twelve characters can wear any of them. A character starts in its own colours, and a Bot you recoloured keeps its colours when you pick another character. An avatar an earlier version stored as a shape and a colour (such as `kite-sun`) gets its colour back.
+- The avatar's edges are smooth: the animations are drawn at 2.5 times their former size, sharper than the stage needs on a 175% screen, with every outline and colour border smoothed, instead of the rough edge the GIFs showed on a scaled screen. The installer grows by about 105 MB.
+
 ## 0.6.1
 
 - The Bot's avatar is now 半拍 · Halfbeat: twelve hand-drawn animated characters (彗星 and eleven others), each with its own look for idling, thinking, working, waiting for you, a finished task, an error and more. Reading or browsing, being poked and your typing each get their own animation. Pick one in 设置 › 分身 › 虚拟形象; an uploaded picture still works. Bots keep their look: an earlier colour becomes the character drawn in it, so Bots told apart by colour stay apart. New Bots start as the comet. With reduced motion, a still frame stands in.
