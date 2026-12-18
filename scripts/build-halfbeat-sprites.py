@@ -12,8 +12,9 @@ Needs Pillow (with WebP) and numpy. Writes, for each character and state:
   nothing may move.
 
 Why not ship the GIFs: a GIF pixel is either fully transparent or fully opaque, so its outline
-is a staircase, which shows once the 128 px art is drawn on a scaled screen. Here the outline
-is rebuilt at 1.5x from a blurred, re-sharpened mask, which leaves a soft one-pixel edge.
+is a staircase, which shows once the 128 px art is drawn on a scaled screen. Here every colour
+region is rebuilt at 1.5x from a blurred, re-sharpened mask (see encode_frame), which leaves
+smooth curves with a soft one-pixel edge.
 
 Why the colours look wrong in an image viewer: every character is drawn in four colours only,
 a dark body, two coat colours and cream, and every pixel is a blend of them (checked: the
@@ -34,6 +35,9 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 SCALE = 1.5
+# How far, in delivered pixels, outlines are smoothed, and how hard they are made again.
+SMOOTHING = 1.0
+SHARPEN = 3.5
 OUT = Path(__file__).resolve().parent.parent / "src/builtin-plugins/bot-mode/avatar/sprites"
 
 # The artist's order, which numbers the folders and files in the zip.
@@ -85,18 +89,38 @@ def fill_under_transparency(colour: np.ndarray, opaque: np.ndarray) -> np.ndarra
 
 
 def encode_frame(frame: Image.Image, toward_cream: np.ndarray, cream: np.ndarray) -> Image.Image:
+    """One frame as colour shares and alpha at SCALE, with smooth outlines.
+
+    Each of the four colours is treated as its own layer (how much of the pixel it covers). A
+    layer is scaled up, blurred by SMOOTHING source pixels and pushed back towards hard by
+    SHARPEN, then averaged down from twice the size, which leaves a clean curve with a soft
+    one-pixel edge where the GIF had steps. Done to every layer, it smooths the borders
+    between colours inside the figure as well as its outline.
+    """
     pixels = np.asarray(frame.convert("RGBA"), np.float32) / 255
     colour, alpha = pixels[..., :3], pixels[..., 3]
     colour = fill_under_transparency(colour, alpha > 0.5)
     shares = np.linalg.solve(toward_cream.T, (colour - cream).reshape(-1, 3).T).T.reshape(colour.shape)
     shares = np.clip(shares, 0, 1)
+    rest = np.clip(1 - shares.sum(-1, keepdims=True), 0, 1)
+    layers = np.concatenate([shares, rest], -1) * alpha[..., None]
 
     size = round(frame.width * SCALE)
-    shares_up = Image.fromarray((shares * 255).round().astype(np.uint8)).resize((size, size), Image.BICUBIC)
-    mask = Image.fromarray((alpha * 255).astype(np.uint8)).resize((size, size), Image.BILINEAR)
-    mask = np.asarray(mask.filter(ImageFilter.GaussianBlur(SCALE * 0.55)), np.float32) / 255
-    mask = np.clip((mask - 0.5) * 2.2 + 0.5, 0, 1)
-    return Image.fromarray(np.dstack([np.asarray(shares_up), (mask * 255).round().astype(np.uint8)]), "RGBA")
+    smooth = []
+    for index in range(layers.shape[-1]):
+        layer = Image.fromarray((layers[..., index] * 255).round().astype(np.uint8))
+        layer = layer.resize((size * 2, size * 2), Image.BICUBIC)
+        layer = layer.filter(ImageFilter.GaussianBlur(SMOOTHING * SCALE * 2))
+        hard = np.clip((np.asarray(layer, np.float32) / 255 - 0.5) * SHARPEN + 0.5, 0, 1)
+        down = Image.fromarray((hard * 255).round().astype(np.uint8)).resize((size, size), Image.BOX)
+        smooth.append(np.asarray(down, np.float32) / 255)
+    covered = np.dstack(smooth)
+    total = covered.sum(-1)
+    out_shares = covered[..., :3] / np.maximum(total, 1e-6)[..., None]
+    out_alpha = np.clip(total, 0, 1)
+    return Image.fromarray(
+        np.dstack([(out_shares * 255).round(), (out_alpha * 255).round()]).astype(np.uint8), "RGBA"
+    )
 
 
 def build(job: tuple[str, str, bytes]) -> str:
