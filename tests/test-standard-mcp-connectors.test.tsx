@@ -551,12 +551,6 @@ describe("Industry-Standard MCP Connectors, OAuth 2.1 Refresh & Gmail Inbox Sync
     const githubDetailHtml = renderUi();
     expect(githubDetailHtml).toContain('data-testid="connector-detail-github"');
     expect(githubDetailHtml).toContain('data-testid="edit-github-oauth-creds-btn"');
-
-    // Settings -> Vault renders the GitHub OAuth Credential Center card
-    openBotModal("settings", "vault");
-    const vaultHtml = renderUi();
-    expect(vaultHtml).toContain('data-testid="github-oauth-config-card"');
-    expect(vaultHtml).toContain("GitHub OAuth 应用凭据");
   });
 
   it("connects Gmail, Calendar & Drive via 1-click Google OAuth 2.0 + official Google REST APIs, refreshes on 401, and sends approved replies", async () => {

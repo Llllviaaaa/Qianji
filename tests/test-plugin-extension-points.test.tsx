@@ -602,12 +602,14 @@ describe("settings pages and sections", () => {
       placement: { top: 0 },
       onClose: () => undefined,
     }));
-    inOrder(menu, ["定时任务", "自绘入口", "扩展页一", "浏览更多插件", "创建你的插件"]);
-    // Every entry but the plugin hub has a switch; entries on the rail are only listed there.
-    expect(menu).toContain('aria-checked="false" aria-label="在图标栏显示：扩展页一"');
-    expect(menu).toContain('aria-checked="true" aria-label="在图标栏显示：扩展页二"');
-    expect(menu).not.toContain("在图标栏显示：扩展插件");
-    expect(menu.indexOf(">扩展页二<")).toBeGreaterThan(menu.indexOf("图标栏显示"));
+    inOrder(menu, ["定时任务", "自绘入口", "扩展页一", "扩展页二", "浏览更多插件", "创建你的插件"]);
+    // Each entry but the plugin hub is listed once, with a pin that says whether it is on the rail.
+    expect(menu).toContain('aria-checked="false" aria-label="固定到图标栏：扩展页一"');
+    expect(menu).toContain('aria-checked="true" aria-label="从图标栏移除：扩展页二"');
+    expect(menu).toContain('aria-checked="false" aria-label="固定到图标栏：ext-own"');
+    expect(menu).not.toContain("扩展插件");
+    expect(menu.split(">扩展页二<").length).toBe(2);
+    expect(menu).not.toContain("图标栏显示");
 
     const slotIdx = html.indexOf("pid-sidebar-plugin-slot");
     const footerIdx = html.indexOf("sidebar-footer");

@@ -72,9 +72,6 @@ describe("independent Bot connector plugins", () => {
       expect(render()).not.toContain("Telegram Bot");
       expect(render()).toContain("飞书机器人");
       expect(owners()).not.toContain("bot-telegram");
-      openBotModal("settings", "vault");
-      expect(render()).toContain("飞书 渠道密钥");
-      expect(render()).not.toContain("Telegram 渠道密钥");
       openBotConnector("builtin:notion", "plugins");
       expect(render()).toContain("Notion 集成令牌");
       withdrawConnector("slack");

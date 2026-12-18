@@ -1,7 +1,7 @@
 /**
  * Sidebar navigation: New Session above the list column, and the panel entries
  * on the icon rail, then More. Every entry but the plugin hub can be taken off
- * the rail; More lists those and holds the switches.
+ * the rail; More lists each of them once, with a pin that puts it on the rail or takes it off.
  */
 import {
   useCallback,
@@ -13,7 +13,7 @@ import {
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from "react";
-import { Boxes, Check, Clock3, LayoutGrid, Plus, Puzzle, SquarePen, Store } from "lucide-react";
+import { Boxes, Check, Clock3, LayoutGrid, Pin, Plus, Puzzle, SquarePen, Store } from "lucide-react";
 import { useFrontendService, useNavigationState, useThemeState } from "@qianji/client";
 import type { BoundRenderSlotFn, RenderSlotOptions, SidebarNavSlotProps } from "@qianji/client-slots";
 import type { Context } from "@deepseek-ai/cordis";
@@ -187,7 +187,7 @@ export function CoreSidebarNavList({
   );
 }
 
-/** Entries off the rail, the two ways to get another plugin, then the rail switches. */
+/** Every entry but the plugin hub, each with its rail pin, then the two ways to get another plugin. */
 export function CoreSidebarMoreMenu({
   ctx,
   renderSlot,
@@ -227,14 +227,8 @@ export function CoreSidebarMoreMenu({
 
   const choices = useSidebarPins();
   const switchable = usePanelRows(ctx).filter((row) => row.fixed !== true);
-  const unpinned = switchable.filter((row) => !isSidebarPinned(choices, row.key));
   const ownEntries = ctx?.get("slots")?.registry.getListEntries("sidebar.nav") ?? [];
-  const unpinnedOwnRows = ownEntries.some((entry) => !isSidebarPinned(choices, navRowKey(entry)));
-  const switches = [
-    ...switchable.map((row) => ({ key: row.key, label: row.label })),
-    ...ownEntries.map((entry) => ({ key: navRowKey(entry), label: entry.meta?.label ?? entry.pluginId })),
-  ];
-  const hostItems = unpinned.map((row) => ({
+  const hostItems = switchable.map((row) => ({
     key: row.key,
     order: row.order,
     node: (
@@ -253,15 +247,17 @@ export function CoreSidebarMoreMenu({
           <span className="pid-sidebar-plugin-nav-label">{row.label}</span>
           {row.active && <Check size={14} aria-hidden="true" />}
         </button>
+        <RailPinButton rowKey={row.key} label={row.label} pinned={isSidebarPinned(choices, row.key)} />
       </div>
     ),
   }));
   const wrapEntry: RenderSlotOptions["wrapEntry"] = (entry, node) => {
-    if (isSidebarPinned(choices, navRowKey(entry))) return null;
+    const key = navRowKey(entry);
     return (
       <div className="pid-sidebar-more-row">
         {/* The plugin's own button runs first; the click then closes the menu. */}
         <div className="pid-sidebar-more-own" onClick={onClose}>{node}</div>
+        <RailPinButton rowKey={key} label={entry.meta?.label ?? entry.pluginId} pinned={isSidebarPinned(choices, key)} />
       </div>
     );
   };
@@ -288,7 +284,7 @@ export function CoreSidebarMoreMenu({
       data-testid="sidebar-more-menu"
     >
       {renderSlot("sidebar.nav", slotProps, { hostItems, wrapEntry })}
-      {(unpinned.length > 0 || unpinnedOwnRows) && <div className="sidebar-popover-separator" />}
+      {(switchable.length > 0 || ownEntries.length > 0) && <div className="sidebar-popover-separator" />}
       <button
         type="button"
         role="menuitem"
@@ -317,29 +313,27 @@ export function CoreSidebarMoreMenu({
         <Plus size={15} strokeWidth={1.75} aria-hidden="true" />
         <span className="pid-sidebar-plugin-nav-label">创建你的插件</span>
       </button>
-      {switches.length > 0 && (
-        <>
-          <div className="sidebar-popover-separator" />
-          <div className="pid-rail-switch-caption" role="presentation">图标栏显示</div>
-          {switches.map(({ key, label }) => {
-            const shown = isSidebarPinned(choices, key);
-            return (
-              <button
-                key={key}
-                type="button"
-                role="menuitemcheckbox"
-                aria-checked={shown}
-                aria-label={`在图标栏显示：${label}`}
-                className="pid-sidebar-more-item pid-rail-switch"
-                onClick={() => setSidebarPin(key, !shown)}
-              >
-                <span className="pid-rail-switch-check">{shown && <Check size={14} aria-hidden="true" />}</span>
-                <span className="pid-sidebar-plugin-nav-label">{label}</span>
-              </button>
-            );
-          })}
-        </>
-      )}
     </div>
+  );
+}
+
+/** Pins an entry to the icon rail, or takes it off; shown on hover, and always while pinned. */
+function RailPinButton({ rowKey, label, pinned }: { readonly rowKey: string; readonly label: string; readonly pinned: boolean }) {
+  const title = pinned ? `从图标栏移除：${label}` : `固定到图标栏：${label}`;
+  return (
+    <button
+      type="button"
+      role="menuitemcheckbox"
+      aria-checked={pinned}
+      aria-label={title}
+      title={pinned ? "从图标栏移除" : "固定到图标栏"}
+      className="pid-rail-pin"
+      onClick={(event) => {
+        event.stopPropagation();
+        setSidebarPin(rowKey, !pinned);
+      }}
+    >
+      <Pin size={13} strokeWidth={1.75} aria-hidden="true" />
+    </button>
   );
 }

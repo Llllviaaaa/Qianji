@@ -25,7 +25,7 @@ import {
   openBotConnector,
   openBotLiveView,
   openBotModal,
-  openHostSettingsFromBot,
+  openBotSettings,
   patchBotUi,
 } from "../src/builtin-plugins/bot-mode/botStore";
 import { toggleAllBotFolds } from "../src/builtin-plugins/bot-mode/botRoster";
@@ -158,10 +158,7 @@ describe("Bot Mode Frontend Microkernel & 1:1 Muse Integration", () => {
     expect(harness.renderHtml()).not.toContain("connector-detail-github");
     openBotModal("settings", "channels");
     expect(harness.renderHtml()).not.toContain("GitHub 仓库动态");
-    openBotModal("settings", "vault");
-    expect(harness.renderHtml()).not.toContain("github-oauth-config-card");
     botDataStore.set(both);
-    expect(harness.renderHtml()).toContain("github-oauth-config-card");
     openBotModal("settings", "connectors");
     expect(harness.renderHtml()).toContain("Gmail");
   });
@@ -467,8 +464,10 @@ describe("Bot Mode Frontend Microkernel & 1:1 Muse Integration", () => {
 
     openBotModal("settings", "plugins");
     const botPluginsHtml = harness.renderHtml();
+    // The Bot's plugin sharing is a section of the app's 插件 page, not a page under 分身.
+    expect(botPluginsHtml).toContain('data-testid="bot-plugins-settings-section"');
     expect(botPluginsHtml).toContain('data-testid="bot-plugins-settings-pane"');
-    expect(botPluginsHtml).toContain("插件与双端共享");
+    expect(botPluginsHtml).toContain("在分身中使用");
 
     // Unconnected view has 1-click 连接 CTA and zero inline credential input boxes
     openBotConnector("github");
@@ -535,7 +534,7 @@ describe("Bot Mode Frontend Microkernel & 1:1 Muse Integration", () => {
     expect(harness.root.navigationService.getSnapshot()).toMatchObject({ settingsOpen: true, settingsPage: "plugin:bot:server" });
 
     // The Agent's pages are one click from the Bot's: this is a move within Settings, not a hand-off.
-    openHostSettingsFromBot(harness.root.navigationService, "providers");
+    openBotSettings("models");
     expect(harness.root.navigationService.getSnapshot().shellMode).toBe("bot");
     expect(harness.root.navigationService.getSnapshot()).toMatchObject({ settingsOpen: true, settingsPage: "providers" });
   });

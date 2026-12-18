@@ -167,20 +167,6 @@
   background: var(--qj-brand-soft);
 }
 
-.qj-bset-inline-jump {
-  border: 0;
-  padding: 0;
-  background: transparent;
-  color: var(--qj-brand-primary);
-  font-size: inherit;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.qj-bset-inline-jump:hover {
-  text-decoration: underline;
-}
-
 .qj-bset-card {
   border-radius: var(--qj-radius-lg);
   border: 1px solid var(--qj-border-default);
@@ -444,42 +430,6 @@
   flex-wrap: wrap;
 }
 
-.qj-bset-seg {
-  display: inline-flex;
-  padding: 3px;
-  border-radius: var(--qj-radius-md);
-  background: var(--qj-bg-surface);
-  border: 1px solid var(--qj-border-default);
-  gap: 2px;
-  flex-shrink: 0;
-}
-
-.qj-bset-seg-btn {
-  height: 26px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: var(--qj-radius-sm);
-  background: transparent;
-  color: var(--qj-text-secondary);
-  font-size: var(--qj-fs-xs);
-  font-weight: 500;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  cursor: pointer;
-  transition: background-color 130ms ease, color 130ms ease;
-}
-
-.qj-bset-seg-btn:hover {
-  color: var(--qj-text-primary);
-}
-
-.qj-bset-seg-btn.active {
-  background: var(--qj-brand-soft);
-  color: var(--qj-brand-primary);
-  font-weight: 600;
-}
-
 .qj-bset-btn {
   border-radius: var(--qj-radius-pill);
   border: 1px solid transparent;
@@ -626,73 +576,6 @@
 
 /* ── Google Workspace Shared OAuth Credential Center (`qj-gcred-*`) ────── */
 
-.qj-gcred-card {
-  padding: 16px 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.qj-gcred-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 14px;
-}
-
-.qj-gcred-head-left {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  min-width: 0;
-}
-
-.qj-gcred-head-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-}
-
-.qj-gcred-title {
-  font-size: var(--qj-fs-md);
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  color: var(--qj-text-primary);
-}
-
-.qj-gcred-sub {
-  font-size: var(--qj-fs-xs);
-  line-height: 1.5;
-  color: var(--qj-text-secondary);
-}
-
-.qj-gcred-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-  padding: 3px 10px;
-  border-radius: var(--qj-radius-pill);
-  background: var(--qj-bg-subtle);
-  border: 1px solid var(--qj-border-subtle);
-  font-size: var(--qj-fs-xs);
-  font-weight: 500;
-  color: var(--qj-text-secondary);
-}
-
-.qj-gcred-status[data-active="true"] {
-  color: var(--qj-text-primary);
-  border-color: color-mix(in srgb, var(--qj-status-success) 32%, var(--qj-border-default));
-  background: color-mix(in srgb, var(--qj-status-success) 9%, var(--qj-bg-subtle));
-}
-
-.qj-gcred-body {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
 .qj-gcred-ledger {
   display: flex;
   flex-direction: column;
@@ -702,48 +585,9 @@
   overflow: hidden;
 }
 
-.qj-gcred-ledger-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 9px 12px;
-  font-size: var(--qj-fs-xs);
-}
-
-.qj-gcred-ledger-row + .qj-gcred-ledger-row {
-  border-top: 1px solid var(--qj-border-subtle);
-}
-
 .qj-gcred-ledger-key {
   color: var(--qj-text-secondary);
   flex-shrink: 0;
-}
-
-.qj-gcred-ledger-val {
-  color: var(--qj-text-primary);
-  text-align: right;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.qj-gcred-ledger-val.mono {
-  font-family: var(--qj-font-mono);
-  font-size: var(--qj-fs-xs);
-  font-variant-numeric: tabular-nums;
-}
-
-.qj-gcred-secret-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--qj-text-primary);
-}
-
-.qj-gcred-muted {
-  color: var(--qj-text-muted);
 }
 
 .qj-gcred-form {
@@ -871,16 +715,10 @@
 }
 
 .qj-gcred-foot-left,
-.qj-gcred-foot-actions,
-.qj-gcred-confirm-row {
+.qj-gcred-foot-actions {
   display: flex;
   align-items: center;
   gap: 8px;
-}
-
-.qj-gcred-confirm-label {
-  font-size: var(--qj-fs-xs);
-  color: var(--qj-text-secondary);
 }
 
 .qj-gcred-text-danger {

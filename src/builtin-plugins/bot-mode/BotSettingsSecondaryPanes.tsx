@@ -1,7 +1,6 @@
 import { featuresOf } from "./botFeatures";
-import { availableConnectors } from "./botConnectorPlugins";
 /**
- * Secondary panes (`voice` | `browser` | `vault` | `permissions` | `channels` | `data`)
+ * Secondary panes (`voice` | `browser` | `permissions` | `channels` | `data`)
  * for the Bot Settings shell (`src/builtin-plugins/bot-mode/BotSettingsSecondaryPanes.tsx`).
  */
 import type { ReactElement } from "react";
@@ -10,7 +9,6 @@ import {
   ArrowRight,
   ChevronRight,
   Globe,
-  KeyRound,
   MonitorPlay,
   ShieldCheck,
 } from "lucide-react";
@@ -18,9 +16,6 @@ import type { BotConnectorPolicyTier } from "@qianji/protocol";
 import { BotChannelsSettingsPane, BotDataControlSettingsPane } from "./BotChannelsAndDataPanes";
 import { getMergedConnectorCatalog, resolveConnectorState } from "./botConnectorCatalog";
 import { ConnectorBrandIcon } from "./BotConnectorLogos";
-import { accountDirectory } from "./botAccountDirectory";
-import { BotGitHubOAuthConfigCard } from "./BotGitHubOAuthConfigCard";
-import { AccountSection } from "./BotAccountSections";
 import {
   openBotConnector,
   openBotLiveView,
@@ -137,108 +132,6 @@ export function BotSettingsSecondaryPane({
             </div>
           </section>
         )}
-      </div>
-    );
-  }
-
-  if (tab === "vault") {
-    const cfgs = snapshot.connectorConfigs;
-    const accounts = accountDirectory(snapshot, ui.pluginConnectors, ui.mcpStatus);
-    const github = accounts.find(card => card.key === "github");
-    const { feishu, telegram } = availableConnectors(snapshot);
-    const bound = Boolean((feishu && cfgs.meetingsIm.hasFeishuWebhook) || (telegram && cfgs.meetingsIm.hasTelegramToken));
-    const vaultRows: ReadonlyArray<{
-      readonly label: string;
-      readonly status: string;
-      readonly active: boolean;
-      readonly actionLabel: string;
-      readonly onJump: () => void;
-    }> = [
-      {
-        label: "远程执行节点访问密钥",
-        status: snapshot.virtualServer.remote.hasStoredSecret ? "Bearer 密钥已加密存入保险箱" : "尚未配置远程执行节点密钥",
-        active: Boolean(snapshot.virtualServer.remote.hasStoredSecret),
-        actionLabel: "电脑设置",
-        onJump: () => openBotSettings("server"),
-      },
-      ...(feishu || telegram ? [{
-        label: [feishu && "飞书", telegram && "Telegram"].filter(Boolean).join(" / ") + " 渠道密钥",
-        status: bound ? "渠道密钥已加密" : "尚未绑定即时通讯密钥",
-        active: bound,
-        actionLabel: "消息渠道",
-        onJump: () => openBotSettings("channels"),
-      }] : []),
-      ...accounts.map(({ entry, label, connected }) => ({
-        label: entry.name + " OAuth 授权令牌",
-        status: label,
-        active: connected,
-        actionLabel: "连接器",
-        onJump: () => openBotConnector(entry.id, "vault"),
-      })),
-    ];
-
-    return (
-      <div className="qj-bset-stack">
-        <section className="qj-bset-group">
-          <div className="qj-bset-group-head">
-            <span className="qj-bset-group-title">系统级加密凭据底座</span>
-          </div>
-          <div className="qj-bset-card">
-            <div className="qj-bset-row">
-              <div className="qj-bset-row-copy">
-                <div className="qj-bset-row-title">
-                  <KeyRound size={14.5} className="qj-bset-inline-icon" />
-                  <span>OS Keychain 硬件级密钥保险箱</span>
-                </div>
-                <div className="qj-bset-row-desc">
-                  所有模型供应商 API Key 与外部凭据均由千机桌面底座统一加密存储，分身对话、SOUL.md 与记忆账本中绝不明文落盘。
-                </div>
-              </div>
-              <button
-                type="button"
-                className="qj-bset-btn primary sm"
-                onClick={() => openBotSettings("models")}
-              >
-                <span>管理模型供应商与密钥</span>
-                <ArrowRight size={13} />
-              </button>
-            </div>
-          </div>
-        </section>
-
-        {github && (
-          <section className="qj-bset-group">
-            <div className="qj-bset-group-head">
-              <span className="qj-bset-group-title">GitHub OAuth 应用凭据</span>
-            </div>
-            {github.entry.pluginItem?.nativeOAuth
-              ? <AccountSection ctx={ctx} provider="github" connectorId="github" connected={github.connected} />
-              : <BotGitHubOAuthConfigCard ctx={ctx} />}
-          </section>
-        )}
-
-        <section className="qj-bset-group">
-          <div className="qj-bset-group-head">
-            <span className="qj-bset-group-title">分身凭据托管概览</span>
-          </div>
-          <div className="qj-bset-card">
-            {vaultRows.map((item) => (
-              <div key={item.label} className="qj-bset-row">
-                <div className="qj-bset-row-copy">
-                  <div className="qj-bset-row-title">
-                    <span className="qj-bset-status-dot" data-tone={item.active ? "success" : "muted"} />
-                    <span>{item.label}</span>
-                  </div>
-                  <div className="qj-bset-row-desc">{item.status}</div>
-                </div>
-                <button type="button" className="qj-bset-btn soft xs" onClick={item.onJump}>
-                  <span>{item.actionLabel}</span>
-                  <ArrowRight size={12} />
-                </button>
-              </div>
-            ))}
-          </div>
-        </section>
       </div>
     );
   }

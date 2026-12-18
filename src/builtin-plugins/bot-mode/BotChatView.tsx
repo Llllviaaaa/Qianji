@@ -19,7 +19,7 @@ import { BotChatMessageStream } from "./BotChatMessageStream";
 import { BotComposerModelPicker, BotComposerPermissionPicker } from "./BotComposerPickers";
 import { getMergedConnectorCatalog, resolveConnectorState } from "./botConnectorCatalog";
 import { BotChatFloatingTopbar, filterVisibleBotMessages } from "./BotChatThreadWidgets";
-import { encodeBotModelKey } from "./BotModelsSettingsPane";
+import { encodeBotModelKey } from "./botModelKey";
 import {
   openBotConnector, openBotFilePreview, openBotModal, patchBotUi, toBotSessionFile, useBotController, useBotSnapshot, useBotUiState,
 } from "./botStore";

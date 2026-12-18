@@ -8,7 +8,15 @@ const adapters = [
 const routes = ["local-ics", "builtin:meeting_notes", "builtin:notion", "builtin:slack", "builtin:custom_webhook"];
 
 function botSettings(app: Page) {
-  const tab = (id: string) => app.locator('[data-settings-page="bot:' + id + '"]').click();
+  // Plugin sharing is a section of the app's 插件 page; the other sections are pages under 分身.
+  // The 分身 section of the Settings sidebar starts folded; a page in it is opened through it.
+  const tab = async (id: string) => {
+    if (id !== "plugins") {
+      const group = app.locator('[data-settings-nav-group="分身"] .settings-nav-group-toggle');
+      if (await group.getAttribute("aria-expanded") === "false") await group.click();
+    }
+    await app.locator('[data-settings-page="' + (id === "plugins" ? id : "bot:" + id) + '"]').click();
+  };
   const plugin = (id: string) => app.locator('[data-bot-plugin="' + id + '"]');
   const control = (id: string) => plugin(id).getByRole("switch");
   const row = (id: string) => app.locator('[data-connector-id="' + id + '"]');
@@ -49,8 +57,6 @@ test("the nine native Bot connectors can be withdrawn independently of Google, G
   await expect(settings).not.toContainText("飞书机器人");
   await expect(settings).toContainText("本地收件箱");
   await expect(settings).toContainText("Gmail");
-  await ui.tab("vault");
-  await expect(settings).not.toContainText("渠道密钥");
   await ui.tab("connectors");
   for (const id of routes) await expect(ui.row(id)).toHaveCount(0);
   for (const id of ["gmail", "calendar", "github"]) await expect(ui.row(id)).toBeVisible();
@@ -178,8 +184,6 @@ test("feature center drills into account settings and drops only the withdrawn o
     await ui.tab("channels");
     await expect(app.locator(".qj-bset-page")).not.toContainText(/Gmail · Google OAuth|GitHub 仓库动态/);
     await expect(app.getByText("外部邮箱 · IMAP / SMTP", { exact: true })).toBeVisible();
-    await ui.tab("vault");
-    await expect(app.getByTestId("github-oauth-config-card")).toHaveCount(0);
     await ui.tab("connectors");
     for (const id of ["gmail", "calendar", "google_drive", "github"]) await expect(ui.row(id)).toHaveCount(0);
     await expect(ui.row("local-ics")).toBeVisible();

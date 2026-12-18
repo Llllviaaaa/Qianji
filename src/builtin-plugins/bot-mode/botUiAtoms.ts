@@ -64,7 +64,6 @@ export type BotSettingsTab =
   | "browser"
   | "connectors"
   | "plugins"
-  | "vault"
   | "permissions"
   | "channels"
   | "data"

@@ -1254,13 +1254,6 @@ button.qj-sheet-activity-row {
   font-variant-numeric: tabular-nums;
 }
 
-.qj-bset-embedded-providers {
-  border-radius: var(--qj-radius-lg);
-  background: var(--qj-bg-surface);
-  border: 1px solid var(--qj-border-subtle);
-  padding: 14px;
-}
-
 .qj-trace-code-card {
   border-radius: var(--qj-radius-lg);
   border: 1px solid var(--qj-border-default);

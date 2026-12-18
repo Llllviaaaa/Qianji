@@ -8,7 +8,13 @@
 import type { BotActivityEntry } from "@qianji/protocol";
 import type { BotActiveFilePreviewTarget, BotModalKind, BotSettingsTab, BotUiState } from "./botUiAtoms";
 import { botUiStore } from "./botUiAtoms";
-import { botSettingsOpen, botSettingsPageId, getBotSettingsNavigator } from "./botSettingsNavigator";
+import {
+  botSettingsOpen,
+  botSettingsPageId,
+  getBotSettingsNavigator,
+  HOST_PAGE_OF_BOT_TAB,
+  requestBotSectionReveal,
+} from "./botSettingsNavigator";
 
 /**
  * What a modal returns to when it closes: another modal, or the Settings page it was opened from.
@@ -31,6 +37,13 @@ export function showBotStage(): void {
 /** Opens one of the Bot's pages in the app's Settings; with no section, the one last shown. */
 export function openBotSettings(tab?: BotSettingsTab): void {
   const section = tab ?? botUiStore.get().settingsTab;
+  // A section drawn on one of the app's pages is not a Bot page: the section last shown stays.
+  if (HOST_PAGE_OF_BOT_TAB[section] !== undefined) {
+    botUiStore.set((prev) => ({ ...prev, modal: null, returnModal: null, moreMenuOpen: false, serverFeedback: null }));
+    requestBotSectionReveal(section);
+    getBotSettingsNavigator()?.open(botSettingsPageId(section));
+    return;
+  }
   botUiStore.set((prev) => ({
     ...prev,
     modal: null,
@@ -163,9 +176,3 @@ export function openBotFilePreview(
   }));
 }
 
-export function openHostSettingsFromBot(
-  navigationService: { openSettings(page?: string): void } | undefined,
-  page: string,
-): void {
-  navigationService?.openSettings(page);
-}

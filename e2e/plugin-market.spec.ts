@@ -95,8 +95,10 @@ test("market install, open, manage, update an older disabled copy, enable and un
 test("Bot plugin settings share the catalog and show Agent-only compatibility", async ({ app }) => {
   await app.locator('[data-bot-nav="chat"]').click();
   await app.locator("#btn-edit-avatar").click();
-  await app.locator('[data-settings-page="bot:plugins"]').click();
-  await app.locator(".qj-bset-page").getByRole("button", { name: "插件市场与工作台扩展管理" }).click();
+  // The Bot's plugin sharing sits on the app's 插件 page, under the app's own plugins.
+  await app.locator('[data-settings-page="plugins"]').click();
+  await expect(app.getByTestId("bot-plugins-settings-section")).toBeVisible();
+  await app.getByRole("button", { name: "插件市场", exact: true }).click();
   await expect(app.getByRole("button", { name: "插件市场", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(app.locator('[data-market-id="quick-notes"]')).toContainText("仅 Agent");
   await app.getByRole("button", { name: "插件管理", exact: true }).click();

@@ -7,7 +7,7 @@
  *    + `<active_model>` anti-poisoning prompt block) so switching to Grok never calls
  *    a stale `deepseek-v4` model or hallucinates old model identity from prior turns.
  * 3. `resolveEffectiveBotModel` priority order, inline Topbar quick model switcher,
- *    and `hideDefaultPreferences` in `BotModelsSettingsPane`.
+ *    and the Bot keeping its keys on the app's own 模型 page.
  */
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -269,7 +269,7 @@ describe("Bot Chat History Hydration, Model Routing Single Source of Truth & Top
     );
     expect(topbarHtml).not.toContain("bot-topbar-model-btn");
 
-    // 4. BotModelsSettingsPane hides duplicate DefaultPreferencesCard ("默认偏好")
+    // 4. The Bot's keys are the app's 模型 page; the Bot draws no second providers page.
     const root = new Context();
     const registry = new SlotRegistry();
     await root.plugin(ClientSlotsService, registry);
@@ -298,9 +298,9 @@ describe("Bot Chat History Hydration, Model Routing Single Source of Truth & Top
         createElement(SlotRoot, { registry, ctx: root }),
       ),
     );
-    expect(html).toContain('data-testid="bot-models-settings-pane"');
+    expect(root.navigationService.getSnapshot()).toMatchObject({ settingsOpen: true, settingsPage: "providers" });
+    expect(html).not.toContain('data-testid="bot-models-settings-pane"');
     expect(html).toContain("服务商与 API 密钥");
-    expect(html).not.toContain("默认对话模型");
   });
 
   it("collapses Grok 4.7 multi-step tool sub-messages and <thinking> blocks from hydrated SessionHandle snapshots", async () => {

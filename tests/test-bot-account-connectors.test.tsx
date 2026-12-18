@@ -114,8 +114,6 @@ describe("official Bot account providers", () => {
       withdrawAccount("google");
       expect(botUiStore.get()).toMatchObject({ settingsTab: "features", activeConnectorId: null, connectorOriginTab: null });
       expect(owners()).not.toContain("bot-google-workspace");
-      openBotModal("settings", "vault");
-      expect(render()).not.toMatch(/github-oauth-config-card|Google OAuth/);
       openBotModal("settings", "channels");
       expect(render()).toContain("外部邮箱 · IMAP");
       expect(render()).not.toMatch(/GitHub 仓库动态|Gmail · Google OAuth/);

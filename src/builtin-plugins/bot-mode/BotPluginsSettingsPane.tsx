@@ -16,7 +16,7 @@ import { ArrowUpRight, Blocks, RefreshCw, Settings2, X } from "lucide-react";
 import { useBotRpcService, useFrontendService } from "@qianji/client";
 import { Switch } from "@qianji/client-primitives";
 import type { PluginInfo } from "@qianji/protocol";
-import { openBotConnector, openHostSettingsFromBot, patchBotUi, useBotUiState } from "./botStore";
+import { openBotConnector, patchBotUi, useBotUiState } from "./botStore";
 import { useEscapeToClose } from "./botUiActions";
 
 type FilterTab = "bot-capable" | "bot-active" | "connectors";
@@ -281,18 +281,10 @@ export function BotPluginsSettingsPane({ ctx }: { readonly ctx?: Context }): Rea
             </button>
           ))}
         </div>
-        <button
-          type="button"
-          className="qj-bset-text-link"
-          onClick={() => openHostSettingsFromBot(navigationService, "plugins")}
-        >
-          <span>插件市场与工作台扩展管理</span>
-          <ArrowUpRight size={12.5} />
-        </button>
       </div>
 
       <div className="qj-conn-row-sub">
-        分身引擎是必需组件。可在工作台的插件管理中隐藏或恢复「Bot 分身入口」，后台任务会继续运行。
+        分身引擎是必需组件。可在上方的插件列表中隐藏或恢复「Bot 分身入口」，后台任务会继续运行。
       </div>
       <div className="qj-conn-list">
         {filtered.map((p) => {

@@ -40,8 +40,11 @@ describe("shared Bot subscriptions", () => {
 
 describe("Bot pages in Settings", () => {
   it("names a section as a page and reads it back from the resolved page id", () => {
-    expect(botSettingsPageId("models")).toBe("bot:models");
-    expect(botSettingsTabOfPage("bot:models")).toBe("models");
+    expect(botSettingsPageId("connectors")).toBe("bot:connectors");
+    expect(botSettingsTabOfPage("bot:connectors")).toBe("connectors");
+    // Keys and plugin sharing are on the app's own 模型 and 插件 pages.
+    expect(botSettingsPageId("models")).toBe("providers");
+    expect(botSettingsPageId("plugins")).toBe("plugins");
     expect(botSettingsTabOfPage("plugin:bot:connectors")).toBe("connectors");
     expect(botSettingsTabOfPage("providers")).toBeNull();
     expect(botSettingsTabOfPage("plugin:slots")).toBeNull();
