@@ -208,7 +208,7 @@ test("Agent ⇄ Bot 1:1 Muse layout matches Agent palette, opens Side-Chat drawe
   });
   expect(paint).not.toBe("");
   // the sprite really loads: a broken picture has no natural size
-  await expect.poll(() => stageAvatar.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(192);
+  await expect.poll(() => stageAvatar.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(320);
   await shot("stage-kite");
 
   // In local execution mode, right-sidebar remote VNC screen card is hidden; open Computer settings via ⚙️

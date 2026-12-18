@@ -171,10 +171,10 @@ describe("HalfbeatAvatar", () => {
     expect(html).toContain('height="40"');
   });
 
-  it("never draws the 192 px art larger than it is", () => {
-    const html = renderToStaticMarkup(createElement(HalfbeatAvatar, { size: 220 }));
-    expect(html).toContain('width="192"');
-    expect(html).toContain('height="192"');
+  it("never draws the 320 px art larger than it is", () => {
+    const html = renderToStaticMarkup(createElement(HalfbeatAvatar, { size: 360 }));
+    expect(html).toContain('width="320"');
+    expect(html).toContain('height="320"');
   });
 
   it("shows a still frame of the same state when animation is off", () => {
