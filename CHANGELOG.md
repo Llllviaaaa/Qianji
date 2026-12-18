@@ -5,7 +5,7 @@ Notable user-facing changes are documented in this file.
 ## Unreleased
 
 - The Bot's avatar can be recoloured again: 设置 › 分身 › 虚拟形象 has the 配色 row back, with the eight colour pairs, and each of the twelve characters can wear any of them. A character starts in its own colours, and a Bot you recoloured keeps its colours when you pick another character. An avatar an earlier version stored as a shape and a colour (such as `kite-sun`) gets its colour back.
-- The avatar's edges are smooth: the animations are drawn at 1.5 times their former size with soft edges, with every outline and colour border smoothed, instead of the rough edge the GIFs showed on a scaled screen. The installer grows by about 45 MB.
+- The avatar's edges are smooth: the animations are drawn at 2.5 times their former size, sharper than the stage needs on a 175% screen, with every outline and colour border smoothed, instead of the rough edge the GIFs showed on a scaled screen. The installer grows by about 105 MB.
 
 ## 0.6.1
 

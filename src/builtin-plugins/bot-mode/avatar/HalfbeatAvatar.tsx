@@ -10,8 +10,8 @@ import {
 import { DEFAULT_HALFBEAT_CHARACTER } from "./halfbeatLook.ts";
 import { usePrefersReducedMotion } from "./halfbeatHooks.ts";
 
-/** The art is 192 px (1.5x the delivered set); a bigger slot centres it at that. */
-export const HALFBEAT_SPRITE_PX = 192;
+/** The art is 320 px (2.5x the delivered set); a bigger slot centres it at that. */
+export const HALFBEAT_SPRITE_PX = 320;
 
 export interface HalfbeatAvatarProps {
   readonly character?: HalfbeatCharacterId;

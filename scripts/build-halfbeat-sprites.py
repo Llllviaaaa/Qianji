@@ -6,14 +6,14 @@ Build the Bot avatar's sprites (`src/builtin-plugins/bot-mode/avatar/sprites/`) 
 
 Needs Pillow (with WebP) and numpy. Writes, for each character and state:
 
-- `<character>/<state>.webp`: the animation, 1.5x the delivered size, with soft edges,
+- `<character>/<state>.webp`: the animation, 2.5x the delivered size (320 px, more than the stage needs at 175%), with soft edges,
   lossless.
 - `<character>/<state>-still.webp`: one frame of it (a quarter of the way in), for when
   nothing may move.
 
 Why not ship the GIFs: a GIF pixel is either fully transparent or fully opaque, so its outline
 is a staircase, which shows once the 128 px art is drawn on a scaled screen. Here every colour
-region is rebuilt at 1.5x from a blurred, re-sharpened mask (see encode_frame), which leaves
+region is rebuilt at 2.5x from a blurred, re-sharpened mask (see encode_frame), which leaves
 smooth curves with a soft one-pixel edge.
 
 Why the colours look wrong in an image viewer: every character is drawn in four colours only,
@@ -34,10 +34,10 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageFilter
 
-SCALE = 1.5
+SCALE = 2.5
 # How far, in delivered pixels, outlines are smoothed, and how hard they are made again.
-SMOOTHING = 1.0
-SHARPEN = 3.5
+SMOOTHING = 1.6
+SHARPEN = 4.0
 OUT = Path(__file__).resolve().parent.parent / "src/builtin-plugins/bot-mode/avatar/sprites"
 
 # The artist's order, which numbers the folders and files in the zip.
