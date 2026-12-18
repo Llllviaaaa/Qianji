@@ -153,6 +153,8 @@ Object.assign(window, {
       calls.push({ command, args });
       const handler = commands[command];
       if (handler !== undefined) return handler(args);
+      // No system menus here: right-click menus fall back to the ones drawn in the page.
+      if (command.startsWith("plugin:menu|")) throw new Error("system menus are not available in the stub");
       if (!command.startsWith("plugin:window|") && !command.startsWith("plugin:webview|")) {
         // eslint-disable-next-line no-console -- the suite reads unanswered commands from the console
         console.info(`[tauri-stub] ${command} answered null`);

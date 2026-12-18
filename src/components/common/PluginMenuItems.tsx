@@ -1,4 +1,5 @@
 import {
+  clientContributions,
   useClientContributions,
   type ClientMenuContextMap,
   type ClientMenuItemContribution,
@@ -6,6 +7,7 @@ import {
   type ClientMenuLocation,
 } from "../../lib/clientContributions";
 import { recordClientRenderError } from "../../lib/clientPluginRuntime";
+import type { NativeMenuEntry } from "../../lib/nativeContextMenu";
 import { runPluginCallback } from "../../lib/pluginKeybindings";
 
 /** Evaluate a plugin predicate; a throw counts as `fallback` and is reported against the plugin. */
@@ -33,6 +35,19 @@ export function visibleMenuItems<L extends ClientMenuLocation>(
   // Items are keyed by `location`, so each one matching `location` is a `ClientMenuItemFor<L>`.
   const atLocation = items.filter((item) => item.location === location) as readonly unknown[] as readonly ClientMenuItemFor<L>[];
   return atLocation.filter((item) => safePredicate(item, item.when, context, true));
+}
+
+/** Plugin items for `location` as rows of a system menu, with the same guards as the drawn ones. */
+export function pluginNativeMenuEntries<L extends ClientMenuLocation>(
+  location: L,
+  context: ClientMenuContextMap[L],
+): NativeMenuEntry[] {
+  return visibleMenuItems(clientContributions.getSnapshot().menuItems, location, context).map((item) => ({
+    label: item.label,
+    ...(item.shortcut === undefined ? {} : { shortcut: item.shortcut }),
+    disabled: safePredicate(item, item.disabled, context, false),
+    select: () => runPluginCallback(item.pluginId, `menu:${item.id}`, () => item.onSelect(context)),
+  }));
 }
 
 export interface PluginMenuItemsProps<L extends ClientMenuLocation> {

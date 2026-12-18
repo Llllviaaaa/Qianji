@@ -17,10 +17,12 @@ import {
   type ClientMenuLocation,
 } from "../../lib/clientContributions";
 import { recordClientRenderError, resolveContextPluginId } from "../../lib/clientPluginRuntime";
+import { popupNativeMenu, type NativeMenuEntry } from "../../lib/nativeContextMenu";
 import { runPluginCallback } from "../../lib/pluginKeybindings";
 import { registerContextEffect, ServiceEmitter, trackContextEffect } from "./shared";
 
 export type {
+  NativeMenuEntry,
   ClientMenuContextMap,
   ClientMenuItemContribution,
   ClientMenuItemFor,
@@ -183,6 +185,26 @@ export class MenuService extends Service {
       });
     }
     return resolved;
+  }
+
+  /**
+   * Shows a right-click menu drawn by the system, which can reach past the window's edge.
+   * Resolves `false` when it cannot (not in the desktop shell), so the caller draws its own.
+   */
+  popupNative(entries: readonly NativeMenuEntry[]): Promise<boolean> {
+    return popupNativeMenu(entries);
+  }
+
+  /** Plugin items for a system menu: each row runs the item's guarded `select`. */
+  nativeEntries(
+    items: readonly Pick<ResolvedMenuItem, "label" | "shortcut" | "disabled" | "select">[],
+  ): NativeMenuEntry[] {
+    return items.map((item) => ({
+      label: item.label,
+      ...(item.shortcut === undefined ? {} : { shortcut: item.shortcut }),
+      disabled: item.disabled,
+      select: item.select,
+    }));
   }
 
   /** Guarded async execution of a menu item's `onSelect`. Returns `false` if disabled or errored. */
