@@ -19,7 +19,7 @@ const features = {
 
 const entry = (id: string, over: Partial<BotRosterEntry> = {}): BotRosterEntry => ({
   id, isPrimary: id === "main", archived: false, createdAt: 1, updatedAt: 1, status: "idle", pendingApprovals: 0,
-  displayName: id, avatarPreset: "flare", mainSessionId: `${id}-chat`, botCwd: `/bots/${id}`, ...over,
+  displayName: id, avatarPreset: "comet", mainSessionId: `${id}-chat`, botCwd: `/bots/${id}`, ...over,
 });
 const main = entry("main");
 const review = entry("bot-review");
@@ -28,7 +28,7 @@ const news = entry("bot-news");
 const snapshotOf = (bot: BotRosterEntry): BotSnapshotResult => ({
   ...FALLBACK_BOT_SNAPSHOT, ...(bot.isPrimary ? {} : { botId: bot.id }),
   features: { ...features, patrol: bot.isPrimary },
-  mainSessionId: bot.mainSessionId, botCwd: bot.botCwd, profile: { displayName: bot.displayName, avatarPreset: "flare" },
+  mainSessionId: bot.mainSessionId, botCwd: bot.botCwd, profile: { displayName: bot.displayName, avatarPreset: "comet" },
 });
 
 function client(answer: (method: string, params: Record<string, unknown>) => unknown) {

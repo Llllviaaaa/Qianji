@@ -421,7 +421,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ── 4. Settings `虚拟形象`: silhouette, coat, state strip & image upload ────── */
+/* ── 4. Settings `虚拟形象`: character, state strip & image upload ────── */
 
 .qj-settings-avatar-pick {
   display: flex;
@@ -466,13 +466,13 @@
   color: var(--qj-text-secondary);
 }
 
-.qj-settings-shape-row {
+.qj-settings-character-row {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 8px;
 }
 
-.qj-settings-shape-card {
+.qj-settings-character-card {
   border: 1px solid var(--qj-border-subtle);
   padding: 8px 4px 7px;
   border-radius: var(--qj-radius-md);
@@ -491,45 +491,17 @@
     border-color 140ms ease-out;
 }
 
-.qj-settings-shape-card:hover {
+.qj-settings-character-card:hover {
   background: var(--qj-bg-hover);
 }
 
-.qj-settings-shape-card:active {
+.qj-settings-character-card:active {
   transform: scale(0.97);
 }
 
-.qj-settings-shape-card.active {
+.qj-settings-character-card.active {
   border-color: var(--qj-brand-primary);
   box-shadow: 0 0 0 1px var(--qj-brand-primary);
-}
-
-.qj-settings-coat-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.qj-settings-coat-swatch {
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border-radius: 50%;
-  border: 2px solid var(--qj-bg-subtle);
-  cursor: pointer;
-  background: linear-gradient(135deg, var(--coat-front) 50%, var(--coat-back) 50%);
-  box-shadow: 0 0 0 1px var(--qj-border-default);
-  transition:
-    transform 140ms ease-out,
-    box-shadow 140ms ease-out;
-}
-
-.qj-settings-coat-swatch:hover {
-  transform: scale(1.08);
-}
-
-.qj-settings-coat-swatch.active {
-  box-shadow: 0 0 0 2px var(--qj-brand-primary);
 }
 
 .qj-settings-state-strip {

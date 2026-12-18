@@ -19,6 +19,7 @@
 *.cmd text eol=crlf
 *.ps1 text eol=crlf
 
+*.gif binary
 *.icns binary
 *.ico binary
 *.jpeg binary

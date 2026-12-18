@@ -1,6 +1,6 @@
 import type { BotAvatarPresetId, BotRosterEntry, BotSideThreadStatus } from "@qianji/protocol";
-import { DEFAULT_HALFBEAT_COAT, presetOfLook, resolveHalfbeatLook } from "./halfbeatCoat.ts";
-import { HALFBEAT_COAT_IDS, type HalfbeatState } from "./halfbeatData.ts";
+import { HALFBEAT_CHARACTER_IDS, DEFAULT_HALFBEAT_CHARACTER, presetOfCharacter, resolveHalfbeatCharacter } from "./halfbeatLook.ts";
+import type { HalfbeatState } from "./halfbeatData.ts";
 
 export interface AvatarStatusInput {
   readonly mainSessionId: string;
@@ -31,9 +31,12 @@ export function rosterAvatarState(bot: BotRosterEntry): HalfbeatState {
   return bot.status === "running" ? "working" : "idle";
 }
 
-/** A coat no other Bot wears, so the rows can be told apart at a glance. */
+/** A character no other Bot is, so the rows can be told apart at a glance. */
 export function freshPreset(bots: readonly BotRosterEntry[]): BotAvatarPresetId {
-  const worn = new Set(bots.map((bot) => resolveHalfbeatLook(bot.avatarPreset).coat));
-  const coat = HALFBEAT_COAT_IDS.find((id) => !worn.has(id)) ?? HALFBEAT_COAT_IDS[bots.length % HALFBEAT_COAT_IDS.length];
-  return presetOfLook({ shape: "comet", coat: coat ?? DEFAULT_HALFBEAT_COAT });
+  const taken = new Set(bots.map((bot) => resolveHalfbeatCharacter(bot.avatarPreset)));
+  const character =
+    HALFBEAT_CHARACTER_IDS.find((id) => !taken.has(id)) ??
+    HALFBEAT_CHARACTER_IDS[bots.length % HALFBEAT_CHARACTER_IDS.length] ??
+    DEFAULT_HALFBEAT_CHARACTER;
+  return presetOfCharacter(character);
 }

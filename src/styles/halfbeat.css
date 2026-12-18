@@ -1,85 +1,13 @@
 /*
  * Halfbeat — the Bot's avatar (`src/builtin-plugins/bot-mode/avatar/HalfbeatAvatar.tsx`)
  *
- * The pose itself is drawn by the component; this file only adds the small idle motions.
+ * The motion is in the artist's animation; this file only sizes the picture.
  * Imported in `src/styles/index.css` under `@layer components`.
- * Every rule is gated on `data-live="true"`, which the component clears when the system
- * asks for less motion or the caller turns animation off.
  */
 
 .qj-halfbeat {
   display: block;
   flex: none;
-  overflow: visible;
-}
-
-.qj-halfbeat-shell,
-.qj-halfbeat-blink {
-  transform-box: fill-box;
-  transform-origin: 50% 60%;
-}
-
-.qj-halfbeat-blink {
-  transform-origin: 50% 50%;
-}
-
-/* Rest: a slow float and an occasional blink. */
-.qj-halfbeat[data-live="true"][data-state="idle"] .qj-halfbeat-shell {
-  animation: qj-halfbeat-float 3.8s ease-in-out infinite;
-}
-
-.qj-halfbeat[data-live="true"][data-state="idle"] .qj-halfbeat-blink {
-  animation: qj-halfbeat-blink 5.6s ease-in-out infinite;
-}
-
-/* Working: the flame breathes faster. */
-.qj-halfbeat[data-live="true"][data-state="working"] .qj-halfbeat-shell {
-  animation: qj-halfbeat-breathe 0.9s ease-in-out infinite;
-}
-
-/* Waiting: a small nod that asks for attention. */
-.qj-halfbeat[data-live="true"][data-state="waiting"] .qj-halfbeat-shell,
-.qj-halfbeat[data-live="true"][data-state="waiting"] .qj-halfbeat-blink {
-  animation: qj-halfbeat-nod 1.6s ease-in-out infinite;
-}
-
-@keyframes qj-halfbeat-float {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-2.4px);
-  }
-}
-
-@keyframes qj-halfbeat-blink {
-  0%,
-  92%,
-  100% {
-    transform: scaleY(1);
-  }
-  95% {
-    transform: scaleY(0.1);
-  }
-}
-
-@keyframes qj-halfbeat-breathe {
-  0%,
-  100% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(1.035, 0.97);
-  }
-}
-
-@keyframes qj-halfbeat-nod {
-  0%,
-  100% {
-    transform: translateY(0) rotate(0deg);
-  }
-  50% {
-    transform: translateY(-3px) rotate(-2deg);
-  }
+  object-fit: contain;
+  user-select: none;
 }

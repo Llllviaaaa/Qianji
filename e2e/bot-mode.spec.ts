@@ -1,10 +1,15 @@
 import { expect, test, textReply, openBotView } from "./fixtures.ts";
 
+const shots = process.env.QJ_SHOTS;
+
 test("Agent ⇄ Bot 1:1 Muse layout matches Agent palette, opens Side-Chat drawer, wires Virtual Server & Spaces CRUD, and completes bidirectional handoff", async ({
   app,
   harness,
 }) => {
   await app.setViewportSize({ width: 1440, height: 900 });
+  const shot = async (name: string) => {
+    if (shots) await app.screenshot({ path: `${shots}/${name}.png` });
+  };
 
   // Answer background semantic reflection (`:reflect`) out-of-band so it never races the main FIFO chat reply queue
   const baseStream = harness.provider.stream.bind(harness.provider);
@@ -177,17 +182,20 @@ test("Agent ⇄ Bot 1:1 Muse layout matches Agent palette, opens Side-Chat drawe
   await app.locator("#btn-edit-avatar").click();
   const settingsModal = app.locator(".qj-bset-page");
   await expect(settingsModal).toBeVisible();
-  const shapes = settingsModal.getByRole("radiogroup", { name: "头像形态" });
-  const coats = settingsModal.getByRole("radiogroup", { name: "头像配色" });
-  await expect(shapes.getByRole("radio")).toHaveCount(4);
-  await expect(coats.getByRole("radio")).toHaveCount(8);
-  await expect(shapes.getByRole("radio", { name: "彗星" })).toHaveAttribute("aria-checked", "true");
-  await expect(coats.getByRole("radio", { name: "朱红·电紫" })).toHaveAttribute("aria-checked", "true");
-  await coats.getByRole("radio", { name: "明黄·橙红" }).click();
-  await shapes.getByRole("radio", { name: "飞鳐" }).click();
+  const characters = settingsModal.getByRole("radiogroup", { name: "头像形象" });
+  await expect(characters.getByRole("radio")).toHaveCount(12);
+  await expect(characters.getByRole("radio", { name: "彗星" })).toHaveAttribute("aria-checked", "true");
+  await expect(settingsModal.locator(".qj-settings-state-item img.qj-halfbeat")).toHaveCount(12);
+  await shot("avatar-settings");
+  await characters.getByRole("radio", { name: "飞鳐" }).click();
+  await expect(characters.getByRole("radio", { name: "飞鳐" })).toHaveAttribute("aria-checked", "true");
   await app.getByRole("button", { name: "返回应用" }).click();
-  await expect(charStage).toHaveAttribute("data-preset", "kite-sun");
-  await expect(charStage.locator("svg.qj-halfbeat")).toHaveAttribute("data-shape", "kite");
+  await expect(charStage).toHaveAttribute("data-preset", "kite");
+  const stageAvatar = charStage.locator("img.qj-halfbeat");
+  await expect(stageAvatar).toHaveAttribute("data-character", "kite");
+  // the sprite really loads: a broken picture has no natural size
+  await expect.poll(() => stageAvatar.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(128);
+  await shot("stage-kite");
 
   // In local execution mode, right-sidebar remote VNC screen card is hidden; open Computer settings via ⚙️
   await expect(app.getByTestId("bot-live-screen-card")).toHaveCount(0);

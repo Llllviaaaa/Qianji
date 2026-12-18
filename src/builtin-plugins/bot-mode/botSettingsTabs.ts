@@ -48,7 +48,7 @@ export const BOT_SETTINGS_TABS: readonly BotSettingsTabMeta[] = [
     id: "voice",
     name: "虚拟形象",
     heading: "虚拟形象",
-    subtitle: "为 Bot 挑一套配色，或换成自己的头像图片；头像会随任务状态变化",
+    subtitle: "为 Bot 挑一个形象，或换成自己的头像图片；头像会随任务状态变化",
     wide: true,
     Icon: UserRound,
   },
