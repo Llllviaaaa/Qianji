@@ -32,6 +32,7 @@ import {
 } from "../src/builtin-plugins/bot-mode/botStore";
 import {
   extractLiveSessionToolActivity,
+  nextJustReplied,
   resolveTaskCompanionPresence,
   setHoveredHeroTaskPreview,
   type CompanionTaskPhaseId,
@@ -117,6 +118,19 @@ describe("Bot companion stage", () => {
     const hoverPresence = resolveTaskCompanionPresence({ ui: INITIAL_BOT_UI_STATE, snapshot: approvalSnapshot });
     expect(hoverPresence.phase).toBe("hover-preview");
     expect(hoverPresence.expression).toBe("patrol");
+  });
+
+  it("shows a finished task only in the session whose reply just ended", () => {
+    const a = (isStreaming: boolean) => ({ sessionFile: "bot-a.jsonl", isStreaming });
+    const b = (isStreaming: boolean) => ({ sessionFile: "bot-b.jsonl", isStreaming });
+    expect(nextJustReplied(a(true), { ...a(false), paused: false })).toBe("enter");
+    expect(nextJustReplied(a(false), { ...a(false), paused: false })).toBe("keep");
+    expect(nextJustReplied(a(false), { ...a(true), paused: false })).toBe("clear");
+    expect(nextJustReplied(a(true), { ...a(false), paused: true })).toBe("clear");
+    // Switching Bots drops the last Bot's finished task, and is not itself a reply ending
+    expect(nextJustReplied(a(false), { ...b(false), paused: false })).toBe("clear");
+    expect(nextJustReplied(a(true), { ...b(false), paused: false })).toBe("clear");
+    expect(nextJustReplied(b(false), { ...b(false), paused: false })).toBe("keep");
   });
 
   it("shows the avatar state the task phase asks for, and leaves the rest to the expression", () => {
