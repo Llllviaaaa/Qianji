@@ -2,6 +2,12 @@
 
 Notable user-facing changes are documented in this file.
 
+## 0.6.1
+
+- The Bot's avatar is now 半拍 · Halfbeat: twelve hand-drawn animated characters (彗星 and eleven others), each with its own look for idling, thinking, working, waiting for you, a finished task, an error and more. Reading or browsing, being poked and your typing each get their own animation. Pick one in 设置 › 分身 › 虚拟形象; an uploaded picture still works. Bots keep their look: an earlier colour becomes the character drawn in it, so Bots told apart by colour stay apart. New Bots start as the comet. With reduced motion, a still frame stands in.
+- The app icon, the favicon and the mark in the title bar are the comet.
+- After switching to another Bot, the stage no longer shows the previous Bot's 任务刚刚完成, and that notice always clears after 8 seconds, even if Settings was opened meanwhile.
+
 ## 0.6.0
 
 - You can have several Bots. Each has its own name, avatar, persona, memory, model, chats, goals, scheduled tasks, approvals and folder, and they can work at the same time; connector accounts, plugins and the computer are shared. The sidebar lists them all, as Orca does: each Bot's row shows its latest words and whether it is running or waiting for your approval, with its 主聊天 and its recent chats beneath it. Opening another Bot's chat switches to that Bot. + makes a Bot, blank or from a template, and the new Bot speaks first: it opens its main chat itself and does its first task (a template's, shown in the form, such as asking which repository to review), or introduces itself and asks what to take on; on hover, a Bot's row offers 新建会话 and the ⋯ menu that edits, archives or deletes it. Each Bot folds on its own, as in Orca: the arrow under its row hides or shows its chats, and stays on a folded Bot; the button by the Bots heading, or `Ctrl+J`, folds or opens them all. Folds are kept across restarts. The new-Bot form gives the persona a box of several lines and saves with `Ctrl+Enter`. In a narrow Bot chat, a message's actions drop below it instead of squeezing the reply to a few characters a line. Your current Bot stays as it is and is the first in the list. Heartbeat (主动巡检) stays with that first Bot.
