@@ -8,8 +8,8 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@deepseek-ai/cordis": "^4.2.0",
-    "@deepseek-ai/schemastery": "^3.20.0",
+    "@deepseek-ai/cordis": "^4.2.1",
+    "@deepseek-ai/schemastery": "^3.20.1",
     "@qianji/agent": "*",
     "@qianji/agent-loop": "*",
     "@qianji/bot": "*",
@@ -46,7 +46,7 @@
     "@qianji/tool-output": "*",
     "@qianji/tools": "*",
     "@qianji/ui": "*",
-    "ws": "^8.18.3"
+    "ws": "^8.23.3"
   },
   "devDependencies": {
     "@qianji/testkit": "*"
