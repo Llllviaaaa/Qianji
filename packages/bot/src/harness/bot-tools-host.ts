@@ -5,7 +5,7 @@
 import { PRIMARY_BOT_ID, type PendingBotApproval } from "@qianji/protocol";
 import type { Schedule, ScheduledTask } from "@qianji/schedule";
 import { createSpaceRecord } from "../store-actions.ts";
-import { appendSpaceNote } from "../space-documents.ts";
+import { appendSpaceNote, persistSpaceIndex } from "../space-documents.ts";
 import { isExplicitUserApprovalReply } from "../store-approvals.ts";
 import { isConnectorWriteAllowed, mutateWatchedProcessList, rememberPreferenceEntry } from "../store-proactive.ts";
 import { truncateCodepoints } from "../store-text.ts";
@@ -396,14 +396,14 @@ export function createBotHarnessHost(
       const st = await store.featureState("spaces");
       if (input.action === "append") {
         const existing = appendSpaceNote(store.botWorkspaceDir, st.spaces, input.title, input.note);
-        store.persist();
+        persistSpaceIndex(store, "append", existing.id);
         notifyUpdated("space-updated");
         return `Updated Space "${existing.title}".`;
       }
       const created = createSpaceRecord(st, store.botWorkspaceDir, input.title, input.description || input.note, {
         recordActivity: false,
       });
-      store.persist();
+      persistSpaceIndex(store, "create", created.id);
       notifyUpdated("space-created");
       return `Created Space "${created.title}".`;
     },

@@ -13,8 +13,7 @@ import type {
   BotFeedCreateParams, BotFeedGenerateEditionParams, BotFeedItem, BotFeedToggleLikeParams,
   BotGoalCreateParams, BotGoalItem, BotGoalUpdateParams, BotGoalViewPrefs, BotHandoffCompleteParams,
   BotIdeaItem, BotIdeaSentiment, BotProfile, BotServerActionKind, BotServerActionResult,
-  BotSideChatUpdateParams, BotSideThreadInfo, BotSnapshotResult, BotSpaceSummary,
-  PendingBotApproval, ResolvedBotApproval,
+  BotSideChatUpdateParams, BotSideThreadInfo, BotSnapshotResult, BotSpaceSummary, PendingBotApproval, ResolvedBotApproval,
 } from "@qianji/protocol";
 import type { Schedule, ScheduledRun } from "@qianji/schedule";
 import type { ModelRef, Session, Sessions } from "@qianji/session";
@@ -56,6 +55,7 @@ import {
 import { applyVirtualServerPatch, refreshLiveLocalMetrics, runVirtualServerAction, type ServerRuntimeDeps } from "./virtual-server.ts";
 import { readBotMemoryFile, readBotSoulFile, readFileMtimeShortDate, writeBotSoulFile, type BotStoreConfig } from "./workspace-scanner.ts";
 import { currentBot } from "./bot-scope.ts";
+import { persistSpaceIndex } from "./space-documents.ts";
 import { BotFeatures, isFileTransferApproval, untilUnmount, type BotFeature } from "./bot-features.ts";
 export type { BotStoreConfig };
 const REMOTE_SECRET_ID = "bot/remote-ssh-password";
@@ -383,9 +383,9 @@ export class BotStateStore {
     return state;
   }
   async createSpace(title: string, description?: string): Promise<BotSpaceSummary> {
-    const created = createSpaceRecord(await this.featureState("spaces"), this.botWorkspaceDir, title, description); this.persistState(); return created;
+    const created = createSpaceRecord(await this.featureState("spaces"), this.botWorkspaceDir, title, description); persistSpaceIndex(this, "create", created.id); return created;
   }
-  async deleteSpace(id: string): Promise<void> { deleteSpaceRecord(await this.featureState("spaces"), this.botWorkspaceDir, id); this.persistState(); }
+  async deleteSpace(id: string): Promise<void> { deleteSpaceRecord(await this.featureState("spaces"), this.botWorkspaceDir, id); persistSpaceIndex(this, "delete", id); }
   async createGoal(titleOrParams: string | BotGoalCreateParams, category = "通用", options?: { recordActivity?: boolean }): Promise<BotGoalItem> {
     const created = createRichGoalRecord(await this.featureState("goals"), this.botWorkspaceDir, typeof titleOrParams === "string" ? { title: titleOrParams, category } : titleOrParams, options);
     this.persistState(); return created;

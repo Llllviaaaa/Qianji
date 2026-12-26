@@ -98,6 +98,43 @@ describe("local Bot spaces", () => {
     expect(saved?.handoff?.summary).toBe(saved?.description);
   });
 
+  it("distinguishes saved Markdown from a failed index and never reports the append as a full success", async () => {
+    const space = await store.createSpace("进度");
+    const notify = vi.fn();
+    const host = createBotHarnessHost(store, notify);
+    const failure = new Error("private internal path");
+    vi.spyOn(store, "persist").mockImplementationOnce(() => { throw failure; });
+    await expect(host.manageSpace({ action: "append", title: space.title, note: "已按时完成" })).rejects.toMatchObject({
+      name: "RpcError", data: "space-index-append", cause: failure,
+      message: expect.stringMatching(/正文已写入.*索引保存失败.*先核对.*不要重复追加/),
+    });
+    expect(notify).not.toHaveBeenCalled();
+    expect(readFileSync(document(space.id), "utf8").match(/已按时完成/g)).toHaveLength(1);
+    // Retrying just the metadata write persists the preview without replaying the append.
+    store.persist();
+    store = new BotStateStore(ctx.sessions, { dataDir });
+    expect((await snapshot()).spaces[0]?.description).toContain("已按时完成");
+    expect(readFileSync(document(space.id), "utf8").match(/已按时完成/g)).toHaveLength(1);
+  });
+
+  it("reports partial creation and deletion for direct and tool requests", async () => {
+    const notify = vi.fn();
+    const host = createBotHarnessHost(store, notify);
+    vi.spyOn(store, "persist").mockImplementation(() => { throw new Error("disk full"); });
+    const createError = { data: "space-index-create", message: expect.stringMatching(/已创建.*索引保存失败.*不要重复创建/) };
+    await expect(store.createSpace("空间甲")).rejects.toMatchObject(createError);
+    await expect(host.manageSpace({ action: "create", title: "空间乙" })).rejects.toMatchObject(createError);
+    expect(notify).not.toHaveBeenCalled();
+    const entries = (await store.ensureLoaded()).spaces;
+    expect(entries).toHaveLength(2);
+    for (const entry of entries) expect(readFileSync(document(entry.id), "utf8")).toContain(entry.title);
+    const id = entries[0]?.id ?? "";
+    await expect(store.deleteSpace(id)).rejects.toMatchObject({
+      data: "space-index-delete", message: expect.stringMatching(/已删除.*索引保存失败.*不要重复删除/),
+    });
+    expect(() => readFileSync(document(id))).toThrow(/ENOENT/);
+  });
+
   it("reports empty, ambiguous and missing targets without reporting a successful update", async () => {
     const space = await store.createSpace("周报");
     const notify = vi.fn();

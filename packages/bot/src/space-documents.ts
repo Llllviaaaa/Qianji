@@ -4,8 +4,25 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { writeFileAtomic } from "@qianji/kernel";
-import type { BotSpaceSummary } from "@qianji/protocol";
+import { ErrorCode, type BotSpaceSummary } from "@qianji/protocol";
+import { RpcError } from "@qianji/rpc";
 import { truncateCodepoints } from "./store-text.ts";
+
+/** The document is already changed. A failed index write must not invite replay. */
+export function persistSpaceIndex(store: { persist(): void }, action: "append" | "create" | "delete", id: string): void {
+  try {
+    store.persist();
+  } catch (cause) {
+    const status = {
+      append: "笔记正文已写入，空间索引保存失败。请先核对文档，不要重复追加。",
+      create: "空间文档已创建，空间索引保存失败。请先核对文档，不要重复创建。",
+      delete: "空间文档已删除或不存在，空间索引保存失败。请先核对空间列表，不要重复删除。",
+    }[action];
+    const error = new RpcError(ErrorCode.InternalError, status + "（spaces/" + id + ".md）", "space-index-" + action);
+    error.cause = cause;
+    throw error;
+  }
+}
 
 export function localSpaceId(id: string): boolean {
   return /^space-[0-9a-f]{8}$/i.test(id);
