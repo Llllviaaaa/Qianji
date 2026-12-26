@@ -12,7 +12,8 @@ import type { BotStateStore } from "./store.ts";
 
 type Source = NonNullable<PendingBotApproval["connectorSource"]>;
 type Draft = Omit<PendingBotApproval, "id" | "createdAt" | "expiresAt">;
-type Owner = Pick<BotStateStore, "connectorsHub" | "vault" | "getConnectorSecrets">;
+type Owner = Pick<BotStateStore, "connectorsHub" | "vault" | "getConnectorSecrets"> &
+  Partial<Pick<BotStateStore, "persist" | "loadedState">>;
 export type SignApproval = (approval: PendingBotApproval) => string;
 
 // The key never enters state.json. Without a persistent credential store, signatures
@@ -134,7 +135,8 @@ export async function bindConnectorSource(
 
 type Guard = {
   signal: AbortSignal;
-  verify: (account?: McpOAuthTokenRecord) => void;
+  verify: (account?: McpOAuthTokenRecord, dispatch?: boolean) => void;
+  begin: () => void;
 };
 // Bind a single handoff to the exact pending object and credential set. A direct call
 // into the hub cannot authorize a delivery by supplying a fabricated draft.
@@ -145,6 +147,8 @@ export function takeDeliveryGuard(item: PendingBotApproval, state: PersistedBotS
   if (!proof || proof.item !== item || proof.state !== state) throw new Error("外发审批未经验证，请重新创建草稿");
   authorized.delete(secrets);
   proof.guard.verify();
+  // Gmail still needs to validate the account bound to its final HTTP request.
+  if (item.connectorSource !== "gmail") proof.guard.begin();
   return proof.guard;
 }
 
@@ -155,12 +159,28 @@ export async function executeConnectorApproval(store: Owner, st: PersistedBotSta
   }
   if (item.expiresAt <= Date.now()) throw new Error("外发审批已过期，请重新创建");
   const { sign, signal, secrets, grant } = await binding(store, st, item, source, false);
+  let started = false;
   const guard: Guard = {
     signal,
-    verify(account) {
-      if (!st.pendingApprovals.includes(item) || item.expiresAt <= Date.now() ||
+    // The hub takes this guard only after checking its provider and policy. A
+    // lost receipt must not make the same approval reusable after a restart.
+    begin() {
+      if (started) return;
+      if (item.deliveryStartedAt !== undefined) throw new Error("外发结果尚未确认，请先核对记录");
+      item.deliveryStartedAt = Date.now();
+      try {
+        store.persist?.();
+        started = true;
+      } catch (error) {
+        delete item.deliveryStartedAt;
+        throw error;
+      }
+    },
+    verify(account, dispatch) {
+      if (("loadedState" in store && store.loadedState !== st) || !st.pendingApprovals.includes(item) || item.expiresAt <= Date.now() ||
         typeof item.connectorBinding !== "string" || !matches(item.connectorBinding, sign(item))) changed();
       if (account && JSON.stringify(googleIdentity(account)) !== grant) changed();
+      if (dispatch) guard.begin();
     },
   };
   guard.verify();

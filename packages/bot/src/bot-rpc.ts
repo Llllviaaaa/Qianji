@@ -134,9 +134,15 @@ export function registerBotRpcMethods(
     if (decision === undefined) {
       throw new RpcError(ErrorCode.InvalidParams, 'decision must be "approved" or "denied"');
     }
-    const resolved = await store.resolveApproval(id, decision);
-    notifyUpdated("approval-resolved");
-    return { resolved };
+    try {
+      const resolved = await store.resolveApproval(id, decision);
+      notifyUpdated("approval-resolved");
+      return { resolved };
+    } catch (error) {
+      // A provider can fail after the draft became non-retryable.
+      notifyUpdated("approval-unconfirmed");
+      throw error;
+    }
   });
 
   rpcCtx.rpc.method("bot.approvals.clearHistory", async () => {
@@ -205,7 +211,10 @@ export function registerBotRpcMethods(
   rpcCtx.rpc.method("bot.handoff.complete", async (raw): Promise<BotHandoffCompleteResult> => {
     const p = asObject(raw);
     const activity = await store.completeHandoff({
-      handoffId: typeof p.handoffId === "string" ? p.handoffId : "handoff",
+      handoffId: reqString(p, "handoffId"),
+      ...(p.returnSessionId !== undefined ? { returnSessionId: reqString(p, "returnSessionId") } : {}),
+      ...(p.mainSessionId !== undefined ? { mainSessionId: reqString(p, "mainSessionId") } : {}),
+      ...(p.requestId !== undefined ? { requestId: reqString(p, "requestId") } : {}),
       title: typeof p.title === "string" ? p.title : undefined,
       summary: reqString(p, "summary", { trim: false }),
     });

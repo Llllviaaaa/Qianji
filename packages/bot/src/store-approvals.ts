@@ -69,6 +69,11 @@ export function sanitizeApprovalHistory(st: PersistedBotState): void {
 
 // The queue can change while a provider sends. Protect only the exact draft being delivered.
 const sending = new WeakSet<PendingBotApproval>();
+const uncertain = "外发结果尚未确认。请先核对发送记录，如需重发，请关闭本项后重新申请。";
+
+function expired(item: PendingBotApproval): boolean {
+  return !Number.isFinite(item.expiresAt) || item.expiresAt <= Date.now();
+}
 
 export function enqueueBotApprovalRecord(
   st: PersistedBotState,
@@ -83,13 +88,22 @@ export function enqueueBotApprovalRecord(
   }
   const now = Date.now();
   const isLocal = isLocalGateSignature(entry.commandSignature);
-  const existingIdx = st.pendingApprovals.findIndex((item) => {
-    if (sending.has(item)) return false;
-    if (sign) {
-      if (!item.connectorBinding || item.expiresAt <= now || item.kind !== entry.kind) return false;
+  if (sign) {
+    // Check every matching draft, including those left by an older version.
+    // Expiry ends permission to send, but cannot prove that delivery failed.
+    let queued: PendingBotApproval | undefined;
+    for (const item of st.pendingApprovals) {
+      if (!item.connectorBinding || item.kind !== entry.kind) continue;
       const candidate = { ...entry, id: item.id, createdAt: item.createdAt, expiresAt: item.expiresAt };
-      return item.connectorBinding === sign(candidate) && item.connectorBinding === sign(item);
+      if (item.connectorBinding !== sign(candidate) || item.connectorBinding !== sign(item)) continue;
+      if (sending.has(item)) throw new Error("相同草稿正在发送，请等待回执，不可重复申请");
+      if (item.deliveryStartedAt !== undefined) throw new Error(uncertain);
+      if (item.expiresAt > now) queued ??= item;
     }
+    if (queued) return queued;
+  }
+  const existingIdx = sign ? -1 : st.pendingApprovals.findIndex((item) => {
+    if (sending.has(item)) return false;
     if (item.connectorBinding) return false;
     if (
       isLocal &&
@@ -110,15 +124,18 @@ export function enqueueBotApprovalRecord(
   if (existingIdx >= 0) {
     const prev = st.pendingApprovals[existingIdx];
     if (prev !== undefined) {
-      if (sign) return prev;
+      // One card per local session, but a click on a stale card must never
+      // approve its replacement or carry an old command over to a read.
+      const replace = expired(prev) || prev.commandSignature !== entry.commandSignature ||
+        prev.title !== entry.title || prev.summary !== entry.summary || rawCommand !== pendingCommands.get(prev.id);
       const updated: PendingBotApproval = {
-        ...prev,
         ...entry,
-        id: prev.id,
+        id: replace ? "apr-" + randomUUID().slice(0, 8) : prev.id,
         createdAt: now,
         expiresAt: now + ttlMs,
       };
       st.pendingApprovals[existingIdx] = updated;
+      if (replace) pendingCommands.delete(prev.id);
       if (rawCommand) pendingCommands.set(updated.id, rawCommand);
       return updated;
     }
@@ -206,10 +223,13 @@ export async function resolveBotApprovalRecord(params: {
   if (decision === "approved" && rawCmd && (found.kind ?? "shell") !== "shell") {
     throw new Error("外发审批不能附带命令，请拒绝此请求并分开申请");
   }
+  const unconfirmed = found.deliveryStartedAt !== undefined;
+  if (decision === "approved" && unconfirmed) throw new Error(uncertain);
+  if (decision === "approved" && expired(found)) throw new Error("审批已过期，请拒绝后重新申请");
   const title = found.title || "外部操作请求";
   const isLocal = isLocalGateSignature(found?.commandSignature);
   const sessionId = found?.sessionId;
-  let summary = decision === "approved" ? "已批准，等待执行回执" : "已拒绝";
+  let summary = decision === "approved" ? "已批准，等待执行回执" : unconfirmed ? "已关闭，外发结果仍需核对" : "已拒绝";
   let continuation: LocalApprovalContinuation | undefined;
   let outputPreview = "";
 
@@ -219,7 +239,6 @@ export async function resolveBotApprovalRecord(params: {
     finally { sending.delete(found); }
   } else if (
     decision === "approved" &&
-    executeOutbound &&
     (found.kind === "send-email" ||
       found.kind === "send-telegram" ||
       found.kind === "send-feishu" ||
@@ -228,9 +247,13 @@ export async function resolveBotApprovalRecord(params: {
       found.kind === "notion-page" ||
       found.kind === "trigger-webhook")
   ) {
+    if (!executeOutbound) throw new Error("外发服务不可用，未发送");
     sending.add(found);
     try {
       summary = await executeOutbound(found);
+    } catch (error) {
+      if (found.deliveryStartedAt !== undefined) throw new Error(uncertain, { cause: error });
+      throw error;
     } finally {
       sending.delete(found);
     }
@@ -288,13 +311,13 @@ export async function resolveBotApprovalRecord(params: {
     title,
     summary: approvalSourceLabel(found) + " · " + summary.replace(/^刚刚\s*·\s*/, ""),
     decision,
-    timeLabel: decision === "approved" ? "已批准" : "已拒绝",
+    timeLabel: decision === "approved" ? "已批准" : unconfirmed ? "已关闭" : "已拒绝",
     resolvedAt: Date.now(),
   };
   st.recentApprovals.unshift(resolved);
   st.recentApprovals = st.recentApprovals.slice(0, 50);
   appendActivityRecord(st, {
-    title: decision === "approved" ? `已批准：${title}` : `已拒绝：${title}`,
+    title: resolved.timeLabel + "：" + title,
     description: summary,
   });
   // Preserve the immediate command receipt for the calling session, never persist its output.
@@ -310,7 +333,7 @@ export function approvePendingSessionApprovals(
   allow: (item: PendingBotApproval) => boolean = () => true,
 ): ResolvedBotApproval[] {
   const matched = st.pendingApprovals.filter(
-    (item) => allow(item) && item.sessionId === sessionId && (isLocalGateSignature(item.commandSignature) || isLocalShell(item)),
+    (item) => !expired(item) && allow(item) && item.sessionId === sessionId && (isLocalGateSignature(item.commandSignature) || isLocalShell(item)),
   );
   if (matched.length === 0) return [];
   const matchedIds = new Set(matched.map((item) => item.id));

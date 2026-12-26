@@ -89,6 +89,18 @@ describe("Bot draft isolation and delivery", () => {
 });
 
 describe("Bot acknowledgement and recovery", () => {
+  it("shows a lost outbound receipt as a review-only item even after the pending click ends", async () => {
+    const { root } = await harness();
+    botDataStore.set({ ...FALLBACK_BOT_SNAPSHOT, pendingApprovals: [
+      { ...request, kind: "send-email", deliveryStartedAt: Date.now() },
+    ] });
+    const html = renderToStaticMarkup(createElement(BotCompanionApprovalsTab, { ctx: root }));
+    expect(html).toContain("尚未收到回执");
+    expect(html).toMatch(/<button[^>]+disabled[^>]*>请勿重复发送/);
+    expect(html).toContain("关闭此项");
+    expect(html).not.toContain("批准并执行");
+  });
+
   it.each(["rejected", "unconfirmed"])("retains pending approvals, memory and goals when %s", async (mode) => {
     const { controller, toast } = await harness(() => {
       if (mode === "rejected") throw new Error("offline");
@@ -110,6 +122,22 @@ describe("Bot acknowledgement and recovery", () => {
     expect(await controller.configureBot({})).toBe(false);
     expect(toast.mock.calls).toHaveLength(6);
     expect(toast.mock.calls.every((call) => call[1] === "error")).toBe(true);
+  });
+
+  it("does not invite repeating space changes after only the index failed, or echo filesystem errors", async () => {
+    const { controller, toast } = await harness((method) => {
+      throw Object.assign(new Error("PRIVATE_PATH"), {
+        data: method === "bot.spaces.create" ? "space-index-create" : "space-index-delete",
+      });
+    });
+    expect(await controller.createSpace("项目")).toBeNull();
+    await controller.deleteSpace("space-1234abcd");
+    expect(toast.mock.calls).toEqual([
+      [expect.stringMatching(/文档已创建.*索引保存失败.*不要重复创建/), "error"],
+      [expect.stringMatching(/文档已删除.*索引保存失败.*不要重复删除/), "error"],
+    ]);
+    expect(JSON.stringify(toast.mock.calls)).not.toMatch(/PRIVATE_PATH|重试/);
+    expect(botUiStore.get().pendingActions).toEqual([]);
   });
 
   it("updates only after a matching response, and reports no-op patrols accurately", async () => {
@@ -164,7 +192,7 @@ describe("Bot acknowledgement and recovery", () => {
 
   it("returns the latest command output to its caller without placing it in the history", async () => {
     const state = buildDefaultBotState({ mainSessionId: request.sessionId, defaultCwd: "" });
-    state.pendingApprovals = [{ ...request, commandSignature: "local_exec://fake" }];
+    state.pendingApprovals = [{ ...request, commandSignature: "local_exec://fake", expiresAt: Date.now() + 60_000 }];
     const computer = {
       localExec: {
         grantSession: vi.fn(),

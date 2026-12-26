@@ -9,6 +9,7 @@ import { featuresOf } from "./botFeatures";
 import { BotSearchDialog } from "./BotSearchDialog";
 import {
   closeActiveBotModal,
+  formatFeedExactTimestamp,
   useBotController,
   useBotSnapshot,
   useBotUiState,
@@ -98,14 +99,14 @@ export function BotModals({
   }
 
   if (ui.modal === "space-detail" && ui.activeSpace !== null) {
-    const sp = ui.activeSpace;
+    const sp = snapshot.spaces.find(space => space.id === ui.activeSpace?.id) ?? ui.activeSpace;
     return (
       <div className="qj-bot-modal-backdrop" onClick={closeModal}>
         <div className="qj-bot-dialog qj-muse-editor-modal" onClick={(e) => e.stopPropagation()}>
           <div className="qj-muse-modal-head">
             <div>
               <div className="qj-muse-modal-title">{sp.title}</div>
-              <div className="qj-muse-modal-sub">更新于 {sp.updatedLabel}</div>
+              <div className="qj-muse-modal-sub">{sp.metricBadge} · 更新于 {formatFeedExactTimestamp(sp.updatedAt, "时间未知")}</div>
             </div>
             <CloseCircleBtn label="关闭空间详情" onClick={closeModal} />
           </div>

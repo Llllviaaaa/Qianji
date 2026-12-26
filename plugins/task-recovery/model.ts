@@ -1,4 +1,4 @@
-import { currentBranch, type Session } from "@qianji/session";
+import { CONTINUATION_NAMESPACE, currentBranch, hasVisibleProse, type Session } from "@qianji/session";
 import type { RecoveryItem, StopReason } from "./shared.ts";
 
 export const READ_TOOLS = ["read", "ls", "grep", "find"] as const;
@@ -19,10 +19,13 @@ export function describeRun(session: Session, ticket: Ticket, isSafe: (name: str
   const start = branch.findIndex((e) => e.seq === ticket.startSeq && e.type === "user");
   if (start < 0 || session.summary().archived) return null;
   const run = branch.slice(start);
-  const last = run.findLast((e) => e.type === "assistant" || e.type === "user" || e.type === "tool-call" || e.type === "tool-result");
+  const last = run.findLast((e) => e.type === "assistant" || e.type === "user" || e.type === "tool-call" || e.type === "tool-result"
+    || (e.type === "custom" && e.data.ns === CONTINUATION_NAMESPACE));
   // A crash between final output and cleanup must not restart a finished run.
   if (last?.type === "assistant" && (last.data.stop === "aborted" ||
-    (last.data.stop === "stop" && !last.data.content.some((b) => b.type === "tool-call")))) return null;
+    ((last.data.stop === "stop" || last.data.stop === "refusal") &&
+      last.data.content.some((b) => b.type === "text" && hasVisibleProse(b.text)) &&
+      !last.data.content.some((b) => b.type === "tool-call")))) return null;
   const summary = session.summary();
   const prompt = branch.findLast((e) => e.type === "user" &&
     e.data.content.some((b) => b.type === "text" && !b.meta && b.text.trim()));

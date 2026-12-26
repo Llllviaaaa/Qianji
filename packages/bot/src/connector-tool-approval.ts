@@ -97,7 +97,9 @@ export async function checkConnectorTool(
     if (!valid() || hash(approval) !== reviewed) throw new Error(stale);
     const exact = { id: randomUUID(), name, args: JSON.parse(data) };
     const signal = AbortSignal.any([AbortSignal.timeout(120_000), ...(reg ? [reg.signal] : [])]);
-    replay.set(exact, async () => await identity(signal) === account && valid() && exact.name === name && JSON.stringify(exact.args) === data);
+    replay.set(exact, async () => await identity(signal) === account && valid() &&
+      approval.expiresAt > Date.now() && st.pendingApprovals.includes(approval) &&
+      exact.name === name && JSON.stringify(exact.args) === data);
     const result = await untilUnmount(signal, ctx.tools.execute(exact, { sessionId, cwd, signal }));
     if (result.isError || replay.has(exact)) throw new Error("连接器未确认执行成功，请先查验结果，拒绝此项后重新发起");
     return "连接器工具已执行 " + name;

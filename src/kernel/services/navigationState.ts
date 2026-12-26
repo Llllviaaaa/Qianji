@@ -17,6 +17,30 @@ import {
   type NavigationSnapshot,
 } from "./navigationTypes";
 import { ServiceEmitter } from "./shared";
+import { loadDraft, saveDraft } from "./draftStorage";
+import type { BotTaskHandoffPayload } from "@qianji/protocol";
+
+const activeKey = "bot:pending-return";
+export function rememberHandoff(payload: BotTaskHandoffPayload | null): void {
+  // Store just the return address for this window, never tool output or files.
+  saveDraft(activeKey, payload?.mainSessionId ? JSON.stringify({
+    id: payload.id, botId: payload.botId, returnSessionId: payload.returnSessionId, title: payload.title, mainSessionId: payload.mainSessionId,
+  }) : "");
+}
+
+function restoreHandoff(): BotTaskHandoffPayload | null {
+  const value = loadDraft(activeKey);
+  if (!value) return null;
+  try {
+    const { id, botId, returnSessionId, title, mainSessionId } = JSON.parse(value);
+    if (typeof id !== "string" || typeof title !== "string" || typeof mainSessionId !== "string"
+      || (returnSessionId !== undefined && typeof returnSessionId !== "string")
+      || !mainSessionId || (botId !== undefined && typeof botId !== "string")) return null;
+    return { id, title, mainSessionId, ...(returnSessionId ? { returnSessionId } : {}), ...(botId ? { botId } : {}), summary: "", kindLabel: "任务", targetCwd: "" };
+  } catch {
+    return null;
+  }
+}
 
 /** `snapshot` is a placeholder: the service computes the first one right after. */
 export function createNavigationState(options?: NavigationServiceOptions): NavigationInternalState {
@@ -27,7 +51,7 @@ export function createNavigationState(options?: NavigationServiceOptions): Navig
   return {
     shellMode: app.settings?.uiShellMode === "bot" ? "bot" : "agent",
     syncedInitialSettingsMode: app.settings !== null,
-    activeBotHandoff: null,
+    activeBotHandoff: restoreHandoff(),
     handoffBannerText: null,
     handoffBannerTimer: null,
     activeRoute,

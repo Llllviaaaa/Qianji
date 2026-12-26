@@ -29,6 +29,17 @@ export function useBotMutation(
       if (result != null && confirmed(result)) return result;
     } catch (error) {
       if (error instanceof BotSwitchedError) return null;
+      // A document may already exist or have been removed even though its index failed.
+      // Only show fixed text for these known statuses, never the raw filesystem error.
+      if (error instanceof Error && "data" in error) {
+        if (error.data === "space-index-create" || error.data === "space-index-delete") {
+          const warning = error.data === "space-index-create"
+            ? "空间文档已创建，索引保存失败。请先核对文档，不要重复创建。"
+            : "空间文档已删除或不存在，索引保存失败。请先核对空间列表，不要重复删除。";
+          navigation?.showToast(warning, "error");
+          return null;
+        }
+      }
       // RPC errors can contain private command arguments. Report only the action, unless told otherwise.
       if (sayWhy && error instanceof Error) reason = error.message;
     } finally {

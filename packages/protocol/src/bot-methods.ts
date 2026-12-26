@@ -68,6 +68,10 @@ export interface BotPeerOrigin {
 }
 
 export interface BotTaskHandoffPayload {
+  /** Main chat at the time of handoff. A reset invalidates this destination. */
+  mainSessionId?: string;
+  /** Only set when returning to an existing chat owned by this Bot. */
+  returnSessionId?: string;
   id: string;
   /** The Bot that handed the task over; absent for the first one. */
   botId?: string;
@@ -184,6 +188,8 @@ export type BotActionKind = "send-email" | "send-telegram" | "send-feishu" | "se
 export const BOT_ACTION_KINDS: readonly BotActionKind[] = ["send-email", "send-telegram", "send-feishu", "send-slack", "github-comment", "notion-page", "trigger-webhook", "shell"];
 
 export interface PendingBotApproval {
+  /** Delivery was attempted. Verify the outcome before authorizing another send. */
+  deliveryStartedAt?: number;
   id: string;
   kind?: BotActionKind | "connector-tool";
   /** Captured when queued. A change of transport must never redirect an approved operation. */
@@ -438,6 +444,10 @@ export interface BotLiveViewExecDiagResult {
 }
 
 export interface BotHandoffCompleteParams {
+  /** Identifies one submission across retries. A space can be handed off many times. */
+  requestId?: string;
+  mainSessionId?: string;
+  returnSessionId?: string;
   handoffId: string;
   title?: string;
   summary: string;

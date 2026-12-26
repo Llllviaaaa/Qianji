@@ -1,5 +1,6 @@
 import { useState, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
+import { formatFeedRelativeTime } from "@qianji/protocol";
 import { ArrowUp, ArrowUpRight, Menu, Trash2 } from "lucide-react";
 import { openBotModal, patchBotUi, useBotController, useBotSnapshot } from "./botStore";
 
@@ -49,7 +50,7 @@ export function BotCreateSpaceView({
 
         <div className="qj-muse-split-chat-body">
           <div className="qj-muse-split-guide">
-            告诉我你想建立什么主题的空间，比如项目追踪看板、资料收藏架或长期实验笔记本。
+            输入一个主题，我会在分身工作区创建本地 Markdown 文档。你可以用它记录项目进展、收藏资料或整理笔记。
           </div>
         </div>
 
@@ -108,7 +109,7 @@ export function BotCreateSpaceView({
                 <div className="qj-sanctuary-space-meta">
                   <span>常驻空间</span>
                   <div className="qj-sanctuary-space-right">
-                    <span>{sp.updatedLabel}</span>
+                    <span>{formatFeedRelativeTime(sp.updatedAt, "时间未知")}</span>
                     {managing && (
                       <button
                         type="button"

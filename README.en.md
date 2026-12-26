@@ -2,17 +2,17 @@
 
 ![Qianji Banner](docs/assets/hero-banner.svg)
 
-<h3>One 100% local-first microkernel. Two seamless modes.<br/>Agent Mode to build &amp; ship ⇄ Bot Mode to watch &amp; act proactively.</h3>
+<h3>Qianji for Windows<br/>Work on projects with Agent and follow up with Bots</h3>
 
 <p>
-  <sub>Zero external CLI or Node.js required · No cloud account or telemetry · Tauri 2 native shell · Full-stack HMR plugins</sub>
+  <sub>Bundled runtime · Local or remote models · Hot-reload plugins</sub>
 </p>
 
 <p>
   <a href="https://github.com/Llllviaaaa/Qianji/stargazers"><img src="https://img.shields.io/github/stars/Llllviaaaa/Qianji?style=flat-square&logo=github&color=0969da" alt="GitHub Stars" /></a>
   <a href="https://github.com/Llllviaaaa/Qianji/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Llllviaaaa/Qianji/ci.yml?branch=master&style=flat-square&logo=githubactions&logoColor=white&label=CI" alt="CI Status" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-2563eb?style=flat-square" alt="License: Apache-2.0" /></a>
-  <a href="#-60-second-quick-start"><img src="https://img.shields.io/badge/Platform-Windows_10%2F11_(x64)-0078D6?style=flat-square&logo=windows&logoColor=white" alt="Platform: Windows" /></a>
+  <a href="#-windows-quick-start"><img src="https://img.shields.io/badge/Platform-Windows_10%2F11_(x64)-0078D6?style=flat-square&logo=windows&logoColor=white" alt="Platform: Windows" /></a>
   <a href="docs/SYSTEM_DESIGN.md"><img src="https://img.shields.io/badge/Stack-Tauri_2_%2B_React_19_%2B_Bun-6E56CF?style=flat-square" alt="Stack" /></a>
 </p>
 
@@ -21,12 +21,13 @@
 </p>
 
 <p>
-  <a href="#-dual-mode-vision">Dual-Mode Vision</a> ·
-  <a href="#-agent-mode">Agent Mode (Live)</a> ·
-  <a href="#-bot-mode-roadmap">Bot Mode (Roadmap)</a> ·
+  <a href="#-windows-quick-start">Quick Start</a> ·
+  <a href="#-dual-mode-vision">Two Modes</a> ·
+  <a href="#-agent-mode">Agent Mode</a> ·
+  <a href="#-bot-mode">Bot Mode</a> ·
   <a href="#-command-cheat-sheet">Cheat Sheet</a> ·
   <a href="#-plugins--connectors">Plugins</a> ·
-  <a href="#-60-second-quick-start">Quick Start</a> ·
+  <a href="#-build-from-source">Build from Source</a> ·
   <a href="#-architecture--security">Architecture &amp; Security</a> ·
   <a href="#-documentation">Docs</a>
 </p>
@@ -35,48 +36,50 @@
 
 <img src="docs/assets/screenshot-workbench.png" alt="Qianji Agent Mode Workbench: live interactive simulator in chat alongside split-tile Git inline-comment review and CodeMirror 6 workspace" width="100%" />
 
-<sub><b>Agent Mode (Available Today)</b>: Live interactive widget in chat + split-tile right workbench (Git Review with inline diff comments + CodeMirror 6 &amp; file tree), 100% local on Windows.</sub>
+<sub>The Agent workbench shows chat, Git diffs, code and the file tree side by side.</sub>
 
 </div>
 
 ---
 
+<a id="-60-second-quick-start"></a>
+
+## 🚀 Windows Quick Start
+
+1. **Install Qianji.** On Windows 10 or 11 x64, open the [latest GitHub release](https://github.com/Llllviaaaa/Qianji/releases/latest). Under Assets, run either the installer ending in `_x64-setup.exe` or the `.msi`. The desktop app requires WebView2 and bundles its runtime. You can skip installing Node.js, Bun and Rust.
+2. **Connect a model.** Open **设置 → 模型** (Settings → Models), expand your provider, enter the API key if required and click **保存并启用** (Save and enable). For a compatible local model server, start it first. Choose its preset or **添加自定义提供商** (Add custom provider) and check the protocol, API address and model ID.
+3. **Test the connection.** Expand the provider marked **已启用** (Enabled) and click **测试连接** (Test connection). If the check fails, review the key, server address and model access. Click **返回应用** (Back to app) and select a model in the bottom right of the composer.
+4. **Try a file task.** In a new folder, create `notes.txt` with a few dated tasks and no private information. Click **打开项目文件夹** (Open project folder) next to the workspace list, select that folder and set the composer permission to **只读** (Read only). Send the request below and compare the dates, tasks and quotes with your file.
+
+> Read notes.txt and list the tasks in chronological order. Quote the source line for each task. Put undated tasks last.
+
+Qianji runs on your PC. When you use a remote model, the provider may receive your prompt and relevant file content. Enter API keys only in model settings.
+
+---
+
 ## 🌓 Dual-Mode Vision
 
-Most AI tools today are split down the middle:
-
-- **Coding Agents & Harness Frameworks** (Claude Code, Cline, DeepSeek Harness): Great at editing code and running tools, but strictly **reactive and per-task** — they wait for you to open a fresh thread and disappear when the turn ends.
-- **Cloud Personal Bots** (like MuseAI): Great at continuous cross-day chat, periodic Heartbeat checks, and proactive reminders — but **your inbox, memory, and credentials live in the cloud**, and they can't do heavy local engineering with a real IDE, Git review, or terminal.
-
-**Qianji (千机) brings both halves together** on one 100% local microkernel (`qianji-harness.exe`). One shared memory, MCP bridge, skill set, browser/desktop automation layer, and hot-reload plugin system — with a **one-click switch between two complementary modes**:
+Select a workspace to work on a project or a Bot to continue a conversation in the same window. For example, organize a project checklist with a Bot, review the files and changes in the Agent workbench and send a summary back to the Bot.
 
 ```mermaid
 flowchart TB
-    Core["Qianji Local Microkernel · Harness Host (100% Local + Windows DPAPI)<br/>Memory 2.0 · Scheduler · MCP Connectors · Browser/Computer Use · Avatar/Pets · Dynamic Plugins"]
-
-    Core --> Agent["🔧 Agent Mode (Available Now · Deep Engineering & Creation)<br/>Workspace Threads · Free-Tiling IDE · Git Review & PR Loop<br/>Worktree Subagents · Intelligent UI Canvas · ConPTY Terminal"]
-    Core --> Bot["🤖 Bot Mode (Next Milestone · MuseAI-Style Proactive Companion)<br/>One-Click Mode Switch · Single Continuous Timeline · Heartbeat Loop<br/>Living Avatar & Presence · Proactive Reminder Cards · Autonomous Activity Feed"]
-
-    Bot <-->|"Click an alert to launch Agent Mode in a workspace ⇄ Hand back to Bot Mode when done"| Agent
+    Core["Qianji local engine · Harness Host<br/>Models · Scheduling · Tools and plugins"]
+    Core --> Agent["Agent workbench<br/>Project threads · Files and terminals · Git review"]
+    Core --> Bot["Bots<br/>Separate memories and chats · Groups · Periodic checks"]
+    Bot <-->|"Open workbench · Return summary"| Agent
 ```
 
-### Why Qianji Instead of a Framework Chassis (DSH) or a Cloud Bot?
+| Goal | Where to start |
+| --- | --- |
+| Explore a project, change code or review a diff | Select a workspace and open a file, Git review or terminal in the Agent workbench |
+| Follow a task over time | Pick a Bot, continue its main chat and add a scheduled task if needed |
+| Turn a repeated action into a tool | Search the plugin marketplace or build a plugin with `@qianji/client` |
 
-| Dimension | Coding Agents / Harnesses (DSH / Claude Code / Cline) | Cloud Personal Bots (MuseAI, etc.) | ⚡ Qianji (千机) |
-| :--- | :--- | :--- | :--- |
-| **Product Form** | Reactive coding tools or composable runtime frameworks requiring Node/Profile setup | Proactive companion bots, but cloud-hosted without a local IDE | **Dual-mode native desktop app**: Tauri 2 + single-file engine, click-and-run, built for `Agent ⇄ Bot` switching |
-| **Local Engineering** | Strong loops, but diff review / visual canvas / terminal often split across tools | Cannot natively inspect local repos, Git hunks, or ConPTY shells | **All-in-one split-tile workbench**: CodeMirror 6, hunk review & inline diff comments, `gh` PR loop, `Esc Esc` rewind |
-| **Visual Output** | Markdown text, diffs, and trajectory logs | Lightweight reminder & notification cards | **Dual-Engine Intelligent UI**: compose live sliders, formula charts, and isolated CSP HTML apps right inside chat |
-| **Proactive Presence** | No continuous personal timeline, Heartbeat checks, or living bot profile | Smooth proactive UX, but dependent on cloud permissions | **Foundation shipped; Bot Mode next**: always-on single host, tray/prevent-sleep, scheduler, Memory 2.0 & avatar system |
-| **Privacy & Plugins** | Extensible, but fast-moving framework APIs and steeper client plugin ergonomics | Emails, accounts, and secrets routed through cloud servers | **100% local disk + DPAPI encryption**: 22 fault-isolated UI slots, `@scope` CSS, and AI self-authoring plugins |
-
-> Qianji draws architectural inspiration from DeepSeek Harness (DSH)'s Cordis microkernel philosophy, but is **not** a DSH wrapper — it ships its own productized, Windows-native runtime and workbench while retaining lightweight compatibility for `dsh-better-sidebar` client plugins.
+Qianji draws on the Cordis microkernel design of DeepSeek Harness and supports some `dsh-better-sidebar` client plugins.
 
 ---
 
 ## 🔧 Agent Mode
-
-**Available today in v0.3**: a complete, battle-tested local workbench for engineering, research, and desktop automation.
 
 ### 1. 🎨 Intelligent UI: Live Interactive Apps Born Inside Chat
 
@@ -160,23 +163,15 @@ The right workbench is a **free-tiling multi-pane grid**: split panes vertically
 
 ---
 
-## 🤖 Bot Mode Roadmap
+<a id="-bot-mode-roadmap"></a>
 
-> **What's Next**: A one-click mode switcher into **Bot Mode** — bringing the always-on, proactive personal companion UX of tools like MuseAI to your **100% local machine**, backed by Qianji's full local toolset.
+## 🤖 Bot Mode
 
-### ✅ Already Built: The Local Bot Foundation (Shipped Today)
-- **Always-On Single Host & Prevent-Sleep**: Standalone `qianji-harness.exe`, system tray residency, and background prevent-sleep guard;
-- **Local Scheduler (`@qianji/schedule`)**: Recurring local runs with unattended permission safety gates and run history;
-- **Dual-Layer Memory 2.0 (`@qianji/memory`) & Skills**: Persistent cross-session memory and reusable `SKILL.md` routines;
-- **Perception & Action Reach**: MCP (STDIO / Streamable HTTP), per-session isolated CDP browser automation, and native Windows Computer Use;
-- **Rich Cards & Living Avatars**: `Intelligent UI` interactive widget engine + state-aware 8×9 spritesheet avatar/pet system ([appearance-extensions.md](docs/appearance-extensions.md)).
+- Select a Bot under **Bots** in the sidebar and open **主聊天** (Main chat). Each Bot has its own persona, memory, conversations and schedules. You can create a group chat or have Bots ask each other questions and hand off work.
+- In the primary Bot’s right panel, open **Heartbeat** under **预定任务** (Scheduled tasks) to review past checks or click **暂停巡检** (Pause checks). Available checks depend on the features you enable and connectors you authorize.
+- Open a space under **更多 → 资源库** (More → Library) and select **在 Agent 工作台中打开** (Open in Agent workbench). After reviewing the task, send a summary back and check it in the Bot’s main chat. Creating a space saves a local document in the Bot workspace. Configure periodic checks separately.
 
-### 🚧 Coming Next: The Bot Mode Experience
-- [ ] **One-Click `Agent ⇄ Bot` Switcher**: Toggle cleanly between project-threaded IDE workbench (`Agent Mode`) and a single continuous cross-day companion stream (`Bot Mode`), sharing one local kernel, memory, and connector layer.
-- [ ] **Heartbeat Proactive Loop**: Periodic background heartbeats (e.g., every 30 min) that quietly check your connected inbox, calendar, subscriptions, GitHub PRs/CI, or watched folders — staying silent when nothing changed and surfacing actionable reminder cards when something matters.
-- [ ] **Bot Profile & Autonomous Activity Timeline**: A dedicated right rail displaying your bot's living avatar and live status (`Connected` / `Checking`), Heartbeat & scheduled task list, and a chronological daily log of autonomous background actions.
-- [ ] **Seamless `Bot → Agent` Handoff**: Click any proactive alert or task card in Bot Mode to launch Agent Mode directly in the relevant local workspace to fix code, inspect diffs, or run tools — then post the result back into your Bot timeline.
-- [ ] **Multi-Channel Extensions**: Leverage the Host's multi-transport `ctx.ui.attach` bus and plugin architecture for voice interaction and IM bridge plugins.
+**Local and remote execution.** Local tasks depend on your PC and Qianji staying awake and running. In local computer mode, check the permissions before letting the Bot act on this PC. Remote desktop requires a second machine running execution, window control and desktop services behind a gateway. You provide those services separately. See the [remote execution node guide](docs/EXECUTION_NODE.md) in Chinese.
 
 ---
 
@@ -212,10 +207,10 @@ Every layer of Qianji is hot-pluggable (`builtin` < `user` < `workspace`) with m
 
 <div align="center">
   <img src="docs/assets/screenshot-settings.png" alt="Qianji Connectors and Full-Stack Dynamic Plugin Hub" width="100%" />
-  <sub>Unified Plugins Hub: manage core capabilities, 12 official bundled plugins, MCP servers, and live hot-reload extensions.</sub>
+  <sub>Unified Plugins Hub: manage core capabilities, bundled plugins, MCP servers, and live hot-reload extensions.</sub>
 </div>
 
-### 12 Official Bundled Plugins (`plugins/*`)
+### Bundled plugin examples (`plugins/*`)
 
 | Plugin | What It Adds | Plugin | What It Adds |
 | :--- | :--- | :--- | :--- |
@@ -232,7 +227,7 @@ Also ships out of the box with a **full MCP host** (STDIO + Streamable HTTP, aut
 
 ---
 
-## 🚀 60-Second Quick Start
+## 🛠 Build from Source
 
 ### Prerequisites
 - **Windows 10 / 11 (x64)** with **WebView2** (pre-installed on modern Windows)
@@ -297,7 +292,7 @@ Pop-Location
 
 ### 🛡️ Honest Security & Privacy Boundaries
 
-1. **100% Local + Windows DPAPI Encryption**: Sessions (`~/.qianji/sessions`) and FTS5 indices (`~/.qianji/index.sqlite`) stay strictly on disk; API keys (`secrets.dat`) and MCP secrets (`mcp-secrets.dat`) are encrypted via Windows `CryptProtectData` bound to the current OS user ([ADR 0013](docs/adr/0013-desktop-settings-and-secrets.md)).
+1. **Local data and Windows DPAPI credential encryption**: Sessions (`~/.qianji/sessions`) and FTS5 indices (`~/.qianji/index.sqlite`) stay strictly on disk; API keys (`secrets.dat`) and MCP secrets (`mcp-secrets.dat`) are encrypted via Windows `CryptProtectData` bound to the current OS user ([ADR 0013](docs/adr/0013-desktop-settings-and-secrets.md)).
 2. **4 Permission Tiers + Lightweight Sandbox**: `read-only`, `ask`, `workspace-write`, and `full-access` apply identically to `bash` and `powershell`, blocking `git push --force` by default. Non-`full-access` modes enable a lightweight Windows Job Object sandbox, and Settings exports `.wsb` (Windows Sandbox) or `.devcontainer` configs when OS-level virtualization is needed.
 3. **Explicit Plugin Trust Model ([ADR 0017](docs/adr/0017-plugin-trust-model.md))**: Enabled plugins run in-process with full user trust (no worker sandbox and no `permissions` manifest allowlist). Project plugins, configs, and project memory never load until you explicitly trust the workspace in `trusted-workspaces.json`, and revoking trust disposes the workspace fiber immediately.
 4. **Computer Use & Scheduled Task Guardrails**. Windows control uses UI Automation in a selected window by default. Unsupported actions stop. System mouse and keyboard input requires an explicit opt-in and a separate screen control session. Scheduled tasks run only while your machine and Qianji are running, auto-deny confirmation prompts, and prohibit `full-access`.
@@ -305,7 +300,7 @@ Pop-Location
 Report security vulnerabilities privately via [SECURITY.md](SECURITY.md).
 
 <details>
-<summary><b>📦 Expand: Complete Monorepo Module Matrix (36 Workspace Packages + 12 Official Plugins)</b></summary>
+<summary><b>📦 Expand: Monorepo module guide</b></summary>
 
 <br/>
 
@@ -326,7 +321,7 @@ Organized as an npm workspace (`packages/*`) with strict import boundaries enfor
 | `packages/plan`, `memory`, `hooks`, `commands`, `ui` | Capabilities | Step plans, progressive indexed Memory 2.0, lifecycle shell hooks, slash commands, and multi-transport UI bus |
 | `packages/subagents`, `mcp`, `browser`, `computer`, `schedule`, `intelligent-ui` | Extensions | Worktree subagents, STDIO/HTTP MCP host, CDP browser, Windows computer use, scheduler, and generative UI |
 | `packages/testkit` | Test Utilities | Deterministic scripted LLM providers (`ScriptedProvider`) and golden JSONL test helpers |
-| `plugins/*` | 12 Official Plugins | `question`, `permission`, `code-review`, `diagram-viewer`, `goal-tracker`, `message-actions`, `observability`, `quick-prompts`, `session-usage`, `side-chat`, `smart-rewind`, `web-preview` |
+| `plugins/*` | Plugin examples | `question`, `permission`, `code-review`, `diagram-viewer`, `goal-tracker`, `message-actions`, `observability`, `quick-prompts`, `session-usage`, `side-chat`, `smart-rewind`, `web-preview` |
 | `src/` (incl. `src/sdk/`) & `src-tauri/` | Desktop Client | React 19 + Zustand workbench, `@qianji/client` SDK (`src/sdk/`), and Tauri 2 Rust native shell |
 
 </details>
@@ -338,9 +333,9 @@ Organized as an npm workspace (`packages/*`) with strict import boundaries enfor
 | Document | Overview |
 | :--- | :--- |
 | **[System Design Document (`docs/SYSTEM_DESIGN.md`)](docs/SYSTEM_DESIGN.md)** | Full three-plane architecture, sequence diagrams, microkernel hooks, state stores, and storage layout |
-| **[Architecture Decision Records (`docs/adr/README.md`)](docs/adr/README.md)** | ADR 0001 through ADR 0022 documenting every architectural decision of the V2 Harness Host |
+| **[Architecture Decision Records (`docs/adr/README.md`)](docs/adr/README.md)** | Design decisions and trade-offs in Qianji |
 | **[Engineering & Agent Guidelines (`AGENTS.md`)](AGENTS.md)** | Module boundaries, CSS `@layer` & component budgets, closed-loop plugin workflow, and `AppSettings` checklist |
-| **[Plugin Development Guide (`skills/qianji-plugin-development/SKILL.md`)](skills/qianji-plugin-development/SKILL.md)** | All 22 client slots, `@qianji/client` SDK, `--qj-*` semantic tokens, and scaffold templates |
+| **[Plugin Development Guide (`skills/qianji-plugin-development/SKILL.md`)](skills/qianji-plugin-development/SKILL.md)** | Client slots, `@qianji/client` SDK, `--qj-*` semantic tokens, and scaffold templates |
 | **[Local Capabilities Boundary (`docs/LOCAL_CAPABILITIES.md`)](docs/LOCAL_CAPABILITIES.md)** | Local capability baseline, ongoing roadmap, and explicit non-goals |
 | **[Remote Execution Node (`docs/EXECUTION_NODE.md`)](docs/EXECUTION_NODE.md)** | Run the `gateway` command on another machine to serve Bot Mode's remote desktop (in Chinese) |
 | **[Appearance Extensions](docs/appearance-extensions.md) · [Codex UI Reference](docs/CODEX_UI_REFERENCE.md)** | Custom theme/avatar/spritesheet pet formats and visual restraint & interaction design references |
@@ -356,6 +351,6 @@ Organized as an npm workspace (`packages/*`) with strict import boundaries enfor
 
 Licensed under the [Apache License 2.0](LICENSE) · Third-party notices in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
 
-Excited about a **100% local-first dual-mode Agent ⇄ Bot desktop environment**? Drop a ⭐ **Star** to follow the roadmap!
+Give Qianji a ⭐ **Star** to follow future updates.
 
 </div>

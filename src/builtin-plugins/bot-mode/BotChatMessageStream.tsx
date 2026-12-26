@@ -217,15 +217,18 @@ export function BotChatMessageStream(props: {
                 </div>
               </div>
               {apr.summary && <p className="qj-bot-inline-approval-desc">{apr.summary}</p>}
+              {apr.deliveryStartedAt !== undefined && (
+                <p className="qj-bot-inline-approval-desc" role="status">尚未收到回执，请核对发送记录。关闭本项不会撤回已发出的内容。</p>
+              )}
               <div className="qj-bot-inline-approval-actions">
                 <button
                   type="button"
                   data-testid={`chat-approve-btn-${apr.id}`}
                   className="qj-primary-pill-btn"
-                  disabled={pendingActions.includes("approval:" + apr.id)}
+                  disabled={apr.deliveryStartedAt !== undefined || pendingActions.includes("approval:" + apr.id)}
                   onClick={() => onResolveApproval(apr.id, "approved")}
                 >
-                  {pendingActions.includes("approval:" + apr.id) ? "处理中…" : "批准并执行"}
+                  {pendingActions.includes("approval:" + apr.id) ? "处理中…" : apr.deliveryStartedAt !== undefined ? "请勿重复发送" : "批准并执行"}
                 </button>
                 <button
                   type="button"
@@ -234,7 +237,7 @@ export function BotChatMessageStream(props: {
                   disabled={pendingActions.includes("approval:" + apr.id)}
                   onClick={() => onResolveApproval(apr.id, "denied")}
                 >
-                  拒绝
+                  {apr.deliveryStartedAt !== undefined ? "关闭此项" : "拒绝"}
                 </button>
               </div>
             </div>

@@ -2,17 +2,17 @@
 
 ![千机 (Qianji) 品牌横幅](docs/assets/hero-banner.svg)
 
-<h3>一个 100% 本地微内核，一键切换两种形态<br/>Agent 形态专注工程创造 ⇄ Bot 形态主动陪伴值守</h3>
+<h3>千机桌面助手<br/>在 Agent 工作台处理项目，用分身跟进日常任务</h3>
 
 <p>
-  <sub>零 Node.js / 外部 CLI 依赖 · 无云端账号与遥测 · Tauri 2 原生桌面 · 全栈热重载插件体系</sub>
+  <sub>安装版自带本地引擎 · 可连接本地或远程模型 · 支持热重载插件</sub>
 </p>
 
 <p>
   <a href="https://github.com/Llllviaaaa/Qianji/stargazers"><img src="https://img.shields.io/github/stars/Llllviaaaa/Qianji?style=flat-square&logo=github&color=0969da" alt="GitHub Stars" /></a>
   <a href="https://github.com/Llllviaaaa/Qianji/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Llllviaaaa/Qianji/ci.yml?branch=master&style=flat-square&logo=githubactions&logoColor=white&label=CI" alt="CI Status" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-2563eb?style=flat-square" alt="License: Apache-2.0" /></a>
-  <a href="#-60-秒快速开始"><img src="https://img.shields.io/badge/Platform-Windows_10%2F11_(x64)-0078D6?style=flat-square&logo=windows&logoColor=white" alt="Platform: Windows" /></a>
+  <a href="#-windows-快速开始"><img src="https://img.shields.io/badge/Platform-Windows_10%2F11_(x64)-0078D6?style=flat-square&logo=windows&logoColor=white" alt="Platform: Windows" /></a>
   <a href="docs/SYSTEM_DESIGN.md"><img src="https://img.shields.io/badge/Stack-Tauri_2_%2B_React_19_%2B_Bun-6E56CF?style=flat-square" alt="Stack" /></a>
 </p>
 
@@ -21,12 +21,13 @@
 </p>
 
 <p>
+  <a href="#-windows-快速开始">快速开始</a> ·
   <a href="#-一核双态愿景">一核双态</a> ·
-  <a href="#-agent-形态">Agent 形态（已可用）</a> ·
-  <a href="#-bot-形态路线图">Bot 形态（路线图）</a> ·
+  <a href="#-agent-形态">Agent 工作台</a> ·
+  <a href="#-分身-bot">分身 Bot</a> ·
   <a href="#-高频指令速查">指令速查</a> ·
   <a href="#-插件与连接器生态">插件生态</a> ·
-  <a href="#-60-秒快速开始">快速开始</a> ·
+  <a href="#-从源码构建">从源码构建</a> ·
   <a href="#-架构与安全隐私">架构与安全</a> ·
   <a href="#-文档导航">文档导航</a>
 </p>
@@ -35,48 +36,50 @@
 
 <img src="docs/assets/screenshot-workbench.png" alt="千机 Agent 形态主工作台：对话流内实时生成交互式模拟器，右侧分屏并排展示 Git 行内批注审查与 CodeMirror 6 代码空间" width="100%" />
 
-<sub><b>当前已落地的 Agent 形态</b>：对话内实时交互模拟器 + 右侧上下分屏工作台（Git Diff 行内批注 + CodeMirror 6 与文件树），全部运行在本地原生窗口内</sub>
+<sub>Agent 工作台可以在聊天旁并排查看 Git 差异、代码和文件树。</sub>
 
 </div>
 
 ---
 
+<a id="-60-秒快速开始"></a>
+
+## 🚀 Windows 快速开始
+
+1. **安装千机**。在 Windows 10 或 11 x64 上，打开 [GitHub 最新发布页](https://github.com/Llllviaaaa/Qianji/releases/latest)，从 Assets 下载文件名以 `_x64-setup.exe` 结尾的安装包，或选用 `.msi`，二选一即可。桌面版需要 WebView2，安装包已包含运行引擎，无需另装 Node.js、Bun 或 Rust。
+2. **连接模型**。打开「设置 → 模型」，展开服务商，按提示填写 API 密钥，点「保存并启用」。已有兼容的本地模型服务时，先启动服务，再选择对应预设或「添加自定义提供商」，核对接口协议、API 地址和模型 ID。
+3. **测试连接**。展开显示「已启用」的服务商，点「测试连接」。若失败，按提示检查密钥、服务地址和模型访问权限。通过后点「返回应用」，在输入框右下角选择模型。
+4. **试一次文件整理**。在一个新文件夹里放一份不含敏感信息的 `notes.txt`，写下几条带日期的待办。点左侧工作区旁的「打开项目文件夹」，选择该文件夹，把输入框下方的权限设为「只读」，发送下方请求。对照原文检查日期、事项和引文。
+
+> 请读取 notes.txt，按日期从近到远列出待办，每条附上对应原文。没有写日期的放在最后。
+
+千机在本机运行。选择远程模型时，请求和相关文件内容可能发给该服务商。请在模型设置里填写密钥，避免把密钥发到聊天里。
+
+---
+
 ## 🌓 一核双态愿景
 
-今天的 AI 工具大多被割裂成了两半：
-
-- **工程 Agent / Harness 框架**（如 Claude Code、Cline、DeepSeek Harness）：擅长改代码、跑工具，但永远是**被动触发、按任务起会话**；用完就关，没有常驻个人形象，也不会在后台替你盯着世界、有事主动找你。
-- **云端个人 Bot 伴侣**（如 MuseAI）：有连续跨天对话、Heartbeat 周期巡检和主动提醒卡片，体验很贴心，但**隐私、邮件和凭据都要交给云端**，也干不了本地 IDE、Git 审查、Worktree 并行开发和真实终端的硬核工程活。
-
-**千机（Qianji）想把这两半合而为一**：用一个 100% 本地常驻的微内核引擎（`qianji-harness.exe`），共享同一套长期记忆、MCP 连接器、技能、浏览器/桌面控制与热重载插件，在上层提供**可一键切换的两种工作形态**：
+在同一个窗口中，选工作区可以处理项目，选分身可以继续对话。比如先在分身里整理一份项目清单，再到 Agent 工作台查看文件和改动，最后把处理结果带回分身。
 
 ```mermaid
 flowchart TB
-    Core["千机本地微内核 · Harness Host (100% Local + Windows DPAPI)<br/>统一记忆 2.0 · 定时调度 · MCP 连接器 · 浏览器/桌面控制 · 虚拟形象 · 全栈动态插件"]
-
-    Core --> Agent["🔧 Agent 形态（已落地 · 专注创造与工程）<br/>按项目分线程 · 自由分屏 IDE · Git 审查<br/>Worktree 子代理 · Intelligent UI 画布 · ConPTY 终端"]
-    Core --> Bot["🤖 Bot 形态（下一阶段 · 类似 MuseAI 主动陪伴）<br/>一键形态切换 · 单一跨天连续时间线 · Heartbeat 周期心跳<br/>虚拟形象与在线状态 · 主动提醒卡片 · 自主行动时间轴"]
-
-    Bot <-->|"收到告警一键拉起工作区干活 ⇄ 干完交回后台继续值守"| Agent
+    Core["千机本地引擎 · Harness Host<br/>模型连接 · 定时调度 · 工具与插件"]
+    Core --> Agent["Agent 工作台<br/>项目会话 · 文件与终端 · Git 审查"]
+    Core --> Bot["分身 Bot<br/>独立记忆与会话 · 群聊 · 定期巡检"]
+    Bot <-->|"打开工作台 · 回传摘要"| Agent
 ```
 
-### 为什么选千机，而不是纯框架底座（如 DSH）或云端 Bot？
+| 想做的事 | 从哪里开始 |
+| --- | --- |
+| 看项目结构、改代码、核对差异 | 选择工作区，在 Agent 工作台打开文件、Git 审查或终端 |
+| 跟进一件长期事项 | 选择分身，在主聊天继续上次的对话，按需添加预定任务 |
+| 把重复操作做成工具 | 在插件市场查找扩展，或用 `@qianji/client` 开发插件 |
 
-| 对比维度 | 工程框架 / CLI (DSH / Claude Code / Cline) | 云端个人 Bot (MuseAI 等) | ⚡ 千机 (Qianji) |
-| :--- | :--- | :--- | :--- |
-| **产品形态** | 被动触发的 Agent 工具或可编程框架底座，常需 Node / Profile 配置 | 主动陪伴的云端聊天 Bot，但缺少本地研发工作台 | **一核双态原生桌面应用**：Tauri 2 + 单文件引擎，双击即用，面向 `Agent ⇄ Bot` 一键切换 |
-| **本地硬核研发力** | 强在代码循环，IDE 审查/画布/终端体验往往割裂或靠外部插件拼装 | 几乎无法深入操作本机仓库、Git Hunk 与本地终端 | **一体化自由分屏工作台**：CodeMirror 6、Hunk 审查与行内批注、`Esc Esc` 时光机、真终端 |
-| **可视化交互** | 以 Markdown 文本和轨迹日志为主 | 轻量提醒与消息卡片为主 | **Intelligent UI 双引擎**：对话里直接长出可调滑块、实时公式图表与隔离 CSP HTML 微应用 |
-| **主动值守与陪伴** | 缺少常驻个人时间线、Heartbeat 心跳与分身档案 | 体验成熟，但受限于云端权限与网络环境 | **底座已就绪，Bot 形态演进中**：单进程常驻托盘防休眠、定时任务、双层记忆、桌宠/形象系统已落地 |
-| **隐私与扩展性** | 本地可编程，但上游框架演进快、客户端容错门槛偏高 | 账号、邮箱、上下文与密钥依赖云端服务 | **100% 本地硬盘 + DPAPI 加密**：22 个故障隔离 UI 插槽、CSS `@scope` 沙箱，支持让 AI 现场热写插件 |
-
-> 千机在架构上致敬并借鉴了 DeepSeek Harness（DSH）基于 Cordis 的微内核插件化思想，但并非 DSH 套壳——我们自研了面向 Windows 桌面端深度打磨的产品化运行时与原生工作台，同时轻量兼容部分 `dsh-better-sidebar` 纯前端插件。
+千机的插件架构借鉴了 DeepSeek Harness 的 Cordis 微内核设计，并兼容部分 `dsh-better-sidebar` 前端插件。
 
 ---
 
 ## 🔧 Agent 形态
-
-**当前 v0.3 已完整交付 Agent 形态与全套本地底座**，开箱即可承担真实的日常工程、研究与自动化任务。
 
 ### 1. 🎨 Intelligent UI：对话里直接“长出”可交互应用
 
@@ -160,23 +163,15 @@ flowchart TB
 
 ---
 
-## 🤖 Bot 形态路线图
+<a id="-bot-形态路线图"></a>
 
-> **我们的下一步**：在已稳固的本地 Harness Host 之上，推出顶部/侧栏一键切换的 **Bot 形态**（参考 MuseAI 的常驻伴侣交互范式，但 **100% 本地运行、数据归你所有、且能随时调用本机工程能力**）。
+## 🤖 分身 Bot
 
-### ✅ 已就位的 Bot 底层积木（当前版本已包含）
-- **单进程常驻与防休眠**：独立 `qianji-harness.exe` + 系统托盘常驻 + 后台防系统休眠线程；
-- **本地定时调度引擎（`@qianji/schedule`）**：支持周期任务、无人值守安全权限快照与运行历史追踪；
-- **双层长期记忆（`@qianji/memory`）与技能体系**：支持跨会话持久化记忆与可复用 `SKILL.md` 流程；
-- **感知与行动触手**：MCP（STDIO / Streamable HTTP）、按会话隔离的 CDP 浏览器自动化、Windows 原生桌面控制；
-- **交互卡片与虚拟形象底座**：`Intelligent UI` 交互卡片引擎 + 8×9 状态感知精灵图桌宠/虚拟形象扩展规范（[appearance-extensions.md](docs/appearance-extensions.md)）。
+- 在左侧 **Bots** 里选择分身，打开「主聊天」。每个分身有自己的身份、记忆、会话和预定任务。需要多个分身协作时，可以创建群聊，或让分身之间提问、转交任务。
+- 在主分身右侧的「预定任务」里打开 **Heartbeat**，查看巡检记录或选择「暂停巡检」。实际可检查的内容取决于已启用的功能和已授权的连接器。
+- 从「更多 → 资源库」打开一个空间，点「在 Agent 工作台中打开」。处理完后从工作台回传摘要，再到分身主聊天核对结果。创建空间会在分身工作区保存本地文档，自动巡检需要另外配置。
 
-### 🚧 下一阶段演进方向（Bot 形态上层体验）
-- [ ] **Agent ⇄ Bot 一键形态切换**：在「按工作区分线程 + IDE 分屏」与「单一跨天连续个人对话流」之间无感切换，共享同一套底层引擎、记忆与连接器。
-- [ ] **Heartbeat 周期心跳巡检**：类似每 30 分钟一次的静默心跳，在后台自动检查你关心的邮件、日程、订阅续费、GitHub PR/CI 或项目变动——无事静默，有重要事件才主动推消息与提醒卡片。
-- [ ] **右侧「分身档案 & 自主行动时间轴」**：展示自定义虚拟形象与实时连接状态、Heartbeat / 预定任务列表，以及按日期归档的后台自主行动记录（查了哪条记忆、建了什么提醒、做了哪些检查）。
-- [ ] **Bot → Agent 一键接力**：在 Bot 形态里点击一条主动告警或待办卡片，直接拉起对应本地仓库的 Agent 形态写代码、审 Diff、提 PR，完成后自动把结果回写到 Bot 时间线。
-- [ ] **多通道交互延伸**：依托 Host 现有的多传输交互总线（`ctx.ui.attach`）与插件体系，探索语音交互与 IM 消息桥接插件。
+**本机与远程执行**。本机任务依赖电脑和千机处于运行状态。分身里的本地电脑模式会在这台电脑上执行操作，请核对所选权限。使用远程桌面时，需要另一台机器提供执行、窗口控制和桌面服务，再配置网关。安装包不附带这些远程服务。详见[远程执行节点](docs/EXECUTION_NODE.md)。
 
 ---
 
@@ -215,10 +210,10 @@ flowchart TB
 
 <div align="center">
   <img src="docs/assets/screenshot-settings.png" alt="千机连接器与全栈动态插件中心" width="100%" />
-  <sub>统一插件中心：一站式管理核心能力、12 个官方功能插件、MCP 服务桥接与第三方热重载扩展</sub>
+  <sub>统一插件中心：一站式管理核心能力、官方功能插件、MCP 服务桥接与第三方热重载扩展</sub>
 </div>
 
-### 12 个开箱即用的官方插件 (`plugins/*`)
+### 官方插件示例 (`plugins/*`)
 
 | 官方插件 | 能力速览 | 官方插件 | 能力速览 |
 | :--- | :--- | :--- | :--- |
@@ -235,7 +230,7 @@ flowchart TB
 
 ---
 
-## 🚀 60 秒快速开始
+## 🛠 从源码构建
 
 ### 环境要求
 - **Windows 10 / 11 (x64)**（已预装 WebView2）
@@ -300,7 +295,7 @@ Pop-Location
 
 ### 🛡️ 诚实的安全与隐私边界
 
-1. **100% 本地存储 + DPAPI 加密**：会话（`~/.qianji/sessions`）、FTS5 索引（`~/.qianji/index.sqlite`）全部落盘本地；API Key（`secrets.dat`）与 MCP 凭据（`mcp-secrets.dat`）通过 Windows `CryptProtectData` 按当前登录用户加密，配置里不存明文密钥（[ADR 0013](docs/adr/0013-desktop-settings-and-secrets.md)）。
+1. **本地存储与凭据加密**：会话（`~/.qianji/sessions`）、FTS5 索引（`~/.qianji/index.sqlite`）全部落盘本地；API Key（`secrets.dat`）与 MCP 凭据（`mcp-secrets.dat`）通过 Windows `CryptProtectData` 按当前登录用户加密，配置里不存明文密钥（[ADR 0013](docs/adr/0013-desktop-settings-and-secrets.md)）。
 2. **四档权限门禁 + 轻量沙箱**：`read-only` / `ask` / `workspace-write` / `full-access` 四档策略对 `bash` 与 `powershell` 完全一致，默认禁止 `git push --force`；非全权模式启用 Windows Job Object 轻量沙箱，需要 OS 级强隔离时可在设置中一键导出 `.wsb`（Windows Sandbox）或 `.devcontainer`。
 3. **透明的插件信任模型（[ADR 0017](docs/adr/0017-plugin-trust-model.md)）**：启用的插件与宿主同进程运行并具备完整用户权限（无运行时沙箱与 `permissions` 白名单）；项目级插件、配置与记忆必须经用户显式信任（`trusted-workspaces.json`）才会加载，撤销信任即刻释放隔离 Fiber。
 4. **桌面控制与定时任务护栏**。桌面观察只读，默认在开始控制窗口前询问一次。不支持后台操作时会停止。只有手动开启本机键鼠权限并选择全屏控制，才会使用系统鼠标和键盘。定时任务仅在本机运行期间触发，自动拒绝确认请求且禁止 `full-access`。
@@ -308,7 +303,7 @@ Pop-Location
 如发现安全漏洞，请遵循 [SECURITY.md](SECURITY.md) 私密报告。
 
 <details>
-<summary><b>📦 展开查看：Monorepo 完整模块矩阵（36 个工作区包 + 12 个官方插件）</b></summary>
+<summary><b>📦 展开查看：Monorepo 模块速查</b></summary>
 
 <br/>
 
@@ -329,7 +324,7 @@ Pop-Location
 | `packages/plan`, `memory`, `hooks`, `commands`, `ui` | 基础能力插件 | 分步计划追踪、渐进式双层记忆 2.0、生命周期脚本钩子、斜杠命令总线与多传输交互通道 |
 | `packages/subagents`, `mcp`, `browser`, `computer`, `schedule`, `intelligent-ui` | 高阶扩展插件 | Worktree 子代理、STDIO/HTTP MCP 客户端、CDP 浏览器、Windows 桌面控制、定时调度与生成式 UI |
 | `packages/testkit` | 测试工具包 | 确定性脚本化 LLM Mock 提供商（`ScriptedProvider`）与黄金日志测试辅助 |
-| `plugins/*` | 12 个官方内置插件 | `question`、`permission`、`code-review`、`diagram-viewer`、`goal-tracker`、`message-actions`、`observability`、`quick-prompts`、`session-usage`、`side-chat`、`smart-rewind`、`web-preview` |
+| `plugins/*` | 官方插件示例 | `question`、`permission`、`code-review`、`diagram-viewer`、`goal-tracker`、`message-actions`、`observability`、`quick-prompts`、`session-usage`、`side-chat`、`smart-rewind`、`web-preview` |
 | `src/`（含 `src/sdk/`）& `src-tauri/` | 桌面客户端 | React 19 + Zustand 工作台、`@qianji/client` SDK（`src/sdk/`）与 Tauri 2 Rust 原生壳层 |
 
 </details>
@@ -341,9 +336,9 @@ Pop-Location
 | 文档 | 内容说明 |
 | :--- | :--- |
 | **[完整系统设计文档 (`docs/SYSTEM_DESIGN.md`)](docs/SYSTEM_DESIGN.md)** | 总体三平面架构、核心子系统序列图、微内核扩展点、前端状态树与本地数据落盘规范 |
-| **[架构决策记录 (`docs/adr/README.md`)](docs/adr/README.md)** | ADR 0001 至 ADR 0022，完整记录 V2 Harness Host 的每一次架构演进与取舍 |
+| **[架构决策记录 (`docs/adr/README.md`)](docs/adr/README.md)** | 千机架构演进与设计取舍 |
 | **[仓库工程与 Agent 规范 (`AGENTS.md`)](AGENTS.md)** | 模块边界、CSS `@layer` 与组件体积预算、插件闭环工作流及 `AppSettings` 三端清单 |
-| **[千机插件开发指南 (`skills/qianji-plugin-development/SKILL.md`)](skills/qianji-plugin-development/SKILL.md)** | 22 个客户端插槽、`@qianji/client` SDK、`--qj-*` 语义令牌与插件脚手架模板 |
+| **[千机插件开发指南 (`skills/qianji-plugin-development/SKILL.md`)](skills/qianji-plugin-development/SKILL.md)** | 客户端插槽、`@qianji/client` SDK、`--qj-*` 语义令牌与插件脚手架模板 |
 | **[本地能力边界 (`docs/LOCAL_CAPABILITIES.md`)](docs/LOCAL_CAPABILITIES.md)** | 本地核心能力基线、持续演进方向与明确不做的范围边界 |
 | **[远程执行节点 (`docs/EXECUTION_NODE.md`)](docs/EXECUTION_NODE.md)** | 用 `gateway` 命令在另一台机器上搭建 Bot「远程桌面」节点 |
 | **[外观扩展](docs/appearance-extensions.md) · [Codex UI 参考](docs/CODEX_UI_REFERENCE.md)** | 自定义主题与状态感知精灵图虚拟形象/桌宠格式、工作台交互参考 |
@@ -359,6 +354,6 @@ Pop-Location
 
 基于 [Apache License 2.0](LICENSE) 开源发布 · 第三方组件声明请参阅 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
 
-如果你也期待 **100% 本地运行的 Agent ⇄ Bot 双形态桌面环境**，欢迎点一个 ⭐ **Star** 关注后续演进！
+欢迎点 ⭐ **Star** 关注千机的后续更新！
 
 </div>
