@@ -16,6 +16,7 @@ import {
 } from "@qianji/client-slots";
 import { errorMessage, sameLocalPath } from "@qianji/protocol";
 
+import { HomeModelSetup } from "./HomeModelSetup";
 import { sendHomeDraft } from "./sendHomeDraft";
 
 const NOOP_UNSUB = (): void => undefined;
@@ -295,6 +296,8 @@ export function CoreHomeStage(props: SlotComponentProps<CoreShellStageProps, "se
                   fallback={<DefaultHomeComposerFallback onSend={handleSendFromHome} />}
                 />
               </div>
+
+              <HomeModelSetup ctx={ctx} />
 
               {showQuickActions && (
                 <div className="dsh-home-starters" aria-label="快捷指令建议">
