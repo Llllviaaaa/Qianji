@@ -60,11 +60,16 @@ test("market install, open, manage, update an older disabled copy, enable and un
   await expect(managed).toContainText("插件市场");
   await managed.getByRole("switch").click();
   await expect(managed).toContainText("已停用");
+  const notice = app.locator(".plugins-notice");
+  await expect(notice).toContainText("已停用");
 
   const manifest = join(harness.dataDir, "plugins", "text-workshop", "package.json");
   const source = JSON.parse(readFileSync(manifest, "utf8"));
   writeFileSync(manifest, JSON.stringify({ ...source, version: "0.0.1" }));
   await app.getByRole("button", { name: "插件市场", exact: true }).click();
+  await expect(app.getByRole("region", { name: "插件市场", exact: true })).toBeVisible();
+  // Check immediately: waiting for the old notice to fade would hide a mid-click layout shift.
+  expect(await notice.count()).toBe(0);
   await expect(workshop).toContainText(`v0.0.1 → v${source.version}`);
   await workshop.getByRole("button", { name: "更新 文本工坊" }).click();
   const changes = app.getByRole("region", { name: "更新差异" });

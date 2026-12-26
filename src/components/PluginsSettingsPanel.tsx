@@ -199,7 +199,8 @@ export function PluginsSettingsPanel({
         onRunTask={(task) => state.actionMutation.mutate(task)}
       />}
 
-          <AnimatePresence initial={false}>
+          {/* A notice exiting in the old tab must not shift controls in the new tab mid-click. */}
+          <AnimatePresence key={market ? "market" : "management"} initial={false}>
             {state.notice !== null && (
               <motion.div
                 className={`plugins-notice ${state.notice.kind}`}
