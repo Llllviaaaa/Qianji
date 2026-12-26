@@ -134,6 +134,19 @@ describe("Bot handoff delivery", () => {
     expect(activities()).toEqual([receipt]);
   });
 
+  it("shows the reviewed result without earlier tools, later messages or inferred patrol steps", async () => {
+    const { store, session, activities } = await start();
+    session.append("tool-call", { callId: "old", name: "read", args: { path: "other" } });
+    await store.createSpace("巡检记录");
+    const first = await store.completeHandoff({ ...submission, title: "巡检记录" });
+    await store.completeHandoff({ ...submission, requestId: "next", summary: "另一份摘要" });
+    const trace = await store.getActivityTrace({ activityId: first.id });
+    expect(trace.summary).toBe(submission.summary);
+    expect(trace.steps.map(step => step.kind)).toEqual(["start", "done"]);
+    expect(activities().some(item => item.kind === "space")).toBe(true);
+    expect(first.turnStartSeq).toBe(first.turnEndSeq);
+  });
+
   it("refuses changed content with an already delivered request id", async () => {
     const { store, activities, replies } = await start();
     await store.completeHandoff(submission);

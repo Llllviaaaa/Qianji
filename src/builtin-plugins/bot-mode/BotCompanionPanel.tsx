@@ -368,7 +368,8 @@ export function BotCompanionPanel({ ctx }: { readonly ctx?: Context }): ReactEle
                                     className="qj-sheet-handoff-quick-btn"
                                     title="在 Agent 工作台中打开"
                                     aria-label={`在工作台中打开 ${it.title}`}
-                                    onClick={() => ctrl.triggerHandoff(handoff)}
+                                    onClick={() => ctrl.triggerHandoff(it.sessionId && it.sessionId !== snapshot.mainSessionId
+                                      ? { ...handoff, returnSessionId: it.sessionId } : handoff)}
                                   >
                                     <ArrowUpRight size={14} />
                                   </button>

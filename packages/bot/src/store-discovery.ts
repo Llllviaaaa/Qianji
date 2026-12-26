@@ -52,6 +52,7 @@ export function appendActivityRecord(
     kind?: BotActivityKind;
     status?: BotActivityStatus;
     sessionId?: string;
+    messageSeq?: number;
     steps?: BotActivityTraceStep[];
   },
 ): BotActivityEntry {
@@ -70,6 +71,7 @@ export function appendActivityRecord(
     status: input.status ?? "completed",
     ...(input.kind ? { kind: input.kind } : {}),
     ...(input.sessionId ? { sessionId: input.sessionId } : {}),
+    ...(input.messageSeq !== undefined ? { turnStartSeq: input.messageSeq, turnEndSeq: input.messageSeq } : {}),
     ...(input.steps ? { steps: input.steps } : {}),
   };
   return upsertActivityEntry(st, entry, now);

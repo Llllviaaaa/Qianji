@@ -223,7 +223,7 @@ export function regroupAndSanitizeActivities(
   for (const orphan of orphanSideEffects) {
     const parent = kept.find(
       (it) =>
-        it.sessionId !== undefined &&
+        it.sessionId !== undefined && it.kind !== "system" &&
         Math.abs((it.createdAt || 0) - (orphan.createdAt || 0)) <= 90_000,
     );
     if (parent !== undefined) {

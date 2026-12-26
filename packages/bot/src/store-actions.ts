@@ -344,17 +344,19 @@ export async function completeBotHandoffRecord(
   // The event and its key share a single JSONL append. If the process stopped
   // before saving the activity, a retry can safely repair just that record.
   const prior = deliveryId && session.events.find(e => e.type === "assistant" && e.data.deliveryId === deliveryId);
+  let seq: number;
   if (prior && prior.type === "assistant") {
+    seq = prior.seq;
     const first = prior.data.content[0];
     if (first?.type !== "text" || first.text !== text) throw new Error("这次回传已保存，请核对原消息");
   } else {
-    session.append("assistant", {
+    seq = session.append("assistant", {
       ...(deliveryId ? { deliveryId } : {}),
       content: [{ type: "text", text }],
       model: SYNTHETIC_BOT_MODEL,
       usage: ZERO_USAGE,
       stop: "stop",
-    });
+    }).seq;
   }
   await session.flush();
   if (side) {
@@ -373,6 +375,10 @@ export async function completeBotHandoffRecord(
   return appendActivityRecord(st, {
     ...(deliveryId ? { id: deliveryId } : {}),
     sessionId: targetId,
+    messageSeq: seq,
+    kind: "system",
+    statusTitle: "已回传",
+    finishMessage: params.summary,
     title: params.title?.trim() || "完成 Agent 工作台接力回传",
     description: params.summary,
   });

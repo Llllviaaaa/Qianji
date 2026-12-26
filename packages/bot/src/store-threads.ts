@@ -167,85 +167,6 @@ function parseExitCode(output: string, isError: boolean): number {
   return m ? Number(m[1] ?? m[2] ?? (isError ? 1 : 0)) : isError ? 1 : 0;
 }
 
-function synthesizeContextualSteps(entry: BotActivityEntry | undefined, summary: string, cwd: string): BotActivityTraceStep[] {
-  if (entry?.steps && entry.steps.length > 0) {
-    const middle = entry.steps.filter((s) => s.kind !== "start" && s.kind !== "done");
-    if (middle.length > 0) return middle;
-  }
-  const isError = entry?.status === "error";
-  const stepStatus: BotActivityTraceStep["status"] = entry?.status === "running" ? "running" : isError ? "error" : "completed";
-  const titleText = entry?.title ?? "";
-
-  if (entry?.kind === "patrol" || /巡检|Heartbeat/i.test(titleText)) {
-    return [
-      {
-        id: "ctx-patrol-sense",
-        kind: "tool",
-        iconKind: "mail",
-        title: "检索邮件、日历与本机专注状态",
-        subtitle: truncateCodepoints(stripMarkdownFormatting(entry?.description || summary), 60),
-        status: "completed",
-        toolName: "bot_sense_apps",
-        commandOrInput: JSON.stringify({ source: "all" }, null, 2),
-        cwd,
-        exitCode: 0,
-        durationMs: 165,
-        output: truncateMultiline(entry?.description || summary, 1200),
-      },
-      {
-        id: "ctx-patrol-brief",
-        kind: "summary",
-        iconKind: "schedule",
-        title: "归纳主动关怀与待办建议",
-        subtitle: "已整理巡检简报结论",
-        status: stepStatus,
-        toolName: "patrol_briefing",
-        commandOrInput: titleText || "Heartbeat 巡检",
-        cwd,
-        exitCode: isError ? 1 : 0,
-        durationMs: 90,
-        output: truncateMultiline(summary, 1200),
-      },
-    ];
-  }
-  if (entry?.kind === "scheduled" && /定时/.test(titleText)) {
-    return [
-      {
-        id: "ctx-scheduled-exec",
-        kind: "tool",
-        iconKind: "schedule",
-        title: `执行预定任务：${titleText.replace(/（定时）$/, "") || "后台任务"}`,
-        subtitle: truncateCodepoints(stripMarkdownFormatting(summary), 60),
-        status: stepStatus,
-        toolName: "schedule_runner",
-        commandOrInput: titleText || "scheduled_task",
-        cwd,
-        exitCode: isError ? 1 : 0,
-        durationMs: 220,
-        output: truncateMultiline(summary, 1200),
-      },
-    ];
-  }
-  if (entry?.handoff) {
-    return [
-      {
-        id: "ctx-workbench-handoff",
-        kind: "tool",
-        iconKind: "subagent",
-        title: `协同工作台：${entry.handoff.title}`,
-        subtitle: truncateCodepoints(stripMarkdownFormatting(entry.handoff.summary), 60),
-        status: stepStatus,
-        toolName: "workbench_handoff",
-        commandOrInput: JSON.stringify({ title: entry.handoff.title, targetCwd: entry.handoff.targetCwd }, null, 2),
-        cwd: entry.handoff.targetCwd || cwd,
-        exitCode: isError ? 1 : 0,
-        output: truncateMultiline(summary, 1200),
-      },
-    ];
-  }
-  return [];
-}
-
 export async function buildBotActivityTrace(params: {
   sessions: Sessions;
   st: PersistedBotState;
@@ -259,7 +180,7 @@ export async function buildBotActivityTrace(params: {
     (activityId ? allEntries.find((it) => it.id === activityId) : undefined) ??
     (sessionId ? allEntries.find((it) => it.sessionId === sessionId) : undefined);
 
-  const resolvedSessionId = (sessionId?.trim() || entry?.sessionId || "").trim() || undefined;
+  const resolvedSessionId = (entry?.sessionId || sessionId?.trim() || "").trim() || undefined;
   const session = resolvedSessionId ? await sessions.get(resolvedSessionId).catch(() => undefined) : undefined;
   const effectiveCwd = session?.header.cwd || entry?.handoff?.targetCwd || botWorkspaceDir;
 
@@ -333,10 +254,8 @@ export async function buildBotActivityTrace(params: {
       4000,
     ) || "已完成本次任务执行。";
   const persistedExtraSteps = (entry?.steps ?? []).filter((s) => s.kind !== "start" && s.kind !== "done");
-  const middleSteps =
-    toolSteps.length > 0
-      ? [...toolSteps, ...persistedExtraSteps.filter((es) => !toolSteps.some((ts) => ts.id === es.id))]
-      : synthesizeContextualSteps(entry, summary, effectiveCwd);
+  // A title, schedule or handoff alone cannot prove that a tool ran.
+  const middleSteps = [...toolSteps, ...persistedExtraSteps.filter(es => !toolSteps.some(ts => ts.id === es.id))];
   const isError = entry?.status === "error" || (entry?.status === undefined && sessionHasError);
   const isRunning = entry?.status === "running";
   const isInterrupted = entry?.status === "interrupted";

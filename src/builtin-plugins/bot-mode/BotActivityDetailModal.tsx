@@ -407,15 +407,15 @@ export function BotActivityDetailModal({ ctx }: { readonly ctx?: Context }): Rea
                 className="qj-muse-blue-pill-btn sm"
                 onClick={() => {
                   closeModal();
-                  ctrl.triggerHandoff(
-                    mergedEntry.handoff ?? {
-                      id: `activity-${mergedEntry.id}`,
-                      title: mergedEntry.title,
-                      kindLabel: "执行记录",
-                      summary: headerSubtitle || mergedEntry.title,
-                      targetCwd: snapshot.botCwd || "",
-                    },
-                  );
+                  const task = mergedEntry.handoff ?? {
+                    id: `activity-${mergedEntry.id}`,
+                    title: mergedEntry.title,
+                    kindLabel: "执行记录",
+                    summary: headerSubtitle || mergedEntry.title,
+                    targetCwd: snapshot.botCwd || "",
+                  };
+                  ctrl.triggerHandoff(resolvedSessionId && resolvedSessionId !== snapshot.mainSessionId
+                    ? { ...task, returnSessionId: resolvedSessionId } : task);
                 }}
               >
                 <span>在 Agent 工作台中打开</span>

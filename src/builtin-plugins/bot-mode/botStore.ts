@@ -149,7 +149,8 @@ export function useBotController(ctx?: Context) {
       botDataStore.set((prev) => ({
         ...prev, pendingApprovals: prev.pendingApprovals.filter((a) => a.id !== id),
       }));
-      navigationService?.showToast(decision === "approved" ? "已批准请求" : "已拒绝请求", "info");
+      const closed = res.resolved.timeLabel === "已关闭";
+      navigationService?.showToast(closed ? "已关闭，请核对发送记录" : decision === "approved" ? "已批准请求" : "已拒绝请求", "info");
       await refresh();
     }, [mutate, navigationService, refresh, rpcService],
   );
@@ -319,7 +320,12 @@ export function useBotController(ctx?: Context) {
         navigationService?.showToast("正在连接分身，请稍后再试", "warning");
         return;
       }
-      navigationService?.beginBotHandoff({ ...payload, ...(botId ? { botId } : {}), mainSessionId, targetCwd: cwd });
+      const returnSessionId = payload.returnSessionId ?? (payload.targetSessionFile?.startsWith("bot-harness:")
+        ? payload.targetSessionFile.slice("bot-harness:".length) : undefined);
+      navigationService?.beginBotHandoff({
+        ...payload, ...(botId ? { botId } : {}), mainSessionId, targetCwd: cwd,
+        ...(returnSessionId && returnSessionId !== mainSessionId ? { returnSessionId } : {}),
+      });
       if (payload.highlightFile) {
         void workbenchService?.openFile(payload.highlightFile, {
           cwd,
