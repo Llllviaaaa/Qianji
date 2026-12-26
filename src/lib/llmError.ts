@@ -1,4 +1,4 @@
-import { isQuotaOrBillingText } from "@qianji/protocol";
+import { isQuotaOrBillingText, redactSensitiveText } from "@qianji/protocol";
 
 export interface UiLlmError {
   kind?: string;
@@ -50,7 +50,49 @@ export function parseUiLlmError(raw: unknown, fallbackProvider?: string): UiLlmE
 
 export function isQuotaOrBillingError(error: UiLlmError): boolean {
   const combined = [error.code ?? "", error.errorType ?? "", error.message].join(" ");
-  return isQuotaOrBillingText(combined);
+  return error.status === 402 || isQuotaOrBillingText(combined);
+}
+
+const AUTH_CODE = /^(?:invalid_api_key|authentication_error|permission_error|unauthorized|forbidden|invalid_auth|api_key_invalid)$/i;
+
+// Older transcripts and third-party adapters may supply a status without a kind.
+function errorKind(error: UiLlmError): string | undefined {
+  const { status, kind } = error;
+  if (status === 401 || status === 403 || kind === "auth") return "auth";
+  if (AUTH_CODE.test(error.code ?? "") || AUTH_CODE.test(error.errorType ?? "")) return "auth";
+  if (kind && kind !== "unknown") return kind;
+  if (status === 429) return "rate-limit";
+  if (status === 503 || status === 529) return "overloaded";
+  if (status === 413) return "context-length";
+  if (status !== undefined && status >= 500) return "server";
+  if (status !== undefined && status >= 400) return "invalid-request";
+  if (/\b(?:unauthorized|forbidden|invalid[_ -]api[_ -]key|authentication_error|HTTP\s+40[13])\b/i.test(error.message)) return "auth";
+  if (/timeout|timed out|ECONNRESET|ECONNREFUSED|network|fetch failed/i.test(error.message)) return "network";
+  return kind;
+}
+
+/** Authentication responses may echo an unrecognizable secret in any upstream field. */
+export function displayLlmError(error: UiLlmError): UiLlmError {
+  const kind = errorKind(error);
+  if (kind === "auth") {
+    const code = [error.code, error.errorType].find(value => value && AUTH_CODE.test(value));
+    return {
+      kind, status: error.status, retryable: false,
+      message: isQuotaOrBillingError(error)
+        ? "服务商报告账户额度不足。"
+        : error.status === 403 ? "服务商拒绝了本次访问。" : "服务商无法验证当前密钥。",
+      ...(error.provider ? { provider: redactSensitiveText(error.provider) } : {}),
+      ...(code ? { code } : {}),
+    };
+  }
+  return {
+    ...error, kind: kind && redactSensitiveText(kind), message: redactSensitiveText(error.message),
+    provider: error.provider && redactSensitiveText(error.provider),
+    code: error.code && redactSensitiveText(error.code),
+    errorType: error.errorType && redactSensitiveText(error.errorType),
+    requestId: error.requestId && redactSensitiveText(error.requestId),
+    rawBody: error.rawBody && redactSensitiveText(error.rawBody),
+  };
 }
 
 /** Infer structured metadata even for older persisted error messages that stored only a string. */
@@ -68,17 +110,10 @@ export function inferLlmErrorFromMessage(message: {
   const text = message.content.trim();
   if (text === "") return { kind: "unknown", message: "本轮执行失败，提供商未返回具体错误信息" };
 
-  const httpMatch = /^([A-Za-z0-9._-]+)\s+returned\s+HTTP\s+(\d{3})(?::\s*([\s\S]*))?$/i.exec(text);
+  const httpMatch = /^(?:([A-Za-z0-9._-]+)\s+returned\s+)?HTTP\s+(\d{3})\b/i.exec(text);
   const status = httpMatch?.[2] ? Number(httpMatch[2]) : undefined;
   const provider = httpMatch?.[1];
-  let kind: string | undefined;
-  if (status === 401 || status === 403) kind = "auth";
-  else if (status === 429) kind = "rate-limit";
-  else if (status === 503 || status === 529) kind = "overloaded";
-  else if (status === 413) kind = "context-length";
-  else if (status !== undefined && status >= 500) kind = "server";
-  else if (status !== undefined && status >= 400) kind = "invalid-request";
-  else if (/timeout|timed out|ECONNRESET|ECONNREFUSED|network|fetch failed/i.test(text)) kind = "network";
+  const kind = errorKind({ message: text, status });
   return {
     message: text,
     ...(kind === undefined ? {} : { kind }),
@@ -90,7 +125,7 @@ export function inferLlmErrorFromMessage(message: {
 export function describeLlmErrorTitle(error: UiLlmError): string {
   if (error.code === "empty_response_exhausted") return "模型未返回可见正文";
   if (isQuotaOrBillingError(error)) return "余额或配额不足";
-  switch (error.kind) {
+  switch (errorKind(error)) {
     case "auth":
       return "认证失败";
     case "context-length":
@@ -106,11 +141,6 @@ export function describeLlmErrorTitle(error: UiLlmError): string {
     case "server":
       return "上游服务异常";
     default:
-      if (error.status === 401 || error.status === 403) return "认证失败";
-      if (error.status === 429) return "请求触发限流";
-      if (error.status === 503 || error.status === 529) return "模型服务过载";
-      if (error.status !== undefined && error.status >= 500) return "上游服务异常";
-      if (error.status !== undefined && error.status >= 400) return "请求参数被拒绝";
       return "提供商接口异常";
   }
 }
@@ -122,19 +152,21 @@ export function describeLlmErrorHint(error: UiLlmError): string | null {
   if (isQuotaOrBillingError(error)) {
     return "账户余额或调用配额可能已耗尽，请前往提供商控制台确认后重试。";
   }
-  switch (error.kind) {
+  switch (errorKind(error)) {
     case "auth":
-      return "请检查「模型设置」中的 API Key、接口地址或该模型的访问权限。";
+      return error.status === 403
+        ? "请确认账号有使用这个模型的权限，或在「模型设置」中换一个可用的模型。"
+        : "请在「模型设置」中核对 API 密钥和地址，保存后测试连接，再回到对话发送。";
     case "context-length":
       return "当前会话上下文超出模型上限，可执行 /compact 压缩上下文后继续。";
     case "rate-limit":
-      return "触发提供商速率限制，请稍后重试或切换其他模型 / 提供商。";
+      return "请求过于频繁，请稍后重试，或切换到其他服务商的模型。";
     case "overloaded":
       return "提供商当前负载过高或临时不可用，请稍后重试。";
     case "network":
-      return "连接超时或流传输中断，请检查网络代理与接口连通性后重试。";
+      return "请检查网络和「模型设置」中的服务地址。如果使用本地模型，请确认服务已启动。";
     case "server":
-      return "提供商服务端返回异常，请稍后重试或查看下方原始返回信息。";
+      return "模型服务暂时不可用，请稍后重试或切换模型。";
     case "invalid-request":
       return "请求参数或模型标识被接口拒绝，请核对模型协议与配置参数。";
     default:
@@ -144,18 +176,19 @@ export function describeLlmErrorHint(error: UiLlmError): string | null {
 
 export function shouldSuggestModelSettings(error: UiLlmError): boolean {
   if (error.code === "empty_response_exhausted") return false;
+  const kind = errorKind(error);
   return (
-    error.kind === "auth"
-    || error.kind === "invalid-request"
-    || error.status === 401
-    || error.status === 403
+    kind === "auth"
+    || kind === "invalid-request"
+    || kind === "network"
+    || kind === "rate-limit"
     || isQuotaOrBillingError(error)
   );
 }
 
 function conciseRetryReason(error: UiLlmError | undefined): string {
   if (error === undefined) return "";
-  const raw = error.message.replace(/\s+/g, " ").trim();
+  const raw = displayLlmError(error).message.replace(/\s+/g, " ").trim();
   if (raw === "") return error.status !== undefined ? `HTTP ${error.status}` : "";
   const httpPrefix = /^[A-Za-z0-9._-]+\s+returned\s+(HTTP\s+\d{3}(?::\s*[\s\S]*)?)$/i.exec(raw);
   const cleaned = httpPrefix?.[1]
@@ -186,7 +219,8 @@ export function formatRetryStatusText(chunk: Record<string, unknown>): string {
   return `连接波动，正在重试 ${attempt}/${totalRetries}${waitHint}…`;
 }
 
-export function formatErrorCopyText(error: UiLlmError, model?: string): string {
+export function formatErrorCopyText(input: UiLlmError, model?: string): string {
+  const error = displayLlmError(input);
   const lines: string[] = [];
   lines.push(`错误类型: ${describeLlmErrorTitle(error)}${error.kind ? ` (${error.kind})` : ""}`);
   if (error.provider || model) {
@@ -197,10 +231,5 @@ export function formatErrorCopyText(error: UiLlmError, model?: string): string {
   if (error.errorType && error.errorType !== error.code) lines.push(`错误类别: ${error.errorType}`);
   if (error.requestId) lines.push(`Request ID: ${error.requestId}`);
   lines.push(`错误信息: ${error.message}`);
-  if (error.rawBody) {
-    lines.push("");
-    lines.push("原始返回:");
-    lines.push(error.rawBody);
-  }
-  return lines.join("\n");
+  return redactSensitiveText(lines.join("\n"));
 }

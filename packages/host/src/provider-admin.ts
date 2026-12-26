@@ -12,7 +12,7 @@ import { existsSync, readFileSync } from "node:fs";
 import type { Context } from "@deepseek-ai/cordis";
 import { writeJsonAtomic } from "@qianji/kernel";
 import { LlmError, type ModelInfo, type SecretRef } from "@qianji/llm";
-import { ErrorCode, isRecord } from "@qianji/protocol";
+import { canRetainProviderKey, ErrorCode, isRecord } from "@qianji/protocol";
 import { entryProblem, resolveActiveProtocolMap, type ProviderEntry } from "./providers.ts";
 import { RpcError, type RpcMethodTable } from "@qianji/rpc";
 import { readSecretFile, writeSecretFile, type SecretCodec } from "./secrets.ts";
@@ -84,6 +84,7 @@ export function apply(ctx: Context, config: Config): void {
         entry.apiKey = ref;
       }
     } else if (draft.keepExistingApiKey && previous?.apiKey !== undefined) {
+      if (!canRetainProviderKey(previous, entry)) invalid("Re-enter the API key for the new service address");
       entry.apiKey = "secret" in previous.apiKey ? { secret: secretId(entry.id) } : previous.apiKey;
     }
     const problem = entryProblem(entry, resolveActiveProtocolMap(ctx, true));

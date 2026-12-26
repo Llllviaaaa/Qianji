@@ -5,7 +5,7 @@
  * steering/follow-up queues, slash commands) plus Cordis-tracked registries for
  * slash interceptors and rewind handlers.
  */
-import { activeSessionKey, DRAFT_COMPOSER_KEY, isActiveSessionAlias, type ComposerSessionBucket } from "./composerDraft";
+import { ComposerDraftTargets, publicComposerKey, type ComposerSessionBucket } from "./composerDraft";
 import { loadDraft, saveDraft } from "./draftStorage";
 import { Context, Service } from "@deepseek-ai/cordis";
 import { mergeAttachments } from "../../lib/attachments";
@@ -65,9 +65,14 @@ const EMPTY_ATTACHMENTS: readonly AttachmentPayload[] = [];
 const EMPTY_QUEUE: readonly ManagedQueuedMessage[] = [];
 const EMPTY_UNKNOWN_QUEUE: readonly unknown[] = [];
 
+// Text may be cleared and typed again verbatim before a send is acknowledged.
+interface DraftBucket extends ComposerSessionBucket {
+  textRevision?: number;
+}
+
 interface ComposerInternalState {
   readonly registry: ClientContributionRegistry;
-  readonly buckets: Map<string, ComposerSessionBucket>;
+  readonly buckets: Map<string, DraftBucket>;
   readonly snapshotCache: Map<string, ComposerSnapshot>;
   readonly focusListeners: Set<(sessionKey: string) => boolean | void>;
   readonly emitter: ServiceEmitter;
@@ -76,7 +81,9 @@ interface ComposerInternalState {
 export class ComposerService extends Service {
   static provide = "composerService";
   private readonly internal: ComposerInternalState;
+  private readonly targets: ComposerDraftTargets;
   private storageWarning = false;
+  private lastPrefill: string | null = null;
   private readonly loadedKeys = new Set<string>();
 
   constructor(ctx: Context, options?: ComposerServiceOptions) {
@@ -90,56 +97,22 @@ export class ComposerService extends Service {
       emitter: new ServiceEmitter("composerService"),
     };
 
-    const initialApp = useAppStore.getState();
-    let prevRuntimeId = initialApp.runtimeId;
-    let prevSessionFile = initialApp.sessionFile;
-    let prevActive = this.computeSnapshot(activeSessionKey());
-    this.internal.snapshotCache.set(prevActive.sessionKey, prevActive);
+    this.targets = new ComposerDraftTargets(ctx);
+    const initialKey = this.targets.resolve().key;
+    this.syncPrefill(initialKey, false);
+    this.internal.snapshotCache.set(initialKey, this.computeSnapshot(initialKey));
 
-    const notifyIfChanged = () => {
-      const app = useAppStore.getState();
-      const key = activeSessionKey();
-      if (
-        prevActive.sessionKey === DRAFT_COMPOSER_KEY &&
-        key !== DRAFT_COMPOSER_KEY &&
-        app.runtimeId !== null &&
-        app.runtimeId === prevRuntimeId &&
-        // Opening history sets its file before replacing the Home preview runtime.
-        app.connection !== "starting" &&
-        prevSessionFile === null &&
-        app.sessionFile !== null
-      ) {
-        this.restoreDraft(key);
-        const draftBucket = this.internal.buckets.get(DRAFT_COMPOSER_KEY);
-        if (
-          draftBucket !== undefined &&
-          (draftBucket.draft !== "" || draftBucket.attachments.length > 0 || draftBucket.pendingAttachmentReads) &&
-          !this.internal.buckets.has(key)
-        ) {
-          this.internal.buckets.set(key, draftBucket);
-          this.persist(key, draftBucket.draft);
-          this.persist(DRAFT_COMPOSER_KEY, "");
-          this.internal.buckets.delete(DRAFT_COMPOSER_KEY);
-          this.internal.snapshotCache.delete(DRAFT_COMPOSER_KEY);
-        }
-      }
-      prevRuntimeId = app.runtimeId;
-      prevSessionFile = app.sessionFile;
-
+    const offStore = this.targets.subscribe((key, changed, moveFrom) => {
+      if (moveFrom !== undefined) this.adoptDraft(moveFrom, key);
+      this.syncPrefill(key, changed);
       const next = this.computeSnapshot(key);
       const cached = this.internal.snapshotCache.get(key);
       if (!cached || !shallowEqualObject(cached, next)) {
         this.internal.snapshotCache.set(key, next);
-        prevActive = next;
         this.internal.emitter.emit();
-      } else if (prevActive.sessionKey !== key) {
-        prevActive = cached;
+      } else if (changed) {
         this.internal.emitter.emit();
       }
-    };
-
-    const offStore = useAppStore.subscribe(() => {
-      notifyIfChanged();
     });
     const offContributions = registry.subscribe(() => {
       this.internal.snapshotCache.clear();
@@ -156,13 +129,32 @@ export class ComposerService extends Service {
     });
   }
 
-  private resolveKey(sessionKey?: string): { key: string; isActive: boolean } {
-    const active = activeSessionKey();
-    if (sessionKey === undefined || isActiveSessionAlias(sessionKey)) {
-      return { key: active, isActive: true };
+  // SDK, review and rewind actions post to one shared field. Capture it
+  // when written, before React can mount a different project's composer.
+  private syncPrefill(key: string, changed: boolean): void {
+    const { composerPrefill, clearComposerPrefill } = useAppStore.getState();
+    if (composerPrefill !== null && composerPrefill !== this.lastPrefill) {
+      this.getOrCreateBucket(key).prefill = composerPrefill;
+    } else if (changed && composerPrefill !== null) {
+      // This value already belongs to its owner. The next project may
+      // legitimately request exactly the same text.
+      clearComposerPrefill();
+      return;
     }
-    const trimmed = sessionKey.trim();
-    return { key: trimmed, isActive: false };
+    this.lastPrefill = composerPrefill;
+  }
+
+  private adoptDraft(source: string, target: string): void {
+    this.restoreDraft(target);
+    const bucket = this.internal.buckets.get(source);
+    const occupied = (value: ComposerSessionBucket | undefined) =>
+      value && (value.draft || value.attachments.length || value.pendingAttachmentReads || value.sending || value.prefill);
+    if (!bucket || !occupied(bucket) || occupied(this.internal.buckets.get(target))) return;
+    this.internal.buckets.set(target, bucket);
+    this.persist(target, bucket.draft);
+    this.persist(source, "");
+    this.internal.buckets.delete(source);
+    this.internal.snapshotCache.delete(source);
   }
 
   private persist(key: string, text: string): void {
@@ -180,14 +172,14 @@ export class ComposerService extends Service {
     if (draft && !this.internal.buckets.has(key)) {
       this.internal.buckets.set(key, { draft, attachments: [], prefill: null });
       queueMicrotask(() => {
-        if (typeof window !== "undefined" && isActiveSessionAlias(key) && this.internal.buckets.get(key)?.draft === draft) {
+        if (typeof window !== "undefined" && key === this.targets.resolve().key && this.internal.buckets.get(key)?.draft === draft) {
           useAppStore.getState().showToast("已恢复本窗口上次未发送的文字，附件需重新添加", "info");
         }
       });
     }
   }
 
-  private getOrCreateBucket(key: string): ComposerSessionBucket {
+  private getOrCreateBucket(key: string): DraftBucket {
     this.restoreDraft(key);
     let bucket = this.internal.buckets.get(key);
     if (bucket === undefined) {
@@ -197,17 +189,16 @@ export class ComposerService extends Service {
     return bucket;
   }
 
-  private computeSnapshot(key: string): ComposerSnapshot {
-    const isActive = isActiveSessionAlias(key);
-    const resolvedKey = isActive ? activeSessionKey() : key;
+  private computeSnapshot(resolvedKey: string): ComposerSnapshot {
+    const isActive = resolvedKey === this.targets.resolve().key;
     this.restoreDraft(resolvedKey);
     const bucket = this.internal.buckets.get(resolvedKey);
     const app = useAppStore.getState();
     const contrib = this.internal.registry.getSnapshot();
     return {
-      sessionKey: resolvedKey,
+      sessionKey: publicComposerKey(resolvedKey),
       draft: bucket?.draft ?? "",
-      prefill: isActive ? app.composerPrefill : (bucket?.prefill ?? null),
+      prefill: bucket?.prefill ?? null,
       attachments: bucket ? bucket.attachments : EMPTY_ATTACHMENTS,
       pendingAttachmentReads: bucket?.pendingAttachmentReads ?? 0,
       sending: bucket?.sending === true,
@@ -230,7 +221,7 @@ export class ComposerService extends Service {
   }
 
   getSnapshot(sessionKey?: string): ComposerSnapshot {
-    const { key } = this.resolveKey(sessionKey);
+    const { key } = this.targets.resolve(sessionKey);
     const next = this.computeSnapshot(key);
     const cached = this.internal.snapshotCache.get(key);
     if (cached && shallowEqualObject(cached, next)) return cached;
@@ -253,12 +244,12 @@ export class ComposerService extends Service {
 
   /** Ask the active composer input for `sessionKey` to focus and place caret at the end. */
   focusInput(sessionKey?: string): boolean {
-    const { key } = this.resolveKey(sessionKey);
+    const { key } = this.targets.resolve(sessionKey);
     if (this.internal.focusListeners.size === 0) return false;
     let handled = false;
     for (const listener of [...this.internal.focusListeners]) {
       try {
-        if (listener(key) !== false) handled = true;
+        if (listener(publicComposerKey(key)) !== false) handled = true;
       } catch (error) {
         console.error("[qianji-service:composerService] focus listener threw:", error);
       }
@@ -267,7 +258,7 @@ export class ComposerService extends Service {
   }
 
   getDraft(sessionKey?: string): string {
-    const { key } = this.resolveKey(sessionKey);
+    const { key } = this.targets.resolve(sessionKey);
     this.restoreDraft(key);
     return this.internal.buckets.get(key)?.draft ?? "";
   }
@@ -280,7 +271,7 @@ export class ComposerService extends Service {
 
   /** A first send may remount the input and assign a session before it finishes. */
   acquireDraftSend(sessionKey?: string): (() => void) | undefined {
-    const { key } = this.resolveKey(sessionKey);
+    const { key } = this.targets.resolve(sessionKey);
     const bucket = this.getOrCreateBucket(key);
     if (bucket.sending || bucket.pendingAttachmentReads) return undefined;
     bucket.sending = true;
@@ -298,13 +289,13 @@ export class ComposerService extends Service {
   /** Capture the actual bucket. A first send may move it to a new session
    * before acknowledgement. Never clear newer text or new attachments. */
   prepareDraftCommit(sessionKey?: string): () => void {
-    const { key } = this.resolveKey(sessionKey);
+    const { key } = this.targets.resolve(sessionKey);
     const bucket = this.getOrCreateBucket(key);
-    const { draft, attachments } = bucket;
+    const { textRevision, attachments } = bucket;
     return () => {
       const target = this.currentKey(key, bucket);
       if (target === undefined) return;
-      if (bucket.draft === draft) {
+      if (bucket.textRevision === textRevision) {
         bucket.draft = "";
         this.persist(target, "");
       }
@@ -316,16 +307,17 @@ export class ComposerService extends Service {
   }
 
   setDraft(text: string, sessionKey?: string): void {
-    const { key } = this.resolveKey(sessionKey);
+    const { key } = this.targets.resolve(sessionKey);
     const bucket = this.getOrCreateBucket(key);
     if (bucket.draft === text) return;
     bucket.draft = text;
+    bucket.textRevision = (bucket.textRevision ?? 0) + 1;
     this.persist(key, text);
     this.invalidateAndEmit(key);
   }
 
   prefill(text: string, sessionKey?: string): void {
-    const { key, isActive } = this.resolveKey(sessionKey);
+    const { key, isActive } = this.targets.resolve(sessionKey);
     if (isActive) {
       useAppStore.setState({ composerPrefill: text });
       this.invalidateAndEmit(key);
@@ -337,25 +329,19 @@ export class ComposerService extends Service {
   }
 
   consumePrefill(sessionKey?: string): string | null {
-    const { key, isActive } = this.resolveKey(sessionKey);
-    if (isActive) {
-      const value = useAppStore.getState().composerPrefill;
-      if (value === null) return null;
-      useAppStore.getState().clearComposerPrefill();
-      this.invalidateAndEmit(key);
-      return value;
-    }
+    const { key, isActive } = this.targets.resolve(sessionKey);
     const bucket = this.internal.buckets.get(key);
     if (!bucket || bucket.prefill === null) return null;
     const value = bucket.prefill;
     bucket.prefill = null;
+    if (isActive && useAppStore.getState().composerPrefill !== null) useAppStore.getState().clearComposerPrefill();
     this.invalidateAndEmit(key);
     return value;
   }
 
   addAttachments(items: readonly AttachmentPayload[], sessionKey?: string): void {
     if (items.length === 0) return;
-    const { key } = this.resolveKey(sessionKey);
+    const { key } = this.targets.resolve(sessionKey);
     if (key.startsWith("side-chat:") && !this.loadedKeys.has(key)) return;
     const bucket = this.getOrCreateBucket(key);
     const merged = mergeAttachments(bucket.attachments, items);
@@ -365,7 +351,7 @@ export class ComposerService extends Service {
   }
 
   removeAttachment(path: string, sessionKey?: string): void {
-    const { key } = this.resolveKey(sessionKey);
+    const { key } = this.targets.resolve(sessionKey);
     const bucket = this.internal.buckets.get(key);
     if (!bucket) return;
     const filtered = bucket.attachments.filter((item) => item.path !== path);
@@ -383,7 +369,7 @@ export class ComposerService extends Service {
   }
 
   clearAttachments(sessionKey?: string): void {
-    const { key } = this.resolveKey(sessionKey);
+    const { key } = this.targets.resolve(sessionKey);
     const bucket = this.internal.buckets.get(key);
     if (!bucket || bucket.attachments.length === 0) return;
     bucket.attachments = [];
@@ -392,7 +378,7 @@ export class ComposerService extends Service {
 
   // Bind the read to the original draft even if a session is switched, assigned or closed.
   private async readAttachments(source: AttachmentSource, sessionKey?: string): Promise<AttachmentPayload[]> {
-    const { key } = this.resolveKey(sessionKey);
+    const { key } = this.targets.resolve(sessionKey);
     if (key.startsWith("side-chat:") && !this.loadedKeys.has(key)) return [];
     const bucket = this.getOrCreateBucket(key);
     bucket.pendingAttachmentReads = (bucket.pendingAttachmentReads ?? 0) + 1;

@@ -436,6 +436,50 @@ describe("ADR 0023 Phase 2: Frontend Cordis Service Mesh", () => {
     expect(deleteSpy).toHaveBeenCalledWith("harness:s-1");
   });
 
+  it("a confirmed missing model opens settings before creating a worktree, and never sends for the user", async () => {
+    const { sessionService: session, workspaceService: workspace, navigationService: navigation, rpcService: rpc } = root;
+    useAppStore.setState({ cwd: "/a", connection: "running" });
+    workspace.syncDraftWorkspace("/a");
+    const create = vi.spyOn(workspace, "createWorktree");
+    const send = vi.spyOn(session, "sendMessage").mockResolvedValue(true);
+    const open = vi.spyOn(navigation, "openSettings").mockImplementation(() => {});
+    vi.spyOn(navigation, "showToast").mockImplementation(() => {});
+    mockRpc.callSpy.mockResolvedValue({ providers: [] });
+    expect(await sendHomeDraft({ cwd: "/a", worktree: true, session, workspace, navigation, rpc }, "整理")).toBe(false);
+    expect(create).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+    expect(open).toHaveBeenCalledExactlyOnceWith("providers");
+  });
+
+  it("a project change while checking providers cancels the old draft even if the lookup fails", async () => {
+    const { sessionService: session, workspaceService: workspace, navigationService: navigation, rpcService: rpc } = root;
+    useAppStore.setState({ cwd: "/a", connection: "running" });
+    workspace.syncDraftWorkspace("/a");
+    const send = vi.spyOn(session, "sendMessage").mockResolvedValue(true);
+    const open = vi.spyOn(navigation, "openSettings");
+    mockRpc.callSpy.mockRejectedValueOnce(new Error("disconnected"));
+    const sending = sendHomeDraft({ cwd: "/a", worktree: false, session, workspace, navigation, rpc }, "查询");
+    workspace.syncDraftWorkspace("/b");
+    expect(await sending).toBe(false);
+    expect(send).not.toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it("does not intercept local commands or a provider waiting for its protocol", async () => {
+    const { sessionService: session, navigationService: navigation, rpcService: rpc } = root;
+    useAppStore.setState({ cwd: "/a", connection: "running" });
+    const send = vi.spyOn(session, "sendMessage").mockResolvedValue(true);
+    const open = vi.spyOn(navigation, "openSettings");
+    const context = { cwd: "/a", worktree: false, session, navigation, rpc };
+    mockRpc.callSpy.mockClear();
+    expect(await sendHomeDraft(context, "/help")).toBe(true);
+    expect(mockRpc.callSpy).not.toHaveBeenCalled();
+    mockRpc.callSpy.mockResolvedValueOnce({ providers: [] }).mockResolvedValueOnce({ providers: [{ id: "local" }] });
+    expect(await sendHomeDraft(context, "test")).toBe(true);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(open).not.toHaveBeenCalled();
+  });
+
   it("sends a new worktree task to the created workspace exactly once", async () => {
     const { sessionService: session, workspaceService: workspace, navigationService: navigation } = root;
     workspace.syncDraftWorkspace("/repo/a");

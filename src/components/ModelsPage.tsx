@@ -84,7 +84,7 @@ export function ModelsPage({
           {state.notice && (
             <motion.div
               className={`models-notice ${state.notice.kind}`}
-              role="status"
+              role={state.notice.kind === "error" ? "alert" : "status"}
               initial={{ opacity: 0, y: -4 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }}
@@ -154,7 +154,7 @@ export function ModelsPage({
                             <span>已启用</span>
                           </span>
                         ) : (
-                          <span className="models-acc-status">配置密钥</span>
+                          <span className="models-acc-status">未设密钥</span>
                         )}
                         <ChevronDown size={15} className={`models-acc-chevron ${isOpen ? "open" : ""}`} />
                       </span>
@@ -174,10 +174,10 @@ export function ModelsPage({
                             custom={isCustomProvider(provider, state.modelsJsonIds)}
                             config={config}
                             form={form}
-                            connecting={state.connecting === provider.id}
+                            connecting={state.connecting !== null}
                             check={state.check?.providerId === provider.id ? state.check : null}
                             hidden={state.hidden}
-                            onConnect={(apiKey) => void state.connect(provider, apiKey)}
+                            onConnect={(apiKey) => state.connect(provider, apiKey)}
                             onDisconnect={() => void state.disconnect(provider)}
                             onCheck={() => void state.runCheck(provider)}
                             onVisibility={(modelIds, visible) => state.setModelsVisible(provider, modelIds, visible)}
@@ -236,14 +236,14 @@ export function ModelsPage({
                           busy={state.connecting === preset.id}
                           hasHost={state.hasHost}
                           onActivate={(apiKey, baseUrl, selectedIds) => void state.activatePreset(preset, apiKey, baseUrl, selectedIds)}
-                          onOpenAdvanced={(selectedIds) =>
+                          onOpenAdvanced={(selectedIds, baseUrl, apiKey) =>
                             state.setEditor({
                               originalId: null,
                               id: preset.id,
                               name: preset.name,
-                              baseUrl: preset.baseUrl,
+                              baseUrl: baseUrl.trim() || preset.baseUrl,
                               api: preset.api,
-                              apiKey: "",
+                              apiKey,
                               keepExistingApiKey: false,
                               authHeader: false,
                               models: preset.models

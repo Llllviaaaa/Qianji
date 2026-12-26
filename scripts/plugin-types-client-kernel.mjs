@@ -73,7 +73,7 @@ export interface CoreSlotMap {
   "sidebar.sections": SlotSpec<{ readonly cwd?: string; readonly sessionFile?: string | null }, "list", "root">;
   "sidebar.footer": SlotSpec<{ readonly cwd?: string; readonly sessionFile?: string | null; readonly onOpenSettings?: (page?: string) => void }, "single", "root">;
   "home.hero": SlotSpec<{ readonly cwd?: string; readonly workspaceOptions?: readonly string[] }, "single", "root">;
-  "home.quickActions": SlotSpec<{ readonly cwd: string; readonly sessionFile: string | null; readonly prefillComposer: (prompt: string) => void; readonly sendPrompt: (prompt: string) => void }, "list", "root">;
+  "home.quickActions": SlotSpec<{ readonly cwd: string; readonly quickChat?: boolean; readonly sessionFile: string | null; readonly prefillComposer: (prompt: string) => void; readonly sendPrompt: (prompt: string) => void }, "list", "root">;
   "home.sections": SlotSpec<{ readonly cwd?: string; readonly sessionFile?: string | null }, "list", "root">;
   "conversation.header": SlotSpec<{ readonly cwd?: string; readonly sessionFile?: string | null }, "list", "session">;
   "conversation.transcript": SlotSpec<{ readonly cwd?: string; readonly sessionFile?: string | null; readonly messages?: readonly unknown[]; readonly isStreaming?: boolean }, "single", "session">;

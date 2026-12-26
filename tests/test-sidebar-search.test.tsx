@@ -1,11 +1,79 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
-import { archiveSidebarGroup, buildSidebarProjectGroups, type SidebarSessionItem } from "../src/builtin-plugins/core-sidebar/sidebarHelpers";
-import { SidebarMatch, SidebarQuery } from "../src/builtin-plugins/core-sidebar/sidebarSearch";
+import {
+  archiveSidebarGroup, buildSidebarProjectGroups, repoName, sidebarProjectLabels, sidebarProjectScope,
+  type SidebarSessionItem,
+} from "../src/builtin-plugins/core-sidebar/sidebarHelpers";
+import { SidebarMatch, SidebarQuery, SidebarResultExcerpt } from "../src/builtin-plugins/core-sidebar/sidebarSearch";
 
 function session(file: string, cwd: string, updatedAt: number, name = "自动保存"): SidebarSessionItem {
   return { file, sessionId: file, cwd, messageCount: 1, updatedAt, name };
 }
+
+test("project and title terms match together, in either order, across Chinese and ordinary spaces", () => {
+  const a = session("harness:a", "D:/华东/Client App", 12, "验收前，核对账单");
+  const b = session("harness:b", "D:/华南/Client App", 20, a.name);
+  const options = {
+    sessions: [a, b],
+    projects: [{ path: a.cwd, name: "华东 项目", hidden: false, pinned: false }],
+    pinnedFiles: [],
+  };
+  for (const query of ["华东 项目　账单", "账单 华东", "Client App 华东 验收", "账单　核对  华东"]) {
+    expect(buildSidebarProjectGroups({ ...options, query })).toEqual([[a.cwd, [a]]]);
+  }
+  expect(buildSidebarProjectGroups({ ...options, query: "华东 华南" })).toEqual([]);
+});
+
+test("duplicate project names use enough path context and do not expose URL credentials", () => {
+  const labels = sidebarProjectLabels([
+    "D:/华东/交付/Client App", "d:\\华东\\交付\\client app\\", "D:/华南/交付/Client App", "D:/独立",
+    "https://someone:secret@example.org/one/site?token=private", "https://example.org/two/site",
+  ], repoName);
+  expect([...labels.values()]).toEqual(["华东/交付/Client App", "华南/交付/Client App", "独立", "one/site", "two/site"]);
+  expect([...sidebarProjectLabels(["D:/甲", "D:/乙"], () => "交付").values()]).toEqual(["甲 · 交付", "乙 · 交付"]);
+  expect(sidebarProjectScope("华南/交付/Client App　结款清单", labels)).toEqual({
+    text: "结款清单", keys: new Set(["d:/华南/交付/client app"]),
+  });
+  expect(sidebarProjectScope("client app 结款清单", labels)?.keys.size).toBe(2);
+  expect(sidebarProjectScope("独立", labels)).toBeUndefined();
+  expect(sidebarProjectScope("独立性 问题", labels)).toBeUndefined();
+});
+
+test("pasting a visible Windows project label finds only the right project, including empty projects", () => {
+  const north = "D:\\华北\\交付 工程";
+  const south = "D:\\华南\\交付 工程";
+  const paths = [north, south];
+  const projects = paths.map(path => ({ path, name: "测试项目", hidden: false, pinned: false }));
+  const projectLabels = sidebarProjectLabels(paths, () => "测试项目");
+  const chat = session("harness:one", north, 1);
+  const settings = { projects, projectLabels, pinnedFiles: [], sessions: [chat] };
+  for (const query of ["华北/交付 工程 · 测试项目", "华北\\交付 工程", "华北/交付 工程"]) {
+    expect(buildSidebarProjectGroups({ ...settings, query })).toEqual([[north, [chat]]]);
+  }
+  expect(buildSidebarProjectGroups({ ...settings, query: "华南/交付 工程 · 测试项目" })).toEqual([[south, []]]);
+});
+
+test("a project prefix with spaces takes priority over a shorter prefix", () => {
+  const labels = sidebarProjectLabels(["D:/alpha", "D:/beta"], (p) => p.endsWith("alpha") ? "发布" : "发布 清单");
+  expect(sidebarProjectScope(" 发布  清单　版本 计划 ", labels)).toEqual({
+    text: "版本 计划", keys: new Set(["d:/beta"]),
+  });
+  const result = renderToStaticMarkup(
+    <SidebarQuery.Provider value="发布 提测">
+      <SidebarResultExcerpt project="发布 清单" snippet="下午提测" onOpen={() => undefined} />
+    </SidebarQuery.Provider>,
+  );
+  expect(result).toContain("<mark>发布</mark> 清单 · 下午<mark>提测</mark>");
+});
+
+test("separate search terms are highlighted even when the first term belongs to the project", () => {
+  const html = renderToStaticMarkup(
+    <SidebarQuery.Provider value="项目　账单 [A].*">
+      <SidebarMatch text="这是一段可以让第一个关键词从侧栏消失的前缀：账单中的 [a].* <img>" excerpt />
+    </SidebarQuery.Provider>,
+  );
+  expect(html).toMatch(/^….{8}<mark>账单<\/mark>中的 <mark>\[a\]\.\*<\/mark> &lt;img&gt;$/);
+});
 
 test("body hits share normalized projects and pin order, without reviving removed or hidden chats", () => {
   const newer = session("harness:a", "d:/shared", 20, "插件调试");

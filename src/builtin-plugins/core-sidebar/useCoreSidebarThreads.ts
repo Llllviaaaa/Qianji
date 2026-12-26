@@ -14,6 +14,10 @@ import {
   readStringList,
   repoName,
   sessionTimestamp,
+  sidebarMatches,
+  sidebarProjectLabels,
+  sidebarProjectScope,
+  sidebarTerms,
   SIDEBAR_PROJECT_ORDER_KEY,
   sortSidebarSessions,
   writeGroupMode,
@@ -105,9 +109,36 @@ export function useCoreSidebarThreads(props: SidebarThreadData) {
   // Full-text hits include titles. When a rename or rewind replaces the catalog,
   // discard old excerpts immediately, without subscribing to streamed text.
   const catalog = includeArchivedSearch ? archivedSessions : sessions;
+  const projectIndex = useMemo(() => indexSidebarProjects(projects), [projects]);
+  const projectConfigFor = useCallback(
+    (workspace: string): SidebarProjectItem =>
+      projectIndex.get(localPathKey(workspace)) ?? {
+        path: workspace,
+        name: "",
+        pinned: false,
+        hidden: false,
+      },
+    [projectIndex],
+  );
+  const projectName = useCallback(
+    (workspace: string) => projectConfigFor(workspace).name.trim() || repoName(workspace),
+    [projectConfigFor],
+  );
+  const labels = useMemo(() => {
+    const paths = new Set(catalog.map((item) => item.cwd));
+    if (!includeArchivedSearch) {
+      for (const project of projects) paths.add(project.path);
+      for (const path of paths) if (projectConfigFor(path).hidden) paths.delete(path);
+    }
+    return sidebarProjectLabels(paths, projectName);
+  }, [catalog, includeArchivedSearch, projects, projectConfigFor, projectName]);
+  const displayProjectName = useCallback(
+    (workspace: string) => labels.get(localPathKey(workspace)) ?? projectName(workspace),
+    [labels, projectName],
+  );
   const search = useMemo(
-    () => ({ trimmedQuery, includeArchivedSearch, catalog }),
-    [trimmedQuery, includeArchivedSearch, catalog],
+    () => ({ trimmedQuery, includeArchivedSearch, catalog, labels }),
+    [trimmedQuery, includeArchivedSearch, catalog, labels],
   );
   const [result, setResult] = useState<{
     readonly search: typeof search;
@@ -118,15 +149,23 @@ export function useCoreSidebarThreads(props: SidebarThreadData) {
     if (!search.trimmedQuery || !search.catalog.length || !sessionService) return undefined;
     let cancelled = false;
     const timer = window.setTimeout(() => {
-      void sessionService.searchSessions(search.trimmedQuery, {
+      const scope = sidebarProjectScope(search.trimmedQuery, search.labels);
+      const scopedPaths = scope && new Set(search.catalog.map((s) => s.cwd).filter((cwd) => scope.keys.has(localPathKey(cwd))));
+      const lookup = (text: string, cwd?: string) => sessionService.searchSessions(text, {
         archivedOnly: search.includeArchivedSearch,
         limit: search.includeArchivedSearch ? 100 : 50,
-      }).then((matches) => {
+        ...(cwd ? { cwd } : {}),
+      }).catch(() => []);
+      void Promise.all([
+        lookup(search.trimmedQuery),
+        scope && scopedPaths?.size ? lookup(scope.text, scopedPaths.size === 1 ? [...scopedPaths][0] : undefined) : [],
+      ]).then(([matches, scoped]) => {
         if (cancelled) return;
         const snippets = new Map(matches.map((item) => [localPathKey(item.session.file), item.snippet]));
+        for (const item of scoped) {
+          if (scope?.keys.has(localPathKey(item.session.cwd))) snippets.set(localPathKey(item.session.file), item.snippet);
+        }
         setResult({ search, snippets });
-      }).catch(() => {
-        if (!cancelled) setResult({ search, snippets: new Map() });
       });
     }, 120);
     return () => {
@@ -140,30 +179,15 @@ export function useCoreSidebarThreads(props: SidebarThreadData) {
   const snippetByFile = result?.search === search ? result.snippets : undefined;
   const searchPending = trimmedQuery !== "" && catalog.length > 0 && sessionService !== undefined && !snippetByFile;
 
-  const projectIndex = useMemo(() => indexSidebarProjects(projects), [projects]);
-  const projectConfigFor = useCallback(
-    (workspace: string): SidebarProjectItem =>
-      projectIndex.get(localPathKey(workspace)) ?? {
-        path: workspace,
-        name: "",
-        pinned: false,
-        hidden: false,
-      },
-    [projectIndex],
-  );
-  const displayProjectName = useCallback(
-    (workspace: string) => projectConfigFor(workspace).name.trim() || repoName(workspace),
-    [projectConfigFor],
-  );
-
   const groups = useMemo(() => includeArchivedSearch ? [] : buildSidebarProjectGroups({
     query: trimmedQuery,
+    projectLabels: labels,
     sessions,
     projects,
     pinnedFiles,
     workspaceOrder,
     ...(snippetByFile ? { bodyMatches: snippetByFile } : {}),
-  }), [trimmedQuery, includeArchivedSearch, pinnedFiles, projects, sessions, workspaceOrder, snippetByFile]);
+  }), [trimmedQuery, includeArchivedSearch, labels, pinnedFiles, projects, sessions, workspaceOrder, snippetByFile]);
 
   const recentSessions = useMemo(
     () => groupMode === "recent" ? sortSidebarSessions(groups.flatMap(([, chats]) => chats), pinnedFiles) : [],
@@ -174,11 +198,10 @@ export function useCoreSidebarThreads(props: SidebarThreadData) {
     if (!includeArchivedSearch) return [];
     const sorted = [...archivedSessions].sort((a, b) => sessionTimestamp(b) - sessionTimestamp(a));
     if (trimmedQuery === "") return sorted;
-    const lower = trimmedQuery.toLowerCase();
+    const terms = sidebarTerms(trimmedQuery);
     return sorted.filter((session) => {
       if (snippetByFile?.has(localPathKey(session.file))) return true;
-      const haystack = `${formatSessionTitle(session)} ${displayProjectName(session.cwd)} ${session.cwd}`.toLowerCase();
-      return haystack.includes(lower);
+      return sidebarMatches(terms, `${formatSessionTitle(session)} ${displayProjectName(session.cwd)} ${session.cwd}`);
     });
   }, [archivedSessions, displayProjectName, snippetByFile, trimmedQuery, includeArchivedSearch]);
 
@@ -442,6 +465,7 @@ export function useCoreSidebarThreads(props: SidebarThreadData) {
     approvalSessionFiles,
     activeCwd,
     projectConfigFor,
+    projectName,
     displayProjectName,
     groups,
     recentSessions,

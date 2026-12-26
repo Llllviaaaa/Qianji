@@ -20,7 +20,7 @@ export function PresetAccordionBody({
   busy: boolean;
   hasHost: boolean;
   onActivate: (apiKey: string, baseUrl: string, selectedIds: ReadonlySet<string>) => void;
-  onOpenAdvanced: (selectedIds: ReadonlySet<string>) => void;
+  onOpenAdvanced: (selectedIds: ReadonlySet<string>, baseUrl: string, apiKey: string) => void;
 }) {
   const [apiKey, setApiKey] = useState("");
   const [baseUrl, setBaseUrl] = useState(preset.baseUrl);
@@ -99,8 +99,8 @@ export function PresetAccordionBody({
           <button
             type="button"
             className="models-subtle-link"
-            onClick={() => onOpenAdvanced(selectedIds)}
-            disabled={!hasHost}
+            onClick={() => onOpenAdvanced(selectedIds, baseUrl, apiKey)}
+            disabled={!hasHost || busy}
           >
             <SlidersHorizontal size={12} />
             <span>从 API 拉取 / 高级模型配置</span>

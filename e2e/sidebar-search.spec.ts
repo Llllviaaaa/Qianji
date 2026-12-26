@@ -1,4 +1,6 @@
-import { answer, expect, send, settled, test, textReply } from "./fixtures.ts";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { answer, expect, send, settled, test, textReply, userBubble } from "./fixtures.ts";
 
 test("Ctrl+K can find and open a result by keyboard without catching IME Enter", async ({ app, harness }) => {
   for (const id of ["first", "second"]) {
@@ -64,6 +66,51 @@ test("body-only matches disappear on archive, can be found in archives and survi
   await archived.getByRole("button", { name: "取消归档" }).click();
   await app.getByRole("button", { name: "返回当前会话" }).click();
   await expect(searchResult).toHaveCount(1);
+});
+
+test("Chinese results distinguish same-name projects and keyboard navigation leaves the pinned group", async ({ app, harness }) => {
+  for (const area of ["华东", "华南"]) {
+    const cwd = join(harness.workspace, area, "交付 工程");
+    mkdirSync(cwd, { recursive: true });
+    const chat = harness.host.host.ctx.sessions.create({ cwd, model: { provider: "scripted", model: "m" } });
+    chat.append("user", { content: [{ type: "text", text: `${area}本周的开票日期` }] });
+    chat.append("label", { title: "核对账单" });
+    await chat.flush();
+  }
+  await app.reload();
+  const headers = app.locator(".project-header-row");
+  const east = headers.filter({ hasText: "华东/交付 工程" });
+  const south = headers.filter({ hasText: "华南/交付 工程" });
+  await expect(east).toHaveCount(1);
+  await expect(south).toHaveCount(1);
+  await app.keyboard.press("Control+k");
+  const input = app.getByRole("textbox", { name: "搜索会话与项目" });
+  await input.fill("华东 账单");
+  await expect(app.locator(".sidebar-search-summary")).toContainText("1 个会话");
+  const eastRow = app.locator(".thread-row-shell");
+  await eastRow.hover();
+  await eastRow.getByRole("button", { name: "置顶对话" }).click();
+  await input.fill("核对");
+  const pinned = app.locator(".thread-list-pinned .thread-row");
+  const regular = app.locator(".sidebar-scroll .thread-row");
+  await expect(app.locator(".sidebar-search-summary")).toContainText("2 个会话");
+  await input.press("ArrowDown");
+  await expect(pinned).toBeFocused();
+  await expect(app.locator(".thread-list-pinned .thread-search-snippet")).toContainText("华东/交付 工程");
+  await app.keyboard.press("ArrowDown");
+  await expect(regular).toBeFocused();
+  await app.keyboard.press("ArrowUp");
+  await expect(pinned).toBeFocused();
+  await app.keyboard.press("ArrowUp");
+  await expect(input).toBeFocused();
+  await input.fill("华南/交付 工程　开票日期");
+  await expect(app.locator(".sidebar-search-summary")).toContainText("1 个会话");
+  await expect(pinned).toHaveCount(0);
+  await expect(south).toBeVisible();
+  await expect(app.locator(".thread-search-snippet")).toContainText("开票日期");
+  await input.press("Enter");
+  await expect(userBubble(app, "华南本周的开票日期")).toBeVisible();
+  await expect(userBubble(app, "华东本周的开票日期")).toHaveCount(0);
 });
 
 test("filtered group archive confirms its scope, preserves other conversations and survives reload", async ({ app, harness }) => {

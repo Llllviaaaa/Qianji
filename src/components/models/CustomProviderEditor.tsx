@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { canRetainProviderKey } from "@qianji/protocol";
 import { motion } from "motion/react";
 import { CircleAlert, CloudDownload, KeyRound, LoaderCircle, Plus, X } from "lucide-react";
 import { agent } from "../../lib/agent";
@@ -20,6 +21,7 @@ import {
   Toggle,
 } from "./modelPageHelpers";
 import { SelectedModelsList } from "./SelectedModelsList";
+import { providerProblem } from "./providerFeedback";
 
 export function CustomProviderEditor({
   initial,
@@ -46,6 +48,11 @@ export function CustomProviderEditor({
   const [expanded, setExpanded] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [noKey, setNoKey] = useState(false);
+  const request = useRef(0);
+  const changedService = draft.keepExistingApiKey && !canRetainProviderKey(initial, draft);
+  const needsKeyChoice = changedService && !noKey;
+  const submission = changedService ? { ...draft, keepExistingApiKey: false } : draft;
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -58,7 +65,17 @@ export function CustomProviderEditor({
     return () => document.removeEventListener("keydown", onKey, true);
   }, [busy, onClose]);
 
-  const patch = (next: Partial<ModelProviderInput>) => setDraft((current) => ({ ...current, ...next }));
+  const patch = (next: Partial<ModelProviderInput>) => {
+    if (next.api !== undefined || next.baseUrl !== undefined || next.apiKey !== undefined) {
+      request.current++;
+      setNoKey(false);
+      setDiscovering(false);
+      setDiscovered([]);
+      setPickerOpen(false);
+      setError("");
+    }
+    setDraft((current) => ({ ...current, ...next }));
+  };
   const setName = (name: string) => patch(idTouched ? { name } : { name, id: slugifyProviderId(name) });
   const selectedIds = new Set(draft.models.map((model) => model.id));
   const needle = modelQuery.trim().toLowerCase();
@@ -106,12 +123,15 @@ export function CustomProviderEditor({
     setManualId("");
   };
   const discover = async () => {
+    if (needsKeyChoice) return;
+    const id = ++request.current;
     setDiscovering(true);
     setError("");
     try {
-      const enriched = (await agent.discoverModelProviderModels({ ...draft, id: draft.id || "discover" })).map((model) =>
+      const enriched = (await agent.discoverModelProviderModels({ ...submission, id: draft.id || "discover" })).map((model) =>
         enrichModel(model, catalog),
       );
+      if (request.current !== id) return;
       const models = enriched.map((entry) => entry.model);
       const byEnriched = new Map(models.map((item) => [item.id, item]));
       if (draft.models.length > 0) {
@@ -137,12 +157,13 @@ export function CustomProviderEditor({
       setPickerOpen(models.length > 0);
       if (models.length === 0) setError("该接口没有返回模型列表，请手动添加模型 ID。");
     } catch (nextError) {
-      setError(`获取模型失败：${describeError(nextError)}`);
+      if (request.current === id) setError(`获取模型失败。${providerProblem(describeError(nextError), "draft")}`);
     } finally {
-      setDiscovering(false);
+      if (request.current === id) setDiscovering(false);
     }
   };
   const save = async () => {
+    if (needsKeyChoice || discovering) return;
     if (!draft.id.trim() || idError) return setError(idError || "请填写提供商 ID");
     if (requiresBaseUrl(draft.api) && !draft.baseUrl.trim()) return setError("请填写 API 地址");
     if (draft.models.length === 0) return setError("至少选择或添加一个模型");
@@ -150,7 +171,7 @@ export function CustomProviderEditor({
     setError("");
     try {
       const normalizedDraft: ModelProviderInput = {
-        ...draft,
+        ...submission,
         models: draft.models.map((item) => {
           const level = effectiveModelThinking(item.reasoning, item.thinkingLevel);
           const rawTiers = level === "off"
@@ -171,7 +192,7 @@ export function CustomProviderEditor({
       await agent.saveModelProvider(normalizedDraft);
       await onSaved(normalizedDraft);
     } catch (nextError) {
-      setError(describeError(nextError));
+      setError(`保存失败。${providerProblem(describeError(nextError), "draft")}`);
       setBusy(false);
     }
   };
@@ -246,9 +267,9 @@ export function CustomProviderEditor({
                   spellCheck={false}
                   value={draft.apiKey}
                   onChange={(event) =>
-                    patch({ apiKey: event.target.value, keepExistingApiKey: event.target.value ? false : draft.keepExistingApiKey })
+                    patch({ apiKey: event.target.value, keepExistingApiKey: !event.target.value.trim() && initial.keepExistingApiKey })
                   }
-                  placeholder={draft.keepExistingApiKey ? "已配置，留空则保留" : "sk-…、$ENV_VAR 或留空"}
+                  placeholder={draft.keepExistingApiKey && !changedService ? "已配置，留空则保留" : "sk-…、$ENV_VAR 或留空"}
                 />
               </span>
             </label>
@@ -262,6 +283,15 @@ export function CustomProviderEditor({
               />
               {preview && <em className="models-field-hint">请求端点预览：<code>{preview}</code></em>}
             </label>
+            {changedService && (
+              <div className="wide models-editor-inline">
+                <Toggle checked={noKey} label="新服务无需密钥" onChange={setNoKey} />
+                <span>
+                  <span>新服务无需密钥</span>
+                  <small role="status">{noKey ? "保存后会移除原密钥配置。" : "服务地址已更换。请重新输入密钥，或确认新服务无需密钥。"}</small>
+                </span>
+              </div>
+            )}
             <label className="wide models-editor-inline">
               <Toggle checked={draft.authHeader} label="Authorization Bearer" onChange={(value) => patch({ authHeader: value })} />
               <span>
@@ -286,7 +316,7 @@ export function CustomProviderEditor({
                 <button
                   type="button"
                   className="secondary-button"
-                  disabled={discovering || (requiresBaseUrl(draft.api) && !draft.baseUrl.trim())}
+                  disabled={discovering || needsKeyChoice || (requiresBaseUrl(draft.api) && !draft.baseUrl.trim())}
                   onClick={() => void discover()}
                 >
                   {discovering ? <LoaderCircle size={13} className="spinner-icon" /> : <CloudDownload size={13} />}
@@ -344,7 +374,7 @@ export function CustomProviderEditor({
         </div>
         <footer>
           {error ? (
-            <span className="models-field-error">
+            <span className="models-field-error" role="alert">
               <CircleAlert size={13} />
               <span>{error}</span>
             </span>
@@ -354,7 +384,7 @@ export function CustomProviderEditor({
           <button type="button" className="secondary-button" onClick={onClose} disabled={busy}>
             取消
           </button>
-          <button type="button" className="primary-button" onClick={() => void save()} disabled={busy}>
+          <button type="button" className="primary-button" onClick={() => void save()} disabled={busy || discovering || needsKeyChoice}>
             {busy && <LoaderCircle size={13} className="spinner-icon" />}
             <span>{editing ? "保存" : "添加"}</span>
           </button>

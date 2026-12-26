@@ -183,14 +183,20 @@ export const harnessProviders = {
   delete: async (id: string): Promise<void> => {
     await harnessRuntimes.call("provider.delete", { id });
   },
-  check: async (id: string): Promise<ModelProviderCheckResult> => {
+  check: async (id: string): Promise<ModelProviderCheckResult & { modelIds?: string[]; unavailable?: boolean }> => {
     try {
-      const { models } = await harnessRuntimes.call("provider.check", { id }).catch(async (err) => {
-        if (isRpcMethodNotFound(err)) return harnessRuntimes.call("model.list", { provider: id });
-        throw err;
-      });
-      return { ok: true, message: `连接正常，服务端响应 ${models.length} 个模型` };
+      const { models } = await harnessRuntimes.call("provider.check", { id });
+      const modelIds = models.map(model => model.id);
+      if (modelIds.length === 0) {
+        return { ok: false, unavailable: true, message: "未获取到模型列表。部分服务不提供列表，请核对接口地址和模型 ID。" };
+      }
+      return { ok: true, message: `已获取 ${modelIds.length} 个模型`, modelIds };
     } catch (error) {
+      // model.list can return the locally configured IDs without touching the
+      // service. It cannot stand in for a live check on an older Host.
+      if (isRpcMethodNotFound(error)) {
+        return { ok: false, unavailable: true, message: "当前后台不支持连接测试，请更新千机后重试。" };
+      }
       const parsed = error instanceof HarnessRpcError ? parseUiLlmError(error.data, id) : undefined;
       return {
         ok: false,

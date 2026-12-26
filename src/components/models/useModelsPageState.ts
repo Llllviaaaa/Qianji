@@ -17,6 +17,7 @@ import {
   type Update,
 } from "./modelPageHelpers";
 import { isTauriDesktop } from "../../lib/tauriRuntime";
+import { providerProblem } from "./providerFeedback";
 
 const NO_PROVIDERS: ProviderSummary[] = [];
 const NO_CONFIGS: ModelProviderConfig[] = [];
@@ -50,7 +51,7 @@ export function useModelsPageState(form: AppSettings, update: Update) {
       ]);
     },
   });
-  const refresh = () => refreshMutation.mutateAsync().catch(() => undefined);
+  const refresh = () => refreshMutation.mutateAsync().then(() => true, () => false);
   const retry = () => {
     refreshMutation.reset();
     void providersQuery.refetch();
@@ -129,22 +130,33 @@ export function useModelsPageState(form: AppSettings, update: Update) {
   const connectedCount = useMemo(() => providers.filter((p) => p.configured).length, [providers]);
   const hidden = useMemo(() => new Set(form.hiddenModels ?? []), [form.hiddenModels]);
 
-  const applyProviders = (next: ProviderSummary[], text: string) => {
-    queryClient.setQueryData(queryKeys.modelProviders(), next);
-    setNotice({ kind: "success", text });
+  const afterConfigChange = async (text: string, nextSelected?: string) => {
+    setCheck(null);
+    const refreshed = await refresh();
+    if (nextSelected) {
+      setExpandedId(nextSelected);
+      setQuery("");
+    }
+    if (refreshed) {
+      setNotice({ kind: "success", text: nextSelected ? `${text}。请点「测试连接」核对模型列表。` : text });
+    } else {
+      setNotice({ kind: "error", text: `${text}，但目录刷新失败。请刷新目录，无需重复保存。` });
+    }
     void reloadProviderCatalog();
   };
 
   const connect = async (provider: ProviderSummary, apiKey: string) => {
-    if (connecting !== null) return;
+    if (connecting !== null) return false;
     setConnecting(provider.id);
     setNotice(null);
     setCheck(null);
     try {
       await harnessProviders.setKey(provider.id, apiKey);
-      applyProviders(await harnessProviders.list(), `已连接 ${provider.name}`);
+      await afterConfigChange(`已保存 ${provider.name} 的密钥`, provider.id);
+      return true;
     } catch (error) {
-      setNotice({ kind: "error", text: `连接 ${provider.name} 失败：${describeError(error)}` });
+      setCheck({ providerId: provider.id, status: "error", message: `密钥保存失败。${providerProblem(describeError(error), "draft")}` });
+      return false;
     } finally {
       setConnecting(null);
     }
@@ -174,15 +186,9 @@ export function useModelsPageState(form: AppSettings, update: Update) {
         models: modelsToSave,
       };
       await agent.saveModelProvider(draft);
-      if (apiKey.trim() && !apiKey.trim().startsWith("$")) {
-        await harnessProviders.setKey(preset.id, apiKey.trim());
-      }
-      await refresh();
-      setExpandedId(preset.id);
-      setNotice({ kind: "success", text: `已启用 ${preset.name}` });
-      void reloadProviderCatalog();
+      await afterConfigChange(`已保存 ${preset.name}`, preset.id);
     } catch (error) {
-      setNotice({ kind: "error", text: `启用 ${preset.name} 失败：${describeError(error)}` });
+      setNotice({ kind: "error", text: `保存 ${preset.name} 失败。${providerProblem(describeError(error), "draft")}` });
     } finally {
       setConnecting(null);
     }
@@ -195,23 +201,21 @@ export function useModelsPageState(form: AppSettings, update: Update) {
     setCheck(null);
     try {
       await harnessProviders.setKey(provider.id, "");
-      applyProviders(await harnessProviders.list(), `已断开 ${provider.name}`);
+      await afterConfigChange(`已移除 ${provider.name} 的密钥`);
     } catch (error) {
-      setNotice({ kind: "error", text: `断开失败：${describeError(error)}` });
+      setNotice({ kind: "error", text: `未能移除密钥。${providerProblem(describeError(error), "draft")}` });
     } finally {
       setConnecting(null);
     }
   };
 
   const runCheck = async (provider: ProviderSummary) => {
-    setCheck({ providerId: provider.id, status: "checking", message: "" });
-    const result = await checkProviderWithElapsed(provider.id);
-    setCheck({
-      providerId: provider.id,
-      status: result.ok ? "ok" : "error",
-      message: result.message,
-      ...(result.error === undefined ? {} : { error: result.error }),
-    });
+    const pending: CheckState = { providerId: provider.id, status: "checking", message: "" };
+    setNotice(null);
+    setCheck(pending);
+    const result = await checkProviderWithElapsed(provider);
+    // A later edit, provider switch or second check invalidates the earlier response.
+    setCheck(current => current === pending ? result : current);
   };
 
   const setModelsVisible = (provider: ProviderSummary, modelIds: readonly string[], visible: boolean) => {
@@ -257,13 +261,6 @@ export function useModelsPageState(form: AppSettings, update: Update) {
     },
     [form, update],
   );
-
-  const afterConfigChange = async (text: string, nextSelected?: string) => {
-    await refresh();
-    if (nextSelected) setExpandedId(nextSelected);
-    setNotice({ kind: "success", text });
-    void reloadProviderCatalog();
-  };
 
   const deleteCustom = async (provider: ProviderSummary) => {
     if (!window.confirm(`从 providers.json 删除提供商“${provider.name}”及其模型？`)) return;

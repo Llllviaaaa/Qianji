@@ -44,7 +44,7 @@ export abstract class McpClientBase implements McpClient {
     const result = await this.request("initialize", {
       protocolVersion: PROTOCOL_VERSION,
       capabilities: {},
-      clientInfo: { name: "Qianji", version: "0.6.3" },
+      clientInfo: { name: "Qianji", version: "0.7.0" },
     }) as { protocolVersion?: string; capabilities?: McpCapabilities };
     const negotiated = result.protocolVersion || PROTOCOL_VERSION;
     if (!SUPPORTED_PROTOCOL_VERSIONS.has(negotiated)) {

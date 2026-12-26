@@ -24,7 +24,7 @@ export function apply(ctx: Context, rawConfig: QuickPromptsConfig = {}): void {
     ctx.slots.register("home.quickActions", {
       id: `quick-prompts:${id}`,
       order,
-      component: ({ prefillComposer, sendPrompt }) => (
+      component: ({ prefillComposer, sendPrompt, quickChat }) => quickChat && id !== "custom" ? null : (
         <button
           type="button"
           className="dsh-home-starter-pill"

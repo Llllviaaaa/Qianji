@@ -349,7 +349,7 @@ const SidebarThreadList = memo(function SidebarThreadList(props: SidebarThreadDa
           />
         ) : state.groups.length === 0 ? (
           <div className="sidebar-empty">
-            <span>打开项目以开始</span>
+            <span>还没有项目</span>
             <button
               type="button"
               className="text-link"
@@ -464,7 +464,7 @@ const SidebarThreadList = memo(function SidebarThreadList(props: SidebarThreadDa
         onBeginRenameProject={(workspace) => {
           state.setEditingSessionFile(null);
           state.setEditingProject(workspace);
-          state.setAliasDraft(state.displayProjectName(workspace));
+          state.setAliasDraft(state.projectName(workspace));
         }}
         onArchiveProject={state.handleArchiveProject}
         archiveCount={projectMenuChats.length}

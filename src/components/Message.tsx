@@ -146,6 +146,11 @@ export const Message = memo(function Message({
     ];
   const hasProcess = steps.length > 0;
   const hasContent = Boolean(assistantContent.trim());
+  // A failed turn can use the provider error as its fallback text. Only offer
+  // normal answer actions for actual prose, including a partial reply.
+  const hasAnswer = hasContent && (!message.isError || (message.error !== undefined
+    && assistantContent.trim() !== message.error.message.trim()
+    && assistantContent.trim() !== message.error.rawBody?.trim()));
   const hasRunningTool = toolCalls.some((call) => call.running);
   const lastStep = steps[steps.length - 1];
   const reasoningLive = showThinking && working && !hasContent && lastStep?.kind === "thinking";
@@ -300,7 +305,7 @@ export const Message = memo(function Message({
           ))}
         </div>
       )}
-      {hasContent && (!message.isError || (message.error !== undefined && assistantContent.trim() !== message.error.message.trim())) && (
+      {hasAnswer && (
         <div className="dshc-answer" data-streaming={working || undefined}>
           <div className="dshc-md dshc-md-prose">
             <Markdown content={assistantContent} allowRichContent={allowRichContent && !working} isStreaming={working} />
@@ -309,7 +314,7 @@ export const Message = memo(function Message({
       )}
       {turnChanges.length > 0 && <TurnChangesCard changes={turnChanges} />}
       {isLengthIncomplete && <TurnIncompleteBanner isLast={isLastAssistant} onContinue={onContinue} />}
-      {message.isError && <TurnErrorCard message={message} fallbackContent={assistantContent} isLast={isLastAssistant} onRetry={onRetry} />}
+      {message.isError && <TurnErrorCard message={message} fallbackContent={assistantContent} isLast={isLastAssistant && !working} onRetry={onRetry} />}
       {working && (
         <RunningRow
           label={liveLabel}
@@ -320,7 +325,7 @@ export const Message = memo(function Message({
         />
       )}
       {footer && !working && <div className="dshc-turn-footer">{footer}</div>}
-      {hasContent && !working && (
+      {hasAnswer && !working && (
         <MessageIconActions
           text={assistantContent}
           time={message.timestamp}
