@@ -2,6 +2,16 @@
 
 Notable user-facing changes are documented in this file.
 
+## 0.6.3
+
+- Review what goes back to your Bot. Write a result or return without sending. A failed handoff keeps its draft for retry, and a lost receipt no longer duplicates the same reply. Side chats receive their own results.
+- Local spaces identify their Markdown documents. Adding a note writes the full note to the document and preserves edits made in other applications.
+- A running task can be rescheduled without its old run cancelling the new appointment. Running an overdue one-time task manually consumes that occurrence. Startup recovers interrupted runs even after an incomplete history write.
+- A new workspace offers a shortcut to model setup when no provider is configured.
+- If a send may already have reached its destination, check the sending history before starting another delivery. Expired approvals cannot authorize a local action.
+- Interrupted read-only recovery keeps the original task and unresolved tool calls. Switching to the plugin market no longer moves the update button as the previous tab's notice exits.
+- Updated npm dependencies including mailparser, es-toolkit and semver.
+
 ## 0.6.2
 
 - The Bot's avatar can be recoloured again: 设置 › 分身 › 虚拟形象 has the 配色 row back, with the eight colour pairs, and each of the twelve characters can wear any of them. A character starts in its own colours, and a Bot you recoloured keeps its colours when you pick another character. An avatar an earlier version stored as a shape and a colour (such as `kite-sun`) gets its colour back.
