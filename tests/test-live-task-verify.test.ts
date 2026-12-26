@@ -80,6 +80,21 @@ describe("optional model acceptance", () => {
     expect(existsSync(root)).toBe(false);
   });
 
+  it.each([true, false])("checks the unconfirmed delivery against both fields (correct=%s)", correct => {
+    const outcome = verifyLiveTask({ env: settings, live: true, receipts: true, launch: (_, args, options) => {
+      const sample = readFileSync(join(String(options.cwd), "tasks.json"), "utf8");
+      const items: { id: string; attempted: boolean; receipt: string | null }[] = JSON.parse(sample);
+      const item = items.find(row => row.attempted === correct && row.receipt === null);
+      expect(args.at(-1)).toContain("未收到回执");
+      return output(
+        { type: "tool-call", data: { name: "read", callId: "one", args: { path: "tasks.json" } } },
+        { type: "tool-result", data: { name: "read", callId: "one", content: [{ type: "text", text: sample }], isError: false } },
+        { type: "assistant", data: { stop: "stop", content: [{ type: "text", text: item?.id }] } },
+      );
+    } });
+    expect(outcome.status).toBe(correct ? "passed" : "failed");
+  });
+
   it.each(["guess", "reordered", "wrong-path", "different-call", "failed-read", "wrong-result", "wrong-answer",
     "duplicate", "side-effect", "extra-tool", "bad-events"])("rejects %s even on exit 0", fault => {
     let root = "";
