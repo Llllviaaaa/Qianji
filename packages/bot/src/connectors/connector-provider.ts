@@ -41,7 +41,7 @@ export interface ConnectorRequest {
   nowMs: number;
   diagnostic: boolean;
   automatic?: boolean;
-  verifyAccount?: (record: McpOAuthTokenRecord) => void;
+  verifyAccount?: (record: McpOAuthTokenRecord, dispatch?: boolean) => void;
 }
 
 export type PublishInbox = (items: BotInboxItem[]) => void;

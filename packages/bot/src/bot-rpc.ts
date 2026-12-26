@@ -134,9 +134,15 @@ export function registerBotRpcMethods(
     if (decision === undefined) {
       throw new RpcError(ErrorCode.InvalidParams, 'decision must be "approved" or "denied"');
     }
-    const resolved = await store.resolveApproval(id, decision);
-    notifyUpdated("approval-resolved");
-    return { resolved };
+    try {
+      const resolved = await store.resolveApproval(id, decision);
+      notifyUpdated("approval-resolved");
+      return { resolved };
+    } catch (error) {
+      // A provider can fail after the draft became non-retryable.
+      notifyUpdated("approval-unconfirmed");
+      throw error;
+    }
   });
 
   rpcCtx.rpc.method("bot.approvals.clearHistory", async () => {

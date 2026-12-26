@@ -60,7 +60,7 @@ export function BotCompanionApprovalsTab({ ctx }: { readonly ctx?: Context }): R
             </div>
             <div className="qj-sheet-approval-titles">
               <div className="qj-sheet-kicker">
-                {KIND_LABELS[apr.kind ?? "shell"] ?? "外发操作"}
+                {apr.deliveryStartedAt !== undefined ? "外发结果待核对" : KIND_LABELS[apr.kind ?? "shell"] ?? "外发操作"}
               </div>
               <div className="qj-sheet-card-title">{apr.title}</div>
               <div className="qj-sheet-card-sub">{apr.commandSignature}</div>
@@ -81,14 +81,17 @@ export function BotCompanionApprovalsTab({ ctx }: { readonly ctx?: Context }): R
             <p className="qj-sheet-card-desc">{apr.summary}</p>
           )}
 
+          {apr.deliveryStartedAt !== undefined && (
+            <p className="qj-sheet-card-desc" role="status">尚未收到回执，请先核对发送记录。关闭本项不会撤回已发出的内容。</p>
+          )}
           <div className="qj-sheet-card-actions">
             <button
               type="button"
               className="qj-primary-pill-btn qj-sheet-pill-fill"
-              disabled={pendingActions.includes("approval:" + apr.id)}
+              disabled={apr.deliveryStartedAt !== undefined || pendingActions.includes("approval:" + apr.id)}
               onClick={() => void ctrl.resolveApproval(apr.id, "approved")}
             >
-              {pendingActions.includes("approval:" + apr.id) ? "处理中…" : "批准并执行"}
+              {pendingActions.includes("approval:" + apr.id) ? "处理中…" : apr.deliveryStartedAt !== undefined ? "请勿重复发送" : "批准并执行"}
             </button>
             <button
               type="button"
@@ -96,7 +99,7 @@ export function BotCompanionApprovalsTab({ ctx }: { readonly ctx?: Context }): R
               disabled={pendingActions.includes("approval:" + apr.id)}
               onClick={() => void ctrl.resolveApproval(apr.id, "denied")}
             >
-              拒绝
+              {apr.deliveryStartedAt !== undefined ? "关闭此项" : "拒绝"}
             </button>
           </div>
         </div>

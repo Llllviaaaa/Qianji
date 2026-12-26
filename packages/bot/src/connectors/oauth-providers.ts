@@ -107,7 +107,7 @@ export function googleProviders(google: NativeGoogle, getMcp: () => Mcp | undefi
           signal.throwIfAborted();
           if (!current || new Headers(init?.headers).get("authorization") !==
             (current.tokenType || "Bearer") + " " + current.accessToken) throw new Error("Gmail 授权已变更，请重新创建草稿");
-          verifyAccount(current);
+          verifyAccount(current, true);
           return fetch(url, { ...init, redirect: "error" });
         },
       });

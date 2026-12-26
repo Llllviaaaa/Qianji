@@ -89,6 +89,18 @@ describe("Bot draft isolation and delivery", () => {
 });
 
 describe("Bot acknowledgement and recovery", () => {
+  it("shows a lost outbound receipt as a review-only item even after the pending click ends", async () => {
+    const { root } = await harness();
+    botDataStore.set({ ...FALLBACK_BOT_SNAPSHOT, pendingApprovals: [
+      { ...request, kind: "send-email", deliveryStartedAt: Date.now() },
+    ] });
+    const html = renderToStaticMarkup(createElement(BotCompanionApprovalsTab, { ctx: root }));
+    expect(html).toContain("尚未收到回执");
+    expect(html).toMatch(/<button[^>]+disabled[^>]*>请勿重复发送/);
+    expect(html).toContain("关闭此项");
+    expect(html).not.toContain("批准并执行");
+  });
+
   it.each(["rejected", "unconfirmed"])("retains pending approvals, memory and goals when %s", async (mode) => {
     const { controller, toast } = await harness(() => {
       if (mode === "rejected") throw new Error("offline");
@@ -164,7 +176,7 @@ describe("Bot acknowledgement and recovery", () => {
 
   it("returns the latest command output to its caller without placing it in the history", async () => {
     const state = buildDefaultBotState({ mainSessionId: request.sessionId, defaultCwd: "" });
-    state.pendingApprovals = [{ ...request, commandSignature: "local_exec://fake" }];
+    state.pendingApprovals = [{ ...request, commandSignature: "local_exec://fake", expiresAt: Date.now() + 60_000 }];
     const computer = {
       localExec: {
         grantSession: vi.fn(),

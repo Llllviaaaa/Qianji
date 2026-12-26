@@ -188,6 +188,8 @@ export type BotActionKind = "send-email" | "send-telegram" | "send-feishu" | "se
 export const BOT_ACTION_KINDS: readonly BotActionKind[] = ["send-email", "send-telegram", "send-feishu", "send-slack", "github-comment", "notion-page", "trigger-webhook", "shell"];
 
 export interface PendingBotApproval {
+  /** Delivery was attempted. Verify the outcome before authorizing another send. */
+  deliveryStartedAt?: number;
   id: string;
   kind?: BotActionKind | "connector-tool";
   /** Captured when queued. A change of transport must never redirect an approved operation. */
