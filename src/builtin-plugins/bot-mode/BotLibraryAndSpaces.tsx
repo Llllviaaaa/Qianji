@@ -26,7 +26,7 @@ import {
   useBotUiState,
   type BotLibrarySection,
 } from "./botStore";
-import { formatByteSize } from "@qianji/protocol";
+import { formatByteSize, formatFeedRelativeTime } from "@qianji/protocol";
 import { BotPageHeader } from "./BotPageHeader";
 
 const FILE_NAV: ReadonlyArray<{ readonly id: BotLibrarySection; readonly name: string; readonly Icon: typeof Globe }> = [
@@ -175,7 +175,7 @@ export function BotLibraryView({ ctx }: { readonly ctx?: Context }): ReactElemen
                   <div className="qj-sanctuary-space-meta">
                     <span>常驻空间</span>
                     <div className="qj-sanctuary-space-right">
-                      <span>{sp.updatedLabel}</span>
+                      <span>{formatFeedRelativeTime(sp.updatedAt, "时间未知")}</span>
                       {managingSpaces && (
                         <button
                           type="button"

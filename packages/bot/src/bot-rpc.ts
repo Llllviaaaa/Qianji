@@ -205,7 +205,10 @@ export function registerBotRpcMethods(
   rpcCtx.rpc.method("bot.handoff.complete", async (raw): Promise<BotHandoffCompleteResult> => {
     const p = asObject(raw);
     const activity = await store.completeHandoff({
-      handoffId: typeof p.handoffId === "string" ? p.handoffId : "handoff",
+      handoffId: reqString(p, "handoffId"),
+      ...(p.returnSessionId !== undefined ? { returnSessionId: reqString(p, "returnSessionId") } : {}),
+      ...(p.mainSessionId !== undefined ? { mainSessionId: reqString(p, "mainSessionId") } : {}),
+      ...(p.requestId !== undefined ? { requestId: reqString(p, "requestId") } : {}),
       title: typeof p.title === "string" ? p.title : undefined,
       summary: reqString(p, "summary", { trim: false }),
     });

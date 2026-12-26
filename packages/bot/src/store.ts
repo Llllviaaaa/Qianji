@@ -491,7 +491,9 @@ export class BotStateStore {
     return this.snapshot();
   }
   async completeHandoff(params: BotHandoffCompleteParams): Promise<BotActivityEntry> {
-    const activity = await completeBotHandoffRecord(this.sessions, await this.ensureLoaded(), params);
+    const state = await this.ensureLoaded();
+    const activity = await completeBotHandoffRecord(this.sessions, state, params);
+    if (this.state !== state) throw new Error("分身数据已重置，请核对回传结果");
     this.persistState();
     return activity;
   }

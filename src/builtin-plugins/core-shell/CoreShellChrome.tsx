@@ -1,12 +1,12 @@
-import { useState, type ReactElement } from "react";
+import { type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import {
-  useBotRpcService,
   useFrontendService,
   useNavigationState,
   useRpcState,
 } from "@qianji/client";
 import type { BoundRenderSlotFn } from "@qianji/client-slots";
+import { HandoffReturn, returnKey } from "./HandoffReturn";
 import { useSlotRegistryVersion } from "./useSlotRegistryVersion";
 
 export function useBotStageAvailable(ctx?: Context): boolean {
@@ -20,50 +20,9 @@ export function useBotStageAvailable(ctx?: Context): boolean {
  * Bot -> Agent task handoff is in flight.
  */
 export function BotHandoffReturnChip({ ctx }: { readonly ctx?: Context }): ReactElement | null {
-  const navigationService = useFrontendService("navigationService", ctx);
-  const rpcService = useBotRpcService(ctx);
-  const navSnap = useNavigationState(ctx);
-  const [submitting, setSubmitting] = useState(false);
-  const botAvailable = useBotStageAvailable(ctx);
-
-  const handoff = navSnap?.activeBotHandoff ?? null;
-  if (!botAvailable || handoff === null) {
-    return null;
-  }
-
-  const handleReturn = async () => {
-    if (submitting) return;
-    setSubmitting(true);
-    try {
-      await rpcService?.call("bot.handoff.complete", {
-        ...(handoff.botId ? { botId: handoff.botId } : {}),
-        handoffId: handoff.id,
-        title: handoff.title,
-        summary: handoff.summary || `已在 Agent 工作台完成深度核验与变更审查：${handoff.title}`,
-      });
-    } catch {
-      // Allow smooth return even when running in offline/mock UI environments.
-    } finally {
-      setSubmitting(false);
-      navigationService?.finishBotHandoff(`已回传任务摘要 · ${handoff.title}`);
-    }
-  };
-
-  return (
-    <div className="qj-handoff-return-bar" data-testid="bot-handoff-return">
-      <button
-        type="button"
-        className="qj-handoff-return-btn"
-        disabled={submitting}
-        onClick={() => void handleReturn()}
-      >
-        ← 完成并回传 Bot
-      </button>
-      <span className="qj-handoff-task-badge" title={handoff.summary}>
-        来自 Bot · {handoff.title}
-      </span>
-    </div>
-  );
+  const task = useNavigationState(ctx)?.activeBotHandoff;
+  const available = useBotStageAvailable(ctx);
+  return available && task ? <HandoffReturn key={returnKey(task)} ctx={ctx} task={task} /> : null;
 }
 
 export function CoreShellStatusbar({

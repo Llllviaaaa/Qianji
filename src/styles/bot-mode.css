@@ -164,6 +164,40 @@
   background: var(--qj-status-success);
 }
 
+.qj-return-dialog {
+  -webkit-app-region: no-drag;
+  overflow-wrap: anywhere;
+}
+
+.qj-return-label {
+  display: grid;
+  gap: 8px;
+  color: var(--qj-text-primary);
+  font-size: var(--qj-fs-sm);
+}
+
+.qj-return-label textarea {
+  width: 100%;
+  min-width: 0;
+  resize: vertical;
+  border: 1px solid var(--qj-border-strong);
+  border-radius: var(--qj-radius-md);
+  padding: 10px 12px;
+  background: var(--qj-bg-subtle);
+  color: inherit;
+  font: inherit;
+  line-height: 1.6;
+}
+
+.qj-return-error span { display: block; line-height: 1.6; }
+.qj-return-error span:last-child { color: var(--qj-text-secondary); }
+
+.qj-return-error {
+  margin: 10px 0 0;
+  color: var(--qj-status-danger);
+  font-size: var(--qj-fs-sm);
+}
+
 .qj-handoff-return-bar {
   display: inline-flex;
   align-items: center;

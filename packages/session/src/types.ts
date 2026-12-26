@@ -36,6 +36,8 @@ export interface SessionEventData {
     usage: Usage;
     stop: FinishReason;
     error?: LlmErrorInfo;
+    /** Optional idempotency key stored atomically with a delivered message. */
+    deliveryId?: string;
   };
   /** A tool call is about to run with these (possibly rewritten) arguments. */
   "tool-call": { callId: string; name: string; args: Record<string, unknown> };

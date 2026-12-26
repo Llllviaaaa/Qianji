@@ -9,7 +9,7 @@ import { MessageCircle, Search, Users } from "lucide-react";
 import { useBotRpcService, useSessionHandle } from "@qianji/client";
 import { useBotRoster } from "./botRoster";
 import { stripBotThinking } from "./BotChatThreadWidgets";
-import type { BotGroupSearchHit, BotSpaceSummary } from "@qianji/protocol";
+import { formatFeedRelativeTime, type BotGroupSearchHit, type BotSpaceSummary } from "@qianji/protocol";
 import { openGroup, useBotGroups } from "./botGroups";
 import { patchBotUi, toBotSessionFile, useBotSnapshot } from "./botStore";
 
@@ -177,7 +177,7 @@ export function BotSearchDialog({
         id: `space-${sp.id}`,
         title: sp.title,
         snippet: sp.description,
-        meta: sp.updatedLabel,
+        meta: formatFeedRelativeTime(sp.updatedAt, "时间未知"),
         onSelect: () => openBotSpaceHit(sp),
       });
     }

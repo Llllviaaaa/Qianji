@@ -388,6 +388,7 @@ export function BotChatColumn(props: {
                 setMoreMsgId(null);
                 ctrl.triggerHandoff({
                   id: `msg-${msgId}`,
+                  ...(targetSessionId !== snapshot.mainSessionId ? { returnSessionId: targetSessionId } : {}),
                   title: body.slice(0, 32) || "对话任务接力",
                   kindLabel: "对话上下文接力",
                   summary: body.slice(0, 180),

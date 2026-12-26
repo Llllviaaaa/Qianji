@@ -3,8 +3,7 @@
  * and Space/Activity primitives) for `BotStateStore`.
  */
 import { randomUUID } from "node:crypto";
-import { join } from "node:path";
-import { writeFileAtomic } from "@qianji/kernel";
+import { createSpaceDocument, localSpaceId } from "./space-documents.ts";
 import type {
   BotActivityEntry,
   BotActivityKind,
@@ -44,6 +43,7 @@ const MAX_GOAL_TIMELINE = 30;
 export function appendActivityRecord(
   st: PersistedBotState,
   input: {
+    id?: string;
     title: string;
     description: string;
     subtitle?: string;
@@ -58,7 +58,7 @@ export function appendActivityRecord(
   const now = Date.now();
   const cleanDesc = stripMarkdownFormatting(input.subtitle ?? input.description) || input.description;
   const entry: BotActivityEntry = {
-    id: `act-${randomUUID().slice(0, 8)}`,
+    id: input.id ?? `act-${randomUUID().slice(0, 8)}`,
     dateGroup: formatActivityDateBucket(now, now),
     title: stripMarkdownFormatting(input.title) || input.title,
     subtitle: cleanDesc,
@@ -75,6 +75,9 @@ export function appendActivityRecord(
   return upsertActivityEntry(st, entry, now);
 }
 
+const localSpaceDescription = "已在分身工作区创建 Markdown 文档，未设置自动同步。";
+const legacySpaceDescription = "由千机在专属虚拟服务器内持续维护的常驻追踪空间";
+
 export function createSpaceRecord(
   st: PersistedBotState,
   botWorkspaceDir: string,
@@ -84,17 +87,17 @@ export function createSpaceRecord(
 ): BotSpaceSummary {
   const cleanTitle = title.replace(/^我想创建一个空间，关于\s*/, "").trim() || "新建自定义空间";
   const id = `space-${randomUUID().slice(0, 8)}`;
-  const desc = description?.trim() || "由千机在专属虚拟服务器内持续维护的常驻追踪空间";
+  const desc = description?.trim() || localSpaceDescription;
   const created: BotSpaceSummary = {
     id,
     title: cleanTitle,
     description: desc,
-    metricBadge: "实时同步",
+    metricBadge: "本地文档",
     updatedLabel: "刚刚",
     updatedAt: Date.now(),
     handoff: { id: `handoff-${id}`, title: cleanTitle, kindLabel: "常驻空间", summary: desc, targetCwd: botWorkspaceDir },
   };
-  writeFileAtomic(join(botWorkspaceDir, "spaces", `${id}.md`), `# ${cleanTitle}\n\n${desc}\n`);
+  createSpaceDocument(botWorkspaceDir, created);
   st.spaces.unshift(created);
   if (options?.recordActivity !== false) {
     appendActivityRecord(st, { title: `创建常驻空间：${cleanTitle}`, description: desc, kind: "space" });
@@ -103,6 +106,18 @@ export function createSpaceRecord(
 }
 
 export function reconcileFeedAndGoalsState(st: PersistedBotState): void {
+  // Only correct the old generated labels. Leave user descriptions and files intact.
+  st.spaces ??= [];
+  for (const space of st.spaces) {
+    if (space.metricBadge !== "实时同步" || !localSpaceId(space.id)) continue;
+    space.metricBadge = "本地文档";
+    if (space.description === legacySpaceDescription) {
+      space.description = localSpaceDescription;
+    } else if (space.handoff?.summary === legacySpaceDescription && space.description?.startsWith(legacySpaceDescription + " · ")) {
+      space.description = localSpaceDescription + space.description.slice(legacySpaceDescription.length);
+    }
+    if (space.handoff?.summary === legacySpaceDescription) space.handoff.summary = space.description;
+  }
   if (typeof st.feedInstructions !== "string" || st.feedInstructions.trim() === "") {
     st.feedInstructions = DEFAULT_FEED_INSTRUCTIONS;
   }

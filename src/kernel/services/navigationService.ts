@@ -37,7 +37,7 @@ import {
   type SidebarUiCommand,
   type UiShellMode,
 } from "./navigationTypes";
-import { createNavigationState } from "./navigationState";
+import { createNavigationState, rememberHandoff } from "./navigationState";
 import { publishSnapshot, trackContextEffect } from "./shared";
 
 export type {
@@ -378,6 +378,7 @@ export class NavigationService extends Service {
   }
 
   beginBotHandoff(payload: BotTaskHandoffPayload): void {
+    rememberHandoff(payload);
     this.internal.activeBotHandoff = payload;
     this.flashHandoffBanner(`已携带任务上下文切入工作台 · ${payload.title}`);
     this.setShellMode("agent");
@@ -385,6 +386,7 @@ export class NavigationService extends Service {
   }
 
   finishBotHandoff(bannerText?: string): void {
+    rememberHandoff(null);
     this.internal.activeBotHandoff = null;
     this.flashHandoffBanner(bannerText ?? "已将完成摘要回传千机 Bot");
     this.setShellMode("bot");

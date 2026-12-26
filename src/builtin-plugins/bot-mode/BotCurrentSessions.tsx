@@ -54,6 +54,7 @@ export function BotCurrentSessions(props: {
       kindLabel: "会话任务接力",
       summary: thread.snippet || thread.title,
       targetCwd: snapshot.botCwd,
+      returnSessionId: thread.sessionId,
       targetSessionFile: thread.sessionFile || toBotSessionFile(thread.sessionId),
     });
   };

@@ -2,8 +2,8 @@
  * State mutation & permission helpers for `BotStateStore` (`store-actions.ts`).
  */
 import { randomUUID } from "node:crypto";
-import { readFileSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync } from "node:fs";
+import { deleteSpaceDocument } from "./space-documents.ts";
 import type {
   BotActivityEntry,
   BotComputerStudioSnapshot,
@@ -220,12 +220,9 @@ export async function deleteSideChatRecord(
 }
 
 export function deleteSpaceRecord(st: PersistedBotState, botWorkspaceDir: string, id: string): void {
-  st.spaces = st.spaces.filter((s) => s.id !== id);
-  try {
-    rmSync(join(botWorkspaceDir, "spaces", `${id}.md`), { force: true });
-  } catch {
-    // Ignore missing space markdown file.
-  }
+  if (!st.spaces.some(space => space.id === id)) throw new Error("未找到要删除的空间");
+  deleteSpaceDocument(botWorkspaceDir, id);
+  st.spaces = st.spaces.filter(space => space.id !== id);
 }
 
 export function ensureBotWorkspaceDefaults(cfg: BotConnectorsConfig): BotConnectorsConfig {
@@ -289,7 +286,7 @@ export function buildBotSnapshotResult(params: {
     ideaSections: st.ideaSections,
     goals: st.goals,
     goalViewPrefs: st.goalViewPrefs ?? buildDefaultGoalViewPrefs(),
-    spaces: st.spaces,
+    spaces: st.spaces.map(space => ({ ...space, updatedLabel: formatFeedRelativeTime(space.updatedAt, "时间未知") })),
     documents: scanned.documents,
     media: scanned.media,
     inboxEnabled: st.inboxEnabled,
@@ -333,14 +330,49 @@ export async function completeBotHandoffRecord(
   st: PersistedBotState,
   params: BotHandoffCompleteParams,
 ): Promise<BotActivityEntry> {
-  const mainSession = await sessions.get(st.mainSessionId);
-  mainSession?.append("assistant", {
-    content: [{ type: "text", text: `Agent 工作台已完成接力回传：${params.summary}` }],
-    model: SYNTHETIC_BOT_MODEL,
-    usage: ZERO_USAGE,
-    stop: "stop",
-  });
+  if (params.mainSessionId && st.mainSessionId !== params.mainSessionId) {
+    throw new Error("分身主会话已变更，请重新发起交接");
+  }
+  const targetId = params.returnSessionId ?? st.mainSessionId;
+  const side = st.sideThreads.find(thread => thread.sessionId === targetId);
+  if (targetId !== st.mainSessionId && !side) throw new Error("原会话已不存在，未回传到其他会话");
+  const session = await sessions.get(targetId);
+  if (!session) throw new Error(side ? "找不到原分身会话" : "找不到分身主会话，请重新连接后重试");
+  if (!params.summary.trim()) throw new Error("请填写回传内容");
+  const deliveryId = params.requestId ? "handoff:" + params.requestId : undefined;
+  const text = "Agent 工作台已完成接力回传：" + params.summary;
+  // The event and its key share a single JSONL append. If the process stopped
+  // before saving the activity, a retry can safely repair just that record.
+  const prior = deliveryId && session.events.find(e => e.type === "assistant" && e.data.deliveryId === deliveryId);
+  if (prior && prior.type === "assistant") {
+    const first = prior.data.content[0];
+    if (first?.type !== "text" || first.text !== text) throw new Error("这次回传已保存，请核对原消息");
+  } else {
+    session.append("assistant", {
+      ...(deliveryId ? { deliveryId } : {}),
+      content: [{ type: "text", text }],
+      model: SYNTHETIC_BOT_MODEL,
+      usage: ZERO_USAGE,
+      stop: "stop",
+    });
+  }
+  await session.flush();
+  if (side) {
+    if (!st.sideThreads.includes(side)) throw new Error("原会话已变更，请核对回传结果");
+    if (!prior) {
+      side.snippet = params.summary.slice(0, 120);
+      side.updatedAt = Date.now();
+    }
+  }
+  if (deliveryId) {
+    for (const group of st.activityGroups) {
+      const saved = group.items.find(item => item.id === deliveryId);
+      if (saved) return saved;
+    }
+  }
   return appendActivityRecord(st, {
+    ...(deliveryId ? { id: deliveryId } : {}),
+    sessionId: targetId,
     title: params.title?.trim() || "完成 Agent 工作台接力回传",
     description: params.summary,
   });

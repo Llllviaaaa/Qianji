@@ -68,6 +68,10 @@ export interface BotPeerOrigin {
 }
 
 export interface BotTaskHandoffPayload {
+  /** Main chat at the time of handoff. A reset invalidates this destination. */
+  mainSessionId?: string;
+  /** Only set when returning to an existing chat owned by this Bot. */
+  returnSessionId?: string;
   id: string;
   /** The Bot that handed the task over; absent for the first one. */
   botId?: string;
@@ -438,6 +442,10 @@ export interface BotLiveViewExecDiagResult {
 }
 
 export interface BotHandoffCompleteParams {
+  /** Identifies one submission across retries. A space can be handed off many times. */
+  requestId?: string;
+  mainSessionId?: string;
+  returnSessionId?: string;
   handoffId: string;
   title?: string;
   summary: string;

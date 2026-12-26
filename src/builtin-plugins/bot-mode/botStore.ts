@@ -314,8 +314,12 @@ export function useBotController(ctx?: Context) {
   const triggerHandoff = useCallback(
     (payload: BotTaskHandoffPayload) => {
       const cwd = payload.targetCwd || workspaceService?.getSnapshot().cwd || "";
-      const { botId } = botDataStore.get();
-      navigationService?.beginBotHandoff({ ...payload, ...(botId ? { botId } : {}), targetCwd: cwd });
+      const { botId, mainSessionId } = botDataStore.get();
+      if (!mainSessionId) {
+        navigationService?.showToast("正在连接分身，请稍后再试", "warning");
+        return;
+      }
+      navigationService?.beginBotHandoff({ ...payload, ...(botId ? { botId } : {}), mainSessionId, targetCwd: cwd });
       if (payload.highlightFile) {
         void workbenchService?.openFile(payload.highlightFile, {
           cwd,

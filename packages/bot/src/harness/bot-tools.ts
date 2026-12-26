@@ -131,7 +131,7 @@ export const BOT_NATIVE_TOOL_SCHEMAS: readonly ToolSchema[] = [
   },
   {
     name: "bot_manage_space",
-    description: "Create a persistent topic Space or append structured progress notes to an existing Space markdown archive.",
+    description: "Create a local Space, or append a non-empty note to its existing Markdown document using its exact, unique title.",
     parameters: {
       type: "object",
       properties: { action: { type: "string", enum: ["create", "append"] }, title: { type: "string" }, description: { type: "string" }, note: { type: "string" } },

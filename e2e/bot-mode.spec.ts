@@ -292,13 +292,17 @@ test("Agent ⇄ Bot 1:1 Muse layout matches Agent palette, opens Side-Chat drawe
   await expect(app.getByTestId("bot-handoff-return")).toBeVisible();
 
   await app.getByTestId("bot-handoff-return").getByRole("button", { name: /完成并回传 Bot/ }).click();
+  const dialog = app.getByRole("dialog", { name: "回传到分身主聊天" });
+  await expect(dialog.getByRole("button", { name: "确认回传" })).toBeDisabled();
+  await dialog.getByLabel("任务摘要").fill("核对完成，未改动文件");
+  await dialog.getByRole("button", { name: "确认回传" }).click();
   await expect(app.locator(".app-shell")).toHaveAttribute("data-shell-mode", "bot");
 
   // Cold-reload the app and verify persisted Bot chat history renders immediately at the bottom without sending a message!
   await app.reload();
   await app.locator('[data-bot-nav="chat"]').click();
   await expect(app.locator(".app-shell")).toHaveAttribute("data-shell-mode", "bot");
-  await expect(app.locator(".qj-sanctuary-bubble-bot").last()).toContainText("Agent 工作台已完成接力回传");
+  await expect(app.locator(".qj-sanctuary-bubble-bot").last()).toContainText("Agent 工作台已完成接力回传：核对完成，未改动文件");
   await expect(app.locator("#pane-bot")).toContainText("收到，已自动定位到最新消息底部。");
   await expect
     .poll(() =>
