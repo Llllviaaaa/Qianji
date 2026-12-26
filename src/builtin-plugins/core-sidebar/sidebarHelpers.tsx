@@ -1,8 +1,6 @@
 import {
   localPathKey,
-  parseSlashCommandText,
-  splitAttachedFiles,
-  splitMessageHeaders,
+  sessionTitlePreview,
 } from "@qianji/protocol";
 import type {
   SessionServiceSnapshot,
@@ -62,7 +60,7 @@ export interface TimeBucketGroup {
 
 export function repoName(path: string): string {
   if (!path) return "未知项目";
-  if (path.toLowerCase().endsWith("quick-chat")) return "快速对话";
+  if (localPathKey(path).endsWith("/qianji/quick-chat")) return "快速对话";
   if (/^https?:\/\//i.test(path)) {
     try {
       const parsed = new URL(path);
@@ -75,34 +73,8 @@ export function repoName(path: string): string {
 }
 
 
-function looksLikeBareFilesystemPath(raw: string): boolean {
-  if (/\s/.test(raw)) return false;
-  if (/^[a-zA-Z]:[\\/]/.test(raw)) return true;
-  if (raw.includes("\\")) return true;
-  if (raw.startsWith("/") && raw.indexOf("/", 1) > 1) return true;
-  return false;
-}
-
 export function formatSessionTitle(session: SidebarSessionItem): string {
-  const explicit = (session.name ?? "").trim().replace(/\s+/g, " ");
-  let raw = explicit;
-  if (!raw) {
-    let working = (session.firstMessage ?? "").trim();
-    if (working) {
-      const attachments = splitAttachedFiles(working);
-      const fallbackFileName = attachments.files[0]?.fileName ?? "";
-      working = splitMessageHeaders(attachments.text.trim()).text.trim();
-      const slash = parseSlashCommandText(working);
-      if (slash !== null) working = slash.args || slash.skillName || `/${slash.command}`;
-      raw = working.replace(/\s+/g, " ").trim() || fallbackFileName;
-    }
-  }
-  if (!raw || /^https?:\/\//i.test(raw) || /^\d{4,}$/.test(raw)) return "新对话";
-  if (looksLikeBareFilesystemPath(raw)) {
-    const leaf = raw.split(/[\\/]/).filter(Boolean).pop();
-    if (leaf !== undefined && leaf.length < 40 && !/^\d+$/.test(leaf)) return leaf;
-    return "新对话";
-  }
+  const raw = sessionTitlePreview(session) || "新对话";
   return raw.length > 120 ? `${raw.slice(0, 120)}…` : raw;
 }
 
@@ -239,15 +211,85 @@ export function indexSidebarProjects(projects: readonly SidebarProjectItem[]) {
   return index;
 }
 
+/** A query can span the project, the title and the path, in any order. */
+export function sidebarTerms(query: string): string[] {
+  return [...new Set(query.toLowerCase().split(/\s+/).filter(Boolean))];
+}
+
+export function sidebarMatches(terms: readonly string[], text: string): boolean {
+  const lower = text.toLowerCase().replaceAll("\\", "/");
+  return terms.every((term) => lower.includes(term.replaceAll("\\", "/")));
+}
+
+function projectSegments(path: string): string[] {
+  if (/^https?:\/\//i.test(path)) {
+    try {
+      const url = new URL(path);
+      return [url.host, ...url.pathname.split("/").filter(Boolean)];
+    } catch {
+      return ["远程项目"];
+    }
+  }
+  return path.split(/[\\/]/).filter(Boolean);
+}
+
+/** Only names that collide need a path hint. Keep aliases intact for rename. */
+export function sidebarProjectLabels(paths: Iterable<string>, nameOf: (path: string) => string) {
+  const byName = new Map<string, string[]>();
+  const labels = new Map<string, string>();
+  for (const path of paths) {
+    const key = localPathKey(path);
+    if (!key || labels.has(key)) continue;
+    const name = nameOf(path);
+    labels.set(key, name);
+    const bucket = byName.get(name.toLowerCase());
+    if (bucket) bucket.push(path);
+    else byName.set(name.toLowerCase(), [path]);
+  }
+  for (const paths of byName.values()) {
+    if (paths.length < 2) continue;
+    const parts = paths.map(projectSegments);
+    let depth = 1;
+    while (parts.some((part) => part.length > depth) &&
+        new Set(parts.map((part) => part.slice(-depth).join("/").toLowerCase())).size < paths.length) depth++;
+    paths.forEach((path, i) => {
+      const name = nameOf(path);
+      const suffix = parts[i].slice(-depth).join("/");
+      labels.set(localPathKey(path), name === repoName(path) ? suffix : `${suffix} · ${name}`);
+    });
+  }
+  return labels;
+}
+
+/** Preserve full-text phrase search. Add at most one lookup for "project name + body terms". */
+export function sidebarProjectScope(query: string, labels: ReadonlyMap<string, string>) {
+  const text = query.trim().replace(/\s+/g, " ");
+  if (!text.includes(" ")) return undefined;
+  const lower = text.toLowerCase();
+  let length = 0;
+  const keys = new Set<string>();
+  for (const [key, label] of labels) {
+    for (const name of [label, repoName(key), key]) {
+      const prefix = name.trim().toLowerCase().replace(/\s+/g, " ");
+      if (!prefix || prefix.length < length || !lower.startsWith(prefix + " ")) continue;
+      if (prefix.length > length) keys.clear();
+      length = prefix.length;
+      keys.add(key);
+    }
+  }
+  return length ? { text: text.slice(length + 1), keys } : undefined;
+}
+
 export function buildSidebarProjectGroups(options: {
   readonly query: string;
   readonly sessions: readonly SidebarSessionItem[];
   readonly projects: readonly SidebarProjectItem[];
   readonly pinnedFiles: readonly string[];
   readonly workspaceOrder?: readonly string[];
+  readonly projectLabels?: ReadonlyMap<string, string>;
   readonly bodyMatches?: ReadonlyMap<string, string>;
 }): Array<[string, SidebarSessionItem[]]> {
-  const query = options.query.trim().toLowerCase();
+  const terms = sidebarTerms(options.query);
   const projects = indexSidebarProjects(options.projects);
   const buckets = new Map<string, [string, SidebarSessionItem[]]>();
   const pinnedFiles = new Set(options.pinnedFiles.map(localPathKey));
@@ -264,9 +306,9 @@ export function buildSidebarProjectGroups(options: {
     const key = localPathKey(workspace);
     const config = projects.get(key);
     if (config?.hidden) continue;
-    if (query !== "" && !options.bodyMatches?.has(localPathKey(session.file))) {
-      const project = config?.name.trim() || repoName(workspace);
-      if (!`${formatSessionTitle(session)} ${project} ${workspace}`.toLowerCase().includes(query)) continue;
+    if (terms.length && !options.bodyMatches?.has(localPathKey(session.file))) {
+      const project = options.projectLabels?.get(key) || config?.name.trim() || repoName(workspace);
+      if (!sidebarMatches(terms, `${formatSessionTitle(session)} ${project} ${workspace}`)) continue;
     }
     const group = buckets.get(key);
     if (group) group[1].push(session);
@@ -275,9 +317,9 @@ export function buildSidebarProjectGroups(options: {
 
   for (const [key, project] of projects) {
     if (project.hidden || project.path.trim() === "" || buckets.has(key)) continue;
-    if (query !== "") {
-      const name = project.name.trim() || repoName(project.path);
-      if (!`${name} ${project.path}`.toLowerCase().includes(query)) continue;
+    if (terms.length) {
+      const name = options.projectLabels?.get(key) || project.name.trim() || repoName(project.path);
+      if (!sidebarMatches(terms, `${name} ${project.path}`)) continue;
     }
     buckets.set(key, [project.path, []]);
   }

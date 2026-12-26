@@ -69,7 +69,15 @@ test("undo requires explicit selection and stops if the file changed during prev
   const dialog = app.getByRole("dialog", { name: "选择要撤销的改动" });
   const confirm = dialog.getByRole("button", { name: /撤销选中/ });
   await expect(confirm).toBeDisabled();
+  await expect(dialog).toContainText("尚未选择改动");
+  const second = dialog.locator("label").last();
+  await expect(second).toContainText("未选，保留现状");
+  await expect(second.locator('[data-operation="remove"] code')).toHaveText("tool");
+  await expect(second.locator('[data-operation="restore"] code')).toHaveText("b");
   await dialog.getByRole("checkbox").last().check();
+  await expect(second).toContainText("已选，撤销此处");
+  await expect(dialog.locator("label").first()).toContainText("未选，保留现状");
+  await expect(dialog).toContainText("涉及 1 个文件，将移除 1 行，恢复 1 行");
   await app.evaluate(raw => {
     (window as unknown as { __E2E_GIT_SNAPSHOT__: { diff: string } }).__E2E_GIT_SNAPSHOT__.diff = raw;
   }, diff.replace("+tool", "+newer"));
@@ -86,6 +94,83 @@ test("undo requires explicit selection and stops if the file changed during prev
   expect(commands[0].args).toMatchObject({ cached: false, reverse: true });
   expect(commands[0].args.patch).toContain("+newer");
   expect(commands[0].args.patch).not.toContain("personal");
+});
+
+test("undo discards stale selections and never auto-retries a write with an unknown result", async ({ app }) => {
+  const git = {
+    isRepository: true, branch: "main", files: [{ path: "notes.txt", status: "M", unstaged: true }],
+    diff: "diff --git a/notes.txt b/notes.txt\nindex 1111111..2222222 100644\n--- a/notes.txt\n+++ b/notes.txt\n"
+      + "@@ -1 +1 @@\n-原来内容\n+新内容\n",
+  };
+  await app.addInitScript(snapshot => { Object.assign(window, { __E2E_GIT_SNAPSHOT__: snapshot }); }, git);
+  await app.reload();
+  await expect(composer(app)).toBeEnabled();
+  await app.locator('.pid-wb-topbar-controls [data-wb-tab="review"]').click();
+  const open = app.getByTitle("选择要撤销的未暂存改动").first();
+  await expect(open).toBeVisible();
+  await app.evaluate(() => {
+    const w = window as unknown as {
+      __TAURI_INTERNALS__: { invoke: (command: string, args?: { filter?: string }) => Promise<unknown> };
+      __E2E_GIT_SNAPSHOT__: { diff: string };
+      failOnRead: number;
+      writes: number;
+    };
+    const invoke = w.__TAURI_INTERNALS__.invoke;
+    w.writes = 0;
+    w.failOnRead = 1;
+    w.__TAURI_INTERNALS__.invoke = async (command, args) => {
+      if (command === "git_review_snapshot" && args?.filter === "unstaged" && w.failOnRead > 0) {
+        w.failOnRead--;
+        if (w.failOnRead === 0) throw new Error("模拟读取失败");
+      }
+      if (command === "git_apply_patch") {
+        w.writes++;
+        w.__E2E_GIT_SNAPSHOT__.diff = "";
+        throw new Error("模拟回执丢失");
+      }
+      return invoke(command, args);
+    };
+  });
+  await open.click();
+  const dialog = app.getByRole("dialog", { name: "选择要撤销的改动" });
+  const confirm = dialog.getByRole("button", { name: /撤销选中/ });
+  const retry = dialog.getByRole("button", { name: "重新读取改动" });
+  const selected = dialog.getByRole("checkbox");
+  await expect(dialog.getByRole("alert")).toContainText("模拟读取失败");
+  await expect(confirm).toBeDisabled();
+  await retry.click();
+  await selected.check();
+  await app.evaluate(() => { Object.assign(window, { failOnRead: 1 }); });
+  await confirm.click();
+  await expect(dialog.getByRole("alert")).toContainText("已停止撤销");
+  await expect(selected).toHaveCount(0);
+  await expect(confirm).toBeDisabled();
+  await retry.click();
+  await expect(selected).not.toBeChecked();
+  await selected.check();
+  // A changed patch passes the read but triggers a refresh. A failed refresh must also hide cached data.
+  await app.evaluate(() => {
+    const w = window as unknown as { __E2E_GIT_SNAPSHOT__: { diff: string }; failOnRead: number };
+    w.__E2E_GIT_SNAPSHOT__.diff = w.__E2E_GIT_SNAPSHOT__.diff.replace("新内容", "第三版");
+    w.failOnRead = 2;
+  });
+  await confirm.click();
+  await expect(dialog.getByRole("alert")).toContainText("模拟读取失败");
+  await expect(selected).toHaveCount(0);
+  await expect(confirm).toBeDisabled();
+  await retry.click();
+  await expect(dialog).toContainText("第三版");
+  await expect(selected).not.toBeChecked();
+  await expect(confirm).toBeDisabled();
+  await selected.check();
+  await confirm.click();
+  await expect(dialog.getByRole("alert")).toContainText("撤销结果未确认");
+  await expect(selected).toHaveCount(0);
+  await expect(confirm).toBeDisabled();
+  await retry.click();
+  await expect(dialog).toContainText("已跳过");
+  await expect(selected).toHaveCount(0);
+  expect(await app.evaluate(() => (window as unknown as { writes: number }).writes)).toBe(1);
 });
 
 test("conversation undo excludes an adjacent change already present before this turn", async ({ app, harness }) => {
@@ -123,7 +208,10 @@ test("conversation undo excludes an adjacent change already present before this 
   await app.getByRole("button", { name: "选择撤销" }).click();
   const dialog = app.getByRole("dialog", { name: "选择要撤销的改动" });
   await expect(dialog).toContainText("仅显示本轮");
+  await expect(dialog.locator('[data-operation="context"] code')).toHaveText("personal");
+  await expect(dialog.locator('[data-operation="remove"] code')).toHaveText("assistant");
   await dialog.getByRole("checkbox").check();
+  await expect(dialog).toContainText("涉及 1 个文件，将移除 1 行，恢复 0 行");
   await dialog.getByRole("button", { name: /撤销选中/ }).click();
   await expect(dialog).toHaveCount(0);
   const patch = await app.evaluate(() => (window as unknown as {

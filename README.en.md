@@ -48,12 +48,18 @@
 
 1. **Install Qianji.** On Windows 10 or 11 x64, open the [latest GitHub release](https://github.com/Llllviaaaa/Qianji/releases/latest). Under Assets, run either the installer ending in `_x64-setup.exe` or the `.msi`. The desktop app requires WebView2 and bundles its runtime. You can skip installing Node.js, Bun and Rust.
 2. **Connect a model.** Open **设置 → 模型** (Settings → Models), expand your provider, enter the API key if required and click **保存并启用** (Save and enable). For a compatible local model server, start it first. Choose its preset or **添加自定义提供商** (Add custom provider) and check the protocol, API address and model ID.
-3. **Test the connection.** Expand the provider marked **已启用** (Enabled) and click **测试连接** (Test connection). If the check fails, review the key, server address and model access. Click **返回应用** (Back to app) and select a model in the bottom right of the composer.
+3. **Test the connection.** Expand the provider marked **已启用** (Enabled) and click **测试连接** (Test connection) to check the model list. If the check fails, review the key, server address and access permissions. Click **返回应用** (Back to app) and select a model in the bottom right of the composer. Use the next task to confirm you get a reply.
 4. **Try a file task.** In a new folder, create `notes.txt` with a few dated tasks and no private information. Click **打开项目文件夹** (Open project folder) next to the workspace list, select that folder and set the composer permission to **只读** (Read only). Send the request below and compare the dates, tasks and quotes with your file.
 
 > Read notes.txt and list the tasks in chronological order. Quote the source line for each task. Put undated tasks last.
 
 Qianji runs on your PC. When you use a remote model, the provider may receive your prompt and relevant file content. Enter API keys only in model settings.
+
+### Start and resume tasks in the development build
+
+- **Try a sample.** On the home screen of a project with no previous chats, click **填入待办示例** (Insert sample task list). Change a name before sending. Or click **选文件做总结** (Choose a file to summarize), select `notes.txt` and review the attachment and prompt before sending.
+- **Pick up where you left off.** Click **新会话** (New chat) in the same project. With an empty composer and no attachments, click **上次任务** (Last task) to reopen the conversation without resending anything. To find an older chat, press <kbd>Ctrl</kbd>+<kbd>K</kbd> and type a project name and a word from the title in the sidebar, such as `East invoices`. Use the arrow keys to select a result and press Enter.
+- **Keep your draft.** Switch back to a project to find its unsent text and attachments in the new chat. Reloading the window can restore only the text. Add the attachments again before sending. Save important drafts elsewhere before closing the window.
 
 ---
 

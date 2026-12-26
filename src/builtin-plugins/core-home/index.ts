@@ -1,6 +1,7 @@
 import type { Context, Plugin } from "@deepseek-ai/cordis";
 import { CORE_SLOT_SPECS, type CoreShellStageProps } from "@qianji/client-slots";
 import { CoreHomeHero, CoreHomeStage } from "./CoreHomePlugin";
+import { HomeTaskGuide } from "./HomeTaskGuide";
 
 export const CORE_HOME_PLUGIN_ID = "core-home";
 
@@ -39,6 +40,14 @@ export const coreHomePlugin: Plugin.Object = {
         "home.sections": CORE_SLOT_SPECS["home.sections"],
       },
       component: CoreHomeStage,
+    });
+
+    ctx.slots.register("home.sections", {
+      id: `${CORE_HOME_PLUGIN_ID}:task-guide`,
+      pluginId: CORE_HOME_PLUGIN_ID,
+      tier: "builtin",
+      order: 0,
+      component: HomeTaskGuide,
     });
 
     ctx.slots.register("home.hero", {

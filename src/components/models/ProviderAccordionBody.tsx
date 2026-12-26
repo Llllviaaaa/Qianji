@@ -10,7 +10,6 @@ import {
   SlidersHorizontal,
   Trash2,
 } from "lucide-react";
-import { useSyncOnChange } from "../../hooks/useSyncOnChange";
 import type { ProviderSummary } from "../../lib/harnessProviders";
 import {
   canDisconnect,
@@ -46,7 +45,7 @@ export function ProviderAccordionBody({
   connecting: boolean;
   check: CheckState | null;
   hidden: ReadonlySet<string>;
-  onConnect: (apiKey: string) => void;
+  onConnect: (apiKey: string) => Promise<boolean>;
   onDisconnect: () => void;
   onCheck: () => void;
   onVisibility: (modelIds: readonly string[], visible: boolean) => void;
@@ -56,72 +55,57 @@ export function ProviderAccordionBody({
   onDelete: () => void;
 }) {
   const [replacingKey, setReplacingKey] = useState(false);
-  useSyncOnChange([connecting, provider.configured], () => {
-    if (!connecting) setReplacingKey(false);
-  });
 
   const effectiveUrl = config?.baseUrl || provider.baseUrl || "";
 
   return (
     <div className="models-acc-drawer">
       {check && check.status !== "checking" && (
-        <div className={`models-check-banner ${check.status}`}>
+        <div className={`models-check-banner ${check.status}`} role={check.status === "error" ? "alert" : "status"}>
           <div className="models-check-banner-head">
             {check.status === "ok" ? <CircleCheck size={14} /> : <CircleAlert size={14} />}
             <span>{check.message}</span>
-            {check.status === "error" && check.error?.status !== undefined && (
-              <code className="models-check-pill">HTTP {check.error.status}</code>
-            )}
-            {check.status === "error" && (check.error?.code ?? check.error?.errorType) && (
-              <code className="models-check-pill">{check.error?.code ?? check.error?.errorType}</code>
+            {check.status === "error" && check.httpStatus !== undefined && (
+              <code className="models-check-pill">HTTP {check.httpStatus}</code>
             )}
           </div>
-          {check.status === "error" && check.error?.requestId && (
-            <div className="models-check-meta">Request ID: <code>{check.error.requestId}</code></div>
-          )}
-          {check.status === "error" && check.error?.rawBody && check.error.rawBody.trim() !== check.message.trim() && (
-            <details className="models-check-raw-details">
-              <summary>查看提供商原始返回</summary>
-              <pre className="models-check-raw"><code>{check.error.rawBody}</code></pre>
-            </details>
-          )}
         </div>
       )}
 
-      {provider.configured && !replacingKey ? (
+      {!replacingKey ? (
         <div className="models-connected-bar">
           <div className="models-connected-info">
-            <span className="models-masked-key">••••••••••••••••••••</span>
-            <small>{credentialSourceText(provider)}</small>
+            {provider.configured && <span className="models-masked-key">••••••••••••••••••••</span>}
+            <small>{provider.configured ? credentialSourceText(provider) : "未设密钥，可直接测试免密钥服务"}</small>
           </div>
           <div className="models-actions">
             <button
               type="button"
               className="secondary-button"
-              disabled={check?.status === "checking"}
+              disabled={connecting || check?.status === "checking"}
               onClick={onCheck}
             >
               {check?.status === "checking" ? <LoaderCircle size={13} className="spinner-icon" /> : <CircleCheck size={13} />}
               <span>{check?.status === "checking" ? "检测中…" : "测试连接"}</span>
             </button>
-            {provider.keySource === "stored" && (
-              <button type="button" className="secondary-button" onClick={() => setReplacingKey(true)}>
-                <span>更换密钥</span>
+            {provider.keySource !== "environment" && (
+              <button type="button" className="secondary-button" disabled={connecting} onClick={() => setReplacingKey(true)}>
+                <span>{provider.configured ? "更换密钥" : "添加密钥"}</span>
               </button>
             )}
             {custom && config && (
-              <button type="button" className="secondary-button" onClick={onEdit}>
+              <button type="button" className="secondary-button" disabled={connecting} onClick={onEdit}>
                 <Pencil size={12} />
                 <span>管理</span>
               </button>
             )}
             {canDisconnect(provider) && (
-              <button type="button" className="secondary-button danger" onClick={onDisconnect}>
+              <button type="button" className="secondary-button danger" disabled={connecting} onClick={onDisconnect}>
                 <span>断开</span>
               </button>
             )}
             {custom && config && (
-              <button type="button" className="icon-button" onClick={onDelete} title="移除提供商">
+              <button type="button" className="icon-button" disabled={connecting} onClick={onDelete} title="移除提供商">
                 <Trash2 size={14} />
               </button>
             )}
@@ -130,9 +114,10 @@ export function ProviderAccordionBody({
       ) : (
         <ConnectForm
           busy={connecting}
-          replacing={replacingKey}
           providerName={provider.name}
-          onConnect={onConnect}
+          onConnect={async apiKey => {
+            if (await onConnect(apiKey)) setReplacingKey(false);
+          }}
           onCancelReplace={() => setReplacingKey(false)}
         />
       )}
@@ -143,7 +128,7 @@ export function ProviderAccordionBody({
             端点：<code>{effectiveUrl}</code>
           </span>
           {custom && config && (
-            <button type="button" className="models-subtle-link" onClick={onEdit}>
+            <button type="button" className="models-subtle-link" disabled={connecting} onClick={onEdit}>
               <SlidersHorizontal size={12} />
               <span>编辑地址与模型</span>
             </button>
@@ -202,13 +187,11 @@ export function ProviderAccordionBody({
 
 function ConnectForm({
   busy,
-  replacing,
   providerName,
   onConnect,
   onCancelReplace,
 }: {
   busy: boolean;
-  replacing: boolean;
   providerName: string;
   onConnect: (apiKey: string) => void;
   onCancelReplace: () => void;
@@ -217,13 +200,18 @@ function ConnectForm({
   const [reveal, setReveal] = useState(false);
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (apiKey.trim()) onConnect(apiKey.trim());
+    if (apiKey.trim() && !busy) {
+      setReveal(false);
+      onConnect(apiKey.trim());
+    }
   };
   return (
     <form className="models-key-row" onSubmit={submit}>
       <span className="models-key-input">
         <KeyRound size={13} />
         <input
+          autoFocus
+          aria-label={`${providerName} API 密钥`}
           type={reveal ? "text" : "password"}
           autoComplete="new-password"
           spellCheck={false}
@@ -245,13 +233,11 @@ function ConnectForm({
       </span>
       <button type="submit" className="primary-button" disabled={busy || !apiKey.trim()}>
         {busy && <LoaderCircle size={13} className="spinner-icon" />}
-        <span>{replacing ? "保存密钥" : "保存并启用"}</span>
+        <span>保存密钥</span>
       </button>
-      {replacing && (
-        <button type="button" className="secondary-button" onClick={onCancelReplace}>
-          取消
-        </button>
-      )}
+      <button type="button" className="secondary-button" disabled={busy} onClick={onCancelReplace}>
+        取消
+      </button>
     </form>
   );
 }

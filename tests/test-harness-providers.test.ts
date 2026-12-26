@@ -1,5 +1,6 @@
 // The settings page's providers on the harness engine (src/lib/harnessProviders.ts):
 // the Host's providers.json as the page's shapes, and the form back as a draft.
+import { canRetainProviderKey } from "@qianji/protocol";
 import { describe, expect, it } from "vitest";
 import { configFromHost, draftToHost, hostApi, summaryFromHost } from "../src/lib/harnessProviders";
 
@@ -58,5 +59,19 @@ describe("model providers on the harness engine", () => {
     expect(hostApi("google-generative-ai")).toBe("gemini");
     expect(hostApi("openai-responses")).toBe("openai-responses");
     expect(() => hostApi("bedrock-converse-stream")).toThrow(/暂不支持/);
+  });
+});
+
+describe("service address changes", () => {
+  it("treats only the same HTTP origin or unchanged implicit service as the saved destination", () => {
+    const api = "openai-compat";
+    const original = { api, baseUrl: "https://service.example/v1" };
+    for (const baseUrl of [
+      "https://service.example:8000", "http://service.example/", "https://another.example",
+      "https://service.example@another.example", "not a URL", "", "data:text/plain,sample",
+    ]) expect(canRetainProviderKey(original, { api, baseUrl })).toBe(false);
+    expect(canRetainProviderKey(original, { api, baseUrl: "https://SERVICE.EXAMPLE:443/v2" })).toBe(true);
+    expect(canRetainProviderKey({ api }, { api })).toBe(true);
+    expect(canRetainProviderKey({ api }, { api: "other" })).toBe(false);
   });
 });

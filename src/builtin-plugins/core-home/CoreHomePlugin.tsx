@@ -14,17 +14,17 @@ import {
   type HomeQuickActionSlotProps,
   type SlotComponentProps,
 } from "@qianji/client-slots";
-import { errorMessage, sameLocalPath } from "@qianji/protocol";
+import { errorMessage, localPathKey, sameLocalPath } from "@qianji/protocol";
 
-import { HomeModelSetup } from "./HomeModelSetup";
 import { sendHomeDraft } from "./sendHomeDraft";
 
 const NOOP_UNSUB = (): void => undefined;
 
-function extractWorkspaceName(path: string): string {
-  const trimmed = path.trim().replace(/[\\/]+$/, "");
-  if (trimmed === "" || trimmed.toLowerCase().endsWith("quick-chat")) return "";
-  return trimmed.split(/[\\/]/).filter(Boolean).pop() ?? "";
+// Desktop creates <app config>/qianji/quick-chat for users without a project.
+// A project with the same leaf name still gets the normal project controls.
+function isDefaultChat(path: string, projects: readonly { path: string }[] = []): boolean {
+  return !path.trim() || (localPathKey(path).endsWith("/qianji/quick-chat") &&
+    !projects.some(item => sameLocalPath(item.path, path)));
 }
 
 export function CoreHomeHero(props: SlotComponentProps<HomeHeroSlotProps, "root">) {
@@ -33,8 +33,7 @@ export function CoreHomeHero(props: SlotComponentProps<HomeHeroSlotProps, "root"
   const workspaceSnap = useWorkspaceState(ctx);
 
   const cwd = props.cwd !== undefined ? props.cwd : (workspaceSnap?.draftWorkspace ?? "");
-  const workspaceName = extractWorkspaceName(cwd);
-  const headline = workspaceName === "" ? "接下来聊些什么？" : "接下来做什么？";
+  const headline = isDefaultChat(cwd, workspaceSnap?.projects) ? "接下来聊些什么？" : "接下来做什么？";
   const lastError = sessionSnap?.lastError ?? null;
 
   return (
@@ -155,6 +154,7 @@ export function CoreHomeStage(props: SlotComponentProps<CoreShellStageProps, "se
   const sessionService = useFrontendService("sessionService", ctx);
   const workspaceService = useFrontendService("workspaceService", ctx);
   const composerService = useFrontendService("composerService", ctx);
+  const rpcService = useFrontendService("rpcService", ctx);
 
   useNavigationState(ctx);
   const sessionSnap = useSessionState(ctx);
@@ -172,13 +172,15 @@ export function CoreHomeStage(props: SlotComponentProps<CoreShellStageProps, "se
   useSyncExternalStore(subscribeSlots, getSlotsVersion, getSlotsVersion);
 
   const effectiveCwd = props.cwd !== undefined ? props.cwd : (workspaceSnap?.draftWorkspace ?? "");
-  const isQuickChat = effectiveCwd.trim() === "";
+  const isQuickChat = isDefaultChat(effectiveCwd, workspaceSnap?.projects);
   const [environment, setEnvironment] = useState<"local" | "worktree">("local");
   if (isQuickChat && environment !== "local") {
     setEnvironment("local");
   }
   const sessionFile = props.sessionFile !== undefined ? props.sessionFile : (sessionSnap?.sessionFile ?? null);
-  const workspaceOptions = workspaceSnap?.workspaceOptions ?? [];
+  const workspaceOptions = (workspaceSnap?.workspaceOptions ?? []).filter(
+    path => !isDefaultChat(path, workspaceSnap?.projects),
+  );
   const trust = workspaceSnap?.trust;
   const showQuickActions = (slotsRegistry?.getEntries("home.quickActions").length ?? 0) > 0;
 
@@ -204,17 +206,19 @@ export function CoreHomeStage(props: SlotComponentProps<CoreShellStageProps, "se
           session: sessionService,
           workspace: workspaceService,
           navigation: navigationService,
+          rpc: rpcService,
         }, text, attachments);
       } finally {
         sending.current = false;
       }
     },
-    [effectiveCwd, environment, isQuickChat, navigationService, sessionService, workspaceService],
+    [effectiveCwd, environment, isQuickChat, navigationService, rpcService, sessionService, workspaceService],
   );
 
   const quickCtx = {
     cwd: effectiveCwd,
     sessionFile,
+    quickChat: isQuickChat,
     prefillComposer: (prompt: string) => {
       if (!composerService || !prompt.trim()) return;
       const key = props.sessionId || sessionFile || "__draft__";
@@ -296,8 +300,6 @@ export function CoreHomeStage(props: SlotComponentProps<CoreShellStageProps, "se
                   fallback={<DefaultHomeComposerFallback onSend={handleSendFromHome} />}
                 />
               </div>
-
-              <HomeModelSetup ctx={ctx} />
 
               {showQuickActions && (
                 <div className="dsh-home-starters" aria-label="快捷指令建议">

@@ -32,3 +32,28 @@ export function restorePatch(files: RestoreFile[], selected: ReadonlySet<string>
 export function hunkKey(path: string, index: number) {
   return JSON.stringify([path, index]);
 }
+
+/** Read the diff in reverse for the preview. The apply path only uses the original patch. */
+export function undoHunkView(hunk: string) {
+  const [header, ...lines] = hunk.split("\n");
+  const start = Number(/ \+(\d+)/.exec(header)?.[1] ?? 0);
+  type Part = { kind: "remove" | "restore" | "context"; lines: string[]; noNewline: boolean };
+  const parts: Part[] = [];
+  let remove = 0;
+  let restore = 0;
+  for (const line of lines) {
+    if (!line) continue;
+    const last = parts.at(-1);
+    if (line.startsWith("\\")) {
+      if (last) last.noNewline = true;
+      continue;
+    }
+    const kind = line.startsWith("+") ? "remove" : line.startsWith("-") ? "restore" : "context";
+    if (kind === "remove") remove++;
+    if (kind === "restore") restore++;
+    const text = line.slice(1).replace(/\r$/, "");
+    if (last?.kind === kind) last.lines.push(text);
+    else parts.push({ kind, lines: [text], noNewline: false });
+  }
+  return { start, remove, restore, parts };
+}

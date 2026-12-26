@@ -1,5 +1,5 @@
 import { localPathKey, sameLocalPath } from "@qianji/protocol";
-import { useEffect, useRef } from "react";
+import { useContext, useEffect, useRef } from "react";
 import {
   Archive,
   ArchiveRestore,
@@ -23,7 +23,7 @@ import {
   type SidebarGroupMode,
   type SidebarSessionItem,
 } from "./sidebarHelpers";
-import { SidebarMatch } from "./sidebarSearch";
+import { SidebarMatch, SidebarQuery, SidebarResultExcerpt } from "./sidebarSearch";
 import { useClampedPopover, type SidebarMenuPlacement } from "./sidebarPopover";
 
 export function SidebarProjectsHeader({
@@ -155,6 +155,7 @@ export function SidebarArchivedList({
   readonly onRestore: (session: SidebarSessionItem) => void;
   readonly onDelete: (session: SidebarSessionItem) => void;
 }) {
+  const searching = useContext(SidebarQuery) !== "";
   return (
     <div className="dsh-claude-archive-list">
       {loading ? (
@@ -164,6 +165,7 @@ export function SidebarArchivedList({
       ) : (
         sessions.map((session) => {
           const title = formatSessionTitle(session);
+          const project = displayProjectName(session.cwd) || repoName(session.cwd);
           const snippet = snippetByFile?.get(localPathKey(session.file));
           return (
             <div key={session.file} className="dsh-claude-archive-row">
@@ -171,13 +173,12 @@ export function SidebarArchivedList({
                 type="button"
                 data-sidebar-result=""
                 className="dsh-claude-archive-open"
-                title={title}
+                title={`${title}\n${project}`}
+                aria-description={searching ? project : undefined}
                 onClick={() => onOpen(session)}
               >
                 <span className="dsh-claude-archive-title"><SidebarMatch text={title} /></span>
-                <span className="dsh-claude-archive-project">
-                  <SidebarMatch text={displayProjectName(session.cwd) || repoName(session.cwd)} />
-                </span>
+                {!searching && <span className="dsh-claude-archive-project">{project}</span>}
                 <span className="dsh-claude-archive-time">{compactRelativeTime(session)}</span>
               </button>
               <div className="dsh-claude-archive-actions">
@@ -204,11 +205,7 @@ export function SidebarArchivedList({
                   </button>
                 </span>
               </div>
-              {snippet && (
-                <button type="button" className="thread-search-snippet" title={snippet} onClick={() => onOpen(session)}>
-                  <SidebarMatch text={snippet} excerpt />
-                </button>
-              )}
+              <SidebarResultExcerpt project={searching ? project : undefined} snippet={snippet} onOpen={() => onOpen(session)} />
             </div>
           );
         })
