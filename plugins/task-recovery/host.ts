@@ -45,8 +45,11 @@ export function apply(ctx: Context, config: Config = {}): void {
   ctx.on("session/delta", (session, _seq, event) => {
     if (session.header.parent || session.header.side) return;
     if (event.type === "agent-start") {
+      // A recovery prompt continues the original ticket. Replacing it would
+      // lose the original tool history if the read-only attempt also failed.
+      if (resuming.has(session.id)) return;
       tryWrite(() => {
-        const ticket = createTicket(session, automatic && !resuming.has(session.id));
+        const ticket = createTicket(session, automatic);
         if (ticket) journal.save(ticket);
       });
     } else if (event.type === "agent-end") {
@@ -96,7 +99,7 @@ export function apply(ctx: Context, config: Config = {}): void {
     journal.save({ ...ticket, allowAuto: false });
     resuming.add(session.id);
     try {
-      const event = ctx.agents.promptReadOnly(session, [{ type: "text", text: recoveryPrompt(item) }], READ_TOOLS);
+      const event = ctx.agents.promptReadOnly(session, [{ type: "text", text: recoveryPrompt(item), meta: true }], READ_TOOLS);
       return { seq: event.seq };
     } finally {
       resuming.delete(session.id);

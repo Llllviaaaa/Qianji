@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { AgentLoop } from "@qianji/agent-loop";
 import * as hooks from "@qianji/hooks";
 import * as storage from "@qianji/session-jsonl";
-import { ScriptedProvider, textReply, toolReply, useScriptedProvider, type ScriptedReply } from "@qianji/testkit";
+import { ScriptedProvider, errorReply, textReply, toolReply, useScriptedProvider, type ScriptedReply } from "@qianji/testkit";
 import { textOutput } from "@qianji/tools";
 import type { RpcHandler } from "@qianji/rpc";
 import { corePlugins } from "../packages/host/src/agent-plugins.ts";
@@ -174,4 +174,42 @@ it("auto-resumes only opted-in interrupted reads from an earlier process and onl
   const again = await boot([], true);
   await vi.advanceTimersByTimeAsync(2100);
   expect(again.provider.requests).toHaveLength(0);
+});
+
+it("keeps the objective and unresolved write visible when a read-only retry also fails", async () => {
+  const first = await boot([errorReply({ kind: "unknown", message: "offline", retryable: false })]);
+  const session = start(first.ctx);
+  session.append("tool-call", { name: "write", callId: "pending", args: {} });
+  const [initial] = await first.list();
+  await first.call("resume", { ...initial, reviewed: true });
+  await first.ctx.agents.idle(session.id);
+  expect(first.provider.requests).toHaveLength(1);
+  const next = await boot([textReply("checked")]);
+  const [after] = await next.list();
+  expect(after).toMatchObject({
+    objective: "check the docs", started: initial?.started, outcome: "error",
+    unknown: 1, writesPossible: true, steps: [{ name: "write", status: "unknown" }],
+  });
+  await expect(next.call("resume", after)).rejects.toThrow("核对");
+  await expect(next.call("resume", { ...initial, reviewed: true })).rejects.toThrow("刷新");
+  await next.call("resume", { ...after, reviewed: true });
+  await next.ctx.agents.idle(session.id);
+  expect(write).not.toHaveBeenCalled();
+  expect(await next.list()).toEqual([]);
+});
+
+it("distinguishes a final refusal from an empty reply and a pending agent continuation", async () => {
+  const { ctx, list } = await boot();
+  const base = { model, usage: { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 } };
+  const refused = start(ctx);
+  refused.append("assistant", { ...base, content: [{ type: "text", text: "Cannot do this." }], stop: "refusal" });
+  const empty = start(ctx);
+  empty.append("assistant", { ...base, content: [], stop: "stop" });
+  const nudged = start(ctx);
+  nudged.append("assistant", { ...base, content: [{ type: "text", text: "First result" }], stop: "stop" });
+  nudged.append("custom", { ns: "qianji-continuation", data: { reason: "before-stop", text: "Continue" } });
+  const done = start(ctx);
+  done.append("assistant", { ...base, content: [{ type: "text", text: "Done" }], stop: "stop" });
+  done.append("label", { title: "Renamed" });
+  expect((await list()).map(item => item.sessionId).sort()).toEqual([empty.id, nudged.id].sort());
 });
