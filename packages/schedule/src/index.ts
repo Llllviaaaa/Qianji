@@ -201,8 +201,12 @@ export class Schedule extends Service {
   /** The latest runs, newest first, optionally of one task. */
   runs(taskId?: string, limit = 50): ScheduledRun[] {
     if (!existsSync(this.config.runsFile)) return [];
+    return this.parseRuns(readFileSync(this.config.runsFile, "utf8"), taskId, limit);
+  }
+
+  private parseRuns(history: string, taskId: string | undefined, limit: number): ScheduledRun[] {
     const latest = new Map<string, ScheduledRun>();
-    for (const line of readFileSync(this.config.runsFile, "utf8").split("\n")) {
+    for (const line of history.split("\n")) {
       if (line.trim() === "") continue;
       try {
         const run = JSON.parse(line) as ScheduledRun;
@@ -247,17 +251,7 @@ export class Schedule extends Service {
     const task = this.tasks.find((item) => item.id === id);
     if (task === undefined) throw new Error("scheduled task not found");
     const handle: { cancelled: boolean; sessionId?: string } = { cancelled: false };
-    this.running.set(id, handle);
-
     const startedAt = this.now();
-    const fallback = this.config.defaultModel;
-    const resolvedModel = task.model ?? (typeof fallback === "function" ? fallback() : fallback);
-    const preCreatedSession =
-      resolvedModel !== undefined && existsSync(task.cwd)
-        ? this.ctx.sessions.create({ cwd: task.cwd })
-        : undefined;
-    if (preCreatedSession !== undefined) handle.sessionId = preCreatedSession.id;
-
     const run: ScheduledRun = {
       id: randomUUID(),
       taskId: id,
@@ -265,16 +259,65 @@ export class Schedule extends Service {
       cwd: task.cwd,
       ...(task.scope ? { scope: task.scope } : {}),
       ...(task.botId ? { botId: task.botId } : {}),
-      ...(preCreatedSession !== undefined ? { sessionId: preCreatedSession.id } : {}),
       trigger,
       status: "running",
       startedAt,
       output: "",
     };
+    this.running.set(id, handle);
+    try {
+      // Claim the slot before any setup that can fail. A failed one-shot must
+      // not be retried automatically on every subsequent tick.
+      this.markStarted(id, trigger, startedAt);
+      const fallback = this.config.defaultModel;
+      const resolvedModel = task.model ?? (typeof fallback === "function" ? fallback() : fallback);
+      const preCreatedSession = resolvedModel !== undefined && existsSync(task.cwd)
+        ? this.ctx.sessions.create({ cwd: task.cwd })
+        : undefined;
+      if (preCreatedSession !== undefined) {
+        handle.sessionId = preCreatedSession.id;
+        run.sessionId = preCreatedSession.id;
+      }
+      this.recordRun(run);
+      const { status, output, sessionId } = await this.execute(task, handle, resolvedModel, preCreatedSession);
+      run.status = status;
+      run.output = truncateOutput(output, 100_000);
+      if (sessionId !== undefined) run.sessionId = sessionId;
+    } catch (error) {
+      run.status = "error";
+      run.output = errorMessage(error);
+    } finally {
+      this.running.delete(id);
+    }
+    run.finishedAt = this.now();
+    run.durationMs = run.finishedAt - startedAt;
+    try {
+      this.recordRun(run);
+    } catch (error) {
+      run.status = "error";
+      run.output = `无法保存运行记录，请核对执行结果。 ${errorMessage(error)}`;
+      throw error;
+    } finally {
+      this.updateTask(id, (entry) => {
+        if (entry.lastRunAt !== startedAt) return;
+        entry.lastStatus = run.status;
+        entry.lastMessage = truncateOutput(run.output, 2_000);
+        // A replacement appointment may have been saved during the run.
+        if (entry.frequency === "once" && entry.nextRunAt === undefined) {
+          entry.enabled = false;
+        }
+      });
+    }
+    return { ...run };
+  }
+
+  private markStarted(id: string, trigger: ScheduledRun["trigger"], startedAt: number): void {
     this.updateTask(id, (entry) => {
       entry.lastRunAt = startedAt;
       if (entry.frequency === "once") {
-        if (trigger === "scheduled") {
+        // A manual run after wake can reach an overdue task before the next
+        // tick. Consume that occurrence, just as load() does on restart.
+        if (trigger === "scheduled" || (entry.runAt !== undefined && entry.runAt <= startedAt)) {
           delete entry.nextRunAt;
         } else if (entry.enabled && entry.nextRunAt === undefined) {
           const next = nextRunAfter(entry, startedAt);
@@ -292,31 +335,6 @@ export class Schedule extends Service {
       entry.lastStatus = "running";
       entry.lastMessage = "";
     });
-    this.recordRun(run);
-
-    try {
-      const { status, output, sessionId } = await this.execute(task, handle, resolvedModel, preCreatedSession);
-      run.status = status;
-      run.output = truncateOutput(output, 100_000);
-      if (sessionId !== undefined) run.sessionId = sessionId;
-    } catch (error) {
-      run.status = "error";
-      run.output = errorMessage(error);
-    } finally {
-      this.running.delete(id);
-    }
-    run.finishedAt = this.now();
-    run.durationMs = run.finishedAt - startedAt;
-    this.recordRun(run);
-    this.updateTask(id, (entry) => {
-      entry.lastStatus = run.status;
-      entry.lastMessage = truncateOutput(run.output, 2_000);
-      if (entry.frequency === "once" && trigger === "scheduled") {
-        entry.enabled = false;
-        delete entry.nextRunAt;
-      }
-    });
-    return { ...run };
   }
 
   private async execute(
@@ -369,13 +387,26 @@ export class Schedule extends Service {
       this.tasks = [];
     }
     const now = this.now();
+    const history = existsSync(this.config.runsFile) ? readFileSync(this.config.runsFile, "utf8") : "";
+    // Preserve a complete final line and isolate any torn fragment before
+    // appending recovery records, or the next JSON object will be lost too.
+    if (history && !history.endsWith("\n")) appendFileSync(this.config.runsFile, "\n");
+    const recent = this.parseRuns(history, undefined, RUN_HISTORY_LIMIT);
     for (const task of this.tasks) {
       if (task.frequency === "interval") {
         task.intervalMinutes = clampIntervalMinutes(task.intervalMinutes);
       }
       if (task.lastStatus === "running") {
-        task.lastStatus = "interrupted";
-        task.lastMessage = "Qianji exited before this run completed.";
+        // The terminal run record is committed before the task snapshot.
+        const matches = recent.filter(run => run.taskId === task.id && run.startedAt === task.lastRunAt);
+        const saved = matches.length === 1 ? matches[0] : undefined;
+        if (saved && saved.status !== "running" && saved.finishedAt !== undefined && typeof saved.output === "string") {
+          task.lastStatus = saved.status;
+          task.lastMessage = truncateOutput(saved.output, 2_000);
+        } else {
+          task.lastStatus = "interrupted";
+          task.lastMessage = "Qianji exited before this run completed.";
+        }
       }
       if (!task.enabled) {
         delete task.nextRunAt;
@@ -397,13 +428,12 @@ export class Schedule extends Service {
       }
     }
     // Runs that were running when the host stopped.
-    const recent = this.runs(undefined, RUN_HISTORY_LIMIT);
     for (const run of recent) {
       if (run.status === "running") this.recordRun({ ...run, status: "interrupted", finishedAt: now, output: "Qianji exited before this run completed." });
     }
     // The history is append-only (a run is written when it starts and when it
     // ends); keep it to the latest runs once it has grown well past that.
-    if (existsSync(this.config.runsFile) && readFileSync(this.config.runsFile, "utf8").split("\n").length > RUN_HISTORY_LIMIT * 4) {
+    if (history.split("\n").length > RUN_HISTORY_LIMIT * 4) {
       const kept = this.runs(undefined, RUN_HISTORY_LIMIT).reverse();
       writeFileAtomic(this.config.runsFile, kept.map((run) => `${JSON.stringify(run)}\n`).join(""));
     }
