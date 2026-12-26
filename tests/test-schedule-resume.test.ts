@@ -2,8 +2,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Context } from "@deepseek-ai/cordis";
-import { AgentLoop } from "@qianji/agent-loop";
-import { LlmService } from "@qianji/llm";
+import { AgentLoop, MAX_LENGTH_CONTINUATIONS } from "@qianji/agent-loop";
+import { LlmService, type StreamChunk } from "@qianji/llm";
 import { Schedule, type Config, type ScheduledRun } from "@qianji/schedule";
 import { Sessions } from "@qianji/session";
 import { SystemPrompt } from "@qianji/system-prompt";
@@ -33,14 +33,14 @@ afterEach(async () => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-async function setup(config: Partial<Config> = {}) {
+async function setup(config: Partial<Config> = {}, replies = [textReply("first"), textReply("second")]) {
   await ctx.plugin(LlmService, { maxAttempts: 1 });
   await ctx.plugin(Sessions);
   await ctx.plugin(Ui);
   await ctx.plugin(Tools);
   await ctx.plugin(SystemPrompt);
   await ctx.plugin(AgentLoop);
-  const provider = new ScriptedProvider([textReply("first"), textReply("second")]);
+  const provider = new ScriptedProvider(replies);
   useScriptedProvider(ctx, provider);
   await ctx.plugin(Schedule, {
     tasksFile: tasksFile(), runsFile: runsFile(), defaultModel: model, tickMs: 60_000,
@@ -65,6 +65,32 @@ const running: ScheduledRun = {
 };
 
 describe("schedule recovery", () => {
+  it.each([
+    ["refusal", "无法完成此请求", "拒绝"],
+    ["length", "以下是检查结果的前半部分", "截断"],
+  ] as const)("reports unfinished %s output even when the agent loop settles normally", async (reason, text, explanation) => {
+    const reply: StreamChunk[] = [{ type: "text-delta", index: 0, text }, { type: "finish", reason }];
+    const schedule = await setup({}, Array.from({ length: MAX_LENGTH_CONTINUATIONS + 1 }, () => reply));
+    schedule.save(once());
+    now += minute;
+    const run = await schedule.run("t", "scheduled");
+    expect(run.status).toBe("error");
+    expect(run.output).toContain("未完成");
+    expect(run.output).toContain(explanation);
+    expect(run.output).toContain(text);
+    expect(schedule.runs("t")).toEqual([run]);
+    expect(schedule.list()[0]).toMatchObject({ lastStatus: "error", lastMessage: run.output, enabled: false });
+  });
+
+  it("accepts the final complete reply after a successful length continuation", async () => {
+    const schedule = await setup({}, [
+      [{ type: "text-delta", index: 0, text: "待续" }, { type: "finish", reason: "length" }],
+      textReply("已核对全部文件"),
+    ]);
+    schedule.save(once());
+    expect(await schedule.run("t", "manual")).toMatchObject({ status: "success", output: "已核对全部文件" });
+  });
+
   it("coalesces missed intervals on wake and never overlaps a running task", async () => {
     const schedule = await setup();
     schedule.save({ ...once(), frequency: "interval", intervalMinutes: 5 });

@@ -375,7 +375,15 @@ export class Schedule extends Service {
     const error = reply?.type === "assistant" ? reply.data.error?.message : undefined;
     if (handle.cancelled) return { status: "cancelled", output: "Qianji cancelled this scheduled task.", sessionId: session.id };
     if (timedOut) return { status: "timed-out", output: `Scheduled task exceeded its ${timeoutMinutes(task)} minute timeout.`, sessionId: session.id };
-    if (outcome === "done") return { status: "success", output: text, sessionId: session.id };
+    // "done" only means the loop stopped. A refusal or a final truncated
+    // reply can still contain visible prose after all continuations.
+    if (outcome === "done") {
+      const stop = reply?.type === "assistant" ? reply.data.stop : undefined;
+      if (stop === "stop") return { status: "success", output: text, sessionId: session.id };
+      const reason = stop === "refusal" ? "模型拒绝回答" : stop === "length" ? "模型回复被截断" : "模型未正常结束";
+      const output = [`任务未完成，${reason}。`, error, text].filter(Boolean).join("\n");
+      return { status: "error", output, sessionId: session.id };
+    }
     return { status: "error", output: error ?? (text || `The run ended: ${outcome ?? "unknown"}`), sessionId: session.id };
   }
 
