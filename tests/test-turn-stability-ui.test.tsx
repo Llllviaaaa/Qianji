@@ -23,9 +23,12 @@ import { ClientContributionRegistry } from "../src/lib/clientContributions";
 import {
   describeLlmErrorHint,
   describeLlmErrorTitle,
+  formatErrorCopyText,
+  formatRetryStatusText,
   shouldSuggestModelSettings,
   type UiLlmError,
 } from "../src/lib/llmError";
+import { bindShellNavigation } from "../src/lib/shellBridge";
 import { bindClientRootContext } from "../src/sdk/rootContext";
 import { useAppStore } from "../src/store";
 import type { UiMessage } from "../src/types";
@@ -366,6 +369,75 @@ describe("Turn stability UI: empty_response_exhausted retry & length-truncation 
     bindClientRootContext(undefined);
     useAppStore.setState({ sendMessage: originalSendMessage, isStreaming: false });
     vi.restoreAllMocks();
+  });
+
+  it("opens the built-in model page from an authentication failure without sending another turn", () => {
+    const sendMessage = vi.fn().mockResolvedValue(true);
+    const openSettings = vi.fn();
+    cleanups.push(bindShellNavigation({ openSettings, openHubPage: vi.fn() }));
+    useAppStore.setState({ sendMessage });
+    const { container } = mountDom(createElement(TurnErrorCard, {
+      isLast: true,
+      message: {
+        id: "auth", role: "assistant", timestamp: 1, content: "", isError: true,
+        error: { status: 401, message: "Unauthorized", retryable: false },
+      },
+    }));
+    const settings = container.findOne((el) => el.tagName === "BUTTON" && el.textContent === "模型设置");
+    expect(settings).toBeDefined();
+    act(() => { settings?.dispatchEvent(new MiniEvent("click")); });
+    expect(openSettings).toHaveBeenCalledWith("providers");
+    expect(container.textContent).toContain("测试连接");
+    expect(sendMessage).not.toHaveBeenCalled();
+  });
+
+  it("keeps arbitrary authentication echoes out of the card, retry label and clipboard", () => {
+    const echo = "provider-echo-unknown-format";
+    const error: UiLlmError = {
+      status: 403, kind: "auth", code: echo, errorType: echo, requestId: echo,
+      message: "denied " + echo, rawBody: JSON.stringify({ error: echo }), retryable: false,
+    };
+    const message: UiMessage = {
+      id: "forbidden", role: "assistant", timestamp: 1, content: error.message, isError: true, error,
+    };
+    const render = (m: UiMessage) => renderToStaticMarkup(createElement(Message, { message: m, isLastAssistant: true }));
+    const markup = render(message);
+    expect(markup).toContain("HTTP 403");
+    expect(markup).toContain("权限");
+    expect(markup).not.toContain(echo);
+    expect(markup).not.toContain("复制回复");
+    expect(markup).not.toContain("查看提供商原始返回");
+    expect(render({ ...message, content: error.rawBody ?? "" })).not.toContain(echo);
+    expect(formatErrorCopyText(error)).not.toContain(echo);
+    expect(formatErrorCopyText({ message: echo, code: "invalid_api_key" })).not.toContain(echo);
+    expect(formatRetryStatusText({ error })).not.toContain(echo);
+    expect(render({ ...message, error: undefined, content: "test returned HTTP 401: " + echo })).not.toContain(echo);
+    const partial = render({ ...message, content: "写到一半" });
+    expect(partial).toContain("写到一半");
+    expect(partial).toContain("复制回复");
+  });
+
+  it("offers actionable steps for a connection problem, a rate limit or an exhausted account", () => {
+    const network = { kind: "network", message: "fetch failed token=fixture-value", rawBody: "private diagnostics" };
+    expect(shouldSuggestModelSettings(network)).toBe(true);
+    expect(describeLlmErrorHint(network)).toContain("本地模型");
+    expect(formatErrorCopyText(network)).not.toContain("fixture-value");
+    expect(formatErrorCopyText(network)).not.toContain("private diagnostics");
+    expect(formatRetryStatusText({ error: network })).not.toContain("fixture-value");
+    expect(describeLlmErrorHint({ status: 429, message: "Too many requests" })).toContain("稍后");
+    expect(describeLlmErrorTitle({ status: 402, message: "Payment Required" })).toContain("余额");
+    expect(formatErrorCopyText({ status: 403, message: "insufficient_quota" })).toContain("余额");
+  });
+
+  it("does not offer to retry a historical failure against the latest turn of an isolated session", () => {
+    const markup = renderToStaticMarkup(createElement(TurnErrorCard, {
+      isLast: false, onRetry: vi.fn(),
+      message: {
+        id: "historical", role: "assistant", timestamp: 1, content: "", isError: true,
+        error: { kind: "network", message: "fetch failed", retryable: true },
+      },
+    }));
+    expect(markup).not.toContain("<span>重试</span>");
   });
 
   it("classifies empty_response_exhausted with honest title, hint, and no model-settings prompt", () => {

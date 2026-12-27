@@ -146,7 +146,7 @@ export function CoreSidebarProjectSection({
               type="button"
               className="project-header"
               data-sidebar-result={chats.length === 0 || collapsed ? "" : undefined}
-              title={workspace}
+              title={/^https?:\/\//i.test(workspace) ? projectName : workspace}
               onClick={onSelectProject}
             >
               {projectPinned && <Pin className="project-pin-indicator" size={11} aria-label="已置顶项目" />}

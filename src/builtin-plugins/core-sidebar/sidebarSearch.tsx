@@ -1,18 +1,46 @@
-import { createContext, useContext, type KeyboardEvent } from "react";
+import { createContext, Fragment, useContext, type KeyboardEvent } from "react";
 import type { SidebarSessionItem } from "./sidebarHelpers";
-import { formatSessionTitle } from "./sidebarHelpers";
+import { formatSessionTitle, sidebarTerms } from "./sidebarHelpers";
 
 export const SidebarQuery = createContext("");
 
 export function SidebarMatch({ text, excerpt = false }: { text: string; excerpt?: boolean }) {
   const query = useContext(SidebarQuery);
   if (query === "") return text;
-  const start = text.toLowerCase().indexOf(query.toLowerCase());
-  if (start < 0) return text;
+  const lower = text.toLowerCase();
+  const literal = query.toLowerCase();
+  const matches = (lower.includes(literal) ? [literal] : sidebarTerms(query))
+    .map((term) => ({ start: lower.indexOf(term), size: term.length }))
+    .filter(({ start }) => start >= 0)
+    .sort((a, b) => a.start - b.start || b.size - a.size);
+  if (!matches.length) return text;
   // Host excerpts can have 28 CJK characters before the hit, enough to
   // truncate it completely in a compact sidebar.
-  const before = excerpt && start > 9 ? `…${text.slice(start - 8, start)}` : text.slice(0, start);
-  return <>{before}<mark>{text.slice(start, start + query.length)}</mark>{text.slice(start + query.length)}</>;
+  let cursor = excerpt && matches[0].start > 9 ? matches[0].start - 8 : 0;
+  const prefix = cursor ? "…" : "";
+  const segments = [];
+  for (const { start, size } of matches) {
+    if (start < cursor) continue;
+    segments.push(<Fragment key={start}>{text.slice(cursor, start)}<mark>{text.slice(start, start + size)}</mark></Fragment>);
+    cursor = start + size;
+  }
+  return <>{prefix}{segments}{text.slice(cursor)}</>;
+}
+
+/** Keep the project visible when focus or hover replaces the row's badge with actions. */
+export function SidebarResultExcerpt({ project, snippet, onOpen }: {
+  project?: string;
+  snippet?: string;
+  onOpen: () => void;
+}) {
+  if (!project && !snippet) return null;
+  return (
+    <button type="button" className="thread-search-snippet" title={[project, snippet].filter(Boolean).join("\n")} onClick={onOpen}>
+      {project && <SidebarMatch text={project} />}
+      {project && snippet && " · "}
+      {snippet && <SidebarMatch text={snippet} excerpt />}
+    </button>
+  );
 }
 
 /** Keep native button and focus semantics. Follow rendered order, including time buckets. */

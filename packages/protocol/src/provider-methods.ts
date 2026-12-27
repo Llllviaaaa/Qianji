@@ -4,6 +4,25 @@ import type { ModelListParams, ModelListResult, ModelSummary, ProviderKeySource,
 /** One of the built-in wire protocols, or one a plugin registered. */
 export type ProviderProtocolName = ProviderWireApi | (string & {});
 
+/** A saved key is bound to the service for which it was entered. A path
+ * change on that service is fine. Without an explicit URL the protocol
+ * selects the service, so changing that protocol changes the destination. */
+export function canRetainProviderKey(
+  saved: { api: string; baseUrl?: string },
+  draft: { api: string; baseUrl?: string },
+): boolean {
+  const from = saved.baseUrl?.trim();
+  const to = draft.baseUrl?.trim();
+  if (!from || !to) return !from && !to && saved.api === draft.api;
+  try {
+    const previous = new URL(from);
+    const next = new URL(to);
+    return /^https?:$/.test(previous.protocol) && previous.origin === next.origin;
+  } catch {
+    return false;
+  }
+}
+
 /** A provider as the settings form sends it. */
 export interface ProviderDraft {
   /** The id the entry had before this edit; absent for a new provider. */

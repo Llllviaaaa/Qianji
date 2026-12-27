@@ -17,16 +17,17 @@ import type {
   ModelProviderConfig,
   ModelProviderInput,
   ModelThinkingLevel,
-  UiLlmError,
 } from "../../types";
+import { providerProblem } from "./providerFeedback";
+import { describeError } from "../../lib/errors";
 
 export type Update = <K extends keyof AppSettings>(key: K, value: AppSettings[K]) => void;
 
 export interface CheckState {
   providerId: string;
-  status: "checking" | "ok" | "error";
+  status: "checking" | "ok" | "error" | "unknown";
   message: string;
-  error?: UiLlmError;
+  httpStatus?: number;
 }
 
 export type Notice = { kind: "success" | "error"; text: string } | null;
@@ -96,15 +97,29 @@ export function modelTraitBadges(
   return badges;
 }
 
-export async function checkProviderWithElapsed(providerId: string): Promise<{ ok: boolean; message: string; error?: UiLlmError }> {
+export async function checkProviderWithElapsed(provider: ProviderSummary): Promise<CheckState> {
+  const providerId = provider.id;
   const started = performance.now();
-  const result = await harnessProviders.check(providerId);
-  const elapsedSec = ((performance.now() - started) / 1000).toFixed(1);
-  return {
-    ok: result.ok,
-    message: result.ok ? `${result.message} · ${elapsedSec}s` : result.message,
-    ...(result.error === undefined ? {} : { error: result.error }),
-  };
+  try {
+    const result = await harnessProviders.check(providerId);
+    if (result.unavailable) return { providerId, status: "unknown", message: result.message };
+    if (!result.ok) {
+      return {
+        providerId, status: "error",
+        message: providerProblem(result.message, provider.keySource, result.error),
+        ...(result.error?.status === undefined ? {} : { httpStatus: result.error.status }),
+      };
+    }
+    const ids = new Set(result.modelIds);
+    const missing = provider.models.filter(model => !ids.has(model.id)).length;
+    if (missing > 0) {
+      return { providerId, status: "unknown", message: `已获取模型列表，其中未找到 ${missing} 个已选模型。请核对模型 ID 和访问权限。` };
+    }
+    const elapsedSec = ((performance.now() - started) / 1000).toFixed(1);
+    return { providerId, status: "ok", message: `${result.message}（${elapsedSec} 秒）。可返回应用选择模型，尚未测试对话。` };
+  } catch (error) {
+    return { providerId, status: "error", message: providerProblem(describeError(error), provider.keySource) };
+  }
 }
 
 export function emptyDraft(): ModelProviderInput {

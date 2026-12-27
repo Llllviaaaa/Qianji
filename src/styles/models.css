@@ -1229,39 +1229,6 @@
   font-size: var(--qj-fs-2xs);
 }
 
-.models-check-meta {
-  font-size: var(--qj-fs-2xs);
-  opacity: 0.85;
-  user-select: text;
-}
-
-.models-check-raw-details {
-  font-size: var(--qj-fs-xs);
-}
-
-.models-check-raw-details summary {
-  cursor: pointer;
-  user-select: none;
-  opacity: 0.9;
-}
-
-.models-check-raw {
-  margin: 6px 0 0;
-  padding: 8px 10px;
-  max-height: 200px;
-  overflow: auto;
-  border-radius: var(--qj-radius-sm);
-  background: color-mix(in srgb, var(--panel) 85%, transparent);
-  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
-  color: var(--text);
-  font-family: var(--qj-font-mono, "JetBrains Mono", Consolas, monospace);
-  font-size: var(--qj-fs-2xs);
-  line-height: 1.45;
-  white-space: pre-wrap;
-  word-break: break-word;
-  user-select: text;
-}
-
 .models-notice.success,
 .models-check-banner.ok {
   background: color-mix(in srgb, var(--green) 11%, transparent);
@@ -1356,7 +1323,7 @@
   gap: 5px;
 }
 
-.models-editor-fields > label.wide {
+.models-editor-fields > .wide {
   grid-column: 1 / -1;
 }
 
@@ -1387,6 +1354,7 @@
 }
 
 .models-editor-inline {
+  display: flex;
   flex-direction: row !important;
   align-items: center;
   gap: 10px !important;

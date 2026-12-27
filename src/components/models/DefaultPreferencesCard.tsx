@@ -18,8 +18,8 @@ export function DefaultPreferencesCard({
   form: AppSettings;
   update: Update;
 }) {
-  const connected = providers.filter((provider) => provider.configured);
-  const options = connected
+  // "configured" means a key is present. Local services can work without one.
+  const options = providers
     .map((provider) => ({
       provider,
       models: provider.models.filter(
@@ -27,8 +27,8 @@ export function DefaultPreferencesCard({
       ),
     }))
     .filter((group) => group.models.length > 0);
-  const currentProvider = providers.find((provider) => provider.id === form.provider);
-  const staleDefault = Boolean(form.provider && form.model && providers.length > 0 && !currentProvider?.configured);
+  const staleDefault = Boolean(form.provider && form.model && providers.length > 0 &&
+    !options.some(({ provider, models }) => provider.id === form.provider && models.some(model => model.id === form.model)));
 
   return (
     <section className="settings-layered-section">
@@ -37,7 +37,8 @@ export function DefaultPreferencesCard({
         <div className="setting-row">
           <span>
             <strong>默认对话模型</strong>
-            <small>新对话与后台自动化任务默认选用的模型；思考等级按模型在下方独立配置</small>
+            <small>新对话与后台自动化任务默认使用此模型。可在下方为每个模型单独设置思考等级。</small>
+            {staleDefault && <small role="status">当前目录中找不到这个模型，请重新选择或刷新目录。</small>}
           </span>
           <div>
             <ModelCombobox
@@ -127,7 +128,7 @@ function ModelCombobox({
         <div className="models-combo-popover" data-escape-layer>
           <label className="models-inline-search full">
             <Search size={13} />
-            <input autoFocus placeholder="搜索已启用模型…" value={query} onChange={(event) => setQuery(event.target.value)} />
+            <input autoFocus placeholder="搜索模型或服务商…" value={query} onChange={(event) => setQuery(event.target.value)} />
           </label>
           <div className="models-combo-scroll" role="listbox">
             {!needle && (
@@ -147,7 +148,7 @@ function ModelCombobox({
             )}
             {filtered.map((group) => (
               <section key={group.provider.id}>
-                <h4>{group.provider.name}</h4>
+                <h4>{group.provider.name}{!group.provider.configured && " · 未设密钥"}</h4>
                 {group.models.map((model) => {
                   const active = group.provider.id === providerId && model.id === modelId;
                   return (
@@ -169,7 +170,7 @@ function ModelCombobox({
                 })}
               </section>
             ))}
-            {groups.length === 0 && <div className="models-combo-empty">启用至少一个服务商后可指定默认模型</div>}
+            {groups.length === 0 && <div className="models-combo-empty">请先在下方添加模型或取消隐藏</div>}
             {groups.length > 0 && filtered.length === 0 && needle && <div className="models-combo-empty">没有匹配的模型</div>}
           </div>
         </div>

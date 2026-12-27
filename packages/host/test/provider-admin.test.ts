@@ -97,6 +97,41 @@ describe("provider administration", () => {
     expect(reloads).toHaveLength(4);
   });
 
+  it("keeps a saved key on its original service even if an editor submits a stale address", async () => {
+    const { call, reloads } = await start();
+    let requests = 0;
+    const other = createServer((_, response) => {
+      requests++;
+      response.setHeader("Content-Type", "application/json");
+      response.end(JSON.stringify({ data: [] }));
+    });
+    server = other;
+    await new Promise<void>(resolve => other.listen(0, "127.0.0.1", resolve));
+    const bound = other.address();
+    if (!bound || typeof bound === "string") throw new Error("Missing test address");
+    const id = "example";
+    const api = "openai-compat";
+    const baseUrl = "https://api.example.com/v1";
+    const key = "only-for-first-service";
+    await call("provider.save", { provider: { id, api, baseUrl, apiKey: key } });
+    const edit = { id, originalId: id, api, keepExistingApiKey: true };
+    const moved = { ...edit, baseUrl: "http://127.0.0.1:" + bound.port + "/v1" };
+    for (const method of ["provider.discover", "provider.save"]) {
+      const result = await call(method, { provider: moved });
+      expect(result.error?.code).toBe(ErrorCode.InvalidParams);
+      expect(result.error?.message).toMatch(/re-enter/i);
+      expect(JSON.stringify(result)).not.toContain(key);
+    }
+    expect(requests).toBe(0);
+    expect(reloads).toHaveLength(1);
+    expect(fileOf().providers[0].baseUrl).toBe(baseUrl);
+    const pathEdit = await call("provider.save", { provider: { ...edit, baseUrl: "https://API.EXAMPLE.COM:443/v2" } });
+    expect(pathEdit.result.provider.keySource).toBe("stored");
+    const keyless = await call("provider.save", { provider: { ...moved, keepExistingApiKey: false } });
+    expect(keyless.result.provider.keySource).toBe("none");
+    expect(readSecretFile(join(dir, "secrets.dat"), codec)).toEqual({});
+  });
+
   it("discover models with a typed key without saving anything", async () => {
     const { call } = await start();
     const seen: Array<string | undefined> = [];

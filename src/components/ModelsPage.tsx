@@ -72,7 +72,7 @@ export function ModelsPage({
               type="button"
               className="secondary-button models-add-trigger"
               onClick={() => state.setEditor(emptyDraft())}
-              disabled={!state.hasHost}
+              disabled={!state.hasHost || state.loading || Boolean(state.loadError)}
             >
               <Plus size={13} strokeWidth={2.1} />
               <span>添加自定义提供商</span>
@@ -84,7 +84,7 @@ export function ModelsPage({
           {state.notice && (
             <motion.div
               className={`models-notice ${state.notice.kind}`}
-              role="status"
+              role={state.notice.kind === "error" ? "alert" : "status"}
               initial={{ opacity: 0, y: -4 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }}
@@ -100,11 +100,11 @@ export function ModelsPage({
         </AnimatePresence>
 
         {state.loadError ? (
-          <div className="settings-soft-card models-state-box">
+          <div className="settings-soft-card models-state-box" role="alert">
             <CircleAlert size={18} />
             <strong>无法读取模型目录</strong>
             <p>{state.loadError}</p>
-            <button type="button" className="secondary-button" onClick={state.retry}>重试</button>
+            <button type="button" className="secondary-button" disabled={state.loading} onClick={() => void state.refresh()}>重试</button>
           </div>
         ) : state.loading && state.entries.length === 0 ? (
           <div className="settings-soft-card models-state-box">
@@ -116,7 +116,7 @@ export function ModelsPage({
             <span>没有匹配搜索条件的服务商</span>
           </div>
         ) : (
-          <div className="settings-soft-card models-accordion-card">
+          <div className="settings-soft-card models-accordion-card" inert={state.loading} aria-busy={state.loading}>
             {state.entries.map((entry) => {
               const isOpen = state.activeExpandedId === entry.id;
               const toggleOpen = () => {
@@ -154,7 +154,7 @@ export function ModelsPage({
                             <span>已启用</span>
                           </span>
                         ) : (
-                          <span className="models-acc-status">配置密钥</span>
+                          <span className="models-acc-status">未设密钥</span>
                         )}
                         <ChevronDown size={15} className={`models-acc-chevron ${isOpen ? "open" : ""}`} />
                       </span>
@@ -174,10 +174,10 @@ export function ModelsPage({
                             custom={isCustomProvider(provider, state.modelsJsonIds)}
                             config={config}
                             form={form}
-                            connecting={state.connecting === provider.id}
+                            connecting={state.connecting !== null}
                             check={state.check?.providerId === provider.id ? state.check : null}
                             hidden={state.hidden}
-                            onConnect={(apiKey) => void state.connect(provider, apiKey)}
+                            onConnect={(apiKey) => state.connect(provider, apiKey)}
                             onDisconnect={() => void state.disconnect(provider)}
                             onCheck={() => void state.runCheck(provider)}
                             onVisibility={(modelIds, visible) => state.setModelsVisible(provider, modelIds, visible)}
@@ -236,14 +236,14 @@ export function ModelsPage({
                           busy={state.connecting === preset.id}
                           hasHost={state.hasHost}
                           onActivate={(apiKey, baseUrl, selectedIds) => void state.activatePreset(preset, apiKey, baseUrl, selectedIds)}
-                          onOpenAdvanced={(selectedIds) =>
+                          onOpenAdvanced={(selectedIds, baseUrl, apiKey) =>
                             state.setEditor({
                               originalId: null,
                               id: preset.id,
                               name: preset.name,
-                              baseUrl: preset.baseUrl,
+                              baseUrl: baseUrl.trim() || preset.baseUrl,
                               api: preset.api,
-                              apiKey: "",
+                              apiKey,
                               keepExistingApiKey: false,
                               authHeader: false,
                               models: preset.models

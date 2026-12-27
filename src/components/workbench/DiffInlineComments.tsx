@@ -180,11 +180,12 @@ export function AiReviewCommentCard({ comment }: AiReviewCommentCardProps) {
 }
 
 export interface DraftReviewSubmitBarProps {
+  cwd: string;
   comments: readonly DraftDiffComment[];
-  onClear: () => void;
+  onClear: (submitted?: readonly DraftDiffComment[]) => void;
 }
 
-export function DraftReviewSubmitBar({ comments, onClear }: DraftReviewSubmitBarProps) {
+export function DraftReviewSubmitBar({ cwd, comments, onClear }: DraftReviewSubmitBarProps) {
   const [sending, setSending] = useState(false);
 
   if (comments.length === 0) return null;
@@ -195,8 +196,8 @@ export function DraftReviewSubmitBar({ comments, onClear }: DraftReviewSubmitBar
     if (sending) return;
     setSending(true);
     try {
-      const sent = await dispatchWorkbenchPrompt(prompt);
-      if (sent) onClear();
+      const sent = await dispatchWorkbenchPrompt(prompt, { cwd });
+      if (sent) onClear(comments);
     } finally {
       setSending(false);
     }
@@ -209,13 +210,13 @@ export function DraftReviewSubmitBar({ comments, onClear }: DraftReviewSubmitBar
         <span className="pid-wb-muted">将合并为一轮指令发给当前对话</span>
       </div>
       <div className="pid-wb-subbar-actions">
-        <button type="button" className="pid-wb-btn small" onClick={onClear}>
+        <button type="button" className="pid-wb-btn small" onClick={() => onClear()}>
           清空
         </button>
         <button
           type="button"
           className="pid-wb-btn small"
-          onClick={() => void dispatchWorkbenchPrompt(prompt, { prefillOnly: true })}
+          onClick={() => void dispatchWorkbenchPrompt(prompt, { prefillOnly: true, cwd })}
         >
           填入输入框
         </button>

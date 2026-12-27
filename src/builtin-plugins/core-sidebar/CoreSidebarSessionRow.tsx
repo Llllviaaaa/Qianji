@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { Archive, Check, MoreHorizontal, Pencil, Pin, X } from "lucide-react";
 import type { SidebarSessionRowSlotProps, SlotComponentProps } from "@qianji/client-slots";
-import { SidebarMatch } from "./sidebarSearch";
+import { SidebarMatch, SidebarQuery, SidebarResultExcerpt } from "./sidebarSearch";
 import { compactRelativeTime, formatSessionTitle } from "./sidebarHelpers";
 
 export function CoreSidebarSessionRow(props: SlotComponentProps<SidebarSessionRowSlotProps, "root">) {
@@ -29,6 +29,7 @@ export function CoreSidebarSessionRow(props: SlotComponentProps<SidebarSessionRo
 
   const [localEditing, setLocalEditing] = useState(false);
   const [localDraft, setLocalDraft] = useState("");
+  const searching = useContext(SidebarQuery) !== "";
   const title = formatSessionTitle(session);
   const isEditing = controlledEditing ?? localEditing;
   const draft = controlledEditing !== undefined ? (controlledDraft ?? "") : localDraft;
@@ -88,7 +89,8 @@ export function CoreSidebarSessionRow(props: SlotComponentProps<SidebarSessionRo
   }
 
   const status = approval ? "approval" : running ? "running" : active ? "active" : "idle";
-  const hasSnippet = typeof snippet === "string" && snippet.trim() !== "";
+  const searchProject = searching ? projectLabel : undefined;
+  const hasSnippet = Boolean(snippet?.trim() || searchProject);
 
   return (
     <div
@@ -102,7 +104,8 @@ export function CoreSidebarSessionRow(props: SlotComponentProps<SidebarSessionRo
           data-sidebar-result=""
           aria-current={active ? "true" : undefined}
           onClick={onSelect}
-          title={title}
+          title={projectLabel ? `${title}\n${projectLabel}` : title}
+          aria-description={searchProject}
         >
           {approval || running ? (
             <span
@@ -113,7 +116,7 @@ export function CoreSidebarSessionRow(props: SlotComponentProps<SidebarSessionRo
           ) : null}
           <span className="thread-title"><SidebarMatch text={title} /></span>
           {pinned && <Pin className="thread-pin-indicator" size={11} aria-label="已置顶" />}
-          {projectLabel !== undefined && projectLabel !== "" && (
+          {!searching && projectLabel && (
             <span className="thread-project-tag"><SidebarMatch text={projectLabel} /></span>
           )}
           {approval ? (
@@ -180,16 +183,7 @@ export function CoreSidebarSessionRow(props: SlotComponentProps<SidebarSessionRo
           )}
         </div>
       </div>
-      {hasSnippet && (
-        <button
-          type="button"
-          className="thread-search-snippet"
-          onClick={onSelect}
-          title={snippet}
-        >
-          <SidebarMatch text={snippet} excerpt />
-        </button>
-      )}
+      {hasSnippet && <SidebarResultExcerpt project={searchProject} snippet={snippet} onOpen={onSelect} />}
     </div>
   );
 }

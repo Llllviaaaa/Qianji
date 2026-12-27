@@ -58,3 +58,79 @@
 @container home (max-width: 440px) {
   .new-task-scroll .chip-branch { display: none; }
 }
+
+/* Leave the send button stationary when the first keystroke hides the starter actions. */
+.qj-home-guide {
+  min-height: 42px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 10px;
+  font-family: var(--qj-font-sans);
+}
+.qj-home-start {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.qj-home-start:empty,
+.minimal-home-core > .dsh-home-starters:empty { display: none; }
+.qj-home-start .dsh-home-starters { margin: 0; }
+.qj-home-start .dsh-home-starter-pill {
+  background: var(--qj-brand-primary);
+  color: var(--qj-text-inverse);
+  border-color: transparent;
+}
+.qj-home-start .dsh-home-starter-pill svg { color: inherit; }
+.qj-home-start .dsh-home-starter-pill:hover {
+  color: var(--qj-text-inverse);
+  background: var(--qj-brand-hover);
+}
+.qj-home-action, .qj-home-resume {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: transparent;
+  color: var(--qj-text-secondary);
+  font-size: var(--qj-fs-sm);
+  font-weight: 400;
+  border: 0;
+  border-radius: var(--qj-radius-sm);
+  padding: 8px 11px;
+  min-height: 34px;
+  cursor: pointer;
+}
+.qj-home-action:not(:disabled):hover, .qj-home-resume:hover {
+  background: var(--qj-bg-hover);
+  color: var(--qj-text-primary);
+}
+.qj-home-action:disabled { cursor: progress; color: var(--qj-text-muted); }
+.qj-home-action:focus-visible, .qj-home-resume:focus-visible,
+.qj-home-start .dsh-home-starter-pill:focus-visible {
+  outline: 2px solid var(--qj-brand-primary);
+  outline-offset: 2px;
+}
+.qj-home-resume {
+  min-height: 42px;
+  min-width: 0;
+  gap: 10px;
+  padding: 10px 13px;
+  border: 1px solid var(--qj-border-subtle);
+  border-radius: var(--qj-radius-md);
+}
+.qj-home-resume > :not(bdi) { flex: none; }
+.qj-home-resume bdi {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--qj-text-primary);
+  text-align: start;
+}
+.qj-home-time { color: var(--qj-text-muted); font-size: var(--qj-fs-xs); }
+@container home (max-width: 450px) {
+  .qj-home-time { display: none; }
+  .qj-home-start .dsh-home-starters { flex-basis: 100%; }
+}

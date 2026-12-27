@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { agent } from "../../lib/agent";
 import { describeError } from "../../lib/errors";
 import { harnessProviders, type ProviderSummary } from "../../lib/harnessProviders";
@@ -17,6 +17,7 @@ import {
   type Update,
 } from "./modelPageHelpers";
 import { isTauriDesktop } from "../../lib/tauriRuntime";
+import { providerProblem } from "./providerFeedback";
 
 const NO_PROVIDERS: ProviderSummary[] = [];
 const NO_CONFIGS: ModelProviderConfig[] = [];
@@ -26,40 +27,17 @@ export function useModelsPageState(form: AppSettings, update: Update) {
     typeof window !== "undefined" &&
     (isTauriDesktop() || Boolean(new URLSearchParams(window.location.search).get("host")));
   const reloadProviderCatalog = useAppStore((state) => state.reloadProviderCatalog);
-  const queryClient = useQueryClient();
-
-  const providersQuery = useQuery({
-    queryKey: queryKeys.modelProviders(),
-    queryFn: () => harnessProviders.list(),
-    enabled: hasHost,
-  });
-  const configsQuery = useQuery({
-    queryKey: queryKeys.modelConfigs(),
-    queryFn: () => agent.listModelProviders(),
+  const catalogQuery = useQuery({
+    queryKey: queryKeys.modelCatalog(),
+    queryFn: harnessProviders.catalog,
     enabled: hasHost,
   });
 
-  const providers = providersQuery.data ?? NO_PROVIDERS;
-  const configs = configsQuery.data ?? NO_CONFIGS;
-
-  const refreshMutation = useMutation({
-    mutationFn: async () => {
-      await Promise.all([
-        queryClient.fetchQuery({ queryKey: queryKeys.modelProviders(), queryFn: () => harnessProviders.list(), staleTime: 0 }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.modelConfigs() }),
-      ]);
-    },
-  });
-  const refresh = () => refreshMutation.mutateAsync().catch(() => undefined);
-  const retry = () => {
-    refreshMutation.reset();
-    void providersQuery.refetch();
-    void configsQuery.refetch();
-  };
-
-  const loading = providersQuery.isFetching || refreshMutation.isPending;
-  const failure = refreshMutation.error ?? providersQuery.error;
-  const loadError = failure ? describeError(failure) : "";
+  const loading = catalogQuery.isFetching;
+  const loadError = catalogQuery.isError ? describeError(catalogQuery.error) : "";
+  const snapshot = catalogQuery.isError ? undefined : catalogQuery.data;
+  const providers = snapshot?.providers ?? NO_PROVIDERS;
+  const configs = snapshot?.configs ?? NO_CONFIGS;
 
   const [query, setQuery] = useState("");
   const [expandedId, setExpandedId] = useState<string | null | undefined>(undefined);
@@ -67,6 +45,12 @@ export function useModelsPageState(form: AppSettings, update: Update) {
   const [check, setCheck] = useState<CheckState | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
   const [editor, setEditor] = useState<ModelProviderInput | null>(null);
+
+  const refresh = () => {
+    setCheck(null);
+    setNotice(null);
+    return catalogQuery.refetch().then(result => result.isSuccess);
+  };
 
   const presetMap = useMemo(() => new Map(BUILTIN_PROVIDER_PRESETS.map((p) => [p.id, p])), []);
   const modelsJsonIds = useMemo(() => new Set(configs.map((config) => config.id)), [configs]);
@@ -129,22 +113,32 @@ export function useModelsPageState(form: AppSettings, update: Update) {
   const connectedCount = useMemo(() => providers.filter((p) => p.configured).length, [providers]);
   const hidden = useMemo(() => new Set(form.hiddenModels ?? []), [form.hiddenModels]);
 
-  const applyProviders = (next: ProviderSummary[], text: string) => {
-    queryClient.setQueryData(queryKeys.modelProviders(), next);
-    setNotice({ kind: "success", text });
+  const afterConfigChange = async (text: string, nextSelected?: string) => {
+    const refreshed = await refresh();
+    if (nextSelected) {
+      setExpandedId(nextSelected);
+      setQuery("");
+    }
+    if (refreshed) {
+      setNotice({ kind: "success", text: nextSelected ? `${text}。请点「测试连接」核对模型列表。` : text });
+    } else {
+      setNotice({ kind: "error", text: `${text}，但目录刷新失败。请刷新目录，无需重复保存。` });
+    }
     void reloadProviderCatalog();
   };
 
   const connect = async (provider: ProviderSummary, apiKey: string) => {
-    if (connecting !== null) return;
+    if (connecting !== null) return false;
     setConnecting(provider.id);
     setNotice(null);
     setCheck(null);
     try {
-      await harnessProviders.setKey(provider.id, apiKey);
-      applyProviders(await harnessProviders.list(), `已连接 ${provider.name}`);
+      await harnessProviders.setKey(provider.id, apiKey, configs.find(item => item.id === provider.id));
+      await afterConfigChange(`已保存 ${provider.name} 的密钥`, provider.id);
+      return true;
     } catch (error) {
-      setNotice({ kind: "error", text: `连接 ${provider.name} 失败：${describeError(error)}` });
+      setCheck({ providerId: provider.id, status: "error", message: `密钥保存失败。${providerProblem(describeError(error), "draft")}` });
+      return false;
     } finally {
       setConnecting(null);
     }
@@ -174,15 +168,9 @@ export function useModelsPageState(form: AppSettings, update: Update) {
         models: modelsToSave,
       };
       await agent.saveModelProvider(draft);
-      if (apiKey.trim() && !apiKey.trim().startsWith("$")) {
-        await harnessProviders.setKey(preset.id, apiKey.trim());
-      }
-      await refresh();
-      setExpandedId(preset.id);
-      setNotice({ kind: "success", text: `已启用 ${preset.name}` });
-      void reloadProviderCatalog();
+      await afterConfigChange(`已保存 ${preset.name}`, preset.id);
     } catch (error) {
-      setNotice({ kind: "error", text: `启用 ${preset.name} 失败：${describeError(error)}` });
+      setNotice({ kind: "error", text: `保存 ${preset.name} 失败。${providerProblem(describeError(error), "draft")}` });
     } finally {
       setConnecting(null);
     }
@@ -194,24 +182,22 @@ export function useModelsPageState(form: AppSettings, update: Update) {
     setNotice(null);
     setCheck(null);
     try {
-      await harnessProviders.setKey(provider.id, "");
-      applyProviders(await harnessProviders.list(), `已断开 ${provider.name}`);
+      await harnessProviders.setKey(provider.id, "", configs.find(item => item.id === provider.id));
+      await afterConfigChange(`已移除 ${provider.name} 的密钥`);
     } catch (error) {
-      setNotice({ kind: "error", text: `断开失败：${describeError(error)}` });
+      setNotice({ kind: "error", text: `未能移除密钥。${providerProblem(describeError(error), "draft")}` });
     } finally {
       setConnecting(null);
     }
   };
 
   const runCheck = async (provider: ProviderSummary) => {
-    setCheck({ providerId: provider.id, status: "checking", message: "" });
-    const result = await checkProviderWithElapsed(provider.id);
-    setCheck({
-      providerId: provider.id,
-      status: result.ok ? "ok" : "error",
-      message: result.message,
-      ...(result.error === undefined ? {} : { error: result.error }),
-    });
+    const pending: CheckState = { providerId: provider.id, status: "checking", message: "" };
+    setNotice(null);
+    setCheck(pending);
+    const result = await checkProviderWithElapsed(provider);
+    // A later edit, provider switch or second check invalidates the earlier response.
+    setCheck(current => current === pending ? result : current);
   };
 
   const setModelsVisible = (provider: ProviderSummary, modelIds: readonly string[], visible: boolean) => {
@@ -258,13 +244,6 @@ export function useModelsPageState(form: AppSettings, update: Update) {
     [form, update],
   );
 
-  const afterConfigChange = async (text: string, nextSelected?: string) => {
-    await refresh();
-    if (nextSelected) setExpandedId(nextSelected);
-    setNotice({ kind: "success", text });
-    void reloadProviderCatalog();
-  };
-
   const deleteCustom = async (provider: ProviderSummary) => {
     if (!window.confirm(`从 providers.json 删除提供商“${provider.name}”及其模型？`)) return;
     try {
@@ -283,7 +262,6 @@ export function useModelsPageState(form: AppSettings, update: Update) {
     loading,
     loadError,
     refresh,
-    retry,
     query,
     setQuery,
     setExpandedId,

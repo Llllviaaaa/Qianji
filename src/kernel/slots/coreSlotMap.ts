@@ -144,6 +144,8 @@ export interface HomeHeroSlotProps {
 
 export interface HomeQuickActionSlotProps {
   readonly cwd: string;
+  /** True in the desktop's scratch directory with no project selected. */
+  readonly quickChat?: boolean;
   readonly sessionFile: string | null;
   readonly prefillComposer: (prompt: string) => void;
   readonly sendPrompt: (prompt: string) => void;

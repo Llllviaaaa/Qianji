@@ -64,6 +64,30 @@ export function splitMessageHeaders(content: string): { quotedText: string | nul
   return { quotedText, connectors, text };
 }
 
+/** A short label shared by the home screen, sidebar and conversation header.
+ * Session catalogs collapse whitespace and can cut a manifest or quote in
+ * half. Don't turn either into a title when its original boundaries are lost. */
+export function sessionTitlePreview(session: { name?: string; firstMessage?: string }): string {
+  let label = session.name?.trim();
+  if (!label) {
+    const { text, files } = splitAttachedFiles(session.firstMessage?.trim() ?? "");
+    let prompt = splitMessageHeaders(text).text.trim();
+    const marker = prompt.indexOf(ATTACHED_FILES_HEADER);
+    if (marker >= 0) prompt = prompt.slice(0, marker).trim();
+    if (/^(?:>|\[已关联连接器上下文:)/.test(prompt)) return "";
+    const slash = parseSlashCommandText(prompt);
+    if (slash) prompt = slash.args || slash.skillName || "/" + slash.command;
+    label = prompt || files[0]?.fileName || "";
+  }
+  const line = (label.split(/[\r\n]/, 1)[0] ?? "").trim();
+  if (!line || /^\d{4,}$/.test(line) || /(?:https?|file|ftp):\/\//i.test(line)) return "";
+  if (/^(?:[a-z]:[\\/]|\\\\|\/.+\/)/i.test(line) || (!/\s/.test(line) && line.includes("\\"))) {
+    const leaf = line.split(/[\\/]/).filter(Boolean).pop();
+    return leaf && leaf.length < 40 && !/^\d+$/.test(leaf) ? leaf : "";
+  }
+  return line.replace(/\s+/g, " ");
+}
+
 export interface SlashCommandText {
   /** The command as typed, without the slash. */
   readonly command: string;

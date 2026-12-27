@@ -1,13 +1,19 @@
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
 import { test, composer, expect } from "./fixtures.ts";
 
 test("an empty home offers model settings and preserves the draft when a keyless model is added", async ({ page, harness }) => {
-  // Hide only this fixture's injected adapter. Settings and provider.save still use the real host.
+  let failConfigRead = false;
+  // Hide the injected adapter. Fail only the catalog refresh after saving.
   await page.routeWebSocket(/\/rpc(?:\?|$)/, socket => {
     const server = socket.connectToServer();
     const lookups = new Set<number | string>();
     socket.onMessage(message => {
       if (typeof message === "string") {
         const request = JSON.parse(message);
+        if (failConfigRead && request.method === "provider.configs") {
+          return socket.send(JSON.stringify({ jsonrpc: "2.0", id: request.id, error: { code: -32603, message: "模拟刷新失败" } }));
+        }
         if (request.method === "provider.list") lookups.add(request.id);
       }
       server.send(message);
@@ -24,11 +30,25 @@ test("an empty home offers model settings and preserves the draft when a keyless
     });
   });
   const token = (harness as unknown as { token: string }).token;
-  const query = new URLSearchParams({ host: harness.host.baseUrl, token, workspace: harness.workspace });
+  // No remembered workspace or registered project. Desktop supplies a private quick-chat folder.
+  const quickChat = join(harness.workspace, "qianji", "quick-chat");
+  mkdirSync(quickChat, { recursive: true });
+  await page.addInitScript(path => Object.assign(window, { __E2E_QUICK_CHAT_DIR__: path }), quickChat);
+  const query = new URLSearchParams({ host: harness.host.baseUrl, token });
   await page.goto(`/?${query}`);
   const setup = page.getByRole("button", { name: "连接模型，开始对话" });
   await expect(setup).toBeVisible();
+  await expect(page.getByRole("button", { name: "填入待办示例" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "接下来聊些什么？" })).toBeVisible();
+  await expect(page.locator('style[data-qj-plugin-style="task-recovery"]').first()).toBeAttached();
+  await expect(page.getByRole("button", { name: "梳理项目架构" })).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath("no-model.png") });
   await composer(page).fill("请帮我总结 notes.txt");
+  await composer(page).press("Enter");
+  await expect(page.getByRole("button", { name: "添加自定义提供商" })).toBeVisible();
+  expect(harness.provider.requests).toHaveLength(0);
+  await page.getByRole("button", { name: "返回应用" }).click();
+  await expect(composer(page)).toHaveValue("请帮我总结 notes.txt");
   await setup.click();
   await page.getByRole("button", { name: "添加自定义提供商" }).click();
   const editor = page.getByRole("dialog", { name: "添加自定义提供商" });
@@ -38,11 +58,19 @@ test("an empty home offers model settings and preserves the draft when a keyless
   const model = editor.getByPlaceholder("手动输入模型 ID，回车添加");
   await model.fill("local-first");
   await model.press("Enter");
+  failConfigRead = true;
   await editor.getByRole("button", { name: "添加", exact: true }).click();
   await expect(editor).toHaveCount(0);
+  await expect(page.locator(".models-notice")).toContainText("无需重复保存");
+  await expect(page.getByRole("button", { name: "添加自定义提供商" })).toBeDisabled();
+  await expect(page.locator(".models-accordion-card")).toHaveCount(0);
+  failConfigRead = false;
+  await page.locator(".models-state-box").getByRole("button", { name: "重试" }).click();
+  await expect(page.locator('[data-provider-id="local-first"]')).toHaveCount(1);
+  await expect(page.locator(".models-notice")).toHaveCount(0);
   await page.getByRole("button", { name: "返回应用" }).click();
   await expect(composer(page)).toHaveValue("请帮我总结 notes.txt");
-  await expect(page.locator(".chip-project")).toHaveAttribute("title", harness.workspace);
+  await expect(page.locator(".chip-project")).toHaveAttribute("title", "默认工作区（快速对话）");
   await expect(setup).toHaveCount(0);
   expect(harness.provider.requests).toHaveLength(0);
 });

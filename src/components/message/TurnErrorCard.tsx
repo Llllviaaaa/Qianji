@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { Check, ChevronDown, ChevronRight, Copy, RotateCcw, Settings } from "lucide-react";
+import { redactSensitiveText } from "@qianji/protocol";
 import {
   describeLlmErrorHint,
   describeLlmErrorTitle,
+  displayLlmError,
   formatErrorCopyText,
   inferLlmErrorFromMessage,
   shouldSuggestModelSettings,
@@ -29,18 +31,19 @@ export function TurnErrorCard({
   const [copied, setCopied] = useState(false);
   const isStreaming = useAppStore((state) => state.isStreaming);
 
-  const error = inferLlmErrorFromMessage({
+  const inferred = inferLlmErrorFromMessage({
     content: fallbackContent ?? message.content,
     isError: message.isError,
     error: message.error,
   });
-  if (error === null) return null;
+  if (inferred === null) return null;
 
+  const error = displayLlmError(inferred);
   const title = describeLlmErrorTitle(error);
   const hint = describeLlmErrorHint(error);
   const suggestSettings = shouldSuggestModelSettings(error);
-  const showRetry = error.retryable !== false && (onRetry !== undefined || (isLast === true && !isStreaming));
-  const sourceLabel = [error.provider, message.model].filter(Boolean).join(" / ");
+  const showRetry = isLast === true && error.retryable !== false && (onRetry !== undefined || !isStreaming);
+  const sourceLabel = redactSensitiveText([error.provider, message.model].filter(Boolean).join(" / "));
   const codeBadge = error.code ?? error.errorType;
   const secondaryType = error.code && error.errorType && error.errorType !== error.code ? error.errorType : undefined;
   const hasRaw = Boolean(error.rawBody && error.rawBody.trim() !== "" && error.rawBody.trim() !== error.message.trim());
@@ -56,7 +59,7 @@ export function TurnErrorCard({
   };
 
   const handleCopy = () => {
-    const text = formatErrorCopyText(error, message.model);
+    const text = formatErrorCopyText(inferred, message.model);
     void navigator.clipboard?.writeText(text).then(() => {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1_500);
@@ -98,8 +101,8 @@ export function TurnErrorCard({
             <button
               type="button"
               className="dshc-turn-error-btn"
-              onClick={() => requestOpenSettings("models")}
-              title="打开模型设置检查 API Key 或端点"
+              onClick={() => requestOpenSettings("providers")}
+              title="打开模型与密钥设置"
             >
               <Settings size={12} strokeWidth={1.75} />
               <span>模型设置</span>
@@ -109,8 +112,8 @@ export function TurnErrorCard({
             type="button"
             className="dshc-turn-error-btn"
             onClick={handleCopy}
-            title="复制完整错误详情"
-            aria-label="复制错误详情"
+            title="复制错误摘要，不含原始返回"
+            aria-label="复制错误摘要"
           >
             {copied ? <Check size={12} strokeWidth={2} /> : <Copy size={12} strokeWidth={1.75} />}
             <span>{copied ? "已复制" : "复制"}</span>

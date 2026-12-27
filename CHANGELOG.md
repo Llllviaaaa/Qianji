@@ -2,6 +2,15 @@
 
 Notable user-facing changes are documented in this file.
 
+## 0.7.0
+
+- Start with an editable example or select a file to summarize. Opening model setup keeps your draft. You choose when to send.
+- Model settings separate saved changes from connection checks and identify unavailable model IDs. A service without a key can be the default. Changing to another server asks for a new key or an explicit choice to use it without one.
+- Return to the most recent task in your project without sending it again. Search by project and title together and use the keyboard to open a match. Similar project names show a distinguishing path.
+- New chats in different projects keep separate text and attachments. The current window can recover text after a reload. Reattach files before sending.
+- See which lines an undo would remove, restore or leave alone. A failed check clears outdated selections. If the result of a write is unknown, refresh the preview before taking another action.
+- The conversation error card points to the right model settings and hides the upstream authentication response. Errors explain how to resolve rate limits and connection problems.
+
 ## 0.6.3
 
 - Review what goes back to your Bot. Write a result or return without sending. A failed handoff keeps its draft for retry, and a lost receipt no longer duplicates the same reply. Side chats receive their own results.

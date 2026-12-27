@@ -22,6 +22,7 @@ interface E2eStubWindow {
   __E2E_APP_VERSION__?: string;
   __E2E_SAVE_PATH__?: string;
   __E2E_OPEN_PATH__?: string;
+  __E2E_QUICK_CHAT_DIR__?: string;
   __E2E_GIT_SNAPSHOT__?: GitSnapshot;
   __E2E_GIT_REPO_ROOT__?: string | null;
   __E2E_GIT_OPENED_ROOT__?: string;
@@ -94,6 +95,16 @@ const commands: Record<string, (args: Args) => unknown> = {
       .map((p) => ({ name: p.split("/").pop() ?? p, path: p, isDir: false }));
   },
   cancel_workspace_search: () => null,
+  // The native file picker may return the absolute path of this fixture's text file.
+  read_attachment: (args) => {
+    const path = String(args?.file ?? "");
+    if (path.replaceAll("\\", "/") !== workspace.replaceAll("\\", "/") + "/notes.txt") {
+      throw new Error("This attachment is not part of the test workspace");
+    }
+    const text = stubFiles.get("notes.txt") ?? "";
+    return { path, fileName: "notes.txt", mimeType: "text/plain", kind: "text",
+      text, size: new TextEncoder().encode(text).byteLength };
+  },
   read_workspace_file: (args) => {
     const path = (typeof args?.path === "string" ? args.path : "").replaceAll("\\", "/");
     const text = stubFiles.get(path) ?? "";
@@ -120,7 +131,7 @@ const commands: Record<string, (args: Args) => unknown> = {
   terminal_resize: () => null,
   terminal_close: () => null,
   list_resources: () => [],
-  quick_chat_dir: () => settings.defaultWorkspace?.trim() || workspace,
+  quick_chat_dir: () => settings.defaultWorkspace?.trim() || e2eWin.__E2E_QUICK_CHAT_DIR__ || workspace,
   "plugin:event|listen": () => ++nextCallback,
   "plugin:event|unlisten": () => null,
   "plugin:event|emit": () => null,

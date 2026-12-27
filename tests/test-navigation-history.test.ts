@@ -4,6 +4,13 @@ import { test } from "vitest";
 import { NavigationService } from "../src/kernel/services/navigationService";
 import { localPathKey, sameLocalPath } from "@qianji/protocol";
 
+test("local path comparison separates POSIX projects and keeps Windows shares equivalent", () => {
+  assert.equal(sameLocalPath("/work/A", "/work/a"), false);
+  assert.equal(sameLocalPath("/work/A", "/work/A/"), true);
+  assert.equal(localPathKey("/"), "/");
+  assert.equal(sameLocalPath("\\\\Server\\Share\\Docs", "//server/share/docs/"), true);
+});
+
 test("navigation history and Windows path identity normalization", async () => {
   assert.equal(localPathKey(" C:\\Users\\Example\\session.jsonl "), "c:/users/example/session.jsonl");
   assert.equal(sameLocalPath("C:\\Users\\Example\\session.jsonl", "c:/users/example/session.jsonl"), true);

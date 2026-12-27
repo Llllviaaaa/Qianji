@@ -1,4 +1,4 @@
-import { localPathKey } from "@qianji/protocol";
+import { localPathKey, sessionTitlePreview } from "@qianji/protocol";
 import { useId } from "react";
 import type { SessionServiceSnapshot, TranscriptDensity, UiMessage } from "@qianji/client";
 
@@ -58,17 +58,17 @@ export function resolveActiveSessionTitle(options: {
   readonly messages: readonly UiMessage[];
 }): string {
   const explicitName = options.sessionName?.trim();
-  if (explicitName) return explicitName;
+  if (explicitName) return sessionTitlePreview({ name: explicitName }) || "新对话";
   const targetFile = localPathKey(options.sessionFile);
   const found = options.sessions.find(
     (item) =>
       (targetFile !== "" && localPathKey(item.file) === targetFile) ||
       (options.sessionId !== null && item.sessionId === options.sessionId),
   );
-  const foundName = found?.name?.trim() || found?.firstMessage?.trim();
+  const foundName = found && sessionTitlePreview(found);
   if (foundName) return foundName.slice(0, 80);
   const firstUser = options.messages.find((msg) => msg.role === "user")?.content?.trim();
-  if (firstUser) return firstUser.slice(0, 80);
+  if (firstUser) return sessionTitlePreview({ firstMessage: firstUser }).slice(0, 80) || "新对话";
   return "新对话";
 }
 

@@ -16,7 +16,7 @@ import type {
 import { HarnessRpcError } from "./harnessClient";
 import { harnessRuntimes, isRpcMethodNotFound } from "./harnessRuntime";
 import { parseUiLlmError } from "./llmError";
-import { errorMessage } from "@qianji/protocol";
+import { canRetainProviderKey, errorMessage } from "@qianji/protocol";
 
 type HostApi = ProviderWireApi;
 
@@ -158,13 +158,14 @@ export interface ProviderSummary {
 }
 
 export const harnessProviders = {
-  /** The page's provider list: each provider with its configured and discovered models. */
-  async list(): Promise<ProviderSummary[]> {
-    const providers = await hostConfigs();
-    return Promise.all(providers.map(async (provider) => {
+  /** Show and edit the same snapshot, even when the service changes during discovery. */
+  async catalog() {
+    const entries = await hostConfigs();
+    const providers = await Promise.all(entries.map(async (provider) => {
       const models = await harnessRuntimes.call("model.list", { provider: provider.id }).then((result) => result.models, () => [] as ModelSummary[]);
       return summaryFromHost(provider, models);
     }));
+    return { providers, configs: entries.map(configFromHost) };
   },
   configs: async (): Promise<ModelProviderConfig[]> => (await hostConfigs()).map(configFromHost),
   discover: async (input: ModelProviderInput): Promise<ModelProviderModel[]> => (
@@ -174,23 +175,33 @@ export const harnessProviders = {
     await harnessRuntimes.call("provider.save", { provider: draftToHost(input) });
   },
   /** Set or, with "", remove a provider's key, keeping the rest of it. */
-  setKey: async (id: string, apiKey: string): Promise<void> => {
+  setKey: async (id: string, apiKey: string, expected: ModelProviderConfig | undefined): Promise<void> => {
     const provider = (await hostConfigs()).find((entry) => entry.id === id);
     if (provider === undefined) throw new Error(`没有名为 ${id} 的 provider`);
+    // Another window can change a provider while this key form is open.
+    if (expected?.id !== id || !canRetainProviderKey(expected, configFromHost(provider))) {
+      throw new Error("服务地址已变化，请刷新模型目录后再操作。");
+    }
     const { keySource: _keySource, ...rest } = provider;
     await harnessRuntimes.call("provider.save", { provider: { ...rest, originalId: id, apiKey, keepExistingApiKey: false } });
   },
   delete: async (id: string): Promise<void> => {
     await harnessRuntimes.call("provider.delete", { id });
   },
-  check: async (id: string): Promise<ModelProviderCheckResult> => {
+  check: async (id: string): Promise<ModelProviderCheckResult & { modelIds?: string[]; unavailable?: boolean }> => {
     try {
-      const { models } = await harnessRuntimes.call("provider.check", { id }).catch(async (err) => {
-        if (isRpcMethodNotFound(err)) return harnessRuntimes.call("model.list", { provider: id });
-        throw err;
-      });
-      return { ok: true, message: `连接正常，服务端响应 ${models.length} 个模型` };
+      const { models } = await harnessRuntimes.call("provider.check", { id });
+      const modelIds = models.map(model => model.id);
+      if (modelIds.length === 0) {
+        return { ok: false, unavailable: true, message: "未获取到模型列表。部分服务不提供列表，请核对接口地址和模型 ID。" };
+      }
+      return { ok: true, message: `已获取 ${modelIds.length} 个模型`, modelIds };
     } catch (error) {
+      // model.list can return the locally configured IDs without touching the
+      // service. It cannot stand in for a live check on an older Host.
+      if (isRpcMethodNotFound(error)) {
+        return { ok: false, unavailable: true, message: "当前后台不支持连接测试，请更新千机后重试。" };
+      }
       const parsed = error instanceof HarnessRpcError ? parseUiLlmError(error.data, id) : undefined;
       return {
         ok: false,

@@ -4,24 +4,71 @@
     overflow-wrap: anywhere;
   }
 
+  .qj-restore .qj-dialog-footer { flex-wrap: wrap; }
+  .qj-undo-impact {
+    margin-right: auto;
+    font-size: var(--qj-fs-sm);
+    color: var(--qj-text-secondary);
+  }
+  .qj-restore .qj-dialog-body { font-size: var(--qj-fs-sm); }
+  .qj-restore [role="alert"] { color: color-mix(in srgb, var(--qj-status-danger) 70%, var(--qj-text-primary)); }
   .qj-restore label {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    padding: 10px;
+    display: block;
+    overflow: hidden;
     margin-block: 8px 16px;
-    border: 1px solid var(--qj-border-subtle);
-    border-radius: var(--qj-radius-lg);
+    border: 1px solid var(--qj-border-default);
+    border-radius: var(--qj-radius-md);
     cursor: pointer;
   }
-
-  .qj-restore label:has(:checked) {
-    border-color: var(--qj-text-primary);
+  .qj-restore label:has(:checked) { border-color: var(--qj-text-primary); }
+  .qj-restore label:has(:focus-visible) { box-shadow: var(--qj-focus-ring); }
+  .qj-undo-choice {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 12px;
+    color: var(--qj-text-secondary);
+    background: var(--qj-bg-subtle);
   }
-
-  .qj-restore code {
-    white-space: pre-wrap;
+  .qj-undo-choice input { margin: 0; }
+  .qj-undo-plan {
+    margin-inline-start: auto;
+    font-size: var(--qj-fs-xs);
+  }
+  .qj-undo-choice:has(:checked) .qj-undo-plan {
+    color: var(--qj-text-primary);
+    font-weight: 600;
+  }
+  .qj-undo-block {
+    display: grid;
+    grid-template-columns: 4em minmax(0, 1fr);
+    align-items: baseline;
+    gap: 6px;
+    padding: 5px 12px;
     font-size: var(--qj-fs-xs);
     line-height: 1.55;
+    color: var(--qj-text-secondary);
+  }
+  .qj-undo-block[data-operation="remove"] { --qj-undo-color: var(--qj-status-danger); }
+  .qj-undo-block[data-operation="restore"] { --qj-undo-color: var(--qj-status-success); }
+  .qj-undo-block:not([data-operation="context"]) {
+    color: var(--qj-text-primary);
+    background: color-mix(in srgb, var(--qj-undo-color) 9%, transparent);
+  }
+  .qj-undo-block:not([data-operation="context"]) .qj-undo-verb {
+    color: color-mix(in srgb, var(--qj-undo-color) 48%, var(--qj-text-primary));
+    font-weight: 600;
+  }
+  .qj-undo-block code {
+    min-width: 0;
+    white-space: pre-wrap;
+    font-family: var(--qj-font-mono);
+    tab-size: 4;
+    font-size: inherit;
+  }
+  .qj-undo-block small {
+    padding-inline: 8px;
+    color: var(--qj-text-secondary);
+    font-family: var(--qj-font-sans);
   }
 }
