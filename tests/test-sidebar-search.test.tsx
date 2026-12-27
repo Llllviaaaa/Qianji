@@ -39,6 +39,19 @@ test("duplicate project names use enough path context and do not expose URL cred
   expect(sidebarProjectScope("独立性 问题", labels)).toBeUndefined();
 });
 
+test("project body search still accepts a disambiguated path after archiving the only matching chat", () => {
+  const south = "D:/projects/华南/交付 工程";
+  const active = sidebarProjectLabels([south, "D:/projects/华东/交付 工程"], repoName);
+  const archived = sidebarProjectLabels([south], repoName);
+  const expected = { text: "开票日期", keys: new Set([south.toLowerCase()]) };
+  for (const labels of [active, archived]) {
+    expect(sidebarProjectScope("华南/交付 工程　开票日期", labels)).toEqual(expected);
+    expect(sidebarProjectScope("华南\\交付 工程 开票日期", labels)).toEqual(expected);
+    expect(sidebarProjectScope("南/交付 工程 开票日期", labels)).toBeUndefined();
+  }
+  expect(sidebarProjectScope("华东/交付 工程 开票日期", archived)).toBeUndefined();
+});
+
 test("pasting a visible Windows project label finds only the right project, including empty projects", () => {
   const north = "D:\\华北\\交付 工程";
   const south = "D:\\华南\\交付 工程";

@@ -31,7 +31,7 @@ export function providerProblem(
   if ((status ?? 0) >= 500 || problem.kind === "server" || problem.kind === "overloaded") {
     return "模型服务暂时不可用。请稍后重试或改用其他服务商。";
   }
-  if (/re-enter the api key/i.test(reason)) return "服务地址已变化。请重新输入新地址的密钥。";
+  if (/服务地址已变化|re-enter the api key/i.test(reason)) return "服务地址已变化。请刷新模型目录，核对地址后重新输入密钥。";
   if (/no secret store|does not run key commands/i.test(reason)) return "无法保存此密钥。可用 $MODEL_API_KEY 这样的写法引用已设置的环境变量。";
   if (/already exists/i.test(reason)) return "提供商 ID 已存在。请更换 ID 或编辑原有提供商。";
   if (/unsupported protocol/i.test(reason)) return "当前后台不支持此接口协议。请核对服务商要求的协议。";

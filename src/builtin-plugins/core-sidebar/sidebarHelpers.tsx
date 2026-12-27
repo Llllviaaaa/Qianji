@@ -265,12 +265,23 @@ export function sidebarProjectLabels(paths: Iterable<string>, nameOf: (path: str
 export function sidebarProjectScope(query: string, labels: ReadonlyMap<string, string>) {
   const text = query.trim().replace(/\s+/g, " ");
   if (!text.includes(" ")) return undefined;
-  const lower = text.toLowerCase();
+  const lower = text.toLowerCase().replaceAll("\\", "/");
   let length = 0;
   const keys = new Set<string>();
   for (const [key, label] of labels) {
-    for (const name of [label, repoName(key), key]) {
-      const prefix = name.trim().toLowerCase().replace(/\s+/g, " ");
+    const names = [label, repoName(key), key];
+    // A disambiguated label shrinks when only one project has archived chats.
+    // Keep matching earlier path hints at whole folder boundaries.
+    if (lower.includes("/")) {
+      const parts = projectSegments(key);
+      for (let i = parts.length - 2; i >= 0; i--) {
+        const suffix = parts.slice(i).join("/");
+        names.push(suffix);
+        if (lower.includes(" · ")) names.push(suffix + " · " + label);
+      }
+    }
+    for (const name of names) {
+      const prefix = name.trim().toLowerCase().replaceAll("\\", "/").replace(/\s+/g, " ");
       if (!prefix || prefix.length < length || !lower.startsWith(prefix + " ")) continue;
       if (prefix.length > length) keys.clear();
       length = prefix.length;

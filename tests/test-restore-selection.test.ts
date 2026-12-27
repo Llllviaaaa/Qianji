@@ -19,6 +19,22 @@ describe("undo impact in the confirmation dialog", () => {
     expect(undoHunkView(tool).parts.at(-1)).toEqual({ kind: "remove", lines: ["last"], noNewline: true });
   });
 
+  it("identifies line-ending-only replacements in both directions without changing Git bytes", () => {
+    const hunk = "@@ -1,3 +1,3 @@\n-note\r\n+note\n context\n-\n+\r\n";
+    const files = restorePreview(header + hunk, [path]);
+    const { parts } = undoHunkView(files[0].hunks[0]);
+    expect(parts.map(part => part.lineEnding)).toEqual(["CRLF", "LF", undefined, "LF", "CRLF"]);
+    expect(parts.map(part => part.lines)).toEqual([["note"], ["note"], ["context"], [""], [""]]);
+    expect(restorePatch(files, new Set([hunkKey(path, 0)]))).toBe(header + hunk);
+  });
+
+  it("keeps ordinary edits and missing final newlines free of format labels", () => {
+    const hunk = "@@ -1,3 +1,3 @@\n-old\r\n+new\n context\n-end\r\n+end\n\\ No newline at end of file\n";
+    const { parts } = undoHunkView(hunk);
+    expect(parts.some(part => part.lineEnding)).toBe(false);
+    expect(parts.at(-1)?.noNewline).toBe(true);
+  });
+
   it("handles an entire deleted file, blank lines and literal signs without altering the patch", () => {
     const deletion = "@@ -1,3 +0,0 @@\n-内容\n-\n--- 标题\n";
     expect(undoHunkView(deletion)).toEqual({

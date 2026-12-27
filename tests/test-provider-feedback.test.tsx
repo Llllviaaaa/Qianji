@@ -5,7 +5,7 @@ import { ProviderAccordionBody } from "../src/components/models/ProviderAccordio
 import { checkProviderWithElapsed, type CheckState } from "../src/components/models/modelPageHelpers";
 import { providerProblem } from "../src/components/models/providerFeedback";
 import { HarnessRpcError } from "../src/lib/harnessClient";
-import { configFromHost, summaryFromHost, type ProviderSummary } from "../src/lib/harnessProviders";
+import { configFromHost, harnessProviders, summaryFromHost, type ProviderSummary } from "../src/lib/harnessProviders";
 import { harnessRuntimes } from "../src/lib/harnessRuntime";
 import { DEFAULT_SETTINGS } from "../src/types";
 
@@ -26,6 +26,22 @@ const markup = (entry: ProviderSummary, check: CheckState | null) => renderToSta
 afterEach(() => { vi.restoreAllMocks(); });
 
 describe("checking a saved provider", () => {
+  it("rejects key changes when another window has changed the service", async () => {
+    const rpc = vi.spyOn(harnessRuntimes, "call").mockResolvedValueOnce({
+      providers: [{ ...stored, baseUrl: "http://127.0.0.1:11435/v1" }],
+    });
+    await expect(harnessProviders.setKey(stored.id, "test-only", configFromHost(stored))).rejects.toThrow("请刷新模型目录");
+    expect(rpc.mock.calls).toEqual([["provider.configs"]]);
+  });
+
+  it("derives the editable settings and the displayed list from one configuration read", async () => {
+    const rpc = vi.spyOn(harnessRuntimes, "call")
+      .mockResolvedValueOnce({ providers: [stored] })
+      .mockResolvedValueOnce({ models: [] });
+    expect(await harnessProviders.catalog()).toEqual({ providers: [provider], configs: [configFromHost(stored)] });
+    expect(rpc.mock.calls).toEqual([["provider.configs"], ["model.list", { provider: stored.id }]]);
+  });
+
   it("never presents the cached local selection as an online check", async () => {
     const rpc = vi.spyOn(harnessRuntimes, "call").mockRejectedValueOnce(
       new HarnessRpcError({ code: ErrorCode.MethodNotFound, message: "older host" }),

@@ -23,6 +23,7 @@ function UndoLines({ view }: { view: ReturnType<typeof undoHunkView> }) {
         <span className="qj-undo-verb">{actions[part.kind]}</span>
         <code>
           {part.lines.every(line => line === "") ? <small>{part.lines.length} 个空行</small> : part.lines.join("\n")}
+          {part.lineEnding && <small>换行格式 {part.lineEnding}</small>}
           {part.noNewline && <small>末行无换行</small>}
         </code>
       </span>
@@ -50,17 +51,20 @@ export function RestoreChangesDialog({ cwd, paths, session, close, refresh }: {
   const [failure, setFailure] = useState<{ message: string; needsRead: boolean } | null>(null);
   const read = async () => {
     const root = await agent.gitRepositoryRoot(cwd);
-    if (turn && root) {
-      const result = await harnessRuntimes.call("checkpoint.diff", { ...turn, previewPaths: paths }).catch(() => null);
-      if (result?.preview && result.preview.root === root && !result.indexChanged) {
-        return { root, scoped: true, files: restorePreview(result.preview.diff, paths) };
-      }
+    if (session) {
+      // A failed checkpoint read must never widen a conversation undo to personal edits.
+      const unavailable = "无法单独确认本轮改动。请重试，或到工作台的变更面板逐段核对。";
+      if (!turn || !root) throw new Error(unavailable);
+      const result = await harnessRuntimes.call("checkpoint.diff", { ...turn, previewPaths: paths })
+        .catch(() => { throw new Error(unavailable); });
+      if (!result.preview || result.preview.root !== root || result.indexChanged) throw new Error(unavailable);
+      return { root, files: restorePreview(result.preview.diff, paths) };
     }
     const snapshot = await agent.gitReviewSnapshot(cwd, "unstaged");
-    return { root, scoped: false, files: restorePreview(snapshot.diff, paths) };
+    return { root, files: restorePreview(snapshot.diff, paths) };
   };
   const { data, error, isFetching, refetch } = useQuery({
-    queryKey: ["restore-preview", id, cwd, paths],
+    queryKey: ["restore-preview", id, cwd, paths, session, turn],
     queryFn: read,
     gcTime: 0,
     staleTime: Infinity,
@@ -111,7 +115,7 @@ export function RestoreChangesDialog({ cwd, paths, session, close, refresh }: {
         useAppStore.getState().showToast("当前对话已变化，已停止撤销。请重新打开预览。", "warning");
         return;
       }
-      if (!patch || useAppStore.getState().isStreaming || latest.root !== preview.root || latest.scoped !== preview.scoped
+      if (!patch || useAppStore.getState().isStreaming || latest.root !== preview.root
         || patch !== restorePatch(latest.files, selected)) {
         select(new Set());
         setFailure({ message: "文件或任务有新变化，已停止撤销。请重新核对改动。", needsRead: false });
@@ -151,9 +155,7 @@ export function RestoreChangesDialog({ cwd, paths, session, close, refresh }: {
         </Button>
       </>}>
       {streaming && <p role="status">任务仍在执行，结束后才能撤销。</p>}
-      {session && preview && (preview.scoped
-        ? <p>仅显示本轮开始后发生的改动。更早的改动请在工作台查看。</p>
-        : <p role="status">本轮快照不可用或暂存区有变化，当前显示这些文件的全部未暂存差异，请逐段核对。</p>)}
+      {session && preview && <p>仅显示本轮开始后发生的改动。更早的改动请在工作台查看。</p>}
       {isFetching && <p role="status">正在读取改动…</p>}
       {!isFetching && (error || failure) && <p role="alert">
         {error ? "读取改动失败。" + describeError(error) : failure?.message}

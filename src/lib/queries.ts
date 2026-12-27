@@ -16,7 +16,6 @@ export const queryKeys = {
   mcpResources: (serverId: string) => ["mcp", "resources", serverId] as const,
   mcpPrompts: (serverId: string) => ["mcp", "prompts", serverId] as const,
   scheduled: () => ["scheduled"] as const,
-  modelProviders: () => ["models", "providers"] as const,
-  modelConfigs: () => ["models", "configs"] as const,
+  modelCatalog: () => ["models", "catalog"] as const,
   diagram: (kind: string, dark: boolean, source: string) => ["diagram", kind, dark, source] as const,
 };

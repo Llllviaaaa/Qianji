@@ -7,7 +7,7 @@ import type { HomeSectionSlotProps, SlotComponentProps } from "@qianji/client-sl
 import { sameLocalPath } from "@qianji/protocol";
 import { HomeModelSetup } from "./HomeModelSetup";
 import { recentProjectTask, taskLabel, taskTime } from "./recentProjectTask";
-import { EXAMPLE, SUMMARY } from "./homeTaskPrompts";
+import { EXAMPLE, needsSummaryFile, SUMMARY } from "./homeTaskPrompts";
 
 export function HomeTaskGuide({ ctx, cwd = "", sessionFile }: SlotComponentProps<HomeSectionSlotProps, "root">) {
   const composer = useFrontendService("composerService", ctx);
@@ -31,7 +31,7 @@ export function HomeTaskGuide({ ctx, cwd = "", sessionFile }: SlotComponentProps
   const files = Boolean(draft?.attachments.length);
   const sample = draft?.draft === EXAMPLE && !files;
   const quiet = available && empty && !loading && !files;
-  const needsFile = available && draft?.draft === SUMMARY && !files;
+  const needsFile = available && needsSummaryFile(draft?.draft ?? "", files);
   const showResume = quiet && latest && navigation;
   const showExamples = available && !latest && (empty || sample);
   const pending = latest && session.approvalSessionFiles.includes(latest.file);
@@ -56,7 +56,8 @@ export function HomeTaskGuide({ ctx, cwd = "", sessionFile }: SlotComponentProps
           navigation.getSnapshot().settingsOpen || workspace?.getSnapshot().draftWorkspace !== start) return;
       const current = composer.getSnapshot();
       if (current.attachments.some(file => picked.some(item => item.path === file.path))) {
-        fill(SUMMARY, needsFile ? SUMMARY : "");
+        if (needsFile) composer.focusInput();
+        else fill(SUMMARY);
       }
     } catch {
       navigation.showToast("添加文件失败，请重新选择文件。", "error");
@@ -72,9 +73,9 @@ export function HomeTaskGuide({ ctx, cwd = "", sessionFile }: SlotComponentProps
             <button type="button" className="qj-home-action" disabled={loading} onClick={() => void addFile()}>
               <FileText size={15} aria-hidden="true" />重新选择文件
             </button>
-            <button type="button" className="qj-home-action" disabled={loading} onClick={() => fill("", SUMMARY)}>
+            {draft?.draft === SUMMARY && <button type="button" className="qj-home-action" disabled={loading} onClick={() => fill("", SUMMARY)}>
               <X size={15} aria-hidden="true" />清除总结要求
-            </button>
+            </button>}
           </>
         )}
         {showExamples && (sample ? (

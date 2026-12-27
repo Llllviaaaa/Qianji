@@ -16,7 +16,11 @@ To summarize a file, select a non-sensitive document, check the attachment and e
 
 The model error card explains the next step. An authentication error links to the provider settings and leaves any partial reply visible. When changing the service address to another server, enter the key for that service or explicitly select keyless access. Cancel to keep the saved configuration.
 
-For file changes, open the undo preview and review the lines marked for removal or restoration before selecting a change. If files changed or a read failed, read the preview again. If a write lost its receipt, check the current file before trying another undo.
+If a provider was saved but its list did not refresh, retry loading the list. There is no need to save it again. Changing servers clears a key you typed for the previous server.
+
+For file changes, open the undo preview and review the lines marked for removal or restoration before selecting a change. If the conversation cannot isolate the current turn, it stops. Retry the preview, or use the workbench to review all unstaged changes. If a write lost its receipt, check the current file before trying another undo.
+
+When you submit review comments, edits made while waiting stay in the original project. If delivery is uncertain, check the original conversation before trying again.
 
 ## Windows x64
 

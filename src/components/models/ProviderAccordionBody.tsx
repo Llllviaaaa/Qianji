@@ -113,6 +113,7 @@ export function ProviderAccordionBody({
         </div>
       ) : (
         <ConnectForm
+          key={JSON.stringify([provider.id, config?.api, effectiveUrl])}
           busy={connecting}
           providerName={provider.name}
           onConnect={async apiKey => {

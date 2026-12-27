@@ -2,7 +2,7 @@ import type {
   AttachmentPayload, NavigationService, RpcService, SessionService, WorkspaceService,
 } from "@qianji/client";
 import { errorMessage, parseSlashCommandText, sameLocalPath } from "@qianji/protocol";
-import { SUMMARY } from "./homeTaskPrompts";
+import { needsSummaryFile } from "./homeTaskPrompts";
 
 interface HomeSendContext {
   cwd: string;
@@ -42,7 +42,7 @@ export async function sendHomeDraft(
 ): Promise<boolean> {
   const trimmed = text.trim();
   if (!trimmed && !attachments?.length) return false;
-  if (trimmed === SUMMARY && !attachments?.length) {
+  if (needsSummaryFile(trimmed, Boolean(attachments?.length))) {
     navigation?.showToast("还没有附件，请重新选择文件或修改总结要求。", "warning");
     return false;
   }

@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { localPathKey } from "@qianji/protocol";
+import { localPathKey, sameLocalPath } from "@qianji/protocol";
 import {
   clampSplitRatio,
   collectTreePanes,
@@ -64,7 +64,7 @@ export interface WorkbenchLayoutState {
   closeSplit: () => void;
   upsertDraftComment: (cwd: string, input: UpsertDraftDiffCommentInput) => void;
   removeDraftComment: (cwd: string, id: string) => void;
-  clearDraftComments: (cwd: string) => void;
+  clearDraftComments: (cwd: string, submitted?: readonly DraftDiffComment[]) => void;
   resetLayoutForTest: () => void;
 }
 
@@ -110,20 +110,28 @@ export function selectDraftCommentsForCwd(
 
 export async function dispatchWorkbenchPrompt(
   prompt: string,
-  options?: { prefillOnly?: boolean },
+  options?: { prefillOnly?: boolean; cwd?: string },
 ): Promise<boolean> {
   const trimmed = prompt.trim();
   if (!trimmed) return false;
   const appState = useAppStore.getState();
-  if (options?.prefillOnly || appState.connection !== "running") {
+  if (options?.cwd !== undefined && !sameLocalPath(appState.cwd, options.cwd)) {
+    appState.showToast("项目已切换，请回到原项目处理批注。", "warning");
+    return false;
+  }
+  if (options?.prefillOnly) {
     useAppStore.setState({ composerPrefill: trimmed });
     appState.showToast("已填入对话输入框", "info");
     return true;
   }
-  const sent = await appState.sendMessage(trimmed, undefined, "followUp");
+  if (appState.connection !== "running") {
+    appState.showToast("对话尚未连接，未发送。连接后请重试。", "warning");
+    return false;
+  }
+  const sent = await appState.sendMessage(trimmed, undefined, "followUp").catch(() => false);
   if (!sent) {
-    useAppStore.setState({ composerPrefill: trimmed });
-    appState.showToast("发送失败，已保留在输入框中", "warning");
+    // The user may have switched projects while waiting. Leave the source editor intact.
+    appState.showToast("未确认发送成功，请先核对原对话。", "warning");
     return false;
   }
   appState.showToast("已发送给 Agent 处理", "info");
@@ -410,11 +418,14 @@ export const useWorkbenchLayoutStore = create<WorkbenchLayoutState>((set, get) =
     return { draftCommentsByCwd: { ...state.draftCommentsByCwd, [key]: current.filter((item) => item.id !== id) } };
   }),
 
-  clearDraftComments: (cwd) => set((state) => {
+  clearDraftComments: (cwd, submitted) => set((state) => {
     const key = cwd ? localPathKey(cwd) : "";
     if (!key || !(key in state.draftCommentsByCwd)) return state;
     const next = { ...state.draftCommentsByCwd };
-    delete next[key];
+    // Editing a comment replaces its object, even if the id stays the same.
+    const sent = new Set(submitted);
+    if (submitted) next[key] = next[key].filter(item => !sent.has(item));
+    if (!submitted || !next[key].length) delete next[key];
     return { draftCommentsByCwd: next };
   }),
 

@@ -184,6 +184,19 @@ test("conversation undo excludes an adjacent change already present before this 
   git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false", "commit", "-qm", "init");
   const notes = join(cwd, "notes.txt");
   writeFileSync(notes, "personal\n");
+  let failRead = false;
+  await app.routeWebSocket(/\/rpc(?:\?|$)/, socket => {
+    const server = socket.connectToServer();
+    socket.onMessage(message => {
+      if (failRead && typeof message === "string") {
+        const request = JSON.parse(message);
+        if (request.method === "checkpoint.diff" && request.params?.previewPaths) {
+          return socket.send(JSON.stringify({ jsonrpc: "2.0", id: request.id, error: { code: -32603, message: "offline" } }));
+        }
+      }
+      server.send(message);
+    });
+  });
   await app.addInitScript(({ repo, opened }) => {
     Object.assign(window, {
       __E2E_GIT_REPO_ROOT__: repo,
@@ -205,11 +218,26 @@ test("conversation undo excludes an adjacent change already present before this 
   await settled(app);
   expect(readFileSync(notes, "utf8")).toBe("personal\nassistant\n");
   await expect(app.getByRole("button", { name: "选择撤销" })).toBeVisible();
+  failRead = true;
   await app.getByRole("button", { name: "选择撤销" }).click();
   const dialog = app.getByRole("dialog", { name: "选择要撤销的改动" });
+  const retry = dialog.getByRole("button", { name: "重新读取改动" });
+  await expect(dialog.getByRole("alert")).toContainText("无法单独确认本轮改动");
+  await expect(dialog.getByRole("checkbox")).toHaveCount(0);
+  failRead = false;
+  await retry.click();
   await expect(dialog).toContainText("仅显示本轮");
   await expect(dialog.locator('[data-operation="context"] code')).toHaveText("personal");
   await expect(dialog.locator('[data-operation="remove"] code')).toHaveText("assistant");
+  await dialog.getByRole("checkbox").check();
+  failRead = true;
+  await dialog.getByRole("button", { name: /撤销选中/ }).click();
+  await expect(dialog.getByRole("alert")).toContainText("已停止撤销");
+  await expect(dialog.getByRole("checkbox")).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: /撤销选中/ })).toBeDisabled();
+  failRead = false;
+  await retry.click();
+  await expect(dialog.getByRole("checkbox")).not.toBeChecked();
   await dialog.getByRole("checkbox").check();
   await expect(dialog).toContainText("涉及 1 个文件，将移除 1 行，恢复 0 行");
   await dialog.getByRole("button", { name: /撤销选中/ }).click();

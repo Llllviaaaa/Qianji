@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { canRetainProviderKey } from "@qianji/protocol";
 import { Eye, EyeOff, KeyRound, LoaderCircle, SlidersHorizontal } from "lucide-react";
 import { useSyncOnChange } from "../../hooks/useSyncOnChange";
 import { inferModelThinkingLevels } from "../../lib/modelProviders";
@@ -23,6 +24,7 @@ export function PresetAccordionBody({
   onOpenAdvanced: (selectedIds: ReadonlySet<string>, baseUrl: string, apiKey: string) => void;
 }) {
   const [apiKey, setApiKey] = useState("");
+  const [keyCleared, setKeyCleared] = useState(false);
   const [baseUrl, setBaseUrl] = useState(preset.baseUrl);
   const [showCustomUrl, setShowCustomUrl] = useState(Boolean(preset.keyless));
   const [reveal, setReveal] = useState(false);
@@ -30,6 +32,7 @@ export function PresetAccordionBody({
 
   useSyncOnChange([preset.id], () => {
     setApiKey("");
+    setKeyCleared(false);
     setBaseUrl(preset.baseUrl);
     setShowCustomUrl(Boolean(preset.keyless));
     setReveal(false);
@@ -37,6 +40,16 @@ export function PresetAccordionBody({
   });
 
   const canSubmit = hasHost && !busy && selectedIds.size > 0 && (Boolean(preset.keyless) || Boolean(apiKey.trim()));
+
+  const changeAddress = (value: string) => {
+    const service = (url: string) => ({ api: preset.api, baseUrl: url.trim() || preset.baseUrl });
+    if (apiKey.trim() && !canRetainProviderKey(service(baseUrl), service(value))) {
+      setApiKey("");
+      setKeyCleared(true);
+      setReveal(false);
+    }
+    setBaseUrl(value);
+  };
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -67,7 +80,7 @@ export function PresetAccordionBody({
               spellCheck={false}
               placeholder={preset.keyless ? "本地服务免密钥（可直接启用）" : `输入 ${preset.name} API Key（sk-... 或 $ENV_VAR）`}
               value={apiKey}
-              onChange={(e) => setApiKey(e.target.value)}
+              onChange={(e) => { setApiKey(e.target.value); setKeyCleared(false); }}
               disabled={busy}
             />
             {apiKey && (
@@ -87,6 +100,7 @@ export function PresetAccordionBody({
           </button>
         </div>
 
+        {keyCleared && <small role="status">服务地址已更换，已清空刚才输入的密钥。{preset.keyless ? "如需密钥，请重新输入。" : "请重新输入密钥。"}</small>}
         <div className="models-drawer-meta-bar">
           <button
             type="button"
@@ -113,7 +127,7 @@ export function PresetAccordionBody({
               className="models-plain-input"
               value={baseUrl}
               spellCheck={false}
-              onChange={(e) => setBaseUrl(e.target.value)}
+              onChange={(e) => changeAddress(e.target.value)}
               placeholder={preset.baseUrl}
               disabled={busy}
             />

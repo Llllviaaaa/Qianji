@@ -49,8 +49,9 @@ export function CustomProviderEditor({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [noKey, setNoKey] = useState(false);
+  const [keyCleared, setKeyCleared] = useState(false);
   const request = useRef(0);
-  const changedService = draft.keepExistingApiKey && !canRetainProviderKey(initial, draft);
+  const changedService = keyCleared || (draft.keepExistingApiKey && !canRetainProviderKey(initial, draft));
   const needsKeyChoice = changedService && !noKey;
   const submission = changedService ? { ...draft, keepExistingApiKey: false } : draft;
 
@@ -66,6 +67,12 @@ export function CustomProviderEditor({
   }, [busy, onClose]);
 
   const patch = (next: Partial<ModelProviderInput>) => {
+    if (next.apiKey !== undefined) setKeyCleared(false);
+    if ((next.api !== undefined || next.baseUrl !== undefined) && draft.apiKey.trim() &&
+        !canRetainProviderKey(draft, { ...draft, ...next })) {
+      next = { ...next, apiKey: "", keepExistingApiKey: false };
+      setKeyCleared(true);
+    }
     if (next.api !== undefined || next.baseUrl !== undefined || next.apiKey !== undefined) {
       request.current++;
       setNoKey(false);
@@ -288,7 +295,7 @@ export function CustomProviderEditor({
                 <Toggle checked={noKey} label="新服务无需密钥" onChange={setNoKey} />
                 <span>
                   <span>新服务无需密钥</span>
-                  <small role="status">{noKey ? "保存后会移除原密钥配置。" : "服务地址已更换。请重新输入密钥，或确认新服务无需密钥。"}</small>
+                  <small role="status">{noKey ? "保存后将不使用密钥。" : "服务地址已更换。请重新输入密钥，或确认新服务无需密钥。"}</small>
                 </span>
               </div>
             )}

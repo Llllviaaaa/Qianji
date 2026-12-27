@@ -53,6 +53,22 @@ describe("workspace-bound Home drafts", () => {
     expect(composer.getSnapshot("active")).toMatchObject({ draft: "two only", attachments: [] });
   });
 
+  it("does not share pending text or files between case-sensitive project names or the root folder", () => {
+    const { workspaceService: ws, composerService: composer } = root;
+    ws.syncDraftWorkspace("/home/me/Client");
+    composer.setDraft("client A");
+    composer.addAttachments([attachment]);
+    ws.syncDraftWorkspace("/home/me/client");
+    expect(composer.getSnapshot()).toMatchObject({ draft: "", attachments: [] });
+    composer.setDraft("client B");
+    ws.syncDraftWorkspace("/home/me/Client/");
+    expect(composer.getSnapshot()).toMatchObject({ draft: "client A", attachments: [attachment] });
+    ws.syncDraftWorkspace("/");
+    composer.setDraft("root only");
+    ws.clearDraftWorkspace();
+    expect(composer.getDraft()).toBe("");
+  });
+
   it("keeps the public draft key for focus listeners and same-project settings changes", () => {
     const { workspaceService: ws, composerService: composer } = root;
     ws.syncDraftWorkspace(alpha);

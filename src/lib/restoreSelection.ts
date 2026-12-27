@@ -37,7 +37,7 @@ export function hunkKey(path: string, index: number) {
 export function undoHunkView(hunk: string) {
   const [header, ...lines] = hunk.split("\n");
   const start = Number(/ \+(\d+)/.exec(header)?.[1] ?? 0);
-  type Part = { kind: "remove" | "restore" | "context"; lines: string[]; noNewline: boolean };
+  type Part = { kind: "remove" | "restore" | "context"; lines: string[]; noNewline: boolean; lineEnding?: string };
   const parts: Part[] = [];
   let remove = 0;
   let restore = 0;
@@ -51,9 +51,22 @@ export function undoHunkView(hunk: string) {
     const kind = line.startsWith("+") ? "remove" : line.startsWith("-") ? "restore" : "context";
     if (kind === "remove") remove++;
     if (kind === "restore") restore++;
-    const text = line.slice(1).replace(/\r$/, "");
+    const text = line.slice(1);
     if (last?.kind === kind) last.lines.push(text);
     else parts.push({ kind, lines: [text], noNewline: false });
   }
+  // Label otherwise identical replacement blocks before hiding CR in the preview.
+  for (const [index, before] of parts.entries()) {
+    const after = parts[index + 1];
+    if (before.kind !== "restore" || after?.kind !== "remove" || before.noNewline || after.noNewline ||
+        before.lines.length !== after.lines.length) continue;
+    if (!before.lines.every((line, i) => line.replace(/\r$/, "") === after.lines[i].replace(/\r$/, "")) ||
+        !before.lines.some((line, i) => line !== after.lines[i])) continue;
+    for (const part of [before, after]) {
+      const crlf = part.lines.filter(line => line.endsWith("\r")).length;
+      part.lineEnding = crlf === 0 ? "LF" : crlf === part.lines.length ? "CRLF" : "混合 CRLF 和 LF";
+    }
+  }
+  for (const part of parts) part.lines = part.lines.map(line => line.replace(/\r$/, ""));
   return { start, remove, restore, parts };
 }

@@ -108,6 +108,13 @@ test("Chinese results distinguish same-name projects and keyboard navigation lea
   await expect(pinned).toHaveCount(0);
   await expect(south).toBeVisible();
   await expect(app.locator(".thread-search-snippet")).toContainText("开票日期");
+  const result = app.locator(".thread-row-shell.has-snippet");
+  await result.hover();
+  await result.getByRole("button", { name: "归档对话" }).click();
+  await expect(result).toHaveCount(0);
+  await app.getByRole("button", { name: "搜索已归档会话" }).click();
+  await expect(input).toHaveValue("华南/交付 工程　开票日期");
+  await expect(app.locator(".dsh-claude-archive-row")).toContainText("开票日期");
   await input.press("Enter");
   await expect(userBubble(app, "华南本周的开票日期")).toBeVisible();
   await expect(userBubble(app, "华东本周的开票日期")).toHaveCount(0);

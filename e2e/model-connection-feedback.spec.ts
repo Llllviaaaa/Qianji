@@ -83,6 +83,20 @@ test("model checks distinguish saving, discovery and authentication without leak
     await row.getByRole("button", { name: "添加密钥" }).click();
     const input = row.getByLabel("Feedback Local API 密钥");
     const save = row.getByRole("button", { name: "保存密钥" });
+    // The inline key form stays mounted behind the address editor.
+    await input.fill(key);
+    const changeAddress = async (value: string) => {
+      await row.getByRole("button", { name: "编辑地址与模型" }).click();
+      const dialog = app.getByRole("dialog", { name: "编辑自定义提供商" });
+      await dialog.getByLabel("API 地址").fill(value);
+      await dialog.getByRole("button", { name: "保存", exact: true }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(row.locator(".models-endpoint-inline")).toContainText(value);
+    };
+    await changeAddress("http://127.0.0.1:1/v1");
+    await expect(input).toHaveValue("");
+    await expect(save).toBeDisabled();
+    await changeAddress("http://127.0.0.1:" + address.port + "/v1");
     // The test Host has no desktop secret store. A failed save must mask the draft and let us correct it.
     await input.fill(key);
     await row.getByTitle("显示密钥").click();
@@ -120,6 +134,12 @@ test("model checks distinguish saving, discovery and authentication without leak
     await expect(submit).toBeDisabled();
     await edit.getByLabel("API 密钥").fill("$" + variable);
     await expect(submit).toBeEnabled();
+    await url.fill("http://127.0.0.1:2/v2");
+    await expect(edit.getByLabel("API 密钥")).toHaveValue("$" + variable);
+    await url.fill("http://127.0.0.1:3/v2");
+    await expect(edit.getByLabel("API 密钥")).toHaveValue("");
+    await expect(submit).toBeDisabled();
+    await expect(discover).toBeDisabled();
     await edit.getByRole("button", { name: "取消" }).click();
     await app.getByRole("button", { name: "返回应用" }).click();
     await expect(composer(app)).toHaveValue(draft);
@@ -131,4 +151,35 @@ test("model checks distinguish saving, discovery and authentication without leak
     server.closeAllConnections();
     await new Promise<void>(resolve => server.close(() => resolve()));
   }
+});
+
+test("changing a preset server clears a typed key before enabling or opening advanced settings", async ({ app, harness }) => {
+  await app.getByRole("button", { name: "设置" }).click();
+  await app.locator(".settings-nav-scroll").getByRole("button", { name: "模型" }).click();
+  const row = app.locator('.models-acc-item[data-provider-id="deepseek"]');
+  const header = row.locator(".models-acc-header");
+  await expect(header).toBeVisible();
+  if (await header.getAttribute("aria-expanded") !== "true") await header.click();
+  const input = row.getByPlaceholder(/输入 DeepSeek API Key/);
+  const key = randomBytes(16).toString("hex");
+  await input.fill(key);
+  await row.getByTitle("显示密钥").click();
+  await row.getByRole("button", { name: /自定义代理地址/ }).click();
+  const url = row.locator(".models-url-override input");
+  await url.fill("https://api.deepseek.com/v2");
+  await expect(input).toHaveValue(key);
+  await url.fill("http://127.0.0.1:1/v1");
+  await expect(input).toHaveValue("");
+  await expect(input).toHaveAttribute("type", "password");
+  await expect(row.getByRole("status")).toContainText("服务地址已更换");
+  await expect(row.getByRole("button", { name: "保存并启用" })).toBeDisabled();
+  await row.getByRole("button", { name: /高级模型配置/ }).click();
+  const editor = app.getByRole("dialog", { name: "添加自定义提供商" });
+  await expect(editor.getByLabel("API 密钥")).toHaveValue("");
+  await editor.getByLabel("API 密钥").fill(key);
+  await editor.getByLabel("API 地址").fill("http://127.0.0.1:2/v1");
+  await expect(editor.getByLabel("API 密钥")).toHaveValue("");
+  await expect(editor.getByRole("button", { name: "从 API 获取" })).toBeDisabled();
+  await expect(editor.getByRole("button", { name: "添加", exact: true })).toBeDisabled();
+  expect(harness.provider.requests).toHaveLength(0);
 });

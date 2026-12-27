@@ -72,7 +72,7 @@ export function ModelsPage({
               type="button"
               className="secondary-button models-add-trigger"
               onClick={() => state.setEditor(emptyDraft())}
-              disabled={!state.hasHost}
+              disabled={!state.hasHost || state.loading || Boolean(state.loadError)}
             >
               <Plus size={13} strokeWidth={2.1} />
               <span>添加自定义提供商</span>
@@ -100,11 +100,11 @@ export function ModelsPage({
         </AnimatePresence>
 
         {state.loadError ? (
-          <div className="settings-soft-card models-state-box">
+          <div className="settings-soft-card models-state-box" role="alert">
             <CircleAlert size={18} />
             <strong>无法读取模型目录</strong>
             <p>{state.loadError}</p>
-            <button type="button" className="secondary-button" onClick={state.retry}>重试</button>
+            <button type="button" className="secondary-button" disabled={state.loading} onClick={() => void state.refresh()}>重试</button>
           </div>
         ) : state.loading && state.entries.length === 0 ? (
           <div className="settings-soft-card models-state-box">
@@ -116,7 +116,7 @@ export function ModelsPage({
             <span>没有匹配搜索条件的服务商</span>
           </div>
         ) : (
-          <div className="settings-soft-card models-accordion-card">
+          <div className="settings-soft-card models-accordion-card" inert={state.loading} aria-busy={state.loading}>
             {state.entries.map((entry) => {
               const isOpen = state.activeExpandedId === entry.id;
               const toggleOpen = () => {

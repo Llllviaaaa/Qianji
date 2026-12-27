@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { agent } from "../../lib/agent";
 import { describeError } from "../../lib/errors";
 import { harnessProviders, type ProviderSummary } from "../../lib/harnessProviders";
@@ -27,40 +27,17 @@ export function useModelsPageState(form: AppSettings, update: Update) {
     typeof window !== "undefined" &&
     (isTauriDesktop() || Boolean(new URLSearchParams(window.location.search).get("host")));
   const reloadProviderCatalog = useAppStore((state) => state.reloadProviderCatalog);
-  const queryClient = useQueryClient();
-
-  const providersQuery = useQuery({
-    queryKey: queryKeys.modelProviders(),
-    queryFn: () => harnessProviders.list(),
-    enabled: hasHost,
-  });
-  const configsQuery = useQuery({
-    queryKey: queryKeys.modelConfigs(),
-    queryFn: () => agent.listModelProviders(),
+  const catalogQuery = useQuery({
+    queryKey: queryKeys.modelCatalog(),
+    queryFn: harnessProviders.catalog,
     enabled: hasHost,
   });
 
-  const providers = providersQuery.data ?? NO_PROVIDERS;
-  const configs = configsQuery.data ?? NO_CONFIGS;
-
-  const refreshMutation = useMutation({
-    mutationFn: async () => {
-      await Promise.all([
-        queryClient.fetchQuery({ queryKey: queryKeys.modelProviders(), queryFn: () => harnessProviders.list(), staleTime: 0 }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.modelConfigs() }),
-      ]);
-    },
-  });
-  const refresh = () => refreshMutation.mutateAsync().then(() => true, () => false);
-  const retry = () => {
-    refreshMutation.reset();
-    void providersQuery.refetch();
-    void configsQuery.refetch();
-  };
-
-  const loading = providersQuery.isFetching || refreshMutation.isPending;
-  const failure = refreshMutation.error ?? providersQuery.error;
-  const loadError = failure ? describeError(failure) : "";
+  const loading = catalogQuery.isFetching;
+  const loadError = catalogQuery.isError ? describeError(catalogQuery.error) : "";
+  const snapshot = catalogQuery.isError ? undefined : catalogQuery.data;
+  const providers = snapshot?.providers ?? NO_PROVIDERS;
+  const configs = snapshot?.configs ?? NO_CONFIGS;
 
   const [query, setQuery] = useState("");
   const [expandedId, setExpandedId] = useState<string | null | undefined>(undefined);
@@ -68,6 +45,12 @@ export function useModelsPageState(form: AppSettings, update: Update) {
   const [check, setCheck] = useState<CheckState | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
   const [editor, setEditor] = useState<ModelProviderInput | null>(null);
+
+  const refresh = () => {
+    setCheck(null);
+    setNotice(null);
+    return catalogQuery.refetch().then(result => result.isSuccess);
+  };
 
   const presetMap = useMemo(() => new Map(BUILTIN_PROVIDER_PRESETS.map((p) => [p.id, p])), []);
   const modelsJsonIds = useMemo(() => new Set(configs.map((config) => config.id)), [configs]);
@@ -131,7 +114,6 @@ export function useModelsPageState(form: AppSettings, update: Update) {
   const hidden = useMemo(() => new Set(form.hiddenModels ?? []), [form.hiddenModels]);
 
   const afterConfigChange = async (text: string, nextSelected?: string) => {
-    setCheck(null);
     const refreshed = await refresh();
     if (nextSelected) {
       setExpandedId(nextSelected);
@@ -151,7 +133,7 @@ export function useModelsPageState(form: AppSettings, update: Update) {
     setNotice(null);
     setCheck(null);
     try {
-      await harnessProviders.setKey(provider.id, apiKey);
+      await harnessProviders.setKey(provider.id, apiKey, configs.find(item => item.id === provider.id));
       await afterConfigChange(`已保存 ${provider.name} 的密钥`, provider.id);
       return true;
     } catch (error) {
@@ -200,7 +182,7 @@ export function useModelsPageState(form: AppSettings, update: Update) {
     setNotice(null);
     setCheck(null);
     try {
-      await harnessProviders.setKey(provider.id, "");
+      await harnessProviders.setKey(provider.id, "", configs.find(item => item.id === provider.id));
       await afterConfigChange(`已移除 ${provider.name} 的密钥`);
     } catch (error) {
       setNotice({ kind: "error", text: `未能移除密钥。${providerProblem(describeError(error), "draft")}` });
@@ -280,7 +262,6 @@ export function useModelsPageState(form: AppSettings, update: Update) {
     loading,
     loadError,
     refresh,
-    retry,
     query,
     setQuery,
     setExpandedId,

@@ -1,6 +1,8 @@
-/** Comparison key for a local path: separators, trailing slash and case are ignored. */
+/** Preserve distinct absolute POSIX paths. Drives and UNC shares use Windows comparison. */
 export function localPathKey(path: string | null | undefined): string {
-  return (path ?? "").trim().replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+  const value = (path ?? "").trim();
+  if (value.startsWith("/") && !value.startsWith("//")) return value.replace(/\/+$/, "") || "/";
+  return value.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
 }
 
 /** Whether two paths name the same place. A missing path matches nothing. */

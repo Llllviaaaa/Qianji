@@ -16,7 +16,7 @@ import type {
 import { HarnessRpcError } from "./harnessClient";
 import { harnessRuntimes, isRpcMethodNotFound } from "./harnessRuntime";
 import { parseUiLlmError } from "./llmError";
-import { errorMessage } from "@qianji/protocol";
+import { canRetainProviderKey, errorMessage } from "@qianji/protocol";
 
 type HostApi = ProviderWireApi;
 
@@ -158,13 +158,14 @@ export interface ProviderSummary {
 }
 
 export const harnessProviders = {
-  /** The page's provider list: each provider with its configured and discovered models. */
-  async list(): Promise<ProviderSummary[]> {
-    const providers = await hostConfigs();
-    return Promise.all(providers.map(async (provider) => {
+  /** Show and edit the same snapshot, even when the service changes during discovery. */
+  async catalog() {
+    const entries = await hostConfigs();
+    const providers = await Promise.all(entries.map(async (provider) => {
       const models = await harnessRuntimes.call("model.list", { provider: provider.id }).then((result) => result.models, () => [] as ModelSummary[]);
       return summaryFromHost(provider, models);
     }));
+    return { providers, configs: entries.map(configFromHost) };
   },
   configs: async (): Promise<ModelProviderConfig[]> => (await hostConfigs()).map(configFromHost),
   discover: async (input: ModelProviderInput): Promise<ModelProviderModel[]> => (
@@ -174,9 +175,13 @@ export const harnessProviders = {
     await harnessRuntimes.call("provider.save", { provider: draftToHost(input) });
   },
   /** Set or, with "", remove a provider's key, keeping the rest of it. */
-  setKey: async (id: string, apiKey: string): Promise<void> => {
+  setKey: async (id: string, apiKey: string, expected: ModelProviderConfig | undefined): Promise<void> => {
     const provider = (await hostConfigs()).find((entry) => entry.id === id);
     if (provider === undefined) throw new Error(`没有名为 ${id} 的 provider`);
+    // Another window can change a provider while this key form is open.
+    if (expected?.id !== id || !canRetainProviderKey(expected, configFromHost(provider))) {
+      throw new Error("服务地址已变化，请刷新模型目录后再操作。");
+    }
     const { keySource: _keySource, ...rest } = provider;
     await harnessRuntimes.call("provider.save", { provider: { ...rest, originalId: id, apiKey, keepExistingApiKey: false } });
   },

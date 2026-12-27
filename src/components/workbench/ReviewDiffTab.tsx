@@ -476,7 +476,7 @@ export function ReviewDiffTab({
         )}
       </div>
 
-      <DraftReviewSubmitBar comments={draftComments} onClear={() => clearDraftComments(cwd)} />
+      <DraftReviewSubmitBar cwd={cwd} comments={draftComments} onClear={sent => clearDraftComments(cwd, sent)} />
     </div>
   );
 }
