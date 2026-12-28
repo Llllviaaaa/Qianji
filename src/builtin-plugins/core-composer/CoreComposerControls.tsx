@@ -2,12 +2,13 @@
  * Workspace breadcrumb trail and model/thinking picker controls for
  * `core-composer` (ADR 0023 Wave 2B).
  */
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { localPathKey } from "@qianji/protocol";
 import { Check, ChevronDown, Folder, GitBranch, Monitor } from "lucide-react";
 import { WorkspacePicker } from "./WorkspacePicker";
 import { useThemeState } from "@qianji/client";
 import { formatSendShortcutHint } from "./composerKeys";
-import { formatWorkspaceName } from "./composerHelpers";
+import { workspaceNames } from "./composerHelpers";
 
 export function CoreComposerBreadcrumb({
   workspace,
@@ -37,7 +38,8 @@ export function CoreComposerBreadcrumb({
   const envWrapRef = useRef<HTMLDivElement>(null);
 
   const isDefaultWorkspaceMode = quickChat || workspace.trim() === "";
-  const workspaceName = isDefaultWorkspaceMode ? "默认工作区" : formatWorkspaceName(workspace);
+  const names = useMemo(() => workspaceNames([workspace, ...workspaceOptions]), [workspace, workspaceOptions]);
+  const workspaceName = isDefaultWorkspaceMode ? "默认工作区" : names.get(localPathKey(workspace)) ?? workspace;
 
   useEffect(() => {
     if ((!open && !envOpen) || typeof document === "undefined") return undefined;
@@ -95,7 +97,7 @@ export function CoreComposerBreadcrumb({
           <ChevronDown size={11} strokeWidth={1.75} />
         </button>
         {open && (
-          <WorkspacePicker workspace={isDefaultWorkspaceMode ? "" : workspace} options={workspaceOptions}
+          <WorkspacePicker workspace={isDefaultWorkspaceMode ? "" : workspace} options={workspaceOptions} names={names}
             onSelect={onSelectWorkspace} onBrowse={onPickWorkspace} onQuickChat={onQuickChat} close={closePicker} />
         )}
       </div>

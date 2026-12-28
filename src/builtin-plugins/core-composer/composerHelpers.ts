@@ -2,7 +2,7 @@
  * Pure composer helpers, option tables, enter-key resolution, and slash-command
  * filtering for the built-in `core-composer` plugin (ADR 0023 Wave 2B).
  */
-import type { AppSettings } from "@qianji/protocol";
+import { localPathKey, type AppSettings } from "@qianji/protocol";
 
 export const PERMISSION_OPTIONS: ReadonlyArray<{
   readonly value: AppSettings["permissionMode"];
@@ -56,10 +56,35 @@ export function buildComposerPlaceholder(options: {
     : `继续对话，用 / 调用命令${idleTail}`;
 }
 
-export function formatWorkspaceName(workspace: string): string {
-  const trimmed = workspace.trim();
-  if (trimmed === "") return "默认工作区";
-  return trimmed.split(/[\\/]/).filter(Boolean).pop() || "默认工作区";
+/** Keep labels stable when the user filters the picker. Only expand colliding folder names. */
+export function workspaceNames(paths: readonly string[]): ReadonlyMap<string, string> {
+  const names = new Map<string, string>();
+  const folders = new Map<string, string[]>();
+  for (const path of paths) {
+    const key = localPathKey(path);
+    if (!key || names.has(key)) continue;
+    const parts = path.trim().split(/[\\/]/).filter(Boolean);
+    names.set(key, parts.pop() ?? "/");
+    folders.set(key, parts);
+  }
+  let expanded = true;
+  while (expanded) {
+    const counts = new Map<string, number>();
+    for (const name of names.values()) {
+      const lower = name.toLowerCase();
+      counts.set(lower, (counts.get(lower) ?? 0) + 1);
+    }
+    expanded = false;
+    for (const [key, name] of names) {
+      if (counts.get(name.toLowerCase()) === 1) continue;
+      const parent = folders.get(key)?.pop();
+      if (parent) {
+        names.set(key, parent + "/" + name);
+        expanded = true;
+      }
+    }
+  }
+  return names;
 }
 
 export function resolveComposerSessionKey(

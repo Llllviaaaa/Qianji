@@ -17,6 +17,36 @@ async function browseTo(app: Page, path: string) {
   await expect(project).toHaveAttribute("title", path);
 }
 
+test("same-named projects keep their folder hints when filtering and switching by keyboard", async ({ app, harness }) => {
+  const east = join(harness.workspace, "华东", "交付工程");
+  const south = join(harness.workspace, "华南", "交付工程");
+  for (const cwd of [east, south]) {
+    mkdirSync(cwd, { recursive: true });
+    const chat = harness.host.host.ctx.sessions.create({ cwd, model: { provider: "scripted", model: "m" } });
+    chat.append("user", { content: [{ type: "text", text: "核对交付记录" }] });
+    await chat.flush();
+  }
+  await app.setViewportSize({ width: 800, height: 600 });
+  await app.reload();
+  const project = app.locator(".chip-project");
+  await project.click();
+  const list = app.getByRole("listbox", { name: "项目列表" });
+  const search = app.getByRole("combobox", { name: "搜索项目" });
+  await expect(list.getByTitle(east, { exact: true })).toContainText("华东/交付工程");
+  await expect(list.getByTitle(south, { exact: true })).toContainText("华南/交付工程");
+  await search.fill("华东/交付工程");
+  await expect(list.getByRole("option")).toHaveCount(1);
+  await expect(list.getByRole("option")).toContainText("华东/交付工程");
+  await search.press("Enter");
+  await expect(project).toHaveAttribute("title", east);
+  await expect(project).toHaveText("华东/交付工程");
+  await project.click();
+  await list.getByTitle(south, { exact: true }).click();
+  await expect(project).toHaveAttribute("title", south);
+  await expect(project).toHaveText("华南/交付工程");
+  expect(harness.provider.requests).toHaveLength(0);
+});
+
 test("switching projects keeps each unsent draft and its attachments, even during a paste", async ({ app, harness }) => {
   const first = harness.workspace;
   const second = join(first, "第二个项目");

@@ -16,6 +16,15 @@ function currentTurn() {
 
 const actions = { remove: "将移除", restore: "将恢复", context: "保留" };
 
+function revealChange(input: HTMLInputElement) {
+  const row = input.closest<HTMLElement>(".qj-undo-hunk");
+  const body = row?.closest(".qj-dialog-body");
+  if (!row || !body) return;
+  // A long hunk cannot fit. Keep its checkbox and the start of the diff together.
+  const block = row.offsetHeight > body.clientHeight ? "start" : "nearest";
+  row.scrollIntoView({ block, inline: "nearest" });
+}
+
 function UndoLines({ view }: { view: ReturnType<typeof undoHunkView> }) {
   return <span className="qj-undo-lines">
     {view.parts.map((part, index) => (
@@ -141,7 +150,7 @@ export function RestoreChangesDialog({ cwd, paths, session, close, refresh }: {
   }
 
   return (
-    <Dialog open className="qj-restore" title="选择要撤销的改动"
+    <Dialog open containFocus className="qj-restore" title="选择要撤销的改动"
       description="勾选后再确认。改动中可能有你手写的内容。未选中的段落和已暂存的内容都会保留。"
       onOpenChange={open => { if (!open && !busy) close(); }}
       hideCloseButton={busy}
@@ -166,23 +175,30 @@ export function RestoreChangesDialog({ cwd, paths, session, close, refresh }: {
         {file.hunks.map((view, index) => {
           const key = hunkKey(file.path, index);
           const desc = `${id}-${fileIndex}-${index}`;
-          return <label key={key}>
-            <span className="qj-undo-choice">
+          return <div className="qj-undo-hunk" key={key}>
+            <label className="qj-undo-choice">
               <input type="checkbox" disabled={busy} checked={selected.has(key)}
                 aria-label={`${file.path} 第 ${index + 1} 处改动`}
                 aria-describedby={desc}
+                onFocus={event => {
+                  if (event.currentTarget.matches(":focus-visible")) revealChange(event.currentTarget);
+                }}
                 onChange={event => {
                   setFailure(null);
                   const next = new Set(selected);
-                  if (event.target.checked) next.add(key);
-                  else next.delete(key);
+                  if (event.target.checked) {
+                    next.add(key);
+                    revealChange(event.currentTarget);
+                  } else next.delete(key);
                   select(next);
                 }} />
-              <span id={desc}>第 {index + 1} 处{view.start > 0 && ` · 第 ${view.start} 行附近`}</span>
+              <span id={desc}>第 {index + 1} 处{view.start > 0 && ` · 第 ${view.start} 行附近`}
+                <span className="sr-only">，将移除 {view.remove} 行，恢复 {view.restore} 行</span>
+              </span>
               <span className="qj-undo-plan">{selected.has(key) ? "已选，撤销此处" : "未选，保留现状"}</span>
-            </span>
+            </label>
             <UndoLines view={view} />
-          </label>;
+          </div>;
         })}
       </section>)}
       {preview && skipped.length > 0 && <p>以下文件没有可安全撤销的未暂存文本差异，已跳过<br />{skipped.join("、")}</p>}

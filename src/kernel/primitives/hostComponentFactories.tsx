@@ -142,6 +142,7 @@ function HostProvidersSettingsFactory(
   return loadingPage(createElement(ModelsPage, {
     form,
     update,
+    onReturnToChat: props.onClose,
     ...(props.hideDefaultPreferences === true ? { hideDefaultPreferences: true } : {}),
   }));
 }
