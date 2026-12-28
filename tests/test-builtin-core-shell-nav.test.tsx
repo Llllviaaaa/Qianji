@@ -521,7 +521,7 @@ describe("ADR 0023 Wave 2B built-in core-shell / core-sidebar / core-home / core
     expect(sessionHtml).toContain("Floating Pet");
     expect(sessionHtml).toContain("Test Modal Content");
     expect(sessionHtml).toContain("已同步工作区");
-    expect(sessionHtml).toContain("Harness 多次崩溃，已停止自动重启");
+    expect(sessionHtml).toContain("千机后台启动失败。可继续写草稿，重启成功后请手动发送。");
     expect(sessionHtml).not.toContain("new-task-screen");
   });
 

@@ -96,8 +96,8 @@ export function CoreShellGlobalChrome({
         >
           <span>
             {rpcSnap.hostStatus === "failed"
-              ? "Harness 多次崩溃，已停止自动重启"
-              : "Harness 已断开，正在重连…"}
+              ? "千机后台启动失败。可继续写草稿，重启成功后请手动发送。"
+              : "千机后台正在重连。可继续写草稿，恢复后请手动发送。"}
           </span>
           {rpcSnap.hostStatus === "failed" && (
             <button type="button" onClick={() => void rpcService?.restartHost()}>

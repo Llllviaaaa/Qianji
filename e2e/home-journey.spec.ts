@@ -80,3 +80,39 @@ test("a canceled picker is inert and a text file can be previewed before sending
   await expect(composer(app)).toHaveValue("保留我手写的内容");
   expect(harness.provider.requests).toHaveLength(0);
 });
+
+test("an edited meeting summary still needs a file after removing the wrong attachment", async ({ app, harness }) => {
+  await app.setViewportSize({ width: 800, height: 600 });
+  const path = join(harness.workspace, "notes.txt");
+  const pick = (file: string | null) => app.evaluate(value => {
+    Object.assign(window, { __E2E_OPEN_PATH__: value });
+  }, file);
+  const input = composer(app);
+  await pick(path);
+  await app.getByRole("button", { name: "选文件做总结" }).click();
+  await expect(input).toHaveValue(/概括附件/);
+  const edited = (await input.inputValue()).replace("每个要点", "每个待办");
+  await input.fill(edited);
+  await app.getByRole("button", { name: "移除附件 notes.txt" }).click();
+  const reselect = app.getByRole("button", { name: "重新选择文件", exact: true });
+  await expect(reselect).toBeInViewport({ ratio: 1 });
+  await app.screenshot({ path: test.info().outputPath("summary-no-file.png") });
+  harness.provider.push(textReply("会议记录仅含一行。"));
+  await input.press("Enter");
+  await expect(app.getByText("还没有附件，请重新选择文件或修改总结要求。")).toBeVisible();
+  expect(harness.provider.requests).toHaveLength(0);
+  await pick(null);
+  await reselect.click();
+  await expect(reselect).toBeEnabled();
+  await expect(input).toHaveValue(edited);
+  await expect(app.getByRole("button", { name: "清除总结要求" })).toHaveCount(0);
+  await pick(path);
+  await reselect.click();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue(edited);
+  await input.press("Enter");
+  await expect(answer(app, "会议记录仅含一行")).toBeVisible();
+  await settled(app);
+  expect(harness.provider.requests).toHaveLength(1);
+  expect(JSON.stringify(harness.provider.requests[0]?.messages)).toContain("每个待办");
+});

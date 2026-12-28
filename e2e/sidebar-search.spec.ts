@@ -1,6 +1,39 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { answer, expect, send, settled, test, textReply, userBubble } from "./fixtures.ts";
+import { answer, composer, expect, send, settled, test, textReply, userBubble } from "./fixtures.ts";
+
+test("Escape from search results lets a writer refine the query and resume a draft", async ({ app, harness }) => {
+  const chat = harness.host.host.ctx.sessions.create({ cwd: harness.workspace });
+  chat.append("user", { content: [{ type: "text", text: "核对开票日期和交付清单" }] });
+  chat.append("label", { title: "华东项目周报" });
+  await chat.flush();
+  await app.reload();
+  const draft = composer(app);
+  await draft.fill("华南还要确认");
+  await draft.press("ArrowLeft");
+  await draft.press("ArrowLeft");
+  await app.keyboard.press("Control+k");
+  const input = app.getByRole("textbox", { name: "搜索会话与项目" });
+  await expect(input).toBeFocused();
+  await app.keyboard.type("交付");
+  const row = app.locator(".sidebar-scroll .thread-row");
+  await expect(app.locator(".thread-search-snippet")).toContainText("交付");
+  await input.press("ArrowDown");
+  await expect(row).toBeFocused();
+  await app.keyboard.press("Escape");
+  await app.screenshot({ path: test.info().outputPath("search-escape.png") });
+  await expect(input).toBeFocused({ timeout: 3000 });
+  await app.keyboard.type("开票");
+  await expect(input).toHaveValue("开票");
+  await app.keyboard.press("Escape");
+  await expect(input).toHaveValue("");
+  await expect(input).toBeFocused();
+  await app.keyboard.press("Escape");
+  await expect(draft).toBeFocused({ timeout: 3000 });
+  await app.keyboard.type("再次");
+  await expect(draft).toHaveValue("华南还要再次确认");
+  await expect(userBubble(app, "核对开票日期和交付清单")).toHaveCount(0);
+});
 
 test("Ctrl+K can find and open a result by keyboard without catching IME Enter", async ({ app, harness }) => {
   for (const id of ["first", "second"]) {

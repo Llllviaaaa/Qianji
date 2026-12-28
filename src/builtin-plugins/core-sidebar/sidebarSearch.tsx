@@ -48,7 +48,7 @@ export function handleSidebarSearchKey(event: KeyboardEvent<HTMLElement>) {
   if (event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 ||
       event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
   const { key, target } = event;
-  if (key !== "ArrowDown" && key !== "ArrowUp" && key !== "Enter") return;
+  if (key !== "ArrowDown" && key !== "ArrowUp" && key !== "Enter" && key !== "Escape") return;
   if (!(target instanceof HTMLElement)) return;
   const sidebar = target.closest('[data-slot="sidebar"]');
   const input = sidebar?.querySelector<HTMLInputElement>("[data-sidebar-query]");
@@ -56,6 +56,14 @@ export function handleSidebarSearchKey(event: KeyboardEvent<HTMLElement>) {
   const typing = target === input;
   if (key === "Enter" && (!typing || !input.value.trim())) return;
   if (!typing && !target.matches("button[data-sidebar-result]")) return;
+  if (key === "Escape") {
+    if (typing || !input.value) return;
+    event.preventDefault();
+    event.stopPropagation();
+    input.focus();
+    input.select();
+    return;
+  }
   const rows = Array.from(sidebar.querySelectorAll<HTMLButtonElement>("button[data-sidebar-result]:enabled"));
   if (rows.length === 0) return;
   const index = typing ? -1 : rows.findIndex((row) => row === target);
