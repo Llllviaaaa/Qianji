@@ -41,7 +41,7 @@ export function Dialog({
       const active = document.activeElement;
       if (active && active !== document.body && !dialog.contains(active)) return;
       const controls = Array.from(dialog.querySelectorAll<HTMLElement>(
-        "button, input, select, textarea, a[href], [tabindex]",
+        "button, input, select, textarea, a[href], summary, [tabindex]",
       )).filter(node => node.tabIndex >= 0 && !node.matches(":disabled") && node.getClientRects().length);
       const first = controls[0];
       const last = controls.at(-1);
@@ -85,6 +85,7 @@ export function Dialog({
       <div
         ref={panel}
         tabIndex={containFocus ? -1 : undefined}
+        data-contain-focus={containFocus || undefined}
         role="dialog"
         aria-modal="true"
         aria-labelledby={title ? titleId : undefined}

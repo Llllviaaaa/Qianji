@@ -26,18 +26,25 @@ function revealChange(input: HTMLInputElement) {
 }
 
 function UndoLines({ view }: { view: ReturnType<typeof undoHunkView> }) {
-  return <span className="qj-undo-lines">
-    {view.parts.map((part, index) => (
-      <span key={index} className="qj-undo-block" data-operation={part.kind}>
+  return <div className="qj-undo-lines">
+    {view.parts.map((part, index) => {
+      const text = part.lines.join("\n");
+      const block = <span key={index} className="qj-undo-block" data-operation={part.kind}>
         <span className="qj-undo-verb">{actions[part.kind]}</span>
         <code>
-          {part.lines.every(line => line === "") ? <small>{part.lines.length} 个空行</small> : part.lines.join("\n")}
+          {part.lines.every(line => line === "") ? <small>{part.lines.length} 个空行</small> : text}
           {part.lineEnding && <small>换行格式 {part.lineEnding}</small>}
           {part.noNewline && <small>末行无换行</small>}
         </code>
-      </span>
-    ))}
-  </span>;
+      </span>;
+      // Keep the change itself in view even when one unchanged line wraps for pages.
+      if (part.kind !== "context" || (part.lines.length <= 5 && text.length <= 180)) return block;
+      return <details key={index}>
+        <summary>保留 {part.lines.length} 行原文</summary>
+        {block}
+      </details>;
+    })}
+  </div>;
 }
 
 export function RestoreChangesDialog({ cwd, paths, session, close, refresh }: {

@@ -89,6 +89,16 @@ test("small-window undo shows both changed lines and keeps keyboard focus in the
   await expect(checkbox).toBeFocused();
   await expect(checkbox).toHaveAccessibleDescription(/将移除 1 行，恢复 1 行/);
   await visibleChange();
+  await app.keyboard.press("Control+k");
+  // Opening the sidebar takes two frames and its search field focuses on the next one.
+  await app.evaluate(async () => {
+    for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+  });
+  await expect(checkbox).toBeFocused();
+  await app.keyboard.press("Tab");
+  await expect(dialog.getByRole("button", { name: "取消" })).toBeFocused();
+  await app.keyboard.press("Shift+Tab");
+  await expect(checkbox).toBeFocused();
   await app.keyboard.press("Space");
   await expect(checkbox).toBeChecked();
   await expect(dialog.getByRole("checkbox").first()).not.toBeChecked();
@@ -102,10 +112,39 @@ test("small-window undo shows both changed lines and keeps keyboard focus in the
   await app.screenshot({ path: test.info().outputPath("undo-small.png") });
   await dialog.getByRole("button", { name: "取消" }).click();
   await expect(open).toBeFocused();
+  await app.keyboard.press("Control+k");
+  await expect(app.getByRole("textbox", { name: "搜索会话与项目" })).toBeFocused();
   const writes = await app.evaluate(() => (window as unknown as {
     __E2E_TAURI_CALLS__: { command: string }[];
   }).__E2E_TAURI_CALLS__.filter(c => ["git_apply_patch", "git_restore_files"].includes(c.command)));
   expect(writes).toHaveLength(0);
+});
+
+test("long unchanged text cannot push a short undo out of view", async ({ app }) => {
+  await app.setViewportSize({ width: 800, height: 600 });
+  const context = "这段资料应当保留".repeat(280);
+  const diff = "diff --git a/notes.txt b/notes.txt\nindex 1111111..2222222 100644\n--- a/notes.txt\n+++ b/notes.txt\n"
+    + "@@ -1,2 +1,2 @@\n " + context + "\n-待复核\n+已通过\n";
+  await app.addInitScript(raw => {
+    Object.assign(window, { __E2E_GIT_SNAPSHOT__: {
+      isRepository: true, branch: "main", diff: raw, files: [{ path: "notes.txt", status: "M", unstaged: true }],
+    } });
+  }, diff);
+  await app.reload();
+  await expect(composer(app)).toBeEnabled();
+  await app.locator('.pid-wb-topbar-controls [data-wb-tab="review"]').click();
+  await app.getByTitle("选择要撤销的未暂存改动").first().click();
+  const dialog = app.getByRole("dialog", { name: "选择要撤销的改动" });
+  const checkbox = dialog.getByRole("checkbox");
+  await checkbox.check();
+  await expect(checkbox).toBeInViewport({ ratio: 1 });
+  await expect(dialog.locator('[data-operation="remove"]')).toBeInViewport({ ratio: 1 });
+  await expect(dialog.locator('[data-operation="restore"]')).toBeInViewport({ ratio: 1 });
+  await dialog.locator("summary").click();
+  const kept = dialog.locator('[data-operation="context"] code');
+  await expect(kept).toBeVisible();
+  await expect(kept).toHaveText(context);
+  await expect(checkbox).toBeChecked();
 });
 
 test("reading the middle of a long hunk leaves the selection and scroll position alone", async ({ app }) => {

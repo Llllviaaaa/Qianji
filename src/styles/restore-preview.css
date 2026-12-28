@@ -22,6 +22,13 @@
   .qj-undo-hunk:has(:checked) { border-color: var(--qj-text-primary); }
   .qj-undo-hunk:has(:focus-visible) { box-shadow: var(--qj-focus-ring); }
   .qj-undo-lines { user-select: text; cursor: text; }
+  .qj-undo-lines summary {
+    cursor: pointer;
+    padding: 6px 12px;
+    font-size: var(--qj-fs-xs);
+    color: var(--qj-text-secondary);
+  }
+  .qj-undo-lines summary:focus-visible { box-shadow: inset 0 0 0 2px var(--qj-text-primary); }
   .qj-undo-choice {
     cursor: pointer;
     display: flex;

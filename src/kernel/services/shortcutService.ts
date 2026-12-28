@@ -28,7 +28,7 @@ export const RESERVED_SAFE_MODE_CHORD = "ctrl+alt+shift+r";
 
 const RESERVED_SHORTCUT_CHORDS: ReadonlySet<string> = new Set([RESERVED_SAFE_MODE_CHORD]);
 const TERMINAL_SELECTOR = ".xterm";
-const RECORDER_SELECTOR = '[data-shortcut-recorder="true"]';
+const LOCAL_KEYS_SELECTOR = '[data-shortcut-recorder="true"], [data-contain-focus="true"]';
 
 export function isReservedShortcutChord(chord: string): boolean {
   const normalized = normalizeKeyChord(chord);
@@ -208,7 +208,7 @@ export class ShortcutService extends Service {
     if (chord === null || RESERVED_SHORTCUT_CHORDS.has(chord)) return null;
 
     const targetEl = asClosestCapable(event.target);
-    if (targetEl?.closest(RECORDER_SELECTOR)) return null;
+    if (targetEl?.closest(LOCAL_KEYS_SELECTOR)) return null;
     const inEditable = Boolean(targetEl?.closest(EDITABLE_SELECTOR));
     const inTerminal = Boolean(targetEl?.closest(TERMINAL_SELECTOR));
     const app = useAppStore.getState();
