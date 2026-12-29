@@ -55,6 +55,8 @@ export interface MemorySetParams {
   scope?: MemoryScope;
   cwd?: string;
   content: string;
+  /** When provided, refuse to replace a file that has changed since it was read. */
+  expectedContent?: string;
 }
 
 export interface MemoryDeleteParams {

@@ -137,6 +137,30 @@ async function setup(replies: Array<ReturnType<typeof textReply>>, config: Parti
 const task = () => ({ id: "t1", name: "Report", prompt: "write the report", cwd: dir, frequency: "daily" as const, hour: 9, minute: 0 });
 
 describe("schedule service", () => {
+  it("runs a month of daily reports once each, keeping a weekly copy dormant until enabled", async () => {
+    let now = at(2026, 11, 1, 8);
+    const { ctx: c, provider, asked } = await setup(Array.from({ length: 33 }, () => textReply("ok")), {}, () => now);
+    c.schedule.save(task());
+    const weekly = c.schedule.save({
+      ...task(), id: "weekly", name: "Weekly report", prompt: "write the weekly report",
+      frequency: "weekly", weekday: 5, enabled: false, permissionMode: "read-only",
+    });
+    for (let day = 1; day <= 30; day++) {
+      if (day === 8) c.schedule.save({ ...weekly, enabled: true });
+      now = at(2026, 11, day, 9);
+      c.schedule.tick();
+      c.schedule.tick();
+      await expect.poll(() => c.schedule.isRunning("t1") || c.schedule.isRunning("weekly"), { interval: 5 }).toBe(false);
+      expect(c.schedule.runs("t1")).toHaveLength(day);
+      if (day <= 7) expect(c.schedule.runs("weekly")).toHaveLength(0);
+    }
+    expect(c.schedule.runs("weekly").map(run => new Date(run.startedAt).getDate()).sort((a, b) => a - b))
+      .toEqual([13, 20, 27]);
+    expect(c.schedule.runs().every(run => run.trigger === "scheduled" && run.status === "success")).toBe(true);
+    expect(provider.requests).toHaveLength(33);
+    expect(asked).toEqual([]);
+  });
+
   it("runs a task as an unattended session and records the run", async () => {
     dir = mkdtempSync(join(tmpdir(), "pid-schedule-"));
     const { ctx: c, asked } = await setup([toolReply([{ id: "c1", name: "ask", args: {} }]), textReply("Report done.")]);

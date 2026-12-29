@@ -3,13 +3,13 @@
  * for global user preferences + `<cwd>/.qianji/memory.md` for project conventions),
  * independent injection switches, and unified-diff confirmation before Agent writes.
  */
-import { rmSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
 import { readFile, realpath } from "node:fs/promises";
 import { isAbsolute, join, resolve } from "node:path";
 import type { Context } from "@deepseek-ai/cordis";
 import { writeFileAtomic } from "@qianji/kernel";
 import "@qianji/permissions";
-import { ErrorCode, type MemoryExportResult, type MemoryGetResult } from "@qianji/protocol";
+import { containsSensitivePreference, ErrorCode, type MemoryExportResult, type MemoryGetResult } from "@qianji/protocol";
 import { asObject, optCwd, optScope, reqExistingCwd, RpcError, type RpcMethodTable } from "@qianji/rpc";
 import "@qianji/session";
 import { SectionOrder } from "@qianji/system-prompt";
@@ -41,6 +41,20 @@ export interface Config {
 
 export const MAX_MEMORY_BYTES = 256 * 1024;
 
+function addsSensitiveLine(content: string, previous = "") {
+  if (!containsSensitivePreference(content)) return false;
+  // A user must still be able to remove old entries or edit unrelated lines.
+  const lines = (text: string) => text.split(/\r\n?|\n/);
+  const counts = new Map<string, number>();
+  for (const line of lines(previous)) counts.set(line, (counts.get(line) ?? 0) + 1);
+  return lines(content).some(line => {
+    const left = counts.get(line) ?? 0;
+    if (left === 0) return containsSensitivePreference(line);
+    counts.set(line, left - 1);
+    return false;
+  });
+}
+
 export function projectMemoryPath(cwd: string): string {
   return join(cwd, ".qianji", "memory.md");
 }
@@ -54,11 +68,24 @@ export async function readMemory(path: string): Promise<string> {
   }
 }
 
-export async function saveMemory(path: string, content: string, signal?: AbortSignal): Promise<void> {
+export async function saveMemory(path: string, content: string, signal?: AbortSignal, expectedContent?: string): Promise<void> {
   if (Buffer.byteLength(content, "utf8") > MAX_MEMORY_BYTES) throw new Error("Local memory cannot exceed 256 KB");
   // Replace the file a link points to, not the link itself.
   const target = await realpath(path).catch(() => path);
   signal?.throwIfAborted();
+  // Keep the final comparison and atomic write in one Host turn. Waiting for
+  // approval or editing in Settings may have taken minutes in another window.
+  if (expectedContent !== undefined) {
+    let latest = "";
+    try {
+      latest = readFileSync(target, "utf8");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    }
+    if (latest !== expectedContent) {
+      throw new RpcError(ErrorCode.InvalidParams, "记忆已在别处更新，未覆盖新内容。请重新读取后再修改。");
+    }
+  }
   writeFileAtomic(target, content, { mode: 0o600 });
 }
 
@@ -68,6 +95,8 @@ export interface MemoryToolOptions {
   fileFor?: Config["fileFor"];
   ctx?: Context;
   isTrusted?: (cwd: string) => boolean;
+  userEnabled?: boolean;
+  projectEnabled?: boolean;
 }
 
 export type MemoryToolArgs = {
@@ -114,6 +143,9 @@ export function memoryTool(
       const signal = options.lifetime ? AbortSignal.any([env.signal, options.lifetime]) : env.signal;
       signal.throwIfAborted();
       const scope: MemoryScope = rawScope === "project" ? "project" : "user";
+      if ((scope === "user" ? options.userEnabled : options.projectEnabled) === false) {
+        return textOutput(scope === "user" ? "Global memory is disabled." : "Project memory is disabled.", true);
+      }
       if (scope === "project" && options.isTrusted?.(env.cwd) === false) {
         return textOutput("Project memory is disabled because the current workspace is not trusted.", true);
       }
@@ -148,6 +180,9 @@ export function memoryTool(
         return textOutput(`Unknown action ${action}.`, true);
       }
       const next = nextMemoryContent(current, action, content, section);
+      if (addsSensitiveLine(next, current)) {
+        return textOutput("检测到可能的密钥或密码，未写入记忆。请移除敏感内容。", true);
+      }
       if (next === current) {
         return textOutput(scope === "project" ? "Project memory is already up to date." : "Local memory is already up to date.");
       }
@@ -188,7 +223,10 @@ export function memoryTool(
         }
       }
 
-      await saveMemory(targetPath, next, signal);
+      if (scope === "project" && options.isTrusted?.(env.cwd) === false) {
+        return textOutput("Project memory is disabled because the current workspace is not trusted.", true);
+      }
+      await saveMemory(targetPath, next, signal, current);
       if (scope === "project") {
         return textOutput(
           action === "append"
@@ -224,6 +262,8 @@ export function apply(ctx: Context, config: Config): void {
           memoryTool({
             file: config.file,
             fileFor: config.fileFor,
+            userEnabled: config.userEnabled !== false,
+            projectEnabled: config.projectEnabled !== false,
             lifetime: signal,
             ctx,
             ...(config.isTrusted === undefined ? {} : { isTrusted: config.isTrusted }),
@@ -240,8 +280,8 @@ export function apply(ctx: Context, config: Config): void {
       () =>
         ctx.systemPrompt.section(
           "memory",
-          async () => {
-            const memory = (await readMemory(config.file)).trim();
+          async ({ sessionId }) => {
+            const memory = (await readMemory(config.fileFor?.(sessionId) ?? config.file)).trim();
             if (signal.aborted) return undefined;
             if (memory === "") return undefined;
             if (memory.length <= maxInlineChars) {
@@ -313,8 +353,15 @@ export function apply(ctx: Context, config: Config): void {
         const path = projectCwd !== undefined
           ? resolve(projectMemoryPath(projectCwd))
           : globalMemoryPath();
-        await saveMemory(path, p.content, signal);
+        if (p.expectedContent !== undefined && typeof p.expectedContent !== "string") {
+          throw new RpcError(ErrorCode.InvalidParams, "expectedContent must be a string");
+        }
         const trusted = projectCwd !== undefined && config.isTrusted ? config.isTrusted(projectCwd) : true;
+        if (!trusted) throw new RpcError(ErrorCode.PermissionDenied, "此项目的记忆仅供查看。");
+        if (addsSensitiveLine(p.content, p.expectedContent)) {
+          throw new RpcError(ErrorCode.InvalidParams, "请移除疑似密钥或密码，再保存到记忆。");
+        }
+        await saveMemory(path, p.content, signal, p.expectedContent);
         return { scope, path, content: p.content, trusted };
       },
 
@@ -322,9 +369,11 @@ export function apply(ctx: Context, config: Config): void {
         signal.throwIfAborted();
         const p = asObject(raw);
         const scope = optScope(p);
-        const path = scope === "project"
-          ? resolve(projectMemoryPath(reqExistingCwd(p)))
-          : globalMemoryPath();
+        const cwd = scope === "project" ? reqExistingCwd(p) : undefined;
+        if (cwd !== undefined && config.isTrusted?.(cwd) === false) {
+          throw new RpcError(ErrorCode.PermissionDenied, "此项目的记忆仅供查看。");
+        }
+        const path = cwd !== undefined ? resolve(projectMemoryPath(cwd)) : globalMemoryPath();
         rmSync(path, { force: true });
         return { ok: true };
       },

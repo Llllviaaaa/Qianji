@@ -12,6 +12,7 @@ import { resolveDesktopBundledPluginRoots } from "../src/control.ts";
 import { readEffectiveHarnessConfig } from "../src/harness-config.ts";
 import { createHost, type Host } from "../src/host.ts";
 import { PluginManager } from "../src/plugin-manager.ts";
+import { isWorkspaceTrusted } from "../src/plugin-store.ts";
 import * as pluginsRpc from "../src/plugins-rpc.ts";
 
 export const E2E_MODEL = { provider: "scripted", model: "m" };
@@ -70,6 +71,7 @@ export async function startE2eHost(options: E2eHostOptions): Promise<E2eHost> {
       dataDir,
       readEffectiveHarnessConfig(dataDir, trustedWorkspace).config,
       {
+        isWorkspaceTrusted: cwd => isWorkspaceTrusted(dataDir, cwd),
         scheduler: { defaultModel },
         gateway: {
           pageOrigins: [options.pageOrigin],

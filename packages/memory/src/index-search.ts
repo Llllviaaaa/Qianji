@@ -177,6 +177,12 @@ export function searchMemory(markdown: string, query: string, limit = 10): strin
   ].join("\n");
 }
 
+function ambiguousSections(matches: MemorySection[]): string {
+  const ranges = matches.slice(0, 10).map((s) => `${s.startLine}-${s.endLine}`).join("、");
+  const shown = matches.length > 10 ? "前 10 处" : "";
+  return `匹配到 ${matches.length} 个章节，${shown}行号为 ${ranges}。请省略 section，用 offset 和 limit 分段读取。修改前请先确认唯一标题。`;
+}
+
 export function readMemorySlice(
   markdown: string,
   options: { section?: string; offset?: number; limit?: number },
@@ -189,8 +195,10 @@ export function readMemorySlice(
   if (options.section !== undefined && options.section.trim() !== "") {
     const sections = parseMemorySections(markdown);
     const key = normalizeHeadingKey(options.section);
-    const matched = sections.find((s) => normalizeHeadingKey(s.heading) === key)
-      ?? sections.find((s) => normalizeHeadingKey(s.heading).includes(key));
+    const exact = sections.filter((s) => normalizeHeadingKey(s.heading) === key);
+    const matches = exact.length ? exact : sections.filter((s) => normalizeHeadingKey(s.heading).includes(key));
+    if (matches.length > 1) return ambiguousSections(matches);
+    const matched = matches[0];
     if (matched === undefined) {
       const available = sections.map((s) => s.heading).join(", ") || "(none)";
       return `Section "${options.section}" not found. Available sections: ${available}.`;
@@ -221,7 +229,9 @@ export function upsertMemorySection(current: string, section: string, content: s
 
   const sections = parseMemorySections(current);
   const key = cleanTitle.toLowerCase();
-  const existing = sections.find((s) => s.level > 0 && normalizeHeadingKey(s.heading) === key);
+  const matches = sections.filter((s) => s.level > 0 && normalizeHeadingKey(s.heading) === key);
+  if (matches.length > 1) throw new Error(ambiguousSections(matches));
+  const existing = matches[0];
   const headingPrefix = "#".repeat(existing !== undefined && existing.level >= 1 ? existing.level : 2);
   const targetTitle = existing?.heading ?? cleanTitle;
 

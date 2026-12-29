@@ -22,6 +22,8 @@
 `{ file, userEnabled?, projectEnabled?, inlineMaxChars?, isTrusted? }`
 
 - `file`：全局记忆文件路径，Host 传入 `<dataDir>/memory.md`。
-- `userEnabled` / `projectEnabled`：分别控制是否启用全局 `<memory>` 与项目 `<project-memory>` 注入（默认均为 `true`；仅当两者都为 `false` 时不注册 `desktop_memory`）。Host 在 `harness.json` 中通过 `memory.enabled` 与 `memory.projectEnabled` 配置（未显式指定 `projectEnabled` 时跟随 `memory.enabled`）。
+- `userEnabled` 和 `projectEnabled` 分别控制全局和项目记忆的提示词注入及 `desktop_memory` 工具读写。默认均开启，两者都关闭时不注册该工具。Host 在 `harness.json` 中通过 `memory.enabled` 和 `memory.projectEnabled` 配置，后者未指定时跟随前者。关闭开关后仍可在设置中手动管理记忆。
+- 桌面端根据工作区信任状态决定是否注入项目记忆以及是否允许工具访问。未信任时，设置页仅允许手动查看该项目的记忆。信任工作区也允许项目配置及插件生效，请先审查来源。
+- `memory.set` 可传入读取时的 `expectedContent`。文件内容变化时保存会失败，调用方应保留当前输入，重新核对。凭据检测只能识别部分格式，请勿保存敏感信息。
 - `inlineMaxChars`：系统提示词内联字符上限，默认 `4000`。
 - `isTrusted`：可选工作区信任检查回调 `(cwd: string) => boolean`。

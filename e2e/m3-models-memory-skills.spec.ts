@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { setWorkspaceTrust } from "../packages/host/src/plugin-store.ts";
 import { answer, expect, send, settled, test, textReply, toolReply } from "./fixtures.ts";
 
 test("save native Gemini provider with custom pricing and approve desktop_memory diff", async ({
@@ -28,6 +29,7 @@ test("save native Gemini provider with custom pricing and approve desktop_memory
   await app.getByRole("button", { name: "返回应用" }).click();
 
   // 2. Unified Diff approval when Agent writes to project memory via `desktop_memory`.
+  setWorkspaceTrust(harness.dataDir, harness.workspace, true);
   harness.provider.push(
     toolReply([
       {

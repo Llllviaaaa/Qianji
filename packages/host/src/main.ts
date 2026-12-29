@@ -18,6 +18,7 @@ import { Logger, type Exporter } from "@deepseek-ai/cordis";
 import { requireFlagValue } from "./argv.ts";
 import { loggedPluginSync } from "./plugin-sync.ts";
 import { builtinPluginDefinitions, corePlugins } from "./agent-plugins.ts";
+import { isWorkspaceTrusted } from "./plugin-store.ts";
 import {
   startBotCompanionHost,
   syncBotHarnessDesktopOverlay,
@@ -196,6 +197,7 @@ export async function main(argv: readonly string[]): Promise<void> {
         const { config, problems } = readEffectiveHarnessConfig(dataDir, trustedWorkspace);
         for (const problem of problems) logger.warn("%s", problem);
         return builtinPluginDefinitions(dataDir, config, {
+          isWorkspaceTrusted: cwd => isWorkspaceTrusted(dataDir, cwd),
           scheduler: { defaultModel },
           ...(computerHelper ? { computerHelper } : {}),
           ...(codec === undefined ? {} : { codec }),

@@ -1,0 +1,42 @@
+@layer components {
+  .qj-memory-editor {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 12px 0;
+    border-top: 1px solid var(--qj-border-default);
+    font-size: var(--qj-fs-sm);
+    color: var(--qj-text-primary);
+    overflow-wrap: anywhere;
+  }
+
+  .qj-memory-editor small {
+    color: var(--qj-text-secondary);
+    font-size: var(--qj-fs-xs);
+  }
+
+  .qj-memory-editor .plugin-structured-input {
+    box-sizing: border-box;
+    width: 100%;
+  }
+
+  .qj-memory-line {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 0;
+    line-height: 1.5;
+  }
+
+  .qj-memory-line span {
+    min-width: 0;
+    white-space: pre-wrap;
+  }
+
+  .qj-memory-actions {
+    display: flex;
+    gap: 4px;
+    flex: none;
+  }
+}

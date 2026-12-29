@@ -60,6 +60,14 @@ describe("memory & skills RPC", () => {
     expect((await call<{ content: string }>(host, "memory.get", { scope: "project", cwd: workspace })).content).toContain("Use vitest");
     expect(readFileSync(join(workspace, ".qianji", "memory.md"), "utf8")).toContain("Use vitest");
 
+    const draft = { scope: "project", cwd: workspace, expectedContent: "# Project\n- Use vitest\n" };
+    await call(host, "memory.set", { ...draft, content: "Current project preference" });
+    await expect(call(host, "memory.set", { ...draft, content: "Stale edit" })).rejects.toThrow("重新读取");
+    await expect(call(host, "memory.set", { ...draft, expectedContent: 0, content: "" })).rejects.toThrow("expectedContent");
+    expect(readFileSync(join(workspace, ".qianji", "memory.md"), "utf8")).toBe("Current project preference");
+    await expect(call(host, "memory.set", { scope: "user", content: "token=fixtureOnly" })).rejects.toThrow("密钥");
+    await expect(call(host, "memory.set", { scope: "user", content: "密码：示例内容" })).rejects.toThrow("密钥");
+
     await call(host, "memory.delete", { scope: "project", cwd: workspace });
     expect(existsSync(join(workspace, ".qianji", "memory.md"))).toBe(false);
 

@@ -46,6 +46,7 @@ import { MentionPendingContext } from "./mentionPending";
 import { formatSendShortcutHint } from "./composerKeys";
 import { CoreComposerBreadcrumb } from "./CoreComposerControls";
 import { FollowUpQueue } from "./FollowUpQueue";
+import { ProjectPhrases } from "./ProjectPhrases";
 import { useDismissComposerMenu } from "./useDismissComposerMenu";
 
 const EMPTY_ATTACHMENTS: readonly AttachmentPayload[] = [];
@@ -322,6 +323,11 @@ export function CoreComposerMain({
         <div className="composer-toolbar">
           <div className="composer-toolbar-left">
             {renderSlot("composer.toolbar", baseChildProps)}
+
+            {isInlineVariant && !isolated && resolvedSessionFile?.startsWith("harness:") && resolvedCwd && (
+              <ProjectPhrases key={JSON.stringify([resolvedCwd, resolvedSessionFile])}
+                cwd={resolvedCwd} sessionFile={resolvedSessionFile} draft={draft} />
+            )}
 
             {isInlineVariant && !isolated && resolvedSessionFile?.startsWith("harness:") && draft.trim() && (
               <button
