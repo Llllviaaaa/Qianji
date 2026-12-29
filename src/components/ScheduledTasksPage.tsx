@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useMemo, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { ScheduleDialog } from "./ScheduleDialog";
@@ -58,8 +58,10 @@ const NO_RUNS: ScheduledRunRecord[] = [];
 
 interface HistorySelection {
   issuesOnly: boolean;
-  expandedId: string | null;
+  // Omit on entry to a task's history to show its latest result. null closes all rows.
+  expandedId?: string | null;
   followingTaskId?: string;
+  taskId?: string;
 }
 
 export function ScheduledTasksPage({
@@ -86,6 +88,7 @@ export function ScheduledTasksPage({
   const [saveError, setSaveError] = useState("");
   const [saving, setSaving] = useState(false);
   const [history, setHistory] = useState<HistorySelection>({ issuesOnly: false, expandedId: null });
+  const historyRef = useRef<HTMLElement>(null);
 
   const queryClient = useQueryClient();
   const scheduled = useQuery({
@@ -93,12 +96,24 @@ export function ScheduledTasksPage({
     queryFn: scheduleClient.overview,
   });
   const tasks = scheduled.data?.tasks ?? NO_TASKS;
-  const runs = scheduled.data?.runs ?? NO_RUNS;
+  const scope = tasks.find(task => task.id === history.taskId);
+  // The global overview is capped, so filtering it locally can lose whole days.
+  const taskRuns = useQuery({
+    queryKey: [...queryKeys.scheduled(), "runs", scope?.id],
+    queryFn: () => scheduleClient.listRuns(scope?.id),
+    enabled: Boolean(scope),
+  });
+  const runs = (scope ? taskRuns.data : scheduled.data?.runs) ?? NO_RUNS;
   const expandedRunId = history.followingTaskId
     ? runs.find(run => run.taskId === history.followingTaskId && run.trigger === "manual" && run.status === "running")?.id ?? null
-    : history.expandedId;
+    : history.expandedId === undefined && scope ? runs[0]?.id ?? null : history.expandedId ?? null;
+  const openHistory = (task?: ScheduledTask) => {
+    setHistory(task ? { issuesOnly: false, taskId: task.id } : { issuesOnly: false, expandedId: null });
+    historyRef.current?.focus({ preventScroll: true });
+    historyRef.current?.scrollIntoView({ block: "start" });
+  };
   const stopFollowing = () => setHistory(current => current.followingTaskId
-    ? { issuesOnly: current.issuesOnly, expandedId: null }
+    ? { issuesOnly: current.issuesOnly, taskId: current.taskId, expandedId: null }
     : current);
   // The spinner is for the first load and the refresh button; event-driven
   // refreshes after a run update stay silent, as before.
@@ -109,7 +124,7 @@ export function ScheduledTasksPage({
   );
   const refreshNow = () => {
     setManualRefreshing(true);
-    void scheduled.refetch().finally(() => setManualRefreshing(false));
+    void reload().finally(() => setManualRefreshing(false));
   };
 
   const reportSubscriptionError = useEffectEvent((error: unknown) => {
@@ -195,7 +210,8 @@ export function ScheduledTasksPage({
   };
 
   const actOnTask = async (task: ScheduledTask, action: "run" | "toggle" | "cancel" | "remove") => {
-    const follow = { issuesOnly: false, expandedId: null, followingTaskId: task.id };
+    const taskId = scope?.id === task.id ? task.id : undefined;
+    const follow = { issuesOnly: false, expandedId: null, followingTaskId: task.id, taskId };
     try {
       if (action === "run") {
         setHistory(follow);
@@ -203,7 +219,7 @@ export function ScheduledTasksPage({
         if (!result.success && result.run.status !== "cancelled") onError("任务未完成，请查看运行记录");
         onTasksChanged();
         // Only reveal this result if the user hasn't picked another run or filter since.
-        setHistory(current => current === follow ? { issuesOnly: false, expandedId: result.run.id } : current);
+        setHistory(current => current === follow ? { issuesOnly: false, expandedId: result.run.id, taskId } : current);
       } else if (action === "cancel") {
         await agent.cancelScheduledTask(task.id);
       } else if (action === "toggle") {
@@ -212,7 +228,7 @@ export function ScheduledTasksPage({
         await agent.deleteScheduledTask(task.id);
       }
     } catch (error) {
-      if (action === "run") setHistory(current => current === follow ? { issuesOnly: history.issuesOnly, expandedId: history.expandedId } : current);
+      if (action === "run") setHistory(current => current === follow ? { ...history, followingTaskId: undefined } : current);
       onError(describeError(error));
     } finally {
       await reload();
@@ -236,7 +252,7 @@ export function ScheduledTasksPage({
         <button type="button" className="secondary-button" disabled={loading} onClick={refreshNow}>重试</button>
       </div>}
       {tasks.length > 0 ? (
-        <TaskList tasks={tasks} defaultWorkspace={effectiveDefaultWorkspace} onFilterChange={stopFollowing}
+        <TaskList tasks={tasks} defaultWorkspace={effectiveDefaultWorkspace} onFilterChange={stopFollowing} onHistory={openHistory}
           onEdit={openEdit} onDuplicate={task => openEdit(duplicateTask(task))} onAction={actOnTask} />
       ) : loading ? (
         <div className="work-center-empty" role="status"><LoaderCircle className="spinner-icon" size={21} />正在加载定时任务…</div>
@@ -250,9 +266,11 @@ export function ScheduledTasksPage({
       )}
 
       {(runs.length > 0 || tasks.length > 0) && <RunHistory runs={runs} defaultWorkspace={effectiveDefaultWorkspace}
+        historyRef={historyRef} taskName={scope?.name} onShowAll={() => openHistory()}
+        loading={Boolean(scope && taskRuns.isPending)} failed={Boolean(scope && taskRuns.isError)} onRetry={refreshNow}
         expandedId={expandedRunId} issuesOnly={history.issuesOnly} onOpenSession={onOpenSession}
-        onExpand={expandedId => setHistory({ issuesOnly: history.issuesOnly, expandedId })}
-        onIssuesOnlyChange={issuesOnly => setHistory({ issuesOnly, expandedId: null })} />}
+        onExpand={expandedId => setHistory({ issuesOnly: history.issuesOnly, expandedId, taskId: scope?.id })}
+        onIssuesOnlyChange={issuesOnly => setHistory({ issuesOnly, expandedId: null, taskId: scope?.id })} />}
 
       {editorOpen && (
         <ScheduleDialog draft={draft} saving={saving} close={() => setEditorOpen(false)}>{(dismiss) => (

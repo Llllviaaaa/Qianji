@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { Check, Info, Terminal } from "lucide-react";
 import { useFrontendService, useThemeState, type UiToolCall } from "@qianji/client";
 import { Markdown } from "@qianji/client-primitives";
+import { ReusePrompt } from "./ReusePrompt";
 import type {
   ConversationMessageSlotProps,
   SlotComponentProps,
@@ -122,7 +123,7 @@ export function CoreMessageItem({
   }
 
   if (message.role === "user") {
-    const extraSlotActions = renderSlot("conversation.message.actions", {
+    const messageActions = renderSlot("conversation.message.actions", {
       cwd: resolvedCwd,
       sessionFile: resolvedSessionFile,
       message,
@@ -136,7 +137,14 @@ export function CoreMessageItem({
       isLastUserTurn,
       onRewind,
       onEditAndResend,
-      extraSlotActions,
+      extraSlotActions: (
+        <>
+          {onEditAndResend && resolvedSessionFile && (
+            <ReusePrompt message={message} sessionFile={resolvedSessionFile} cwd={resolvedCwd} />
+          )}
+          {messageActions}
+        </>
+      ),
     });
   }
 

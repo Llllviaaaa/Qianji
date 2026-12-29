@@ -310,7 +310,7 @@ export function useCoreSidebarThreads(props: SidebarThreadData) {
     (session: SidebarSessionItem) => {
       if (sessionService === undefined || !confirmSidebarDelete(session)) return;
       void sessionService
-        .deleteSession(session.file)
+        .deleteSession(session.file, session.cwd)
         .then(() => {
           cleanupAfterRemovedActive(session);
           setArchivedSessions((prev) => prev.filter((item) => item.file !== session.file));

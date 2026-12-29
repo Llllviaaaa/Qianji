@@ -11,6 +11,8 @@ import { isBotHarnessSessionFile, stripAnyHarnessSessionPrefix } from "../../lib
 import type { RewindExecutionResult, RewindMode } from "../../lib/harnessRuntime";
 import { sameLocalPath, type SessionSearchParams } from "@qianji/protocol";
 import { clearPersistedTaskState } from "../../lib/storageKeys";
+import { forgetKept, keptDraftKey } from "./keptDraft";
+import { saveDraft } from "./draftStorage";
 import { useAppStore } from "../../store";
 import type {
   AppSettings,
@@ -320,7 +322,7 @@ export class SessionService extends Service {
     await useAppStore.getState().refreshSessions();
   }
 
-  async deleteSession(sessionFile: string): Promise<void> {
+  async deleteSession(sessionFile: string, workspace?: string): Promise<void> {
     const state = useAppStore.getState();
     if (state.sessionFile !== null && sameLocalPath(state.sessionFile, sessionFile)) {
       clearPersistedTaskState();
@@ -331,6 +333,13 @@ export class SessionService extends Service {
       }
     }
     await agent.deleteSession(sessionFile);
+    const cwd = workspace ?? state.sessions.find(item => item.file === sessionFile)?.cwd
+      ?? (state.sessionFile === sessionFile ? state.cwd : undefined);
+    if (cwd && sessionFile.startsWith("harness:")) {
+      const id = stripAnyHarnessSessionPrefix(sessionFile);
+      forgetKept(keptDraftKey(cwd, id));
+      saveDraft(id, "");
+    }
     await state.refreshSessions();
   }
 

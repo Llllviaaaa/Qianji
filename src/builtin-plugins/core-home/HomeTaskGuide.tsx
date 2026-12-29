@@ -1,12 +1,13 @@
 import { useCallback, useMemo, useSyncExternalStore } from "react";
-import { ArrowRight, CheckCheck, FileText, History, ListChecks, LoaderCircle, PencilLine, X } from "lucide-react";
+import { FileText, ListChecks, LoaderCircle, X } from "lucide-react";
 import {
   useComposerState, useFrontendService, useNavigationState, useSessionState, useWorkspaceState,
 } from "@qianji/client";
 import type { HomeSectionSlotProps, SlotComponentProps } from "@qianji/client-slots";
 import { sameLocalPath } from "@qianji/protocol";
 import { HomeModelSetup } from "./HomeModelSetup";
-import { recentProjectTask, taskLabel, taskTime } from "./recentProjectTask";
+import { projectDraftSnapshot, projectTasks } from "./recentProjectTask";
+import { HomeTaskLinks } from "./HomeTaskLinks";
 import { EXAMPLE, needsSummaryFile, SUMMARY } from "./homeTaskPrompts";
 
 export function HomeTaskGuide({ ctx, cwd = "", sessionFile }: SlotComponentProps<HomeSectionSlotProps, "root">) {
@@ -17,15 +18,16 @@ export function HomeTaskGuide({ ctx, cwd = "", sessionFile }: SlotComponentProps
   const draft = useComposerState(undefined, ctx);
   const project = useWorkspaceState(ctx);
   const session = useSessionState(ctx);
-  const latest = useMemo(() => {
-    if (project?.projects.some(item => item.hidden && sameLocalPath(item.path, cwd))) return;
-    return recentProjectTask(session?.sessions ?? [], cwd);
-  }, [project?.projects, session?.sessions, cwd]);
+  const tasks = useMemo(() => {
+    if (sessionFile || project?.projects.some(item => item.hidden && sameLocalPath(item.path, cwd))) return [];
+    return projectTasks(session?.sessions ?? [], cwd);
+  }, [project?.projects, session?.sessions, cwd, sessionFile]);
+  const latest = tasks[0];
   const subscribe = useCallback((listener: () => void) => composer?.subscribe(listener) ?? (() => {}), [composer]);
-  const unsent = useSyncExternalStore(subscribe, () => {
-    if (!latest || !composer || sessionFile || draft?.draft || draft?.attachments.length) return;
-    return recentProjectTask(session?.sessions ?? [], cwd, item => composer.hasUnsentDraft(item.sessionId || item.file));
-  }, () => undefined);
+  const looking = Boolean(composer && latest && !draft?.draft && !draft?.attachments.length);
+  const snapshot = useMemo(() => projectDraftSnapshot(looking ? tasks : [], key => Boolean(composer?.hasUnsentDraft(key, cwd))),
+    [looking, tasks, composer, cwd]);
+  const unsent = useSyncExternalStore(subscribe, snapshot, snapshot);
 
   if (sessionFile || !session || session.connection !== "running" || session.isStreaming ||
       !route || route.shellMode !== "agent" || route.activeBotHandoff || route.settingsOpen) return null;
@@ -106,25 +108,8 @@ export function HomeTaskGuide({ ctx, cwd = "", sessionFile }: SlotComponentProps
         ))}
       </div>
       {showResume && (
-        <button type="button" className="qj-home-resume" data-testid="home-resume"
-          title={taskLabel(latest)}
-          onClick={() => navigation.navigate({ kind: "session", cwd: latest.cwd, file: latest.file })}>
-          {pending ? <CheckCheck size={16} aria-hidden="true" /> : <History size={16} aria-hidden="true" />}
-          <span>{pending ? "待确认" : running ? "进行中" : unsent === latest ? "待续写" : "上次任务"}</span>
-          <bdi>{taskLabel(latest)}</bdi>
-          <span className="qj-home-time">{taskTime(latest)}</span>
-          <ArrowRight size={15} aria-hidden="true" />
-        </button>
-      )}
-      {showResume && unsent && unsent !== latest && (
-        <button type="button" className="qj-home-resume"
-          title={taskLabel(unsent)}
-          onClick={() => navigation.navigate({ kind: "session", cwd: unsent.cwd, file: unsent.file })}>
-          <PencilLine size={16} aria-hidden="true" />
-          <span>待续写</span>
-          <bdi>{taskLabel(unsent)}</bdi>
-          <ArrowRight size={15} aria-hidden="true" />
-        </button>
+        <HomeTaskLinks key={cwd} latest={latest} drafts={unsent} pending={pending} running={running}
+          onOpen={item => navigation.navigate({ kind: "session", cwd: item.cwd, file: item.file })} />
       )}
     </div>
   );

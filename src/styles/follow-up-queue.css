@@ -1,14 +1,50 @@
-.qj-follow-up-queue {
+.codex-shot .composer-toolbar .qj-keep-draft {
+  gap: 4px;
+  color: var(--qj-text-secondary);
+  font-size: var(--qj-fs-xs);
+  white-space: nowrap;
+}
+
+.codex-shot .composer-toolbar .qj-keep-draft[aria-pressed="true"] {
+  background: var(--qj-bg-active);
+  color: var(--qj-text-primary);
+}
+
+@media (max-width: 960px) {
+  .codex-shot .composer-toolbar .qj-keep-draft span { display: none; }
+}
+
+.qj-follow-up-panel {
+  display: flex;
+  flex-direction: column;
   margin: 0 0 6px;
   padding: 3px 6px 3px 12px;
   max-height: min(136px, 20vh);
-  overflow: auto;
-  overscroll-behavior: contain;
   background: var(--qj-bg-subtle);
   border: 1px solid var(--qj-border-default);
   border-radius: var(--qj-radius-lg);
   font-size: var(--qj-fs-sm);
   color: var(--qj-text-primary);
+}
+
+.qj-follow-up-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  color: var(--qj-text-secondary);
+}
+
+.qj-follow-up-notice button {
+  flex-shrink: 0;
+  gap: 4px;
+}
+
+.qj-follow-up-queue {
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
 }
 
 .qj-follow-up-queue li {
@@ -32,7 +68,7 @@
   text-overflow: ellipsis;
 }
 
-.qj-follow-up-queue button {
+.qj-follow-up-panel button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -43,7 +79,7 @@
   color: var(--qj-text-secondary);
 }
 
-.qj-follow-up-queue button:hover:not(:disabled) {
+.qj-follow-up-panel button:hover:not(:disabled) {
   background: var(--qj-bg-hover);
   color: var(--qj-text-primary);
 }

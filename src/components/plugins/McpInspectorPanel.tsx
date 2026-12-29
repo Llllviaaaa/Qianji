@@ -5,7 +5,7 @@ import { BookOpen, Copy, Database, Eye, Play, RefreshCw, Sparkles } from "lucide
 import { describeError } from "../../lib/errors";
 import { mcpClient } from "../../lib/mcpClient";
 import { queryKeys } from "../../lib/queries";
-import { rewindController } from "../../lib/rewindController";
+import { insertComposerText } from "../../lib/insertComposerText";
 import type { Notice } from "./pluginHelpers";
 
 export interface McpInspectorPanelProps {
@@ -280,8 +280,9 @@ export function McpInspectorPanel({
                           type="button"
                           className="secondary-button"
                           onClick={() => {
-                            rewindController.setComposerDraft({ text: promptPreview.markdown, focus: true });
-                            onNotify({ kind: "success", text: `已将模板 "${prompt.name}" 填入对话输入框。` });
+                            const result = insertComposerText(promptPreview.markdown);
+                            const action = result === "merged" ? "已追加到草稿末尾" : result === "filled" ? "已填入输入框" : "已在输入框中";
+                            onNotify({ kind: "success", text: `模板“${prompt.name}”${action}。` });
                             onCloseSettings?.();
                           }}
                         >

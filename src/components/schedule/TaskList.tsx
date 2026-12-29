@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Check, Copy, LoaderCircle, Pencil, Play, Search, Square, Trash2, X } from "lucide-react";
+import { Check, Copy, History, LoaderCircle, Pencil, Play, Search, Square, Trash2, X } from "lucide-react";
 import { formatScheduleTime, scheduleSummary } from "../../lib/schedule";
 import type { ScheduledTask } from "../../types";
 import { needsAttention, permissionLabel, runStatusLabel, workspaceName } from "./scheduleView";
@@ -14,10 +14,11 @@ interface ListProps {
   onEdit: (task: ScheduledTask) => void;
   onDuplicate: (task: ScheduledTask) => void;
   onFilterChange: () => void;
+  onHistory: (task: ScheduledTask) => void;
   onAction: (task: ScheduledTask, action: Action) => Promise<void>;
 }
 
-export function TaskList({ tasks, defaultWorkspace, onEdit, onDuplicate, onFilterChange, onAction }: ListProps) {
+export function TaskList({ tasks, defaultWorkspace, onEdit, onDuplicate, onFilterChange, onHistory, onAction }: ListProps) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("全部");
   const [confirm, setConfirm] = useState<string | null>(null);
@@ -115,6 +116,8 @@ export function TaskList({ tasks, defaultWorkspace, onEdit, onDuplicate, onFilte
                   <span title={task.cwd}>{workspaceName(task.cwd, defaultWorkspace)}</span>
                   <span>{permissionLabel(task.permissionMode)}</span>
                   <span>超时 {task.timeoutMinutes ?? 30} 分钟</span>
+                  <button type="button" className="schedule-history-link" aria-label={`查看${task.name}的运行记录`}
+                    onClick={() => onHistory(task)}><History size={13} />运行记录</button>
                 </small>
               </div>
               <div className="scheduled-task-actions">

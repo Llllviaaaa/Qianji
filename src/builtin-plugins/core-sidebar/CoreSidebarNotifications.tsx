@@ -15,10 +15,16 @@ export function CoreSidebarNotifications({ ctx }: { readonly ctx?: Context }) {
   const navSnap = useNavigationState(ctx);
   const sessionSnap = useSessionState(ctx);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [attentionOnly, setAttentionOnly] = useState(false);
 
   const notifications = navSnap?.notifications ?? [];
   const sessions = sessionSnap?.sessions ?? [];
   const unreadCount = notifications.filter((item) => !item.read).length;
+  const attention = notifications.filter((item) => !item.read && (
+    item.kind === "approval" || item.kind === "question" ||
+    item.outcome === "error" || item.outcome === "max-turns" || item.outcome === "unknown"
+  ));
+  const visible = attentionOnly ? attention : notifications;
 
   // Other popovers and Ctrl+K close it. It only observes: it never claims the command, so the
   // list column's own handlers (search, popovers) still run.
@@ -62,6 +68,7 @@ export function CoreSidebarNotifications({ ctx }: { readonly ctx?: Context }) {
         onClick={() => {
           const next = !notificationsOpen;
           navigationService?.emitSidebarCommand({ type: "close-popovers" });
+          setAttentionOnly(false);
           setNotificationsOpen(next);
         }}
       >
@@ -72,18 +79,23 @@ export function CoreSidebarNotifications({ ctx }: { readonly ctx?: Context }) {
     {notificationsOpen && (
       <div className="sidebar-popover sidebar-notifications" data-sidebar-popover="">
         <div className="sidebar-popover-heading">
-          <strong>通知</strong>
-          {unreadCount > 0 && (
+          <strong>{attentionOnly ? "需关注 " + attention.length : "通知"}</strong>
+          {(attentionOnly || attention.length > 0) && (
+            <button type="button" onClick={() => setAttentionOnly(!attentionOnly)}>
+              {attentionOnly ? "显示全部 " + notifications.length : "需关注 " + attention.length}
+            </button>
+          )}
+          {!attentionOnly && unreadCount > 0 && (
             <button type="button" onClick={() => navigationService?.markAllNotificationsRead()} title="全部标为已读">
               <Check size={13} />
               全部已读
             </button>
           )}
         </div>
-        {notifications.length === 0 ? (
-          <div className="sidebar-notification-empty">暂无新通知</div>
+        {visible.length === 0 ? (
+          <div className="sidebar-notification-empty">{attentionOnly ? "暂无需要关注的通知" : "暂无新通知"}</div>
         ) : (
-          notifications.map((notification) => {
+          visible.map((notification) => {
             const timeLabel = compactTimestamp(notification.createdAt);
             const targetSession = notification.sessionFile
               ? sessions.find((item) => sameLocalPath(item.file, notification.sessionFile))
@@ -121,7 +133,7 @@ export function CoreSidebarNotifications({ ctx }: { readonly ctx?: Context }) {
                   <span className="sidebar-notification-copy">
                     <strong>
                       <span>{notification.title}</span>
-                      {timeLabel !== "" && <span className="sidebar-notification-time">{timeLabel}</span>}
+                      {timeLabel !== "" && <span className="sidebar-notification-time"> · {timeLabel}</span>}
                     </strong>
                     <small>{body}</small>
                   </span>

@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { localPathKey, sameLocalPath } from "@qianji/protocol";
+import { insertComposerText } from "../lib/insertComposerText";
 import {
   clampSplitRatio,
   collectTreePanes,
@@ -120,8 +121,8 @@ export async function dispatchWorkbenchPrompt(
     return false;
   }
   if (options?.prefillOnly) {
-    useAppStore.setState({ composerPrefill: trimmed });
-    appState.showToast("已填入对话输入框", "info");
+    const result = insertComposerText(trimmed);
+    appState.showToast(result === "merged" ? "已追加到草稿末尾" : result === "filled" ? "已填入对话输入框" : "内容已在输入框中", "info");
     return true;
   }
   if (appState.connection !== "running") {

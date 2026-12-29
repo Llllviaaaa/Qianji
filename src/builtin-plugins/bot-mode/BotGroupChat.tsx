@@ -12,6 +12,7 @@ import { useStoreValue } from "@qianji/client-store";
 import { BotCompanionAvatar } from "./BotAvatarArt";
 import { stripBotThinking } from "./botChatMessageFilter";
 import { BotGroupDialog } from "./BotGroupDialog";
+import { BotDraftHandoff } from "./BotDraftHandoff";
 import { groupDraft, imageDrafts, restoredGroupText, saveGroupDraft } from "./botDraftStorage";
 import { MessageImages, PendingImages, readGroupImages } from "./BotGroupImages";
 import { groupMuteKey, setReplyMuted, useReplyMuted } from "./botReplyNotices";
@@ -200,6 +201,7 @@ function Composer(props: {
         addFiles([...e.dataTransfer.files]);
       }}
     >
+      <BotDraftHandoff key={text} text={text} />
       {restoredGroupText(props.groupId) && (
         <small role="status" className="qj-bot-group-pending">只恢复了草稿文字。发送前请重新添加需要的图片。</small>
       )}

@@ -20,6 +20,7 @@ import type { Context } from "@deepseek-ai/cordis";
 import { ArrowUp, Check, LayoutGrid, RotateCw, Paperclip, Plus, Sparkles, Square, X } from "lucide-react";
 import type { AttachmentPayload } from "@qianji/client";
 import { BotComposerAttachmentStrip } from "./botComposerAttachments";
+import { BotDraftHandoff } from "./BotDraftHandoff";
 import { ConnectorBrandIcon } from "./BotConnectorLogos";
 import {
   BotActiveDirectiveChip,
@@ -198,6 +199,7 @@ export function BotChatComposer({
           />
         )}
 
+        {!slashOpen && <BotDraftHandoff key={draft} text={draft} />}
         {restoredText && (
           <small role="status">只恢复了草稿文字。发送前请重新添加需要的附件、引用和连接器。</small>
         )}
