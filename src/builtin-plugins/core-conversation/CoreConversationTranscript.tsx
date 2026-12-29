@@ -251,13 +251,13 @@ export function CoreConversationTranscript({
   const previousCount = Math.min(INITIAL_VISIBLE_TURNS, firstVisibleTurnIndex);
   const lastUserTurnId = visibleTurns[visibleTurns.length - 1]?.userMessage?.id ?? null;
 
-  const revealEarlier = () => {
+  const revealEarlier = useCallback(() => {
     const scroller = rootRef.current?.closest?.(".conversation-scroll");
     if (scroller != null) {
       pagingAnchor.current = { scroller, top: scroller.scrollTop, height: scroller.scrollHeight };
     }
     setVisibleCount((count) => count + INITIAL_VISIBLE_TURNS);
-  };
+  }, []);
 
   useLayoutEffect(() => {
     const anchor = pagingAnchor.current;
@@ -299,6 +299,8 @@ export function CoreConversationTranscript({
           key={sessionId}
           turns={visibleTurns}
           leadingNotice={messages[0]?.role !== "user"}
+          previousCount={previousCount}
+          revealEarlier={revealEarlier}
         />
       )}
 

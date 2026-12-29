@@ -143,8 +143,9 @@ function Composer(props: {
     }).finally(() => setReading((n) => n - 1));
   };
   const [pick, setPick] = useState(0);
+  const [mentionDismissed, setMentionDismissed] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
-  const typing = mentionAt(text, caret);
+  const typing = mentionDismissed ? null : mentionAt(text, caret);
   const choices = typing
     ? [BOT_GROUP_EVERYONE, ...props.names].filter((n) => n.toLowerCase().startsWith(typing.query.toLowerCase()))
     : [];
@@ -176,14 +177,18 @@ function Composer(props: {
     });
   };
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.nativeEvent.isComposing) return;
-    if (choices.length > 0 && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+    if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || event.shiftKey) return;
+    if (choices.length > 0 && event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      setMentionDismissed(true);
+    } else if (choices.length > 0 && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
       event.preventDefault();
       setPick((index + (event.key === "ArrowDown" ? 1 : choices.length - 1)) % choices.length);
     } else if (choices.length > 0 && (event.key === "Enter" || event.key === "Tab")) {
       event.preventDefault();
       complete(choices[index] ?? "");
-    } else if (event.key === "Enter" && !event.shiftKey) {
+    } else if (event.key === "Enter") {
       event.preventDefault();
       send();
     }
@@ -219,10 +224,15 @@ function Composer(props: {
         value={text}
         onChange={(e) => {
           setText(e.target.value);
+          setMentionDismissed(false);
           setCaret(e.target.selectionStart);
           setPick(0);
         }}
-        onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
+        onSelect={(e) => {
+          const at = e.currentTarget.selectionStart;
+          if (at !== caret) setMentionDismissed(false);
+          setCaret(at);
+        }}
         onKeyDown={onKeyDown}
         onPaste={(e) => {
           const files = [...e.clipboardData.files].filter((f) => f.type.startsWith("image/"));

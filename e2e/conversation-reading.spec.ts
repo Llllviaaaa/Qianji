@@ -1,4 +1,4 @@
-import { answer, expect, send, settled, test, textReply, userRow } from "./fixtures.ts";
+import { answer, composer, expect, send, settled, test, textReply, userRow } from "./fixtures.ts";
 
 test("reading earlier text during a stream pauses following until explicitly resumed", async ({ app, harness }) => {
   let release = () => {};
@@ -77,6 +77,46 @@ test("a paged thread keeps absolute turn numbers and can jump to a question from
   await app.getByRole("button", { name: /更早的 8 轮/ }).click();
   await expect(userRow(app, "索引检查第1次")).toHaveCount(1);
   await expect(firstPage).toBeInViewport();
+});
+
+test("find a question outside the last 80 turns without losing an unsent follow-up", async ({ app, harness }) => {
+  const model = { provider: "scripted", model: "m" };
+  const session = harness.host.host.ctx.sessions.create({ cwd: harness.workspace, model });
+  for (let i = 1; i <= 88; i++) {
+    const text = i === 1 ? "本周交付清单" : i === 3 ? "请核对开票金额" : `补充交付记录 ${i}`;
+    session.append("user", { content: [{ type: "text", text }] });
+    session.append("assistant", {
+      content: [{ type: "text", text: `已归档第 ${i} 条记录` }], model,
+      usage: { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 }, stop: "stop",
+    });
+  }
+  await session.flush();
+  await app.reload();
+  await app.emulateMedia({ reducedMotion: "reduce" });
+  await app.locator(".thread-row", { hasText: "本周交付清单" }).first().click();
+  const rail = app.getByRole("button", { name: /查看对话轮次/ });
+  await expect(rail).toBeVisible();
+  await composer(app).fill("等核对完成再发给会计");
+  const old = userRow(app, "请核对开票金额");
+  await expect(old).toHaveCount(0);
+  await rail.press("Enter");
+  const field = app.getByRole("searchbox", { name: "查找已加载的提问" });
+  await field.fill("开票金额");
+  await expect(app.getByText(/没有匹配的提问/)).toBeVisible();
+  await app.screenshot({ path: test.info().outputPath("older-search.png") });
+  const earlier = app.getByRole("button", { name: "继续查找更早的 8 轮" });
+  await expect(earlier).toBeInViewport({ timeout: 2500 });
+  await field.press("Tab");
+  await expect(earlier).toBeFocused();
+  await earlier.press("Enter");
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue("开票金额");
+  await expect(app.getByRole("button", { name: /跳到第 3 轮/ })).toBeInViewport();
+  await app.screenshot({ path: test.info().outputPath("older-match.png") });
+  await field.press("Enter");
+  await expect(old).toBeInViewport();
+  await expect(composer(app)).toHaveValue("等核对完成再发给会计");
+  expect(harness.provider.requests).toHaveLength(0);
 });
 
 test("expanding a collapsed prompt keeps its beginning in view", async ({ app, harness }) => {

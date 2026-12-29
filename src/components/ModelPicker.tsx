@@ -135,6 +135,7 @@ export function ModelPicker({
         className={`model-combo ${open ? "active" : ""} ${isSwitchingModel ? "switching" : ""}`}
         title={isSwitchingModel ? "正在确认模型切换" : model ? `${model.provider}/${model.id}` : "选择模型"}
         disabled={disabled || models.length === 0}
+        data-needs-choice={!model && models.length > 0 && !isSwitchingModel || undefined}
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={onToggle}

@@ -113,6 +113,23 @@
   font: inherit;
 }
 
+.turn-nav-earlier {
+  flex: none;
+  padding: 7px 10px;
+  border: none;
+  border-radius: var(--qj-radius-sm);
+  background: var(--qj-brand-soft);
+  color: var(--qj-text-primary);
+  font-size: var(--qj-fs-sm);
+  cursor: pointer;
+}
+
+.turn-nav-earlier:hover,
+.turn-nav-earlier:focus-visible {
+  outline: 1px solid var(--qj-brand-primary);
+  outline-offset: -1px;
+}
+
 .turn-nav-number {
   min-width: 2ch;
   text-align: right;

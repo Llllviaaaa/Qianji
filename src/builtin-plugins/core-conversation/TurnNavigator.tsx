@@ -6,6 +6,8 @@ import { singleLineExcerpt, type ConversationTurnGroup } from "./conversationHel
 interface TurnNavigatorProps {
   readonly turns: readonly ConversationTurnGroup[];
   readonly leadingNotice: boolean;
+  readonly previousCount: number;
+  readonly revealEarlier: () => void;
 }
 
 interface Destination {
@@ -58,8 +60,8 @@ function messageNode(root: HTMLElement, id: string): HTMLElement | null {
 }
 
 function TurnPicker({
-  items, current, onJump, focusOnOpen,
-}: {
+  items, current, onJump, focusOnOpen, previousCount, revealEarlier,
+}: Pick<TurnNavigatorProps, "previousCount" | "revealEarlier"> & {
   items: readonly Destination[];
   current: number;
   onJump: (id: string) => void;
@@ -124,7 +126,11 @@ function TurnPicker({
         </label>
       )}
       <div className="dsh-claude-turn-nav-list" ref={listRef}>
-        {shown.length === 0 && <span role="status">{english ? "No matching questions" : "没有匹配的提问"}</span>}
+        {shown.length === 0 && <span role="status">
+          {previousCount > 0
+            ? (english ? "No matches in loaded questions" : "已加载的对话中没有匹配的提问")
+            : (english ? "No matching questions" : "没有匹配的提问")}
+        </span>}
         {shown.map((item) => (
           <button
             key={item.id}
@@ -143,11 +149,23 @@ function TurnPicker({
           </button>
         ))}
       </div>
+      {previousCount > 0 && query.trim() !== "" && (
+        <button
+          type="button"
+          className="turn-nav-earlier"
+          onClick={() => {
+            inputRef.current?.focus({ preventScroll: true });
+            revealEarlier();
+          }}
+        >
+          {english ? `Search ${previousCount} earlier ${previousCount === 1 ? "turn" : "turns"}` : `继续查找更早的 ${previousCount} 轮`}
+        </button>
+      )}
     </div>
   );
 }
 
-export const TurnNavigator = memo(function TurnNavigator({ turns, leadingNotice }: TurnNavigatorProps): ReactNode {
+export const TurnNavigator = memo(function TurnNavigator({ turns, leadingNotice, previousCount, revealEarlier }: TurnNavigatorProps): ReactNode {
   const navRef = useRef<HTMLElement>(null);
   const english = useLocaleState()?.locale === "en";
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -286,10 +304,12 @@ export const TurnNavigator = memo(function TurnNavigator({ turns, leadingNotice 
           <span key={index} className="dsh-claude-turn-rail-mark" data-current={index === currentMark || undefined} />
         ))}
       </button>
-      {open !== null && <TurnPicker items={items} current={current} onJump={jump} focusOnOpen={open === "focus"} />}
+      {open !== null && <TurnPicker items={items} current={current} onJump={jump} focusOnOpen={open === "focus"}
+        previousCount={previousCount} revealEarlier={revealEarlier} />}
     </nav>
   );
 }, (prev, next) =>
   prev.leadingNotice === next.leadingNotice &&
+  prev.previousCount === next.previousCount && prev.revealEarlier === next.revealEarlier &&
   prev.turns.length === next.turns.length &&
   prev.turns.every((turn, i) => turn.userMessage === next.turns[i].userMessage && turn.turnIndex === next.turns[i].turnIndex));

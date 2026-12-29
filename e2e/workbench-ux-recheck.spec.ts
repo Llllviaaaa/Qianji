@@ -1,6 +1,125 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import type { Page } from "@playwright/test";
 import { composer, expect, test } from "./fixtures.ts";
+
+test("a review draft survives folding the diff and remains separate from the other side of the same line", async ({ app, harness }) => {
+  await app.setViewportSize({ width: 1080, height: 740 });
+  await app.addInitScript(() => {
+    Object.assign(window, { __E2E_GIT_SNAPSHOT__: {
+      isRepository: true, branch: "main", files: [{ path: "notes.txt", status: "M", unstaged: true }],
+      diff: "diff --git a/notes.txt b/notes.txt\n--- a/notes.txt\n+++ b/notes.txt\n@@ -1 +1 @@\n-旧版说明\n+新版说明\n",
+    } });
+  });
+  await app.reload();
+  await expect(composer(app)).toBeEnabled();
+  await app.locator('.pid-wb-topbar-controls [data-wb-tab="review"]').click();
+  const card = app.locator(".pid-wb-diff-card").filter({ hasText: "notes.txt" });
+  const add = card.getByRole("button", { name: "添加行内批注" });
+  const input = card.getByRole("textbox");
+  const header = card.locator(".pid-wb-diff-title");
+  await add.last().click();
+  await input.fill("请保留升级步骤");
+  await header.click();
+  await expect(input).toHaveCount(0);
+  await header.click();
+  await expect(input).toBeVisible();
+  await app.screenshot({ path: test.info().outputPath("review-draft.png") });
+  await expect.soft(input).toHaveValue("请保留升级步骤", { timeout: 1500 });
+  await add.first().click();
+  await expect(input).toHaveValue("");
+  await input.fill("旧文档暂不删除");
+  await input.press("Control+Enter");
+  await add.last().click();
+  await expect(input).toHaveValue("请保留升级步骤", { timeout: 1500 });
+  await input.dispatchEvent("keydown", { key: "Escape", isComposing: true, bubbles: true });
+  await expect(input).toBeVisible();
+  await input.press("Escape");
+  await add.last().click();
+  await expect(input).toHaveValue("");
+  await expect(card.locator(".pid-wb-inline-comment-body")).toHaveText("旧文档暂不删除");
+  expect(harness.provider.requests).toHaveLength(0);
+});
+
+function notesSnapshot(text: string) {
+  const paths = ["notes.txt", "docs/notes.txt"];
+  return {
+    isRepository: true,
+    branch: "main",
+    files: paths.map(path => ({ path, status: "M", unstaged: true })),
+    diff: paths.map(path =>
+      `diff --git a/${path} b/${path}\n--- a/${path}\n+++ b/${path}\n@@ -1 +1 @@\n-旧版说明\n+${text}\n`,
+    ).join(""),
+  };
+}
+
+async function openSavedReview(app: Page) {
+  await app.addInitScript(snapshot => {
+    Object.assign(window, { __E2E_GIT_SNAPSHOT__: snapshot });
+  }, notesSnapshot("第一版升级步骤"));
+  await app.reload();
+  await expect(composer(app)).toBeEnabled();
+  await app.locator('.pid-wb-topbar-controls [data-wb-tab="review"]').click();
+  const card = (path: string) => app.locator(".pid-wb-diff-card").filter({
+    has: app.locator(`.pid-wb-diff-path[title="${path}"]`),
+  });
+  const root = card("notes.txt");
+  const nested = card("docs/notes.txt");
+  const input = root.getByRole("textbox");
+  const add = root.getByRole("button", { name: "添加行内批注" }).last();
+  await add.click();
+  await input.fill("只改根目录的步骤");
+  await input.press("Control+Enter");
+  await expect(root.locator(".pid-wb-inline-comment-body")).toHaveText("只改根目录的步骤");
+  return { root, nested, input, add };
+}
+
+test("saved review comments stay with the exact file even when paths share a suffix", async ({ app }) => {
+  const { root, nested } = await openSavedReview(app);
+  await expect(nested).toBeVisible();
+  await expect(nested.locator(".pid-wb-inline-comment-box.is-user")).toHaveCount(0, { timeout: 1500 });
+  await nested.getByRole("button", { name: "添加行内批注" }).last().click();
+  await nested.getByRole("textbox").fill("只改子目录");
+  await nested.getByRole("textbox").press("Control+Enter");
+  await nested.getByTitle("删除批注").click();
+  await expect(root.locator(".pid-wb-inline-comment-body")).toHaveText("只改根目录的步骤");
+});
+
+test("saved review comments cannot be restored by a pending edit after delete or clear", async ({ app }) => {
+  const { root, input, add } = await openSavedReview(app);
+  const bar = app.getByRole("region", { name: "批注汇总操作栏" });
+  await root.getByTitle("编辑批注").click();
+  await input.fill("未保存的修改");
+  await root.getByTitle("删除批注").click();
+  await expect(bar).toHaveCount(0);
+  await expect(input).toHaveCount(0, { timeout: 1500 });
+  await add.click();
+  await expect(input).toHaveValue("");
+  await input.fill("另一条批注");
+  await input.press("Control+Enter");
+  await root.getByTitle("编辑批注").click();
+  await input.fill("这次清空");
+  await bar.getByRole("button", { name: "清空" }).click();
+  await expect(bar).toHaveCount(0);
+  await expect(input).toHaveCount(0);
+});
+
+test("saved review comments keep their original context when the line changes", async ({ app }) => {
+  const { root, input } = await openSavedReview(app);
+  await app.evaluate(snapshot => {
+    Object.assign(window, { __E2E_GIT_SNAPSHOT__: snapshot });
+  }, notesSnapshot("第二版升级步骤"));
+  await app.getByTitle("刷新变更").click();
+  await expect(root.getByText("第二版升级步骤", { exact: true })).toBeVisible();
+  await root.getByTitle("编辑批注").click();
+  await expect(input).toHaveValue("只改根目录的步骤", { timeout: 1500 });
+  await expect(root.getByText(/此行已变化.*第一版升级步骤/)).toBeVisible();
+  await input.fill("补充原来的升级步骤");
+  await input.press("Control+Enter");
+  await app.getByRole("region", { name: "批注汇总操作栏" }).getByText("填入输入框").click();
+  await expect(composer(app)).toHaveValue(/第一版升级步骤[\s\S]*补充原来的升级步骤/);
+  await expect(composer(app)).not.toHaveValue(/第二版升级步骤/);
+});
 
 test("pane switcher hits text, row space and only the 26px plus at narrow and wide widths", async ({ app }) => {
   await app.locator('.pid-wb-topbar-controls [data-wb-tab="files"]').click();

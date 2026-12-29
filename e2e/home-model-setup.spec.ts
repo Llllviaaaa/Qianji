@@ -6,6 +6,7 @@ test("an empty home offers model settings and preserves the draft when a keyless
   let failConfigRead = false;
   let failSave = true;
   let saves = 0;
+  let promptAttempts = 0;
   // Only a successful save followed by a usable catalog may offer a return to chat.
   await page.routeWebSocket(/\/rpc(?:\?|$)/, socket => {
     const server = socket.connectToServer();
@@ -13,6 +14,11 @@ test("an empty home offers model settings and preserves the draft when a keyless
     socket.onMessage(message => {
       if (typeof message === "string") {
         const request = JSON.parse(message);
+        if (request.method === "session.prompt") {
+          promptAttempts++;
+          return socket.send(JSON.stringify({ jsonrpc: "2.0", id: request.id,
+            error: { code: -32602, message: "Session session-for-test has no model; set one first" } }));
+        }
         if (request.method === "provider.save") {
           saves++;
           if (failSave) {
@@ -88,7 +94,21 @@ test("an empty home offers model settings and preserves the draft when a keyless
   expect(saves).toBe(2);
   await back.click();
   await expect(composer(page)).toHaveValue("请帮我总结 notes.txt");
+  await page.screenshot({ path: test.info().outputPath("first-model-return.png") });
+  await expect(composer(page)).toBeFocused({ timeout: 2500 });
+  await page.keyboard.type("，只列待办");
+  await expect(composer(page)).toHaveValue("请帮我总结 notes.txt，只列待办");
   await expect(page.locator(".chip-project")).toHaveAttribute("title", "默认工作区（快速对话）");
   await expect(setup).toHaveCount(0);
+  expect(harness.provider.requests).toHaveLength(0);
+  expect(promptAttempts).toBe(0);
+  await composer(page).press("Enter");
+  await expect(page.getByText("消息未发送。请在输入框下方选择模型，再点发送。")).toBeVisible();
+  await expect(page.getByText(/session-for-test/)).toHaveCount(0);
+  await expect(composer(page)).toHaveValue("请帮我总结 notes.txt，只列待办");
+  await page.locator(".composer-card .model-combo").click();
+  const picker = page.getByRole("dialog", { name: "选择模型和思考等级" });
+  await expect(picker.getByRole("menuitemradio", { name: /local-first/ })).toBeVisible();
+  expect(promptAttempts).toBe(1);
   expect(harness.provider.requests).toHaveLength(0);
 });

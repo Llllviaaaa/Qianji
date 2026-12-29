@@ -430,11 +430,11 @@ export function ReviewDiffTab({
             ))}
           </div>}
           <div className="pid-wb-diff-list">
-            {preparedFiles.map(({ file, path, segments, stats, totalRows }, index) => {
+            {preparedFiles.map(({ file, path, segments, stats, totalRows }) => {
               const normalized = path.replace(/\\/g, "/");
               return (
                 <DiffFileCard
-                  key={`${index}:${file.oldPath}->${file.newPath}`}
+                  key={JSON.stringify([cwd, file.oldPath, file.newPath])}
                   cwd={cwd}
                   file={file}
                   path={path}

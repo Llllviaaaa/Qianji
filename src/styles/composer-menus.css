@@ -3,6 +3,12 @@
  * Authored in @layer components using authoritative `--qj-*` semantic tokens.
  */
 
+.codex-shot .model-combo[data-needs-choice="true"]:enabled {
+  background: var(--qj-brand-soft);
+  color: var(--qj-text-primary);
+  box-shadow: inset 0 0 0 1px var(--qj-border-strong);
+}
+
 .codex-shot .command-menu {
   position: absolute;
   left: 6px;
