@@ -2,6 +2,7 @@
 import { parseSlashCommandText } from "@qianji/protocol";
 import { slashReply } from "../lib/pluginSearchReply";
 import { describeError } from "../lib/errors";
+import { filterHiddenModels } from "../lib/modelProviders";
 import { clientContributions } from "../lib/clientContributions";
 import { buildPromptPayload, harnessRuntimes } from "../lib/harnessRuntime";
 import { requestOpenSettings } from "../lib/shellBridge";
@@ -389,7 +390,17 @@ export function createTranscriptSlice(set: SetState, get: GetState, ctx: StoreCo
       } catch (error) {
         if (optimistic) ctx.rollbackOptimisticPrompt(runtimeId);
         if (!wasStreaming && ctx.connectionVersion === connection && get().runtimeId === runtimeId) ctx.activeTurnStartedAt = null;
-        ctx.toast(describeError(error), "error");
+        const message = describeError(error);
+        // The host can confirm a missing selection even when the model list is populated.
+        if (/^Session \S+ has no model; set one first$/.test(message)) {
+          const { availableModels, settings, model } = get();
+          const choices = filterHiddenModels(availableModels, settings?.hiddenModels, model);
+          ctx.toast(choices.length
+            ? "消息未发送。请在输入框下方选择模型，再点发送。"
+            : "消息未发送。请先到设置的「模型」页添加或启用模型。", "warning");
+        } else {
+          ctx.toast(message, "error");
+        }
         return false;
       }
     },
