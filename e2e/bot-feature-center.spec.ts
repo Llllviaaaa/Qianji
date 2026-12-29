@@ -19,6 +19,29 @@ async function openCenter(app: Page) {
   };
 }
 
+test("a daily briefing keeps dates in its instructions without changing the schedule", async ({ app, harness }) => {
+  const ui = await openCenter(app);
+  await ui.row("schedule").getByRole("button", { name: "管理任务" }).click();
+  const modal = app.getByTestId("bot-scheduled-modal");
+  const input = modal.getByTestId("bot-scheduled-nl-input");
+  await input.fill("每天早上9点帮我整理今天的待办");
+  await expect(modal).toContainText("已识别");
+  await app.screenshot({ path: test.info().outputPath("schedule.png"), animations: "disabled" });
+  await expect(modal).toContainText("已识别：每天 09:00");
+  const create = modal.getByRole("button", { name: "立即创建" });
+  await input.fill("明天开始每天9点整理会议");
+  await expect(create).toBeDisabled();
+  await input.fill("每天早上9点帮我整理今天的待办");
+  await create.click();
+  await expect(modal).toContainText("已定时");
+  await expect(modal).toContainText("帮我整理今天的待办");
+  await app.screenshot({ path: test.info().outputPath("schedule-saved.png"), animations: "disabled" });
+  expect(harness.host.host.ctx.schedule.list()).toHaveLength(0);
+  expect(harness.host.botHost.ctx.schedule.list()).toContainEqual(expect.objectContaining({
+    scope: "bot", enabled: true, frequency: "daily", hour: 9, minute: 0, prompt: "帮我整理今天的待办",
+  }));
+});
+
 test("feature center previews, cancels and applies a whole Bot group, reflecting the real advanced switches", async ({ app }) => {
   const ui = await openCenter(app);
   const tasks = ui.center.getByRole("region", { name: "计划与任务" });

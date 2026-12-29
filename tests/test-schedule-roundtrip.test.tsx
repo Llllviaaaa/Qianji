@@ -96,7 +96,35 @@ describe("Bot schedule requests", () => {
     });
   });
 
-  it.each(["开会", "每天25点打卡", "每天10:99检查", "每2分钟打卡", "下周一早上九点开会"])("does not create an unrelated daily task for %s", (nlText) => {
+  it.each([
+    ["每天早上9点帮我整理今天的待办", "daily", 9, "帮我整理今天的待办"],
+    ["每周五下午5点汇总下周一的日程", "weekly", 17, "汇总下周一的日程"],
+    ["每个工作日早上八点检查明天的会议", "weekdays", 8, "检查明天的会议"],
+    ["每天9点列出2小时后开始的会议", "daily", 9, "列出2小时后开始的会议"],
+    ["每天9点通知我今天3pm的安排", "daily", 9, "通知我今天3pm的安排"],
+    ["明天上午9点汇总今天的会议", "once", 9, "汇总今天的会议"],
+    ["每小时整理2小时后到期的事项", "hourly", 0, "整理2小时后到期的事项"],
+    ["每天早上9点汇总每15分钟的记录", "daily", 9, "汇总每15分钟的记录"],
+  ] as const)("preserves the briefing text in %s", (input, frequency, hour, cleanPrompt) => {
+    expect(parseNaturalScheduleInput(input, now)).toMatchObject({ matched: true, frequency, hour, cleanPrompt });
+  });
+
+  it.each([
+    ["把明天9点的会议半小时后提醒我", "把明天9点的会议提醒我"],
+    ["请整理今天上午10点的会议记录，30分钟后发给我", "请整理今天上午10点的会议记录，发给我"],
+  ])("keeps the event date in a delayed reminder: %s", (input, cleanPrompt) => {
+    expect(parseNaturalScheduleInput(input, now)).toMatchObject({
+      matched: true, frequency: "once", runAt: now + 30 * 60_000, cleanPrompt,
+    });
+  });
+
+  it.each([
+    "开会", "每天25点打卡", "每天10:99检查", "每2分钟打卡", "下周一早上九点开会",
+    "明天开始每天9点整理会议", "请每周一和周五上午9点打卡", "每天9点和下午5点打卡",
+    "每周一上午9点、周三上午10点分别提醒我开会", "明天9点和后天10点各提醒我",
+    "半小时后和一小时后提醒我", "每小时和每天9点打卡", "每天整理9点的会议",
+    "明天9点开始每天9点打卡", "2小时后开始每天9点打卡",
+  ])("does not create an unrelated daily task for %s", (nlText) => {
     expect(parseNaturalScheduleInput(nlText, now).matched).toBe(false);
     const html = renderToStaticMarkup(createElement(BotScheduledNlQuickBar, {
       nlText, onChangeNlText: () => undefined, onQuickCreate: () => undefined, onOpenAdvanced: () => undefined,

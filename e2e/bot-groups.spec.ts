@@ -49,6 +49,20 @@ test("a group chat: make one, the first Bot answers, @ completes a name and call
   await expect(said.last()).toContainText("千机 收到");
   await expect(said).toHaveCount(2);
 
+  const mentions = chat.getByRole("listbox", { name: "提及" });
+  await box.fill("@");
+  await expect(mentions).toBeVisible();
+  await box.press("Shift+Enter");
+  await app.screenshot({ path: test.info().outputPath("mention.png"), animations: "disabled" });
+  await expect(box).toHaveValue("@\n");
+  await box.fill("@代");
+  await expect(mentions).toBeVisible();
+  await box.press("Escape");
+  await expect(mentions).toBeHidden();
+  await expect(box).toHaveValue("@代");
+  await expect(box).toBeFocused();
+  await expect(said).toHaveCount(2);
+  await box.fill("");
   await box.pressSequentially("@代");
   await expect(chat.getByRole("option", { name: "@代码审查" })).toBeVisible();
   await box.press("Enter");

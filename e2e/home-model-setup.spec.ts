@@ -88,6 +88,10 @@ test("an empty home offers model settings and preserves the draft when a keyless
   expect(saves).toBe(2);
   await back.click();
   await expect(composer(page)).toHaveValue("请帮我总结 notes.txt");
+  await page.screenshot({ path: test.info().outputPath("first-model-return.png") });
+  await expect(composer(page)).toBeFocused({ timeout: 2500 });
+  await page.keyboard.type("，只列待办");
+  await expect(composer(page)).toHaveValue("请帮我总结 notes.txt，只列待办");
   await expect(page.locator(".chip-project")).toHaveAttribute("title", "默认工作区（快速对话）");
   await expect(setup).toHaveCount(0);
   expect(harness.provider.requests).toHaveLength(0);

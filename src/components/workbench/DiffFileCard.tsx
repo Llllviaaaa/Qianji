@@ -1,5 +1,4 @@
-import { matchesReviewPath } from "@qianji/protocol";
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 import { ChevronDown, ChevronRight, FileCode2, Minus, Plus, RotateCcw } from "lucide-react";
 import type { CodeReviewComment } from "@qianji/protocol";
 import type { ParsedDiffFile } from "@qianji/protocol";
@@ -20,7 +19,6 @@ export interface ComposingCommentTarget {
   side: "new" | "old";
   lineText: string;
   editingId?: string;
-  initialValue?: string;
 }
 
 export interface DiffFileCardProps {
@@ -74,7 +72,15 @@ export function DiffFileCard({
   onCancelCompose,
   onDeleteDraft,
 }: DiffFileCardProps) {
-  const fileDrafts = draftComments.filter((item) => matchesReviewPath(item.file, path));
+  // Unfinished text stays local to this file, out of the saved comments that can be sent.
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const discardDraft = (key: string) => setDrafts(previous => {
+    const next = { ...previous };
+    delete next[key];
+    return next;
+  });
+  // User comments already have the exact diff path. Suffix matching is only for AI findings.
+  const fileDrafts = draftComments.filter((item) => item.file === path);
   const { byLine: aiByLine, fileLevel: aiFileLevel } = partitionAiCommentsForFile(aiComments, path);
 
   const displayedNewLines = new Set<number>();
@@ -199,11 +205,21 @@ export function DiffFileCard({
                     const lineDrafts = canComment
                       ? fileDrafts.filter((item) => item.line === rowLine && item.side === rowSide)
                       : [];
+                    // An edit follows its saved comment until deletion, clearing or successful delivery.
+                    const editingDraft = composingTarget?.editingId === undefined
+                      ? undefined
+                      : lineDrafts.find(item => item.id === composingTarget.editingId);
                     const isComposingHere = canComment
                       && composingTarget !== null
-                      && matchesReviewPath(composingTarget.file, path)
+                      && composingTarget.file === path
                       && composingTarget.line === rowLine
-                      && composingTarget.side === rowSide;
+                      && composingTarget.side === rowSide
+                      && (composingTarget.editingId === undefined
+                        ? composingTarget.lineText === row.text
+                        : editingDraft !== undefined);
+                    const draftKey = isComposingHere
+                      ? JSON.stringify([rowLine, rowSide, composingTarget.lineText, composingTarget.editingId])
+                      : "";
 
                     return (
                       <Fragment key={`r-${segIndex}-${rowIndex}`}>
@@ -246,13 +262,13 @@ export function DiffFileCard({
                           <UserDraftCommentCard
                             key={draft.id}
                             comment={draft}
+                            lineChanged={draft.lineText !== row.text}
                             onEdit={() => onStartCompose({
                               file: draft.file,
                               line: draft.line,
                               side: draft.side,
                               lineText: draft.lineText,
                               editingId: draft.id,
-                              initialValue: draft.body,
                             })}
                             onDelete={() => onDeleteDraft(draft.id)}
                           />
@@ -262,9 +278,16 @@ export function DiffFileCard({
                             file={path}
                             line={rowLine}
                             side={rowSide}
-                            initialValue={composingTarget.initialValue}
-                            onSave={(body) => onSaveDraft(body, rowLine, rowSide, row.text, composingTarget.editingId)}
-                            onCancel={onCancelCompose}
+                            body={drafts[draftKey] ?? editingDraft?.body ?? ""}
+                            onChange={(text) => setDrafts(prev => ({ ...prev, [draftKey]: text }))}
+                            onSave={(body) => {
+                              onSaveDraft(body, rowLine, rowSide, composingTarget.lineText, composingTarget.editingId);
+                              discardDraft(draftKey);
+                            }}
+                            onCancel={() => {
+                              discardDraft(draftKey);
+                              onCancelCompose();
+                            }}
                           />
                         )}
                       </Fragment>

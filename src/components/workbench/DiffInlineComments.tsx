@@ -30,7 +30,8 @@ export interface InlineCommentComposerProps {
   file: string;
   line: number;
   side: "new" | "old";
-  initialValue?: string;
+  body: string;
+  onChange: (body: string) => void;
   onSave: (body: string) => void;
   onCancel: () => void;
 }
@@ -39,12 +40,11 @@ export function InlineCommentComposer({
   file,
   line,
   side,
-  initialValue = "",
+  body,
+  onChange,
   onSave,
   onCancel,
 }: InlineCommentComposerProps) {
-  const [body, setBody] = useState(initialValue);
-
   const submit = () => {
     const trimmed = body.trim();
     if (!trimmed) return;
@@ -52,6 +52,7 @@ export function InlineCommentComposer({
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
     if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
       event.preventDefault();
       submit();
@@ -83,7 +84,7 @@ export function InlineCommentComposer({
         className="pid-wb-inline-comment-input"
         placeholder="描述希望 Agent 修改的内容（Ctrl+Enter 保存）…"
         value={body}
-        onChange={(event) => setBody(event.target.value)}
+        onChange={(event) => onChange(event.target.value)}
         onKeyDown={handleKeyDown}
       />
       <div className="pid-wb-inline-comment-actions">
@@ -106,11 +107,12 @@ export function InlineCommentComposer({
 
 export interface UserDraftCommentCardProps {
   comment: DraftDiffComment;
+  lineChanged: boolean;
   onEdit: () => void;
   onDelete: () => void;
 }
 
-export function UserDraftCommentCard({ comment, onEdit, onDelete }: UserDraftCommentCardProps) {
+export function UserDraftCommentCard({ comment, lineChanged, onEdit, onDelete }: UserDraftCommentCardProps) {
   return (
     <div className="pid-wb-inline-comment-box is-user">
       <div className="pid-wb-inline-comment-head">
@@ -127,6 +129,11 @@ export function UserDraftCommentCard({ comment, onEdit, onDelete }: UserDraftCom
           </button>
         </div>
       </div>
+      {lineChanged && (
+        <p className="pid-wb-inline-comment-body [overflow-wrap:anywhere]">
+          此行已变化，批注仍引用原文「{comment.lineText.trim() ? comment.lineText : "空白行"}」
+        </p>
+      )}
       <p className="pid-wb-inline-comment-body">{comment.body}</p>
     </div>
   );
