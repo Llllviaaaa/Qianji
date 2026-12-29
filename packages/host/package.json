@@ -46,7 +46,7 @@
     "@qianji/tool-output": "*",
     "@qianji/tools": "*",
     "@qianji/ui": "*",
-    "ws": "^8.23.3"
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "@qianji/testkit": "*"

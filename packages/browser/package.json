@@ -16,6 +16,6 @@
     "@qianji/session": "*",
     "@qianji/tools": "*",
     "@qianji/ui": "*",
-    "playwright-core": "1.66.0"
+    "playwright-core": "1.66.1"
   }
 }
