@@ -12,6 +12,7 @@ import { featuresOf, visibleBotUi, visibleSnapshot, type BotFeature, type BotSna
 import type { AttachmentPayload, SessionServiceSnapshot } from "@qianji/client";
 import { createReactiveStore, useStoreValue } from "@qianji/client-store";
 import { FALLBACK_BOT_SNAPSHOT } from "./botFallbackData";
+import { saveBotDrafts } from "./botDraftStorage";
 import { readBotFolds, withBotsFolded, type BotFolds } from "./botFoldsModel";
 import { createSessionView, type BotSessionView } from "./botSessionsModel";
 
@@ -251,7 +252,9 @@ export const botUiStore: typeof rawUi = {
     const state = typeof next === "function" ? next(rawUi.get()) : next;
     const flags = featuresOf(rawData.get());
     const visible = visibleConnectorUi(Object.values(flags).every(Boolean) ? state : visibleBotUi(state, flags), rawData.get());
-    rawUi.set(visibleAccountUi(visible, rawData.get(), rawUi.get()));
+    const result = visibleAccountUi(visible, rawData.get(), rawUi.get());
+    saveBotDrafts(rawUi.get(), result);
+    rawUi.set(result);
   },
 };
 export const botDataStore: typeof rawData = {

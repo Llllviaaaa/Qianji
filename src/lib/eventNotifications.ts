@@ -1,4 +1,5 @@
-import type { ExtensionUIRequest } from "../types";
+import { redactSensitiveText, sameLocalPath, sessionTitlePreview } from "@qianji/protocol";
+import type { ExtensionUIRequest, SessionInfo } from "../types";
 import type { NotificationDraft } from "./notificationCenter";
 import { headlineForUiRequest, isPermissionEnvelopeRequest } from "./batchAsk";
 
@@ -37,11 +38,29 @@ export interface NotificationPlan {
 export interface SessionContext {
   cwd: string;
   sessionFile: string | null;
-  /** Session name in the foreground; unused for background runtimes. */
   sessionName?: string | null;
+  firstMessage?: string;
+  sessions?: readonly SessionInfo[];
 }
 
-const COMPLETED_BODY = "本地编码任务已完成，可以开始检查。";
+const TURN_TITLES = {
+  done: "任务已完成",
+  error: "任务失败",
+  aborted: "任务已停止",
+  "max-turns": "任务未完成，已达轮次上限",
+  unknown: "任务状态待确认",
+} as const;
+
+function sessionLabel(context: SessionContext): string {
+  const session = context.sessionFile
+    ? context.sessions?.find((item) => sameLocalPath(item.file, context.sessionFile))
+    : undefined;
+  const label = sessionTitlePreview({
+    name: context.sessionName || session?.name,
+    firstMessage: session?.firstMessage || context.firstMessage,
+  });
+  return redactSensitiveText(label).slice(0, 120);
+}
 
 /** Last path segment of a workspace, which is what the user calls the project. */
 export function projectLabelFromCwd(cwd: string): string {
@@ -52,21 +71,27 @@ export function completionNotification(
   runtimeId: string,
   context: SessionContext,
   background: boolean,
+  result: string | undefined,
 ): NotificationPlan {
-  const body = background
-    ? projectLabelFromCwd(context.cwd)
-    : context.sessionName || COMPLETED_BODY;
+  // A reconnect can settle a turn without replaying its terminal delta.
+  const outcome = result === "done" || result === "error" || result === "aborted" || result === "max-turns"
+    ? result : "unknown";
+  const title = TURN_TITLES[outcome];
+  const label = sessionLabel(context);
+  const project = redactSensitiveText(projectLabelFromCwd(context.cwd));
+  const body = background ? [label, project].filter(Boolean).join(" · ") : label || "打开对话查看详情。";
   return {
     draft: {
       id: `${runtimeId}:completion:${Date.now()}`,
       kind: "completion",
-      title: "任务已完成",
+      outcome,
+      title,
       body,
       cwd: context.cwd,
       sessionFile: context.sessionFile,
     },
-    osTitle: background ? "后台任务已完成" : "任务已完成",
-    osBody: body,
+    osTitle: background ? `后台${title}` : title,
+    osBody: "打开千机查看详情。",
     requiresApproval: false,
   };
 }
@@ -101,8 +126,8 @@ export function uiRequestNotification(
       cwd: context.cwd,
       sessionFile: context.sessionFile,
     },
-    osTitle: background ? "后台任务等待审批" : "任务需要审批",
-    osBody: title,
+    osTitle: isPerm ? (background ? "后台任务等待审批" : "任务需要审批") : "任务需要输入",
+    osBody: body,
     requiresApproval: true,
   };
 }

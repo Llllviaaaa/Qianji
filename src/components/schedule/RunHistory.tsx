@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { AlertCircle, CheckCircle2, ChevronDown, ChevronRight, CircleDashed, Clock3, Copy, LoaderCircle, MessageSquare } from "lucide-react";
 import type { ScheduledRunRecord } from "../../types";
 import { describeError } from "../../lib/errors";
@@ -17,6 +16,8 @@ interface HistoryProps {
   defaultWorkspace: string;
   onOpenSession: (cwd: string, sessionFile: string) => void;
   expandedId: string | null;
+  issuesOnly: boolean;
+  onIssuesOnlyChange: (issuesOnly: boolean) => void;
   onExpand: (id: string | null) => void;
 }
 
@@ -29,15 +30,16 @@ async function copyOutput(value: string) {
   }
 }
 
-export function RunHistory({ runs, defaultWorkspace, onOpenSession, expandedId, onExpand }: HistoryProps) {
-  const [issuesOnly, setIssuesOnly] = useState(false);
+export function RunHistory({
+  runs, defaultWorkspace, onOpenSession, expandedId, onExpand, issuesOnly, onIssuesOnlyChange,
+}: HistoryProps) {
   const visible = issuesOnly ? runs.filter(run => needsAttention(run.status)) : runs;
   return (
     <section className="scheduled-run-history" aria-label="运行记录">
       <header>
         <div><h2>运行记录</h2><span>{runs.length ? `最近 ${runs.length} 次` : "暂无记录"}</span></div>
         {runs.length > 0 && <label><input type="checkbox" checked={issuesOnly}
-          onChange={e => setIssuesOnly(e.target.checked)} />只看异常</label>}
+          onChange={e => onIssuesOnlyChange(e.target.checked)} />只看异常</label>}
       </header>
       {!visible.length && <div className="scheduled-run-empty">
         <Clock3 size={17} /><span>{runs.length ? "最近没有失败、超时或中断的记录" : "任务运行后会在这里显示结果"}</span>

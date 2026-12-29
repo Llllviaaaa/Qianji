@@ -235,7 +235,7 @@ describe("Qianji Swarm v3 — Pure Shell Chrome, Unified Workbench Nav, Markdown
     }
   });
 
-  it("removes sidebar.sessionRow sub-chips, composer.toolbar 蜂群 button, and composer-queue 条待处理 bar", async () => {
+  it("omits Swarm chrome and the legacy queue bar while retaining the user's own follow-up controls", async () => {
     const found = DEFAULT_BUILTIN_FEATURE_PLUGINS.find((p) => p.id === SWARM_PLUGIN_ID);
     expect(found?.defaultEnabled).toBe(true);
     expect(resolvePaneTitle("swarm", undefined)).toBe("蜂群");
@@ -271,7 +271,9 @@ describe("Qianji Swarm v3 — Pure Shell Chrome, Unified Workbench Nav, Markdown
     expect(html).not.toContain("swarm-session-chip-");
     expect(html).not.toContain('data-testid="swarm-composer-mode-toggle"');
     expect(html).not.toContain("composer-queue");
-    expect(html).not.toContain("补充一条队列消息");
+    expect(html).toContain('aria-label="待发送的追问"');
+    expect(html.match(/补充一条队列消息<\/span>/g)).toHaveLength(1);
+    expect(html).toContain('aria-label="移除追问"');
     expect(html).not.toContain("条待处理");
   });
 

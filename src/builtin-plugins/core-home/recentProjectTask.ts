@@ -12,13 +12,13 @@ export function taskTimestamp(session: Session): number {
 
 /** The catalog already omits archived sessions and subagents. Never fall back
  * to another project when a user has just opened an empty workspace. */
-export function recentProjectTask(sessions: readonly Session[], cwd: string): Session | undefined {
+export function recentProjectTask(sessions: readonly Session[], cwd: string, include?: (session: Session) => boolean): Session | undefined {
   if (!cwd.trim()) return;
   let latest: Session | undefined;
   let time = -1;
   for (const session of sessions) {
     if (session.messageCount <= 0 || !session.file.trim() || session.file.startsWith("bot-harness:")
-      || !sameLocalPath(session.cwd, cwd)) continue;
+      || !sameLocalPath(session.cwd, cwd) || (include && !include(session))) continue;
     const stamp = taskTimestamp(session);
     if (stamp > time) {
       latest = session;

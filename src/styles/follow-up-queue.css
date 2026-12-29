@@ -1,0 +1,49 @@
+.qj-follow-up-queue {
+  margin: 0 0 6px;
+  padding: 3px 6px 3px 12px;
+  max-height: min(136px, 20vh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--qj-bg-subtle);
+  border: 1px solid var(--qj-border-default);
+  border-radius: var(--qj-radius-lg);
+  font-size: var(--qj-fs-sm);
+  color: var(--qj-text-primary);
+}
+
+.qj-follow-up-queue li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.qj-follow-up-status {
+  color: var(--qj-text-secondary);
+}
+
+.qj-follow-up-queue [data-paused] .qj-follow-up-status {
+  color: var(--qj-status-warning);
+}
+
+.qj-follow-up-preview {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.qj-follow-up-queue button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  min-height: 30px;
+  padding: 0 6px;
+  border-radius: var(--qj-radius-md);
+  color: var(--qj-text-secondary);
+}
+
+.qj-follow-up-queue button:hover:not(:disabled) {
+  background: var(--qj-bg-hover);
+  color: var(--qj-text-primary);
+}

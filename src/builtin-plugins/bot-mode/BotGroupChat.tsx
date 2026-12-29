@@ -12,6 +12,7 @@ import { useStoreValue } from "@qianji/client-store";
 import { BotCompanionAvatar } from "./BotAvatarArt";
 import { stripBotThinking } from "./botChatMessageFilter";
 import { BotGroupDialog } from "./BotGroupDialog";
+import { groupDraft, imageDrafts, restoredGroupText, saveGroupDraft } from "./botDraftStorage";
 import { MessageImages, PendingImages, readGroupImages } from "./BotGroupImages";
 import { groupMuteKey, setReplyMuted, useReplyMuted } from "./botReplyNotices";
 import { botGroupFocusStore, mentionAt, replyKey, replyOfKey, replyOptions, useBotGroupView } from "./botGroups";
@@ -104,10 +105,6 @@ function LiveReply(props: {
   );
 }
 
-/** What was typed or added in each group and not sent, kept while Qianji runs. */
-const drafts = new Map<string, string>();
-const imageDrafts = new Map<string, BotGroupImageUpload[]>();
-
 function Composer(props: {
   readonly groupId: string;
   readonly names: readonly string[];
@@ -116,10 +113,9 @@ function Composer(props: {
   readonly onError: (message: string) => void;
   readonly onStop: () => void;
 }): ReactElement {
-  const [text, setDraft] = useState(() => drafts.get(props.groupId) ?? "");
+  const [text, setDraft] = useState(() => groupDraft(props.groupId));
   const setText = (next: string) => {
-    if (next === "") drafts.delete(props.groupId);
-    else drafts.set(props.groupId, next);
+    saveGroupDraft(props.groupId, next);
     setDraft(next);
   };
   const [caret, setCaret] = useState(text.length);
@@ -171,7 +167,7 @@ function Composer(props: {
     void props.onSend(value, sending).then((sent) => {
       if (sent) return;
       // Put it back ahead of whatever was typed or added since
-      const typed = drafts.get(props.groupId) ?? "";
+      const typed = groupDraft(props.groupId);
       setText(typed === "" ? value : `${value}\n${typed}`);
       setImages([...sending, ...(imageDrafts.get(props.groupId) ?? [])].slice(0, BOT_GROUP_IMAGE_LIMIT));
     });
@@ -204,6 +200,9 @@ function Composer(props: {
         addFiles([...e.dataTransfer.files]);
       }}
     >
+      {restoredGroupText(props.groupId) && (
+        <small role="status" className="qj-bot-group-pending">只恢复了草稿文字。发送前请重新添加需要的图片。</small>
+      )}
       <PendingImages images={images} onRemove={(i) => setImages(images.filter((_, at) => at !== i))} />
       {choices.length > 0 && (
         <ul className="qj-bot-group-mentions" role="listbox" aria-label="提及">
@@ -305,6 +304,7 @@ export function BotGroupChat(props: { readonly ctx?: Context; readonly groupId: 
 
   if (!group || group.id !== props.groupId) return <div className="qj-bot-group" data-testid="bot-group-chat" />;
   const inUse = roster.filter((b) => !b.archived && b.loadError === undefined);
+  const primary = roster.find((bot) => bot.isPrimary);
   // Archived members stay in the group, marked, but cannot be called on
   const members = group.memberIds.flatMap((id) => roster.filter((b) => b.id === id))
     .map((m) => (m.archived ? { ...m, displayName: `${m.displayName}（已归档）` } : m));
@@ -380,7 +380,7 @@ export function BotGroupChat(props: { readonly ctx?: Context; readonly groupId: 
       </div>
 
       <Composer
-        key={group.id}
+        key={JSON.stringify([primary?.mainSessionId, primary?.botCwd, group.id])}
         groupId={group.id}
         names={callable.map((m) => m.displayName)}
         busy={busy}

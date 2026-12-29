@@ -27,6 +27,7 @@
 @import "./intelligent-ui.css" layer(components);
 @import "./ui-primitives.css" layer(components);
 @import "./composer-menus.css" layer(components);
+@import "./follow-up-queue.css" layer(components);
 @import "../components/composer/composerInput.css" layer(components);
 @import "./home.css" layer(components);
 @import "./motion.css" layer(components);

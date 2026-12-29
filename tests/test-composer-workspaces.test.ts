@@ -33,6 +33,21 @@ describe("workspace-bound Home drafts", () => {
     useAppStore.setState(initial, true);
   });
 
+  it("reports unsent content for the correct session without claiming pending sends", () => {
+    const composer = root.composerService;
+    composer.setDraft(" ", "one");
+    expect(composer.hasUnsentDraft("harness:one")).toBe(false);
+    composer.addAttachments([attachment], "one");
+    expect(composer.hasUnsentDraft("harness:one")).toBe(true);
+    expect(composer.hasUnsentDraft("two")).toBe(false);
+    const release = composer.acquireDraftSend("one");
+    expect(composer.hasUnsentDraft("one")).toBe(false);
+    release?.();
+    expect(composer.hasUnsentDraft("one")).toBe(true);
+    composer.prepareDraftCommit("one")();
+    expect(composer.hasUnsentDraft("one")).toBe(false);
+  });
+
   it("changes the Home scope immediately, before the preview runtime catches up", () => {
     const { workspaceService: ws, composerService: composer } = root;
     ws.syncDraftWorkspace(alpha);

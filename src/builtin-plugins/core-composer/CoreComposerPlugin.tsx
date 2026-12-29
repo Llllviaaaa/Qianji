@@ -43,6 +43,7 @@ import {
 import { MentionPendingContext } from "./mentionPending";
 import { formatSendShortcutHint } from "./composerKeys";
 import { CoreComposerBreadcrumb } from "./CoreComposerControls";
+import { FollowUpQueue } from "./FollowUpQueue";
 import { useDismissComposerMenu } from "./useDismissComposerMenu";
 
 const EMPTY_ATTACHMENTS: readonly AttachmentPayload[] = [];
@@ -273,6 +274,15 @@ export function CoreComposerMain({
       <div className="composer-dock-banners">
         {renderSlot("composer.banners", baseChildProps)}
       </div>
+
+      {isInlineVariant && !isolated && composerService && composerSnap?.managedFollowUpQueue?.length ? (
+        <FollowUpQueue
+          items={composerSnap.managedFollowUpQueue}
+          service={composerService}
+          streaming={isStreaming}
+          disabled={connecting || disconnected || isSwitchingModel || composerSnap.sending || sessionState?.retryStatus === "正在停止…"}
+        />
+      ) : null}
 
       <div
         className={`composer-card unified ${showWorkspaceChips ? "with-chips" : "follow-up"}`}

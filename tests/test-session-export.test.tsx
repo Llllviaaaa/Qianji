@@ -6,7 +6,7 @@ import { verifyPluginDirectory } from "../packages/host/src/plugin-verify.ts";
 import { apply, Preview } from "../plugins/session-export/client.tsx";
 import { renderDocument } from "../plugins/session-export/html.ts";
 import {
-  collectTranscript, protectText, sameTranscript, selectTranscript,
+  collectTranscript, lastCompleteReply, protectText, sameTranscript, selectTranscript,
 } from "../plugins/session-export/transcript.ts";
 
 const open = vi.hoisted(() => vi.fn());
@@ -122,6 +122,31 @@ describe("独立会话 HTML 导出", () => {
     expect(sameTranscript(source, masked)).toBe(false);
     expect(sameTranscript(source, selected)).toBe(false);
     expect(sameTranscript(source, { ...source, title: "renamed" })).toBe(false);
+  });
+
+  it("shares only the last complete selected reply, without prompts, a generated title or source numbering", () => {
+    const source = collectTranscript("内部标题", [
+      user("内部初稿"), assistant("内部第一版"), user("内部提问"), assistant("定稿 <正文> 代号"),
+      user("内部改稿"), assistant("内部已排除"),
+      user("内部未完"), { ...assistant("内部截断"), stopReason: "length" },
+      user("内部取消"), { ...assistant("内部中止"), isAborted: true },
+      user("内部工具"), { ...assistant("内部进度"), stopReason: "toolUse" },
+    ]);
+    const selected = selectTranscript(source, new Set([3]), ["代号"]);
+    const reply = lastCompleteReply(selected);
+    expect(reply.turns).toEqual([{ number: 1, passages: [
+      { role: "assistant", timestamp: stamp + 5000, text: "定稿 <正文> [已隐藏]" },
+    ] }]);
+    const html = renderDocument(reply, stamp);
+    expect(html).toContain("<title>千机回复</title>");
+    expect(html).toContain("定稿 &lt;正文&gt; [已隐藏]");
+    expect(html).not.toMatch(/内部|代号|<nav|<time|turn-\d|轮对话/);
+    const remasked = renderDocument(selectTranscript(reply, new Set(), ["定稿"]), stamp);
+    expect(remasked).not.toMatch(/定稿|<nav|<time|turn-\d/);
+    expect(lastCompleteReply(selectTranscript(selected, new Set([1, 2]), [])).turns).toHaveLength(0);
+    expect(renderDocument(source, stamp)).toContain("内部截断");
+    expect(sameTranscript(collectTranscript("", [assistant("文本")]),
+      collectTranscript("", [{ ...assistant("文本"), stopReason: "length" }]))).toBe(false);
   });
 
   it("does not expose save controls during streaming or without text, and paginates long conversations", () => {

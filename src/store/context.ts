@@ -9,7 +9,7 @@ import type { StoreApi } from "zustand";
 import { describeError } from "../lib/errors";
 import { agent } from "../lib/agent";
 import { buildPromptPayload, HARNESS_SESSION_PREFIX, harnessRuntimes } from "../lib/harnessRuntime";
-import { insertManagedQueueItem } from "../lib/managedQueue";
+import { insertManagedQueueItem, removeManagedQueueItem } from "../lib/managedQueue";
 import { persistModelCatalog } from "../lib/modelCatalogCache";
 import { sameLocalPath } from "@qianji/protocol";
 import { customThinkingLevelsForModel, mergeThinkingLevels, modelThinkingKey } from "../lib/thinkingLevels";
@@ -212,20 +212,42 @@ export class StoreContext {
     if (this.get().runtimeId === runtimeId) this.set({ managedFollowUpQueue: queue });
   };
 
+  pauseManagedFollowUps = (runtimeId: string) => {
+    const queue = this.managedFollowUpsByRuntime.get(runtimeId);
+    if (queue?.some((item) => !item.paused)) {
+      this.setManagedQueueForRuntime(runtimeId, queue.map((item) => ({ ...item, paused: true })));
+    }
+  };
+
+  steerManagedFollowUp = async (id: string) => {
+    const runtimeId = this.get().runtimeId;
+    if (!runtimeId || this.suppressManagedDrainFor.has(runtimeId)) return;
+    const removed = removeManagedQueueItem(this.managedFollowUpsByRuntime.get(runtimeId) ?? [], id);
+    if (!removed.item) return;
+    this.setManagedQueueForRuntime(runtimeId, removed.queue);
+    const sent = await this.get().sendMessage(removed.item.text, removed.item.attachments, "steer");
+    if (!sent) {
+      const latest = this.managedFollowUpsByRuntime.get(runtimeId) ?? [];
+      this.setManagedQueueForRuntime(runtimeId, insertManagedQueueItem(latest, { ...removed.item, paused: true }, removed.index));
+    }
+  };
+
   drainManagedFollowUp = async (runtimeId: string) => {
-    if (this.suppressManagedDrainFor.delete(runtimeId)) return;
+    if (this.suppressManagedDrainFor.has(runtimeId)) return;
     if (this.managedDrainInFlight.has(runtimeId)) return;
     const queue = this.managedFollowUpsByRuntime.get(runtimeId) ?? [];
-    const next = queue[0];
+    const next = queue.find((item) => !item.paused);
     if (!next) return;
 
     this.managedDrainInFlight.add(runtimeId);
-    this.setManagedQueueForRuntime(runtimeId, queue.slice(1));
+    const removed = removeManagedQueueItem(queue, next.id);
+    this.setManagedQueueForRuntime(runtimeId, removed.queue);
     try {
       await harnessRuntimes.prompt(runtimeId, buildPromptPayload(next.text, next.attachments));
     } catch (error) {
       const current = this.managedFollowUpsByRuntime.get(runtimeId) ?? [];
-      this.setManagedQueueForRuntime(runtimeId, insertManagedQueueItem(current, next, 0));
+      this.setManagedQueueForRuntime(runtimeId, insertManagedQueueItem(current, next, removed.index));
+      this.pauseManagedFollowUps(runtimeId);
       if (this.get().runtimeId === runtimeId) {
         this.toast(`发送待处理消息失败：${describeError(error)}`, "error");
       }

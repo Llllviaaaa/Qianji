@@ -1,8 +1,32 @@
-import { useContext, useState } from "react";
+import { createContext, useCallback, useContext, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useFrontendService, useNavigationState } from "@qianji/client";
+import { localPathKey } from "@qianji/protocol";
 import { Archive, Check, MoreHorizontal, Pencil, Pin, X } from "lucide-react";
 import type { SidebarSessionRowSlotProps, SlotComponentProps } from "@qianji/client-slots";
 import { SidebarMatch, SidebarQuery, SidebarResultExcerpt } from "./sidebarSearch";
 import { compactRelativeTime, formatSessionTitle } from "./sidebarHelpers";
+
+const outcomeLabels = { done: "新回复", error: "失败", aborted: "已停止", "max-turns": "未完成", unknown: "待核对" };
+type Outcome = keyof typeof outcomeLabels;
+const UnreadTurns = createContext<ReadonlyMap<string, Outcome>>(new Map());
+
+export function SidebarUnreadTurns({ children, ctx }: {
+  children: ReactNode;
+  ctx: SlotComponentProps<SidebarSessionRowSlotProps, "root">["ctx"];
+}) {
+  const notifications = useNavigationState(ctx)?.notifications;
+  const outcomes = useMemo(() => {
+    const latest = new Map<string, Outcome>();
+    // The notification center returns newest first and removes notices when viewed.
+    for (const notice of notifications ?? []) {
+      if (notice.read || !notice.sessionFile || notice.kind !== "completion" || !notice.outcome) continue;
+      const key = localPathKey(notice.sessionFile);
+      if (!latest.has(key)) latest.set(key, notice.outcome);
+    }
+    return latest;
+  }, [notifications]);
+  return <UnreadTurns.Provider value={outcomes}>{children}</UnreadTurns.Provider>;
+}
 
 export function CoreSidebarSessionRow(props: SlotComponentProps<SidebarSessionRowSlotProps, "root">) {
   const {
@@ -30,6 +54,12 @@ export function CoreSidebarSessionRow(props: SlotComponentProps<SidebarSessionRo
   const [localEditing, setLocalEditing] = useState(false);
   const [localDraft, setLocalDraft] = useState("");
   const searching = useContext(SidebarQuery) !== "";
+  const composer = useFrontendService("composerService", props.ctx);
+  const sessionKey = session.sessionId || session.file;
+  const subscribe = useCallback((listener: () => void) => composer?.subscribe(listener) ?? (() => {}), [composer]);
+  const hasDraft = useSyncExternalStore(subscribe, () => !active && Boolean(composer?.hasUnsentDraft(sessionKey)), () => false);
+  const unread = useContext(UnreadTurns).get(localPathKey(session.file));
+  const outcome = !active && !running ? unread : undefined;
   const title = formatSessionTitle(session);
   const isEditing = controlledEditing ?? localEditing;
   const draft = controlledEditing !== undefined ? (controlledDraft ?? "") : localDraft;
@@ -121,6 +151,10 @@ export function CoreSidebarSessionRow(props: SlotComponentProps<SidebarSessionRo
           )}
           {approval ? (
             <span className="thread-row-time thread-row-badge">待审批</span>
+          ) : outcome || hasDraft ? (
+            <span className="thread-row-time thread-row-badge" data-outcome={outcome ?? "draft"}>
+              {[outcome && outcomeLabels[outcome], hasDraft && "草稿"].filter(Boolean).join(" · ")}
+            </span>
           ) : (
             <span className="thread-row-time">{compactRelativeTime(session)}</span>
           )}

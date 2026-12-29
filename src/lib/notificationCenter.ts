@@ -14,6 +14,7 @@ function isNotification(value: unknown): value is AppNotification {
   const item = value as Partial<AppNotification>;
   return typeof item.id === "string"
     && ["completion", "approval", "question"].includes(item.kind ?? "")
+    && (item.outcome === undefined || ["done", "error", "aborted", "max-turns", "unknown"].includes(item.outcome))
     && typeof item.title === "string"
     && typeof item.body === "string"
     && typeof item.cwd === "string"
@@ -53,7 +54,11 @@ export function readStoredNotifications(): AppNotification[] {
 export function persistNotifications(notifications: AppNotification[]): void {
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.setItem(NOTIFICATION_STORAGE_KEY, JSON.stringify(parseNotifications(notifications)));
+    // A task label can come from the user's first message. Rebuild it from the
+    // session catalog after reload instead of copying prompts to localStorage.
+    const stored = parseNotifications(notifications).map(item =>
+      item.kind === "completion" && item.outcome ? { ...item, body: "" } : item);
+    window.localStorage.setItem(NOTIFICATION_STORAGE_KEY, JSON.stringify(stored));
   } catch {
     // Notification delivery must not interrupt the task when storage is unavailable.
   }

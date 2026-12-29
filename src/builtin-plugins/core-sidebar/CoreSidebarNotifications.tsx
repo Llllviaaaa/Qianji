@@ -1,6 +1,6 @@
-import { sameLocalPath } from "@qianji/protocol";
+import { redactSensitiveText, sameLocalPath, sessionTitlePreview } from "@qianji/protocol";
 import { useEffect, useState } from "react";
-import { Bell, Check, CheckCircle2, MessageCircleQuestion, ShieldCheck, X } from "lucide-react";
+import { Bell, Check, CheckCircle2, CircleAlert, CircleStop, MessageCircleQuestion, ShieldCheck, X } from "lucide-react";
 import { useFrontendService, useNavigationState, useSessionState } from "@qianji/client";
 import type { Context } from "@deepseek-ai/cordis";
 import { compactTimestamp } from "./sidebarHelpers";
@@ -85,8 +85,17 @@ export function CoreSidebarNotifications({ ctx }: { readonly ctx?: Context }) {
         ) : (
           notifications.map((notification) => {
             const timeLabel = compactTimestamp(notification.createdAt);
+            const targetSession = notification.sessionFile
+              ? sessions.find((item) => sameLocalPath(item.file, notification.sessionFile))
+              : undefined;
+            const body = notification.body ||
+              (targetSession && redactSensitiveText(sessionTitlePreview(targetSession)).slice(0, 120)) ||
+              "打开对话查看详情。";
+            const stopped = notification.outcome === "aborted";
+            const incomplete = notification.outcome !== undefined && notification.outcome !== "done";
+            const tone = notification.outcome === "error" ? "danger" : "warning";
             return (
-              <div key={notification.id} className={`sidebar-notification-row${notification.read ? "" : " unread"}`}>
+              <div key={notification.id} className={`sidebar-notification-row${notification.read ? "" : " unread"}`} data-outcome={notification.outcome}>
                 <button
                   type="button"
                   className="sidebar-notification-open"
@@ -94,9 +103,6 @@ export function CoreSidebarNotifications({ ctx }: { readonly ctx?: Context }) {
                     setNotificationsOpen(false);
                     navigationService?.emitSidebarCommand({ type: "close-preview" });
                     navigationService?.markNotificationRead(notification.id);
-                    const targetSession = notification.sessionFile
-                      ? sessions.find((item) => sameLocalPath(item.file, notification.sessionFile))
-                      : undefined;
                     if (targetSession !== undefined) {
                       navigationService?.navigate({ kind: "session", cwd: targetSession.cwd, file: targetSession.file });
                     } else if (notification.cwd) {
@@ -106,15 +112,18 @@ export function CoreSidebarNotifications({ ctx }: { readonly ctx?: Context }) {
                     }
                   }}
                 >
-                  <span className={`sidebar-notification-icon ${notification.kind}`}>
-                    {notification.kind === "completion" ? <CheckCircle2 size={15} /> : notification.kind === "approval" ? <ShieldCheck size={15} /> : <MessageCircleQuestion size={15} />}
+                  <span className={`sidebar-notification-icon ${incomplete ? "incomplete" : notification.kind}`}>
+                    {stopped ? <CircleStop size={15} color="var(--qj-text-muted)" />
+                      : incomplete ? <CircleAlert size={15} color={`var(--qj-status-${tone})`} />
+                      : notification.kind === "completion" ? <CheckCircle2 size={15} />
+                      : notification.kind === "approval" ? <ShieldCheck size={15} /> : <MessageCircleQuestion size={15} />}
                   </span>
                   <span className="sidebar-notification-copy">
                     <strong>
                       <span>{notification.title}</span>
                       {timeLabel !== "" && <span className="sidebar-notification-time">{timeLabel}</span>}
                     </strong>
-                    <small>{notification.body}</small>
+                    <small>{body}</small>
                   </span>
                 </button>
                 <button type="button" className="sidebar-notification-dismiss" title="移除通知" aria-label="移除通知" onClick={() => navigationService?.dismissNotification(notification.id)}>

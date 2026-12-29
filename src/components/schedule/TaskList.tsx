@@ -13,10 +13,11 @@ interface ListProps {
   defaultWorkspace: string;
   onEdit: (task: ScheduledTask) => void;
   onDuplicate: (task: ScheduledTask) => void;
+  onFilterChange: () => void;
   onAction: (task: ScheduledTask, action: Action) => Promise<void>;
 }
 
-export function TaskList({ tasks, defaultWorkspace, onEdit, onDuplicate, onAction }: ListProps) {
+export function TaskList({ tasks, defaultWorkspace, onEdit, onDuplicate, onFilterChange, onAction }: ListProps) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("全部");
   const [confirm, setConfirm] = useState<string | null>(null);
@@ -24,13 +25,21 @@ export function TaskList({ tasks, defaultWorkspace, onEdit, onDuplicate, onActio
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return tasks.filter(task => {
-      if (filter === "需关注" && !needsAttention(task.lastStatus)) return false;
+      // A retry replaces the failure status with "running". Keep its stop action reachable.
+      if (filter === "需关注" && !needsAttention(task.lastStatus) && !pending["run:" + task.id]) return false;
       if (filter === "已启用" && !task.enabled) return false;
       if (filter === "已停用" && task.enabled) return false;
       return !needle || [task.name, task.cwd, task.prompt, workspaceName(task.cwd, defaultWorkspace)]
         .some(value => value.toLowerCase().includes(needle));
     });
-  }, [query, filter, tasks, defaultWorkspace]);
+  }, [query, filter, tasks, defaultWorkspace, pending]);
+
+  const changeFilter = (next: Filter, search: string) => {
+    setFilter(next);
+    setQuery(search);
+    setConfirm(null);
+    onFilterChange();
+  };
 
   const act = async (task: ScheduledTask, action: Action) => {
     const key = action + ":" + task.id;
@@ -53,10 +62,10 @@ export function TaskList({ tasks, defaultWorkspace, onEdit, onDuplicate, onActio
         <label className="schedule-search">
           <Search size={15} />
           <input type="search" placeholder="搜索任务、内容或工作目录" aria-label="搜索定时任务"
-            value={query} onChange={e => { setQuery(e.target.value); setConfirm(null); }}
+            value={query} onChange={e => changeFilter(filter, e.target.value)}
             onKeyDown={e => {
               if (e.key === "Escape" && !e.nativeEvent.isComposing && query) {
-                e.stopPropagation(); setQuery(""); setConfirm(null);
+                e.stopPropagation(); changeFilter(filter, "");
               }
             }} />
         </label>
@@ -64,7 +73,7 @@ export function TaskList({ tasks, defaultWorkspace, onEdit, onDuplicate, onActio
           {FILTERS.map(label => (
             <button key={label} type="button" aria-pressed={filter === label}
               title={label === "需关注" ? "上次运行失败、超时或中断" : undefined}
-              onClick={() => { setFilter(label); setConfirm(null); }}>{label}</button>
+              onClick={() => changeFilter(label, query)}>{label}</button>
           ))}
         </div>
       </div>
@@ -72,7 +81,7 @@ export function TaskList({ tasks, defaultWorkspace, onEdit, onDuplicate, onActio
         {!visible.length && (
           <div className="schedule-no-match">
             <span role="status">没有符合条件的任务</span>
-            <button type="button" onClick={() => { setFilter("全部"); setQuery(""); }}>清除筛选</button>
+            <button type="button" onClick={() => changeFilter("全部", "")}>清除筛选</button>
           </div>
         )}
         {visible.map(task => {

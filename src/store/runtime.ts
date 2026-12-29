@@ -1,5 +1,5 @@
 /** The task on screen and its runtimes: connecting, session switching, and status reducers. */
-import { redactSensitiveText } from "@qianji/protocol";
+import { redactSensitiveText, sameLocalPath } from "@qianji/protocol";
 import { agent } from "../lib/agent";
 import { describeError } from "../lib/errors";
 import { harnessRuntimes } from "../lib/harnessRuntime";
@@ -91,12 +91,21 @@ export function createRuntimeSlice(set: SetState, get: GetState, ctx: StoreConte
           const warmup = ctx.workspaceWarmups.get(key);
           if (warmup) await warmup;
           if (connectVersion !== ctx.connectionVersion) return;
-          const started = await agent.start(cwd, sessionFile);
-          if (connectVersion !== ctx.connectionVersion) {
-            await agent.stop(started.runtimeId).catch(() => undefined);
-            return;
+          // Switching away does not detach a running conversation. Reuse its
+          // main runtime so only one subscriber owns the queue and its events.
+          let runtimeId = sessionFile ? Object.values(get().runtimes).find((entry) =>
+            entry.status === "running" && entry.sessionFile === sessionFile && sameLocalPath(entry.cwd, cwd)
+            && !ctx.intentionalRuntimeStops.has(entry.runtimeId)
+            && harnessRuntimes.sessionFileOf(entry.runtimeId) === sessionFile
+          )?.runtimeId : undefined;
+          if (!runtimeId) {
+            const started = await agent.start(cwd, sessionFile);
+            if (connectVersion !== ctx.connectionVersion) {
+              await agent.stop(started.runtimeId).catch(() => undefined);
+              return;
+            }
+            runtimeId = started.runtimeId;
           }
-          const runtimeId = started.runtimeId;
           const existing = get().runtimes[runtimeId];
           const adopted = ctx.extensionQueues.adoptSession(runtimeId, sessionFile ?? existing?.sessionFile ?? null);
           const pendingReq = adopted.head ?? existing?.extensionRequest ?? null;

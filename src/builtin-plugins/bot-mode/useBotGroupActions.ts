@@ -5,6 +5,7 @@ import { useBotRpcService, useFrontendService, type BotRpcClient } from "@qianji
 import type { BotGroupCreateParams, BotGroupImageUpload, BotGroupReply } from "@qianji/protocol";
 import { botGroupsStore, botGroupViewStore, groupSeenKey, openGroup, subscribeBotGroups } from "./botGroups";
 import { markSessionSeen } from "./botSessionsModel";
+import { imageDrafts, saveGroupDraft } from "./botDraftStorage";
 import { botUiStore, patchBotUi } from "./botUiAtoms";
 import { holdSharedSubscription } from "./sharedSubscription";
 
@@ -50,6 +51,8 @@ export function useBotGroupActions(ctx: Context | undefined) {
     remove: useCallback(async (id: string) => {
       const res = await run((rpc) => rpc.call("bot.group.delete", { id }));
       if (!res) return false;
+      imageDrafts.delete(id);
+      saveGroupDraft(id, "");
       botGroupsStore.set(res.groups);
       return true;
     }, [run]),

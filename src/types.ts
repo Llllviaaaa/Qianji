@@ -138,6 +138,8 @@ export type AppNotificationKind = "completion" | "approval" | "question";
 export interface AppNotification {
   id: string;
   kind: AppNotificationKind;
+  /** Terminal state of a conversation turn. Older and scheduled notices omit it. */
+  outcome?: "done" | "error" | "aborted" | "max-turns" | "unknown";
   title: string;
   body: string;
   cwd: string;
@@ -191,6 +193,8 @@ export interface ManagedQueuedMessage {
   text: string;
   attachments: AttachmentPayload[];
   createdAt: number;
+  /** Stopped or failed follow-ups require an explicit send, even after a new turn. */
+  paused?: boolean;
 }
 
 export interface GitFileChange {

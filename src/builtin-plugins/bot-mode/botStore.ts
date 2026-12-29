@@ -4,6 +4,7 @@
 import { useCallback } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { featuresOf } from "./botFeatures";
+import { resetBotDrafts } from "./botDraftStorage";
 import { isConnectorKey } from "./botConnectorPlugins";
 import { useFeatureRpc, refreshBotSnapshot, refreshBotConnectorCatalog } from "./botFeatureRpc";
 import { useBotRpcService, useFrontendService } from "@qianji/client";
@@ -306,6 +307,7 @@ export function useBotController(ctx?: Context) {
   const resetAllData = useCallback(async () => {
     const snap = await rpcService?.call("bot.data.reset", {}).catch(() => null);
     if (snap) {
+      resetBotDrafts();
       applyBotActionSnapshot(snap);
       patchBotUi({ ...EMPTY_BOT_DRAFT, activeSessionId: null, savedDrafts: new Map(), modal: null });
       navigationService?.showToast("已清空所有 Bot 对话与动态记录", "info");

@@ -13,7 +13,7 @@ import {
 } from "./CoreSidebarMenus";
 import { CoreSidebarPinnedSection } from "./CoreSidebarPinnedSection";
 import { CoreSidebarProjectSection } from "./CoreSidebarProjectSection";
-import { CoreSidebarSessionRow } from "./CoreSidebarSessionRow";
+import { CoreSidebarSessionRow, SidebarUnreadTurns } from "./CoreSidebarSessionRow";
 import { openSessionContextMenu } from "./sidebarSessionContextMenu";
 import {
   formatSessionTitle,
@@ -247,6 +247,7 @@ const SidebarThreadList = memo(function SidebarThreadList(props: SidebarThreadDa
     ).hiddenCount > 0;
 
   return (
+    <SidebarUnreadTurns ctx={props.ctx}>
     <SidebarQuery.Provider value={state.trimmedQuery}>
       {!archived && state.groupMode !== "recent" && !noSearchResults && (
         <CoreSidebarPinnedSection
@@ -486,5 +487,6 @@ const SidebarThreadList = memo(function SidebarThreadList(props: SidebarThreadDa
         onCloseThreadMenu={() => state.setThreadMenu(null)}
       />
     </SidebarQuery.Provider>
+    </SidebarUnreadTurns>
   );
 });

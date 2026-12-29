@@ -3,7 +3,7 @@ import { openWorkbenchTab, useSessionState } from "@qianji/client";
 import { Copy, Lock, FileText } from "lucide-react";
 import { useMemo, useState } from "react";
 import { displayTime, renderDocument, speaker } from "./html.ts";
-import { collectTranscript, sameTranscript, selectTranscript, type Transcript } from "./transcript.ts";
+import { collectTranscript, lastCompleteReply, sameTranscript, selectTranscript, type Transcript } from "./transcript.ts";
 import "./style.css";
 
 export const name = "session-export";
@@ -94,11 +94,14 @@ export function Preview({ source, pending = false }: { source: Transcript; pendi
   const [snapshot, setSnapshot] = useState(source);
   const [draft, setDraft] = useState(source);
   const [omitted, setOmitted] = useState<ReadonlySet<number>>(new Set());
+  const [replyOnly, setReplyOnly] = useState(false);
   const [word, setWord] = useState("");
   const [revision, setRevision] = useState(0);
   const [page, setPage] = useState(0);
   const stale = !sameTranscript(snapshot, source);
-  const selected = useMemo(() => selectTranscript(draft, omitted, []), [draft, omitted]);
+  const rounds = useMemo(() => selectTranscript(draft, omitted, []), [draft, omitted]);
+  const reply = useMemo(() => lastCompleteReply(rounds), [rounds]);
+  const selected = replyOnly ? reply : rounds;
   const count = selected.turns.length;
   const pages = Math.ceil(draft.turns.length / PAGE_SIZE);
   const offset = PAGE_SIZE * page;
@@ -106,6 +109,7 @@ export function Preview({ source, pending = false }: { source: Transcript; pendi
   function reset() {
     setSnapshot(source);
     setDraft(source);
+    setReplyOnly(false);
     setOmitted(new Set());
     setWord("");
     setPage(0);
@@ -115,20 +119,29 @@ export function Preview({ source, pending = false }: { source: Transcript; pendi
     setOmitted(next);
     setRevision(revision + 1);
   }
-  const canHide = word.trim() !== "" && (draft.title.includes(word) || draft.turns.some(turn =>
+  const maskTarget = replyOnly ? reply : draft;
+  const canHide = word.trim() !== "" && ((!replyOnly && draft.title.includes(word)) || maskTarget.turns.some(turn =>
     turn.passages.some(part => part.text.includes(word))));
   return <section aria-label="导出为独立 HTML" className="se-pane">
     <header>
       <div className="se-row">
         <h2>导出为独立 HTML</h2>
-        <span>保留 {count} / {draft.turns.length} 轮</span>
+        <span>{replyOnly ? "仅 1 条回复" : "保留 " + count + " / " + draft.turns.length + " 轮"}</span>
       </div>
-      <p>只在本机生成。仅保留提问和最终回复，省略推理、工具记录与附件。已遮盖常见密钥和个人信息，分享前请检查遗漏。</p>
+      {replyOnly ? <p role="status">只导出所选轮次中最后一条完整回复，不含提问和会话标题。回复可能引用内部信息，分享前请核对。</p>
+        : <p>只在本机生成。仅保留提问和最终回复，省略推理、工具记录与附件。已遮盖常见密钥和个人信息，分享前请检查遗漏。</p>}
       {pending ? <p role="status">对话仍在更新，结束后可导出。</p>
         : stale ? <div className="se-row" role="alert">对话已变化。重新预览会重置选择，请再次检查隐藏范围。
           <button onClick={reset}>重新预览</button></div>
           : !draft.turns.length ? <p>当前会话还没有可导出的文字。</p>
             : <>
+              <div className="se-actions">
+                <button disabled={!reply.turns.length} onClick={() => {
+                  setReplyOnly(!replyOnly);
+                  setRevision(revision + 1);
+                }}>{replyOnly ? "返回按轮选择" : "只导出最后一条回复"}</button>
+                {!replyOnly && !reply.turns.length && <span>所选轮次没有完整回复</span>}
+              </div>
               <div className="se-actions">
                 <input aria-label="要隐藏的文字" placeholder="输入姓名、项目代号等" value={word} maxLength={500}
                   autoComplete="off" spellCheck={false} onChange={event => setWord(event.target.value)} />
@@ -138,16 +151,20 @@ export function Preview({ source, pending = false }: { source: Transcript; pendi
                   setRevision(revision + 1);
                 }}><Lock size={14} />全文隐藏</button>
               </div>
-              <div className="se-actions">
+              {!replyOnly && <div className="se-actions">
                 <button disabled={!omitted.size} onClick={() => exclude(new Set())}>全部保留</button>
                 <button disabled={!count} onClick={() => exclude(new Set(draft.turns.map(turn => turn.number)))}>全部排除</button>
                 <button disabled={draft === snapshot && !omitted.size && !word} onClick={reset}>重置预览</button>
-              </div>
+              </div>}
               {word && <p role="status">{canHide ? "先点击全文隐藏，或清空输入再导出。" : "没有完全匹配的文字，请检查或清空输入。"}</p>}
               <SaveActions key={revision} document={selected} disabled={!count || !!word} />
             </>}
     </header>
-    {!pending && !stale && draft.turns.length > 0 && <div className="se-preview">
+    {!pending && !stale && replyOnly && <div className="se-preview">
+      <h3>{selected.title}</h3>
+      <div className="se-text" dir="auto">{selected.turns[0]?.passages[0]?.text}</div>
+    </div>}
+    {!pending && !stale && !replyOnly && draft.turns.length > 0 && <div className="se-preview">
       <h3 dir="auto">{selected.title}</h3>
       {omitted.size > 0 && <p>已排除部分轮次，文件将用通用标题并重新编号。</p>}
       {pages > 1 && <nav className="se-row" aria-label="预览翻页">

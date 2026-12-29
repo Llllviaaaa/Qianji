@@ -85,6 +85,7 @@ export class ComposerService extends Service {
   private storageWarning = false;
   private lastPrefill: string | null = null;
   private readonly loadedKeys = new Set<string>();
+  private readonly storedDraftFlags = new Map<string, boolean>();
 
   constructor(ctx: Context, options?: ComposerServiceOptions) {
     super(ctx, "composerService");
@@ -158,6 +159,7 @@ export class ComposerService extends Service {
   }
 
   private persist(key: string, text: string): void {
+    this.storedDraftFlags.delete(key);
     if (typeof window === "undefined" || saveDraft(key, text) || this.storageWarning) return;
     this.storageWarning = true;
     queueMicrotask(() => {
@@ -255,6 +257,17 @@ export class ComposerService extends Service {
       }
     }
     return handled;
+  }
+
+  /** Peek without consuming the restore notice or exposing the user's draft. */
+  hasUnsentDraft(sessionKey: string): boolean {
+    const { key } = this.targets.resolve(sessionKey);
+    const bucket = this.internal.buckets.get(key);
+    if (bucket) return !bucket.sending && (bucket.draft.trim() !== "" || bucket.attachments.length > 0);
+    if (this.loadedKeys.has(key)) return false;
+    const stored = this.storedDraftFlags.get(key) ?? (loadDraft(key).trim() !== "");
+    this.storedDraftFlags.set(key, stored);
+    return stored;
   }
 
   getDraft(sessionKey?: string): string {
