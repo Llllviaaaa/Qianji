@@ -62,7 +62,7 @@ export function CoreSidebarSessionRow(props: SlotComponentProps<SidebarSessionRo
   const composer = useFrontendService("composerService", props.ctx);
   const sessionKey = session.sessionId || session.file;
   const subscribe = useCallback((listener: () => void) => composer?.subscribe(listener) ?? (() => {}), [composer]);
-  const hasDraft = useSyncExternalStore(subscribe, () => !active && Boolean(composer?.hasUnsentDraft(sessionKey)), () => false);
+  const hasDraft = useSyncExternalStore(subscribe, () => !active && Boolean(composer?.hasUnsentDraft(sessionKey, session.cwd)), () => false);
   const unread = useContext(UnreadTurns).get(localPathKey(session.file));
   const outcome = !active && !running ? unread : undefined;
   const title = formatSessionTitle(session);

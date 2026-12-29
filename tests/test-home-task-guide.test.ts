@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { appendAttachedFiles } from "@qianji/protocol";
-import { recentProjectTask, taskLabel, taskTime } from "../src/builtin-plugins/core-home/recentProjectTask";
+import { projectTasks, taskLabel, taskTime } from "../src/builtin-plugins/core-home/recentProjectTask";
 import { formatSessionTitle } from "../src/builtin-plugins/core-sidebar/sidebarHelpers";
 import { resolveActiveSessionTitle } from "../src/builtin-plugins/core-shell/shellHelpers";
 import type { SessionInfo } from "../src/types";
@@ -19,10 +19,10 @@ describe("reopening a task from home", () => {
       entry, { ...next, file: "" }, { ...next, cwd: "D:/交付/文档2" },
       { ...next, file: "bot-harness:three" }, another, { ...next, messageCount: 0 },
     ]);
-    expect(recentProjectTask(catalog, "d:/交付/文档/")).toBe(another);
-    expect(recentProjectTask(catalog, "")).toBeUndefined();
-    expect(recentProjectTask(catalog, "d:/其他/文档")).toBeUndefined();
-    expect(recentProjectTask([entry, { ...another, updatedAt: 1 }], entry.cwd)).toBe(entry);
+    expect(projectTasks(catalog, "d:/交付/文档/")).toEqual([another, entry]);
+    expect(projectTasks(catalog, "")).toEqual([]);
+    expect(projectTasks(catalog, "d:/其他/文档")).toEqual([]);
+    expect(projectTasks([entry, { ...another, updatedAt: 1 }], entry.cwd)[0]).toBe(entry);
     expect(taskTime({ ...entry, updatedAt: Number.NaN })).toBe(taskTime(entry));
     expect(taskTime({ ...entry, createdAt: "invalid" })).toBe("");
     expect(taskTime({ ...entry, updatedAt: Number.MAX_VALUE })).toBe("");

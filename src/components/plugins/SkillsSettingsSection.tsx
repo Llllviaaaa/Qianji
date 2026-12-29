@@ -6,7 +6,7 @@ import { useSkillEditor } from "./useSkillEditor";
 import { agent } from "../../lib/agent";
 import { describeError } from "../../lib/errors";
 import { queryKeys } from "../../lib/queries";
-import { rewindController } from "../../lib/rewindController";
+import { insertComposerText } from "../../lib/insertComposerText";
 import { skillClient } from "../../lib/skillClient";
 import { isTauriDesktop } from "../../lib/tauriRuntime";
 
@@ -289,9 +289,9 @@ export function SkillsSettingsSection({ cwd, search, onNotify, onCloseSettings }
                       <button
                         type="button"
                         className="plugin-primary-btn"
-                        title={`将 /skill:${skill.name} 填入对话输入框`}
+                        title={`将 /skill:${skill.name} 放到输入框开头，保留已有文字`}
                         onClick={() => {
-                          rewindController.setComposerDraft({ text: `/skill:${skill.name} `, focus: true });
+                          insertComposerText(`/skill:${skill.name} `, "skill");
                           onCloseSettings?.();
                         }}
                       >

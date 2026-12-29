@@ -100,7 +100,35 @@
 .scheduled-task-copy small > * { overflow: hidden; text-overflow: ellipsis; }
 .scheduled-tasks-page .run-status { white-space: nowrap; flex: none; }
 .scheduled-tasks-page .scheduled-task-actions { gap: 3px; }
-.scheduled-tasks-page .scheduled-run-history { margin-top: 26px; }
+.scheduled-tasks-page .scheduled-run-history { margin-top: 26px; scroll-margin-top: 60px; }
+.scheduled-tasks-page .scheduled-run-history:focus-visible {
+  outline: 2px solid var(--qj-brand-primary);
+  outline-offset: 3px;
+}
+.schedule-history-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: var(--qj-brand-primary);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.schedule-history-link:hover { text-decoration: underline; }
+.schedule-history-scope {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px;
+  font-size: var(--qj-fs-sm);
+  background: var(--qj-bg-subtle);
+}
+.schedule-history-scope strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .scheduled-run-history > header label, .schedule-editor > label.schedule-enable {
   display: flex;
   align-items: center;

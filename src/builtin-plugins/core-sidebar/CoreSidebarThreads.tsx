@@ -145,7 +145,7 @@ export function CoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSlotP
 
 const SidebarThreadList = memo(function SidebarThreadList(props: SidebarThreadData) {
   const composer = useFrontendService("composerService", props.ctx);
-  const hasDraft = (session: SidebarSessionItem) => Boolean(composer?.hasUnsentDraft(session.sessionId || session.file));
+  const hasDraft = (session: SidebarSessionItem) => Boolean(composer?.hasUnsentDraft(session.sessionId || session.file, session.cwd));
   const menuService = useFrontendService("menuService", props.ctx);
   useMenusState(props.ctx);
   const state = useCoreSidebarThreads(props);

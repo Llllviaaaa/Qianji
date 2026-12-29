@@ -1,5 +1,8 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { useAppStore } from "../src/store";
+import { insertComposerText } from "../src/lib/insertComposerText";
+import { rewindController } from "../src/lib/rewindController";
+import { keptDraftKey, readKept, updateKept } from "../src/kernel/services/keptDraft";
 import { dispatchWorkbenchPrompt, selectDraftCommentsForCwd, useWorkbenchLayoutStore } from "../src/store/workbenchLayoutStore";
 
 const initial = useAppStore.getState();
@@ -11,6 +14,7 @@ const add = (id: string, body: string) => layout.upsertDraftComment(cwd, {
 });
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   layout.clearDraftComments(cwd);
   useAppStore.setState(initial, true);
 });
@@ -46,4 +50,35 @@ it("clears only the submitted revisions when a review is acknowledged", () => {
   add("three", "new");
   layout.clearDraftComments(cwd, submitted);
   expect(comments().map(item => item.body)).toEqual(["edited before receipt", "new"]);
+});
+
+it("keeps original text, in-window attachments and retained text when inserting reviews, templates and skills", async () => {
+  const rows = new Map<string, string>();
+  vi.stubGlobal("window", { localStorage: {
+    getItem: (key: string) => rows.get(key) ?? null,
+    setItem: (key: string, value: string) => rows.set(key, value),
+  } });
+  useAppStore.setState({ cwd, showToast: vi.fn() });
+  const key = keptDraftKey(cwd, "weekly");
+  const original = " 周报\n  保留空格 \n";
+  let text = original;
+  let kept = updateKept(key, text);
+  const setAttachments = vi.fn();
+  const off = rewindController.bindTextBridge({
+    getText: () => text,
+    setText: next => { text = next; kept = updateKept(key, text, kept); },
+  });
+  const offAttachments = rewindController.bindAttachmentBridge({ getAttachments: () => [], setAttachments });
+  try {
+    for (let i = 0; i < 2; i++) expect(await dispatchWorkbenchPrompt("批注", { cwd, prefillOnly: true })).toBe(true);
+    expect(insertComposerText("模板")).toBe("merged");
+    expect(insertComposerText("模板")).toBe("unchanged");
+    expect(insertComposerText("/skill:qa ", "skill")).toBe("merged");
+    expect(insertComposerText("/skill:qa ", "skill")).toBe("unchanged");
+    expect(setAttachments).not.toHaveBeenCalled();
+  } finally {
+    offAttachments();
+    off();
+  }
+  expect(readKept(key)?.text).toBe("/skill:qa " + original + "\n\n批注\n\n模板");
 });

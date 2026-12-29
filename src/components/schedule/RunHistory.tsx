@@ -1,5 +1,6 @@
 import { AlertCircle, CheckCircle2, ChevronDown, ChevronRight, CircleDashed, Clock3, Copy, LoaderCircle, MessageSquare } from "lucide-react";
 import type { ScheduledRunRecord } from "../../types";
+import type { Ref } from "react";
 import { describeError } from "../../lib/errors";
 import { showToast } from "../../notifications";
 import { formatDuration, formatRunTime, needsAttention, runStatusLabel, workspaceName } from "./scheduleView";
@@ -12,6 +13,12 @@ function RunStatusIcon({ status }: { status: ScheduledRunRecord["status"] }) {
 }
 
 interface HistoryProps {
+  historyRef: Ref<HTMLElement>;
+  taskName?: string;
+  onShowAll: () => void;
+  loading: boolean;
+  failed: boolean;
+  onRetry: () => void;
   runs: ScheduledRunRecord[];
   defaultWorkspace: string;
   onOpenSession: (cwd: string, sessionFile: string) => void;
@@ -31,17 +38,27 @@ async function copyOutput(value: string) {
 }
 
 export function RunHistory({
+  historyRef, taskName, onShowAll, loading, failed, onRetry,
   runs, defaultWorkspace, onOpenSession, expandedId, onExpand, issuesOnly, onIssuesOnlyChange,
 }: HistoryProps) {
   const visible = issuesOnly ? runs.filter(run => needsAttention(run.status)) : runs;
   return (
-    <section className="scheduled-run-history" aria-label="运行记录">
+    <section ref={historyRef} tabIndex={-1} className="scheduled-run-history" aria-label="运行记录">
       <header>
-        <div><h2>运行记录</h2><span>{runs.length ? `最近 ${runs.length} 次` : "暂无记录"}</span></div>
+        <div><h2>运行记录</h2>{runs.length > 0 && <span>最近 {runs.length} 次</span>}</div>
         {runs.length > 0 && <label><input type="checkbox" checked={issuesOnly}
           onChange={e => onIssuesOnlyChange(e.target.checked)} />只看异常</label>}
       </header>
-      {!visible.length && <div className="scheduled-run-empty">
+      {taskName && <div className="schedule-history-scope">
+        <strong title={taskName}>{taskName}</strong>
+        <button type="button" className="schedule-history-link" onClick={onShowAll}>全部记录</button>
+      </div>}
+      {loading && <div role="status" className="scheduled-run-empty">正在加载运行记录…</div>}
+      {failed && <div role="alert" className="schedule-load-error">
+        {runs.length ? "刷新失败，以下是上次的记录。" : "加载运行记录失败。"}
+        <button type="button" className="secondary-button" onClick={onRetry}>重试</button>
+      </div>}
+      {!loading && !failed && !visible.length && <div className="scheduled-run-empty">
         <Clock3 size={17} /><span>{runs.length ? "最近没有失败、超时或中断的记录" : "任务运行后会在这里显示结果"}</span>
       </div>}
       <div className="scheduled-run-list">

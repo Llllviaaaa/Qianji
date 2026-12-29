@@ -42,6 +42,13 @@ You can fold a file or move to another line while drafting a review comment. Sav
 - When retrying a scheduled task from the attention filter, follow its progress in the run history. Selecting another run or changing the filter takes priority over the automatic view.
 - Use the standalone HTML export to share just the last complete reply from selected turns. Check the preview for sensitive information in the reply itself before handing it over.
 
+## Picking up tomorrow
+
+- In an existing conversation, select **留到下次** to keep this draft's text on this device for up to seven days. The copy follows edits without extending the deadline. Sending, clearing or cancelling removes the saved copy. Ordinary drafts still belong to the open window. Attachments are never saved with the text. Avoid keeping secrets in drafts.
+- Open the project home to expand all unfinished conversations. Reuse the wording of an earlier request from its message actions. The text remains editable before sending. Check attachments and quoted context again.
+- Filter notifications to items needing attention. Open a scheduled task's own run history to find older failures, even after a rename or when two tasks have the same name.
+- Pending follow-ups and Bot drafts show their lifetime and offer manual text copying for handoff. Clipboard access is only requested on click.
+
 ## Windows x64
 
 A local unsigned candidate is for manual testing. Back up application data before changing builds. This candidate does not enable automatic installation or publish a release.

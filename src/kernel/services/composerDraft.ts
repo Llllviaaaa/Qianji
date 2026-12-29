@@ -3,11 +3,13 @@ import { localPathKey } from "@qianji/protocol";
 import { HARNESS_SESSION_PREFIX, isHarnessSessionFile } from "../../lib/harnessRuntime";
 import { useAppStore } from "../../store";
 import type { AttachmentPayload } from "../../types";
+import type { KeptDraft } from "./keptDraft";
 
 export const DRAFT_COMPOSER_KEY = "__draft__";
 const HOME_PREFIX = DRAFT_COMPOSER_KEY + ":";
 
 export interface ComposerSessionBucket {
+  kept?: KeptDraft;
   pendingAttachmentReads?: number;
   sending?: boolean;
   draft: string;

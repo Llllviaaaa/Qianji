@@ -799,6 +799,31 @@
   border-color: var(--qj-border-strong);
 }
 
+.qj-bot-draft-handoff {
+  display: flex;
+  width: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  color: var(--qj-text-secondary);
+  font-size: var(--qj-fs-xs);
+}
+
+.qj-bot-draft-handoff button {
+  background: transparent;
+  border: 0;
+  border-radius: var(--qj-radius-sm);
+  padding: 2px 4px;
+  font: inherit;
+  color: var(--qj-brand-primary);
+  cursor: pointer;
+}
+
+.qj-bot-draft-handoff button:is(:hover, :focus-visible) {
+  background: var(--qj-bg-hover);
+  text-decoration: underline;
+}
+
 .qj-muse-composer-row {
   display: flex;
   align-items: flex-end;

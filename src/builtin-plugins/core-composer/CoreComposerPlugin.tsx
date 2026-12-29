@@ -13,6 +13,8 @@ import { parseSlashCommandText } from "@qianji/protocol";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ArrowUp,
+  Bookmark,
+  BookmarkCheck,
   Check,
   ChevronDown,
   CornerUpRight,
@@ -320,6 +322,23 @@ export function CoreComposerMain({
         <div className="composer-toolbar">
           <div className="composer-toolbar-left">
             {renderSlot("composer.toolbar", baseChildProps)}
+
+            {isInlineVariant && !isolated && resolvedSessionFile?.startsWith("harness:") && draft.trim() && (
+              <button
+                type="button"
+                className="chip qj-keep-draft"
+                aria-label={composerSnap?.keptUntil ? "取消本机保留" : "留到下次"}
+                aria-pressed={Boolean(composerSnap?.keptUntil)}
+                title={composerSnap?.keptUntil
+                  ? "草稿文字已保留在本机，点击取消保留"
+                  : "留到下次 · 仅草稿文字在本机保留 7 天，提交或清空后移除"}
+                disabled={composerSnap?.sending || connecting}
+                onClick={() => composerService?.setDraftRetention(!composerSnap?.keptUntil, resolvedSessionFile)}
+              >
+                {composerSnap?.keptUntil ? <BookmarkCheck size={15} /> : <Bookmark size={15} />}
+                <span>{composerSnap?.keptUntil ? "本机已保留" : "留到下次"}</span>
+              </button>
+            )}
 
             {isStreaming && (
               <div className="streaming-behavior-wrap permission-context-wrap" ref={streamingWrapRef}>
