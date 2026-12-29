@@ -247,12 +247,6 @@
   background: var(--qj-bg-hover);
 }
 
-.plugin-bento-card.is-editing {
-  grid-column: 1 / -1;
-  background: transparent;
-  border-color: var(--qj-border-strong);
-}
-
 .plugin-bento-card.is-compact {
   padding: 13px 15px 12px;
   gap: 8px;
@@ -901,18 +895,6 @@
   font-size: var(--qj-fs-2xs);
 }
 
-/* ── Structured Visual Capability Drawers (Core & MCP Hub) ─────────── */
-
-.plugin-structured-drawer {
-  margin-top: 4px;
-  padding: 14px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  border-radius: var(--qj-radius-lg);
-  background: var(--muse-soft-fill);
-}
-
 .plugin-structured-row {
   display: flex;
   align-items: center;
@@ -978,44 +960,6 @@
   font-family: var(--code-font);
 }
 
-/* ── MCP Connectors Visual Hub ─────────────────────────────────────── */
-
-.plugin-mcp-hub {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.plugin-mcp-server-list {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-
-.plugin-mcp-server-item {
-  padding: 10px 12px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  border-radius: var(--qj-radius-md);
-  background: var(--panel);
-  box-shadow: 0 1px 2px var(--qj-black-04);
-}
-
-:root[data-theme="dark"] .plugin-mcp-server-item {
-  background: var(--qj-gray-850);
-  box-shadow: none;
-}
-
-.plugin-mcp-server-main {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
 .plugin-mcp-server-title {
   display: flex;
   flex-wrap: wrap;
@@ -1027,179 +971,6 @@
   font-size: var(--qj-fs-sm);
   font-weight: 600;
   color: var(--text);
-}
-
-.plugin-mcp-server-cmd {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--text-3);
-  font-family: var(--code-font);
-  font-size: var(--qj-fs-2xs);
-}
-
-.plugin-mcp-server-actions {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.plugin-mcp-templates {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-
-.plugin-mcp-section-label {
-  color: var(--text-2);
-  font-size: var(--qj-fs-xs);
-  font-weight: 600;
-}
-
-.plugin-mcp-template-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.plugin-mcp-template-pill {
-  height: 28px;
-  padding: 0 11px;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  border: 0;
-  border-radius: var(--qj-radius-pill);
-  background: var(--panel);
-  color: var(--text-2);
-  font-family: var(--font-ui);
-  font-size: var(--qj-fs-xs);
-  font-weight: 500;
-  cursor: pointer;
-  box-shadow: 0 1px 2px var(--qj-black-04);
-  transition: background-color 130ms ease, color 130ms ease;
-}
-
-:root[data-theme="dark"] .plugin-mcp-template-pill {
-  background: var(--qj-gray-850);
-  box-shadow: none;
-}
-
-.plugin-mcp-template-pill:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent) 12%, var(--panel));
-  color: var(--accent);
-}
-
-.plugin-mcp-template-pill:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.plugin-mcp-add-card {
-  padding: 12px 13px;
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-  border-radius: var(--qj-radius-md);
-  background: var(--panel);
-}
-
-:root[data-theme="dark"] .plugin-mcp-add-card {
-  background: var(--qj-gray-850);
-}
-
-.plugin-mcp-add-grid {
-  display: grid;
-  grid-template-columns: 160px minmax(0, 1fr);
-  gap: 8px;
-}
-
-@media (max-width: 680px) {
-  .plugin-mcp-add-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-.plugin-mcp-add-card input,
-.plugin-mcp-add-card select {
-  height: 32px;
-  padding: 0 10px;
-  border: 1.5px solid transparent;
-  border-radius: var(--qj-radius-sm);
-  background: var(--muse-soft-fill);
-  color: var(--text);
-  font-family: var(--font-ui);
-  font-size: var(--qj-fs-xs);
-  outline: 0;
-}
-
-.plugin-mcp-add-card input.mono {
-  font-family: var(--code-font);
-}
-
-.plugin-mcp-add-card input:focus,
-.plugin-mcp-add-card select:focus {
-  border-color: var(--accent);
-}
-
-.plugin-mcp-add-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-/* ── Raw JSON Override Disclosure inside Structured Drawers ────────── */
-
-.plugin-raw-json-details {
-  margin-top: 2px;
-  padding-top: 8px;
-  border-top: 1px solid var(--muse-divider);
-}
-
-.plugin-raw-json-details > summary {
-  cursor: pointer;
-  color: var(--text-3);
-  font-size: var(--qj-fs-xs);
-  font-weight: 500;
-  user-select: none;
-}
-
-.plugin-raw-json-details > summary:hover {
-  color: var(--text-2);
-}
-
-.plugin-raw-json-body {
-  margin-top: 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.plugin-raw-json-body textarea {
-  width: 100%;
-  min-height: 88px;
-  padding: 9px 11px;
-  box-sizing: border-box;
-  border: 1.5px solid transparent;
-  border-radius: var(--qj-radius-md);
-  background: var(--panel);
-  color: var(--text);
-  font-family: var(--code-font);
-  font-size: var(--qj-fs-xs);
-  line-height: 1.48;
-  resize: vertical;
-  outline: 0;
-}
-
-:root[data-theme="dark"] .plugin-raw-json-body textarea {
-  background: var(--qj-gray-900);
-}
-
-.plugin-raw-json-body textarea:focus {
-  border-color: var(--accent);
 }
 
 /* ── Actionable Quick-Start Hub for Empty User / Workspace Tabs ────── */

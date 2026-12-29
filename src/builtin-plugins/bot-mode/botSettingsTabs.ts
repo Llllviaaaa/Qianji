@@ -7,6 +7,7 @@
 import { createElement, type ComponentType } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import {
+  Blocks,
   Database,
   Globe,
   HardDrive,
@@ -48,7 +49,7 @@ export const BOT_SETTINGS_TABS: readonly BotSettingsTabMeta[] = [
     id: "voice",
     name: "虚拟形象",
     heading: "虚拟形象",
-    subtitle: "为 Bot 挑一个形象，或换成自己的头像图片；头像会随任务状态变化",
+    subtitle: "为分身选择头像，或使用自己的图片。头像会随任务状态变化。",
     wide: true,
     Icon: UserRound,
   },
@@ -56,9 +57,17 @@ export const BOT_SETTINGS_TABS: readonly BotSettingsTabMeta[] = [
     id: "connectors",
     name: "连接器",
     heading: "连接器",
-    subtitle: "一键通过官方 OAuth 2.1 或隔离浏览器连接常用工具，精细管控读写边界",
+    subtitle: "连接常用应用，选择分身能读取或修改的内容。",
     wide: true,
     Icon: LayoutGrid,
+  },
+  {
+    id: "plugins",
+    name: "分身插件",
+    heading: "分身插件",
+    subtitle: "选择分身可以使用的插件，管理它们的连接和设置。",
+    wide: true,
+    Icon: Blocks,
   },
   { id: "channels", name: "消息渠道", heading: "消息渠道", subtitle: "管理当前可用的消息服务与账号", Icon: MessageSquare },
   {
@@ -73,14 +82,14 @@ export const BOT_SETTINGS_TABS: readonly BotSettingsTabMeta[] = [
     id: "browser",
     name: "浏览器",
     heading: "浏览器会话隔离",
-    subtitle: "使用与个人浏览器严格隔离的独立 Profile 检索网页与完成登录授权",
+    subtitle: "使用独立的浏览器登录和查找资料，保留你个人浏览器的登录状态。",
     Icon: Globe,
   },
   {
     id: "permissions",
     name: "权限",
     heading: "动作审批与权限策略",
-    subtitle: "对外写操作强制进入审批边界，细粒度掌控每个已连接应用的执行级别",
+    subtitle: "管理分身在已连接应用中执行操作时需要的授权。",
     Icon: Shield,
   },
   {

@@ -9,6 +9,7 @@ import type {
   WorkspaceTrustListResult,
 } from "@qianji/protocol";
 import { getClientPluginErrors, subscribeClientPluginErrors } from "../../lib/clientPluginRuntime";
+import { describeFeature, featurePageId } from "../../builtin-plugins/core-settings/featureCatalog";
 import { describeError } from "../../lib/errors";
 import { pluginOutcome, reconnectOutcome } from "./pluginOutcomes";
 import { mcpClient } from "../../lib/mcpClient";
@@ -18,7 +19,6 @@ import { skillClient } from "../../lib/skillClient";
 import type { AppSettings } from "../../types";
 import {
   canCheckUpdate,
-  cleanDisplayName,
   CORE_EXTENSION_ORDER,
   CORE_EXTENSION_SET,
   isBundledFeaturePlugin,
@@ -31,7 +31,7 @@ const NO_PLUGINS: PluginInfo[] = [];
 const NO_MCP_STATUS: McpServerStatus[] = [];
 const NO_SKILLS: SkillInfo[] = [];
 
-export function usePluginsPanelState(cwd: string, form?: AppSettings, initialExpandPluginId?: string) {
+export function usePluginsPanelState(cwd: string, form?: AppSettings, initialExpandPluginId?: string, page?: string) {
   const queryClient = useQueryClient();
   const clientErrors = useSyncExternalStore(subscribeClientPluginErrors, getClientPluginErrors, getClientPluginErrors);
 
@@ -40,19 +40,14 @@ export function usePluginsPanelState(cwd: string, form?: AppSettings, initialExp
   const [systemExpanded, setSystemExpanded] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
   const [installChannel, setInstallChannel] = useState<PluginInstallChannel | null>(null);
-  const [editingConfigId, setEditingConfigId] = useState<string | null>(initialExpandPluginId ?? null);
-  const [hydratedConfigId, setHydratedConfigId] = useState<string | null>(null);
   const [prevExpandId, setPrevExpandId] = useState(initialExpandPluginId);
   if (prevExpandId !== initialExpandPluginId) {
     setPrevExpandId(initialExpandPluginId);
     if (initialExpandPluginId !== undefined) {
-      setEditingConfigId(initialExpandPluginId);
-      setHydratedConfigId(null);
       setFilter("all");
       setSearch("");
     }
   }
-  const [configDraft, setConfigDraft] = useState("");
   const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
 
   const pluginsQuery = useQuery({
@@ -62,24 +57,16 @@ export function usePluginsPanelState(cwd: string, form?: AppSettings, initialExp
   const trustQuery = useQuery({
     queryKey: queryKeys.workspaceTrust(cwd),
     queryFn: () => pluginClient.trustList(cwd),
-    enabled: cwd.trim() !== "",
+    enabled: cwd.trim() !== "" && (!page || page === featurePageId({ id: "memory", tier: "builtin" })),
   });
   const skillsQuery = useQuery({
     queryKey: queryKeys.skills(cwd),
     queryFn: () => skillClient.list(cwd),
+    enabled: !page || page === "skills",
   });
   const skills = skillsQuery.data ?? NO_SKILLS;
 
   const plugins = pluginsQuery.data ?? NO_PLUGINS;
-  if (editingConfigId === null) {
-    if (hydratedConfigId !== null) setHydratedConfigId(null);
-  } else if (hydratedConfigId !== editingConfigId) {
-    const targetPlugin = plugins.find((item) => item.id === editingConfigId);
-    if (targetPlugin !== undefined) {
-      setHydratedConfigId(editingConfigId);
-      setConfigDraft(JSON.stringify(targetPlugin.config ?? {}, null, 2));
-    }
-  }
   const mcpPluginEnabled = useMemo(() => {
     const item = plugins.find((p) => p.id === "mcp" && p.tier === "builtin");
     return item ? item.enabled : (form?.mcpEnabled ?? true);
@@ -88,8 +75,8 @@ export function usePluginsPanelState(cwd: string, form?: AppSettings, initialExp
   const mcpStatusQuery = useQuery({
     queryKey: queryKeys.mcpStatus(),
     queryFn: () => mcpClient.status(),
-    enabled: mcpPluginEnabled,
-    refetchInterval: editingConfigId === "mcp" ? 5_000 : false,
+    enabled: mcpPluginEnabled && (!page || page === "mcp"),
+    refetchInterval: page === "mcp" ? 5_000 : false,
   });
   const mcpStatuses = mcpStatusQuery.data ?? NO_MCP_STATUS;
 
@@ -154,7 +141,7 @@ export function usePluginsPanelState(cwd: string, form?: AppSettings, initialExp
     if (!needle) return plugins;
     return plugins.filter(item => {
       const extra = item.id === "prompt-context" ? "技能管理 skills /skill" : "";
-      return [item.id, item.name, item.description, item.origin?.spec, extra].join(" ").toLowerCase().includes(needle);
+      return [item.id, item.name, item.description, item.origin?.spec, describeFeature(item)?.label, extra].join(" ").toLowerCase().includes(needle);
     });
   }, [plugins, search]);
 
@@ -186,41 +173,6 @@ export function usePluginsPanelState(cwd: string, form?: AppSettings, initialExp
     return { installedList: installed, bundledList: sortBundledExtensions(bundled), coreList: core, systemList: system };
   }, [filter, matching]);
 
-  const openConfigEditor = (plugin: PluginInfo) => {
-    if (editingConfigId === plugin.id) {
-      setEditingConfigId(null);
-      setHydratedConfigId(null);
-      return;
-    }
-    setEditingConfigId(plugin.id);
-    setHydratedConfigId(plugin.id);
-    setConfigDraft(JSON.stringify(plugin.config ?? {}, null, 2));
-  };
-
-  const saveConfig = (plugin: PluginInfo) => {
-    let parsed: Record<string, unknown>;
-    try {
-      const value: unknown = configDraft.trim() === "" ? {} : JSON.parse(configDraft);
-      if (typeof value !== "object" || value === null || Array.isArray(value)) {
-        setNotice({ kind: "error", text: "插件配置必须是 JSON 对象（例如 {\"key\": \"value\"}）。" });
-        return;
-      }
-      parsed = value as Record<string, unknown>;
-    } catch (error) {
-      setNotice({ kind: "error", text: `JSON 格式错误：${describeError(error)}` });
-      return;
-    }
-    const ws = plugin.tier === "workspace" ? (plugin.workspace ?? cwd) : undefined;
-    actionMutation.mutate({
-      run: () => pluginClient.configure({
-        id: plugin.id,
-        config: parsed,
-        ...(ws === undefined ? {} : { workspace: ws }),
-      }),
-      label: `已保存插件 "${cleanDisplayName(plugin)}" 的配置。`,
-    });
-  };
-
   const scheduleMcpRefresh = () => {
     window.setTimeout(() => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.mcpStatus() });
@@ -239,10 +191,6 @@ export function usePluginsPanelState(cwd: string, form?: AppSettings, initialExp
     setNotice,
     installChannel,
     setInstallChannel,
-    editingConfigId,
-    setEditingConfigId,
-    configDraft,
-    setConfigDraft,
     confirmRemoveId,
     setConfirmRemoveId,
     pluginsQuery,
@@ -260,8 +208,6 @@ export function usePluginsPanelState(cwd: string, form?: AppSettings, initialExp
     bundledList,
     coreList,
     systemList,
-    openConfigEditor,
-    saveConfig,
     scheduleMcpRefresh,
   };
 }

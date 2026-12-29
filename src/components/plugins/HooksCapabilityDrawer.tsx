@@ -1,140 +1,160 @@
 import { useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus } from "lucide-react";
 import type { AppSettings, DesktopHookConfig } from "../../types";
-import { HOOK_EVENT_LABELS, type Notice } from "./pluginHelpers";
+import { ConfirmRemoval, FeatureSwitch, FeatureToggle, usePreferenceSave, type UpdatePreference } from "./FeatureControls";
+import { HOOK_EVENT_LABELS } from "./pluginHelpers";
 
-export interface HooksCapabilityDrawerProps {
+interface Props {
   form: AppSettings;
-  onSyncAppSetting: <K extends keyof AppSettings>(key: K, value: AppSettings[K]) => void;
-  onNotify: (notice: Notice) => void;
+  pluginEnabled: boolean;
+  onSyncAppSetting: UpdatePreference;
 }
 
-export function HooksCapabilityDrawer({
-  form,
-  onSyncAppSetting,
-  onNotify,
-}: HooksCapabilityDrawerProps) {
-  const [hookEvent, setHookEvent] = useState<DesktopHookConfig["event"]>("tool_call");
-  const [hookCmd, setHookCmd] = useState("");
-  const [hookBlocking, setHookBlocking] = useState(false);
+function eventLabel(event: DesktopHookConfig["event"]) {
+  return HOOK_EVENT_LABELS.find(item => item.id === event)?.label ?? event;
+}
 
-  const hooks = form.hooks ?? [];
-  const addHook = () => {
-    const cmd = hookCmd.trim();
-    if (!cmd) {
-      onNotify({ kind: "error", text: "请填写钩子触发时要执行的 Shell 命令。" });
-      return;
-    }
-    const nextHook: DesktopHookConfig = {
-      id: `hook-${Date.now().toString(36)}`,
-      name: `${hookEvent} 钩子`,
-      enabled: true,
-      event: hookEvent,
-      command: cmd,
-      timeoutSeconds: 15,
-      blocking: hookBlocking,
-    };
-    onSyncAppSetting("hooks", [...hooks, nextHook]);
-    if (!form.hooksEnabled) onSyncAppSetting("hooksEnabled", true);
-    setHookCmd("");
-    setHookBlocking(false);
-  };
+const blank: DesktopHookConfig = {
+  id: "", name: "", enabled: true, event: "tool_call", command: "", timeoutSeconds: 15, blocking: false,
+};
+
+function ScriptEditor({ initial, onSave, onCancel, running }: {
+  initial: DesktopHookConfig;
+  onSave: (item: DesktopHookConfig) => void | Promise<boolean>;
+  onCancel?: () => void;
+  running: boolean;
+}) {
+  const [draft, setDraft] = useState(initial);
+  const persist = usePreferenceSave();
+  const [timeout, setTimeoutValue] = useState(String(initial.timeoutSeconds));
+  const dirty = JSON.stringify(draft) !== JSON.stringify(initial) || timeout !== String(initial.timeoutSeconds);
+  const seconds = Number(timeout);
+  const validTimeout = Number.isInteger(seconds) && seconds >= 1 && seconds <= 300;
+  const command = draft.command.trim();
+  const editing = !!initial.id;
+  async function save() {
+    if (!command || !validTimeout) return;
+    const ok = await persist.save(() => onSave({
+      ...draft, command, timeoutSeconds: seconds, blocking: draft.event === "tool_call" && draft.blocking,
+      id: initial.id || "hook-" + crypto.randomUUID(), name: draft.name.trim() || eventLabel(draft.event),
+    }));
+    if (!ok) return;
+    setDraft(blank);
+    setTimeoutValue(String(blank.timeoutSeconds));
+  }
 
   return (
-    <div className="plugin-mcp-hub">
-      <div className="plugin-structured-row" style={{ paddingTop: 0 }}>
-        <div className="plugin-structured-copy">
-          <strong>向钩子子进程继承桌面环境变量</strong>
-          <small>允许自动化钩子脚本读取当前用户 PATH 与开发工具环境变量</small>
-        </div>
-        <div className="plugin-structured-control">
-          <button
-            type="button"
-            role="switch"
-            aria-checked={form.hooksInheritEnvironment}
-            aria-label="向钩子子进程继承桌面环境变量"
-            className={`settings-switch ${form.hooksInheritEnvironment ? "on" : ""}`}
-            onClick={() => onSyncAppSetting("hooksInheritEnvironment", !form.hooksInheritEnvironment)}
-          >
-            <span />
-          </button>
-        </div>
+    <fieldset className="qj-connection-form" disabled={persist.saving} data-settings-dirty={dirty || undefined}>
+      <h3>{editing ? "编辑脚本" : "添加脚本"}</h3>
+      <div className="qj-field-pair">
+        <label className="qj-field">
+          <span>触发时机</span>
+          <select data-settings-field="hookEvent" value={draft.event} onChange={event => {
+            const next = event.target.value as DesktopHookConfig["event"];
+            setDraft({ ...draft, event: next, blocking: next === "tool_call" && draft.blocking });
+          }}>
+            {HOOK_EVENT_LABELS.map(ev => <option key={ev.id} value={ev.id}>{ev.label}</option>)}
+          </select>
+        </label>
+        <label className="qj-field">
+          <span>脚本名称 <small>选填</small></span>
+          <input value={draft.name} placeholder={eventLabel(draft.event)}
+            onChange={event => setDraft({ ...draft, name: event.target.value })} />
+        </label>
       </div>
+      <label className="qj-field">
+        <span>执行命令</span>
+        <input data-settings-field="hookCommand" className="mono" value={draft.command} maxLength={8192} spellCheck={false}
+          placeholder="例如 npm run lint" onChange={event => setDraft({ ...draft, command: event.target.value })} />
+      </label>
+      {draft.event === "tool_call" && (
+        <label className="qj-option">
+          <input type="checkbox" checked={draft.blocking}
+            onChange={event => setDraft({ ...draft, blocking: event.target.checked })} />
+          命令失败时阻止这次工具调用
+        </label>
+      )}
+      <div className="qj-script-timeout">
+        <label className="qj-field">
+          <span>最长运行时间（秒）</span>
+          <input data-settings-field="hookTimeout" type="number" min={1} max={300} step={1} value={timeout} aria-invalid={!validTimeout}
+            onChange={event => setTimeoutValue(event.target.value)} />
+          {!validTimeout && <span role="alert">请输入 1 到 300 之间的整数。</span>}
+        </label>
+      </div>
+      {persist.failed && <span role="alert">保存失败，已保留脚本内容，请重试。</span>}
+      <div className="qj-form-footer">
+        <small>{!running || !draft.enabled
+          ? "脚本处于停用状态，保存后不会执行。"
+          : "触发时会自动运行。请只使用你了解的命令。"}</small>
+        {onCancel ? <button type="button" className="secondary-button" onClick={onCancel}>取消</button>
+          : dirty && <button type="button" className="secondary-button" onClick={() => {
+            persist.clearFailure();
+            setDraft(blank);
+            setTimeoutValue(String(blank.timeoutSeconds));
+          }}>清空</button>}
+        <button type="button" className="primary-button" disabled={!command || !validTimeout || !dirty} onClick={() => void save()}>
+          {!editing && <Plus size={14} />}{persist.saving ? "正在保存…" : editing ? "保存修改" : "添加脚本"}
+        </button>
+      </div>
+    </fieldset>
+  );
+}
 
-      {hooks.length > 0 && (
-        <div className="plugin-mcp-server-list">
-          {hooks.map((item) => (
-            <div key={item.id} className="plugin-mcp-server-item">
-              <div className="plugin-mcp-server-main">
-                <div className="plugin-mcp-server-title">
-                  <strong>{item.event}</strong>
-                  {item.blocking && <span className="plugin-op-chip tone-warn">可拦截</span>}
-                </div>
-                <div className="plugin-mcp-server-cmd">{item.command}</div>
+export function HooksCapabilityDrawer({ form, onSyncAppSetting, pluginEnabled }: Props) {
+  const hooks = form.hooks ?? [];
+  const [editing, setEditing] = useState<string>();
+  const running = pluginEnabled && form.hooksEnabled;
+  const update = async (next: DesktopHookConfig) => {
+    const ok = await onSyncAppSetting("hooks", hooks.map(item => item.id === next.id ? next : item));
+    if (ok === false) return false;
+    setEditing(undefined);
+    return true;
+  };
+  return (
+    <div>
+      <FeatureToggle field="hooksEnabled" label="自动运行脚本" checked={running} disabled={!pluginEnabled}
+        onChange={value => onSyncAppSetting("hooksEnabled", value)}>
+        {running ? "下方已开启的脚本会在指定时机执行。" : "已暂停所有脚本。可以先添加脚本，确认无误后再开启。"}
+      </FeatureToggle>
+      <FeatureToggle field="hooksInheritEnvironment" label="允许脚本读取系统环境变量" checked={form.hooksInheritEnvironment}
+        onChange={value => onSyncAppSetting("hooksInheritEnvironment", value)}>
+        仅在脚本需要使用本机开发环境时开启。环境变量可能包含密钥。
+      </FeatureToggle>
+      {hooks.length > 0 && <div className="qj-connection-list">
+        <h3>我的脚本</h3>
+        {hooks.map(item => {
+          const name = item.name || eventLabel(item.event);
+          return editing === item.id ? (
+            <ScriptEditor key={item.id} initial={item} onSave={update} running={running}
+              onCancel={() => setEditing(undefined)} />
+          ) : (
+            <div key={item.id} className="qj-connection-row">
+              <div className="qj-connection-copy">
+                <strong>{name}</strong>
+                <small>
+                  {name !== eventLabel(item.event) && eventLabel(item.event) + " · "}
+                  {item.timeoutSeconds} 秒{item.blocking && item.event === "tool_call" && " · 失败时阻止调用"}
+                  {(!running || !item.enabled) && " · 已暂停"}
+                </small>
+                <code>{item.command}</code>
               </div>
-              <div className="plugin-mcp-server-actions">
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={item.enabled}
-                  aria-label={`切换钩子 ${item.event}`}
-                  className={`settings-switch ${item.enabled ? "on" : ""}`}
-                  onClick={() => {
-                    onSyncAppSetting(
-                      "hooks",
-                      hooks.map((h) => (h.id === item.id ? { ...h, enabled: !h.enabled } : h)),
-                    );
-                  }}
-                >
-                  <span />
-                </button>
-                <button
-                  type="button"
-                  className="plugin-ghost-btn danger icon-only"
-                  aria-label={`删除钩子 ${item.event}`}
-                  onClick={() => onSyncAppSetting("hooks", hooks.filter((h) => h.id !== item.id))}
-                >
-                  <Trash2 size={12.5} />
-                </button>
+              <div className="qj-inline-actions">
+                <button type="button" className="icon-button" aria-label={"编辑 " + name} title="编辑"
+                  disabled={!!editing} onClick={() => setEditing(item.id)}><Pencil size={15} /></button>
+                <ConfirmRemoval name={name} disabled={!!editing}
+                  onRemove={() => onSyncAppSetting("hooks", hooks.filter(h => h.id !== item.id))} />
+                <FeatureSwitch label={"启用脚本 " + name} checked={item.enabled} disabled={!!editing}
+                  onChange={enabled => update({ ...item, enabled })} />
               </div>
             </div>
-          ))}
-        </div>
-      )}
-
-      <div className="plugin-mcp-add-card">
-        <span className="plugin-mcp-section-label">新增生命周期自动化钩子</span>
-        <div className="plugin-mcp-add-grid">
-          <select
-            value={hookEvent}
-            onChange={(event) => setHookEvent(event.target.value as DesktopHookConfig["event"])}
-          >
-            {HOOK_EVENT_LABELS.map((ev) => (
-              <option key={ev.id} value={ev.id}>{ev.label}</option>
-            ))}
-          </select>
-          <input
-            className="mono"
-            placeholder="执行命令，例如 npm run lint:quick 或 python scripts/audit.py"
-            value={hookCmd}
-            onChange={(event) => setHookCmd(event.target.value)}
-          />
-        </div>
-        <div className="plugin-mcp-add-foot">
-          <label className="plugin-watch-toggle">
-            <input
-              type="checkbox"
-              checked={hookBlocking}
-              onChange={(event) => setHookBlocking(event.target.checked)}
-            />
-            <span>阻塞模式（退出码非 0 时阻止该动作继续执行）</span>
-          </label>
-          <button type="button" className="primary-button" onClick={addHook}>
-            <Plus size={13} />
-            <span>添加钩子</span>
-          </button>
-        </div>
-      </div>
+          );
+        })}
+      </div>}
+      {hooks.length >= 32
+        ? <p role="status">最多可添加 32 个脚本。</p>
+        : <ScriptEditor initial={blank} running={running}
+            onSave={next => onSyncAppSetting("hooks", [...hooks, next])} />}
     </div>
   );
 }

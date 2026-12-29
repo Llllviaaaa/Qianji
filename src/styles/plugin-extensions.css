@@ -34,10 +34,6 @@
   max-width: 320px;
 }
 
-.mcp-drawer-inspector-wrap {
-  margin-top: 10px;
-}
-
 .mcp-inspector-card {
   display: flex;
   flex-direction: column;
@@ -46,21 +42,6 @@
   border-radius: var(--qj-radius-lg);
   border: 1px solid var(--qj-border-default);
   background: var(--qj-bg-surface);
-}
-
-.mcp-overview-footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.mcp-overview-stats {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
 }
 
 .mcp-inspector-head {
@@ -81,57 +62,6 @@
 .mcp-inspector-head small {
   color: var(--qj-text-secondary);
   font-size: var(--qj-fs-xs);
-}
-
-.mcp-server-card {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-}
-
-.mcp-edit-drawer {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-top: 6px;
-  padding: 12px 14px;
-  border-radius: var(--qj-radius-md);
-  border: 1px solid var(--qj-border-default);
-  background: var(--qj-bg-subtle);
-}
-
-.mcp-edit-drawer input {
-  width: 100%;
-  padding: 7px 10px;
-  border-radius: var(--qj-radius-sm);
-  border: 1px solid var(--qj-border-default);
-  background: var(--qj-bg-surface);
-  color: var(--qj-text-primary);
-  font-size: var(--qj-fs-sm);
-}
-
-.mcp-edit-drawer input.mono {
-  font-family: var(--qj-font-mono);
-  font-size: var(--qj-fs-xs);
-}
-
-.mcp-edit-drawer input:focus {
-  outline: none;
-  border-color: var(--qj-brand-primary);
-}
-
-.mcp-edit-buttons {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.mcp-add-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
 }
 
 .mcp-inspector-controls {

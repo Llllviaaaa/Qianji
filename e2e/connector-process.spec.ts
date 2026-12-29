@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { expect, test } from "./fixtures.ts";
 
@@ -22,7 +22,7 @@ test("one desktop installation opens a standalone Bot connector, configures it a
   const detail = app.getByTestId("connector-detail-work_journal");
   await detail.getByTestId("connect-app-btn").click();
   const form = app.getByTestId("bot-plugin-config-modal");
-  await form.getByLabel("日志目录").fill(harness.workspace);
+  await form.getByRole("textbox", { name: "日志目录" }).fill(harness.workspace);
   await form.getByRole("button", { name: "保存并生效" }).click();
   await expect(detail.getByText("已连接的账户", { exact: true })).toBeVisible();
   const ctx = harness.host.botHost.ctx;
@@ -32,4 +32,43 @@ test("one desktop installation opens a standalone Bot connector, configures it a
   expect(call.isError).toBe(true);
   expect(state.pendingApprovals[0]?.kind).toBe("connector-tool");
   expect(existsSync(join(harness.workspace, "qianji-journal.md"))).toBe(false);
+});
+
+test("the settings shortcut for a Bot-only extension writes only to the Bot", async ({ app, harness }) => {
+  await app.getByRole("button", { name: "设置", exact: true }).click();
+  await app.getByTestId("settings-nav-plugins").click();
+  await app.getByRole("button", { name: "安装插件" }).click();
+  const add = app.getByRole("dialog", { name: "安装插件" });
+  await add.getByLabel("本地插件目录路径").fill(resolve("examples/plugins/work-journal"));
+  await add.getByRole("button", { name: "立即安装并加载" }).click();
+  const card = app.locator('[data-plugin-id="work-journal"]');
+  await expect(card).toContainText("仅分身");
+  await expect(card.getByRole("switch")).toHaveCount(0);
+  await card.getByRole("button", { name: "分身设置" }).click();
+  await expect(app.locator(".settings-stage-header h1")).toHaveText("工作日志");
+  const feature = app.locator('[data-feature-id="work-journal"]');
+  const toggle = feature.getByRole("switch", { name: /在分身启用/ });
+  await expect(toggle).toBeChecked();
+  await expect(app.getByRole("button", { name: "编辑分身设置" })).toHaveCount(0);
+  const dir = feature.getByRole("textbox", { name: "日志目录" });
+  await app.evaluate(path => { Object.assign(window, { __E2E_OPEN_PATH__: path }); }, harness.workspace);
+  await feature.getByRole("button", { name: "为日志目录选择目录" }).click();
+  await expect(dir).toHaveValue(harness.workspace);
+  await feature.getByRole("button", { name: "保存更改" }).click();
+  await expect(feature).toContainText("设置已保存");
+  const saved = (root: string) => JSON.parse(readFileSync(join(root, "plugins.json"), "utf8"))
+    .plugins["work-journal"]?.config?.directory;
+  expect(saved(join(harness.dataDir, "bot-harness"))).toBe(harness.workspace);
+  expect(saved(harness.dataDir)).toBeUndefined();
+  await toggle.click();
+  await expect(toggle).not.toBeChecked();
+  await app.getByTestId("settings-nav-general").click();
+  const search = app.getByRole("searchbox", { name: "搜索设置" });
+  await search.fill("日志目录");
+  await search.press("Enter");
+  await expect(dir).toBeFocused();
+  await expect(dir).toHaveValue(harness.workspace);
+  await expect(toggle).not.toBeChecked();
+  await toggle.click();
+  await expect(toggle).toBeChecked();
 });

@@ -13,7 +13,6 @@ import {
   botSettingsPageId,
   getBotSettingsNavigator,
   HOST_PAGE_OF_BOT_TAB,
-  requestBotSectionReveal,
 } from "./botSettingsNavigator";
 
 /**
@@ -40,7 +39,6 @@ export function openBotSettings(tab?: BotSettingsTab): void {
   // A section drawn on one of the app's pages is not a Bot page: the section last shown stays.
   if (HOST_PAGE_OF_BOT_TAB[section] !== undefined) {
     botUiStore.set((prev) => ({ ...prev, modal: null, returnModal: null, moreMenuOpen: false, serverFeedback: null }));
-    requestBotSectionReveal(section);
     getBotSettingsNavigator()?.open(botSettingsPageId(section));
     return;
   }
@@ -175,4 +173,3 @@ export function openBotFilePreview(
     modalNonce: prev.modalNonce + 1,
   }));
 }
-

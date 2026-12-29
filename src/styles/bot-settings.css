@@ -545,27 +545,6 @@
   flex-shrink: 0;
 }
 
-.qj-conn-modal {
-  width: min(460px, 92vw);
-  padding: 20px 22px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.qj-conn-modal-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.qj-conn-modal-head h4 {
-  margin: 0;
-  font-size: var(--qj-fs-xl);
-  font-weight: 600;
-}
-
 .qj-conn-modal-body {
   display: flex;
   flex-direction: column;

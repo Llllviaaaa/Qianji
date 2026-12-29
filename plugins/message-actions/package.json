@@ -29,15 +29,21 @@
       "properties": {
         "enableShare": {
           "type": "boolean",
-          "description": "显示「分享回复」按钮（调用系统分享或复制正文）"
+          "title": "分享回复",
+          "description": "使用系统分享，或复制回复正文。",
+          "default": true
         },
         "enablePermalink": {
           "type": "boolean",
-          "description": "显示「定位此消息」锚点按钮"
+          "title": "定位消息",
+          "description": "跳到这条消息，并复制它在当前对话中的位置。",
+          "default": true
         },
         "enableQuoteReply": {
           "type": "boolean",
-          "description": "显示「引用追问」按钮，一键将回复摘录为引用块填回输入框"
+          "title": "引用追问",
+          "description": "将回复作为引用放入输入框，方便继续提问。",
+          "default": true
         }
       }
     }

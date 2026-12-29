@@ -17,7 +17,7 @@ After setting up your first model from the home screen, choose Return to chat to
 
 ## Working across a month
 
-- Open **设置 → 插件 → 本地长期记忆 → 配置** to inspect global or project preferences. Search for a phrase, edit a line or confirm its removal. Review a changed file again before saving. Keep credentials and private information out of memory. Project memory lives in `.qianji/memory.md` and can be shared with the project.
+- Open **设置 → 记忆** to inspect global or project preferences. Search for a phrase, edit a line or confirm its removal. Review a changed file again before saving. Keep credentials and private information out of memory. Project memory lives in `.qianji/memory.md` and can be shared with the project.
 - The global and project switches control the assistant's access independently. Project memory requires workspace trust. Grant trust only after reviewing the project, as its configuration and plugins can load and run code. You can still view memory manually with the assistant's access off.
 - In an existing main conversation, use **常用写法** to save reusable instructions for that project. These are local plain text until you delete them. Choosing an entry appends it for review before you send. Reattach any files and check the new context.
 - Copy a scheduled task to reuse its prompt, model and directory. Check the source project and edit the schedule before saving. The new copy starts disabled and read-only. Enable it separately when ready.

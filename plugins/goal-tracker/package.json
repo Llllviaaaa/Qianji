@@ -33,19 +33,25 @@
       "properties": {
         "enableRoundDriver": {
           "type": "boolean",
-          "description": "启用同会话空闲自动续跑驱动（在 active 且已武装状态下自动派发下一轮 <goal_round>）"
+          "title": "自动继续未完成的目标",
+          "description": "已开启自动推进的目标会在对话空闲后继续，可能产生额外费用。",
+          "default": true
         },
         "defaultMaxGoalRounds": {
-          "type": "number",
+          "type": "integer",
+          "title": "最多自动推进几轮",
+          "description": "为新目标设置默认上限，可填 1 至 1,000。",
+          "default": 256,
           "minimum": 1,
-          "maximum": 1000,
-          "description": "单个目标默认允许的最大自动推进轮次上限（默认 256）"
+          "maximum": 1000
         },
         "blockedAfterConsecutiveRounds": {
-          "type": "number",
+          "type": "integer",
+          "title": "连续受阻几轮后暂停",
+          "description": "同一目标连续无法推进时，停下来等你处理。可填 1 至 10。",
+          "default": 3,
           "minimum": 1,
-          "maximum": 10,
-          "description": "模型连续报告受阻达到该轮次阈值后，才允许进入 blocked 态"
+          "maximum": 10
         }
       }
     }

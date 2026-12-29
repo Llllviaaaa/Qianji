@@ -149,7 +149,7 @@ test("a client plugin extends settings, menus, keybindings, file and session men
     const switchBg = await extCard.locator("button.settings-switch.on").evaluate((el) => window.getComputedStyle(el).backgroundColor);
     expect(switchBg).toBe("rgb(17, 18, 20)");
     const nav = app.locator(".settings-nav-scroll");
-    await expect(nav.locator(".settings-nav-group-label")).toHaveText(["分身", "扩展"]);
+    await expect(nav.locator(".settings-nav-group-label")).toHaveText(["常用功能", "对话与消息", "任务与自动化", "开发工具", "分身", "扩展"]);
     await nav.getByRole("button", { name: "扩展点演示" }).click();
     const extPage = app.getByTestId("ext-settings-page");
     await expect(extPage).toContainText("设置页内容@plugin:ext-points");

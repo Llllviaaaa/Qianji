@@ -464,10 +464,9 @@ describe("Bot Mode Frontend Microkernel & 1:1 Muse Integration", () => {
 
     openBotModal("settings", "plugins");
     const botPluginsHtml = harness.renderHtml();
-    // The Bot's plugin sharing is a section of the app's 插件 page, not a page under 分身.
-    expect(botPluginsHtml).toContain('data-testid="bot-plugins-settings-section"');
+    expect(botPluginsHtml).toContain('data-bot-settings-current="plugins"');
     expect(botPluginsHtml).toContain('data-testid="bot-plugins-settings-pane"');
-    expect(botPluginsHtml).toContain("在分身中使用");
+    expect(botPluginsHtml).toContain("分身插件");
 
     // Unconnected view has 1-click 连接 CTA and zero inline credential input boxes
     openBotConnector("github");

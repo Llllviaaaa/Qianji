@@ -7,19 +7,9 @@
  * `toasts`, `notifications`, `extensionRequest`, and `extensionWidgets`.
  */
 import { Context, Service } from "@deepseek-ai/cordis";
-import {
-  clampSize,
-  SIDEBAR_BOUNDS,
-  SIDEBAR_WIDTH_KEY,
-  writeStoredSidebarPinned,
-  writeStoredSize,
-} from "../../lib/panelLayout";
+import { clampSize, SIDEBAR_BOUNDS, SIDEBAR_WIDTH_KEY, writeStoredSidebarPinned, writeStoredSize } from "../../lib/panelLayout";
 import { localPathKey } from "@qianji/protocol";
-import {
-  requestOpenHubPage,
-  requestOpenSettings,
-  resolveSettingsPageId,
-} from "../../lib/shellBridge";
+import { requestOpenHubPage, requestOpenSettings, resolveSettingsPageId } from "../../lib/shellBridge";
 import { useAppStore } from "../../store";
 import type { Toast } from "../../types";
 import { notifyDesktop, type DesktopNotice } from "../../notifications";
@@ -199,10 +189,14 @@ export class NavigationService extends Service {
   /** Every route is drawn on the Agent stage, so going to one uncovers it: no Bot stage, no settings. */
   private uncoverStage(): void {
     this.setShellMode("agent");
-    this.closeSettings();
+    if (this.internal.settingsOpen) {
+      this.internal.settingsOpen = false;
+      this.publish();
+    }
   }
 
   navigate(target: NavigationRoute, options?: { syncStore?: boolean }): void {
+    if (this.deferSettingsLeave(() => this.navigate(target, options))) return;
     this.uncoverStage();
     const current = this.internal.activeRoute;
     const normalized: NavigationRoute = target.kind === "hub" && target.view.startsWith("plugin:")
@@ -217,7 +211,7 @@ export class NavigationService extends Service {
   }
 
   goBack(options?: { syncStore?: boolean }): boolean {
-    if (this.internal.backStack.length === 0) return false;
+    if (this.internal.backStack.length === 0 || this.deferSettingsLeave(() => this.goBack(options))) return false;
     this.uncoverStage();
     const nextBack = [...this.internal.backStack];
     const target = nextBack.pop();
@@ -229,7 +223,7 @@ export class NavigationService extends Service {
   }
 
   goForward(options?: { syncStore?: boolean }): boolean {
-    if (this.internal.forwardStack.length === 0) return false;
+    if (this.internal.forwardStack.length === 0 || this.deferSettingsLeave(() => this.goForward(options))) return false;
     this.uncoverStage();
     const nextForward = [...this.internal.forwardStack];
     const target = nextForward.pop();
@@ -266,6 +260,7 @@ export class NavigationService extends Service {
 
   openSettings(page?: string): void {
     const resolved = resolveSettingsPageId(page);
+    if (resolved !== this.internal.settingsPage && this.deferSettingsLeave(() => this.openSettings(page))) return;
     this.internal.settingsPage = resolved;
     this.internal.settingsOpen = true;
     this.publish();
@@ -279,15 +274,27 @@ export class NavigationService extends Service {
     }
   }
 
-  closeSettings(): void {
-    if (!this.internal.settingsOpen) return;
-    this.internal.settingsOpen = false;
-    this.publish();
+  onBeforeSettingsLeave(handler: (resume: () => void) => boolean): () => void {
+    return this.registerAction(this.internal.actions.settingsLeaveHandlers, handler);
+  }
+
+  private deferSettingsLeave(resume: () => void): boolean {
+    const { settingsOpen, actions } = this.internal;
+    return settingsOpen && actions.emitCancelable(actions.settingsLeaveHandlers, "beforeSettingsLeave", resume);
+  }
+
+  closeSettings(afterClose?: () => void): void {
+    if (this.deferSettingsLeave(() => this.closeSettings(afterClose))) return;
+    if (this.internal.settingsOpen) {
+      this.internal.settingsOpen = false;
+      this.publish();
+    }
+    afterClose?.();
   }
 
   openPluginPage(pageId: string): boolean {
     const cleanId = normalizePluginPageId(pageId);
-    if (cleanId === "") return false;
+    if (cleanId === "" || this.deferSettingsLeave(() => this.openPluginPage(pageId))) return false;
     this.internal.settingsOpen = false;
     this.navigate({ kind: "plugin-page", pageId: cleanId });
     this.publish();

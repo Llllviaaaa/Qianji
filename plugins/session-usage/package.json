@@ -29,21 +29,30 @@
       "properties": {
         "currency": {
           "type": "string",
+          "title": "显示币种",
+          "default": "CNY",
           "enum": ["CNY", "USD"],
-          "description": "默认费用显示币种：CNY（人民币 ¥）或 USD（美元 $）"
+          "enumNames": ["人民币 (CNY)", "美元 (USD)"]
         },
         "usdToCnyRate": {
           "type": "number",
-          "description": "美元兑人民币换算汇率（默认 7.25）"
+          "title": "美元兑人民币汇率",
+          "description": "1 美元可以换算的人民币金额。请按需要手动更新。",
+          "default": 7.25,
+          "exclusiveMinimum": 0
         },
         "showCostInToolbar": {
           "type": "boolean",
-          "description": "是否在输入框右下角模型选择器旁直接显示会话累计费用"
+          "title": "在输入框旁显示费用",
+          "description": "在模型选择器旁查看当前对话的累计费用。",
+          "default": true
         },
         "triggerMode": {
           "type": "string",
+          "title": "如何打开用量详情",
+          "default": "hover",
           "enum": ["hover", "click"],
-          "description": "详情悬浮卡片触发方式：hover（悬停或点击展开）或 click（仅点击展开）"
+          "enumNames": ["悬停或点击", "仅点击"]
         }
       }
     }

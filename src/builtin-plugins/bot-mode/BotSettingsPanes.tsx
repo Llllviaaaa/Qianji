@@ -10,6 +10,7 @@ import { ArrowRight, CalendarClock, Play } from "lucide-react";
 import { useAppStore, useFrontendService } from "@qianji/client";
 import { Switch } from "@qianji/client-primitives";
 import { BotConnectorsConsole } from "./BotConnectorsConsole";
+import { BotPluginsSettingsPane } from "./BotPluginsSettingsPane";
 import { BotFeatureCenter } from "./BotFeatureCenter";
 import { decodeBotModelKey, encodeBotModelKey } from "./botModelKey";
 import { BotSettingsSecondaryPane } from "./BotSettingsSecondaryPanes";
@@ -65,6 +66,7 @@ export function BotSettingsPaneContent({
   const pacing = snapshot.pacing;
   const modelCfg = snapshot.modelConfig;
 
+  if (tab === "plugins") return <BotPluginsSettingsPane ctx={ctx} />;
   if (tab === "features") return <BotFeatureCenter ctx={ctx} />;
 
   if (tab === "server") {

@@ -331,7 +331,7 @@ describe("Phase 2: @qianji/client SDK, CSS @scope sandbox & business extension p
 
     expect(checkbox?.props.checked).toBe(true);
     expect(select?.props.value).toBe("1");
-    expect(numberInput?.props.value).toBe("100");
+    expect(numberInput?.props.value).toBe(100);
     expect(textInput?.props.value).toBe("https://example.com");
 
     (checkbox?.props.onChange as (e: unknown) => void)({ target: { checked: false } });

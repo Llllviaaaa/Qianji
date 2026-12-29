@@ -37,10 +37,12 @@ export function CoreShellMenubar(props: SlotComponentProps<CoreShellMenubarProps
   const appWindow = isTauri ? getCurrentWindow() : null;
 
   // Workbench panels live on the Agent stage.
-  const showWorkbenchStage = () => {
-    navigationService?.closeSettings();
-    navigationService?.setShellMode("agent");
-    navigationService?.setHubView(null);
+  const showWorkbenchStage = (action: () => void) => {
+    navigationService?.closeSettings(() => {
+      navigationService.setShellMode("agent");
+      navigationService.setHubView(null);
+      action();
+    });
   };
 
   const handleToggleSidebar = () => {
@@ -106,13 +108,12 @@ export function CoreShellMenubar(props: SlotComponentProps<CoreShellMenubarProps
       <div className="window-menubar-center" data-tauri-drag-region="" />
 
       <div className="window-menubar-right" data-tauri-drag-region="">
-        {hasWorkbenchControls && (
+        {!settingsOpen && hasWorkbenchControls && (
           <div
             className="pid-wb-topbar-controls"
             role="toolbar"
             aria-label="工作区面板开关"
             onClickCapture={() => {
-              if (settingsOpen) navigationService?.closeSettings();
               if (navSnap?.hubView !== null && navSnap?.hubView !== undefined) {
                 navigationService?.setHubView(null);
               }

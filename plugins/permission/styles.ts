@@ -300,39 +300,51 @@ export const PERMISSION_SCOPED_CSS = `
 
 /* Settings grants manager */
 .qj-perm-settings {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px 14px;
-  border-radius: var(--qj-radius-md, 10px);
-  border: 1px solid var(--qj-border-default);
-  background: var(--qj-bg-surface);
-  font-family: var(--qj-font-sans);
+  color: var(--qj-text-primary);
+  font: inherit;
+  border-top: 1px solid var(--qj-border-subtle);
+  padding-top: 16px;
 }
 
-.qj-perm-settings-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.qj-perm-rule-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
+.qj-perm-settings-head,
 .qj-perm-rule-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 6px 10px;
-  border-radius: var(--qj-radius-sm, 7px);
-  border: 1px solid var(--qj-border-default);
-  background: var(--qj-bg-subtle);
-  font-size: 12px;
+  gap: 8px 12px;
+  flex-wrap: wrap;
 }
+
+.qj-perm-settings h2 {
+  margin: 0;
+  font-size: var(--qj-fs-lg);
+  font-weight: 600;
+}
+
+.qj-perm-settings p {
+  font-size: var(--qj-fs-sm);
+  color: var(--qj-text-secondary);
+  margin: 6px 0;
+  line-height: 1.6;
+}
+
+.qj-perm-settings .qj-perm-btn { flex-shrink: 0; gap: 6px; }
+.qj-perm-settings [role="alert"] { color: var(--qj-status-danger); }
+.qj-perm-rule-row {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--qj-border-subtle);
+  font-size: var(--qj-fs-sm);
+}
+
+.qj-perm-rule-row > div:first-child {
+  display: grid;
+  flex: 1 1 240px;
+  min-width: 0;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.qj-perm-rule-row > div:last-child { margin-left: auto; }
+.qj-perm-rule-row span { color: var(--qj-text-secondary); font-size: var(--qj-fs-xs); }
+.qj-perm-rule-row strong { font-weight: 500; }
+.qj-perm-rule-row .is-danger { color: var(--qj-status-danger); }
 `;

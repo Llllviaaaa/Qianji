@@ -1,0 +1,170 @@
+/* Installed plugins use a scannable list. Keep the marketplace's browsing grid separate. */
+.plugins-groups { container-type: inline-size; }
+.plugins-groups .plugins-bento-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.plugins-groups .plugin-bento-card {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) auto 38px;
+  align-items: center;
+  padding: 16px 8px;
+  gap: 10px 14px;
+  border: 0;
+  border-bottom: 1px solid var(--qj-border-subtle);
+  border-radius: 0;
+}
+
+.plugins-groups .plugin-card-head { display: contents; }
+.plugins-groups .plugin-icon-tile { grid-area: 1 / 1; }
+.plugins-groups .plugin-card-head .settings-switch { grid-area: 1 / 4; }
+.plugins-groups .plugin-card-body { grid-area: 1 / 2; gap: 5px; }
+.plugins-groups .plugin-card-foot {
+  grid-area: 1 / 3;
+  justify-content: flex-end;
+  padding: 0;
+  margin: 0;
+  gap: 4px;
+}
+
+.plugins-groups .plugin-card-title-row { gap: 9px; align-items: center; }
+.plugins-groups .plugin-card-title-row strong { font-size: var(--qj-fs-md); font-weight: 500; overflow-wrap: anywhere; }
+.plugins-groups .plugin-status-line { font-size: var(--qj-fs-xs); }
+.plugins-groups .plugin-status-line.is-active { color: var(--qj-text-secondary); }
+.plugins-groups .plugin-card-desc {
+  font-size: var(--qj-fs-sm);
+  min-height: 0;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  -webkit-line-clamp: 2;
+}
+
+.plugins-groups .plugin-card-actions { flex-wrap: wrap; gap: 5px; }
+.plugins-groups .plugin-card-actions .icon-only,
+.plugins-groups .qj-plugin-info-trigger { width: 30px; height: 30px; }
+.plugins-groups .qj-plugin-info-trigger[aria-expanded="true"] svg { transform: rotate(180deg); }
+.plugins-groups .qj-open-feature {
+  font: inherit;
+  font-size: var(--qj-fs-sm);
+  height: 32px;
+  padding: 0 11px;
+  gap: 6px;
+  border-radius: var(--qj-radius-sm);
+  border: 1px solid var(--qj-border-default);
+  background: var(--qj-bg-canvas);
+}
+
+.plugins-groups .qj-open-feature:hover { background: var(--qj-bg-subtle); border-color: var(--qj-border-strong); }
+.plugins-groups .plugin-bento-card > :is(.qj-config-editor, .plugin-inline-alert, .qj-plugin-info) { grid-column: 2 / -1; }
+.plugins-groups .qj-plugin-info:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 15px;
+  background: var(--qj-bg-subtle);
+  border-radius: var(--qj-radius-sm);
+}
+.plugins-groups .qj-plugin-info .plugin-card-title-row strong { font-size: var(--qj-fs-sm); }
+.plugins-groups .qj-plugin-info .plugin-card-ext-meta { flex-wrap: wrap; }
+.plugins-groups .plugins-group-heading { color: var(--qj-text-primary); font-size: var(--qj-fs-md); }
+.plugins-group > .plugins-disclosure-btn { min-height: 40px; }
+
+.qj-settings-shortcut {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-block: 16px;
+  border-top: 1px solid var(--qj-border-subtle);
+}
+.qj-settings-shortcut > div { flex: 1 1 290px; min-width: 0; }
+.qj-settings-shortcut strong { font-size: var(--qj-fs-md); font-weight: 500; }
+.qj-settings-shortcut p, .qj-settings-shortcut small {
+  margin: 5px 0 0;
+  font-size: var(--qj-fs-sm);
+  color: var(--qj-text-secondary);
+  line-height: 1.55;
+}
+.qj-settings-shortcut small { display: block; font-size: var(--qj-fs-xs); }
+.qj-settings-shortcut + .qj-settings-shortcut { margin-top: -28px; }
+.qj-bot-plugin-search { width: 100%; flex: none; }
+.qj-bot-plugin-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.qj-bot-plugin-heading > div:first-child { flex: 1; }
+.qj-bot-plugin-row .qj-conn-icon-tile {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--qj-radius-md);
+  color: var(--qj-text-secondary);
+  background: var(--qj-bg-subtle);
+  box-shadow: none;
+}
+.qj-bot-plugin-row .qj-conn-row-name {
+  font-weight: 500;
+  font-size: var(--qj-fs-md);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.qj-bset-page .qj-bot-plugin-row {
+  gap: 10px;
+  padding: 16px 8px;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--qj-border-subtle);
+  border-radius: 0;
+}
+.qj-bot-plugin-row .qj-conn-row-sub { overflow-wrap: anywhere; font-size: var(--qj-fs-sm); line-height: 1.55; }
+
+/* Keep the actions in view even when a plugin supplies a long form. */
+.qj-dialog-panel.qj-config-dialog {
+  max-width: min(560px, 92vw);
+  max-height: min(780px, 100dvh - 64px);
+  min-width: 0;
+}
+.qj-config-dialog .qj-dialog-body {
+  display: flex;
+  flex-direction: column;
+  padding-top: 10px;
+  min-height: 0;
+  overflow: hidden;
+}
+.qj-config-dialog .qj-conn-modal-body {
+  min-height: 0;
+  max-height: none;
+  overflow: visible;
+  gap: 0;
+}
+.qj-config-dialog-scroll {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding: 8px;
+  margin-inline: -5px;
+  padding: 4px 5px;
+}
+.qj-config-dialog-scroll .plugin-schema-field:last-child { border-bottom: none; }
+.qj-config-dialog .qj-conn-modal-foot {
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  border-top: 1px solid var(--qj-border-subtle);
+  padding-top: 14px;
+}
+.qj-config-dialog [role="alert"] {
+  color: var(--qj-status-danger);
+  overflow-wrap: anywhere;
+  max-height: 20vh;
+  overflow: auto;
+}
+
+@container (max-width: 670px) {
+  .plugins-groups .plugin-bento-card { grid-template-columns: 34px minmax(0, 1fr) 38px; gap: 8px 12px; }
+  .plugins-groups .plugin-icon-tile { width: 34px; height: 34px; align-self: start; }
+  .plugins-groups .plugin-card-head .settings-switch { grid-area: 1 / 3; align-self: start; margin-top: 3px; }
+  .plugins-groups .plugin-card-foot { grid-area: 2 / 2 / auto / -1; justify-content: space-between; flex-wrap: wrap; }
+  .plugins-groups .plugin-card-desc { -webkit-line-clamp: 3; }
+  .plugins-groups .plugin-bento-card > :is(.qj-config-editor, .plugin-inline-alert, .qj-plugin-info) { grid-column: 1 / -1; }
+}
+@media (max-width: 850px) {
+  .qj-bot-plugin-heading > div:last-child label > span { display: none; }
+  .qj-bot-plugin-row .qj-conn-row-title-line { flex-wrap: wrap; }
+  .plugins-header-stack .plugins-top-search-row { flex-wrap: wrap; }
+  .plugins-header-stack .plugins-toolbar-right { flex-wrap: wrap; }
+}
