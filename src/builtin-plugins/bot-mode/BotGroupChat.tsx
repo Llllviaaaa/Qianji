@@ -12,6 +12,7 @@ import { useStoreValue } from "@qianji/client-store";
 import { BotCompanionAvatar } from "./BotAvatarArt";
 import { stripBotThinking } from "./botChatMessageFilter";
 import { BotGroupDialog } from "./BotGroupDialog";
+import { BotGroupReplies } from "./BotGroupReplies";
 import { BotDraftHandoff } from "./BotDraftHandoff";
 import { groupDraft, imageDrafts, restoredGroupText, saveGroupDraft } from "./botDraftStorage";
 import { MessageImages, PendingImages, readGroupImages } from "./BotGroupImages";
@@ -337,6 +338,7 @@ export function BotGroupChat(props: { readonly ctx?: Context; readonly groupId: 
             onValueChange={(key) => void actions.update(group.id, { reply: replyOfKey(key) })}
           />
         </label>
+        <BotGroupReplies key={group.id} messages={group.messages} memberIds={group.memberIds} />
         <button
           type="button"
           className="qj-chan-action"

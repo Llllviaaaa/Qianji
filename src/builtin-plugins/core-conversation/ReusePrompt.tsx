@@ -1,6 +1,7 @@
 import { useFrontendService, type UiMessage } from "@qianji/client";
 import { sameLocalPath, splitAttachedFiles, splitMessageHeaders } from "@qianji/protocol";
-import { ListRestart } from "lucide-react";
+import { CalendarClock, ListRestart } from "lucide-react";
+import { schedulePromptWarning, scheduleSeeds } from "./schedulePrompt";
 
 /** Reuse the typed instructions, never the previous turn's attachment manifest or linked context. */
 export function reusablePrompt(content: string, images: boolean) {
@@ -48,9 +49,38 @@ export function ReusePrompt({ message, sessionFile, cwd }: {
     navigation?.showToast([result, ...context].join("，") + "。", "info");
   }
 
+  function schedule() {
+    const active = sessions?.getSnapshot();
+    if (!navigation || !active || !cwd || active.sessionFile !== sessionFile || !sameLocalPath(active.cwd, cwd)) {
+      navigation?.showToast("会话已切换，请回到原对话再设为定时任务。", "warning");
+      return;
+    }
+    const warning = schedulePromptWarning(message.content.trim(), omittedFiles || omittedContext);
+    if (warning) {
+      navigation.showToast(warning, "warning");
+      return;
+    }
+    if (!active.model || active.isSwitchingModel || active.connection === "starting") {
+      navigation.showToast("请确认当前对话的模型后再设为定时任务。", "warning");
+      return;
+    }
+    navigation.setHubView("scheduled");
+    const route = navigation.getSnapshot().activeRoute;
+    if (route.kind === "hub" && route.view === "scheduled") {
+      scheduleSeeds.set(route, {
+        prompt: text, cwd, model: { provider: active.model.provider, model: active.model.id },
+      });
+    }
+  }
+
   return (
-    <button type="button" className="dshc-action" title="复用提示，追加到输入框" aria-label="复用提示" onClick={reuse}>
-      <ListRestart size={15} strokeWidth={1.25} aria-hidden="true" />
-    </button>
+    <>
+      <button type="button" className="dshc-action" title="复用提示，追加到输入框" aria-label="复用提示" onClick={reuse}>
+        <ListRestart size={15} strokeWidth={1.25} aria-hidden="true" />
+      </button>
+      <button type="button" className="dshc-action" title="设为定时任务，先预览再保存" aria-label="设为定时任务" onClick={schedule}>
+        <CalendarClock size={15} strokeWidth={1.25} aria-hidden="true" />
+      </button>
+    </>
   );
 }

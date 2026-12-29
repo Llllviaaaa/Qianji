@@ -1,6 +1,7 @@
 /** Preserve distinct absolute POSIX paths. Drives and UNC shares use Windows comparison. */
 export function localPathKey(path: string | null | undefined): string {
-  const value = (path ?? "").trim();
+  // A trailing space can be part of a directory name on POSIX.
+  const value = path?.startsWith("/") && !path.startsWith("//") ? path : (path ?? "").trim();
   if (value.startsWith("/") && !value.startsWith("//")) return value.replace(/\/+$/, "") || "/";
   return value.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
 }

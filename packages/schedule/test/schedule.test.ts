@@ -161,6 +161,56 @@ describe("schedule service", () => {
     expect(asked).toEqual([]);
   });
 
+  it("keeps a quarter of daily and Friday reports distinct across pauses and host restarts", async () => {
+    dir = mkdtempSync(join(tmpdir(), "pid-schedule-quarter-"));
+    let now = at(2026, 1, 1, 8);
+    const start = () => setup(Array.from({ length: 97 }, () => textReply("ok")), {}, () => now);
+    let host = await start();
+    const hosts = [host];
+    const daily = host.ctx.schedule.save({ ...task(), enabled: false });
+    expect(daily.nextRunAt).toBeUndefined();
+    host.ctx.schedule.save({ ...task(), id: "weekly", name: "Weekly report", frequency: "weekly", weekday: 5 });
+    const dailyTimes: number[] = [];
+    const weeklyTimes: number[] = [];
+    for (let day = 1; day <= 90; day++) {
+      const schedule = host.ctx.schedule;
+      now = at(2026, 1, day, 8);
+      if (day === 1 || day === 39 || day === 45) {
+        const saved = schedule.save({ ...task(), enabled: day !== 39 });
+        expect(saved.nextRunAt).toBe(day === 39 ? undefined : at(2026, 1, day, 9));
+      }
+      schedule.tick();
+      expect(schedule.isRunning("t1") || schedule.isRunning("weekly")).toBe(false);
+      now = at(2026, 1, day, 9);
+      if (day < 39 || day >= 45) dailyTimes.push(now);
+      if (new Date(now).getDay() === 5) weeklyTimes.push(now);
+      schedule.tick();
+      schedule.tick();
+      await expect.poll(() => schedule.isRunning("t1") || schedule.isRunning("weekly"), { interval: 5 }).toBe(false);
+      // Restart on two Fridays, first while paused and then with both reports active.
+      if (day === 44 || day === 65) {
+        const tasks = schedule.list();
+        const history = schedule.runs(undefined, 100);
+        await host.ctx.fiber.dispose();
+        host = await start();
+        hosts.push(host);
+        expect(host.ctx.schedule.list()).toEqual(tasks);
+        expect(host.ctx.schedule.runs(undefined, 100)).toEqual(history);
+      }
+      host.ctx.schedule.tick();
+      expect(host.ctx.schedule.isRunning("t1") || host.ctx.schedule.isRunning("weekly")).toBe(false);
+    }
+    const { schedule } = host.ctx;
+    expect(schedule.runs("t1", 100).map(run => run.startedAt)).toEqual(dailyTimes.reverse());
+    expect(schedule.runs("weekly").map(run => run.startedAt)).toEqual(weeklyTimes.reverse());
+    const history = schedule.runs(undefined, 100);
+    expect(history).toHaveLength(97);
+    expect(history.every(run => run.trigger === "scheduled" && run.status === "success")).toBe(true);
+    expect(schedule.runs()).toEqual(history.slice(0, 50));
+    expect(hosts.flatMap(item => item.provider.requests)).toHaveLength(97);
+    expect(hosts.flatMap(item => item.asked)).toEqual([]);
+  }, 20_000);
+
   it("runs a task as an unattended session and records the run", async () => {
     dir = mkdtempSync(join(tmpdir(), "pid-schedule-"));
     const { ctx: c, asked } = await setup([toolReply([{ id: "c1", name: "ask", args: {} }]), textReply("Report done.")]);

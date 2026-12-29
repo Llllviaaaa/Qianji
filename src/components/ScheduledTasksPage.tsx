@@ -2,6 +2,8 @@ import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } fro
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { ScheduleDialog } from "./ScheduleDialog";
+import { useFrontendService } from "@qianji/client";
+import { schedulePromptWarning, scheduleSeeds } from "../builtin-plugins/core-conversation/schedulePrompt";
 import { sidebarProjectLabels } from "../builtin-plugins/core-sidebar/sidebarHelpers";
 import { parseLocalRunAt, toDatetimeLocalValue } from "../builtin-plugins/bot-mode/scheduleLocalTime";
 import { queryKeys } from "../lib/queries";
@@ -85,9 +87,17 @@ export function ScheduledTasksPage({
     [effectiveDefaultWorkspace, workspaces],
   );
   const [manualRefreshing, setManualRefreshing] = useState(false);
-  const [editorOpen, setEditorOpen] = useState(false);
-  const [draft, setDraft] = useState<ScheduledTask>(EMPTY_TASK);
-  const [copySource, setCopySource] = useState("");
+  const route = useFrontendService("navigationService")?.getSnapshot().activeRoute;
+  const seed = route && scheduleSeeds.get(route);
+  // Leave the handoff available through React's double initialization, then
+  // release it as soon as the editor is mounted.
+  useEffect(() => { if (route) scheduleSeeds.delete(route); }, [route]);
+  const [editorOpen, setEditorOpen] = useState(Boolean(seed));
+  const [draft, setDraft] = useState<ScheduledTask>(() => seed ? {
+    ...EMPTY_TASK, ...seed, name: Array.from(seed.prompt.split(/\r?\n/, 1)[0] ?? "").slice(0, 32).join(""),
+    permissionMode: "read-only", enabled: false,
+  } : EMPTY_TASK);
+  const [source, setSource] = useState<"conversation" | { taskName: string } | null>(seed ? "conversation" : null);
   const [createdId, setCreatedId] = useState("");
   const [saveError, setSaveError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -178,10 +188,10 @@ export function ScheduledTasksPage({
     };
   }, [reload]);
 
-  const openCreate = (source?: ScheduledTask) => {
+  const openCreate = (original?: ScheduledTask) => {
     stopFollowing();
-    setCopySource(source ? labels.title(source) : "");
-    setDraft(source ? duplicateTask(source, tasks)
+    setSource(original ? { taskName: labels.title(original) } : null);
+    setDraft(original ? duplicateTask(original, tasks)
       : { ...EMPTY_TASK, cwd: effectiveDefaultWorkspace || workspaceOptions[0] || "" });
     setSaveError("");
     setEditorOpen(true);
@@ -206,7 +216,7 @@ export function ScheduledTasksPage({
 
   const openEdit = (task: ScheduledTask) => {
     stopFollowing();
-    setCopySource("");
+    setSource(null);
     setDraft({ ...task });
     setSaveError("");
     setEditorOpen(true);
@@ -214,6 +224,13 @@ export function ScheduledTasksPage({
 
   const save = async () => {
     if (saving) return;
+    if (source === "conversation") {
+      const warning = schedulePromptWarning(draft.prompt.trim()) || schedulePromptWarning(draft.name.trim());
+      if (warning) {
+        setSaveError(warning);
+        return;
+      }
+    }
     if (draft.frequency === "once" && (!draft.runAt || draft.runAt <= Date.now())) {
       setSaveError("请选择未来的单次执行日期和时间");
       return;
@@ -300,15 +317,17 @@ export function ScheduledTasksPage({
         <ScheduleDialog draft={draft} saving={saving} close={() => setEditorOpen(false)}>{(dismiss) => (
           <form className="schedule-editor" onSubmit={(event) => { event.preventDefault(); void save(); }}
             onKeyDown={event => {
-              if (copySource && event.key === "Enter" && event.target instanceof HTMLInputElement
+              if (source && event.key === "Enter" && event.target instanceof HTMLInputElement
                 && !event.nativeEvent.isComposing) event.preventDefault();
             }}>
             <header>
               <div>
                 <strong>{draft.id ? "编辑计划任务" : "新建计划任务"}</strong>
-                {copySource
-                  ? <small>从「{copySource}」复制。副本默认只读、停用，原任务保持不变。</small>
-                  : <small>任务在本机执行，并固定使用下面选择的权限。</small>}
+                {source === "conversation"
+                  ? <small>来自对话，仅带入这条指令。请核对目录和时间，默认只读、停用。</small>
+                  : source
+                    ? <small>从「{source.taskName}」复制。副本默认只读、停用，原任务保持不变。</small>
+                    : <small>任务在本机执行，并固定使用下面选择的权限。</small>}
                 {draft.model && <small>指定模型 · {draft.model.provider} / {draft.model.model}</small>}
               </div>
               <button type="button" className="icon-button" title="关闭" onClick={dismiss}><X size={17} /></button>

@@ -211,6 +211,40 @@
   box-shadow: var(--qj-focus-ring);
 }
 
+.qj-bot-reply-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 8px;
+}
+
+.qj-bot-reply-filters > * { min-width: 0; }
+
+.qj-bot-reply-results {
+  overflow-y: auto;
+  max-height: 45vh;
+  margin-bottom: 16px;
+}
+
+.qj-bot-reply-hit {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 10px;
+  border-bottom: 1px solid var(--qj-border-subtle);
+  color: var(--qj-text-primary);
+  font-size: var(--qj-fs-sm);
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.qj-bot-reply-hit:is(:hover, :focus-visible) { background: var(--qj-bg-hover); }
+
+.qj-bot-reply-meta {
+  color: var(--qj-text-secondary);
+  font-size: var(--qj-fs-xs);
+}
+
 /* Asks a Bot again for a reply that failed */
 .qj-bot-group-retry {
   display: inline-flex;

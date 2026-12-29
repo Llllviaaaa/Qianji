@@ -1,0 +1,31 @@
+@layer components {
+  .qj-result-dialog {
+    overflow-wrap: anywhere;
+    color: var(--qj-text-primary);
+    text-align: start;
+  }
+  .qj-result-editor, .qj-result-editor label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .qj-result-editor input, .qj-result-editor textarea {
+    width: 100%;
+    min-width: 0;
+    padding: 8px 10px;
+    font: inherit;
+    border: 1px solid var(--qj-border-default);
+    border-radius: var(--qj-radius-sm);
+    color: inherit;
+    background: transparent;
+    resize: vertical;
+  }
+  .qj-result-controls, .qj-result-list button { display: flex; align-items: center; gap: 8px; }
+  .qj-result-controls { flex-wrap: wrap; }
+  .qj-result-list, .qj-result-text { overflow: auto; max-height: 43vh; }
+  .qj-result-text { white-space: pre-wrap; font: inherit; user-select: text; margin: 10px 0 18px; }
+  .qj-result-title { font-size: var(--qj-fs-md); margin-top: 14px; }
+  .qj-result-list button {
+    width: 100%; background: transparent; color: inherit; text-align: start;
+    justify-content: space-between; border: 0; padding: 11px 6px; cursor: pointer;
+  }
+  .qj-result-list button:hover { background: var(--qj-bg-hover); }
+  .qj-result-list span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .qj-result-list time { flex: none; color: var(--qj-text-secondary); }
+}

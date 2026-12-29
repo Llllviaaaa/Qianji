@@ -22,6 +22,14 @@ After setting up your first model from the home screen, choose Return to chat to
 - In an existing main conversation, use **常用写法** to save reusable instructions for that project. These are local plain text until you delete them. Choosing an entry appends it for review before you send. Reattach any files and check the new context.
 - Copy a scheduled task to reuse its prompt, model and directory. Check the source project and edit the schedule before saving. The new copy starts disabled and read-only. Enable it separately when ready.
 
+## Working across a quarter
+
+- The project home screen surfaces tasks waiting for your approval, failed tasks and unfinished work. Opening one takes you to the conversation. Review it before deciding what to do.
+- After three uses of the same short request in the last 120 messages of a main conversation, open **常用写法** to review a suggestion. Save it explicitly or mute suggestions for this conversation in this window. A saved phrase stays local to the project. Inserting it leaves the draft editable.
+- Choose **设为定时任务** on a plain text request, then review the project, model, prompt and schedule. A new task starts disabled and read-only. Attachments, quoted context and connector details need to be removed first.
+- On a completed assistant reply, choose **保存为项目成果**, review the text and save a local copy. Open **项目成果** on the project home screen to search titles or contents, copy text or reopen an available source. Copies are plain text in local app storage. Deleting a chat leaves its copies in place. Remove copies separately and keep a backup of important work. Avoid storing private information or credentials.
+- In a group with several assistants, search replies by author and keyword, then check the original message. Previous replies from departed assistants are marked.
+
 ## Bot tasks and groups
 
 Check the time and frequency in the preview before creating a task. For example, “每天早上9点帮我整理今天的待办” schedules a daily briefing at 09:00. Use separate tasks for two different times.

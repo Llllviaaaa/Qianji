@@ -7,6 +7,8 @@ import { localPathKey, sameLocalPath } from "@qianji/protocol";
 test("local path comparison separates POSIX projects and keeps Windows shares equivalent", () => {
   assert.equal(sameLocalPath("/work/A", "/work/a"), false);
   assert.equal(sameLocalPath("/work/A", "/work/A/"), true);
+  assert.equal(sameLocalPath("/work/A", "/work/A "), false);
+  assert.equal(sameLocalPath("/work/A /", "/work/A "), true);
   assert.equal(localPathKey("/"), "/");
   assert.equal(sameLocalPath("\\\\Server\\Share\\Docs", "//server/share/docs/"), true);
 });
