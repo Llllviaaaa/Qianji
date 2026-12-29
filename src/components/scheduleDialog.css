@@ -22,8 +22,18 @@
   .schedule-dialog form.schedule-editor > footer {
     position: sticky;
     bottom: 0;
+    flex-wrap: wrap;
+    align-items: center;
     padding-block-end: 16px;
     background: inherit;
+  }
+
+  .schedule-dialog .schedule-editor > header small { overflow-wrap: anywhere; }
+
+  .schedule-dialog .schedule-preview {
+    flex: 1 1 180px;
+    color: var(--qj-text-secondary);
+    font-size: var(--qj-fs-xs);
   }
 
   .schedule-dialog .schedule-once {
@@ -37,6 +47,8 @@
   }
 
   @media (max-width: 480px) {
+    .schedule-dialog .schedule-preview { flex-basis: 100%; }
+    .schedule-dialog form.schedule-editor { scroll-padding-block-end: 108px; }
     .schedule-dialog .schedule-editor-grid {
       grid-template-columns: minmax(0, 1fr);
     }

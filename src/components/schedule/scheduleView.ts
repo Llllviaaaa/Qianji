@@ -48,16 +48,28 @@ export function needsAttention(status: ScheduledTask["lastStatus"]): boolean {
   return status === "error" || status === "timed-out" || status === "interrupted";
 }
 
-export function duplicateTask(task: ScheduledTask): ScheduledTask {
+function copyName(name: string, tasks: readonly ScheduledTask[]): string {
+  const taken = new Set([name, ...tasks.map(task => task.name)]);
+  const stem = name.replace(/（副本(?: \d+)?）$/u, "").trim() || name;
+  for (let n = 1; ; n++) {
+    const suffix = n === 1 ? "（副本）" : `（副本 ${n}）`;
+    // The Host limits names to 200 UTF-16 code units. Do not cut an emoji in half.
+    const next = stem.slice(0, 200 - suffix.length).replace(/[\uD800-\uDBFF]$/u, "") + suffix;
+    if (!taken.has(next)) return next;
+  }
+}
+
+export function duplicateTask(task: ScheduledTask, tasks: readonly ScheduledTask[] = []): ScheduledTask {
   return {
     ...task,
     id: "",
-    name: task.name + "（副本）",
+    name: copyName(task.name, tasks),
     enabled: false,
+    permissionMode: "read-only",
     lastStatus: "",
     lastMessage: "",
     lastRunAt: null,
     nextRunAt: null,
-    ...(task.frequency === "once" ? { runAt: null } : {}),
+    runAt: null,
   };
 }

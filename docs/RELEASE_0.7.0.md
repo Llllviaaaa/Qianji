@@ -15,6 +15,13 @@ After setting up your first model from the home screen, choose Return to chat to
 - Switch projects while drafting and return to the original project to continue. A reload can recover text in the same window. Add attachments again after a reload. Save important text elsewhere before closing the window.
 - In a long conversation, open the turn navigator and search your questions. Use the button below the results to search earlier turns with the same words.
 
+## Working across a month
+
+- Open **设置 → 插件 → 本地长期记忆 → 配置** to inspect global or project preferences. Search for a phrase, edit a line or confirm its removal. Review a changed file again before saving. Keep credentials and private information out of memory. Project memory lives in `.qianji/memory.md` and can be shared with the project.
+- The global and project switches control the assistant's access independently. Project memory requires workspace trust. Grant trust only after reviewing the project, as its configuration and plugins can load and run code. You can still view memory manually with the assistant's access off.
+- In an existing main conversation, use **常用写法** to save reusable instructions for that project. These are local plain text until you delete them. Choosing an entry appends it for review before you send. Reattach any files and check the new context.
+- Copy a scheduled task to reuse its prompt, model and directory. Check the source project and edit the schedule before saving. The new copy starts disabled and read-only. Enable it separately when ready.
+
 ## Bot tasks and groups
 
 Check the time and frequency in the preview before creating a task. For example, “每天早上9点帮我整理今天的待办” schedules a daily briefing at 09:00. Use separate tasks for two different times.

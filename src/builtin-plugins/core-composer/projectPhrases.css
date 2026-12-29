@@ -1,0 +1,53 @@
+@layer components {
+  .qj-phrases { display: flex; white-space: nowrap; }
+  .composer-card:has(.qj-phrase-panel) { z-index: 60; }
+  .qj-phrase-panel {
+    position: absolute;
+    z-index: 80;
+    bottom: calc(100% + 8px);
+    left: 0;
+    width: min(332px, calc(100vw - 40px));
+    max-height: min(360px, 52vh);
+    overflow-y: auto;
+    padding: 10px;
+    white-space: normal;
+    color: var(--qj-text-primary);
+    font-size: var(--qj-fs-sm);
+    border-radius: var(--qj-radius-lg);
+    border: 1px solid var(--qj-border-default);
+    background: var(--qj-bg-surface);
+    box-shadow: var(--muse-elevation-popover);
+  }
+  .main-stage .qj-phrase-panel { max-width: calc(100cqw - 40px); }
+  .qj-phrase-panel strong { margin: 0 6px; }
+  .qj-phrase-panel p {
+    margin: 4px 6px 8px;
+    line-height: 1.5;
+    font-size: var(--qj-fs-xs);
+    color: var(--qj-text-secondary);
+  }
+  .qj-phrase-panel button {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    padding: 6px 8px;
+    min-height: 32px;
+    border: 0;
+    border-radius: var(--qj-radius-md);
+    background: transparent;
+    color: inherit;
+    font-size: inherit;
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .qj-phrase-panel > button { width: 100%; background: var(--qj-bg-subtle); }
+  .qj-phrase-panel button:disabled { color: var(--qj-text-secondary); cursor: default; }
+  .qj-phrase-panel button:enabled:is(:hover, :focus-visible) { background: var(--qj-bg-hover); }
+  .qj-phrase-row { display: flex; align-items: center; margin-top: 4px; }
+  .qj-phrase-row button:first-child { flex: 1; min-width: 0; }
+  .qj-phrase-row span { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; }
+  @media (max-width: 1050px) {
+    .qj-phrases > .chip span { display: none; }
+  }
+}

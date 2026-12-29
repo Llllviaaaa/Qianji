@@ -1,8 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Copy, History, LoaderCircle, Pencil, Play, Search, Square, Trash2, X } from "lucide-react";
 import { formatScheduleTime, scheduleSummary } from "../../lib/schedule";
 import type { ScheduledTask } from "../../types";
-import { needsAttention, permissionLabel, runStatusLabel, workspaceName } from "./scheduleView";
+import { needsAttention, permissionLabel, runStatusLabel } from "./scheduleView";
 
 const FILTERS = ["全部", "已启用", "已停用", "需关注"] as const;
 type Filter = typeof FILTERS[number];
@@ -10,7 +10,9 @@ type Action = "run" | "cancel" | "toggle" | "remove";
 
 interface ListProps {
   tasks: ScheduledTask[];
-  defaultWorkspace: string;
+  createdId: string;
+  onDismissCreated: () => void;
+  labels: { workspace: (cwd: string) => string; title: (task: ScheduledTask) => string };
   onEdit: (task: ScheduledTask) => void;
   onDuplicate: (task: ScheduledTask) => void;
   onFilterChange: () => void;
@@ -18,24 +20,41 @@ interface ListProps {
   onAction: (task: ScheduledTask, action: Action) => Promise<void>;
 }
 
-export function TaskList({ tasks, defaultWorkspace, onEdit, onDuplicate, onFilterChange, onHistory, onAction }: ListProps) {
+export function TaskList({
+  tasks, createdId, onDismissCreated, labels, onEdit, onDuplicate, onFilterChange, onHistory, onAction,
+}: ListProps) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("全部");
   const [confirm, setConfirm] = useState<string | null>(null);
   const [pending, setPending] = useState<Record<string, boolean>>({});
+  const [revealId, setRevealId] = useState("");
+  const notice = useRef<HTMLDivElement>(null);
+  const revealed = useRef<HTMLElement>(null);
+  const created = tasks.find(task => task.id === createdId);
+  useEffect(() => {
+    if (created?.id) notice.current?.scrollIntoView({ block: "nearest" });
+  }, [created?.id]);
+  useEffect(() => {
+    if (!revealId) return;
+    revealed.current?.focus({ preventScroll: true });
+    revealed.current?.scrollIntoView({ block: "center" });
+  }, [revealId]);
   const visible = useMemo(() => {
-    const needle = query.trim().toLowerCase();
+    const normalize = (value: string) => value.toLowerCase().replaceAll("\\", "/");
+    const needle = normalize(query.trim());
     return tasks.filter(task => {
       // A retry replaces the failure status with "running". Keep its stop action reachable.
       if (filter === "需关注" && !needsAttention(task.lastStatus) && !pending["run:" + task.id]) return false;
       if (filter === "已启用" && !task.enabled) return false;
       if (filter === "已停用" && task.enabled) return false;
-      return !needle || [task.name, task.cwd, task.prompt, workspaceName(task.cwd, defaultWorkspace)]
-        .some(value => value.toLowerCase().includes(needle));
+      return !needle || [task.name, task.cwd, task.prompt, labels.workspace(task.cwd)]
+        .some(value => normalize(value).includes(needle));
     });
-  }, [query, filter, tasks, defaultWorkspace, pending]);
+  }, [query, filter, tasks, labels, pending]);
 
   const changeFilter = (next: Filter, search: string) => {
+    onDismissCreated();
+    setRevealId("");
     setFilter(next);
     setQuery(search);
     setConfirm(null);
@@ -59,6 +78,15 @@ export function TaskList({ tasks, defaultWorkspace, onEdit, onDuplicate, onFilte
   };
   return (
     <>
+      {created && <div className="schedule-created" ref={notice}>
+        <span role="status">已保存「{labels.title(created)}」 · {created.enabled ? "已启用" : "已停用"}</span>
+        <button type="button" className="schedule-history-link" onClick={() => {
+          if (visible.includes(created)) changeFilter(filter, query);
+          else changeFilter("全部", "");
+          setRevealId(created.id);
+        }}>{visible.includes(created) ? "定位任务" : "清除筛选并定位"}</button>
+        <button type="button" className="icon-button" title="关闭保存提示" onClick={onDismissCreated}><X size={14} /></button>
+      </div>}
       <div className="schedule-controls">
         <label className="schedule-search">
           <Search size={15} />
@@ -94,11 +122,12 @@ export function TaskList({ tasks, defaultWorkspace, onEdit, onDuplicate, onFilte
           const enableOnce = task.frequency === "once" && !task.enabled;
           return (
             <article key={task.id} className={`scheduled-task-row${task.enabled ? "" : " disabled"}`}
+              ref={task.id === revealId ? revealed : undefined} tabIndex={-1} aria-label={labels.title(task)}
               onKeyDown={e => { if (e.key === "Escape" && confirm === task.id) { e.stopPropagation(); setConfirm(null); } }}>
               <button type="button" role="switch" aria-checked={task.enabled} disabled={locked}
                 className={`schedule-toggle ${task.enabled ? "enabled" : ""}`}
                 title={task.enabled ? "停用" : "启用"}
-                aria-label={`${task.enabled ? "停用" : "启用"}${task.name}`}
+                aria-label={`${task.enabled ? "停用" : "启用"}${labels.title(task)}`}
                 onClick={() => {
                   if (enableOnce && (!task.runAt || task.runAt <= Date.now())) {
                     onEdit({ ...task, enabled: true, runAt: null });
@@ -113,10 +142,10 @@ export function TaskList({ tasks, defaultWorkspace, onEdit, onDuplicate, onFilte
                 <small>
                   <b>{scheduleSummary(task)}</b>
                   <span>{task.enabled ? task.nextRunAt ? "下次 " + formatScheduleTime(task.nextRunAt) : "尚未安排" : "已停用"}</span>
-                  <span title={task.cwd}>{workspaceName(task.cwd, defaultWorkspace)}</span>
+                  <span title={task.cwd}>{labels.workspace(task.cwd)}</span>
                   <span>{permissionLabel(task.permissionMode)}</span>
                   <span>超时 {task.timeoutMinutes ?? 30} 分钟</span>
-                  <button type="button" className="schedule-history-link" aria-label={`查看${task.name}的运行记录`}
+                  <button type="button" className="schedule-history-link" aria-label={`查看${labels.title(task)}的运行记录`}
                     onClick={() => onHistory(task)}><History size={13} />运行记录</button>
                 </small>
               </div>

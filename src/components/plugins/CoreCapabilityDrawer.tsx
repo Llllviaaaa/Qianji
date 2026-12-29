@@ -3,6 +3,7 @@ import type { McpServerStatus, PluginInfo, SkillInfo } from "@qianji/protocol";
 import type { AppSettings } from "../../types";
 import { HooksCapabilityDrawer } from "./HooksCapabilityDrawer";
 import { McpCapabilityDrawer } from "./McpCapabilityDrawer";
+import { MemoryEditor } from "./MemoryEditor";
 import { SkillsCapabilityDrawer } from "./SkillsCapabilityDrawer";
 import type { Notice } from "./pluginHelpers";
 
@@ -262,8 +263,8 @@ export function CoreCapabilityDrawer({
       <div>
         <div className="plugin-structured-row">
           <div className="plugin-structured-copy">
-            <strong>全局跨会话长期记忆 (~/.qianji/memory.md)</strong>
-            <small>自动加载并允许智能体沉淀你的个人偏好、常用工具链与代码风格约定</small>
+            <strong>全局跨会话长期记忆</strong>
+            <small>各项目都能用到的个人偏好。请勿保存密码、密钥或客户隐私。</small>
           </div>
           <div className="plugin-structured-control">
             <button
@@ -281,15 +282,15 @@ export function CoreCapabilityDrawer({
 
         <div className="plugin-structured-row">
           <div className="plugin-structured-copy">
-            <strong>项目上下文指令 (AGENTS.md / CLAUDE.md)</strong>
-            <small>自动注入 AGENTS.md / CLAUDE.md（支持 .local 本地覆盖与 @path 引用）及 rules 路径规则，支持 /init 生成</small>
+            <strong>项目记忆</strong>
+            <small>只用于当前项目的约定，保存在项目目录的 .qianji/memory.md，分享项目时请留意。</small>
           </div>
           <div className="plugin-structured-control">
             <button
               type="button"
               role="switch"
               aria-checked={form.projectMemoryEnabled}
-              aria-label="项目上下文指令"
+              aria-label="项目记忆"
               className={`settings-switch ${form.projectMemoryEnabled ? "on" : ""}`}
               onClick={() => onSyncAppSetting("projectMemoryEnabled", !form.projectMemoryEnabled)}
             >
@@ -297,6 +298,8 @@ export function CoreCapabilityDrawer({
             </button>
           </div>
         </div>
+        <MemoryEditor key={cwd} scope="project" cwd={cwd} />
+        <MemoryEditor scope="user" />
       </div>
     );
   }

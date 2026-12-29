@@ -34,9 +34,26 @@ function toLines(text: string): string[] {
 
 /** Build a fenced `diff` preview comparing `before` and `after` Markdown content. */
 export function buildMemoryDiff(before: string, after: string, label = "memory.md"): string {
-  const oldLines = toLines(before);
-  const newLines = toLines(after);
+  let oldLines = toLines(before);
+  let newLines = toLines(after);
   const out: string[] = [`--- a/${label}`, `+++ b/${label}`];
+
+  // Trim unchanged edges before choosing the diff algorithm. A one-line edit
+  // in the last section must still be visible in a long month's approval.
+  let trailingContext = false;
+  if (oldLines.length + newLines.length > 240) {
+    const shared = Math.min(oldLines.length, newLines.length);
+    let start = 0;
+    let end = 0;
+    while (start < shared && oldLines[start] === newLines[start]) start++;
+    while (end < shared - start && oldLines.at(-1 - end) === newLines.at(-1 - end)) end++;
+    const skip = Math.max(0, start - 2);
+    const trim = Math.max(0, end - 2);
+    if (skip) out.push(`@@ ... (省略前 ${skip} 行相同内容) @@`);
+    oldLines = oldLines.slice(skip, oldLines.length - trim);
+    newLines = newLines.slice(skip, newLines.length - trim);
+    trailingContext = trim > 0;
+  }
 
   if (oldLines.length + newLines.length <= 240) {
     const m = oldLines.length;
@@ -104,11 +121,17 @@ export function buildMemoryDiff(before: string, after: string, label = "memory.m
       idx = end;
     }
   } else {
-    for (const line of oldLines.slice(0, 40)) out.push(`-${line}`);
-    if (oldLines.length > 40) out.push(`-... (${oldLines.length - 40} more lines)`);
-    for (const line of newLines.slice(0, 40)) out.push(`+${line}`);
-    if (newLines.length > 40) out.push(`+... (${newLines.length - 40} more lines)`);
+    for (const [sign, lines] of [["-", oldLines], ["+", newLines]] as const) {
+      if (lines.length <= 80) {
+        for (const line of lines) out.push(sign + line);
+      } else {
+        for (const line of lines.slice(0, 40)) out.push(sign + line);
+        out.push(`@@ 仅预览首尾，中间 ${lines.length - 80} 行未显示 @@`);
+        for (const line of lines.slice(-40)) out.push(sign + line);
+      }
+    }
   }
 
+  if (trailingContext) out.push("@@ ... @@");
   return ["```diff", ...out, "```"].join("\n");
 }

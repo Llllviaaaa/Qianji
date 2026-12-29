@@ -113,7 +113,8 @@ export function PluginsSettingsPanel({
   });
   const currentTrust = state.trustQuery.data?.current;
   const showTrustCard = currentTrust !== undefined && (
-    currentTrust.hasProjectPlugins || currentTrust.hasProjectConfig || currentTrust.trusted
+    currentTrust.hasProjectPlugins || currentTrust.hasProjectConfig || currentTrust.trusted ||
+    state.editingConfigId === "memory" || state.filter === "workspace"
   );
   const busy = state.actionMutation.isPending || state.trustMutation.isPending;
 
@@ -229,12 +230,13 @@ export function PluginsSettingsPanel({
             <div className={`plugins-trust-banner${currentTrust.trusted ? " trusted" : ""}`}>
               <div className="plugins-trust-body">
                 <strong>
-                  {currentTrust.trusted ? "工作区已信任（允许加载 .qianji/plugins 项目扩展）" : "工作区尚未信任（已拦截 .qianji/plugins 项目扩展）"}
+                  {currentTrust.trusted ? "工作区已信任" : "工作区尚未信任"}
                 </strong>
                 <p>
                   <code>{currentTrust.workspace}</code>
-                  {currentTrust.pluginIds.length > 0 && ` · 包含：${currentTrust.pluginIds.join("、")}`}
+                  {currentTrust.pluginIds.length > 0 && ` · 项目插件 ${currentTrust.pluginIds.join("、")}`}
                 </p>
+                <p>信任后允许加载项目记忆、配置和插件。插件可以执行代码，请先核实项目来源。</p>
               </div>
               <div>
                 {currentTrust.trusted ? (

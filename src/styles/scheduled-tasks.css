@@ -4,7 +4,7 @@
   container: schedule / inline-size;
   --schedule-width: min(876px, 100%);
 }
-.scheduled-tasks-page :is(.work-center-empty, .scheduled-task-list,
+.scheduled-tasks-page :is(.work-center-empty, .scheduled-task-list, .schedule-created,
   .scheduled-run-history, .schedule-controls, .schedule-load-error) {
   width: var(--schedule-width);
   margin-inline: auto;
@@ -12,6 +12,23 @@
 .scheduled-tasks-page .work-center-empty { gap: 10px; min-height: 214px; padding-inline: 16px; text-align: center; }
 .scheduled-tasks-page .work-center-empty svg { color: var(--qj-text-secondary); }
 .scheduled-tasks-page .work-center-empty span { color: var(--qj-text-secondary); }
+.schedule-created {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 6px 10px;
+  background: var(--qj-bg-subtle);
+  border-radius: var(--qj-radius-sm);
+  color: var(--qj-text-primary);
+  font-size: var(--qj-fs-sm);
+  scroll-margin-top: 64px;
+}
+.schedule-created span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.scheduled-tasks-page .scheduled-task-row:focus {
+  outline: 2px solid var(--qj-brand-primary);
+  outline-offset: 2px;
+}
 .schedule-load-error, .schedule-no-match {
   display: flex;
   align-items: center;

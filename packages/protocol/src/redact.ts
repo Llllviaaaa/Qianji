@@ -13,3 +13,9 @@ export function redactSensitiveText(input: string): string {
     .replace(QUOTED_SECRET, `$1${REDACTED}$2`)
     .replace(ASSIGNED_SECRET, `$1$2${REDACTED}`);
 }
+
+/** A best-effort guard for explicitly saved preferences, including Chinese credential labels. */
+export function containsSensitivePreference(text: string): boolean {
+  return redactSensitiveText(text) !== text
+    || /(?:密码|口令|密钥|令牌|私钥|访问凭证|api[-_ ]?key|password|token)["'”’]?\s*[:：=＝]\s*\S/i.test(text);
+}

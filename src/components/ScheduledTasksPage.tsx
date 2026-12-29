@@ -2,16 +2,18 @@ import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } fro
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { ScheduleDialog } from "./ScheduleDialog";
+import { sidebarProjectLabels } from "../builtin-plugins/core-sidebar/sidebarHelpers";
 import { parseLocalRunAt, toDatetimeLocalValue } from "../builtin-plugins/bot-mode/scheduleLocalTime";
 import { queryKeys } from "../lib/queries";
 import { describeError } from "../lib/errors";
 import { localPathKey } from "@qianji/protocol";
 import type { UnlistenFn } from "@tauri-apps/api/event";
 import { scheduleClient } from "../lib/scheduleClient";
+import { scheduleSummary } from "../lib/schedule";
 import { CalendarClock, FolderOpen, LoaderCircle, Plus, RefreshCw, X } from "lucide-react";
 import { TaskList } from "./schedule/TaskList";
 import { RunHistory } from "./schedule/RunHistory";
-import { duplicateTask, isDefaultWorkspace, workspaceName } from "./schedule/scheduleView";
+import { duplicateTask, isDefaultWorkspace, permissionLabel, workspaceName } from "./schedule/scheduleView";
 import { agent } from "../lib/agent";
 import type { ScheduledFrequency, ScheduledPermissionMode, ScheduledRunRecord, ScheduledTask } from "../types";
 import { isTauriDesktop } from "../lib/tauriRuntime";
@@ -85,6 +87,8 @@ export function ScheduledTasksPage({
   const [manualRefreshing, setManualRefreshing] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
   const [draft, setDraft] = useState<ScheduledTask>(EMPTY_TASK);
+  const [copySource, setCopySource] = useState("");
+  const [createdId, setCreatedId] = useState("");
   const [saveError, setSaveError] = useState("");
   const [saving, setSaving] = useState(false);
   const [history, setHistory] = useState<HistorySelection>({ issuesOnly: false, expandedId: null });
@@ -96,6 +100,20 @@ export function ScheduledTasksPage({
     queryFn: scheduleClient.overview,
   });
   const tasks = scheduled.data?.tasks ?? NO_TASKS;
+  // Keep the same project hint when a search hides the other matching task.
+  const labels = useMemo(() => {
+    const names = sidebarProjectLabels(tasks.map(task => task.cwd), path => workspaceName(path, effectiveDefaultWorkspace));
+    const projects = new Map<string, Set<string>>();
+    for (const task of tasks) {
+      const group = projects.get(task.name) ?? new Set<string>();
+      group.add(localPathKey(task.cwd));
+      projects.set(task.name, group);
+    }
+    const workspace = (cwd: string) => names.get(localPathKey(cwd)) ?? workspaceName(cwd, effectiveDefaultWorkspace);
+    const title = (task: ScheduledTask) => (projects.get(task.name)?.size ?? 0) > 1
+      ? `${workspace(task.cwd)} · ${task.name}` : task.name;
+    return { workspace, title };
+  }, [tasks, effectiveDefaultWorkspace]);
   const scope = tasks.find(task => task.id === history.taskId);
   // The global overview is capped, so filtering it locally can lose whole days.
   const taskRuns = useQuery({
@@ -160,8 +178,11 @@ export function ScheduledTasksPage({
     };
   }, [reload]);
 
-  const openCreate = () => {
-    setDraft({ ...EMPTY_TASK, cwd: effectiveDefaultWorkspace || workspaceOptions[0] || "" });
+  const openCreate = (source?: ScheduledTask) => {
+    stopFollowing();
+    setCopySource(source ? labels.title(source) : "");
+    setDraft(source ? duplicateTask(source, tasks)
+      : { ...EMPTY_TASK, cwd: effectiveDefaultWorkspace || workspaceOptions[0] || "" });
     setSaveError("");
     setEditorOpen(true);
   };
@@ -185,6 +206,7 @@ export function ScheduledTasksPage({
 
   const openEdit = (task: ScheduledTask) => {
     stopFollowing();
+    setCopySource("");
     setDraft({ ...task });
     setSaveError("");
     setEditorOpen(true);
@@ -199,7 +221,8 @@ export function ScheduledTasksPage({
     setSaveError("");
     setSaving(true);
     try {
-      await agent.saveScheduledTask({ ...draft, name: draft.name.trim(), prompt: draft.prompt.trim() });
+      const saved = await agent.saveScheduledTask({ ...draft, name: draft.name.trim(), prompt: draft.prompt.trim() });
+      setCreatedId(draft.id ? "" : saved.id);
       setEditorOpen(false);
       await reload();
     } catch (error) {
@@ -243,7 +266,7 @@ export function ScheduledTasksPage({
           <button type="button" className="icon-button" title="刷新" onClick={refreshNow} disabled={loading}>
             <RefreshCw size={16} className={loading ? "spinner-icon" : ""} />
           </button>
-          <button type="button" className="primary-button" onClick={openCreate}><Plus size={15} />新建任务</button>
+          <button type="button" className="primary-button" onClick={() => openCreate()}><Plus size={15} />新建任务</button>
         </div>
       </header>
 
@@ -252,8 +275,9 @@ export function ScheduledTasksPage({
         <button type="button" className="secondary-button" disabled={loading} onClick={refreshNow}>重试</button>
       </div>}
       {tasks.length > 0 ? (
-        <TaskList tasks={tasks} defaultWorkspace={effectiveDefaultWorkspace} onFilterChange={stopFollowing} onHistory={openHistory}
-          onEdit={openEdit} onDuplicate={task => openEdit(duplicateTask(task))} onAction={actOnTask} />
+        <TaskList tasks={tasks} labels={labels} onFilterChange={stopFollowing} onHistory={openHistory}
+          createdId={createdId} onDismissCreated={() => setCreatedId("")}
+          onEdit={openEdit} onDuplicate={openCreate} onAction={actOnTask} />
       ) : loading ? (
         <div className="work-center-empty" role="status"><LoaderCircle className="spinner-icon" size={21} />正在加载定时任务…</div>
       ) : !scheduled.isError && (
@@ -261,12 +285,12 @@ export function ScheduledTasksPage({
           <CalendarClock size={26} />
           <strong>还没有定时任务</strong>
           <span>可以先试试让千机在每个工作日早上检查项目，整理待办。</span>
-          <button type="button" className="primary-button" onClick={openCreate}><Plus size={15} />新建任务</button>
+          <button type="button" className="primary-button" onClick={() => openCreate()}><Plus size={15} />新建任务</button>
         </div>
       )}
 
       {(runs.length > 0 || tasks.length > 0) && <RunHistory runs={runs} defaultWorkspace={effectiveDefaultWorkspace}
-        historyRef={historyRef} taskName={scope?.name} onShowAll={() => openHistory()}
+        historyRef={historyRef} taskName={scope ? labels.title(scope) : undefined} onShowAll={() => openHistory()}
         loading={Boolean(scope && taskRuns.isPending)} failed={Boolean(scope && taskRuns.isError)} onRetry={refreshNow}
         expandedId={expandedRunId} issuesOnly={history.issuesOnly} onOpenSession={onOpenSession}
         onExpand={expandedId => setHistory({ issuesOnly: history.issuesOnly, expandedId, taskId: scope?.id })}
@@ -274,8 +298,21 @@ export function ScheduledTasksPage({
 
       {editorOpen && (
         <ScheduleDialog draft={draft} saving={saving} close={() => setEditorOpen(false)}>{(dismiss) => (
-          <form className="schedule-editor" onSubmit={(event) => { event.preventDefault(); void save(); }}>
-            <header><div><strong>{draft.id ? "编辑计划任务" : "新建计划任务"}</strong><small>任务在本机执行，并固定使用下面选择的权限。</small></div><button type="button" className="icon-button" title="关闭" onClick={dismiss}><X size={17} /></button></header>
+          <form className="schedule-editor" onSubmit={(event) => { event.preventDefault(); void save(); }}
+            onKeyDown={event => {
+              if (copySource && event.key === "Enter" && event.target instanceof HTMLInputElement
+                && !event.nativeEvent.isComposing) event.preventDefault();
+            }}>
+            <header>
+              <div>
+                <strong>{draft.id ? "编辑计划任务" : "新建计划任务"}</strong>
+                {copySource
+                  ? <small>从「{copySource}」复制。副本默认只读、停用，原任务保持不变。</small>
+                  : <small>任务在本机执行，并固定使用下面选择的权限。</small>}
+                {draft.model && <small>指定模型 · {draft.model.provider} / {draft.model.model}</small>}
+              </div>
+              <button type="button" className="icon-button" title="关闭" onClick={dismiss}><X size={17} /></button>
+            </header>
             <label><span>名称</span><input value={draft.name} onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))} placeholder="例如：每日检查未提交更改" required /></label>
             <label>
               <span>工作目录</span>
@@ -325,7 +362,15 @@ export function ScheduledTasksPage({
               保存后启用定时执行
             </label>
             {saveError && <div role="alert">{saveError}</div>}
-            <footer><button type="button" className="secondary-button" onClick={dismiss}>取消</button><button type="submit" className="primary-button" disabled={saving || !draft.name.trim() || !draft.prompt.trim() || !draft.cwd}>{saving && <LoaderCircle size={14} className="spinner-icon" />}保存任务</button></footer>
+            <footer>
+              <small className="schedule-preview" role="status">
+                {draft.enabled ? "启用" : "停用"} · {scheduleSummary(draft)} · {permissionLabel(draft.permissionMode)}
+              </small>
+              <button type="button" className="secondary-button" onClick={dismiss}>取消</button>
+              <button type="submit" className="primary-button" disabled={saving || !draft.name.trim() || !draft.prompt.trim() || !draft.cwd}>
+                {saving && <LoaderCircle size={14} className="spinner-icon" />}保存任务
+              </button>
+            </footer>
           </form>
         )}</ScheduleDialog>
       )}
