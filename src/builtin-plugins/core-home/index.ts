@@ -2,6 +2,7 @@ import type { Context, Plugin } from "@deepseek-ai/cordis";
 import { CORE_SLOT_SPECS, type CoreShellStageProps } from "@qianji/client-slots";
 import { CoreHomeHero, CoreHomeStage } from "./CoreHomePlugin";
 import { HomeTaskGuide } from "./HomeTaskGuide";
+import { SaveResultAction } from "./ProjectResults";
 
 export const CORE_HOME_PLUGIN_ID = "core-home";
 
@@ -28,6 +29,14 @@ export const coreHomePlugin: Plugin.Object = {
     "themeService",
   ],
   apply(ctx: Context) {
+    ctx.slots.register("conversation.message.actions", {
+      id: `${CORE_HOME_PLUGIN_ID}:save-result`,
+      pluginId: CORE_HOME_PLUGIN_ID,
+      tier: "builtin",
+      order: 20,
+      component: SaveResultAction,
+    });
+
     ctx.slots.register("shell.stage", {
       id: `${CORE_HOME_PLUGIN_ID}:stage`,
       pluginId: CORE_HOME_PLUGIN_ID,

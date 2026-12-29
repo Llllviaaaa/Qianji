@@ -221,8 +221,12 @@ export function sidebarTerms(query: string): string[] {
   return [...new Set(query.toLowerCase().split(/\s+/).filter(Boolean))];
 }
 
+function sidebarSearchText(text: string): string {
+  return text.toLowerCase().replaceAll("\\", "/");
+}
+
 export function sidebarMatches(terms: readonly string[], text: string): boolean {
-  const lower = text.toLowerCase().replaceAll("\\", "/");
+  const lower = sidebarSearchText(text);
   return terms.every((term) => lower.includes(term.replaceAll("\\", "/")));
 }
 
@@ -305,7 +309,7 @@ export function buildSidebarProjectGroups(options: {
   readonly projectLabels?: ReadonlyMap<string, string>;
   readonly bodyMatches?: ReadonlyMap<string, string>;
 }): Array<[string, SidebarSessionItem[]]> {
-  const terms = sidebarTerms(options.query);
+  const terms = sidebarTerms(options.query).map((term) => term.replaceAll("\\", "/"));
   const projects = indexSidebarProjects(options.projects);
   const buckets = new Map<string, [string, SidebarSessionItem[]]>();
   const pinnedFiles = new Set(options.pinnedFiles.map(localPathKey));
@@ -315,16 +319,35 @@ export function buildSidebarProjectGroups(options: {
     if (key !== "" && !orderIndex.has(key)) orderIndex.set(key, idx);
   });
 
+  // Each term can match either project metadata or the title. Compute the
+  // remaining title terms once per raw path, keeping slash variants distinct.
+  const workspaces = new Map<string, {
+    key: string;
+    config: SidebarProjectItem | undefined;
+    titleTerms: string[];
+  }>();
   // Use the live session list for membership. An older body hit must never
   // bring back a conversation that has just been archived or deleted.
   for (const session of options.sessions) {
     const workspace = session.cwd || "未知项目";
-    const key = localPathKey(workspace);
-    const config = projects.get(key);
+    let entry = workspaces.get(workspace);
+    if (!entry) {
+      const key = localPathKey(workspace);
+      const config = projects.get(key);
+      let titleTerms = terms;
+      if (terms.length && !config?.hidden) {
+        const project = options.projectLabels?.get(key) || config?.name.trim() || repoName(workspace);
+        const metadata = sidebarSearchText(`${project} ${workspace}`);
+        titleTerms = terms.filter((term) => !metadata.includes(term));
+      }
+      entry = { key, config, titleTerms };
+      workspaces.set(workspace, entry);
+    }
+    const { key, config, titleTerms } = entry;
     if (config?.hidden) continue;
-    if (terms.length && !options.bodyMatches?.has(localPathKey(session.file))) {
-      const project = options.projectLabels?.get(key) || config?.name.trim() || repoName(workspace);
-      if (!sidebarMatches(terms, `${formatSessionTitle(session)} ${project} ${workspace}`)) continue;
+    if (titleTerms.length && !options.bodyMatches?.has(localPathKey(session.file))) {
+      const title = sidebarSearchText(formatSessionTitle(session));
+      if (!titleTerms.every((term) => title.includes(term))) continue;
     }
     const group = buckets.get(key);
     if (group) group[1].push(session);

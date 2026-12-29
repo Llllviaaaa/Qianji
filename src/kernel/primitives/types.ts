@@ -69,6 +69,7 @@ export interface DialogProps {
   children: ReactNode;
   className?: string;
   hideCloseButton?: boolean;
+  containFocus?: boolean;
 }
 
 export type DialogSectionProps = HTMLAttributes<HTMLDivElement>;

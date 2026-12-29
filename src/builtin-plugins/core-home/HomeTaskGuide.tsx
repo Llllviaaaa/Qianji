@@ -6,8 +6,9 @@ import {
 import type { HomeSectionSlotProps, SlotComponentProps } from "@qianji/client-slots";
 import { sameLocalPath } from "@qianji/protocol";
 import { HomeModelSetup } from "./HomeModelSetup";
-import { projectDraftSnapshot, projectTasks } from "./recentProjectTask";
+import { projectAttention, projectDraftSnapshot, projectTasks } from "./recentProjectTask";
 import { HomeTaskLinks } from "./HomeTaskLinks";
+import { ProjectResults } from "./ProjectResults";
 import { EXAMPLE, needsSummaryFile, SUMMARY } from "./homeTaskPrompts";
 
 export function HomeTaskGuide({ ctx, cwd = "", sessionFile }: SlotComponentProps<HomeSectionSlotProps, "root">) {
@@ -28,6 +29,9 @@ export function HomeTaskGuide({ ctx, cwd = "", sessionFile }: SlotComponentProps
   const snapshot = useMemo(() => projectDraftSnapshot(looking ? tasks : [], key => Boolean(composer?.hasUnsentDraft(key, cwd))),
     [looking, tasks, composer, cwd]);
   const unsent = useSyncExternalStore(subscribe, snapshot, snapshot);
+  const attention = useMemo(() => projectAttention(tasks, session?.approvalSessionFiles ?? [],
+    session?.runningSessionFiles ?? [], route?.notifications ?? []),
+    [tasks, session?.approvalSessionFiles, session?.runningSessionFiles, route?.notifications]);
 
   if (sessionFile || !session || session.connection !== "running" || session.isStreaming ||
       !route || route.shellMode !== "agent" || route.activeBotHandoff || route.settingsOpen) return null;
@@ -41,7 +45,6 @@ export function HomeTaskGuide({ ctx, cwd = "", sessionFile }: SlotComponentProps
   const needsFile = available && needsSummaryFile(draft?.draft ?? "", files);
   const showResume = quiet && latest && navigation;
   const showExamples = available && !latest && (empty || sample);
-  const pending = latest && session.approvalSessionFiles.includes(latest.file);
   const running = latest && session.runningSessionFiles.includes(latest.file);
 
   function fill(text: string, expected = "") {
@@ -75,6 +78,8 @@ export function HomeTaskGuide({ ctx, cwd = "", sessionFile }: SlotComponentProps
     <div className="qj-home-guide">
       <div className="qj-home-start">
         <HomeModelSetup ctx={ctx} />
+        {available && cwd.trim() && !project?.projects.some(item => item.hidden && sameLocalPath(item.path, cwd)) &&
+          <ProjectResults key={cwd} cwd={cwd} tasks={tasks} />}
         {needsFile && (
           <>
             <button type="button" className="qj-home-action" disabled={loading} onClick={() => void addFile()}>
@@ -108,7 +113,7 @@ export function HomeTaskGuide({ ctx, cwd = "", sessionFile }: SlotComponentProps
         ))}
       </div>
       {showResume && (
-        <HomeTaskLinks key={cwd} latest={latest} drafts={unsent} pending={pending} running={running}
+        <HomeTaskLinks key={cwd} latest={latest} drafts={unsent} attention={attention} running={running}
           onOpen={item => navigation.navigate({ kind: "session", cwd: item.cwd, file: item.file })} />
       )}
     </div>

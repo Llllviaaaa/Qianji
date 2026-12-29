@@ -1,35 +1,49 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { NotebookPen, Plus, Trash2 } from "lucide-react";
-import { showToast, useFrontendService } from "@qianji/client";
+import { showToast, useFrontendService, useSessionState } from "@qianji/client";
 import {
   containsSensitivePreference, localPathKey, redactSensitiveText, sameLocalPath, splitAttachedFiles, splitMessageHeaders,
 } from "@qianji/protocol";
 import { useDismissComposerMenu } from "./useDismissComposerMenu";
+import { repeatedRequest } from "./phraseSuggestion";
 import "./projectPhrases.css";
 
 function textOnly(draft: string) {
   return splitMessageHeaders(splitAttachedFiles(draft.trim()).text).text.trim();
 }
 
-function read(key: string): string[] | null {
+function read(key: string, quiet = false): string[] | null {
   try {
     const saved: unknown = JSON.parse(window.localStorage.getItem(key) ?? "[]");
     if (Array.isArray(saved) && saved.every(item => typeof item === "string" && item.length > 0
       && redactSensitiveText(item) === item && textOnly(item) === item)) return saved;
   } catch { /* Preserve the stored value if it cannot be read. */ }
-  showToast("暂时无法读取常用写法，原内容未改动", "warning");
+  if (!quiet) showToast("暂时无法读取常用写法，原内容未改动", "warning");
   return null;
 }
 
 export function ProjectPhrases({ cwd, sessionFile, draft }: { cwd: string; sessionFile: string; draft: string }) {
   const composer = useFrontendService("composerService");
   const sessions = useFrontendService("sessionService");
+  const session = useSessionState();
   const wrapper = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const [entries, setEntries] = useState<string[] | null>(null);
   const [remove, setRemove] = useState<string | null>(null);
   const key = "qianji:project-phrases:v1:" + localPathKey(cwd);
   const text = entries ? textOnly(draft) : "";
+  const muteKey = "qianji:mute-phrase-hints:v1:" + sessionFile;
+  const [muted, setMuted] = useState(() => {
+    try { return window.sessionStorage.getItem(muteKey) === "1"; } catch { return false; }
+  });
+  const messages = !muted && session?.sessionFile === sessionFile && sameLocalPath(session.cwd, cwd)
+    && !session.isStreaming && session.connection !== "starting" ? session.messages : undefined;
+  const candidate = useMemo(() => repeatedRequest(messages), [messages]);
+  const suggestion = useMemo(() => {
+    if (!candidate) return null;
+    const saved = entries ?? read(key, true);
+    return saved && !saved.includes(candidate) ? candidate : null;
+  }, [candidate, entries, key]);
 
   function close() {
     setEntries(null);
@@ -38,7 +52,7 @@ export function ProjectPhrases({ cwd, sessionFile, draft }: { cwd: string; sessi
   }
   useDismissComposerMenu(entries !== null, wrapper, close);
 
-  function apply(action: "save" | "insert" | "remove", entry = "") {
+  function apply(action: "save" | "suggest" | "insert" | "remove", entry = "") {
     const active = sessions?.getSnapshot();
     if (!composer || !active || active.sessionFile !== sessionFile || !sameLocalPath(active.cwd, cwd)) {
       close();
@@ -53,7 +67,8 @@ export function ProjectPhrases({ cwd, sessionFile, draft }: { cwd: string; sessi
     // Read again before changing the list so another window's edits survive.
     const latest = read(key);
     if (!latest) return;
-    if (action !== "save" && !latest.includes(entry)) {
+    const saving = action === "save" || action === "suggest";
+    if (!saving && !latest.includes(entry)) {
       setEntries(latest);
       setRemove(null);
       showToast("这条写法已移除", "info");
@@ -67,25 +82,30 @@ export function ProjectPhrases({ cwd, sessionFile, draft }: { cwd: string; sessi
       if (duplicate) showToast("这条写法已在输入框里");
       return;
     }
-    if (action === "save") {
-      if (!text) return;
+    const value = action === "suggest" ? suggestion : text;
+    if (saving) {
+      if (!value) return;
+      if (action === "suggest" && (active.isStreaming || repeatedRequest(active.messages) !== value)) {
+        showToast("对话已更新，请重新查看建议", "warning");
+        return;
+      }
       // A pasted quote may have no body, or a file list may be followed by
       // more typing. In those cases the normal envelope parser leaves it in place.
-      if (textOnly(text) !== text || /^[ \t]*(?:>|附加的本地文件[：:]|\[已关联连接器上下文[：:])/m.test(text)) {
+      if (textOnly(value) !== value || /^[^\S\r\n]*(?:>|附加的本地文件[：:]|\[已关联连接器上下文[：:])/m.test(value)) {
         showToast("请先移除引用、附件清单或连接器信息，再保存常用写法", "warning");
         return;
       }
-      if (containsSensitivePreference(text)) {
+      if (containsSensitivePreference(value)) {
         showToast("检测到可能的密钥，未存入常用写法", "warning");
         return;
       }
-      if (latest.includes(text)) {
+      if (latest.includes(value)) {
         setEntries(latest);
         showToast("这条写法已保存");
         return;
       }
     }
-    const next = action === "save" ? [text, ...latest] : latest.filter(item => item !== entry);
+    const next = saving && value ? [value, ...latest] : latest.filter(item => item !== entry);
     try {
       if (next.length) window.localStorage.setItem(key, JSON.stringify(next));
       else window.localStorage.removeItem(key);
@@ -95,7 +115,8 @@ export function ProjectPhrases({ cwd, sessionFile, draft }: { cwd: string; sessi
     }
     setRemove(null);
     setEntries(next);
-    showToast(action === "save" ? "已存为当前项目的常用写法" : "已删除常用写法", "success");
+    if (action === "suggest") trigger.current?.focus();
+    showToast(saving ? "已存为当前项目的常用写法" : "已删除常用写法", "success");
   }
 
   return (
@@ -105,14 +126,31 @@ export function ProjectPhrases({ cwd, sessionFile, draft }: { cwd: string; sessi
         setRemove(null);
       }
     }}>
-      <button type="button" ref={trigger} className="chip" title="当前项目的常用写法" aria-label="常用写法"
+      <button type="button" ref={trigger} className="chip" aria-label="常用写法"
+        title={suggestion ? "这条要求已用过多次，可存为常用写法" : "当前项目的常用写法"}
+        aria-description={suggestion ? "有一条常用写法建议" : undefined}
         aria-expanded={entries !== null} onClick={() => entries ? close() : setEntries(read(key))}>
         <NotebookPen size={15} /><span>常用写法</span>
+        {suggestion && <i className="qj-phrase-dot" aria-hidden="true" />}
       </button>
       {entries && (
         <section className="qj-phrase-panel" aria-label="当前项目的常用写法">
           <strong>常用写法</strong>
           <p>点选写法追加到草稿。仅保存本项目的文字，附件和引用除外。本机明文保留至删除，请勿添加隐私。</p>
+          {suggestion && (
+            <div className="qj-phrase-suggestion">
+              <p>这条要求在当前对话中用过至少 3 次</p>
+              <p>{suggestion}</p>
+              <div>
+                <button type="button" onClick={() => apply("suggest")}>存为常用写法</button>
+                <button type="button" onClick={() => {
+                  setMuted(true);
+                  try { window.sessionStorage.setItem(muteKey, "1"); } catch { /* Still muted until unmount. */ }
+                  trigger.current?.focus();
+                }}>本对话不再提示</button>
+              </div>
+            </div>
+          )}
           <button type="button" disabled={!text} onClick={() => apply("save")}>
             <Plus size={15} />{text ? "保存输入框文字" : "先在输入框写下常用要求"}
           </button>

@@ -17,5 +17,6 @@ export function redactSensitiveText(input: string): string {
 /** A best-effort guard for explicitly saved preferences, including Chinese credential labels. */
 export function containsSensitivePreference(text: string): boolean {
   return redactSensitiveText(text) !== text
-    || /(?:密码|口令|密钥|令牌|私钥|访问凭证|api[-_ ]?key|password|token)["'”’]?\s*[:：=＝]\s*\S/i.test(text);
+    || /(?:密码|口令|密钥|令牌|私钥|访问凭证|验证码|动态码|api[-_ ]?key|password|token|\botp\b)["'”’]?\s*[:：=＝]\s*\S/i.test(text)
+    || /(?:验证码|动态码|\botp\b)\s*(?:是|为)?\s*[0-9０-９]{4,}/i.test(text);
 }

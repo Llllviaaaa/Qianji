@@ -1,5 +1,15 @@
 @layer components {
   .qj-phrases { display: flex; white-space: nowrap; }
+  .qj-phrases > .chip { position: relative; }
+  .qj-phrase-dot {
+    position: absolute;
+    top: 1px;
+    right: 1px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--qj-status-info);
+  }
   .composer-card:has(.qj-phrase-panel) { z-index: 60; }
   .qj-phrase-panel {
     position: absolute;
@@ -42,6 +52,16 @@
     cursor: pointer;
   }
   .qj-phrase-panel > button { width: 100%; background: var(--qj-bg-subtle); }
+  .qj-phrase-suggestion {
+    margin-bottom: 8px;
+    padding: 4px;
+    border: 1px solid var(--qj-border-default);
+    border-radius: var(--qj-radius-md);
+    overflow-wrap: anywhere;
+  }
+  .qj-phrase-suggestion p + p { color: var(--qj-text-primary); font-size: inherit; }
+  .qj-phrase-suggestion > div { display: flex; flex-wrap: wrap; }
+  .qj-phrase-suggestion button:first-child { background: var(--qj-brand-soft); }
   .qj-phrase-panel button:disabled { color: var(--qj-text-secondary); cursor: default; }
   .qj-phrase-panel button:enabled:is(:hover, :focus-visible) { background: var(--qj-bg-hover); }
   .qj-phrase-row { display: flex; align-items: center; margin-top: 4px; }
