@@ -120,10 +120,15 @@ test("visibleProjectSessions, time buckets, and compact relative timestamps", ()
     "active/running/approval sessions beyond the cap stay visible when collapsed",
   );
   assert.equal(collapsed.hiddenCount, 1);
+  assert.equal(collapsed.expandLabel, "展开其余 1 个会话");
+  const drafts = new Set(["s-0", "s-5", "s-6"]);
+  const withDrafts = visibleProjectSessions(chats, false, (item) => item.file === "s-6", 5, (item) => drafts.has(item.file));
+  assert.equal(withDrafts.expandLabel, "展开其余 1 个会话 · 1 份草稿");
 
   const expanded = visibleProjectSessions(chats, true, (item) => item.file === "s-6", 5);
   assert.equal(expanded.visible.length, 7);
   assert.equal(expanded.hiddenCount, 0);
+  assert.equal(expanded.expandLabel, "");
 
   const now = new Date(2026, 10, 17, 15, 30, 0).getTime();
   const sPinned: SessionInfo = { file: "p", sessionId: "p", cwd: "D:\\p", messageCount: 1, updatedAt: new Date(2026, 0, 5).getTime() };

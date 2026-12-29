@@ -31,6 +31,7 @@ export function CoreSidebarProjectSection({
   runningSessionFiles,
   approvalSessionFiles,
   isImportantSession,
+  hasDraft,
   onChangeAliasDraft,
   onCommitRename,
   onCancelRename,
@@ -55,6 +56,7 @@ export function CoreSidebarProjectSection({
   readonly runningSessionFiles: readonly string[];
   readonly approvalSessionFiles: readonly string[];
   readonly isImportantSession: (session: SidebarSessionItem) => boolean;
+  readonly hasDraft: (session: SidebarSessionItem) => boolean;
   readonly onChangeAliasDraft: (next: string) => void;
   readonly onCommitRename: () => void;
   readonly onCancelRename: () => void;
@@ -74,11 +76,12 @@ export function CoreSidebarProjectSection({
       : null;
 
   const showAll = trimmedQuery !== "" || expanded;
-  const { visible: visibleChats, hiddenCount } = collapsed ? { visible: [], hiddenCount: 0 } : visibleProjectSessions(
-    chats,
+  const { visible: visibleChats, hiddenCount, expandLabel } = visibleProjectSessions(
+    collapsed ? [] : chats,
     showAll,
     isImportantSession,
     VISIBLE_THREADS_PER_PROJECT,
+    hasDraft,
   );
   const canCollapse =
     !collapsed &&
@@ -194,7 +197,7 @@ export function CoreSidebarProjectSection({
           {visibleChats.map((session) => renderSessionRow(session))}
           {trimmedQuery === "" && (hiddenCount > 0 || canCollapse) && (
             <button type="button" className="expand-threads" onClick={onToggleExpand}>
-              {expanded ? "收起" : `展开其余 ${hiddenCount} 个会话`}
+              {expanded ? "收起" : expandLabel}
             </button>
           )}
         </div>

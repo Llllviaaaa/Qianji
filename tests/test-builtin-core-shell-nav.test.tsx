@@ -900,6 +900,7 @@ describe("ADR 0023 Wave 2B built-in core-shell / core-sidebar / core-home / core
         runningSessionFiles: [],
         approvalSessionFiles: [],
         isImportantSession: () => false,
+        hasDraft: () => false,
         chats: [session],
         onToggleCollapse: () => undefined,
         onSelectProject: () => undefined,

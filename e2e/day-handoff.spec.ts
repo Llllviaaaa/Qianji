@@ -39,3 +39,29 @@ test("return to a morning follow-up after an afternoon task, without disclosing 
   await expect(unsent).toHaveCount(0);
   expect(harness.provider.requests).toHaveLength(3);
 });
+
+test("the collapsed project counts only hidden drafts without exposing their text", async ({ app, harness }) => {
+  const fresh = app.getByRole("button", { name: "新会话", exact: true });
+  const note = "等回执到齐再提交";
+  for (let i = 1; i <= 7; i++) {
+    harness.provider.push(textReply(`已登记第 ${i} 单`));
+    await send(app, `核对工单 ${i}`);
+    await expect(answer(app, `已登记第 ${i} 单`)).toBeVisible();
+    await settled(app);
+    if (i === 1 || i === 6) await composer(app).fill(note);
+    await fresh.click();
+  }
+  const expand = app.getByRole("button", { name: "展开其余 2 个会话 · 1 份草稿" });
+  await expect(expand).toBeVisible();
+  await expect(app.locator(".sidebar-scroll")).not.toContainText(note);
+  await expand.click();
+  const first = app.locator(".thread-row", { hasText: "核对工单 1" });
+  await expect(first).toContainText("草稿");
+  await first.click();
+  await expect(composer(app)).toHaveValue(note);
+  await composer(app).clear();
+  await fresh.click();
+  await app.getByRole("button", { name: "收起", exact: true }).click();
+  await expect(app.getByRole("button", { name: "展开其余 2 个会话", exact: true })).toBeVisible();
+  expect(harness.provider.requests).toHaveLength(7);
+});

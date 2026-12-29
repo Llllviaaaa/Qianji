@@ -10,8 +10,9 @@ const outcomeLabels = { done: "新回复", error: "失败", aborted: "已停止"
 type Outcome = keyof typeof outcomeLabels;
 const UnreadTurns = createContext<ReadonlyMap<string, Outcome>>(new Map());
 
-export function SidebarUnreadTurns({ children, ctx }: {
+export function SidebarThreadContext({ children, ctx, query }: {
   children: ReactNode;
+  query: string;
   ctx: SlotComponentProps<SidebarSessionRowSlotProps, "root">["ctx"];
 }) {
   const notifications = useNavigationState(ctx)?.notifications;
@@ -25,7 +26,11 @@ export function SidebarUnreadTurns({ children, ctx }: {
     }
     return latest;
   }, [notifications]);
-  return <UnreadTurns.Provider value={outcomes}>{children}</UnreadTurns.Provider>;
+  return (
+    <UnreadTurns.Provider value={outcomes}>
+      <SidebarQuery.Provider value={query}>{children}</SidebarQuery.Provider>
+    </UnreadTurns.Provider>
+  );
 }
 
 export function CoreSidebarSessionRow(props: SlotComponentProps<SidebarSessionRowSlotProps, "root">) {
