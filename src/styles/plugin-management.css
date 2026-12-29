@@ -1,4 +1,17 @@
 /* Installed plugins use a scannable list. Keep the marketplace's browsing grid separate. */
+/* Wrap by available content width, including when the settings dialog is zoomed. */
+.plugins-header-stack .plugins-top-search-row { flex-wrap: wrap; }
+.plugins-header-stack .plugins-search-box {
+  flex: 1 1 264px;
+  min-width: min(264px, 100%);
+}
+.plugins-header-stack .plugins-search-box small { white-space: nowrap; }
+.plugins-header-stack .plugins-search-box input::-webkit-search-cancel-button { display: none; }
+.plugins-header-stack .plugins-toolbar-right {
+  flex-wrap: wrap;
+  max-width: 100%;
+  margin-inline-start: auto;
+}
 .plugins-groups { container-type: inline-size; }
 .plugins-groups .plugins-bento-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
 .plugins-groups .plugin-bento-card {
@@ -165,6 +178,4 @@
 @media (max-width: 850px) {
   .qj-bot-plugin-heading > div:last-child label > span { display: none; }
   .qj-bot-plugin-row .qj-conn-row-title-line { flex-wrap: wrap; }
-  .plugins-header-stack .plugins-top-search-row { flex-wrap: wrap; }
-  .plugins-header-stack .plugins-toolbar-right { flex-wrap: wrap; }
 }

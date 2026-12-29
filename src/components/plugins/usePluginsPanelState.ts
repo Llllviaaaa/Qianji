@@ -9,7 +9,7 @@ import type {
   WorkspaceTrustListResult,
 } from "@qianji/protocol";
 import { getClientPluginErrors, subscribeClientPluginErrors } from "../../lib/clientPluginRuntime";
-import { describeFeature, featurePageId } from "../../builtin-plugins/core-settings/featureCatalog";
+import { describeFeature, featurePageId, featureSearch } from "../../builtin-plugins/core-settings/featureCatalog";
 import { describeError } from "../../lib/errors";
 import { pluginOutcome, reconnectOutcome } from "./pluginOutcomes";
 import { mcpClient } from "../../lib/mcpClient";
@@ -139,9 +139,14 @@ export function usePluginsPanelState(cwd: string, form?: AppSettings, initialExp
   const matching = useMemo(() => {
     const needle = search.trim().toLowerCase();
     if (!needle) return plugins;
+    const terms = needle.split(/\s+/);
     return plugins.filter(item => {
-      const extra = item.id === "prompt-context" ? "技能管理 skills /skill" : "";
-      return [item.id, item.name, item.description, item.origin?.spec, describeFeature(item)?.label, extra].join(" ").toLowerCase().includes(needle);
+      const feature = describeFeature(item);
+      const text = [
+        item.id, item.name, item.description, item.origin?.spec, feature?.label, feature?.subtitle,
+        feature && featureSearch(item, feature).keywords, item.id === "prompt-context" ? "/skill" : "",
+      ].join(" ").toLowerCase();
+      return terms.every(term => text.includes(term));
     });
   }, [plugins, search]);
 

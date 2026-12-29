@@ -186,7 +186,7 @@ test("a numeric option accepts decimals and rejects bad input, and advanced keys
     usdToCnyRate: 7.046, currency: "USD", showCostInToolbar: false, extra: { custom: 11 },
   });
   await rail.getByRole("button", { name: "插件", exact: true }).click();
-  await app.getByPlaceholder("搜索插件…").fill("用量与费用");
+  await app.getByRole("searchbox", { name: "搜索插件", exact: true }).fill("用量与费用");
   await app.locator('article[data-plugin-id="session-usage"]').getByRole("button", { name: "设置", exact: true }).click();
   await expect(rate).toHaveValue("7.046");
   await expect(feature.getByRole("switch", { name: "在输入框旁显示费用" })).not.toBeChecked();
@@ -347,6 +347,29 @@ test("all bundled preference pages are reachable in a small dark dialog without 
   await app.getByRole("searchbox", { name: "搜索分身插件" }).fill("bot-inbox");
   await expect(app.locator("[data-bot-plugin]")).toHaveCount(1);
   await expect(app.locator('[data-bot-plugin="bot-inbox"]')).toBeVisible();
+});
+
+test("plugin search remains usable at maximum zoom", async ({ app }) => {
+  await app.setViewportSize({ width: 800, height: 600 });
+  const { rail } = await settings(app);
+  await rail.getByRole("button", { name: "外观", exact: true }).click();
+  const zoom = app.getByRole("radiogroup", { name: "界面缩放" }).getByRole("radio", { name: "125%" });
+  await zoom.click();
+  await expect(zoom).toBeChecked();
+  await app.getByRole("button", { name: "切换为居中弹窗" }).click();
+  await rail.getByRole("button", { name: "插件", exact: true }).click();
+  const filter = app.getByRole("searchbox", { name: "搜索插件", exact: true });
+  await filter.fill("首页快捷指令");
+  await expect(app.locator('article[data-plugin-id="quick-prompts"]')).toBeVisible();
+  // The match count and clear button used to reduce the editable input to zero width.
+  expect(await filter.evaluate(el => el.clientWidth)).toBeGreaterThanOrEqual(120);
+  await filter.fill("汇率");
+  await expect(app.locator('article[data-plugin-id="session-usage"]')).toBeVisible();
+  await expect(app.locator('article[data-plugin-id="quick-prompts"]')).toHaveCount(0);
+  await filter.press("Escape");
+  await expect(filter).toHaveValue("");
+  await expect(rail).toBeVisible();
+  expect(await app.locator(".settings-page-scroll").evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
 });
 
 test("linked settings explain related choices and return to the selected feature", async ({ app }) => {

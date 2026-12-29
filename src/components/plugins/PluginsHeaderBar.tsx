@@ -40,9 +40,11 @@ export function PluginsHeaderBar({
   return (
     <div className="plugins-header-stack">
       <div className="plugins-top-search-row">
-        <label className="plugins-search-box">
-          <Search size={14} />
+        <div className="plugins-search-box">
+          <Search size={14} aria-hidden="true" />
           <input
+            type="search"
+            aria-label="搜索插件"
             placeholder="搜索插件…"
             value={search}
             onKeyDown={event => {
@@ -61,7 +63,7 @@ export function PluginsHeaderBar({
               <X size={12} />
             </button>
           )}
-        </label>
+        </div>
 
         <div className="plugins-toolbar-right">
           {onSkills && <button type="button" className="secondary-button" disabled={busy} onClick={onSkills}>
