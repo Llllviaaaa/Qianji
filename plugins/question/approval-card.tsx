@@ -33,12 +33,19 @@ export function QuestionApprovalCard({ request, onAnswer, selected }: ApprovalPr
   const [trackedRequestId, setTrackedRequestId] = useState(requestId);
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, QuestionAnswerItem>>(() => buildInitialQuestionAnswers(envelope));
-  const [otherOpen, setOtherOpen] = useState(false);
-  const [otherDraft, setOtherDraft] = useState("");
+  const [custom, setCustom] = useState<Record<number, { text: string; open: boolean }>>({});
+  const otherOpen = custom[index]?.open ?? false;
+  const otherDraft = custom[index]?.text ?? "";
+  const editOther = (open: boolean, text = otherDraft) => {
+    setCustom((prev) => ({ ...prev, [index]: { open, text } }));
+  };
   const [reviewing, setReviewing] = useState(false);
   const [submittedId, setSubmittedId] = useState<string | null>(null);
   const cardRef = useRef<HTMLElement>(null);
   const firstOptionRef = useRef<HTMLButtonElement>(null);
+  const otherRef = useRef<HTMLButtonElement>(null);
+  const returnToOther = useRef(false);
+  const otherBarRef = useRef<HTMLDivElement>(null);
   const inputFieldRef = useRef<HTMLInputElement>(null);
   const textareaFieldRef = useRef<HTMLTextAreaElement>(null);
 
@@ -46,8 +53,7 @@ export function QuestionApprovalCard({ request, onAnswer, selected }: ApprovalPr
     setTrackedRequestId(requestId);
     setIndex(0);
     setAnswers(buildInitialQuestionAnswers(envelope));
-    setOtherOpen(false);
-    setOtherDraft("");
+    setCustom({});
     setReviewing(false);
     setSubmittedId(null);
   }
@@ -55,7 +61,11 @@ export function QuestionApprovalCard({ request, onAnswer, selected }: ApprovalPr
   const hasQuestions = Boolean(envelope && envelope.questions.length > 0);
   useEffect(() => {
     if (!hasQuestions || isTypingInExternalEditable(cardRef.current)) return;
-    (inputFieldRef.current ?? textareaFieldRef.current ?? firstOptionRef.current ?? cardRef.current)?.focus({ preventScroll: true });
+    const selected = returnToOther.current ? otherRef.current : cardRef.current?.querySelector<HTMLButtonElement>('[aria-checked="true"]');
+    returnToOther.current = false;
+    (inputFieldRef.current ?? textareaFieldRef.current ?? selected ?? firstOptionRef.current ?? cardRef.current)?.focus({ preventScroll: true });
+    if (otherOpen) otherBarRef.current?.scrollIntoView({ block: "nearest" });
+    else selected?.scrollIntoView({ block: "nearest" });
   }, [requestId, index, reviewing, otherOpen, hasQuestions]);
 
   if (!envelope || envelope.questions.length === 0) return null;
@@ -66,8 +76,8 @@ export function QuestionApprovalCard({ request, onAnswer, selected }: ApprovalPr
   const isSubmitting = submittedId === requestId && requestId !== "";
   const many = envelope.questions.length > 1;
   const current = answers[question.id];
-  const currentDone = isQuestionAnswered(question, current);
-  const allDone = isAllQuestionsAnswered(envelope, answers);
+  const currentDone = !otherOpen && isQuestionAnswered(question, current);
+  const allDone = !Object.values(custom).some((draft) => draft.open) && isAllQuestionsAnswered(envelope, answers);
 
   const updateAnswer = (next: QuestionAnswerItem) => {
     setAnswers((prev) => ({ ...prev, [next.id]: next }));
@@ -81,6 +91,11 @@ export function QuestionApprovalCard({ request, onAnswer, selected }: ApprovalPr
 
   const handleCancel = () => submitAnswerPayload({ cancelled: true });
 
+  const collapseOther = () => {
+    returnToOther.current = true;
+    editOther(false);
+  };
+
   const handleSubmitAll = () => {
     if (!allDone) return;
     const ordered = envelope.questions
@@ -93,8 +108,11 @@ export function QuestionApprovalCard({ request, onAnswer, selected }: ApprovalPr
     if (!currentDone) return;
     if (index < envelope.questions.length - 1) {
       setIndex(index + 1);
-      setOtherOpen(false);
-      setOtherDraft("");
+      return;
+    }
+    const pending = envelope.questions.findIndex((item, i) => custom[i]?.open || !isQuestionAnswered(item, answers[item.id]));
+    if (pending !== -1) {
+      setIndex(pending);
       return;
     }
     if (envelope.review && many) {
@@ -110,10 +128,10 @@ export function QuestionApprovalCard({ request, onAnswer, selected }: ApprovalPr
 
   const selectSingleOption = (target: QuestionItem, optValue: string, optLabel: string) => {
     if (optValue === OTHER_OPTION_VALUE) {
-      setOtherOpen(true);
+      editOther(true);
       return;
     }
-    setOtherOpen(false);
+    if (otherOpen) editOther(false);
     if (target.multiple) {
       toggleMultiOption(target, optValue, optLabel);
       return;
@@ -126,12 +144,11 @@ export function QuestionApprovalCard({ request, onAnswer, selected }: ApprovalPr
     if (trimmed === "") return;
     if (question.multiple) {
       toggleMultiOption(question, trimmed, trimmed);
-      setOtherDraft("");
-      setOtherOpen(false);
+      editOther(false, "");
       return;
     }
     updateAnswer(answerForCustomText(question, trimmed));
-    setOtherOpen(false);
+    editOther(false, trimmed);
   };
 
   const optionRows = buildQuestionOptionRows(question);
@@ -141,7 +158,8 @@ export function QuestionApprovalCard({ request, onAnswer, selected }: ApprovalPr
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
-      handleCancel();
+      if (otherOpen) collapseOther();
+      else handleCancel();
       return;
     }
     if (event.altKey || event.ctrlKey || event.metaKey) return;
@@ -192,14 +210,14 @@ export function QuestionApprovalCard({ request, onAnswer, selected }: ApprovalPr
       data-question-dialog=""
       role="dialog"
       aria-label={headline}
-      title={reviewing ? "Enter 提交 · Esc 取消" : "1-9 选择 · Enter 确认 · Esc 取消"}
+      title={otherOpen ? "Enter 确认补充 · Esc 收起" : reviewing ? "Enter 提交 · Esc 取消" : "1-9 选择 · Enter 确认 · Esc 取消"}
       onKeyDown={handleCardKeyDown}
     >
       {many && (
         <div className="qj-question-progress">
           <div className="qj-question-tabs" role="tablist" aria-label={headline}>
             {envelope.questions.map((item, tabIdx) => {
-              const done = isQuestionAnswered(item, answers[item.id]);
+              const done = !custom[tabIdx]?.open && isQuestionAnswered(item, answers[item.id]);
               const active = !reviewing && tabIdx === index;
               const label = item.header ?? `问题 ${tabIdx + 1}`;
               return (
@@ -214,7 +232,6 @@ export function QuestionApprovalCard({ request, onAnswer, selected }: ApprovalPr
                   onClick={() => {
                     setReviewing(false);
                     setIndex(tabIdx);
-                    setOtherOpen(false);
                   }}
                 />
               );
@@ -283,7 +300,7 @@ export function QuestionApprovalCard({ request, onAnswer, selected }: ApprovalPr
                 return (
                   <button
                     key={`${opt.value}-${optIdx}`}
-                    ref={optIdx === 0 ? firstOptionRef : undefined}
+                    ref={opt.value === OTHER_OPTION_VALUE ? otherRef : optIdx === 0 ? firstOptionRef : undefined}
                     type="button"
                     role={question.multiple ? "checkbox" : "radio"}
                     aria-checked={isActive}
@@ -304,7 +321,9 @@ export function QuestionApprovalCard({ request, onAnswer, selected }: ApprovalPr
                         <span className="qj-question-opt-label">{opt.label}</span>
                         {opt.recommended && <span className="qj-question-rec-pill">推荐</span>}
                       </span>
-                      {opt.description && <span className="qj-question-opt-desc">{opt.description}</span>}
+                      {opt.value === OTHER_OPTION_VALUE && !otherOpen && current?.wasCustom
+                        ? <span className="qj-question-opt-desc">{formatAnswerDisplay(question, current)}</span>
+                        : opt.description && <span className="qj-question-opt-desc">{opt.description}</span>}
                     </span>
                     {optIdx < 9 && <span className="qj-question-kbd">{optIdx + 1}</span>}
                   </button>
@@ -328,7 +347,7 @@ export function QuestionApprovalCard({ request, onAnswer, selected }: ApprovalPr
               placeholder={question.placeholder ?? (otherOpen ? "输入自定义补充回答…" : "请输入回答…")}
               onChange={(e) => {
                 if (otherOpen) {
-                  setOtherDraft(e.target.value);
+                  editOther(true, e.target.value);
                   return;
                 }
                 updateAnswer({
@@ -374,8 +393,8 @@ export function QuestionApprovalCard({ request, onAnswer, selected }: ApprovalPr
           )}
 
           {otherOpen && (
-            <div className="qj-question-other-bar">
-              <button type="button" className="qj-q-btn" onClick={() => setOtherOpen(false)}>
+            <div ref={otherBarRef} className="qj-question-other-bar">
+              <button type="button" className="qj-q-btn" onClick={collapseOther}>
                 收起补充框
               </button>
               <button
@@ -410,7 +429,6 @@ export function QuestionApprovalCard({ request, onAnswer, selected }: ApprovalPr
                   setReviewing(false);
                 } else {
                   setIndex(Math.max(0, index - 1));
-                  setOtherOpen(false);
                 }
               }}
             >

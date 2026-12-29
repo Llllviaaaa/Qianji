@@ -1,4 +1,4 @@
-import { useEffect, useId, type HTMLAttributes, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, type HTMLAttributes, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { cn } from "./cn";
@@ -13,6 +13,7 @@ export interface DialogProps {
   children: ReactNode;
   className?: string;
   hideCloseButton?: boolean;
+  containFocus?: boolean;
 }
 
 export function Dialog({
@@ -24,9 +25,38 @@ export function Dialog({
   children,
   className,
   hideCloseButton = false,
+  containFocus = false,
 }: DialogProps) {
   const titleId = useId();
   const descId = useId();
+  const panel = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const dialog = panel.current;
+    if (!open || !containFocus || !dialog) return;
+    const opener = document.activeElement;
+    dialog.focus({ preventScroll: true });
+    const handleTab = (event: KeyboardEvent) => {
+      if (event.key !== "Tab" || event.defaultPrevented) return;
+      const active = document.activeElement;
+      if (active && active !== document.body && !dialog.contains(active)) return;
+      const controls = Array.from(dialog.querySelectorAll<HTMLElement>(
+        "button, input, select, textarea, a[href], summary, [tabindex]",
+      )).filter(node => node.tabIndex >= 0 && !node.matches(":disabled") && node.getClientRects().length);
+      const first = controls[0];
+      const last = controls.at(-1);
+      const enter = active === dialog || active === document.body;
+      if (enter || active === (event.shiftKey ? first : last)) {
+        event.preventDefault();
+        ((event.shiftKey ? last : first) ?? dialog).focus();
+      }
+    };
+    document.addEventListener("keydown", handleTab);
+    return () => {
+      document.removeEventListener("keydown", handleTab);
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
+    };
+  }, [open, containFocus]);
 
   useEffect(() => {
     if (!open) return;
@@ -53,6 +83,9 @@ export function Dialog({
       }}
     >
       <div
+        ref={panel}
+        tabIndex={containFocus ? -1 : undefined}
+        data-contain-focus={containFocus || undefined}
         role="dialog"
         aria-modal="true"
         aria-labelledby={title ? titleId : undefined}

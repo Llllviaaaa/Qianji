@@ -1,25 +1,25 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Check, FolderOpen, MessageCircle, Search } from "lucide-react";
-import { sameLocalPath } from "@qianji/protocol";
-import { formatWorkspaceName } from "./composerHelpers";
+import { localPathKey, sameLocalPath } from "@qianji/protocol";
 
 interface WorkspacePickerProps {
   workspace: string;
   options: readonly string[];
+  names: ReadonlyMap<string, string>;
   onSelect: (path: string) => void;
   onBrowse: () => void;
   onQuickChat?: () => void;
   close: () => void;
 }
 
-export function WorkspacePicker({ workspace, options, onSelect, onBrowse, onQuickChat, close }: WorkspacePickerProps) {
+export function WorkspacePicker({ workspace, options, names, onSelect, onBrowse, onQuickChat, close }: WorkspacePickerProps) {
   const id = useId();
   const menu = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
   const paths = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    return [...new Set(options)].filter(path => path && path.toLowerCase().includes(needle));
+    const needle = query.trim().replaceAll("\\", "/").toLowerCase();
+    return [...new Set(options)].filter(path => path && path.replaceAll("\\", "/").toLowerCase().includes(needle));
   }, [options, query]);
   const active = Math.min(index, paths.length - 1);
 
@@ -73,7 +73,7 @@ export function WorkspacePicker({ workspace, options, onSelect, onBrowse, onQuic
       <div className="workspace-context-list" role="listbox" id={id} aria-label="项目列表">
         {paths.map((path, i) => {
           const selected = sameLocalPath(workspace, path);
-          const name = formatWorkspaceName(path);
+          const name = names.get(localPathKey(path)) ?? path;
           return (
             <button type="button" key={path} title={path} role="option" tabIndex={-1}
               id={id + "-" + i} aria-selected={selected} data-highlighted={active === i}

@@ -44,6 +44,7 @@ export function useModelsPageState(form: AppSettings, update: Update) {
   const [connecting, setConnecting] = useState<string | null>(null);
   const [check, setCheck] = useState<CheckState | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
+  const [firstProviderId, setFirstProviderId] = useState<string | null>(null);
   const [editor, setEditor] = useState<ModelProviderInput | null>(null);
 
   const refresh = () => {
@@ -112,8 +113,16 @@ export function useModelsPageState(form: AppSettings, update: Update) {
   const activeExpandedId = expandedId === undefined ? (entries[0]?.id ?? null) : expandedId;
   const connectedCount = useMemo(() => providers.filter((p) => p.configured).length, [providers]);
   const hidden = useMemo(() => new Set(form.hiddenModels ?? []), [form.hiddenModels]);
+  // A saved provider may still be missing a model. Wait for the refreshed catalog,
+  // including a manual retry after a failed refresh, before offering the way back.
+  const firstProvider = !loading && check?.status !== "error" && notice?.kind !== "error"
+    ? providers.find(provider => provider.id === firstProviderId && provider.models.some(
+      model => !hidden.has(modelKey(provider.id, model.id)),
+    ))
+    : undefined;
 
   const afterConfigChange = async (text: string, nextSelected?: string) => {
+    setFirstProviderId(providers.length === 0 && configs.length === 0 && nextSelected ? nextSelected : null);
     const refreshed = await refresh();
     if (nextSelected) {
       setExpandedId(nextSelected);
@@ -269,7 +278,11 @@ export function useModelsPageState(form: AppSettings, update: Update) {
     check,
     setCheck,
     notice,
-    setNotice,
+    firstProvider,
+    dismissNotice: () => {
+      setFirstProviderId(null);
+      setNotice(null);
+    },
     editor,
     setEditor,
     modelsJsonIds,

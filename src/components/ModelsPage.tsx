@@ -14,13 +14,19 @@ import { useModelsPageState } from "./models/useModelsPageState";
 export function ModelsPage({
   form,
   update,
+  onReturnToChat,
   hideDefaultPreferences = false,
 }: {
   form: AppSettings;
   update: Update;
+  onReturnToChat?: () => void;
   hideDefaultPreferences?: boolean;
 }) {
   const state = useModelsPageState(form, update);
+  const returnToChat = state.firstProvider ? onReturnToChat : undefined;
+  const notice = state.notice ?? (returnToChat && state.firstProvider
+    ? { kind: "success", text: `已保存 ${state.firstProvider.name}。` }
+    : null);
 
   return (
     <div className="models-single-stream">
@@ -81,18 +87,19 @@ export function ModelsPage({
         </div>
 
         <AnimatePresence initial={false}>
-          {state.notice && (
+          {notice && (
             <motion.div
-              className={`models-notice ${state.notice.kind}`}
-              role={state.notice.kind === "error" ? "alert" : "status"}
+              className={`models-notice ${notice.kind}`}
+              role={notice.kind === "error" ? "alert" : "status"}
               initial={{ opacity: 0, y: -4 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }}
               transition={{ duration: 0.14 }}
             >
-              {state.notice.kind === "success" ? <CircleCheck size={14} /> : <CircleAlert size={14} />}
-              <span>{state.notice.text}</span>
-              <button type="button" className="icon-button" onClick={() => state.setNotice(null)} title="关闭">
+              {notice.kind === "success" ? <CircleCheck size={14} /> : <CircleAlert size={14} />}
+              <span>{notice.text}{returnToChat && "返回后选择模型，确认内容再发送。"}</span>
+              {returnToChat && <button type="button" className="secondary-button" onClick={returnToChat}>返回对话</button>}
+              <button type="button" className="icon-button" onClick={state.dismissNotice} title="关闭">
                 <X size={13} />
               </button>
             </motion.div>

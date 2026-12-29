@@ -12,17 +12,25 @@
   }
   .qj-restore .qj-dialog-body { font-size: var(--qj-fs-sm); }
   .qj-restore [role="alert"] { color: color-mix(in srgb, var(--qj-status-danger) 70%, var(--qj-text-primary)); }
-  .qj-restore label {
+  .qj-undo-hunk {
     display: block;
     overflow: hidden;
     margin-block: 8px 16px;
     border: 1px solid var(--qj-border-default);
     border-radius: var(--qj-radius-md);
-    cursor: pointer;
   }
-  .qj-restore label:has(:checked) { border-color: var(--qj-text-primary); }
-  .qj-restore label:has(:focus-visible) { box-shadow: var(--qj-focus-ring); }
+  .qj-undo-hunk:has(:checked) { border-color: var(--qj-text-primary); }
+  .qj-undo-hunk:has(:focus-visible) { box-shadow: var(--qj-focus-ring); }
+  .qj-undo-lines { user-select: text; cursor: text; }
+  .qj-undo-lines summary {
+    cursor: pointer;
+    padding: 6px 12px;
+    font-size: var(--qj-fs-xs);
+    color: var(--qj-text-secondary);
+  }
+  .qj-undo-lines summary:focus-visible { box-shadow: inset 0 0 0 2px var(--qj-text-primary); }
   .qj-undo-choice {
+    cursor: pointer;
     display: flex;
     align-items: center;
     gap: 8px;

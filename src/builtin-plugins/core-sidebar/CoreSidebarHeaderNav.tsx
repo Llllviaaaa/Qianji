@@ -25,6 +25,7 @@ export function CoreSidebarHeader(props: SlotComponentProps<SidebarHeaderSlotPro
   const [query, setQuery] = useState("");
   const [isNarrow, setIsNarrow] = useState(readIsNarrowViewport);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const searchOrigin = useRef<HTMLElement | null>(null);
   const focusSearch = useCallback(() => {
     const focus = () => {
       searchInputRef.current?.focus();
@@ -41,6 +42,7 @@ export function CoreSidebarHeader(props: SlotComponentProps<SidebarHeaderSlotPro
     navigationService?.emitSidebarCommand({ type: "set-search-query", query: next });
   }, [navigationService]);
   const closeSearch = useCallback(() => {
+    searchOrigin.current = null;
     updateQuery("");
     searchInputRef.current?.blur();
   }, [updateQuery]);
@@ -98,15 +100,27 @@ export function CoreSidebarHeader(props: SlotComponentProps<SidebarHeaderSlotPro
             title={query !== "" ? `搜索：${query} (Ctrl+K)` : "搜索会话与项目 (Ctrl+K)"}
             placeholder="搜索会话与项目"
             onChange={(event) => updateQuery(event.target.value)}
-            onFocus={() => setSearchFocused(true)}
+            onFocus={(event) => {
+              // Refining a search from a result must keep the original typing position.
+              const from = event.relatedTarget;
+              if (from instanceof HTMLElement && !from.closest('[data-slot="sidebar"]')) {
+                searchOrigin.current = from;
+              }
+              setSearchFocused(true);
+            }}
             onBlur={() => setSearchFocused(false)}
             onKeyDown={(event) => {
               handleSidebarSearchKey(event);
-              if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
+              if (event.key !== "Escape" || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
               event.preventDefault();
               event.stopPropagation();
               if (query !== "") updateQuery("");
-              else event.currentTarget.blur();
+              else {
+                const origin = searchOrigin.current;
+                closeSearch();
+                if (isPreviewMode) navigationService?.emitSidebarCommand({ type: "close-preview" });
+                if (origin?.isConnected) origin.focus({ preventScroll: true });
+              }
             }}
           />
           {query !== "" ? (

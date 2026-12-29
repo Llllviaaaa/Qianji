@@ -54,6 +54,131 @@ test("skill command search, Esc, late response and failed save keep the right do
   expect(readFileSync(file("qa-beta"), "utf8")).toBe(content("qa-beta") + "saved");
 });
 
+test("small-window undo shows both changed lines and keeps keyboard focus in the dialog", async ({ app }) => {
+  await app.setViewportSize({ width: 800, height: 600 });
+  const diff = "diff --git a/notes.txt b/notes.txt\nindex 1111111..2222222 100644\n--- a/notes.txt\n+++ b/notes.txt\n"
+    + "@@ -1,5 +1,5 @@\n 测试资料\n-联系人 小林\n+联系人 小周\n \n 01 资料收集\n 02 核对\n"
+    + "@@ -12,5 +12,5 @@\n 09 送审\n 10 签字\n \n-审批状态 待复核\n+审批状态 已通过\n 试印稿\n";
+  await app.addInitScript(raw => {
+    Object.assign(window, { __E2E_GIT_SNAPSHOT__: {
+      isRepository: true, branch: "main", diff: raw, files: [{ path: "notes.txt", status: "M", unstaged: true }],
+    } });
+  }, diff);
+  await app.reload();
+  await expect(composer(app)).toBeEnabled();
+  await app.locator('.pid-wb-topbar-controls [data-wb-tab="review"]').click();
+  const open = app.getByTitle("选择要撤销的未暂存改动").first();
+  const dialog = app.getByRole("dialog", { name: "选择要撤销的改动" });
+  const second = dialog.locator(".qj-undo-hunk").last();
+  const checkbox = second.getByRole("checkbox");
+  const visibleChange = async () => {
+    await expect(checkbox).toBeInViewport({ ratio: 1 });
+    await expect(second.locator('[data-operation="remove"]')).toBeInViewport({ ratio: 1 });
+    await expect(second.locator('[data-operation="restore"]')).toBeInViewport({ ratio: 1 });
+  };
+  await open.click();
+  await expect(checkbox).toBeVisible();
+  await expect(dialog).toBeFocused();
+  await app.keyboard.press("Shift+Tab");
+  await expect(dialog.getByRole("button", { name: "取消" })).toBeFocused();
+  await app.keyboard.press("Tab");
+  await expect(dialog.getByRole("button", { name: "关闭对话框" })).toBeFocused();
+  await app.keyboard.press("Tab");
+  await expect(dialog.getByRole("checkbox").first()).toBeFocused();
+  await app.keyboard.press("Tab");
+  await expect(checkbox).toBeFocused();
+  await expect(checkbox).toHaveAccessibleDescription(/将移除 1 行，恢复 1 行/);
+  await visibleChange();
+  await app.keyboard.press("Control+k");
+  // Opening the sidebar takes two frames and its search field focuses on the next one.
+  await app.evaluate(async () => {
+    for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+  });
+  await expect(checkbox).toBeFocused();
+  await app.keyboard.press("Tab");
+  await expect(dialog.getByRole("button", { name: "取消" })).toBeFocused();
+  await app.keyboard.press("Shift+Tab");
+  await expect(checkbox).toBeFocused();
+  await app.keyboard.press("Space");
+  await expect(checkbox).toBeChecked();
+  await expect(dialog.getByRole("checkbox").first()).not.toBeChecked();
+  await app.keyboard.press("Escape");
+  await expect(open).toBeFocused();
+
+  await open.click();
+  await expect(checkbox).not.toBeChecked();
+  await checkbox.check();
+  await visibleChange();
+  await app.screenshot({ path: test.info().outputPath("undo-small.png") });
+  await dialog.getByRole("button", { name: "取消" }).click();
+  await expect(open).toBeFocused();
+  await app.keyboard.press("Control+k");
+  await expect(app.getByRole("textbox", { name: "搜索会话与项目" })).toBeFocused();
+  const writes = await app.evaluate(() => (window as unknown as {
+    __E2E_TAURI_CALLS__: { command: string }[];
+  }).__E2E_TAURI_CALLS__.filter(c => ["git_apply_patch", "git_restore_files"].includes(c.command)));
+  expect(writes).toHaveLength(0);
+});
+
+test("long unchanged text cannot push a short undo out of view", async ({ app }) => {
+  await app.setViewportSize({ width: 800, height: 600 });
+  const context = "这段资料应当保留".repeat(280);
+  const diff = "diff --git a/notes.txt b/notes.txt\nindex 1111111..2222222 100644\n--- a/notes.txt\n+++ b/notes.txt\n"
+    + "@@ -1,2 +1,2 @@\n " + context + "\n-待复核\n+已通过\n";
+  await app.addInitScript(raw => {
+    Object.assign(window, { __E2E_GIT_SNAPSHOT__: {
+      isRepository: true, branch: "main", diff: raw, files: [{ path: "notes.txt", status: "M", unstaged: true }],
+    } });
+  }, diff);
+  await app.reload();
+  await expect(composer(app)).toBeEnabled();
+  await app.locator('.pid-wb-topbar-controls [data-wb-tab="review"]').click();
+  await app.getByTitle("选择要撤销的未暂存改动").first().click();
+  const dialog = app.getByRole("dialog", { name: "选择要撤销的改动" });
+  const checkbox = dialog.getByRole("checkbox");
+  await checkbox.check();
+  await expect(checkbox).toBeInViewport({ ratio: 1 });
+  await expect(dialog.locator('[data-operation="remove"]')).toBeInViewport({ ratio: 1 });
+  await expect(dialog.locator('[data-operation="restore"]')).toBeInViewport({ ratio: 1 });
+  await dialog.locator("summary").click();
+  const kept = dialog.locator('[data-operation="context"] code');
+  await expect(kept).toBeVisible();
+  await expect(kept).toHaveText(context);
+  await expect(checkbox).toBeChecked();
+});
+
+test("reading the middle of a long hunk leaves the selection and scroll position alone", async ({ app }) => {
+  await app.setViewportSize({ width: 800, height: 600 });
+  const diff = "diff --git a/notes.txt b/notes.txt\nindex 1111111..2222222 100644\n--- a/notes.txt\n+++ b/notes.txt\n"
+    + "@@ -1 +1,80 @@\n-原文\n" + Array.from({ length: 80 }, (_, i) => "+资料 " + i + "\n").join("");
+  await app.addInitScript(raw => {
+    Object.assign(window, { __E2E_GIT_SNAPSHOT__: {
+      isRepository: true, branch: "main", diff: raw, files: [{ path: "notes.txt", status: "M", unstaged: true }],
+    } });
+  }, diff);
+  await app.reload();
+  await expect(composer(app)).toBeEnabled();
+  await app.locator('.pid-wb-topbar-controls [data-wb-tab="review"]').click();
+  await app.getByTitle("选择要撤销的未暂存改动").first().click();
+  const dialog = app.getByRole("dialog", { name: "选择要撤销的改动" });
+  const body = dialog.locator(".qj-dialog-body");
+  const checkbox = dialog.getByRole("checkbox");
+  await expect(checkbox).toBeVisible();
+  const middle = await body.evaluate(node => {
+    node.scrollTop = (node.scrollHeight - node.clientHeight) / 2;
+    const box = node.getBoundingClientRect();
+    return { x: box.x + 120, y: box.y + box.height / 2, top: node.scrollTop };
+  });
+  expect(middle.top).toBeGreaterThan(0);
+  await expect(checkbox).not.toBeInViewport();
+  await app.mouse.click(middle.x, middle.y);
+  await expect(checkbox).not.toBeChecked();
+  await expect(dialog.getByRole("button", { name: /撤销选中/ })).toBeDisabled();
+  expect(await body.evaluate(node => node.scrollTop)).toBe(middle.top);
+  await app.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+});
+
 test("undo requires explicit selection and stops if the file changed during preview", async ({ app }) => {
   const diff = "diff --git a/notes.txt b/notes.txt\nindex 1111111..2222222 100644\n--- a/notes.txt\n+++ b/notes.txt\n"
     + "@@ -1 +1 @@\n-a\n+personal\n@@ -20 +20 @@\n-b\n+tool\n";
@@ -70,13 +195,13 @@ test("undo requires explicit selection and stops if the file changed during prev
   const confirm = dialog.getByRole("button", { name: /撤销选中/ });
   await expect(confirm).toBeDisabled();
   await expect(dialog).toContainText("尚未选择改动");
-  const second = dialog.locator("label").last();
+  const second = dialog.locator(".qj-undo-hunk").last();
   await expect(second).toContainText("未选，保留现状");
   await expect(second.locator('[data-operation="remove"] code')).toHaveText("tool");
   await expect(second.locator('[data-operation="restore"] code')).toHaveText("b");
   await dialog.getByRole("checkbox").last().check();
   await expect(second).toContainText("已选，撤销此处");
-  await expect(dialog.locator("label").first()).toContainText("未选，保留现状");
+  await expect(dialog.locator(".qj-undo-hunk").first()).toContainText("未选，保留现状");
   await expect(dialog).toContainText("涉及 1 个文件，将移除 1 行，恢复 1 行");
   await app.evaluate(raw => {
     (window as unknown as { __E2E_GIT_SNAPSHOT__: { diff: string } }).__E2E_GIT_SNAPSHOT__.diff = raw;

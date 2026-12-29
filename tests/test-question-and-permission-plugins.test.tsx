@@ -840,6 +840,11 @@ describe("Built-in question & permission full-stack plugins", () => {
       focus(): void {
         if (this.ownerDocument !== null) this.ownerDocument.activeElement = this;
       }
+      querySelector(selector: string): TestElement | null {
+        if (selector !== '[aria-checked="true"]') throw new Error(`Unsupported selector ${selector}`);
+        return this.findOne((el) => el !== this && el.getAttribute("aria-checked") === "true") ?? null;
+      }
+      scrollIntoView(): void {} // Real viewport visibility is covered in e2e/question.spec.ts.
       closest(selector: string): TestElement | null {
         const classes = selector
           .split(",")

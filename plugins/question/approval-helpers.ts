@@ -51,5 +51,5 @@ export function isQuestionOptionActive(
   if (question.multiple) {
     return Array.isArray(current?.value) && current.value.includes(optionValue);
   }
-  return !current?.wasCustom && current?.value === optionValue;
+  return !otherOpen && !current?.wasCustom && current?.value === optionValue;
 }

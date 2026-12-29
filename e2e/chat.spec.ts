@@ -213,14 +213,41 @@ test("side chat fills workbench width, syncs permission, resets cleanly, and iso
   await expect(composer(sidebar)).toHaveValue("");
 });
 
+test("an interrupted connection leaves the follow-up editable until the user explicitly sends it", async ({ app, harness }) => {
+  await app.setViewportSize({ width: 860, height: 640 });
+  harness.provider.push(textReply("已整理第一版"), textReply("已经加入时间表"));
+  await send(app, "请整理交接事项");
+  await expect(answer(app, "已整理第一版")).toBeVisible();
+  await settled(app);
+  const input = composer(app);
+  await input.fill("请再补上");
+  const banner = app.locator(".host-status-banner");
+  await harness.restart(async () => {
+    await expect(banner).toBeVisible();
+    await input.fill("请再补上时间表");
+    await input.press("Enter");
+    await app.screenshot({ path: test.info().outputPath("reconnect.png") });
+    await expect(app.locator(".send-button")).toBeDisabled({ timeout: 1200 });
+    await expect(banner).toContainText("可继续写");
+    await expect(input).toHaveValue("请再补上时间表");
+  });
+  await expect(banner).toHaveCount(0);
+  await expect(input).toHaveValue("请再补上时间表");
+  expect(harness.provider.requests).toHaveLength(1);
+  await input.press("Enter");
+  await expect(answer(app, "已经加入时间表")).toBeVisible();
+  await settled(app);
+  expect(harness.provider.requests).toHaveLength(2);
+});
+
 test("reconnect after the Host restarts", async ({ app, harness }) => {
   harness.provider.push(textReply("Before the restart."), textReply("After the restart."));
   await send(app, "before");
   await expect(answer(app, "Before the restart.")).toBeVisible();
   await settled(app);
   await harness.restart();
-  await expect(app.getByText("Harness 已断开，正在重连")).toBeVisible();
-  await expect(app.getByText("Harness 已断开，正在重连")).toHaveCount(0);
+  await expect(app.getByText("千机后台正在重连")).toBeVisible();
+  await expect(app.getByText("千机后台正在重连")).toHaveCount(0);
   await send(app, "after");
   await expect(answer(app, "After the restart.")).toBeVisible();
   await expect(answer(app, "Before the restart.")).toBeVisible();

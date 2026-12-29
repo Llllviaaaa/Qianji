@@ -24,6 +24,7 @@ import {
   showToast,
   useComposerState,
   useFrontendService,
+  useRpcState,
   useSessionHandle,
   useSessionState,
   useThemeState,
@@ -76,6 +77,8 @@ export function CoreComposerMain({
   const workspaceService = useFrontendService("workspaceService");
   const navigationService = useFrontendService("navigationService");
   const sessionState = useSessionState();
+  const hostStatus = useRpcState()?.hostStatus;
+  const disconnected = hostStatus === "reconnecting" || hostStatus === "failed";
   const themeState = useThemeState();
   const workspaceState = useWorkspaceState();
   const requireCtrlEnter = themeState?.requireCtrlEnter === true;
@@ -133,10 +136,10 @@ export function CoreComposerMain({
   const getVersion = useSubmissionVersion(resolvedCwd, resolvedSessionKey, resolvedSessionFile, environment, variant);
   const hasDraft = draft.trim() !== "" || attachments.length > 0;
   const readingAttachments = Boolean(composerSnap?.pendingAttachmentReads);
-  const sendDisabled = composerSnap?.sending || connecting || isSwitchingModel || !hasDraft || readingAttachments || mentionPending;
+  const sendDisabled = composerSnap?.sending || connecting || disconnected || isSwitchingModel || !hasDraft || readingAttachments || mentionPending;
 
   const handleSubmit = useCallback(async () => {
-    if (!composerService || connecting || isSwitchingModel || mentionPending) return;
+    if (!composerService || connecting || disconnected || isSwitchingModel || mentionPending) return;
     const latest = composerService.getSnapshot(resolvedSessionKey);
     const currentDraft = latest.draft;
     const currentAttachments = [...latest.attachments];
@@ -191,6 +194,7 @@ export function CoreComposerMain({
   }, [
     composerService,
     connecting,
+    disconnected,
     getVersion,
     handle,
     isolated,
@@ -377,7 +381,8 @@ export function CoreComposerMain({
                 disabled={sendDisabled}
                 aria-label="发送"
                 onPointerDown={event => { if (mentionPending) event.preventDefault(); }}
-                title={mentionPending ? "正在查找文件，按 Esc 取消查找"
+                title={disconnected ? "后台连接恢复后，请手动发送"
+                  : mentionPending ? "正在查找文件，按 Esc 取消查找"
                   : readingAttachments ? "附件读取完成后即可发送"
                   : `发送 (${formatSendShortcutHint(requireCtrlEnter)})${isStreaming ? ` · ${activeStreaming?.label}` : ""}`}
                 onClick={() => void handleSubmit()}

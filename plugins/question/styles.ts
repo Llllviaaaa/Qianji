@@ -243,6 +243,7 @@ export const QUESTION_SCOPED_CSS = `
 }
 
 .qj-question-opt-desc {
+  overflow-wrap: anywhere;
   font-size: 12.5px;
   color: var(--qj-text-secondary);
   line-height: 1.5;
@@ -277,6 +278,7 @@ export const QUESTION_SCOPED_CSS = `
 }
 
 .qj-question-other-bar {
+  padding-bottom: 4px;
   display: flex;
   align-items: center;
   justify-content: flex-end;

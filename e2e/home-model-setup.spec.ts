@@ -4,13 +4,21 @@ import { test, composer, expect } from "./fixtures.ts";
 
 test("an empty home offers model settings and preserves the draft when a keyless model is added", async ({ page, harness }) => {
   let failConfigRead = false;
-  // Hide the injected adapter. Fail only the catalog refresh after saving.
+  let failSave = true;
+  let saves = 0;
+  // Only a successful save followed by a usable catalog may offer a return to chat.
   await page.routeWebSocket(/\/rpc(?:\?|$)/, socket => {
     const server = socket.connectToServer();
     const lookups = new Set<number | string>();
     socket.onMessage(message => {
       if (typeof message === "string") {
         const request = JSON.parse(message);
+        if (request.method === "provider.save") {
+          saves++;
+          if (failSave) {
+            return socket.send(JSON.stringify({ jsonrpc: "2.0", id: request.id, error: { code: -32603, message: "模拟保存失败" } }));
+          }
+        }
         if (failConfigRead && request.method === "provider.configs") {
           return socket.send(JSON.stringify({ jsonrpc: "2.0", id: request.id, error: { code: -32603, message: "模拟刷新失败" } }));
         }
@@ -58,17 +66,27 @@ test("an empty home offers model settings and preserves the draft when a keyless
   const model = editor.getByPlaceholder("手动输入模型 ID，回车添加");
   await model.fill("local-first");
   await model.press("Enter");
+  const back = page.getByRole("button", { name: "返回对话", exact: true });
+  await editor.getByRole("button", { name: "添加", exact: true }).click();
+  await expect(editor.getByRole("alert")).toContainText("保存失败");
+  await expect(back).toHaveCount(0);
+  failSave = false;
   failConfigRead = true;
   await editor.getByRole("button", { name: "添加", exact: true }).click();
   await expect(editor).toHaveCount(0);
   await expect(page.locator(".models-notice")).toContainText("无需重复保存");
+  await expect(back).toHaveCount(0);
   await expect(page.getByRole("button", { name: "添加自定义提供商" })).toBeDisabled();
   await expect(page.locator(".models-accordion-card")).toHaveCount(0);
   failConfigRead = false;
+  await page.setViewportSize({ width: 800, height: 600 });
   await page.locator(".models-state-box").getByRole("button", { name: "重试" }).click();
   await expect(page.locator('[data-provider-id="local-first"]')).toHaveCount(1);
-  await expect(page.locator(".models-notice")).toHaveCount(0);
-  await page.getByRole("button", { name: "返回应用" }).click();
+  await expect(page.locator(".models-notice")).toContainText("确认内容再发送");
+  await expect(back).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: test.info().outputPath("first-model-ready.png") });
+  expect(saves).toBe(2);
+  await back.click();
   await expect(composer(page)).toHaveValue("请帮我总结 notes.txt");
   await expect(page.locator(".chip-project")).toHaveAttribute("title", "默认工作区（快速对话）");
   await expect(setup).toHaveCount(0);

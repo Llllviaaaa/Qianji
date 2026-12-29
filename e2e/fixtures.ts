@@ -65,7 +65,7 @@ export interface Harness {
   dataDir: string;
   readonly host: E2eHost;
   /** Stop the Host and start another on the same port and data, as Rust does after a crash. */
-  restart(): Promise<void>;
+  restart(whileStopped?: () => Promise<void>): Promise<void>;
 }
 
 export const test = base.extend<{ harness: Harness; app: Page }>({
@@ -85,10 +85,14 @@ export const test = base.extend<{ harness: Harness; app: Page }>({
       get host() {
         return current;
       },
-      async restart() {
+      async restart(whileStopped) {
         const port = current.port;
         await current.stop();
-        current = await start(port);
+        try {
+          await whileStopped?.();
+        } finally {
+          current = await start(port);
+        }
       },
     };
     Object.assign(harness, { token });
