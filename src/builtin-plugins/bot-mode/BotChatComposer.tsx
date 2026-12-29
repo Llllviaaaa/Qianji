@@ -42,6 +42,7 @@ export interface ComposerAppItem {
 export interface BotChatComposerProps {
   readonly ctx?: Context;
   readonly draft: string;
+  readonly restoredText?: boolean;
   readonly quotedText: string | null;
   readonly isStreaming: boolean;
   readonly placeholder?: string;
@@ -65,6 +66,7 @@ export function BotChatComposer({
   ctx,
   draft,
   quotedText,
+  restoredText,
   isStreaming,
   placeholder = "输入消息、粘贴图片/文件，或输入 / 调用技能",
   commands = [],
@@ -196,6 +198,9 @@ export function BotChatComposer({
           />
         )}
 
+        {restoredText && (
+          <small role="status">只恢复了草稿文字。发送前请重新添加需要的附件、引用和连接器。</small>
+        )}
         {quotedText !== null && (
           <div className="qj-sanctuary-quote-bar">
             <span className="qj-sanctuary-quote-text">回复：{quotedText}</span>

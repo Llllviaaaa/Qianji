@@ -1,5 +1,5 @@
-import { useMemo } from "react";
-import { ArrowRight, CheckCheck, FileText, History, ListChecks, LoaderCircle, X } from "lucide-react";
+import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { ArrowRight, CheckCheck, FileText, History, ListChecks, LoaderCircle, PencilLine, X } from "lucide-react";
 import {
   useComposerState, useFrontendService, useNavigationState, useSessionState, useWorkspaceState,
 } from "@qianji/client";
@@ -21,6 +21,11 @@ export function HomeTaskGuide({ ctx, cwd = "", sessionFile }: SlotComponentProps
     if (project?.projects.some(item => item.hidden && sameLocalPath(item.path, cwd))) return;
     return recentProjectTask(session?.sessions ?? [], cwd);
   }, [project?.projects, session?.sessions, cwd]);
+  const subscribe = useCallback((listener: () => void) => composer?.subscribe(listener) ?? (() => {}), [composer]);
+  const unsent = useSyncExternalStore(subscribe, () => {
+    if (!latest || !composer || sessionFile || draft?.draft || draft?.attachments.length) return;
+    return recentProjectTask(session?.sessions ?? [], cwd, item => composer.hasUnsentDraft(item.sessionId || item.file));
+  }, () => undefined);
 
   if (sessionFile || !session || session.connection !== "running" || session.isStreaming ||
       !route || route.shellMode !== "agent" || route.activeBotHandoff || route.settingsOpen) return null;
@@ -105,9 +110,19 @@ export function HomeTaskGuide({ ctx, cwd = "", sessionFile }: SlotComponentProps
           title={taskLabel(latest)}
           onClick={() => navigation.navigate({ kind: "session", cwd: latest.cwd, file: latest.file })}>
           {pending ? <CheckCheck size={16} aria-hidden="true" /> : <History size={16} aria-hidden="true" />}
-          <span>{pending ? "待确认" : running ? "进行中" : "上次任务"}</span>
+          <span>{pending ? "待确认" : running ? "进行中" : unsent === latest ? "待续写" : "上次任务"}</span>
           <bdi>{taskLabel(latest)}</bdi>
           <span className="qj-home-time">{taskTime(latest)}</span>
+          <ArrowRight size={15} aria-hidden="true" />
+        </button>
+      )}
+      {showResume && unsent && unsent !== latest && (
+        <button type="button" className="qj-home-resume"
+          title={taskLabel(unsent)}
+          onClick={() => navigation.navigate({ kind: "session", cwd: unsent.cwd, file: unsent.file })}>
+          <PencilLine size={16} aria-hidden="true" />
+          <span>待续写</span>
+          <bdi>{taskLabel(unsent)}</bdi>
           <ArrowRight size={15} aria-hidden="true" />
         </button>
       )}

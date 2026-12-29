@@ -31,6 +31,7 @@ test("session-export previews, filters, and downloads safe offline HTML alongsid
   const button = (name: string) => pane.getByRole("button", { name, exact: true });
   await button("全部排除").click();
   await expect(button("下载 HTML")).toBeDisabled();
+  await expect(button("只导出最后一条回复")).toBeDisabled();
   await button("保留第 2 轮").click();
   await expect(pane).not.toContainText("排除轮次");
   await pane.getByLabel("要隐藏的文字").fill("海岛计划");
@@ -58,6 +59,19 @@ test("session-export previews, filters, and downloads safe offline HTML alongsid
   await expect(manual).toHaveJSProperty("readOnly", true);
   await expect(manual).toHaveValue(/仅保留最终答复/);
   await expect(manual).not.toHaveValue(/very-private-value|海岛计划|排除轮次/);
+  await button("只导出最后一条回复").click();
+  await expect(manual).toHaveCount(0);
+  await expect(pane).not.toContainText(/保留问题|海岛计划|排除轮次/);
+  await button("复制源码").click();
+  await expect(manual).toHaveValue(/仅保留最终答复 \[已隐藏\]/);
+  await expect(manual).not.toHaveValue(/保留问题|海岛计划|排除轮次|不应运行/);
+  await pane.getByLabel("要隐藏的文字").fill("最终答复");
+  await button("全文隐藏").click();
+  await expect(manual).toHaveCount(0);
+  await button("返回按轮选择").click();
+  await expect(pane).toContainText("保留 1 / 2 轮");
+  await expect(pane).toContainText("保留问题");
+  await expect(pane).not.toContainText(/海岛计划|排除轮次|最终答复/);
   await button("排除第 2 轮").click();
   await expect(manual).toHaveCount(0);
   await button("保留第 2 轮").click();

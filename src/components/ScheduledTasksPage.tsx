@@ -56,6 +56,12 @@ function uniqueWorkspaces(workspaces: string[]): string[] {
 const NO_TASKS: ScheduledTask[] = [];
 const NO_RUNS: ScheduledRunRecord[] = [];
 
+interface HistorySelection {
+  issuesOnly: boolean;
+  expandedId: string | null;
+  followingTaskId?: string;
+}
+
 export function ScheduledTasksPage({
   workspaces,
   defaultWorkspace,
@@ -79,7 +85,7 @@ export function ScheduledTasksPage({
   const [draft, setDraft] = useState<ScheduledTask>(EMPTY_TASK);
   const [saveError, setSaveError] = useState("");
   const [saving, setSaving] = useState(false);
-  const [expandedRunId, setExpandedRunId] = useState<string | null>(null);
+  const [history, setHistory] = useState<HistorySelection>({ issuesOnly: false, expandedId: null });
 
   const queryClient = useQueryClient();
   const scheduled = useQuery({
@@ -88,6 +94,12 @@ export function ScheduledTasksPage({
   });
   const tasks = scheduled.data?.tasks ?? NO_TASKS;
   const runs = scheduled.data?.runs ?? NO_RUNS;
+  const expandedRunId = history.followingTaskId
+    ? runs.find(run => run.taskId === history.followingTaskId && run.trigger === "manual" && run.status === "running")?.id ?? null
+    : history.expandedId;
+  const stopFollowing = () => setHistory(current => current.followingTaskId
+    ? { issuesOnly: current.issuesOnly, expandedId: null }
+    : current);
   // The spinner is for the first load and the refresh button; event-driven
   // refreshes after a run update stay silent, as before.
   const loading = scheduled.isPending || manualRefreshing;
@@ -157,6 +169,7 @@ export function ScheduledTasksPage({
   );
 
   const openEdit = (task: ScheduledTask) => {
+    stopFollowing();
     setDraft({ ...task });
     setSaveError("");
     setEditorOpen(true);
@@ -182,12 +195,15 @@ export function ScheduledTasksPage({
   };
 
   const actOnTask = async (task: ScheduledTask, action: "run" | "toggle" | "cancel" | "remove") => {
+    const follow = { issuesOnly: false, expandedId: null, followingTaskId: task.id };
     try {
       if (action === "run") {
+        setHistory(follow);
         const result = await agent.runScheduledTask(task.id);
         if (!result.success && result.run.status !== "cancelled") onError("任务未完成，请查看运行记录");
         onTasksChanged();
-        setExpandedRunId(result.run.id);
+        // Only reveal this result if the user hasn't picked another run or filter since.
+        setHistory(current => current === follow ? { issuesOnly: false, expandedId: result.run.id } : current);
       } else if (action === "cancel") {
         await agent.cancelScheduledTask(task.id);
       } else if (action === "toggle") {
@@ -196,6 +212,7 @@ export function ScheduledTasksPage({
         await agent.deleteScheduledTask(task.id);
       }
     } catch (error) {
+      if (action === "run") setHistory(current => current === follow ? { issuesOnly: history.issuesOnly, expandedId: history.expandedId } : current);
       onError(describeError(error));
     } finally {
       await reload();
@@ -219,7 +236,7 @@ export function ScheduledTasksPage({
         <button type="button" className="secondary-button" disabled={loading} onClick={refreshNow}>重试</button>
       </div>}
       {tasks.length > 0 ? (
-        <TaskList tasks={tasks} defaultWorkspace={effectiveDefaultWorkspace}
+        <TaskList tasks={tasks} defaultWorkspace={effectiveDefaultWorkspace} onFilterChange={stopFollowing}
           onEdit={openEdit} onDuplicate={task => openEdit(duplicateTask(task))} onAction={actOnTask} />
       ) : loading ? (
         <div className="work-center-empty" role="status"><LoaderCircle className="spinner-icon" size={21} />正在加载定时任务…</div>
@@ -233,7 +250,9 @@ export function ScheduledTasksPage({
       )}
 
       {(runs.length > 0 || tasks.length > 0) && <RunHistory runs={runs} defaultWorkspace={effectiveDefaultWorkspace}
-        expandedId={expandedRunId} onExpand={setExpandedRunId} onOpenSession={onOpenSession} />}
+        expandedId={expandedRunId} issuesOnly={history.issuesOnly} onOpenSession={onOpenSession}
+        onExpand={expandedId => setHistory({ issuesOnly: history.issuesOnly, expandedId })}
+        onIssuesOnlyChange={issuesOnly => setHistory({ issuesOnly, expandedId: null })} />}
 
       {editorOpen && (
         <ScheduleDialog draft={draft} saving={saving} close={() => setEditorOpen(false)}>{(dismiss) => (

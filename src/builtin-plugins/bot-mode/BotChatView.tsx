@@ -15,6 +15,7 @@ import {
   useFrontendService, useSessionHandle, type AttachmentPayload,
 } from "@qianji/client";
 import { BotChatComposer } from "./BotChatComposer";
+import { restoredChatText } from "./botDraftStorage";
 import { BotChatMessageStream } from "./BotChatMessageStream";
 import { BotComposerModelPicker, BotComposerPermissionPicker } from "./BotComposerPickers";
 import { getMergedConnectorCatalog, resolveConnectorState } from "./botConnectorCatalog";
@@ -419,6 +420,7 @@ export function BotChatColumn(props: {
 
         <footer className="qj-bot-docked-footer">
           <BotChatComposer
+            restoredText={restoredChatText(ui.activeSessionId, ui.composerDraft)}
             ctx={ctx}
             draft={ui.composerDraft}
             quotedText={ui.quotedText}

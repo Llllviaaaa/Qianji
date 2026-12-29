@@ -50,12 +50,13 @@ body{padding:0;max-width:none;font-size:11pt}section>a{display:none}a{text-decor
 
 export function renderDocument(source: Transcript, generated: number): string {
   const title = escape(source.title);
-  const menu = source.turns.map((turn, i) => {
+  const menu = source.replyOnly ? [] : source.turns.map((turn, i) => {
     const first = (turn.passages[0]?.text ?? "").replace(/\s+/g, " ").trim();
     const label = first.length > 58 ? first.slice(0, 57) + "…" : first;
     return '<li><a href="#turn-' + (i + 1) + '">' + escape(label) + "</a></li>";
   });
   const body = source.turns.map((turn, i) => {
+    if (source.replyOnly) return prose(turn.passages[0]?.text ?? "");
     const parts = turn.passages.map(part => {
       const role = part.role === "user" ? "user" : "assistant";
       return '<article class="' + role + '"><h3>' + speaker(part) + "<time>" + displayTime(part.timestamp)
@@ -69,8 +70,9 @@ export function renderDocument(source: Transcript, generated: number): string {
     '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'none\'; style-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'">',
     '<meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1">',
     "<title>" + title + "</title><style>" + STYLE + "</style></head><body>",
-    "<header><h1>" + title + "</h1><p>千机 · " + body.length + " 轮对话 · 导出于 " + displayTime(generated) + "</p></header>",
-    '<nav id="toc"><h2>目录</h2><ol>' + menu.join("\n") + "</ol></nav>",
+    source.replyOnly ? "<header><h1>" + title + "</h1></header>" :
+      "<header><h1>" + title + "</h1><p>千机 · " + body.length + " 轮对话 · 导出于 " + displayTime(generated) + "</p></header>",
+    source.replyOnly ? "" : '<nav id="toc"><h2>目录</h2><ol>' + menu.join("\n") + "</ol></nav>",
     "<main>", ...body, "</main></body></html>",
   ].join("\n");
 }

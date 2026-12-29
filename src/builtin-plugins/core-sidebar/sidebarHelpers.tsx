@@ -41,15 +41,20 @@ export function visibleProjectSessions(
   showAll: boolean,
   isImportant: (session: SidebarSessionItem) => boolean,
   limit = VISIBLE_THREADS_PER_PROJECT,
-): { visible: SidebarSessionItem[]; hiddenCount: number } {
+  hasDraft?: (session: SidebarSessionItem) => boolean,
+): { visible: SidebarSessionItem[]; hiddenCount: number; expandLabel: string } {
   if (showAll || sessions.length <= limit) {
-    return { visible: [...sessions], hiddenCount: 0 };
+    return { visible: [...sessions], hiddenCount: 0, expandLabel: "" };
   }
-  const head = sessions.slice(0, limit);
-  const tail = sessions.slice(limit);
-  const promoted = tail.filter(isImportant);
-  const visible = promoted.length > 0 ? [...head, ...promoted] : head;
-  return { visible, hiddenCount: Math.max(0, sessions.length - visible.length) };
+  const visible = sessions.slice(0, limit);
+  let drafts = 0;
+  for (const item of sessions.slice(limit)) {
+    if (isImportant(item)) visible.push(item);
+    else if (hasDraft?.(item)) drafts++;
+  }
+  const hiddenCount = sessions.length - visible.length;
+  const expandLabel = hiddenCount ? `展开其余 ${hiddenCount} 个会话${drafts ? ` · ${drafts} 份草稿` : ""}` : "";
+  return { visible, hiddenCount, expandLabel };
 }
 
 export interface TimeBucketGroup {

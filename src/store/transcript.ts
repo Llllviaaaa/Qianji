@@ -6,7 +6,7 @@ import { filterHiddenModels } from "../lib/modelProviders";
 import { clientContributions } from "../lib/clientContributions";
 import { buildPromptPayload, harnessRuntimes } from "../lib/harnessRuntime";
 import { requestOpenSettings } from "../lib/shellBridge";
-import { appendManagedQueue, insertManagedQueueItem, moveManagedQueueItem, removeManagedQueueItem } from "../lib/managedQueue";
+import { appendManagedQueue, moveManagedQueueItem, removeManagedQueueItem } from "../lib/managedQueue";
 import { completionNotification, isSilentUiRequest, uiRequestNotification } from "../lib/eventNotifications";
 import { agentBrowserFromResult, computerFromResult, isGrokBrowserTool, isGrokComputerTool } from "../lib/toolPanels";
 import { appendNotice, completeAssistant, endToolCall, interruptTurn, progressToolCall, replaceOrAppend, resetStreamingAssistant, settleStoppedTurn, startAssistant, startToolCall } from "../lib/transcript";
@@ -29,6 +29,9 @@ export function createTranscriptSlice(set: SetState, get: GetState, ctx: StoreCo
     extensionWidgets: {},
     handleEvent: (runtimeId, event) => {
       if (event.type === "turn-start") ctx.updateRuntime(runtimeId, { isStreaming: true });
+      if (event.type === "turn-interrupted" || (event.type === "turn-end" && event.outcome !== "done")) {
+        ctx.pauseManagedFollowUps(runtimeId);
+      }
       if (event.type === "turn-end") {
         ctx.clearPendingAssistantUpdate(runtimeId);
         ctx.extensionQueues.clearRuntime(runtimeId, true);
@@ -71,7 +74,7 @@ export function createTranscriptSlice(set: SetState, get: GetState, ctx: StoreCo
         const runtime = get().runtimes[runtimeId];
         const context = { cwd: runtime?.cwd ?? "", sessionFile: runtime?.sessionFile ?? null };
         if (event.type === "turn-end") {
-          ctx.raise(completionNotification(runtimeId, context, true));
+          ctx.raise(completionNotification(runtimeId, { ...context, sessions: get().sessions }, true, event.outcome));
           void get().refreshSessions();
         }
         if (event.type === "ui-request" && (isSilentUiRequest(event.request.method) || newlyEnqueuedUiRequest)) {
@@ -98,12 +101,14 @@ export function createTranscriptSlice(set: SetState, get: GetState, ctx: StoreCo
             pendingExtensionCount: 0,
             messages: settleStoppedTurn(state.messages, Date.now(), event.outcome),
           }));
-          if ((ctx.managedFollowUpsByRuntime.get(runtimeId) ?? []).length === 0) {
+          if (!ctx.managedFollowUpsByRuntime.get(runtimeId)?.some((item) => !item.paused)) {
             ctx.raise(completionNotification(runtimeId, {
               cwd: get().cwd,
               sessionFile: get().sessionFile,
               sessionName: get().sessionName,
-            }, false));
+              firstMessage: get().messages.find((item) => item.role === "user")?.content,
+              sessions: get().sessions,
+            }, false, event.outcome));
           }
           void Promise.all([get().refreshSessions(), get().refreshGit(), ctx.refreshStats()]);
           return;
@@ -229,6 +234,7 @@ export function createTranscriptSlice(set: SetState, get: GetState, ctx: StoreCo
         ctx.toast("当前没有活动的任务", "error");
         return false;
       }
+      if (ctx.suppressManagedDrainFor.has(runtimeId)) return false;
       const wasStreaming = get().isStreaming;
       const slash = payload.images.length === 0 ? parseSlashCommandText(payload.message) : null;
       if (wasStreaming && behavior === "followUp" && slash?.command !== "goal") {
@@ -236,7 +242,7 @@ export function createTranscriptSlice(set: SetState, get: GetState, ctx: StoreCo
           id: typeof crypto.randomUUID === "function"
             ? crypto.randomUUID()
             : `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
-          text: payload.message,
+          text,
           attachments: attachments.map((attachment) => ({ ...attachment })),
           createdAt: Date.now(),
         };
@@ -419,19 +425,7 @@ export function createTranscriptSlice(set: SetState, get: GetState, ctx: StoreCo
       ctx.setManagedQueueForRuntime(runtimeId, moveManagedQueueItem(current, id, direction));
     },
 
-    steerManagedFollowUp: async (id) => {
-      const runtimeId = get().runtimeId;
-      if (!runtimeId) return;
-      const current = ctx.managedFollowUpsByRuntime.get(runtimeId) ?? [];
-      const removed = removeManagedQueueItem(current, id);
-      if (!removed.item) return;
-      ctx.setManagedQueueForRuntime(runtimeId, removed.queue);
-      const sent = await get().sendMessage(removed.item.text, removed.item.attachments, "steer");
-      if (!sent) {
-        const latest = ctx.managedFollowUpsByRuntime.get(runtimeId) ?? [];
-        ctx.setManagedQueueForRuntime(runtimeId, insertManagedQueueItem(latest, removed.item, removed.index));
-      }
-    },
+    steerManagedFollowUp: ctx.steerManagedFollowUp,
 
     abort: async () => {
       const runtimeId = get().runtimeId;
@@ -448,25 +442,23 @@ export function createTranscriptSlice(set: SetState, get: GetState, ctx: StoreCo
         }));
         return;
       }
-      if ((ctx.managedFollowUpsByRuntime.get(runtimeId)?.length ?? 0) > 0) {
-        ctx.suppressManagedDrainFor.add(runtimeId);
-      }
+      if (ctx.suppressManagedDrainFor.has(runtimeId)) return;
+      ctx.suppressManagedDrainFor.add(runtimeId);
+      ctx.pauseManagedFollowUps(runtimeId);
       ctx.clearPendingAssistantUpdate(runtimeId);
       if (get().isStreaming) set({ retryStatus: "正在停止…" });
       try {
         await harnessRuntimes.abort(runtimeId);
       } catch (error) {
-        ctx.suppressManagedDrainFor.delete(runtimeId);
         const live = await harnessRuntimes.state(runtimeId).catch(() => null);
         if (live?.isStreaming) {
           if (get().runtimeId === runtimeId) set({ retryStatus: null });
           ctx.toast(`停止对话失败：${describeError(error)}`, "error");
           throw error;
         }
+      } finally {
+        ctx.suppressManagedDrainFor.delete(runtimeId);
       }
-      // Let any turn-end microtask queued before abort resolved observe suppressManagedDrainFor.
-      await Promise.resolve();
-      ctx.suppressManagedDrainFor.delete(runtimeId);
       ctx.clearPendingAssistantUpdate(runtimeId);
       ctx.settleOptimisticPrompt(runtimeId);
       ctx.updateRuntime(runtimeId, { isStreaming: false, extensionRequest: null });

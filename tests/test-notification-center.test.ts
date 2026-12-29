@@ -1,9 +1,26 @@
 import {
   appendNotification,
   parseNotifications,
+  persistNotifications,
+  readStoredNotifications,
 } from "../src/lib/notificationCenter.ts";
 import { useAppStore } from "../src/store/index.ts";
-import { test } from "vitest";
+import { expect, test, vi } from "vitest";
+
+test("a task notice can survive a reload without saving prompt text in local storage", () => {
+  const data = new Map<string, string>();
+  vi.stubGlobal("window", { localStorage: { setItem: data.set.bind(data), getItem: data.get.bind(data) } });
+  try {
+    persistNotifications(appendNotification([], {
+      kind: "completion", id: "work", outcome: "error", title: "任务失败",
+      body: "内部采购额度", cwd: "D:/work", sessionFile: "harness:report",
+    }));
+    expect([...data.values()].join("")).not.toContain("内部采购额度");
+    expect(readStoredNotifications()).toMatchObject([{ outcome: "error", sessionFile: "harness:report", body: "" }]);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
 
 test("notification center", async () => {
   function assert(condition: unknown, message: string): void {
@@ -34,6 +51,7 @@ test("notification center", async () => {
 
   const parsed = parseNotifications([
     ...second,
+    { ...first[0], outcome: "untrusted message" },
     { id: "invalid", kind: "running", createdAt: 400 },
     null,
   ]);
@@ -58,11 +76,23 @@ test("notification center", async () => {
       },
     },
   });
-  useAppStore.getState().handleEvent("runtime-test", { type: "turn-end" });
+  useAppStore.getState().handleEvent("runtime-test", { type: "turn-end", outcome: "aborted" });
   assert(useAppStore.getState().notifications[0]?.kind === "completion", "agent completion must enter the notification center");
+  assert(useAppStore.getState().notifications[0]?.title === "任务已停止", "a manual stop must not announce success");
 
   useAppStore.getState().markNotificationRead(useAppStore.getState().notifications[0].id);
   assert(useAppStore.getState().notifications.length === 0, "reading a notification must remove it from the center");
+
+  const { runtimes } = useAppStore.getState();
+  const file = "D:\\repo\\costs.jsonl";
+  useAppStore.setState({
+    runtimes: { ...runtimes, costs: { ...runtimes["runtime-test"], runtimeId: "costs", sessionFile: file } },
+    sessions: [{ file, cwd: "D:\\repo", sessionId: "costs", firstMessage: "核算成本", messageCount: 1 }],
+  });
+  useAppStore.getState().handleEvent("costs", { type: "turn-end", outcome: "error" });
+  const failure = useAppStore.getState().notifications[0];
+  assert(failure.title === "任务失败" && failure.body === "核算成本 · repo", "a failed sibling must name its own task");
+  useAppStore.getState().markNotificationRead(failure.id);
 
   useAppStore.getState().handleEvent("runtime-test", { type: "turn-end" });
   Object.defineProperty(globalThis, "document", {

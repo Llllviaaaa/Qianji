@@ -33,6 +33,15 @@ When you submit review comments, edits made while waiting stay in the original p
 
 You can fold a file or move to another line while drafting a review comment. Save with Ctrl+Enter before leaving the review panel. If a commented line has changed, check the original text shown beside the comment before sending it.
 
+## Working across tasks
+
+- After a background turn, the sidebar distinguishes a new reply from a failure or a stop. Open the conversation to inspect it. Desktop notifications omit the prompt and the project name.
+- Stopping a turn, a failure or an unconfirmed result pauses its waiting follow-ups. You can switch tasks and come back to send or remove them individually. Starting a new turn does not release them. The queue resets on reload or exit.
+- Look for the draft label in the sidebar or resume an unfinished reply from the project home. The draft text stays out of the label.
+- A Bot or group chat can recover text after a reload in the same window. Reattach files, images, quoted messages and connectors before sending. Recognized credentials stay out of this recovery storage.
+- When retrying a scheduled task from the attention filter, follow its progress in the run history. Selecting another run or changing the filter takes priority over the automatic view.
+- Use the standalone HTML export to share just the last complete reply from selected turns. Check the preview for sensitive information in the reply itself before handing it over.
+
 ## Windows x64
 
 A local unsigned candidate is for manual testing. Back up application data before changing builds. This candidate does not enable automatic installation or publish a release.

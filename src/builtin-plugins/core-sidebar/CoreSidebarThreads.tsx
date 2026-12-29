@@ -13,7 +13,7 @@ import {
 } from "./CoreSidebarMenus";
 import { CoreSidebarPinnedSection } from "./CoreSidebarPinnedSection";
 import { CoreSidebarProjectSection } from "./CoreSidebarProjectSection";
-import { CoreSidebarSessionRow } from "./CoreSidebarSessionRow";
+import { CoreSidebarSessionRow, SidebarThreadContext } from "./CoreSidebarSessionRow";
 import { openSessionContextMenu } from "./sidebarSessionContextMenu";
 import {
   formatSessionTitle,
@@ -23,7 +23,7 @@ import {
   type SidebarSessionItem,
 } from "./sidebarHelpers";
 import type { SidebarMenuPlacement } from "./sidebarPopover";
-import { handleSidebarSearchKey, SidebarQuery } from "./sidebarSearch";
+import { handleSidebarSearchKey } from "./sidebarSearch";
 import { useCoreSidebarThreads, type SidebarThreadData } from "./useCoreSidebarThreads";
 
 export { CoreSidebarSessionRow };
@@ -144,6 +144,8 @@ export function CoreSidebarThreads(props: SlotComponentProps<SidebarThreadsSlotP
 }
 
 const SidebarThreadList = memo(function SidebarThreadList(props: SidebarThreadData) {
+  const composer = useFrontendService("composerService", props.ctx);
+  const hasDraft = (session: SidebarSessionItem) => Boolean(composer?.hasUnsentDraft(session.sessionId || session.file));
   const menuService = useFrontendService("menuService", props.ctx);
   useMenusState(props.ctx);
   const state = useCoreSidebarThreads(props);
@@ -230,11 +232,12 @@ const SidebarThreadList = memo(function SidebarThreadList(props: SidebarThreadDa
     state.setWorkspaceView("archived");
     state.setFilterMenuOpen(false);
   };
-  const { visible: visibleRecent, hiddenCount: hiddenRecentCount } = visibleProjectSessions(
+  const { visible: visibleRecent, hiddenCount: hiddenRecentCount, expandLabel } = visibleProjectSessions(
     state.recentSessions,
     showAllRecent,
     state.isImportantSession,
     VISIBLE_RECENT_THREADS,
+    state.groupMode === "recent" ? hasDraft : undefined,
   );
   const canCollapseRecent =
     state.trimmedQuery === "" &&
@@ -247,7 +250,7 @@ const SidebarThreadList = memo(function SidebarThreadList(props: SidebarThreadDa
     ).hiddenCount > 0;
 
   return (
-    <SidebarQuery.Provider value={state.trimmedQuery}>
+    <SidebarThreadContext ctx={props.ctx} query={state.trimmedQuery}>
       {!archived && state.groupMode !== "recent" && !noSearchResults && (
         <CoreSidebarPinnedSection
           sessions={state.pinnedSessions}
@@ -391,7 +394,7 @@ const SidebarThreadList = memo(function SidebarThreadList(props: SidebarThreadDa
                 className="expand-threads"
                 onClick={() => state.setRecentExpanded((prev) => !prev)}
               >
-                {state.recentExpanded ? "收起" : `展开其余 ${hiddenRecentCount} 个会话`}
+                {state.recentExpanded ? "收起" : expandLabel}
               </button>
             )}
           </div>
@@ -422,6 +425,7 @@ const SidebarThreadList = memo(function SidebarThreadList(props: SidebarThreadDa
                 runningSessionFiles={state.runningSessionFiles}
                 approvalSessionFiles={state.approvalSessionFiles}
                 isImportantSession={state.isImportantSession}
+                hasDraft={hasDraft}
                 onChangeAliasDraft={state.setAliasDraft}
                 onCommitRename={state.handleCommitProjectRename}
                 onCancelRename={() => state.setEditingProject(null)}
@@ -485,6 +489,6 @@ const SidebarThreadList = memo(function SidebarThreadList(props: SidebarThreadDa
         onDeleteSession={state.handleDeleteSession}
         onCloseThreadMenu={() => state.setThreadMenu(null)}
       />
-    </SidebarQuery.Provider>
+    </SidebarThreadContext>
   );
 });

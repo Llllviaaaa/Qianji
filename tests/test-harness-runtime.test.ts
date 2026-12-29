@@ -779,7 +779,7 @@ describe("mid-stream snapshot replay, liveSeq dedup, and syncSession ordering", 
       // Because managedFollowUpQueue was empty during abort(), suppressManagedDrainFor must not suppress the next turn's follow-up.
       useAppStore.getState().handleEvent(runtimeId, { type: "turn-start" });
       await useAppStore.getState().sendMessage("queued after", [], "followUp");
-      useAppStore.getState().handleEvent(runtimeId, { type: "turn-end" });
+      useAppStore.getState().handleEvent(runtimeId, { type: "turn-end", outcome: "done" });
       await eventually(() => promptCalls.includes("queued after"));
     } finally {
       useAppStore.setState({

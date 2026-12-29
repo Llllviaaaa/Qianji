@@ -3,9 +3,9 @@ import {
   type TurnMessage,
 } from "@qianji/protocol";
 
-export interface Passage { role: "user" | "assistant"; text: string; timestamp: number }
+export interface Passage { role: "user" | "assistant"; text: string; timestamp: number; truncated?: true }
 export interface Turn { number: number; passages: Passage[] }
-export interface Transcript { title: string; turns: Turn[] }
+export interface Transcript { title: string; turns: Turn[]; replyOnly?: true }
 
 const DEFAULT_TITLE = "千机会话";
 const MASK = "[已隐藏]";
@@ -61,7 +61,10 @@ export function collectTranscript(name: string, rows: readonly unknown[]): Trans
     if (answers.length) {
       const final = mergeAssistantTurn(answers);
       const text = protectText(final.content);
-      if (text) passages.push({ role: "assistant", timestamp: final.timestamp, text });
+      if (text) passages.push({
+        role: "assistant", timestamp: final.timestamp, text,
+        ...(final.stopReason === "length" ? { truncated: true } : {}),
+      });
     }
     if (passages.length) turns.push({ number: turns.length + 1, passages });
     passages = [];
@@ -83,7 +86,10 @@ export function collectTranscript(name: string, rows: readonly unknown[]): Trans
         answers = [];
       } else {
         // Strip nested reasoning before the transcript merger splits a leading <think> at its first closing tag.
-        answers.push({ id: "", role: "assistant", timestamp, content: stripPrivateBlocks(content) });
+        answers.push({
+          id: "", role: "assistant", timestamp, content: stripPrivateBlocks(content),
+          stopReason: typeof row.stopReason === "string" ? row.stopReason : undefined,
+        });
       }
     }
   }
@@ -95,6 +101,7 @@ export function selectTranscript(source: Transcript, omitted: ReadonlySet<number
   const hide = (text: string) => masks.reduce((value, secret) => secret ? value.replaceAll(secret, MASK) : value, text);
   // Auto-generated titles often repeat the first question, even when that turn has been removed.
   return {
+    ...(source.replyOnly ? { replyOnly: true } : {}),
     title: omitted.size ? DEFAULT_TITLE : hide(source.title),
     turns: source.turns.filter(turn => !omitted.has(turn.number)).map(turn => ({
       number: turn.number,
@@ -103,12 +110,27 @@ export function selectTranscript(source: Transcript, omitted: ReadonlySet<number
   };
 }
 
+// Work from the already filtered, masked preview. Never re-read an excluded turn or a raw title.
+export function lastCompleteReply(source: Transcript): Transcript {
+  const reply: Transcript = { title: "千机回复", replyOnly: true, turns: [] };
+  for (let i = source.turns.length - 1; i >= 0; i--) {
+    const part = source.turns[i]?.passages.at(-1);
+    if (part?.role !== "assistant" || part.truncated) continue;
+    reply.turns.push({ number: 1, passages: [part] });
+    break;
+  }
+  return reply;
+}
+
 export function sameTranscript(a: Transcript, b: Transcript): boolean {
-  return a === b || (a.title === b.title && a.turns.length === b.turns.length && a.turns.every((turn, i) => {
+  if (a === b) return true;
+  if (a.title !== b.title || a.replyOnly !== b.replyOnly || a.turns.length !== b.turns.length) return false;
+  return a.turns.every((turn, i) => {
     const match = b.turns[i];
     return match !== undefined && turn.passages.length === match.passages.length && turn.passages.every((part, j) => {
       const next = match.passages[j];
-      return part.role === next?.role && part.text === next.text && part.timestamp === next.timestamp;
+      return part.role === next?.role && part.text === next.text
+        && part.timestamp === next.timestamp && part.truncated === next.truncated;
     });
-  }));
+  });
 }

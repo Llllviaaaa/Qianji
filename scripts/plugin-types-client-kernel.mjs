@@ -823,6 +823,13 @@ export interface WorkbenchServiceBridge extends FrontendSubscribableService {
 
 export interface ComposerSnapshot extends Record<string, unknown> {
   readonly sessionKey: string;
+  readonly managedFollowUpQueue: readonly {
+    readonly id: string;
+    readonly text: string;
+    readonly attachments: readonly AttachmentPayload[];
+    readonly createdAt: number;
+    readonly paused?: boolean;
+  }[];
   readonly draft: string;
   readonly prefill: string | null;
   readonly attachments: readonly AttachmentPayload[];
@@ -831,6 +838,10 @@ export interface ComposerSnapshot extends Record<string, unknown> {
 }
 
 export interface ComposerServiceBridge extends FrontendSubscribableService<ComposerSnapshot> {
+  moveQueuedMessage(id: string, direction: -1 | 1): void;
+  removeQueuedMessage(id: string): void;
+  steerQueuedMessage(id: string): Promise<void>;
+  hasUnsentDraft(sessionKey: string): boolean;
   getDraft(sessionKey?: string): string;
   setDraft(text: string, sessionKey?: string): void;
   attachFiles(paths: readonly string[], sessionKey?: string): Promise<AttachmentPayload[]>;

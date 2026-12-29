@@ -12,7 +12,8 @@ import { DEFAULT_FEED_INSTRUCTIONS, FALLBACK_BOT_SNAPSHOT } from "./botFallbackD
 import type { BotSnapshot } from "./botFeatures";
 import { refreshBotSnapshot, supersedeBotSnapshot } from "./botFeatureRpc";
 import { allBotsFolded } from "./botFoldsModel";
-import { botDataStore, botUiStore, foldBots, patchBotUi } from "./botUiAtoms";
+import { botDataStore, botUiStore, EMPTY_BOT_DRAFT, foldBots, patchBotUi } from "./botUiAtoms";
+import { openDraftScope } from "./botDraftStorage";
 
 /** Undefined until the Host has answered, or when it is too old to know about several Bots. */
 export const botRosterStore = createReactiveStore<readonly BotRosterEntry[] | undefined>(undefined);
@@ -116,13 +117,30 @@ let reading = 0;
 export function applyRoster(bots: readonly BotRosterEntry[]): boolean {
   // A list asked for before this one is older: it must not land after it
   reading += 1;
-  botRosterStore.set(bots);
-  for (const id of visited.keys()) if (!bots.some((bot) => bot.id === id)) visited.delete(id);
-  const current = bots.find((bot) => bot.id === activeBotId());
   const primary = bots.find((bot) => bot.isPrimary);
-  if ((current && !current.archived) || !primary) return false;
-  switchBot(primary);
-  return true;
+  const drafts = primary && openDraftScope(primary, botUiStore.get(), EMPTY_BOT_DRAFT);
+  if (drafts) {
+    visited.clear();
+    patchBotUi(drafts);
+  }
+  const removed = drafts ? [] : (botRosterStore.get() ?? []).filter((old) => !bots.some((bot) => bot.id === old.id));
+  botRosterStore.set(bots);
+  const current = bots.find((bot) => bot.id === activeBotId());
+  const move = (!current || current.archived) && primary;
+  if (move) switchBot(move);
+  // Switching stores the old Bot's last draft. Purge it after moving, along
+  // with the sessions of the deleted Bot, while keeping archived Bots intact.
+  if (removed.length > 0) {
+    const savedDrafts = new Map(botUiStore.get().savedDrafts);
+    for (const bot of removed) {
+      savedDrafts.delete(bot.mainSessionId);
+      for (const side of bot.sessions ?? []) savedDrafts.delete(side.sessionId);
+      for (const side of visited.get(bot.id)?.snapshot.sideThreads ?? []) savedDrafts.delete(side.sessionId);
+      visited.delete(bot.id);
+    }
+    patchBotUi({ savedDrafts });
+  }
+  return Boolean(move);
 }
 
 const LAST_BOT_KEY = "qianji.bot.active";
