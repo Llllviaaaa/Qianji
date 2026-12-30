@@ -23,8 +23,8 @@ import {
 import { ComposerRewindBannerView, SMART_REWIND_BANNER_CSS } from "./banner.tsx";
 import { SmartRewindDialogOverlay } from "./dialog.tsx";
 import {
+  hasOtherDraft,
   SmartRewindUiStore,
-  readInstantOverride,
   type SmartRewindPluginConfig,
 } from "./store.ts";
 import { SMART_REWIND_DIALOG_CSS } from "./styles.ts";
@@ -106,8 +106,6 @@ export function apply(ctx: Context, rawConfig: SmartRewindPluginConfig = {}): vo
     },
     onRewindMessage: async (message: UiMessage): Promise<boolean> => {
       const cfg = uiStore.getSnapshot().config;
-      const instantOverride = readInstantOverride();
-      const effectiveInstant = instantOverride ?? cfg.instantWhenClean;
 
       const inspected = await rewindController.inspectMessage(message.id);
       if (!inspected) {
@@ -115,11 +113,12 @@ export function apply(ctx: Context, rawConfig: SmartRewindPluginConfig = {}): vo
         return false;
       }
 
-      if (effectiveInstant && !inspected.changed && !inspected.checkpointUnavailable) {
+      const wouldLoseDraft = !cfg.protectDraft && hasOtherDraft(rewindController.getComposerDraft(), message.content);
+      if (cfg.instantWhenClean && !wouldLoseDraft && !inspected.changed && !inspected.checkpointUnavailable) {
         const outcome = await rewindController.performRewind({
           message,
           entryId: inspected.entryId,
-          mode: inspected.hasCheckpoint ? cfg.defaultMode : "conversation",
+          mode: "conversation",
           protectDraft: cfg.protectDraft,
         });
         if (outcome) {

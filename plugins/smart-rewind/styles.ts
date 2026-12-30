@@ -7,6 +7,7 @@ export const SMART_REWIND_DIALOG_CSS = `
   bottom: 0;
   z-index: 210;
   display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   padding: 20px;
   pointer-events: auto;
@@ -16,16 +17,27 @@ export const SMART_REWIND_DIALOG_CSS = `
 }
 
 .sr-dialog {
-  width: min(540px, calc(100vw - 32px));
-  max-height: min(640px, calc(100vh - 76px));
+  width: min(520px, 100%);
+  max-height: min(640px, 100%);
+  min-height: 0;
+  outline: none;
   display: flex;
   flex-direction: column;
-  border-radius: 24px;
+  border-radius: 18px;
   background: var(--qj-bg-surface, #ffffff);
   color: var(--qj-text-primary, var(--text));
   font-family: var(--qj-font-sans, var(--font-ui));
   box-shadow: var(--muse-elevation-dialog, 0 24px 64px rgba(0, 0, 0, 0.22));
   overflow: hidden;
+}
+
+.sr-head, .sr-foot, .sr-body > *, .sr-dialog svg {
+  flex: none;
+}
+
+.sr-dialog button:focus-visible {
+  outline: 2px solid var(--qj-brand-primary);
+  outline-offset: 2px;
 }
 
 .sr-head {
@@ -85,7 +97,9 @@ export const SMART_REWIND_DIALOG_CSS = `
 }
 
 .sr-body {
-  padding: 2px 20px 16px;
+  min-height: 0;
+  padding: 4px 20px 10px;
+  overscroll-behavior: contain;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -111,14 +125,14 @@ export const SMART_REWIND_DIALOG_CSS = `
   display: flex;
   gap: 6px;
   overflow-x: auto;
-  padding-bottom: 2px;
+  padding: 4px;
 }
 
 .sr-turn-pill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  max-width: 210px;
+  max-width: min(210px, 100%);
   height: 30px;
   padding: 0 11px;
   border: 0;
@@ -165,6 +179,7 @@ export const SMART_REWIND_DIALOG_CSS = `
 
 .sr-target-tags {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
 }
@@ -179,11 +194,6 @@ export const SMART_REWIND_DIALOG_CSS = `
   font-weight: 500;
   background: var(--qj-bg-active, rgba(0, 0, 0, 0.065));
   color: var(--qj-text-secondary, var(--text-2));
-}
-
-.sr-tag.accent {
-  background: var(--qj-brand-soft, color-mix(in srgb, var(--qj-brand-primary, #006ee4) 13%, transparent));
-  color: var(--qj-brand-primary, #006ee4);
 }
 
 .sr-target-preview {
@@ -230,6 +240,8 @@ export const SMART_REWIND_DIALOG_CSS = `
 }
 
 .sr-file-chip {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-family: var(--qj-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
   font-size: 11px;
   padding: 2px 7px;
@@ -333,26 +345,35 @@ export const SMART_REWIND_DIALOG_CSS = `
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 12px 20px 18px;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 12px 20px 16px;
 }
 
-.sr-instant-toggle {
+.sr-settings {
+  min-height: 28px;
+  flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  font-size: 12px;
+  gap: 6px;
+  padding: 0 6px;
+  margin-inline: -6px;
+  border: 0;
+  border-radius: 6px;
+  font-size: 12.5px;
+  font-weight: 500;
   color: var(--qj-text-secondary, var(--text-2));
+  background: transparent;
   cursor: pointer;
-  user-select: none;
 }
 
-.sr-instant-toggle input {
-  margin: 0;
-  accent-color: var(--qj-brand-primary, #006ee4);
+.sr-settings:hover {
+  background: var(--qj-bg-hover);
+  color: var(--qj-text-primary);
 }
 
 .sr-foot-actions {
+  margin-left: auto;
   display: flex;
   align-items: center;
   gap: 8px;

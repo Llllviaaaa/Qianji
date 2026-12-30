@@ -42,7 +42,7 @@
         "instantWhenClean": {
           "type": "boolean",
           "title": "没有文件改动时直接回退",
-          "description": "跳过确认，把原消息放回输入框。",
+          "description": "把原消息放回输入框。如果会覆盖未保护的草稿，仍会请你确认。",
           "default": false
         },
         "protectDraft": {
@@ -54,7 +54,7 @@
         "showUndoBanner": {
           "type": "boolean",
           "title": "显示撤销提示",
-          "description": "回退后在输入框上方显示撤销按钮。",
+          "description": "回退后在输入框上方显示撤销按钮。关闭后仍可恢复暂存的草稿。",
           "default": true
         },
         "doubleEscShortcut": {

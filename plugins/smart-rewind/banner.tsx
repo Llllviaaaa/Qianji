@@ -194,7 +194,7 @@ export function ComposerRewindBannerView({ store }: { store: SmartRewindUiStore 
           </button>
         )}
 
-        {banner.rewindSeq !== undefined && banner.sessionId !== "" && (
+        {snapshot.config.showUndoBanner && banner.rewindSeq !== undefined && banner.sessionId !== "" && (
           <button
             type="button"
             className="sr-banner-btn"

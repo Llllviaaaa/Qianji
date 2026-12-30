@@ -22,7 +22,8 @@ function QuickPromptPreview({ value }: { value: Record<string, unknown> }) {
       <div>{buttons.length ? buttons : "当前不显示快捷指令"}</div>
       {hint
         ? <small>{hint}，自定义指令就会出现在这里。</small>
-        : <small>快速对话首页只显示自定义指令。</small>}
+        : <small>{value.sendImmediately === true && buttons.length > 0 ? "点击后会直接发送。" : ""}
+          {buttons.length ? "快速对话首页只显示自定义指令。" : "首页保留「添加快捷指令」入口。"}</small>}
     </section>
   );
 }

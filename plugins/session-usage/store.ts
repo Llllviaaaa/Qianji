@@ -7,30 +7,7 @@ import type {
   UsageCurrency,
 } from "./formatters.ts";
 
-const CURRENCY_OVERRIDE_KEY = "qianji-plugin:session-usage:currency";
 const HOVER_LEAVE_DELAY_MS = 180;
-
-function readCurrencyOverride(): UsageCurrency | null {
-  try {
-    const raw = window.localStorage.getItem(CURRENCY_OVERRIDE_KEY);
-    if (raw === "CNY" || raw === "USD") return raw;
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-function writeCurrencyOverride(next: UsageCurrency | null): void {
-  try {
-    if (next === null) {
-      window.localStorage.removeItem(CURRENCY_OVERRIDE_KEY);
-    } else {
-      window.localStorage.setItem(CURRENCY_OVERRIDE_KEY, next);
-    }
-  } catch {
-    // Ignore restricted webview storage errors.
-  }
-}
 
 function normalizeConfig(raw: SessionUsageClientConfig = {}): NormalizedClientConfig {
   const rate = typeof raw.usdToCnyRate === "number" && Number.isFinite(raw.usdToCnyRate) && raw.usdToCnyRate > 0
@@ -56,7 +33,7 @@ export class SessionUsageUiStore {
   constructor(initialConfig: SessionUsageClientConfig) {
     this.state = {
       config: normalizeConfig(initialConfig),
-      currencyOverride: readCurrencyOverride(),
+      currencyOverride: null,
       variant: "follow-up",
       slotCwd: "",
       hovered: false,
@@ -88,13 +65,13 @@ export class SessionUsageUiStore {
     const current = this.effectiveCurrency();
     const next: UsageCurrency = current === "CNY" ? "USD" : "CNY";
     const nextOverride = next === this.state.config.currency ? null : next;
-    writeCurrencyOverride(nextOverride);
     this.state = { ...this.state, currencyOverride: nextOverride };
     this.emit();
   }
 
   setSlotContext(variant: "task-start" | "follow-up", cwd: string): void {
     if (this.state.variant === variant && this.state.slotCwd === cwd) return;
+    this.closeAll();
     this.state = {
       ...this.state,
       variant,
@@ -125,31 +102,20 @@ export class SessionUsageUiStore {
     }
     this.hoverCloseTimer = window.setTimeout(() => {
       this.hoverCloseTimer = null;
-      if (this.state.hovered) {
-        this.state = { ...this.state, hovered: false };
-        this.emit();
-      }
+      if (!this.state.pinned) this.closeAll();
     }, HOVER_LEAVE_DELAY_MS);
   };
 
   togglePinned = (): void => {
-    const nextPinned = !this.state.pinned;
-    this.state = {
-      ...this.state,
-      pinned: nextPinned,
-      hovered: nextPinned ? this.state.hovered : false,
-      nowMs: Date.now(),
-    };
-    this.emit();
-    if (nextPinned) {
-      this.scheduleRefresh(0);
-    }
+    if (this.state.pinned) this.closeAll();
+    else this.pinOpen();
   };
 
   pinOpen = (): void => {
     this.state = {
       ...this.state,
       pinned: true,
+      hovered: false,
       nowMs: Date.now(),
     };
     this.emit();
@@ -162,6 +128,8 @@ export class SessionUsageUiStore {
       ...this.state,
       pinned: false,
       hovered: false,
+      // Currency switching previews the current panel only. The toolbar always uses saved settings.
+      currencyOverride: null,
     };
     this.emit();
   };

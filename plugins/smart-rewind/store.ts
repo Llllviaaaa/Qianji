@@ -14,7 +14,9 @@ export interface SmartRewindPluginConfig {
   doubleEscShortcut?: boolean;
 }
 
-const INSTANT_PREF_STORAGE_KEY = "qianji-plugin:smart-rewind:instant-when-clean";
+export function hasOtherDraft(draft: ComposerDraftSnapshot, original: string): boolean {
+  return draft.attachments.length > 0 || (draft.text.trim() !== "" && draft.text.trim() !== original.trim());
+}
 
 export interface DialogState {
   open: boolean;
@@ -40,25 +42,6 @@ export interface PluginUiStoreState {
   config: Required<SmartRewindPluginConfig>;
   dialog: DialogState | null;
   banner: BannerState | null;
-}
-
-export function readInstantOverride(): boolean | null {
-  try {
-    const raw = window.localStorage.getItem(INSTANT_PREF_STORAGE_KEY);
-    if (raw === "true") return true;
-    if (raw === "false") return false;
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-export function writeInstantOverride(value: boolean): void {
-  try {
-    window.localStorage.setItem(INSTANT_PREF_STORAGE_KEY, value ? "true" : "false");
-  } catch {
-    // Ignore storage quota errors in restricted webviews.
-  }
 }
 
 export function normalizeConfig(raw: SmartRewindPluginConfig = {}): Required<SmartRewindPluginConfig> {
@@ -129,7 +112,8 @@ export class SmartRewindUiStore {
   }
 
   setBanner(outcome: PerformedRewindResult): void {
-    if (!this.state.config.showUndoBanner) {
+    // The protected draft must remain reachable even when the undo notice is hidden.
+    if (!this.state.config.showUndoBanner && !outcome.stashedDraft) {
       this.state = { ...this.state, banner: null };
       this.emit();
       return;

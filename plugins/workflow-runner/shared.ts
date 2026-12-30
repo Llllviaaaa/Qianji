@@ -78,6 +78,7 @@ export interface Flow {
 }
 export interface Listing {
   flow?: Flow;
+  missingFeature?: "subagents";
   problem?: string;
 }
 

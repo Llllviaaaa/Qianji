@@ -156,6 +156,7 @@ export function UserMessageRow({
     if (!sent) setSubmittingEdit(false);
   };
 
+  // Keep the invoking button focusable while the plugin checks files and opens its dialog.
   const rewindMessage = async () => {
     if (rewinding || !onRewind) return;
     setRewinding(true);
@@ -341,7 +342,8 @@ export function UserMessageRow({
                   className="dshc-action"
                   title="回退消息和改动"
                   aria-label="回退消息和改动"
-                  disabled={rewinding}
+                  aria-disabled={rewinding}
+                  aria-busy={rewinding}
                   onClick={() => void rewindMessage()}
                 >
                   {rewinding ? <LoaderCircle className="spin" size={15} strokeWidth={1.25} /> : <RotateCcw size={15} strokeWidth={1.25} />}

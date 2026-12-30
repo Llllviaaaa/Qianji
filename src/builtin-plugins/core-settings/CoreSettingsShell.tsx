@@ -276,7 +276,10 @@ export function CoreSettingsShell({
 
   const strippedRequested = pluginSettingsPageId(requestedPage);
   const allNavItems = [...allBuiltinMeta, ...featureNav, ...extensionNav];
+  // A shortcut belongs to the installed plugin even if a project or user copy replaces the built-in.
+  const activeOwner = requestedPage.match(/^plugin:feature:active:(.+)$/)?.[1];
   const activeMeta =
+    (activeOwner ? allNavItems.find(item => item.contributedBy === activeOwner) : undefined) ??
     allNavItems.find((item) => item.id === requestedPage) ??
     (strippedRequested !== undefined
       ? allNavItems.find((item) => item.id === strippedRequested)

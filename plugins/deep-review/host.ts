@@ -103,15 +103,20 @@ export function apply(ctx: Context) {
     const live = jobs.get(session.id);
     const report = live?.report ?? structuredClone(last(session));
     if (!live && report && busy(report)) report.status = "interrupted";
-    const problem = errors.get(session.id) ??
-      (!ctx.tools.get(DIFF)?.readOnly ? "请启用代码审查插件。" :
-        !ctx.tools.get("delegate_task") ? "请启用并行子代理插件。" :
-        !ctx.get("permissions") ? "请先恢复工具权限策略。" :
-        !session.state().model ? "请在会话中选择模型。" : undefined);
+    const failure = errors.get(session.id);
+    if (failure) return { last: report, problem: failure };
+    if (!ctx.tools.get(DIFF)?.readOnly) {
+      return { last: report, problem: "请先在设置中启用「代码审查」。", missingFeature: "code-review" };
+    }
+    if (!ctx.tools.get("delegate_task")) {
+      return { last: report, problem: "请先在设置中启用「子智能体」。", missingFeature: "subagents" };
+    }
+    const problem = !ctx.get("permissions") ? "请先恢复工具权限策略。" :
+      !session.state().model ? "请在会话中选择模型。" : undefined;
     return { last: report, problem };
   }
   async function snapshot(session: Session, scope: Scope, signal: AbortSignal) {
-    if (!ctx.tools.get(DIFF)?.readOnly) throw invalid("请启用代码审查插件。");
+    if (!ctx.tools.get(DIFF)?.readOnly) throw invalid("请先在设置中启用「代码审查」。");
     const output = await ctx.tools.execute({ id: randomUUID(), name: DIFF, args: { ...scope } },
       { sessionId: session.id, cwd: session.header.cwd, signal });
     try { return { ...inspectPatch(output, scope), output }; } catch (error) { throw invalid(errorMessage(error)); }
