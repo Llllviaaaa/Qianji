@@ -5,7 +5,8 @@ import type { BotConnectorPluginKey } from "@qianji/protocol";
 import { BotConnectorModal } from "./BotConnectorModals";
 import { adapterConfigured } from "./botDirectConnectors";
 import { useBotController, useBotSnapshot, useBotUiState } from "./botStore";
-import { closeBotConnectorDrilldown, useEscapeToClose } from "./botUiActions";
+import { useEscapeToClose } from "./botUiActions";
+import { useConnectorBack } from "./ConnectorDraft";
 
 export function DirectConnectorForm({ adapter, ctx }: {
   readonly adapter: BotConnectorPluginKey; readonly ctx?: Context;
@@ -18,23 +19,26 @@ export function DirectConnectorForm({ adapter, ctx }: {
   const [path, setPath] = useState(meetingsIm.meetingNotesDir);
   const [open, setOpen] = useState(false);
   const configured = adapterConfigured(snapshot, adapter);
-  useEscapeToClose(() => closeBotConnectorDrilldown(ui.connectorOriginTab), !open);
+  const back = useConnectorBack();
+  const [secretValue, setSecretValue] = useState("");
+  const [parent, setParent] = useState(notion?.parentPageId ?? "");
+  const [channel, setChannel] = useState(slack?.channelLabel ?? "");
+  const dirty = !!secretValue || (adapter === "meeting_notes" && path !== meetingsIm.meetingNotesDir) ||
+    (adapter === "notion" && parent !== (notion?.parentPageId ?? "")) ||
+    (adapter === "slack" && channel !== (slack?.channelLabel ?? ""));
+  useEscapeToClose(back, !open);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (adapter === "custom_webhook") return;
-    const form = event.currentTarget;
-    const fields = new FormData(form);
-    const value = (key: string) => String(fields.get(key) ?? "").trim();
-    const secret = value("secret");
+    const secret = secretValue.trim();
     const patch = adapter === "notion" ? {
-      notion: { enabled: true, parentPageId: value("page"), ...(secret ? { token: secret } : {}) },
+      notion: { enabled: true, parentPageId: parent.trim(), ...(secret ? { token: secret } : {}) },
     } : adapter === "slack" ? {
-      slack: { enabled: true, channelLabel: value("label"), ...(secret ? { webhookUrl: secret } : {}) },
+      slack: { enabled: true, channelLabel: channel.trim(), ...(secret ? { webhookUrl: secret } : {}) },
     } : { meetingsIm: { meetingNotesEnabled: true, meetingNotesDir: path.trim() } };
     if (!await ctrl.configureBot(patch)) return;
-    const input = form.elements.namedItem("secret");
-    if (input instanceof HTMLInputElement) input.value = "";
+    setSecretValue("");
     await ctrl.testConnector(adapter);
   };
 
@@ -46,7 +50,7 @@ export function DirectConnectorForm({ adapter, ctx }: {
 
   const hasSecret = adapter === "notion" ? notion?.hasToken : slack?.hasWebhookUrl;
   return <div className="qj-conn-detail-wrap" data-testid={"bot-direct-" + adapter} data-escape-layer>
-    <form className="qj-conn-section-card" onSubmit={event => void submit(event)}>
+    <form className="qj-conn-section-card qj-conn-form" data-settings-dirty={dirty || undefined} onSubmit={event => void submit(event)}>
       {adapter === "meeting_notes" && <>
         <p className="qj-conn-hint">只选择允许分身读取的纪要目录。保存后会扫描其中的文件。</p>
         <label className="qj-conn-field">会议纪要目录
@@ -54,25 +58,26 @@ export function DirectConnectorForm({ adapter, ctx }: {
         </label>
         {workspace && <button type="button" className="qj-soft-btn qj-conn-pill-btn" disabled={ui.serverBusy}
           onClick={async () => {
-            const folder = await workspace.pickFolder().catch(() => null);
+            const folder = await workspace.pickFolder({ select: false }).catch(() => null);
             if (folder) setPath(folder);
           }}>选择文件夹</button>}
       </>}
       {adapter === "notion" && <>
         <p className="qj-conn-hint">保存后会读取已向集成开放的页面。此配置与独立 MCP 服务分开管理。</p>
         <label className="qj-conn-field">归档父页面 ID（可选）
-          <input name="page" className="qj-conn-input mono" defaultValue={notion?.parentPageId} />
+          <input name="page" className="qj-conn-input mono" value={parent} onChange={event => setParent(event.target.value)} />
         </label>
       </>}
       {adapter === "slack" && <>
         <p className="qj-conn-hint">填写 Slack 应用生成的 Incoming Webhook。保存时仅检查配置，不发送消息。</p>
         <label className="qj-conn-field">频道标记（可选）
-          <input name="label" className="qj-conn-input" defaultValue={slack?.channelLabel} />
+          <input name="label" className="qj-conn-input" value={channel} onChange={event => setChannel(event.target.value)} />
         </label>
       </>}
       {(adapter === "slack" || adapter === "notion") && <label className="qj-conn-field">
         {adapter === "notion" ? "Notion 集成令牌" : "Slack Webhook 地址"}
         <input name="secret" type="password" autoComplete="off" className="qj-conn-input mono" required={!hasSecret}
+          value={secretValue} onChange={event => setSecretValue(event.target.value)}
           placeholder={hasSecret ? "已保存，留空保留原值" : "填写后加密保存"} />
       </label>}
       {adapter === "custom_webhook" && <p className="qj-conn-hint">
@@ -85,7 +90,7 @@ export function DirectConnectorForm({ adapter, ctx }: {
           ? <button type="button" className="qj-primary-pill-btn qj-conn-pill-btn" disabled={ui.serverBusy}
               onClick={() => setOpen(true)}>配置 Webhook</button>
           : <button type="submit" className="qj-primary-pill-btn qj-conn-pill-btn"
-              disabled={ui.serverBusy || (adapter === "meeting_notes" && !path.trim())}>保存并检查</button>}
+              disabled={ui.serverBusy || (adapter === "meeting_notes" ? !path.trim() : !hasSecret && !secretValue.trim())}>保存并检查</button>}
       </div>
     </form>
     {open && <BotConnectorModal kind="webhook" ctx={ctx} onClose={() => setOpen(false)} />}

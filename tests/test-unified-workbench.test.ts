@@ -201,7 +201,7 @@ describe("Unified Workbench Store & Host Notification Routing", () => {
       hasCheckpoint: false, checkpointUnavailable: true,
     });
     for (const mode of ["code", "both"] as const) {
-      await expect(runtimes.executeRewind(runtimeId, "3", mode)).rejects.toThrow("checkpoints");
+      await expect(runtimes.executeRewind(runtimeId, "3", mode)).rejects.toThrow("请在设置中启用「代码快照」");
     }
     expect(calls.some((c) => c.method === "session.rewind" || c.method === "checkpoint.restore")).toBe(false);
     await expect(runtimes.rewind(runtimeId, "3")).resolves.toBe(true);

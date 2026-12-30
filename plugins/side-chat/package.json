@@ -28,7 +28,9 @@
       "properties": {
         "enableShortcut": {
           "type": "boolean",
-          "description": "启用 Ctrl+Alt+S 快捷键切换右侧「侧边对话」面板"
+          "title": "使用 Ctrl + Alt + S",
+          "description": "用此快捷键打开或收起侧边对话。",
+          "default": true
         }
       }
     }

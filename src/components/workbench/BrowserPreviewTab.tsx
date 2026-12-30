@@ -1,5 +1,6 @@
 import { normalizePreviewUrl, sanitizePreviewUrl } from "@qianji/protocol";
 import { useEffect, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { usePluginConfig } from "@qianji/client";
 import { SlotHost, type SlotPropsOf } from "@qianji/client-slots";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
@@ -47,6 +48,8 @@ export function BrowserPreviewTab({
   paneControls,
   onHeaderPointerDown,
 }: BrowserPreviewTabProps) {
+  const { defaultPreviewUrl } = usePluginConfig("web-preview", { defaultPreviewUrl: "" });
+  const favorite = typeof defaultPreviewUrl === "string" ? sanitizePreviewUrl(defaultPreviewUrl) : null;
   const previewUrl = useWorkbenchStore((state) => state.previewUrl);
   const setPreviewUrl = useWorkbenchStore((state) => state.setPreviewUrl);
   const agentBrowser = useAppStore((state) => state.agentBrowser);
@@ -207,7 +210,7 @@ export function BrowserPreviewTab({
             type="text"
             className="pid-wb-search-input"
             aria-label="浏览器预览地址"
-            placeholder="输入网址（如 localhost:5173）"
+            placeholder={favorite ? `输入网址（如 ${favorite.replace(/^http:\/\//, "")}）` : "输入网址"}
             value={draftUrl}
             onChange={(event) => setDraftUrl(event.target.value)}
           />
@@ -430,6 +433,12 @@ export function BrowserPreviewTab({
             </div>
             <strong>与 Agent 协同浏览</strong>
             <p>输入网址或让 Agent 打开页面，支持实时查看、点击与交互验证。</p>
+            {favorite && (
+              <button type="button" className="pid-wb-inline-strong-btn"
+                title={favorite} onClick={() => navigateUrl(favorite)}>
+                打开常用地址
+              </button>
+            )}
             <div className="pid-wb-empty-hint-row">
               <span>需要预览本地应用？</span>
               <button

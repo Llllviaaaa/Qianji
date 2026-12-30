@@ -1,9 +1,8 @@
-import { LayoutGroup, motion } from "motion/react";
 import { useState } from "react";
 import type { PluginInstallChannel, PluginMutationResult } from "@qianji/protocol";
 import { CloudDownload, Plus, RefreshCw, Search, X } from "lucide-react";
 import { pluginClient } from "../../lib/pluginClient";
-import { PILL_SPRING, type PluginFilter } from "./pluginHelpers";
+import type { PluginFilter } from "./pluginHelpers";
 import { PluginTrustNotice } from "./PluginTrustNotice";
 import { useMarketDialog } from "./useMarketDialog";
 
@@ -40,10 +39,12 @@ export function PluginsHeaderBar({
   return (
     <div className="plugins-header-stack">
       <div className="plugins-top-search-row">
-        <label className="plugins-search-box">
-          <Search size={14} />
+        <div className="plugins-search-box">
+          <Search size={14} aria-hidden="true" />
           <input
-            placeholder="搜索插件…"
+            type="search"
+            aria-label="搜索插件"
+            placeholder={filter === "settings" ? "搜索功能或设置项" : "搜索插件…"}
             value={search}
             onKeyDown={event => {
               if (event.key !== "Escape" || event.nativeEvent.isComposing || !search) return;
@@ -54,14 +55,14 @@ export function PluginsHeaderBar({
             onChange={(event) => onChangeSearch(event.target.value)}
           />
           {search.trim() && total !== undefined && (
-            <small role="status">匹配 {filterTabs.find(tab => tab.id === filter)?.count ?? 0}/{total}</small>
+            <small role="status">匹配 {filterTabs.find(tab => tab.id === filter)?.count ?? 0}{filter === "settings" ? " 项" : "/" + total}</small>
           )}
           {search !== "" && (
             <button type="button" aria-label="清空搜索" onClick={() => onChangeSearch("")}>
               <X size={12} />
             </button>
           )}
-        </label>
+        </div>
 
         <div className="plugins-toolbar-right">
           {onSkills && <button type="button" className="secondary-button" disabled={busy} onClick={onSkills}>
@@ -104,33 +105,25 @@ export function PluginsHeaderBar({
         </div>
       </div>
 
-      <LayoutGroup id="plugins-filter-bar">
-        <div className="settings-segmented plugins-full-segmented" role="tablist" aria-label="插件分类筛选">
-          {filterTabs.map((tab) => {
-            const active = filter === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                className={active ? "active" : ""}
-                onClick={() => onChangeFilter(tab.id)}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="plugins-filter-pill"
-                    className="settings-segmented-thumb"
-                    transition={PILL_SPRING}
-                  />
-                )}
-                <span>{tab.label}</span>
-                <small className="plugins-tab-count">{tab.count}</small>
-              </button>
-            );
-          })}
-        </div>
-      </LayoutGroup>
+      <div className="settings-segmented plugins-full-segmented" role="tablist" aria-label="插件分类筛选">
+        {filterTabs.map((tab) => {
+          const active = filter === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              className={active ? "active" : ""}
+              onClick={() => onChangeFilter(tab.id)}
+            >
+              {active && <span className="settings-segmented-thumb" aria-hidden="true" />}
+              <span>{tab.label}</span>
+              <small className="plugins-tab-count">{tab.count}</small>
+            </button>
+          );
+        })}
+      </div>
       {confirmBatch && <BatchUpdateDialog busy={busy} close={() => setConfirmBatch(false)} run={() => {
         setConfirmBatch(false);
         onRunTask({ run: () => pluginClient.update({}), label: "已更新其他来源的插件。市场插件请在「更新管理」中逐个确认。" });

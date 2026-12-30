@@ -31,14 +31,18 @@
       "type": "object",
       "properties": {
         "maxDiffChars": {
-          "type": "number",
+          "type": "integer",
+          "title": "每次审查的字符上限",
+          "description": "控制一次最多读取多少个字符的 Git 改动。可填 4,000 至 100,000。",
+          "default": 24000,
           "minimum": 4000,
-          "maximum": 100000,
-          "description": "单次读取 Git 差异的最大字符数预算"
+          "maximum": 100000
         },
         "strictSeverityFilter": {
           "type": "boolean",
-          "description": "审查提示词中优先要求仅报告高置信度、可验证的真实问题"
+          "title": "优先报告有依据的问题",
+          "description": "要求千机优先指出可以验证的错误，减少推测性建议。",
+          "default": true
         }
       }
     }

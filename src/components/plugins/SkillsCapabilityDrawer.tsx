@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import type { SkillInfo } from "@qianji/protocol";
 import { Search, X } from "lucide-react";
 import type { Notice } from "./pluginHelpers";
@@ -11,7 +11,7 @@ export interface SkillsCapabilityDrawerProps {
   onCloseSettings?: () => void;
 }
 
-/** Structured Skills capability drawer embedded inside the `prompt-context` core extension card. */
+/** Skills search and management share the same workspace and query cache. */
 export function SkillsCapabilityDrawer({
   cwd,
   skills,
@@ -20,34 +20,11 @@ export function SkillsCapabilityDrawer({
 }: SkillsCapabilityDrawerProps) {
   const [search, setSearch] = useState("");
 
-  const stats = useMemo(() => {
-    let enabled = 0;
-    let pluginProvided = 0;
-    let projectScoped = 0;
-    for (const item of skills) {
-      if (item.enabled) enabled += 1;
-      if (item.pluginId) pluginProvided += 1;
-      else if (item.scope === "project") projectScoped += 1;
-    }
-    return { total: skills.length, enabled, pluginProvided, projectScoped };
-  }, [skills]);
+  const enabled = skills.filter(skill => skill.enabled).length;
 
   return (
-    <div className="plugin-structured-form">
-      <div className="mcp-overview-footer">
-        <div className="mcp-overview-stats">
-          <span className="plugin-op-chip">共 {stats.total} 个技能</span>
-          <span className={`plugin-op-chip${stats.enabled > 0 ? " tone-green" : ""}`}>
-            已启用 {stats.enabled} 项
-          </span>
-          {stats.pluginProvided > 0 && (
-            <span className="plugin-op-chip tone-accent">插件附带 {stats.pluginProvided} 项</span>
-          )}
-          {stats.projectScoped > 0 && (
-            <span className="plugin-op-chip">项目级 {stats.projectScoped} 项</span>
-          )}
-        </div>
-
+    <div>
+      <div className="qj-skills-search">
         <label className="plugins-search-box skills-drawer-search">
           <Search size={13.5} aria-hidden="true" />
           <input
@@ -60,7 +37,7 @@ export function SkillsCapabilityDrawer({
               setSearch("");
             }}
             placeholder="搜索技能、/skill 命令或插件来源…"
-            aria-label="搜索 Agent 技能"
+            aria-label="搜索 Agent 技能" data-settings-field="skill-search"
             onChange={(event) => setSearch(event.target.value)}
           />
           {search !== "" && (
@@ -74,6 +51,7 @@ export function SkillsCapabilityDrawer({
             </button>
           )}
         </label>
+        <small>已启用 {enabled} / {skills.length}</small>
       </div>
 
       <SkillsSettingsSection

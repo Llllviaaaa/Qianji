@@ -283,13 +283,21 @@ export function createRuntimeConfigActions(
         }
       }
 
-      if (!isTauriDesktop()) {
-        window.localStorage.setItem(STORAGE_KEYS.webSettings, JSON.stringify(settings));
-        return;
+      try {
+        if (!isTauriDesktop()) {
+          window.localStorage.setItem(STORAGE_KEYS.webSettings, JSON.stringify(settings));
+          return;
+        }
+        await agent.setSettings(settings);
+      } catch (error) {
+        // A failed optimistic write must not leak into a later, unrelated save.
+        if (get().settings === settings) {
+          set({ settings: prevSettings, ...refreshCustomLevels(prevSettings) });
+        }
+        throw error;
       }
-      await agent.setSettings(settings);
       const saved = await agent.getSettings();
-      set({ settings: saved, ...refreshCustomLevels(saved) });
+      if (get().settings === settings) set({ settings: saved, ...refreshCustomLevels(saved) });
     },
   };
 }

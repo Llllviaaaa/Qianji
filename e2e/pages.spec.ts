@@ -60,12 +60,12 @@ test("long text scheduled task does not overflow row or page layout", async ({ a
   expect(metrics.rowWidth).toBeLessThanOrEqual(metrics.listWidth + 1);
 });
 
-test("save a custom provider in minimalist 4-module settings", async ({ app, harness }) => {
+test("save a custom provider alongside grouped feature settings", async ({ app, harness }) => {
   await app.getByRole("button", { name: "设置" }).click();
   const nav = app.locator(".settings-nav-scroll");
-  // The rail itself stays four modules; the Bot's pages sit in their own folded-away 分身 section.
+  // Keep primary pages at the top, followed by functional groups and the Bot section.
   await expect(nav.locator(":scope > button")).toHaveText(["通用", "外观", "模型", "插件"]);
-  await expect(nav.locator(".settings-nav-group-label")).toHaveText(["分身"]);
+  await expect(nav.locator(".settings-nav-group-label")).toHaveText(["常用功能", "对话与消息", "任务与自动化", "开发工具", "分身"]);
   await nav.getByRole("button", { name: "模型" }).click();
 
   await app.getByRole("button", { name: "添加自定义提供商" }).click();
@@ -133,8 +133,13 @@ test("a full page shares the rail; settings covers the window and hands it back"
   // marks it as the current page. 返回应用 hands back the page that was open underneath.
   await rail("设置").click();
   await expect(app.getByTestId("core-settings-shell")).toBeVisible();
-  await expect(rail("设置")).toHaveAttribute("aria-current", "page");
-  await expect(rail("扩展插件")).not.toHaveAttribute("aria-current", "page");
+  // The covered rail keeps its selection but stays out of the tab order and accessibility tree.
+  const covered = app.locator(".workspace-shell[inert] .pid-rail");
+  await expect(rail("设置")).toHaveCount(0);
+  await expect(covered.getByRole("button", { name: "设置", exact: true, includeHidden: true }))
+    .toHaveAttribute("aria-current", "page");
+  await expect(covered.getByRole("button", { name: "扩展插件", exact: true, includeHidden: true }))
+    .not.toHaveAttribute("aria-current", "page");
   const settingsBox = await app.getByTestId("core-settings-backdrop").boundingBox();
   expect(settingsBox?.x).toBe(0);
   await app.getByRole("button", { name: "返回应用" }).click();

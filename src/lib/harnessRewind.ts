@@ -104,7 +104,7 @@ export async function executeSessionRewind(
   const { userSeq } = inspected;
   if ((mode === "both" || mode === "code") && !inspected.hasCheckpoint) {
     throw new Error(inspected.checkpointUnavailable
-      ? "代码检查点插件不可用，请启用 checkpoints 或选择仅回退对话。"
+      ? "代码快照不可用。请在设置中启用「代码快照」，或选择仅回退对话。"
       : "本轮没有代码快照，请选择仅回退对话。");
   }
   let restoredFiles: string[] = [];

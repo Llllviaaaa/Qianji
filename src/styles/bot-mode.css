@@ -2305,13 +2305,6 @@
   align-self: flex-start;
 }
 
-.qj-conn-form-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
 .qj-conn-seg-tabs {
   display: inline-flex;
   padding: 3px;

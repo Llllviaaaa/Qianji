@@ -101,6 +101,11 @@ function ReviewPanel({ sessionId, cwd }: { sessionId: string; cwd?: string }) {
     </div>}
     {running && <button disabled={pending} onClick={() => void send("cancel")}>停止审查</button>}
     {(error || data?.problem || problem) && <p role="alert">{error || data?.problem || problem}</p>}
+    {!error && data?.missingFeature && (
+      <button type="button" onClick={() => navigation?.openSettings("plugin:feature:active:" + data.missingFeature)}>
+        {data.missingFeature === "code-review" ? "查看代码审查设置" : "查看子智能体设置"}
+      </button>
+    )}
     {preview && last && preview.key !== last.preview.key && <p role="alert">下方是上一次的记录，与当前预览不同。</p>}
     {last && <Results item={last} />}
     {request && <SessionArea sessionId={sessionId}>

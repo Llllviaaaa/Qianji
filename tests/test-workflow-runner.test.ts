@@ -161,7 +161,8 @@ it("stops before the next model turn when the usage estimate reaches the budget"
 
 it("exposes missing dependencies, and never auto-replays a half-completed step", async () => {
   const app = await boot(undefined, false);
-  await expect(app.run(initial)).rejects.toThrow("subagents");
+  expect((await app.get()).missingFeature).toBe("subagents");
+  await expect(app.run(initial)).rejects.toThrow("在设置中启用「子智能体」");
   app.session.append("custom", { ns: "workflow-runner", data: {
     goal: template.goal, criteria: template.criteria, reviewOnly: false, revision: "v1", budget: null, id: "example",
     attempts: [{ callId: "old", stage: "review", status: "running", turns: 0, cost: 0, tools: [], note: "" }],

@@ -66,12 +66,16 @@ export const SESSION_USAGE_CSS = `
 }
 
 .su-popover {
-  position: absolute;
-  bottom: calc(100% + 10px);
-  right: 0;
+  position: fixed;
+  inset: auto;
+  box-sizing: border-box;
+  margin: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  white-space: normal;
   z-index: 160;
-  width: 296px;
-  padding: 15px 16px;
+  width: 328px;
+  padding: 14px 16px;
   border-radius: 15px;
   border: 1px solid var(--qj-border-default, color-mix(in srgb, var(--qj-text-primary, #111112) 9%, transparent));
   background: var(--qj-bg-surface, #ffffff);
@@ -80,26 +84,17 @@ export const SESSION_USAGE_CSS = `
   box-shadow: var(--muse-elevation-popover, 0 14px 40px rgba(15, 23, 42, 0.14), 0 2px 8px rgba(15, 23, 42, 0.05));
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
   text-align: left;
   user-select: none;
   animation: su-popover-in 120ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.su-popover.su-popover-down {
-  bottom: auto;
-  top: calc(100% + 10px);
-}
+.su-popover > * { flex: none; }
 
 @keyframes su-popover-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px) scale(0.985);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 .su-ctx-header {
@@ -160,17 +155,16 @@ export const SESSION_USAGE_CSS = `
   background: var(--qj-brand-primary, #3b82f6);
 }
 
-.su-legend {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
+.su-legend, .su-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px 8px;
 }
 
 .su-legend-row {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  flex-direction: column;
+  gap: 4px;
   font-size: 12.5px;
   line-height: 1.3;
 }
@@ -178,7 +172,8 @@ export const SESSION_USAGE_CSS = `
 .su-legend-label {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 5px;
+  font-size: 11.5px;
   color: var(--qj-text-secondary, var(--text-2));
 }
 
@@ -211,13 +206,6 @@ export const SESSION_USAGE_CSS = `
   height: 1px;
   width: 100%;
   background: var(--qj-border-default, color-mix(in srgb, var(--qj-text-primary, #111112) 8%, transparent));
-}
-
-.su-metrics-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  column-gap: 14px;
-  row-gap: 11px;
 }
 
 .su-metric-cell {
@@ -265,6 +253,8 @@ export const SESSION_USAGE_CSS = `
   gap: 5px;
   border-radius: 5px;
   width: fit-content;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   transition: color 120ms ease;
 }
 
@@ -272,11 +262,28 @@ export const SESSION_USAGE_CSS = `
   color: var(--qj-brand-primary, #006ee4);
 }
 
-.su-subagent-tag {
-  font-size: 11px;
+.su-metric-cost-btn svg { flex: none; transform: rotate(90deg); }
+.su-metric-value { overflow-wrap: anywhere; }
+
+.su-settings {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--qj-bg-hover);
+  color: var(--qj-text-primary);
+  font-size: 12px;
   font-weight: 500;
-  color: var(--qj-text-muted, var(--text-3));
+  cursor: pointer;
 }
+
+.su-settings:hover { background: var(--qj-bg-active); }
+.su-popover button:focus-visible { outline: 2px solid var(--qj-brand-primary); outline-offset: 2px; }
 
 .su-live-dot {
   width: 6px;

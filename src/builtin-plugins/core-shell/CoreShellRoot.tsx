@@ -267,6 +267,8 @@ export function CoreShellRoot(props: SlotComponentProps<CoreRootSlotProps, "root
 
       <div
         className="workspace-shell"
+        inert={settingsOpen}
+        aria-hidden={settingsOpen || undefined}
         style={{
           ["--sidebar-width" as string]: `${sidebarWidth}px`,
           ["--workspace-panel-width" as string]: `${resize.workspacePanelWidth}px`,

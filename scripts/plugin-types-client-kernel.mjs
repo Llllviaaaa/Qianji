@@ -138,6 +138,12 @@ export interface SlotFactoryMap {
   "host.diagram.block": SlotFactorySpec<{ readonly kind: "mermaid" | "plantuml"; readonly source: string }, "root">;
   "bot.rail": SlotFactorySpec<{ readonly active?: boolean }, "root">;
   "bot.stage": SlotFactorySpec<{ readonly active?: boolean; readonly cwd?: string }, "root">;
+  "host.settings.plugins": SlotFactorySpec<{
+    readonly cwd?: string;
+    readonly onClose?: () => void;
+    readonly initialExpandPluginId?: string;
+    readonly featurePage?: string;
+  }, "root">;
   "host.settings.providers": SlotFactorySpec<
     {
       readonly cwd?: string;
@@ -793,6 +799,10 @@ export interface FrontendSubscribableService<S = Record<string, unknown>> {
 export interface NavigationServiceBridge extends FrontendSubscribableService {
   setShellMode(mode: "agent" | "bot", options?: { persist?: boolean }): void;
   navigate(target: { kind: "session"; cwd: string; file: string }, options?: { syncStore?: boolean }): void;
+  openSettings(page?: string): void;
+  closeSettings(afterClose?: () => void): void;
+  /** Return true to pause a settings navigation until the user explicitly resumes it. */
+  onBeforeSettingsLeave(handler: (resume: () => void) => boolean): () => void;
   onAppQuitRequest(handler: () => void | Promise<void>): () => void;
   requestAppQuit(): Promise<boolean>;
   onExportMarkdownRequest(handler: () => void | Promise<void>): () => void;

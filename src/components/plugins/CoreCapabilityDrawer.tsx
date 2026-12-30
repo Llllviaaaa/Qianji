@@ -1,6 +1,8 @@
+import type { ReactNode } from "react";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import type { McpServerStatus, PluginInfo, SkillInfo } from "@qianji/protocol";
 import type { AppSettings } from "../../types";
+import { FeatureToggle, type UpdatePreference } from "./FeatureControls";
 import { HooksCapabilityDrawer } from "./HooksCapabilityDrawer";
 import { McpCapabilityDrawer } from "./McpCapabilityDrawer";
 import { MemoryEditor } from "./MemoryEditor";
@@ -11,10 +13,11 @@ const NO_SKILLS: SkillInfo[] = [];
 
 export interface CoreCapabilityDrawerProps {
   plugin: PluginInfo;
+  trustBanner?: ReactNode;
   cwd: string;
   isTauri: boolean;
   form: AppSettings;
-  onSyncAppSetting: <K extends keyof AppSettings>(key: K, value: AppSettings[K]) => void;
+  onSyncAppSetting: UpdatePreference;
   mcpStatuses: readonly McpServerStatus[];
   mcpReconnecting: boolean;
   onReconnectMcp: (serverId?: string) => void;
@@ -26,6 +29,7 @@ export interface CoreCapabilityDrawerProps {
 
 export function CoreCapabilityDrawer({
   plugin,
+  trustBanner,
   cwd,
   isTauri,
   form,
@@ -71,7 +75,7 @@ export function CoreCapabilityDrawer({
       <HooksCapabilityDrawer
         form={form}
         onSyncAppSetting={onSyncAppSetting}
-        onNotify={onNotify}
+        pluginEnabled={plugin.enabled}
       />
     );
   }
@@ -91,62 +95,35 @@ export function CoreCapabilityDrawer({
 
     return (
       <div>
-        <div className="plugin-structured-row">
-          <div className="plugin-structured-copy">
-            <strong>无头静默模式 (Headless)</strong>
-            <small>默认在独立的后台浏览器中点击和输入，不弹窗、不占用鼠标。关闭后会显示浏览器窗口。</small>
-          </div>
-          <div className="plugin-structured-control">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={form.browserHeadless}
-              aria-label="无头静默模式"
-              className={`settings-switch ${form.browserHeadless ? "on" : ""}`}
-              onClick={() => onSyncAppSetting("browserHeadless", !form.browserHeadless)}
-            >
-              <span />
-            </button>
-          </div>
-        </div>
+        <FeatureToggle field="browserHeadless" label="在后台操作网页" checked={form.browserHeadless}
+          onChange={next => onSyncAppSetting("browserHeadless", next)}>
+          关闭后会显示浏览器窗口，方便你查看千机的操作。
+        </FeatureToggle>
+
+        <FeatureToggle field="browserConfirmActions" label="网页点击与表单提交前确认" checked={form.browserConfirmActions}
+          onChange={next => onSyncAppSetting("browserConfirmActions", next)}>
+          涉及点击、输入或提交表单时，先征得你的同意。
+        </FeatureToggle>
 
         <div className="plugin-structured-row">
           <div className="plugin-structured-copy">
-            <strong>网页点击与表单提交前确认</strong>
-            <small>防止智能体在未授权情况下触发外部站点提交或修改操作</small>
+            <strong>网站登录状态</strong>
+            <small>保留登录后，千机下次仍可使用已登录的账号。共用电脑建议选择临时会话。</small>
           </div>
           <div className="plugin-structured-control">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={form.browserConfirmActions}
-              aria-label="网页点击与表单提交前确认"
-              className={`settings-switch ${form.browserConfirmActions ? "on" : ""}`}
-              onClick={() => onSyncAppSetting("browserConfirmActions", !form.browserConfirmActions)}
-            >
-              <span />
-            </button>
-          </div>
-        </div>
-
-        <div className="plugin-structured-row">
-          <div className="plugin-structured-copy">
-            <strong>浏览器会话与 Cookie 策略</strong>
-            <small>持久化模式将保留登录态至 ~/.qianji/browser-profile，方便复用已登录站点</small>
-          </div>
-          <div className="plugin-structured-control">
-            <div className="settings-segmented">
+            <div className="settings-segmented" tabIndex={-1} role="group" aria-label="网站登录状态" data-settings-field="browserProfileMode">
               {(["temporary", "persistent"] as const).map((mode) => {
                 const active = form.browserProfileMode === mode;
                 return (
                   <button
                     key={mode}
-                    type="button"
+                    type="button" data-settings-field={mode === "temporary" ? "temporaryLogin" : "rememberLogin"}
+                    aria-pressed={active}
                     className={active ? "active" : ""}
                     onClick={() => onSyncAppSetting("browserProfileMode", mode)}
                   >
                     {active && <span className="settings-segmented-thumb" />}
-                    <span>{mode === "temporary" ? "临时隔离" : "持久登录态"}</span>
+                    <span>{mode === "temporary" ? "临时会话" : "保留登录"}</span>
                   </button>
                 );
               })}
@@ -156,13 +133,14 @@ export function CoreCapabilityDrawer({
 
         <div className="plugin-structured-row">
           <div className="plugin-structured-copy">
-            <strong>自定义 Chrome / Edge 可执行路径</strong>
-            <small>留空将自动探测系统已安装的 Chromium 内核浏览器</small>
+            <strong>浏览器程序位置</strong>
+            <small>留空自动查找 Chrome 或 Edge。也可以指定浏览器的安装路径。</small>
           </div>
           <div className="plugin-structured-control">
             <input
               className="plugin-structured-input mono"
-              placeholder="自动探测本机浏览器"
+              aria-label="浏览器程序位置" data-settings-field="browserExecutable"
+              placeholder="自动查找本机浏览器"
               value={form.browserExecutable}
               onChange={(event) => onSyncAppSetting("browserExecutable", event.target.value)}
             />
@@ -187,43 +165,15 @@ export function CoreCapabilityDrawer({
           </div>
         </div>
 
-        <div className="plugin-structured-row">
-          <div className="plugin-structured-copy">
-            <strong>允许使用本机鼠标和键盘</strong>
-            <small>仅在需要兼容旧应用时开启。屏幕控制会移动你的鼠标，并向当前活动窗口发送按键。</small>
-          </div>
-          <div className="plugin-structured-control">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={form.computerAllowPhysicalInput}
-              aria-label="允许使用本机鼠标和键盘"
-              className={`settings-switch ${form.computerAllowPhysicalInput ? "on" : ""}`}
-              onClick={() => onSyncAppSetting("computerAllowPhysicalInput", !form.computerAllowPhysicalInput)}
-            >
-              <span />
-            </button>
-          </div>
-        </div>
+        <FeatureToggle field="computerAllowPhysicalInput" label="允许使用本机鼠标和键盘" checked={form.computerAllowPhysicalInput}
+          onChange={next => onSyncAppSetting("computerAllowPhysicalInput", next)}>
+          仅在需要兼容旧应用时开启。屏幕控制会移动你的鼠标，并向当前活动窗口发送按键。
+        </FeatureToggle>
 
-        <div className="plugin-structured-row">
-          <div className="plugin-structured-copy">
-            <strong>开始控制会话前确认</strong>
-            <small>每次开始控制时询问一次。完全访问模式下免确认。截图和查看控件不受影响。</small>
-          </div>
-          <div className="plugin-structured-control">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={form.computerConfirmActions}
-              aria-label="开始控制会话前确认"
-              className={`settings-switch ${form.computerConfirmActions ? "on" : ""}`}
-              onClick={() => onSyncAppSetting("computerConfirmActions", !form.computerConfirmActions)}
-            >
-              <span />
-            </button>
-          </div>
-        </div>
+        <FeatureToggle field="computerConfirmActions" label="开始控制会话前确认" checked={form.computerConfirmActions}
+          onChange={next => onSyncAppSetting("computerConfirmActions", next)}>
+          每次开始控制时询问一次。完全访问模式下免确认。截图和查看控件不受影响。
+        </FeatureToggle>
       </div>
     );
   }
@@ -233,8 +183,8 @@ export function CoreCapabilityDrawer({
     return (
       <div className="plugin-structured-row">
         <div className="plugin-structured-copy">
-          <strong>子智能体最大并行数</strong>
-          <small>主智能体拆解大型检索或修改任务时，允许同时运行的独立子会话上限</small>
+          <strong>同时工作的子智能体</strong>
+          <small>数量越多，同时发出的模型请求也可能越多。</small>
         </div>
         <div className="plugin-structured-control">
           <div className="settings-segmented">
@@ -243,12 +193,13 @@ export function CoreCapabilityDrawer({
               return (
                 <button
                   key={n}
-                  type="button"
+                  type="button" data-settings-field={active ? "subagentMaxConcurrency" : undefined}
+                  aria-pressed={active}
                   className={active ? "active" : ""}
                   onClick={() => onSyncAppSetting("subagentMaxConcurrency", n)}
                 >
                   {active && <span className="settings-segmented-thumb" />}
-                  <span>{n} 并发</span>
+                  <span>{n} 个</span>
                 </button>
               );
             })}
@@ -261,45 +212,18 @@ export function CoreCapabilityDrawer({
   if (plugin.id === "memory") {
     return (
       <div>
-        <div className="plugin-structured-row">
-          <div className="plugin-structured-copy">
-            <strong>全局跨会话长期记忆</strong>
-            <small>各项目都能用到的个人偏好。请勿保存密码、密钥或客户隐私。</small>
-          </div>
-          <div className="plugin-structured-control">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={form.memoryEnabled}
-              aria-label="全局跨会话长期记忆"
-              className={`settings-switch ${form.memoryEnabled ? "on" : ""}`}
-              onClick={() => onSyncAppSetting("memoryEnabled", !form.memoryEnabled)}
-            >
-              <span />
-            </button>
-          </div>
-        </div>
+        <FeatureToggle field="memoryEnabled" label="全局记忆" checked={form.memoryEnabled}
+          onChange={next => onSyncAppSetting("memoryEnabled", next)}>
+          各项目都能用到的个人偏好。请勿保存密码、密钥或客户隐私。
+        </FeatureToggle>
 
-        <div className="plugin-structured-row">
-          <div className="plugin-structured-copy">
-            <strong>项目记忆</strong>
-            <small>只用于当前项目的约定，保存在项目目录的 .qianji/memory.md，分享项目时请留意。</small>
-          </div>
-          <div className="plugin-structured-control">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={form.projectMemoryEnabled}
-              aria-label="项目记忆"
-              className={`settings-switch ${form.projectMemoryEnabled ? "on" : ""}`}
-              onClick={() => onSyncAppSetting("projectMemoryEnabled", !form.projectMemoryEnabled)}
-            >
-              <span />
-            </button>
-          </div>
-        </div>
-        <MemoryEditor key={cwd} scope="project" cwd={cwd} />
         <MemoryEditor scope="user" />
+        <FeatureToggle field="projectMemoryEnabled" label="项目记忆" checked={form.projectMemoryEnabled}
+          onChange={next => onSyncAppSetting("projectMemoryEnabled", next)}>
+          只用于当前项目的约定，保存在项目目录的 .qianji/memory.md，分享项目时请留意。
+        </FeatureToggle>
+        {trustBanner}
+        <MemoryEditor key={cwd} scope="project" cwd={cwd} />
       </div>
     );
   }
@@ -307,53 +231,26 @@ export function CoreCapabilityDrawer({
   if (plugin.id === "sandbox") {
     return (
       <div>
-        <div className="plugin-structured-row">
-          <div className="plugin-structured-copy">
-            <strong>拦截工作区目录外的文件写入</strong>
-            <small>禁止模型未经允许修改当前项目根目录以外的系统或个人文件</small>
-          </div>
-          <div className="plugin-structured-control">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={form.blockWriteOutsideWorkspace}
-              aria-label="拦截工作区目录外的文件写入"
-              className={`settings-switch ${form.blockWriteOutsideWorkspace ? "on" : ""}`}
-              onClick={() => onSyncAppSetting("blockWriteOutsideWorkspace", !form.blockWriteOutsideWorkspace)}
-            >
-              <span />
-            </button>
-          </div>
-        </div>
+        <FeatureToggle field="blockWriteOutsideWorkspace" label="拦截工作区目录外的文件写入" checked={form.blockWriteOutsideWorkspace}
+          onChange={next => onSyncAppSetting("blockWriteOutsideWorkspace", next)}>
+          禁止模型未经允许修改当前项目根目录以外的系统或个人文件
+        </FeatureToggle>
+
+        <FeatureToggle field="alwaysConfirmShell" label="终端命令执行前请求确认" checked={form.alwaysConfirmShell}
+          onChange={next => onSyncAppSetting("alwaysConfirmShell", next)}>
+          执行终端命令前先询问你，下方允许的命令前缀除外。
+        </FeatureToggle>
 
         <div className="plugin-structured-row">
           <div className="plugin-structured-copy">
-            <strong>终端命令执行前请求确认</strong>
-            <small>除下方白名单前缀外，执行 bash / PowerShell 命令前需人工批准</small>
-          </div>
-          <div className="plugin-structured-control">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={form.alwaysConfirmShell}
-              aria-label="终端命令执行前请求确认"
-              className={`settings-switch ${form.alwaysConfirmShell ? "on" : ""}`}
-              onClick={() => onSyncAppSetting("alwaysConfirmShell", !form.alwaysConfirmShell)}
-            >
-              <span />
-            </button>
-          </div>
-        </div>
-
-        <div className="plugin-structured-row">
-          <div className="plugin-structured-copy">
-            <strong>免确认安全命令前缀</strong>
-            <small>用逗号分隔只读或测试命令前缀（例如 git status, git diff, npm test）</small>
+            <strong>允许直接运行的命令前缀</strong>
+            <small>用逗号分隔。以这些内容开头的命令可跳过确认，请只添加你信任的命令。</small>
           </div>
           <div className="plugin-structured-control">
             <input
               className="plugin-structured-input mono"
-              placeholder="例如 git status, git diff, npm test"
+              aria-label="允许直接运行的命令前缀" data-settings-field="shellAllowPrefixes"
+              placeholder="例如 git status, git diff"
               value={form.shellAllowPrefixes}
               onChange={(event) => onSyncAppSetting("shellAllowPrefixes", event.target.value)}
             />
@@ -363,14 +260,5 @@ export function CoreCapabilityDrawer({
     );
   }
 
-  return (
-    <div className="plugin-structured-row">
-      <div className="plugin-structured-copy">
-        <strong>内置能力已就绪</strong>
-        <small>
-          该模块开箱即用，智能体会根据对话需求自动调用对应工具；如需调整右上角开关即可随时启停。
-        </small>
-      </div>
-    </div>
-  );
+  return null;
 }

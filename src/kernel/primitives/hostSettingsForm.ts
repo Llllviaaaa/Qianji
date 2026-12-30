@@ -14,9 +14,17 @@ import { describeError } from "../../lib/errors";
 import { useAppStore } from "../../store";
 import type { AppSettings } from "../../types";
 
+// Two pages can overlap when a pending edit is flushed during navigation. Serialize
+// their writes, applying only changed keys to the most recently saved settings.
+let formWrites = Promise.resolve();
+interface PendingChanges {
+  patch: Partial<AppSettings>;
+  listeners: Array<(saved: boolean) => void>;
+}
+
 export function useLiveAppSettingsForm(): {
   form: AppSettings;
-  update: <K extends keyof AppSettings>(key: K, value: AppSettings[K]) => void;
+  update: <K extends keyof AppSettings>(key: K, value: AppSettings[K]) => Promise<boolean>;
 } {
   const settings = useAppStore((s) => s.settings);
   const saveSettings = useAppStore((s) => s.saveSettings);
@@ -27,7 +35,7 @@ export function useLiveAppSettingsForm(): {
   }));
 
   const formRef = useRef<AppSettings>(form);
-  const pendingRef = useRef<AppSettings | null>(null);
+  const pendingRef = useRef<PendingChanges | null>(null);
   const inFlightRef = useRef(false);
   const flushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mountedRef = useRef(true);
@@ -46,11 +54,17 @@ export function useLiveAppSettingsForm(): {
     inFlightRef.current = true;
     try {
       while (pendingRef.current !== null) {
-        const snapshot = pendingRef.current;
+        const { patch, listeners } = pendingRef.current;
         pendingRef.current = null;
+        const write = formWrites.then(() => saveSettings({
+          ...DEFAULTS, ...useAppStore.getState().settings, ...patch, language: "zh-CN",
+        }));
+        formWrites = write.catch(() => undefined);
         try {
-          await saveSettings(snapshot);
+          await write;
+          listeners.forEach(resolve => resolve(true));
         } catch (error) {
+          listeners.forEach(resolve => resolve(false));
           useAppStore.getState().showToast(`保存设置失败：${describeError(error)}`, "error");
         }
       }
@@ -81,10 +95,15 @@ export function useLiveAppSettingsForm(): {
 
   const update = useCallback(
     <K extends keyof AppSettings>(key: K, value: AppSettings[K]) => {
-      const base = pendingRef.current ?? formRef.current;
-      const next: AppSettings = { ...DEFAULTS, ...base, [key]: value, language: "zh-CN" };
+      const pending = pendingRef.current;
+      const result = new Promise<boolean>(resolve => {
+        pendingRef.current = {
+          patch: { ...pending?.patch, [key]: value },
+          listeners: [...(pending?.listeners ?? []), resolve],
+        };
+      });
+      const next: AppSettings = { ...formRef.current, [key]: value, language: "zh-CN" };
       formRef.current = next;
-      pendingRef.current = next;
       setForm(next);
       if (flushTimerRef.current !== null) {
         clearTimeout(flushTimerRef.current);
@@ -93,6 +112,7 @@ export function useLiveAppSettingsForm(): {
         flushTimerRef.current = null;
         void drainQueue();
       }, 60);
+      return result;
     },
     [drainQueue],
   );

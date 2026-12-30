@@ -64,38 +64,25 @@ export function BotSettingsSecondaryPane({
     return (
       <div className="qj-bset-stack">
         <section className="qj-bset-group">
-          <div className="qj-bset-group-head">
-            <span className="qj-bset-group-title">{featuresOf(snapshot).liveView ? "Computer Use 独立沙箱与人工接管" : "独立浏览器与连接器"}</span>
-          </div>
           <div className="qj-bset-card">
+            {featuresOf(snapshot).liveView && <div className="qj-bset-row">
+              <div className="qj-bset-row-copy">
+                <div className="qj-bset-row-title"><MonitorPlay size={16} />查看分身的操作</div>
+                <div className="qj-bset-row-desc">需要登录或确认时，你可以接手操作。</div>
+              </div>
+              <button type="button" className="qj-bset-btn primary sm"
+                onClick={() => openBotLiveView(undefined, { returnToCurrent: true })}>
+                查看实时画面
+              </button>
+            </div>}
             <div className="qj-bset-row">
               <div className="qj-bset-row-copy">
-                <div className="qj-bset-row-title">
-                  <Globe size={14.5} className="qj-bset-inline-icon" />
-                  <span>独立浏览器会话隔离（仅用于长尾网页操作）</span>
-                </div>
-                <div className="qj-bset-row-desc">
-                  已启用的应用及自定义 MCP 服务通过 OAuth 或 MCP 协议连接。独立浏览器用于没有公开 API 的网页操作。
-                </div>
+                <div className="qj-bset-row-title"><Globe size={16} />连接常用应用</div>
+                <div className="qj-bset-row-desc">在连接器里授权应用或添加 MCP 服务，分身就可以直接使用它们。</div>
               </div>
-              <div className="qj-bset-inline-controls">
-                <button
-                  type="button"
-                  className="qj-bset-btn soft sm"
-                  onClick={() => openBotSettings("connectors")}
-                >
-                  <span>MCP 连接器目录</span>
-                  <ArrowRight size={12.5} />
-                </button>
-                {featuresOf(snapshot).liveView && (<button
-                  type="button"
-                  className="qj-bset-btn primary sm"
-                  onClick={() => openBotLiveView(undefined, { returnToCurrent: true })}
-                >
-                  <MonitorPlay size={13} />
-                  <span>查看实时画面</span>
-                </button>)}
-              </div>
+              <button type="button" className="qj-bset-btn soft sm" onClick={() => openBotSettings("connectors")}>
+                MCP 连接器目录 <ArrowRight size={13} />
+              </button>
             </div>
           </div>
         </section>
@@ -103,10 +90,10 @@ export function BotSettingsSecondaryPane({
         {browserEntries.length > 0 && (
           <section className="qj-bset-group">
             <div className="qj-bset-group-head">
-              <span className="qj-bset-group-title">扩展插件网页连接器</span>
+              <span className="qj-bset-group-title">需要网页登录的应用</span>
             </div>
             <div className="qj-conn-list">
-              {browserEntries.slice(0, 8).map((entry) => {
+              {browserEntries.map((entry) => {
                 const st = resolveConnectorState(entry, snapshot, ui.mcpStatus, mcpServers);
                 return (
                   <button
@@ -145,28 +132,28 @@ export function BotSettingsSecondaryPane({
     <div className="qj-bset-stack">
       <section className="qj-bset-group">
         <div className="qj-bset-group-head">
-          <span className="qj-bset-group-title">对外动作强制审批边界</span>
+          <span className="qj-bset-group-title">哪些操作需要批准</span>
         </div>
         <div className="qj-bset-card">
           <div className="qj-bset-row">
             <div className="qj-bset-row-copy">
-              <div className="qj-bset-row-title">本地只读检索与笔记沉淀</div>
-              <div className="qj-bset-row-desc">受控工作区 `/workspace` 内的分析、整理与草稿撰写自动执行不打断</div>
+              <div className="qj-bset-row-title">查找资料、整理笔记</div>
+              <div className="qj-bset-row-desc">分身可以在自己的工作区内查找资料、分析内容和写草稿。</div>
             </div>
             <span className="qj-conn-cap-badge allow">自动放行</span>
           </div>
           <div className="qj-bset-row">
             <div className="qj-bset-row-copy">
-              <div className="qj-bset-row-title">对外发信、推送代码与高敏命令</div>
+              <div className="qj-bset-row-title">发消息、推送代码等操作</div>
               <div className="qj-bset-row-desc">
-                任何邮件发送、IM 群发、Git 推送、删除外部文件均自动拦截并排入右侧「批准」栏
+                发送邮件、群发消息、推送代码或删除外部文件前，需要你先批准。
               </div>
             </div>
-            <span className="qj-conn-cap-badge ask">强制审批</span>
+            <span className="qj-conn-cap-badge ask">需要批准</span>
           </div>
           <div className="qj-bset-subbar between">
             <span className="qj-bset-muted-label">
-              当前共有 <strong>{snapshot.pendingApprovals.length}</strong> 项外部动作等待你的审批确认
+              {snapshot.pendingApprovals.length ? `有 ${snapshot.pendingApprovals.length} 项操作等你批准` : "暂无待批准的操作"}
             </span>
             <button
               type="button"
@@ -177,7 +164,7 @@ export function BotSettingsSecondaryPane({
               }}
             >
               <ShieldCheck size={13.5} />
-              <span>查看当前待批准项 ({snapshot.pendingApprovals.length})</span>
+              <span>查看审批列表</span>
             </button>
           </div>
         </div>
@@ -185,19 +172,16 @@ export function BotSettingsSecondaryPane({
 
       <section className="qj-bset-group">
         <div className="qj-bset-group-head">
-          <span className="qj-bset-group-title">已连接应用权限策略</span>
-          <button
-            type="button"
-            className="qj-bset-text-link"
-            onClick={() => openBotSettings("connectors")}
-          >
-            <span>连接器目录</span>
-            <ArrowRight size={12.5} />
-          </button>
+          <span className="qj-bset-group-title">应用权限</span>
+          {connectedApps.length > 0 && (
+            <button type="button" className="qj-bset-text-link" onClick={() => openBotSettings("connectors")}>
+              管理连接器 <ArrowRight size={13} />
+            </button>
+          )}
         </div>
         {connectedApps.length === 0 ? (
           <div className="qj-bset-card qj-bset-empty-card">
-            <span>暂未连接外部应用，授权后可在此逐个检视与调整读写权限。</span>
+            <span>还没有连接应用。连接后，可以在这里调整每个应用的读写权限。</span>
             <button
               type="button"
               className="qj-bset-btn soft sm"

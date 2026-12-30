@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Context } from "@deepseek-ai/cordis";
-import { callHostRpc, useActiveSession, useHostRpcQuery } from "@qianji/client";
+import { callHostRpc, openSettingsPage, useActiveSession, useHostRpcQuery } from "@qianji/client";
 import type { SlotComponentProps, SlotPropsOf } from "@qianji/client-slots";
 import {
   LoaderCircle,
@@ -71,111 +71,94 @@ export function PermissionToolCallCard({ call, state }: ToolCallProps) {
   );
 }
 
+const permissionPage = "plugin:feature:builtin:permission";
+
 export function PermissionGrantsSettingsSection({ page }: SettingsSectionProps) {
-  const activeSession = useActiveSession();
-  const sessionId = activeSession.sessionId?.trim() ?? "";
+  const sessionId = useActiveSession().sessionId?.trim() ?? "";
+  if (page !== permissionPage && page !== "general") return null;
+  return <SavedGrants key={sessionId} sessionId={sessionId} shortcut={page === "general"} />;
+}
+
+function SavedGrants({ sessionId, shortcut }: { sessionId: string; shortcut: boolean }) {
   const [busy, setBusy] = useState(false);
-
-  const shouldRender = page === "plugins" || page === "general";
-  const { data, refetch } = useHostRpcQuery<PermissionInspectResult>(
-    "permissionPlugin.inspect",
-    sessionId !== "" ? { sessionId } : {},
-    { enabled: shouldRender },
+  const [confirm, setConfirm] = useState<string>();
+  const [failure, setFailure] = useState(false);
+  const { data, error, loading, refetch } = useHostRpcQuery<PermissionInspectResult>(
+    "permissionPlugin.inspect", sessionId ? { sessionId } : {},
   );
-
-  if (!shouldRender) return null;
-
-  const sessionGrants = data?.sessionGrants ?? [];
-  const alwaysRules = data?.alwaysRules ?? [];
-
-  if (page === "general" && sessionGrants.length === 0 && alwaysRules.length === 0) {
-    return null;
+  const grants = [
+    ...(data?.sessionGrants ?? []).map(item => ({ ...item, temporary: true })),
+    ...(data?.alwaysRules ?? []).map(item => ({ ...item, temporary: false })),
+  ];
+  if (shortcut) {
+    if (!grants.length) return null;
+    return (
+      <section className="qj-settings-shortcut" data-qj-plugin="permission">
+        <div>
+          <strong>已保存的授权</strong>
+          <p>当前有 {grants.length} 条记录。可以到权限审批中查看或撤销。</p>
+        </div>
+        <button type="button" className="secondary-button" onClick={() => openSettingsPage(permissionPage)}>
+          查看权限审批
+        </button>
+      </section>
+    );
   }
 
-  const revokeSession = async (grantId?: string) => {
-    if (sessionId === "" || busy) return;
+  const revoke = async (id: string, temporary: boolean) => {
+    // Empty ids select the bulk endpoints. Only revoke the explicitly selected rule.
+    if (busy || !id.trim() || (temporary && !sessionId)) return;
     setBusy(true);
+    setFailure(false);
     try {
-      await callHostRpc("permissionPlugin.revokeSessionGrant", {
-        sessionId,
-        ...(grantId === undefined ? {} : { grantId }),
-      });
+      if (temporary) await callHostRpc("permissionPlugin.revokeSessionGrant", { sessionId, grantId: id });
+      else await callHostRpc("permissionPlugin.removeAlwaysRule", { ruleId: id });
+      setConfirm(undefined);
       await refetch();
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const removeAlways = async (ruleId?: string) => {
-    if (busy) return;
-    setBusy(true);
-    try {
-      await callHostRpc("permissionPlugin.removeAlwaysRule", ruleId === undefined ? {} : { ruleId });
-      await refetch();
+    } catch {
+      setFailure(true);
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <section
-      className="settings-layered-section settings-plugin-section"
-      data-qj-plugin="permission"
-      data-testid="permission-grants-settings-section"
-    >
-      <div className="qj-perm-settings">
-        <div className="qj-perm-settings-head">
-          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-            <ShieldCheck size={15} style={{ color: "var(--qj-brand-primary)" }} />
-            <strong style={{ fontSize: "13px" }}>会话临时授权与持久允许规则</strong>
-          </div>
-          <button type="button" className="qj-perm-btn" disabled={busy} onClick={() => void refetch()}>
-            <RefreshCw size={12} />
-            <span>刷新</span>
-          </button>
-        </div>
-
-        {sessionGrants.length === 0 && alwaysRules.length === 0 ? (
-          <div style={{ fontSize: "12px", color: "var(--qj-text-secondary)" }}>
-            暂无已记录的「本会话允许」或「始终允许」规则。在工具审批弹窗中点击对应按钮即可在此集中查看或撤销。
-          </div>
-        ) : (
-          <div className="qj-perm-rule-list">
-            {sessionGrants.map((item) => (
-              <div key={item.id} className="qj-perm-rule-row">
-                <span>
-                  <strong>[本会话]</strong> {item.label}
-                </span>
-                <button
-                  type="button"
-                  className="qj-perm-btn is-danger"
-                  disabled={busy}
-                  onClick={() => void revokeSession(item.id)}
-                >
-                  <Trash2 size={12} />
-                  <span>撤销</span>
-                </button>
-              </div>
-            ))}
-            {alwaysRules.map((item) => (
-              <div key={item.id} className="qj-perm-rule-row">
-                <span>
-                  <strong>[始终允许]</strong> {item.label}
-                </span>
-                <button
-                  type="button"
-                  className="qj-perm-btn is-danger"
-                  disabled={busy}
-                  onClick={() => void removeAlways(item.id)}
-                >
-                  <Trash2 size={12} />
-                  <span>移除</span>
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
+    <section className="qj-perm-settings" data-qj-plugin="permission" data-testid="permission-grants-settings-section">
+      <div className="qj-perm-settings-head">
+        <h2 tabIndex={-1} data-settings-field="permission-grants">已保存的授权</h2>
+        <button type="button" className="qj-perm-btn" disabled={busy || loading} onClick={() => {
+          setConfirm(undefined);
+          setFailure(false);
+          void refetch();
+        }}>
+          <RefreshCw size={14} />
+          刷新
+        </button>
       </div>
+      {error ? <p role="alert">无法刷新授权记录，请稍后重试。</p>
+        : failure ? <p role="alert">撤销失败，请刷新记录后重试。</p>
+        : loading ? <p role="status">正在读取授权记录…</p>
+        : !grants.length ? <p>还没有已保存的授权。审批时选择「本会话允许同类」或「始终允许」后，可以在这里撤销。</p>
+        : <p>撤销会立即生效，下一次操作将按当前权限重新判断。</p>}
+      {grants.map(({ id, label, temporary }) => {
+        const key = (temporary ? "session:" : "always:") + id;
+        const pending = confirm === key;
+        const scope = temporary ? "本次对话" : "始终允许";
+        return (
+          <div key={key} className="qj-perm-rule-row">
+            <div><span>{scope}</span><strong>{label}</strong></div>
+            <div>
+              {pending && <button type="button" className="qj-perm-btn" disabled={busy}
+                onClick={() => setConfirm(undefined)}>取消</button>}
+              <button type="button" className="qj-perm-btn is-danger" disabled={busy || !!error || !id.trim()}
+                aria-label={(pending ? "确认撤销" : "撤销") + " " + scope + " " + label}
+                onClick={() => { if (pending) void revoke(id, temporary); else setConfirm(key); }}>
+                {!pending && <Trash2 size={13} />}{pending ? "确认撤销" : "撤销"}
+              </button>
+            </div>
+          </div>
+        );
+      })}
     </section>
   );
 }

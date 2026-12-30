@@ -60,6 +60,7 @@ export interface HostSettingsPageFactoryProps {
   readonly cwd?: string;
   readonly onClose?: () => void;
   readonly initialExpandPluginId?: string;
+  readonly featurePage?: string;
   readonly hideDefaultPreferences?: boolean;
 }
 
@@ -114,6 +115,7 @@ declare module "@qianji/client-slots" {
 // Only fetch a secondary screen after its factory wins the corresponding slot.
 const ModelsPage = lazy(() => import("../../components/ModelsPage").then(m => ({ default: m.ModelsPage })));
 const PluginsHubPage = lazy(() => import("../../components/PluginsHubPage").then(m => ({ default: m.PluginsHubPage })));
+const FeatureSettingsPage = lazy(() => import("../../components/plugins/FeatureSettingsPage").then(m => ({ default: m.FeatureSettingsPage })));
 const PluginsSettingsPanel = lazy(() => import("../../components/PluginsSettingsPanel").then(m => ({ default: m.PluginsSettingsPanel })));
 const ScheduledTasksPage = lazy(() => import("../../components/ScheduledTasksPage").then(m => ({ default: m.ScheduledTasksPage })));
 const AppearancePage = lazy(() => import("../../components/settings/AppearanceSettingsPage").then(m => ({ default: m.AppearancePage })));
@@ -152,6 +154,13 @@ function HostPluginsSettingsFactory(
 ): ReactElement {
   const { form, update } = useLiveAppSettingsForm();
   const storeCwd = useAppStore((s) => s.cwd);
+  if (props.featurePage) {
+    const cwd = props.cwd ?? storeCwd;
+    return loadingPage(createElement(FeatureSettingsPage, {
+      key: JSON.stringify([cwd, props.featurePage]), page: props.featurePage, cwd, form, update,
+      onClose: props.onClose,
+    }));
+  }
   return loadingPage(createElement(PluginsSettingsPanel, {
     cwd: props.cwd ?? storeCwd,
     form,

@@ -1,7 +1,7 @@
 {
   "name": "quick-prompts",
   "version": "0.1.0",
-  "description": "新会话首页快捷指令胶囊：默认不显示，可开启架构梳理、缺陷排查、Git 变更审查预设，或添加自定义开场提示词。",
+  "description": "在项目首页选择常用指令，或添加自己的开场提示词。",
   "author": "千机",
   "keywords": ["提示词", "快捷指令"],
   "market": {
@@ -14,7 +14,7 @@
     "targets": ["agent"],
     "id": "quick-prompts",
     "name": "首页快捷指令",
-    "description": "可开关与自定义的新会话首页快捷指令胶囊，支持「点击回填」或「一键立即发送」。",
+    "description": "自定义新对话的快捷按钮，选择填入输入框或直接发送。",
     "client": "./client.tsx",
     "contributes": {
       "slots": ["home.quickActions"]
@@ -30,29 +30,40 @@
     "configSchema": {
       "type": "object",
       "properties": {
-        "sendImmediately": {
-          "type": "boolean",
-          "description": "点击快捷胶囊后直接发起对话（关闭则回填到输入框待你补充）"
-        },
-        "showArchitecture": {
-          "type": "boolean",
-          "description": "显示「梳理项目架构」预设胶囊"
-        },
-        "showBugHunt": {
-          "type": "boolean",
-          "description": "显示「排查潜在缺陷」预设胶囊"
-        },
-        "showGitReview": {
-          "type": "boolean",
-          "description": "显示「审查未提交变更」预设胶囊"
-        },
         "customLabel": {
           "type": "string",
-          "description": "自定义快捷胶囊按钮标题（留空则不显示）"
+          "title": "自定义按钮名称",
+          "default": "",
+          "examples": ["例如，整理本周进展"]
         },
         "customPrompt": {
           "type": "string",
-          "description": "自定义快捷胶囊对应的提示词模板"
+          "title": "指令内容",
+          "description": "填写名称和内容后，首页会多出一个快捷按钮。",
+          "default": "",
+          "format": "textarea",
+          "examples": ["根据本周的提交记录，列出已完成的工作、遇到的问题和下一步计划。"]
+        },
+        "sendImmediately": {
+          "type": "boolean",
+          "title": "点击后直接发送",
+          "description": "关闭时先把指令填入输入框，你可以修改后再发送。",
+          "default": false
+        },
+        "showArchitecture": {
+          "type": "boolean",
+          "title": "梳理项目架构",
+          "default": true
+        },
+        "showBugHunt": {
+          "type": "boolean",
+          "title": "排查潜在缺陷",
+          "default": true
+        },
+        "showGitReview": {
+          "type": "boolean",
+          "title": "审查未提交变更",
+          "default": true
         }
       }
     }

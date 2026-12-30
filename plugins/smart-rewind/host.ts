@@ -39,7 +39,7 @@ export function apply(ctx: Context): void {
         async execute(_rawArgs, env) {
           const methods = ctx.rpc.methods();
           const note = ["list", "diff", "restore"].every((key) => methods.includes("checkpoint." + key))
-            ? "" : "代码检查点插件未运行，仍可回退对话。恢复代码功能请在扩展插件中启用 checkpoints。\n\n";
+            ? "" : "代码快照不可用，仍可回退对话。要恢复文件，请在设置中搜索「代码快照」并启用。\n\n";
           if (!env.sessionId) {
             return { output: note + "当前对话尚未开始，发送消息后即可使用 `/rewind` 或双击 `Esc` 回退任意轮次。" };
           }

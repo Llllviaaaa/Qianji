@@ -3,8 +3,8 @@ import { SlotHost } from "@qianji/client-slots";
 import { BOT_CONNECTOR_PLUGIN_IDS, type BotConnectorPluginKey } from "@qianji/protocol";
 import { availableConnectors, connectorKeys, connectorRoute } from "./botConnectorPlugins";
 import { adapterConfigured } from "./botDirectConnectors";
-import { botDataStore, useBotSnapshot, useBotUiState } from "./botUiAtoms";
-import { closeBotConnectorDrilldown } from "./botUiActions";
+import { botDataStore, useBotSnapshot } from "./botUiAtoms";
+import { useConnectorBack } from "./ConnectorDraft";
 import { FeishuChannel, ImapChannel, ProcessSensor, TelegramChannel } from "./BotChannelSections";
 import { BotLocalCalendar } from "./BotLocalCalendar";
 import { DirectConnectorForm } from "./DirectConnectorForm";
@@ -13,8 +13,8 @@ import { installAccountSections } from "./BotAccountSections";
 const slot = "bot.connector.sections";
 
 function LocalCalendar({ ctx }: { readonly ctx?: Context }) {
-  const { connectorOriginTab } = useBotUiState();
-  return <BotLocalCalendar ctx={ctx} onBack={() => closeBotConnectorDrilldown(connectorOriginTab)} />;
+  const back = useConnectorBack();
+  return <BotLocalCalendar ctx={ctx} onBack={back} />;
 }
 
 const sections = {

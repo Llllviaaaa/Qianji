@@ -165,7 +165,7 @@ export function VirtualServerConsole({ ctx }: { readonly ctx?: Context }): React
           <div className="qj-bset-card">
             <div className="qj-bset-row">
               <div className="qj-bset-row-copy">
-                <div className="qj-bset-row-title">Bot 的运行环境</div>
+                <div className="qj-bset-row-title">分身的运行环境</div>
                 <div className="qj-bset-row-desc">{envSummary}</div>
               </div>
               <div className="qj-bset-inline-controls">
@@ -387,8 +387,8 @@ export function VirtualServerConsole({ ctx }: { readonly ctx?: Context }): React
                   </div>
                   <div className="qj-bset-row-desc">
                     {sandboxMode === "sandboxed"
-                      ? "限制文件写入在分身工作区内，拦截敏感凭据路径，并启用进程级轻量沙箱"
-                      : "解除工作区目录围栏与进程沙箱限制，可读写本机任意路径并继承完整环境变量"}
+                      ? "只允许分身在工作区内写文件，限制访问密钥等敏感内容。"
+                      : "分身可以读写本机任意路径，并使用当前账户的全部环境变量。"}
                   </div>
                 </div>
                 <div
@@ -422,7 +422,7 @@ export function VirtualServerConsole({ ctx }: { readonly ctx?: Context }): React
               <div className="qj-bset-row">
                 <div className="qj-bset-row-copy">
                   <div className="qj-bset-row-title">本机操作审批方式</div>
-                  <div className="qj-bset-row-desc">控制 Bot 在本机执行命令或工作区外写入前是否先请求确认</div>
+                  <div className="qj-bset-row-desc">分身要运行命令或在工作区外写文件时，是否先询问你。</div>
                 </div>
                 <div
                   className="qj-cs-perm-seg"
