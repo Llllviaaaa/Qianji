@@ -1,6 +1,9 @@
+import { useSyncExternalStore } from "react";
 import { ArrowRight, X } from "lucide-react";
 import { useFrontendService } from "@qianji/client";
+import { clientSlotsRegistry } from "@qianji/client-slots";
 import type { PluginInfo } from "@qianji/protocol";
+import { listSidebarPages } from "../../builtin-plugins/core-sidebar/sidebarPins";
 import { describeFeature, featurePageId, forBotOnly, isCoreFeature } from "../../builtin-plugins/core-settings/featureCatalog";
 import { describeError } from "../../lib/errors";
 import { requestOpenSettings } from "../../lib/shellBridge";
@@ -60,7 +63,9 @@ function FeatureBody({ cwd, plugin, state, form, update, onClose }: Props & {
   const status = statusState(plugin, error);
   const label = feature?.label ?? plugin.name;
   const notice = state.notice;
-  const relatedLink = plugin.tier === "builtin" && <RelatedFeature plugin={plugin} plugins={state.pluginsQuery.data ?? []} />;
+  const relatedLink = plugin.tier === "builtin"
+    ? <RelatedFeature plugin={plugin} plugins={state.pluginsQuery.data ?? []} />
+    : plugin.enabled && <ExtensionPages id={plugin.id} />;
   const toggle = core && plugin.id === "sandbox" ? "启用 Windows 命令沙箱"
     : core && plugin.id === "prompt-context" ? "启用技能和项目上下文"
     : core && plugin.id === "memory" ? "启用记忆功能"
@@ -70,7 +75,7 @@ function FeatureBody({ cwd, plugin, state, form, update, onClose }: Props & {
     : core && plugin.id === "memory" ? "关闭后暂停使用所有记忆，保留已保存的内容。"
     : core ? "更改开关后自动保存。"
     : graphical ? "开关立即生效。下方的选项需点击「保存更改」。"
-    : "开关立即生效。只有插件说明要求填写额外参数时，才需要打开高级设置。";
+    : "开关立即生效。插件未提供单独的设置表单。";
   return (
     <article className="qj-feature" data-feature-id={plugin.id} aria-label={label + "设置"}>
       {plugin.canDisable !== false && !(core && plugin.id === "hooks" && plugin.enabled) && (
@@ -120,6 +125,19 @@ function FeatureBody({ cwd, plugin, state, form, update, onClose }: Props & {
       {graphical && relatedLink}
     </article>
   );
+}
+
+function ExtensionPages({ id }: { id: string }) {
+  const navigation = useFrontendService("navigationService");
+  useSyncExternalStore(clientSlotsRegistry.subscribe, clientSlotsRegistry.getVersion, clientSlotsRegistry.getVersion);
+  const pages = listSidebarPages(clientSlotsRegistry).filter(page => page.pluginId === id);
+  if (!navigation || !pages.length) return null;
+  return pages.map(page => (
+    <button key={page.id} type="button" className="qj-feature-link" onClick={() => navigation.openPluginPage(page.id)}>
+      <span><strong>打开{page.label}</strong><small>前往插件页面，查看功能和使用选项。</small></span>
+      <ArrowRight size={16} aria-hidden="true" />
+    </button>
+  ));
 }
 
 const related: Record<string, { id: string; description: string }> = {

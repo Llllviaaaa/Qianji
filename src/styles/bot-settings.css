@@ -11,26 +11,11 @@
 /* ── 1. Page chrome: the bar above a section, with actions and the connector crumb ─────── */
 
 .qj-bset-page {
+  container: bot-settings / inline-size;
   display: flex;
   flex-direction: column;
   gap: 16px;
   min-width: 0;
-}
-
-.qj-bset-page-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px;
-  min-width: 0;
-}
-
-.qj-bset-page-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-left: auto;
 }
 
 .qj-bset-crumb-bar {
@@ -81,37 +66,6 @@
   white-space: nowrap;
 }
 
-.qj-bset-head-cta {
-  height: 30px;
-  padding: 0 11px;
-  border-radius: var(--qj-radius-pill);
-  border: 1px solid var(--qj-border-default);
-  background: var(--qj-bg-subtle);
-  color: var(--qj-text-primary);
-  font-size: var(--qj-fs-xs);
-  font-weight: 500;
-  white-space: nowrap;
-  display: inline-flex;
-  align-items: center;
-  gap: 5.5px;
-  cursor: pointer;
-  transition: background-color 130ms ease, color 130ms ease, transform 110ms ease;
-}
-
-.qj-bset-head-cta:hover {
-  background: var(--qj-bg-hover);
-}
-
-.qj-bset-head-cta:active {
-  transform: scale(0.97);
-}
-
-.qj-bset-head-cta.accent {
-  border-color: color-mix(in srgb, var(--qj-brand-primary) 34%, var(--qj-border-default));
-  background: var(--qj-brand-soft);
-  color: var(--qj-brand-primary);
-}
-
 /* ── 2. Section Groups, Layered Cards, Rows & Form Primitives ──────────── */
 
 .qj-bset-stack {
@@ -119,12 +73,6 @@
   flex-direction: column;
   gap: 20px;
   min-width: 0;
-}
-
-.qj-bset-stack-sm {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
 }
 
 .qj-bset-group {
@@ -136,6 +84,7 @@
 
 .qj-bset-group-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
@@ -223,6 +172,7 @@
 }
 
 .qj-bset-row-copy {
+  overflow-wrap: anywhere;
   flex: 1 1 auto;
   min-width: 0;
 }
@@ -508,6 +458,64 @@
   min-width: 0;
 }
 
+.qj-bset-channel-meta > div {
+  min-width: 0;
+}
+
+.qj-bset-page .qj-conn-input:focus-visible,
+.qj-config-dialog .qj-conn-input:focus-visible {
+  border-color: var(--qj-brand-primary);
+  outline: 3px solid var(--qj-brand-soft);
+}
+
+.qj-conn-form {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.qj-conn-form .qj-conn-seg-tabs {
+  justify-self: start;
+  max-width: 100%;
+}
+
+.qj-conn-form .qj-bset-inline-controls > input {
+  flex: 1;
+  min-width: 0;
+}
+
+.qj-conn-form .qj-feature-more[open] .qj-conn-grid-2 {
+  margin-block: 10px;
+}
+
+.qj-conn-form [role="alert"] {
+  color: var(--qj-status-danger);
+}
+
+.qj-conn-form .qj-conn-field {
+  gap: 6px;
+  font-size: var(--qj-fs-sm);
+  color: var(--qj-text-primary);
+  min-width: 0;
+}
+
+.qj-conn-form .qj-conn-input {
+  font-size: var(--qj-fs-sm);
+  min-height: 36px;
+}
+
+.qj-conn-form .qj-conn-hint {
+  margin: 0;
+  font-size: var(--qj-fs-xs);
+  line-height: 1.55;
+}
+
+.qj-conn-form .qj-muse-modal-foot {
+  padding-top: 4px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
 .qj-bset-doc-card {
   padding: 14px 16px;
   border-radius: var(--qj-radius-lg);
@@ -538,8 +546,32 @@
   background: var(--qj-bg-surface);
 }
 
+.qj-conn-search-row input {
+  min-width: 0;
+}
+
+.qj-conn-search-row .qj-connector-search:focus-within {
+  border-color: var(--qj-brand-primary);
+  box-shadow: 0 0 0 3px var(--qj-brand-soft);
+}
+
+.qj-bset-page .qj-conn-row-sub {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+
+.qj-bset-page .qj-conn-row-name {
+  overflow-wrap: anywhere;
+}
+
+.qj-bset-docs {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 275px), 1fr));
+}
+
 .qj-conn-toolbar-actions {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
@@ -741,19 +773,52 @@
   padding-top: 4px;
 }
 
-@media (max-width: 780px) {
-  
-  .qj-bset-grid-2 {
+/* The sidebar, display scale and dialog view can all narrow a settings pane. */
+@container bot-settings (max-width: 550px) {
+  .qj-bset-grid-2,
+  .qj-conn-grid-2,
+  .qj-conn-featured-grid {
     grid-template-columns: 1fr;
   }
+
   .qj-conn-search-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .qj-conn-search-row .qj-connector-search {
+    flex: 0 0 34px;
+  }
+
+  .qj-bset-row:has(> :is(.qj-bset-input, .qj-bset-inline-controls, .qj-bset-select, .qj-cs-perm-seg)),
+  .qj-bset-empty-card {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 9px;
+  }
+
+  .qj-bset-row > .qj-bset-input,
+  .qj-bset-row > .qj-bset-select {
+    width: 100%;
+  }
+
+  .qj-bset-inline-controls,
+  .qj-bset-row-top {
+    max-width: 100%;
     flex-wrap: wrap;
+  }
+}
+
+@container bot-settings (max-width: 370px) {
+  .qj-bset-row:has(> .qj-bset-btn) {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 9px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .qj-bset-btn,
-  .qj-bset-head-cta,
   .qj-gcred-guide-caret {
     animation: none;
     transition: none;

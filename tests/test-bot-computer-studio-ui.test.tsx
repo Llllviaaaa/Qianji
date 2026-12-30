@@ -327,7 +327,7 @@ describe("Bot Remote Desktop & Local Sandbox Modes UI", () => {
     openBotModal("settings", "server");
     const localHtml = harness.renderHtml();
     expect(localHtml).toContain("运行环境");
-    expect(localHtml).toContain("Bot 的运行环境");
+    expect(localHtml).toContain("分身的运行环境");
     expect(localHtml).toContain("本地电脑 · 沙箱模式");
     expect(localHtml).toContain('data-testid="vserver-manage-btn"');
     expect(localHtml).not.toContain('data-testid="vserver-setup-local-btn"');

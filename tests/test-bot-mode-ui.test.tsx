@@ -429,7 +429,7 @@ describe("Bot Mode Frontend Microkernel & 1:1 Muse Integration", () => {
     expect(localServerHtml).toContain('data-bot-settings-current="server"');
     expect(localServerHtml).toContain("分身");
     expect(localServerHtml).toContain("运行环境");
-    expect(localServerHtml).toContain("Bot 的运行环境");
+    expect(localServerHtml).toContain("分身的运行环境");
     expect(localServerHtml).toContain('data-testid="vserver-manage-btn"');
     expect(localServerHtml).toContain("这台电脑");
     expect(localServerHtml).toContain("沙箱模式");
@@ -508,7 +508,7 @@ describe("Bot Mode Frontend Microkernel & 1:1 Muse Integration", () => {
     const customMcpHtml = harness.renderHtml();
     expect(customMcpHtml).toContain('data-testid="bot-custom-mcp-sheet"');
     expect(customMcpHtml).toContain("添加自定义 MCP 服务器");
-    expect(customMcpHtml).toContain("OAuth 2.1 自动网页授权");
+    expect(customMcpHtml).toContain("浏览器登录 (OAuth 2.1)");
 
     // The Bot's pages sit in the app's Settings under 分身, with one sidebar and no window of their own.
     const pageSettingsHtml = harness.renderHtml();

@@ -616,6 +616,41 @@
   gap: 6px;
 }
 
+@container bot-settings (max-width: 680px) {
+  .qj-settings-avatar-pick {
+    align-items: stretch;
+    flex-direction: column;
+    padding: 14px;
+    gap: 12px;
+  }
+
+  .qj-settings-avatar-stage {
+    align-self: center;
+    width: 100%;
+    height: 108px;
+  }
+
+  .qj-settings-avatar-stage > * {
+    scale: .68;
+  }
+}
+
+@container bot-settings (max-width: 439px) {
+  .qj-settings-character-row {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .qj-settings-state-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container bot-settings (max-width: 299px) {
+  .qj-settings-character-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 /* ── 7. Micro-Motion & Reduced Motion ────────────────────────────────────── */
 
 @keyframes qj-speech-float-in {

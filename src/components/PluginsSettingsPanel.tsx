@@ -16,6 +16,8 @@ import { initialMarketView } from "./plugins/pluginMarket";
 import { PluginMarketPanel } from "./plugins/PluginMarketPanel";
 import type { PluginFilter } from "./plugins/pluginHelpers";
 import { PluginsEmptyHub } from "./plugins/PluginsEmptyHub";
+import { contributedSettings } from "../builtin-plugins/core-settings/settingsEntries";
+import { PluginSettingsDirectory, settingsDirectory } from "./plugins/PluginSettingsDirectory";
 import { BuiltinPluginsDisclosure } from "./plugins/BuiltinPluginsDisclosure";
 import { PluginsHeaderBar } from "./plugins/PluginsHeaderBar";
 import { usePluginsPanelState } from "./plugins/usePluginsPanelState";
@@ -91,12 +93,7 @@ export function PluginsSettingsPanel({
   );
   const settingsPages = useMemo(() => {
     void slotsVersion;
-    const pages = new Map<string, string>();
-    for (const entry of clientSlotsRegistry.getEntries("settings.pages")) {
-      const page = entry.keys?.map(key => key.trim()).find(key => key && key !== "*");
-      if (page && !pages.has(entry.pluginId)) pages.set(entry.pluginId, page);
-    }
-    return pages;
+    return contributedSettings(clientSlotsRegistry.getEntries("settings.pages"));
   }, [slotsVersion]);
 
   useEffect(() => {
@@ -105,6 +102,8 @@ export function PluginsSettingsPanel({
     card?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
   }, [initialExpandPluginId, state.pluginsQuery.isPending]);
 
+  const directory = useMemo(() => settingsDirectory(state.pluginsQuery.data ?? [], settingsPages, state.search),
+    [state.pluginsQuery.data, settingsPages, state.search]);
   const isSearching = state.search.trim() !== "";
   const builtinCount = state.bundledList.length + state.systemList.length;
   const builtinOpen = isSearching || state.systemExpanded;
@@ -114,7 +113,7 @@ export function PluginsSettingsPanel({
     if (linkedBuiltin) state.setSystemExpanded(true);
   });
   const currentTrust = state.trustQuery.data?.current;
-  const showTrustCard = currentTrust !== undefined && (
+  const showTrustCard = state.filter !== "settings" && currentTrust !== undefined && (
     currentTrust.hasProjectPlugins || currentTrust.hasProjectConfig || currentTrust.trusted ||
     state.filter === "workspace"
   );
@@ -122,6 +121,7 @@ export function PluginsSettingsPanel({
 
   const filterTabs: ReadonlyArray<{ id: PluginFilter; label: string; count: number }> = [
     { id: "all", label: "全部", count: state.counts.all },
+    { id: "settings", label: "可设置", count: directory.reduce((n, group) => n + group.items.length, 0) },
     { id: "user", label: "已安装", count: state.counts.user },
     { id: "workspace", label: "项目级", count: state.counts.workspace },
   ];
@@ -132,7 +132,7 @@ export function PluginsSettingsPanel({
   const showGroupHeadings = visibleGroups.length > 1 || (state.filter === "all" && builtinCount > 0);
 
   const renderCard = (plugin: PluginInfo, compactSystem = false) => {
-    const dedicatedPage = settingsPages.get(plugin.id);
+    const dedicatedPage = settingsPages.find(page => page.contributedBy === plugin.id)?.id;
     return (
       <PluginCard
         key={`${plugin.tier}:${plugin.id}`}
@@ -224,6 +224,8 @@ export function PluginsSettingsPanel({
               <span>读取插件列表失败：{describeError(state.pluginsQuery.error)}</span>
               <button type="button" className="plugin-ghost-btn" onClick={() => void state.pluginsQuery.refetch()}>重试</button>
             </div>
+          ) : state.filter === "settings" ? (
+            <PluginSettingsDirectory groups={directory} reset={() => { state.setFilter("all"); state.setSearch(""); }} />
           ) : state.installedList.length === 0 && state.coreList.length === 0 && builtinCount === 0 ? (
             <PluginsEmptyHub
               cwd={cwd}

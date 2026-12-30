@@ -18,12 +18,26 @@ import {
 } from "lucide-react";
 import { useBotRpcService, useFrontendService } from "@qianji/client";
 import { Dialog, Switch } from "@qianji/client-primitives";
-import type { PluginInfo } from "@qianji/protocol";
-import { openBotConnector, patchBotUi, useBotUiState } from "./botStore";
+import { sanitizePreviewUrl, type PluginInfo } from "@qianji/protocol";
+import { openBotConnector, useBotUiState } from "./botStore";
 import { PluginConfigSchemaForm, configProblem, hasPrivateConfig, hasRenderableConfigSchema } from "./PluginConfigFields";
 import { useBotPluginList } from "./useBotPluginList";
 
-type FilterTab = "bot-capable" | "bot-active" | "connectors";
+type FilterTab = "bot-capable" | "bot-active" | "connectors" | "settings";
+
+function hasEditor(plugin: PluginInfo) {
+  return (plugin.configSchema !== undefined || plugin.tier !== "builtin") && plugin.canDisable !== false;
+}
+
+const commonNames: Record<string, string> = {
+  "diagram-viewer": "图表显示 Mermaid PlantUML",
+  "web-preview": "网页预览 预览网址 默认网址 本地预览",
+  "bot-email": "外部邮箱 邮件 IMAP SMTP QQ 163 Outlook",
+  "bot-feishu": "飞书 群机器人 群消息",
+  "bot-telegram": "Telegram 聊天 机器人",
+  "bot-ics-calendar": "本地日历 订阅",
+  "bot-meeting-notes": "会议纪要目录 文件夹",
+};
 
 export function BotPluginConfigModal({
   pluginId,
@@ -49,7 +63,10 @@ export function BotPluginConfigModal({
   const workspace = useFrontendService("workspaceService", ctx);
   const graphical = hasRenderableConfigSchema(configSchema);
   const [values, setValues] = useState<Record<string, unknown>>(initialConfig ?? {});
-  const problem = configProblem(configSchema, values);
+  const preview = values.defaultPreviewUrl;
+  const problem = pluginId === "web-preview" && graphical && typeof preview === "string" && preview && !sanitizePreviewUrl(preview)
+    ? "请使用可预览的 http:// 或 https:// 地址。"
+    : configProblem(configSchema, values);
   const [rawJson, setRawJson] = useState(() => JSON.stringify(initialConfig ?? {}, null, 2));
   const [revealed, setRevealed] = useState(false);
   const sensitive = !graphical && hasPrivateConfig(configSchema, initialConfig ?? {});
@@ -67,7 +84,7 @@ export function BotPluginConfigModal({
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!rpcService || problem || busy || discard) return;
+    if (!rpcService || problem || busy || discard || !dirty) return;
     setError("");
     setBusy(true);
     try {
@@ -134,7 +151,7 @@ export function BotPluginConfigModal({
             <button type="button" className="qj-soft-btn qj-conn-pill-btn" onClick={onClose}>放弃更改</button>
           </div> : <div key="edit" className="qj-conn-modal-foot">
             <button type="button" className="qj-soft-btn qj-conn-pill-btn" disabled={busy} onClick={closeEditor}>取消</button>
-            <button type="submit" aria-keyshortcuts="Control+s Meta+s" disabled={busy || !!problem || !rpcService} className="qj-primary-pill-btn qj-conn-pill-btn">
+            <button type="submit" aria-keyshortcuts="Control+s Meta+s" aria-disabled={!dirty || undefined} disabled={busy || !!problem || !rpcService} className="qj-primary-pill-btn qj-conn-pill-btn">
               {busy ? "正在保存…" : "保存并生效"}
             </button>
           </div>}
@@ -207,8 +224,15 @@ export function BotPluginsSettingsPane({ ctx }: { readonly ctx?: Context }): Rea
   const filtered = userFacing.filter((p) => {
     const targets = p.targets ?? ["agent", "bot"];
     if (!targets.includes("bot")) return false;
-    if (needle && ![p.id, p.name, p.description, ...(p.connectors ?? []).map(item => item.name)]
+    if (needle && ![p.id, p.name, p.description, commonNames[p.id], ...(p.connectors ?? []).map(item => item.name)]
       .join(" ").toLowerCase().includes(needle)) return false;
+    if (tab === "settings") {
+      if (hasEditor(p)) return true;
+      const adapter = connectorKey(p.id);
+      if (adapter) return p.enabled && p.scopes?.bot && mounted[adapter] &&
+        p.status === "active" && (adapter !== "processes" || flags.patrol);
+      return p.enabled && p.scopes?.bot && p.status === "active" && connectorsOf(p).length > 0;
+    }
     if (tab === "bot-active") return p.enabled && p.scopes?.bot === true;
     if (tab === "connectors") {
       return (p.connectors?.length ?? 0) > 0 || connectorsOf(p).length > 0 ||
@@ -234,6 +258,7 @@ export function BotPluginsSettingsPane({ ctx }: { readonly ctx?: Context }): Rea
         <div className="qj-connector-cat-pills" role="tablist" aria-label="插件筛选">
           {([
             ["bot-capable", "全部插件"],
+            ["settings", "可设置"],
             ["bot-active", "已在分身启用"],
             ["connectors", "含连接器插件"],
           ] as const).map(([id, label]) => (
@@ -308,12 +333,7 @@ export function BotPluginsSettingsPane({ ctx }: { readonly ctx?: Context }): Rea
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                   <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                     {adapter && ready && !needsPatrol && (
-                      <button type="button" className="qj-soft-btn qj-conn-pill-btn" onClick={() => {
-                        if (adapter === "processes") patchBotUi({ settingsTab: "general" });
-                        else if (adapter === "feishu" || adapter === "telegram" || adapter === "email") {
-                          patchBotUi({ settingsTab: "channels" });
-                        } else openBotConnector(connectorRoute(adapter), "plugins");
-                      }}>
+                      <button type="button" className="qj-soft-btn qj-conn-pill-btn" onClick={() => openBotConnector(connectorRoute(adapter), "plugins")}>
                         连接设置 <ArrowUpRight size={12} />
                       </button>
                     )}
@@ -330,7 +350,7 @@ export function BotPluginsSettingsPane({ ctx }: { readonly ctx?: Context }): Rea
                     ))}
                   </div>
                   <div style={{ display: "flex", gap: 6 }}>
-                    {(p.configSchema || p.tier !== "builtin") && p.canDisable !== false && (
+                    {hasEditor(p) && (
                       <button type="button" className="qj-soft-btn qj-conn-pill-btn" onClick={() => setEditingPlugin(p)}>
                         <Settings2 size={12} />
                         <span>设置</span>
@@ -343,7 +363,7 @@ export function BotPluginsSettingsPane({ ctx }: { readonly ctx?: Context }): Rea
                         onClick={() => void rpcService?.call("plugin.reload", { id: p.id }).then(() => load())}
                       >
                         <RefreshCw size={12} />
-                        <span>热重载</span>
+                        <span>重新加载</span>
                       </button>
                     )}
                   </div>
@@ -356,6 +376,12 @@ export function BotPluginsSettingsPane({ ctx }: { readonly ctx?: Context }): Rea
         {rpcService && !failed && filtered.length === 0 && (
           <div className="qj-soft-empty" role="status">
             {!plugins ? "正在读取分身插件…" : needle ? "没有匹配的分身插件，试试其他关键词。" : "此分类下暂时没有插件。"}
+            {plugins && (needle || tab !== "bot-capable") && (
+              <button type="button" className="qj-bset-text-link" onClick={() => {
+                setSearch("");
+                setTab("bot-capable");
+              }}>查看全部插件</button>
+            )}
           </div>
         )}
       </div>

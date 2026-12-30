@@ -48,7 +48,8 @@
 .settings-nav-scroll .settings-nav-group-count { background: transparent; font-weight: 400; padding-inline: 2px; }
 .settings-nav-scroll .settings-nav-group-meta { gap: 3px; }
 .settings-nav-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.settings-nav-scroll.is-searching > button { height: auto; min-height: 34px; padding-block: 6px; }
+.settings-nav-scroll.is-searching > button,
+.settings-nav-scroll button:has(.settings-nav-name small) { height: auto; min-height: 34px; padding-block: 6px; }
 .settings-nav-name small { display: block; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; font-size: var(--qj-fs-2xs); color: var(--qj-text-secondary); }
 .settings-nav-match { margin: 4px 8px 8px; font-size: var(--qj-fs-xs); line-height: 1.6; color: var(--qj-text-secondary); }
 .settings-nav-scroll button:focus-visible { outline-offset: -2px; }
@@ -282,6 +283,39 @@
 .qj-feature-preview svg { width: 14px; height: 14px; flex: none; }
 .qj-feature-preview small { font-size: var(--qj-fs-xs); }
 .qj-feature-preview > div:last-child { margin-bottom: 0; }
+.qj-diagram-example > div { gap: 16px; align-items: stretch; }
+.qj-diagram-example figure { margin: 0; flex: 1 1 184px; min-width: 0; }
+.qj-diagram-example figcaption {
+  font-size: var(--qj-fs-xs);
+  color: var(--qj-text-secondary);
+  margin-bottom: 6px;
+}
+.qj-diagram-example code, .qj-flow-example, .qj-sequence-example {
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.qj-diagram-example code { font-size: var(--qj-fs-xs); overflow-wrap: anywhere; }
+.qj-diagram-example span { border-radius: var(--qj-radius-sm); font-size: var(--qj-fs-xs); }
+.qj-flow-example span:last-child { background: var(--qj-brand-soft); }
+.qj-sequence-example b {
+  position: relative;
+  min-width: 48px;
+  font-size: var(--qj-fs-xs);
+  text-align: center;
+  font-weight: 400;
+  padding-bottom: 3px;
+  border-bottom: 1px solid var(--qj-text-secondary);
+}
+.qj-sequence-example b::after {
+  content: "";
+  position: absolute;
+  bottom: -1px;
+  right: 0;
+  border-bottom: 5px solid var(--qj-text-secondary);
+  border-left: 7px solid transparent;
+}
 .qj-cost-example {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

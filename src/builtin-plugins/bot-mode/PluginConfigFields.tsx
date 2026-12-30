@@ -81,6 +81,28 @@ function titleOf(key: string, prop: JsonSchemaProperty): string {
   return key.replace(/([a-z\d])([A-Z])/g, "$1 $2").replace(/[-_]+/g, " ").replace(/^[a-z]/, c => c.toUpperCase());
 }
 
+function numericHint(prop: JsonSchemaProperty, secret: boolean) {
+  const lower = typeof prop.exclusiveMinimum === "number" ? "大于 " + prop.exclusiveMinimum :
+    typeof prop.minimum === "number" ? "最小 " + prop.minimum : "";
+  const upper = typeof prop.maximum === "number" ? "最大 " + prop.maximum : "";
+  const range = lower && upper && typeof prop.exclusiveMinimum !== "number"
+    ? `可填 ${prop.minimum} 至 ${prop.maximum}` : [lower, upper].filter(Boolean).join("，");
+  const initial = !secret && typeof prop.default === "number" ? "默认 " + prop.default : "";
+  return [range, initial].filter(Boolean).join("，");
+}
+
+const optionLabels = new Map([
+  ["standard", "标准"], ["strict", "严格"], ["paranoid", "最严格"],
+  ["auto", "自动"], ["always", "始终"], ["never", "从不"], ["off", "关闭"], ["on", "开启"],
+]);
+
+function optionTitle(prop: JsonSchemaProperty, option: string | boolean | number, index: number) {
+  const label = Array.isArray(prop.enumNames) ? prop.enumNames[index] : undefined;
+  if (typeof label === "string" && label.trim()) return label;
+  const translated = typeof option === "string" && optionLabels.get(option);
+  return translated ? `${translated}（${option}）` : String(option);
+}
+
 function fieldError(prop: JsonSchemaProperty, value: unknown, required: boolean): string | undefined {
   if (value === undefined) return required ? "请填写此项" : undefined;
   if (value === null && Array.isArray(prop.type) && prop.type.includes("null")) return;
@@ -170,7 +192,8 @@ export function PluginConfigSchemaForm({
         const options = Array.isArray(prop.enum) && prop.enum.length ? prop.enum : undefined;
         const numeric = type === "number" || type === "integer";
         const secret = isPrivate(key, prop);
-        const hint = typeof prop.description === "string" ? prop.description : "";
+        const description = typeof prop.description === "string" ? prop.description.trim() : "";
+        const hint = description || (numeric && !options ? numericHint(prop, secret) : "");
         // Older extensions describe a line-oriented value in the label but only declare "string".
         const lines = /每行一个|一行一个|每行一项|one .{0,24}per line/i.test(label + " " + hint);
         const multiline = !secret && (prop.format === "textarea" || lines ||
@@ -205,8 +228,7 @@ export function PluginConfigSchemaForm({
               }}>
                 {index < 0 && <option value="-1" disabled>请选择</option>}
                 {options.map((option, i) => <option key={i} value={String(i)}>
-                  {Array.isArray(prop.enumNames) && typeof prop.enumNames[i] === "string"
-                    ? prop.enumNames[i] : String(option)}
+                  {optionTitle(prop, option, i)}
                 </option>)}
               </select>
             ) : type === "boolean" ? (

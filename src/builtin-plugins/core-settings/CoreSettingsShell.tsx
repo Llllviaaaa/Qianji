@@ -37,6 +37,7 @@ import {
 } from "@qianji/client-slots";
 import { Button, Dialog } from "@qianji/client-primitives";
 import { CoreSettingsNav, type SettingsNavEntry } from "./CoreSettingsNav";
+import { contributedSettings } from "./settingsEntries";
 import { isFeaturePage } from "./featureCatalog";
 import { useFeaturePages } from "./useFeaturePages";
 import { resolveSlotRegistry } from "./resolveSlotRegistry";
@@ -53,7 +54,7 @@ export const BUILTIN_SETTINGS_PAGE_META: readonly BuiltinSettingsPageMeta[] = [
   { id: "general", label: "通用", heading: "通用", subtitle: "常规偏好、默认工作区、发送快捷键与运行行为", wide: false },
   { id: "appearance", label: "外观", heading: "外观", subtitle: "定制主题、界面显示比例、字体与消息阅读密度", wide: false },
   { id: "providers", label: "模型", heading: "模型与密钥", subtitle: "配置模型提供商、API 密钥、默认模型与思考强度", wide: false },
-  { id: "plugins", label: "插件", heading: "扩展插件", subtitle: "安装、更新或停用插件。点击插件旁的「设置」可以调整它的使用方式。", wide: true },
+  { id: "plugins", label: "插件", heading: "扩展插件", subtitle: "在「可设置」里按功能查找选项，或直接在左侧搜索设置。", wide: true },
   {
     id: "slots",
     label: "槽位接管",
@@ -247,35 +248,14 @@ export function CoreSettingsShell({
 
   const extensionNav = useMemo<SettingsNavEntry[]>(() => {
     void registryVersion;
-    const items: SettingsNavEntry[] = [];
-    const knownIds = new Set<string>([...BUILTIN_PAGE_ID_SET, "plugin:slots"]);
-    for (const entry of registry.getEntries("settings.pages")) {
-      for (const rawKey of entry.keys ?? []) {
-        const key = rawKey.trim();
-        if (key === "" || key === "*" || knownIds.has(key)) continue;
-        knownIds.add(key);
-        const meta = entry.meta;
-        const label = meta?.label ?? (key.startsWith("plugin:") ? key.slice("plugin:".length) : key);
-        items.push({
-          id: key,
-          label,
-          heading: meta?.heading ?? label,
-          subtitle: meta?.subtitle ?? "",
-          icon: meta?.icon ?? <Boxes {...ICON_PROPS} />,
-          wide: meta?.wide === true,
-          contributedBy: entry.pluginId,
-          ...(meta?.group === undefined ? {} : { group: meta.group }),
-        });
-      }
-    }
-    return items;
+    return contributedSettings(registry.getEntries("settings.pages"));
   }, [registry, registryVersion]);
 
   const featureNav = useFeaturePages(resolvedCtx, cwd, extensionNav, open);
   if (!open) return null;
 
   const strippedRequested = pluginSettingsPageId(requestedPage);
-  const allNavItems = [...allBuiltinMeta, ...featureNav, ...extensionNav];
+  const allNavItems = [...allBuiltinMeta, ...featureNav];
   // A shortcut belongs to the installed plugin even if a project or user copy replaces the built-in.
   const activeOwner = requestedPage.match(/^plugin:feature:active:(.+)$/)?.[1];
   const activeMeta =
@@ -310,7 +290,7 @@ export function CoreSettingsShell({
           shownPage={shownPage}
           shortcutLabel={themeState?.shortcutSettings ?? "Ctrl+,"}
           builtinNav={builtinNav}
-          extensionNav={[...featureNav, ...extensionNav]}
+          extensionNav={featureNav}
           searchOnly={allBuiltinMeta.filter(item => item.id === "slots")}
           onSelectPage={(next, field) => {
             const go = () => {

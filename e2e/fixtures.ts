@@ -52,7 +52,9 @@ export async function openBotView(page: Page, id: string): Promise<void> {
 export async function expectBotViews(page: Page, expected: Record<string, 0 | 1>): Promise<void> {
   const more = page.locator('[data-bot-nav="more"]');
   await more.dispatchEvent("click");
-  await expect(page.getByRole("menu", { name: "Bot 更多菜单" })).toHaveCount(1);
+  // This helper checks live registrations while settings makes the workspace inert.
+  const behindSettings = await page.locator(".workspace-shell[inert]").count() === 1;
+  await expect(page.getByRole("menu", { name: "Bot 更多菜单", includeHidden: behindSettings })).toHaveCount(1);
   for (const [id, count] of Object.entries(expected)) {
     await expect(page.locator(`[data-bot-nav="${id}"]`)).toHaveCount(count);
   }

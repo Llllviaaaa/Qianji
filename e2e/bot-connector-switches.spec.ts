@@ -95,8 +95,13 @@ test("disabling a connector in a second window tears down only that form and nev
     await manager.toggle("bot-email", true);
     await email.click();
     await expect(password).toHaveValue("");
-    await app.getByRole("button", { name: "关闭弹窗" }).click();
+    await app.getByRole("dialog", { name: "连接外部邮箱" }).getByRole("button", { name: "关闭对话框" }).click();
     await ui.tab("connectors");
+    const leave = app.getByRole("dialog", { name: "还有未保存的更改" });
+    await leave.getByRole("button", { name: "继续编辑" }).click();
+    await expect(telegram.getByLabel("Telegram Chat ID")).toHaveValue("local draft");
+    await ui.tab("connectors");
+    await leave.getByRole("button", { name: "放弃更改" }).click();
     await ui.row("builtin:custom_webhook").click();
     await app.getByRole("button", { name: "配置 Webhook" }).click();
     await expect(app.getByLabel("Webhook URL")).toBeVisible();

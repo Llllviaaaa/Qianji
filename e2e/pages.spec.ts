@@ -133,8 +133,13 @@ test("a full page shares the rail; settings covers the window and hands it back"
   // marks it as the current page. 返回应用 hands back the page that was open underneath.
   await rail("设置").click();
   await expect(app.getByTestId("core-settings-shell")).toBeVisible();
-  await expect(rail("设置")).toHaveAttribute("aria-current", "page");
-  await expect(rail("扩展插件")).not.toHaveAttribute("aria-current", "page");
+  // The covered rail keeps its selection but stays out of the tab order and accessibility tree.
+  const covered = app.locator(".workspace-shell[inert] .pid-rail");
+  await expect(rail("设置")).toHaveCount(0);
+  await expect(covered.getByRole("button", { name: "设置", exact: true, includeHidden: true }))
+    .toHaveAttribute("aria-current", "page");
+  await expect(covered.getByRole("button", { name: "扩展插件", exact: true, includeHidden: true }))
+    .not.toHaveAttribute("aria-current", "page");
   const settingsBox = await app.getByTestId("core-settings-backdrop").boundingBox();
   expect(settingsBox?.x).toBe(0);
   await app.getByRole("button", { name: "返回应用" }).click();

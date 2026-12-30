@@ -15,11 +15,20 @@ import { BotConnectorDetailView } from "./BotConnectorDetailView";
 import { ConnectorBrandIcon } from "./BotConnectorLogos";
 import { NativeConnectorSection } from "./BotNativeConnectorSections";
 import { AccountSection } from "./BotAccountSections";
-import { directConnectorEntries } from "./botDirectConnectors";
+import { focusedConnector, directConnectorEntries } from "./botDirectConnectors";
 import { BotCustomMcpSheet } from "./BotCustomMcpSheet";
 import { patchBotUi, useBotSnapshot, useBotUiState } from "./botStore";
 import { closeBotConnectorDrilldown } from "./botUiActions";
 import { refreshBotConnectorCatalog } from "./botFeatureRpc";
+
+/** The overview should never include credentials, request parameters or program arguments. */
+function publicAddress(address: string) {
+  try {
+    return new URL(address).origin;
+  } catch {
+    return "请检查服务器地址";
+  }
+}
 
 type FilterCat = "all" | ConnectorCategoryId;
 
@@ -51,8 +60,7 @@ export function BotConnectorsConsole({ ctx }: { readonly ctx?: Context }): React
 
   const handleConnectorBack = () => closeBotConnectorDrilldown(ui.connectorOriginTab);
 
-  const direct = directConnectorEntries(snapshot);
-  const selected = direct.find(item => item.id === ui.activeConnectorId);
+  const selected = focusedConnector(snapshot, ui.activeConnectorId);
   if (selected) {
     return <NativeConnectorSection adapter={selected.key} ctx={ctx} />;
   }
@@ -67,6 +75,7 @@ export function BotConnectorsConsole({ ctx }: { readonly ctx?: Context }): React
     return (
       <BotCustomMcpSheet
         ctx={ctx}
+        key={srvId}
         existingServer={found}
         existingStatus={st}
         onBack={handleConnectorBack}
@@ -100,6 +109,7 @@ export function BotConnectorsConsole({ ctx }: { readonly ctx?: Context }): React
   }));
 
   const onlineIds = new Set(mcpStatus.filter((item) => item.connected).map((item) => item.id));
+  const direct = directConnectorEntries(snapshot);
   const directRows = direct.filter(item => (category === "all" || item.category === category)
     && (scopeTab === "available" || item.connected)
     && (item.name + " " + item.key + " " + item.description).toLowerCase().includes(q));
@@ -140,7 +150,7 @@ export function BotConnectorsConsole({ ctx }: { readonly ctx?: Context }): React
             <input
               type="text"
               aria-label="搜索连接器"
-              placeholder="搜索应用、插件连接器或自定义 MCP…"
+              placeholder="搜索应用或 MCP 服务"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
@@ -310,9 +320,9 @@ export function BotConnectorsConsole({ ctx }: { readonly ctx?: Context }): React
                     <div className="qj-conn-row-copy">
                       <div className="qj-conn-row-title-line">
                         <span className="qj-conn-row-name">{srv.name}</span>
-                        <span className="qj-conn-row-perm">{srv.transport === "http" ? "Remote MCP" : "STDIO"}</span>
+                        <span className="qj-conn-row-perm">{srv.transport === "http" ? "远程地址" : "本地程序"}</span>
                       </div>
-                      <div className="qj-conn-row-sub">{srv.url || `${srv.command} ${srv.args.join(" ")}`}</div>
+                      <div className="qj-conn-row-sub">{srv.transport === "http" ? publicAddress(srv.url) : srv.command}</div>
                     </div>
                     <div className="qj-conn-row-right">
                       <span className={`qj-conn-action-chip${st?.connected ? " connected" : ""}`}>

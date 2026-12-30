@@ -160,6 +160,10 @@
   border-top: 1px solid var(--qj-border-subtle);
   padding-top: 14px;
 }
+.qj-config-dialog button[aria-disabled="true"] {
+  opacity: .5;
+  cursor: default;
+}
 .qj-config-dialog [role="alert"] {
   color: var(--qj-status-danger);
   overflow-wrap: anywhere;
@@ -175,7 +179,38 @@
   .plugins-groups .plugin-card-desc { -webkit-line-clamp: 3; }
   .plugins-groups .plugin-bento-card > :is(.qj-config-editor, .plugin-inline-alert, .qj-plugin-info) { grid-column: 1 / -1; }
 }
-@media (max-width: 850px) {
+@container bot-settings (max-width: 560px) {
   .qj-bot-plugin-heading > div:last-child label > span { display: none; }
   .qj-bot-plugin-row .qj-conn-row-title-line { flex-wrap: wrap; }
+}
+
+.qj-settings-directory { display: grid; gap: 18px; padding: 8px 0; container-type: inline-size; }
+.qj-settings-directory h2 { margin: 0 0 4px; font: 600 var(--qj-fs-sm)/1.6 var(--font-ui); color: var(--qj-text-secondary); }
+.qj-settings-directory section > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 22px; }
+.qj-settings-directory button {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+  padding: 10px 8px;
+  min-height: 42px;
+  border: 0;
+  background: transparent;
+  border-radius: var(--qj-radius-sm);
+  text-align: left;
+  font: 500 var(--qj-fs-md)/1.45 var(--font-ui);
+  color: var(--qj-text-primary);
+  cursor: pointer;
+}
+.qj-settings-directory button:hover, .qj-settings-directory button:focus-visible { background: var(--qj-bg-hover); }
+.qj-settings-directory button:focus-visible { outline-offset: -2px; }
+.qj-settings-directory button > span { flex: 1; overflow-wrap: anywhere; }
+.qj-settings-directory button > :is(svg, small) { flex: none; color: var(--qj-text-secondary); }
+.qj-settings-directory button > small { font-size: var(--qj-fs-xs); font-weight: 400; }
+.qj-settings-directory button > svg:last-child { color: var(--qj-text-muted); }
+@container (max-width: 670px) {
+  .qj-settings-directory section > div { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 8px; }
+}
+@container (max-width: 390px) {
+  .qj-settings-directory section > div { grid-template-columns: minmax(0, 1fr); }
 }

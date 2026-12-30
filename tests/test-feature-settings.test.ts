@@ -3,6 +3,7 @@ import { join } from "node:path";
 import type { PluginInfo } from "@qianji/protocol";
 import { describe, expect, it } from "vitest";
 import { searchSettings, type SettingsNavEntry } from "../src/builtin-plugins/core-settings/CoreSettingsNav";
+import { contributedSettings, pluginSettings } from "../src/builtin-plugins/core-settings/settingsEntries";
 import { describeFeature, featureSearch, featurePageId, features, isCoreFeature } from "../src/builtin-plugins/core-settings/featureCatalog";
 import { configProblem, hasPrivateConfig, hasRenderableConfigSchema } from "../src/components/plugins/PluginConfigSchemaForm";
 import { serverDraft, validateServer } from "../src/components/plugins/mcpServerDraft";
@@ -17,6 +18,25 @@ function plugin(id: string, extra: Partial<PluginInfo> = {}): PluginInfo {
 }
 
 describe("feature discovery", () => {
+  it("names a duplicate page and indexes the extension's public fields without creating a second form", () => {
+    const extra = plugin("notes", {
+      tier: "user", name: "项目笔记", description: "SSH 工作区",
+      config: { limit: 12345 }, configSchema: { properties: {
+        limit: { type: "integer", title: "提示压缩的估算阈值", default: 54321 },
+      } },
+    });
+    const pages = contributedSettings([{ pluginId: extra.id, keys: ["plugin:notes"], meta: { label: "记忆" } }]);
+    const nav = pluginSettings([plugin("memory"), extra], pages);
+    expect(nav.map(item => item.heading)).toEqual(["记忆", "记忆 · 项目笔记"]);
+    expect(nav[1]?.sourceLabel).toBe("项目笔记");
+    expect(searchSettings(nav, "记忆")[0]?.id).toBe("plugin:feature:builtin:memory");
+    for (const query of ["项目笔记", "ssh", "压缩阈值"]) {
+      expect(searchSettings(nav, query).map(item => item.id)).toEqual(["plugin:notes"]);
+    }
+    expect(searchSettings(nav, "12345")).toEqual([]);
+    expect(searchSettings(nav, "54321")).toEqual([]);
+  });
+
   it("indexes help and field titles, never defaults, saved values or personal folders", () => {
     const info = plugin("extension", {
       tier: "user", dir: "D:/private-example/path", config: { apiKey: "saved-value" },
