@@ -16,20 +16,32 @@ export function menuTop(trigger: HTMLElement): number {
   return (trigger.getBoundingClientRect().bottom - box.top) / (scale || 1) + 2;
 }
 
-/** Placed below its trigger, moved up when it would leave the sidebar. */
-export function SidebarMenu(props: {
-  readonly label: string;
-  readonly top: number;
-  readonly children: ReactNode;
-}): ReactElement {
+/** Keep a long menu inside its actual positioning container, including after a resize. */
+export function useSidebarMenuPosition(top: number) {
   const ref = useRef<HTMLDivElement | null>(null);
   useLayoutEffect(() => {
     const menu = ref.current;
     // The sidebar it is positioned against, not the section it is written in.
     const host = (menu?.offsetParent as HTMLElement | null) ?? menu?.parentElement;
     if (!menu || !host) return;
-    menu.style.top = `${Math.max(8, Math.min(props.top, host.clientHeight - menu.offsetHeight - 8))}px`;
-  });
+    const position = () => {
+      menu.style.top = `${Math.max(8, Math.min(top, host.clientHeight - menu.offsetHeight - 8))}px`;
+    };
+    position();
+    const observer = new ResizeObserver(position);
+    observer.observe(host);
+    observer.observe(menu);
+    return () => observer.disconnect();
+  }, [top]);
+  return ref;
+}
+
+export function SidebarMenu(props: {
+  readonly label: string;
+  readonly top: number;
+  readonly children: ReactNode;
+}): ReactElement {
+  const ref = useSidebarMenuPosition(props.top);
   return (
     <div ref={ref} className="qj-chan-menu" role="menu" aria-label={props.label} style={{ top: props.top }}>
       {props.children}

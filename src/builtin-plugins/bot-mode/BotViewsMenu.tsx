@@ -1,6 +1,7 @@
 /** The `⋯` menu of the Bot on screen: its other views, its settings, and the Bot itself. */
 import type { ReactElement } from "react";
 import { patchBotUi, openBotConnector, openBotModal, type BotRailView } from "./botStore";
+import { useSidebarMenuPosition } from "./BotSidebarMenus";
 import type { BotMenuView } from "./botMenuViews";
 
 export function BotViewsMenu(props: {
@@ -14,6 +15,7 @@ export function BotViewsMenu(props: {
   readonly onArchive?: () => void;
   readonly onDelete?: () => void;
 }): ReactElement {
+  const ref = useSidebarMenuPosition(props.top);
   const from = (open: () => void) => () => {
     props.onStage();
     open();
@@ -23,7 +25,7 @@ export function BotViewsMenu(props: {
     act();
   };
   return (
-    <div className="qj-bot-more-popover" role="menu" aria-label="分身更多菜单" style={{ top: props.top }}>
+    <div ref={ref} className="qj-bot-more-popover" role="menu" aria-label="分身更多菜单" style={{ top: props.top }}>
       {props.items.map(({ id, label, Icon }) => (
         <button
           key={id}

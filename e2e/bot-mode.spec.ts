@@ -2,6 +2,34 @@ import { showBotList, enterBot, expect, test, textReply, openBotView } from "./f
 
 const shots = process.env.QJ_SHOTS;
 
+test("the roster menu and the empty chat fit after resizing, including the last menu action", async ({ app }, info) => {
+  await app.setViewportSize({ width: 1430, height: 945 });
+  await enterBot(app);
+  const more = app.locator('[data-bot-nav="more"]');
+  const menu = app.getByRole("menu", { name: "分身更多菜单" });
+  await more.click();
+  await expect(menu).toBeVisible();
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 810, height: 540 }]) {
+    await app.setViewportSize(viewport);
+    await expect(menu).toBeInViewport({ ratio: 0.999 });
+    await expect.poll(() => menu.evaluate(node => {
+      const rail = node.closest("[data-slot='sidebar']")?.getBoundingClientRect();
+      const box = node.getBoundingClientRect();
+      return !!rail && box.top >= rail.top && box.bottom <= rail.bottom && node.clientHeight > 150;
+    })).toBe(true);
+  }
+  await expect(app.getByTestId("bot-hero-character")).toBeInViewport({ ratio: 0.99 });
+  await expect(app.getByTestId("bot-hero-task-deck")).toBeInViewport({ ratio: 0.99 });
+  await expect(app.locator("#muse-msg-input")).toBeInViewport();
+  const preferences = menu.getByRole("menuitem", { name: /分身设置/ });
+  await preferences.scrollIntoViewIfNeeded();
+  await expect(preferences).toBeInViewport();
+  await app.screenshot({ path: info.outputPath("compact-menu.png") });
+  await preferences.click();
+  await expect(menu).toHaveCount(0);
+  await expect(app.locator(".settings-page")).toHaveAttribute("data-active-settings-page", "bot:general");
+});
+
 test("Agent ⇄ Bot 1:1 Muse layout matches Agent palette, opens Side-Chat drawer, wires Virtual Server & Spaces CRUD, and completes bidirectional handoff", async ({
   app,
   harness,
