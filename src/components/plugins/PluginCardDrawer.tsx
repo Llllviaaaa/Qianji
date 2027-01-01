@@ -8,7 +8,8 @@ import { pluginClient } from "../../lib/pluginClient";
 import { queryKeys } from "../../lib/queries";
 import { configProblem, hasPrivateConfig, hasRenderableConfigSchema, PluginConfigSchemaForm } from "./PluginConfigSchemaForm";
 import { pluginOutcome } from "./pluginOutcomes";
-import { FeaturePreview, incompletePrompt } from "./FeaturePreview";
+import { FeaturePreview } from "./FeaturePreview";
+import { promptIssue, QuickPromptsEditor } from "./QuickPromptsEditor";
 
 type Config = Record<string, unknown>;
 
@@ -93,7 +94,7 @@ export function PluginCardDrawer({ plugin, cwd, busy, advancedOnly, stale, saveB
     : plugin.id === "web-preview" && !external && typeof value.defaultPreviewUrl === "string"
       && value.defaultPreviewUrl && !sanitizePreviewUrl(value.defaultPreviewUrl)
       ? "请使用可预览的 http:// 或 https:// 地址。"
-      : configProblem(schema, value) ?? (prompt && dirty ? incompletePrompt(value) : undefined);
+      : configProblem(schema, value) ?? (prompt && dirty ? promptIssue(value) : undefined);
   const outcome = save.data && pluginOutcome(save.data.plugin, "设置已保存。");
   const error = (dirty && problem) || (save.isError ? describeError(save.error) : outcome?.kind === "error" && outcome.text);
   const sensitive = hasPrivateConfig(schema, value ?? plugin.config ?? {});
@@ -126,10 +127,11 @@ export function PluginCardDrawer({ plugin, cwd, busy, advancedOnly, stale, saveB
       }}>
       {graphical && schema && <>
         {!external && <FeaturePreview id={plugin.id} value={value ?? plugin.config ?? {}} schema={schema} />}
-        <PluginConfigSchemaForm pluginId={plugin.id} schema={schema} value={value ?? plugin.config ?? {}}
+        {prompt ? <QuickPromptsEditor schema={schema} disabled={locked || !value} value={value ?? plugin.config ?? {}}
+          change={next => edit(stringify(next))} /> : <PluginConfigSchemaForm pluginId={plugin.id} schema={schema} value={value ?? plugin.config ?? {}}
           disabled={locked || !value} showErrors={dirty}
           pickDirectory={workspace ? () => workspace.pickFolder({ select: false }) : undefined}
-          onChange={next => edit(stringify(next))} />
+          onChange={next => edit(stringify(next))} />}
       </>}
       {graphical ? (
         <details className="qj-feature-more" onToggle={event => { if (!event.currentTarget.open) setRevealed(false); }}>

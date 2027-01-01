@@ -37,7 +37,7 @@ declare module "@qianji/client-slots" {
 }
 ```
 
-Qianji ships **47 canonical core slots** (`CoreSlotMap` & `CORE_SLOT_SPECS` in `src/kernel/slots/coreSlotMap.ts`). Query the live hierarchical tree anytime via `qianji_inspect(topic: "slot_tree")`:
+Qianji ships **48 canonical core slots** (`CoreSlotMap` & `CORE_SLOT_SPECS` in `src/kernel/slots/coreSlotMap.ts`). Query the live hierarchical tree anytime via `qianji_inspect(topic: "slot_tree")`:
 
 | Area (Count) | Slot Keys (`kind` / `scope`) |
 | :--- | :--- |
@@ -45,11 +45,11 @@ Qianji ships **47 canonical core slots** (`CoreSlotMap` & `CORE_SLOT_SPECS` in `
 | **Sidebar (6)** | `sidebar.header` (`single`/`root`), `sidebar.nav` (`list`/`root`), `sidebar.threads` (`single`/`root`), `sidebar.sessionRow` (`chain`/`root`), `sidebar.sections` (`list`/`root`), `sidebar.footer` (`single`/`root`) |
 | **Home (3)** | `home.hero` (`single`/`root`), `home.quickActions` (`list`/`root`), `home.sections` (`list`/`root`) |
 | **Conversation (11)** | `conversation.header` (`list`/`session`), `conversation.transcript` (`single`/`session`), `conversation.turn` (`chain`/`session`), `conversation.message` (`chain`/`session`), `conversation.message.actions` (`list`/`session`), `conversation.thinking` (`chain`/`session`), `conversation.toolCall` (`keyed`/`session`), `conversation.markdown.codeBlock` (`keyed`/`session`), `conversation.turnFooter` (`list`/`session`), `conversation.composerDock` (`single`/`session-maybe`), `conversation.approvalDialog` (`chain`/`session`) |
-| **Composer (6)** | `composer.main` (`chain`/`session-maybe`), `composer.banners` (`list`/`session-maybe`), `composer.attachments` (`single`/`session-maybe`), `composer.input` (`single`/`session-maybe`), `composer.toolbar` (`list`/`session-maybe`), `composer.status` (`list`/`session-maybe`) |
+| **Composer (7)** | `composer.main` (`chain`/`session-maybe`), `composer.banners` (`list`/`session-maybe`), `composer.attachments` (`single`/`session-maybe`), `composer.input` (`single`/`session-maybe`), `composer.projectActions` (`list`/`session-maybe`), `composer.toolbar` (`list`/`session-maybe`), `composer.status` (`list`/`session-maybe`) |
 | **Workbench (7)** | `workbench.moreActions` (`list`/`session-maybe`), `workbench.topbarControls` (`list`/`session-maybe`), `workbench.tilingGrid` (`single`/`session-maybe`), `workbench.panes` (`keyed`/`session-maybe`), `workbench.fileViewer` (`keyed`/`session-maybe`), `workbench.inspector.sections` (`list`/`session-maybe`), `workbench.bottom.tabs` (`keyed`/`session-maybe`) |
 | **Settings & Hub (4)** | `settings.shell` (`single`/`root`), `settings.pages` (`keyed`/`root`), `settings.sections` (`list`/`root`), `hub.pages` (`keyed`/`root`) |
 
-The 47 canonical core slots are always defined. The Bot entry plugin also declares two optional keyed slots at root scope. Query `qianji_inspect(topic: "client_slots")` and read `clientSlots.featureSlots` for the route keys and owning plugins.
+The 48 canonical core slots are always defined. The Bot entry plugin also declares two optional keyed slots at root scope. Query `qianji_inspect(topic: "client_slots")` and read `clientSlots.featureSlots` for the route keys and owning plugins.
 
 - **`bot.connector.sections`** renders matching cards on a connector's settings page. Register third-party cards by connector ID. Props are `{ connectorId, pluginId?, connected }`. The first-party adapters use separate keys `local-ics` and `builtin:<key>` for the other eight entries in `BOT_CONNECTOR_PLUGIN_IDS`. These built-in views follow `bot.getSnapshot().connectorPlugins`. The process sensor also needs the patrol feature. A native adapter and an external connector with a similar name can be enabled independently.
 - **`bot.feature.views`** renders a single matching view while its Bot Host feature is available. Register by `view` and read `{ view, cwd? }`. The keys are `feed`, `ideas`, `goals`, `spaces`, `space-list`, `files`, `file-preview`, `patrol`, `schedule`, `soul`, `memory`, `inbox`, `live-card`, `live-view` and `desktop-viewer`. A failed override falls back to the built-in view. The Bot Host advertises availability in `bot.getSnapshot().features`. Disabling a feature removes its built-in contribution and closes its active view.
@@ -231,7 +231,7 @@ Query live rules and active overrides anytime via `qianji_inspect(topic: "slot_o
 2. **Slot Election Precedence & Governance UI**:
    - Competing candidates on `single`, `chain`, or `keyed` slots resolve strictly by:
      `slotOverrides > workspace > user > builtin > priority > registrationOrder`.
-   - Manual user pins persist in `localStorage["qianji:slot-overrides"]`. Users inspect all 47 core slots + custom slots, view abdication diagnostics, pin winners, or restore defaults under **Settings → 核心槽位与接管** (`openSettingsPage("slots")`).
+   - Manual user pins persist in `localStorage["qianji:slot-overrides"]`. Users inspect all 48 core slots + custom slots, view abdication diagnostics, pin winners, or restore defaults under **Settings → 核心槽位与接管** (`openSettingsPage("slots")`).
 3. **Automatic Abdication Fallback (`AbdicationTracker`)**:
    - If a winning `single` / `keyed` / `chain` / factory entry throws during render or chain `select()`, or hits a circuit-breaker lockout, the kernel marks `(slotKey, entryId)` **abdicated**, immediately falls back to the next candidate (down to the built-in core plugin), and surfaces a non-blocking Toast.
    - Abdication unlocks automatically whenever the plugin produces a new `(etag, configKey, reloadEpoch)` cycle (HMR rebuild, config edit, or explicit reload).
@@ -328,6 +328,7 @@ export function apply(ctx: Context): void {
 | Topbar button | `workbench.topbarControls` | `order?` | `cwd`, `sessionFile` |
 | Status bar item | `shell.statusbar` | `order?`; drawn once per side, so return `null` unless `align` is yours | `cwd`, `sessionFile`, `align` |
 | Floating overlay | `shell.overlays` | `order?` | `cwd`, `sessionFile` |
+| Project action below the main composer | `composer.projectActions` | `order?` | `cwd`, `sessionFile`, `variant` |
 | Composer button | `composer.toolbar` | `order?` | `cwd`, `sessionFile`, `variant` |
 | Composer status pill | `composer.status` | `order?`; drawn before and after the model picker, so check `position`. Replaces the built-in cost/context readout | `position`, `cwd`, `sessionFile`, `variant` |
 | Banner above the composer | `composer.banners` | `order?` | `cwd`, `sessionFile`, `variant` |

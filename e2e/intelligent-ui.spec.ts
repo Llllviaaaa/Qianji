@@ -131,7 +131,7 @@ test("manages built-in intelligent-ui toggle in Settings -> Plugins and supports
 
   await app.keyboard.press("Escape");
   // Open Settings -> Plugins and verify built-in `intelligent-ui` card is active
-  await app.getByRole("button", { name: "设置" }).click();
+  await app.getByRole("button", { name: "设置", exact: true }).click();
   await app.locator(".settings-nav-scroll").getByRole("button", { name: "插件" }).click();
 
   const pluginCard = app.locator('article[data-plugin-id="intelligent-ui"]');
@@ -147,7 +147,7 @@ test("manages built-in intelligent-ui toggle in Settings -> Plugins and supports
   // Re-enable `intelligent-ui` -> `画布` tab mounts back immediately
   await pluginCard.getByRole("switch").click();
   await expect(pluginCard).toContainText("运行中");
-  await app.getByRole("region", { name: "设置" }).getByRole("button", { name: "返回应用" }).click();
+  await app.getByRole("region", { name: "设置", exact: true }).getByRole("button", { name: "返回工作区" }).click();
   await app.getByRole("button", { name: "更多工具", exact: true }).click();
   await expect(canvasTabBtn).toBeVisible();
   await app.keyboard.press("Escape");

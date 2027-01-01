@@ -8,9 +8,9 @@ test("save native Gemini provider with custom pricing and approve desktop_memory
   harness,
 }) => {
   // 1. Native Gemini adapter + custom model pricing without requiring baseUrl.
-  await app.getByRole("button", { name: "设置" }).click();
+  await app.getByRole("button", { name: "设置", exact: true }).click();
   await app.locator(".settings-nav-scroll").getByRole("button", { name: "模型" }).click();
-  await app.getByRole("button", { name: "添加自定义提供商" }).click();
+  await app.getByRole("button", { name: "添加服务商" }).click();
 
   const editor = app.getByRole("dialog", { name: "添加自定义提供商" });
   await editor.getByPlaceholder("例如 公司网关 或 本地 Ollama").fill("Google Gemini Direct");
@@ -26,7 +26,7 @@ test("save native Gemini provider with custom pricing and approve desktop_memory
   await expect.poll(() => readFileSync(join(harness.dataDir, "providers.json"), "utf8")).toContain('"api": "gemini"');
   expect(readFileSync(join(harness.dataDir, "providers.json"), "utf8")).toContain('"input": 1.5');
 
-  await app.getByRole("button", { name: "返回应用" }).click();
+  await app.getByRole("button", { name: "返回工作区" }).click();
 
   // 2. Unified Diff approval when Agent writes to project memory via `desktop_memory`.
   setWorkspaceTrust(harness.dataDir, harness.workspace, true);

@@ -3,13 +3,11 @@ import { Check, Monitor, Moon, Sun } from "lucide-react";
 import type { AppearanceCatalog, AppearanceThemeDefinition } from "../../lib/appearanceCatalog";
 import type { AppSettings } from "../../types";
 import {
-  DEFAULTS,
   NAV_SPRING,
   normalizeSettingsDisplayMode,
   Row,
   Section,
   SettingsSwitch,
-  ShortcutRecorder,
   type Update,
 } from "./settingsPrimitives";
 
@@ -60,9 +58,9 @@ export function AppearancePage({
   return (
     <>
       <section className="settings-layered-section">
-        <h2>主题模式</h2>
+        <h2>主题</h2>
         <div className="theme-mode-grid" role="radiogroup" aria-label="主题模式">
-          {catalog.themes.map((theme) => {
+          {[...catalog.themes].sort((a, b) => Number(a.id === "system") - Number(b.id === "system")).map((theme) => {
             const selected = form.theme === theme.id;
             return (
               <button
@@ -93,50 +91,8 @@ export function AppearancePage({
         </div>
       </section>
 
-      <Section title="界面布局">
-        <Row
-          title="设置页面展示方式"
-          description="默认以全窗口独立页面展开设置，也可切换为居中悬浮弹窗叠加在当前对话上方"
-        >
-          <LayoutGroup id="appearance-settings-mode-seg">
-            <div className="settings-segmented" role="radiogroup" aria-label="设置页面展示方式">
-              {([
-                ["page", "独立页面"],
-                ["modal", "居中弹窗"],
-              ] as const).map(([val, label]) => {
-                const active = normalizeSettingsDisplayMode(form.settingsDisplayMode) === val;
-                return (
-                  <button
-                    key={val}
-                    type="button"
-                    role="radio"
-                    aria-checked={active}
-                    className={active ? "active" : ""}
-                    onClick={() => update("settingsDisplayMode", val)}
-                  >
-                    {active && <motion.span layoutId="settings-mode-seg-thumb" className="settings-segmented-thumb" transition={NAV_SPRING} />}
-                    <span>{label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </LayoutGroup>
-        </Row>
-        <Row
-          title="切换左侧栏快捷键"
-          description="固定或收起左侧会话与项目边栏的全局快捷键（窄窗口下展开悬浮抽屉）"
-        >
-          <ShortcutRecorder
-            label="切换左侧栏快捷键"
-            value={form.shortcutToggleSidebar}
-            defaultValue={DEFAULTS.shortcutToggleSidebar}
-            onChange={(next) => update("shortcutToggleSidebar", next)}
-          />
-        </Row>
-      </Section>
-
-      <Section title="排版与缩放">
-        <Row title="对话阅读字号" description="消息正文、列表与代码片段的基准字号">
+      <Section title="阅读与布局">
+        <Row title="消息字号" description="调整对话正文和代码的字号。">
           <LayoutGroup id="appearance-fontsize-seg">
             <div className="settings-segmented" role="radiogroup" aria-label="对话字号">
               {[13, 14, 15, 16, 18].map((size) => {
@@ -158,7 +114,7 @@ export function AppearancePage({
             </div>
           </LayoutGroup>
         </Row>
-        <Row title="全局界面缩放" description="按比例缩放整个工作台窗口与控件尺寸">
+        <Row title="界面缩放" description="同时调整侧栏、对话和按钮的大小。">
           <LayoutGroup id="appearance-uiscale-seg">
             <div className="settings-segmented" role="radiogroup" aria-label="界面缩放">
               {[90, 100, 110, 125].map((scale) => {
@@ -180,7 +136,7 @@ export function AppearancePage({
             </div>
           </LayoutGroup>
         </Row>
-        <Row title="消息密度" description="控制对话气泡与工具调用卡片之间的纵向留白节奏">
+        <Row title="消息密度" description="调整消息间距和工具调用的显示细节。">
           <LayoutGroup id="appearance-density-seg">
             <div className="settings-segmented" role="radiogroup" aria-label="消息密度">
               {([
@@ -206,7 +162,45 @@ export function AppearancePage({
             </div>
           </LayoutGroup>
         </Row>
-        <Row title="展示推理思考过程" description="控制是否在回复上方展示可折叠思考链（关闭后隐藏思考内容；若需模型跳过深度推理耗时，请将推理强度设为「关」）">
+      </Section>
+      <section className="settings-layered-section">
+        <h2>预览</h2>
+        <div className="qj-reading-preview" style={{ fontSize: form.messageFontSize,
+          gap: form.transcriptDensity === "normal" ? 14 : form.transcriptDensity === "summary" ? 7 : 21 }}>
+          <p>已整理好本周的用户反馈。最常见的建议是简化照片导入流程。</p>
+          <p>建议先在相册空白页增加一个清晰的导入入口。</p>
+        </div>
+      </section>
+      <Section title="其他">
+        <Row
+          title="设置页面展示方式"
+          description="选择在独立页面还是悬浮弹窗里打开设置。"
+        >
+          <LayoutGroup id="appearance-settings-mode-seg">
+            <div className="settings-segmented" role="radiogroup" aria-label="设置页面展示方式">
+              {([
+                ["page", "独立页面"],
+                ["modal", "居中弹窗"],
+              ] as const).map(([val, label]) => {
+                const active = normalizeSettingsDisplayMode(form.settingsDisplayMode) === val;
+                return (
+                  <button
+                    key={val}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    className={active ? "active" : ""}
+                    onClick={() => update("settingsDisplayMode", val)}
+                  >
+                    {active && <motion.span layoutId="settings-mode-seg-thumb" className="settings-segmented-thumb" transition={NAV_SPRING} />}
+                    <span>{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </LayoutGroup>
+        </Row>
+        <Row title="显示思考过程" description="在回复上方显示可展开的思考内容。">
           <SettingsSwitch
             label="显示思考过程"
             checked={form.showThinking}

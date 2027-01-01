@@ -5,7 +5,7 @@
  * the text menubar used to hold.
  */
 import { useState } from "react";
-import { ChevronRight, Ellipsis } from "lucide-react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import {
   useFrontendService,
   useMenusState,
@@ -132,7 +132,8 @@ export function CoreShellAppMenu({
         title="应用菜单"
         onClick={() => (open ? closeMenu() : setOpen(true))}
       >
-        <Ellipsis size={15} strokeWidth={1.75} aria-hidden="true" />
+        <span className="dsh-claude-brand-mark" aria-hidden="true" /><strong>千机</strong>
+          <ChevronDown size={13} strokeWidth={1.75} aria-hidden="true" />
       </button>
 
       {open && (

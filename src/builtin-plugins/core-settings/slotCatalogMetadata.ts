@@ -55,6 +55,7 @@ export const CORE_SLOT_METADATA_MAP: Readonly<Record<CoreSlotKey, CoreSlotDescri
   "composer.banners": { defaultOwner: "core-composer", description: "输入栏上方上下文/排队消息提示条列表" },
   "composer.attachments": { defaultOwner: "core-composer", description: "输入栏待发送图片与文件附件预览条" },
   "composer.input": { defaultOwner: "core-composer", description: "富文本/多行输入框与斜杠命令补全控件" },
+  "composer.projectActions": { defaultOwner: "core-composer", description: "主对话输入框下方的项目操作" },
   "composer.toolbar": { defaultOwner: "core-composer", description: "输入栏左下角工具按钮与快捷能力列表" },
   "composer.status": { defaultOwner: "core-composer", description: "输入栏右下角模型选择器两侧状态微件列表" },
   "workbench.topbarControls": { defaultOwner: "core-workbench", description: "窗口顶部菜单栏右侧的工作台面板开关与扩展按钮列表" },

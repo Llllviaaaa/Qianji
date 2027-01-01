@@ -12,7 +12,7 @@ import { localPathKey } from "@qianji/protocol";
 import type { UnlistenFn } from "@tauri-apps/api/event";
 import { scheduleClient } from "../lib/scheduleClient";
 import { scheduleSummary } from "../lib/schedule";
-import { CalendarClock, FolderOpen, LoaderCircle, Plus, RefreshCw, X } from "lucide-react";
+import { CalendarClock, Expand, FolderOpen, LoaderCircle, Plus, RefreshCw, X } from "lucide-react";
 import { TaskList } from "./schedule/TaskList";
 import { RunHistory } from "./schedule/RunHistory";
 import { duplicateTask, isDefaultWorkspace, permissionLabel, workspaceName } from "./schedule/scheduleView";
@@ -21,6 +21,7 @@ import type { ScheduledFrequency, ScheduledPermissionMode, ScheduledRunRecord, S
 import { isTauriDesktop } from "../lib/tauriRuntime";
 
 interface ScheduledTasksPageProps {
+  onExpand?: () => void;
   workspaces: string[];
   defaultWorkspace?: string;
   onTasksChanged: () => void;
@@ -69,6 +70,7 @@ interface HistorySelection {
 }
 
 export function ScheduledTasksPage({
+  onExpand,
   workspaces,
   defaultWorkspace,
   onTasksChanged,
@@ -87,7 +89,8 @@ export function ScheduledTasksPage({
     [effectiveDefaultWorkspace, workspaces],
   );
   const [manualRefreshing, setManualRefreshing] = useState(false);
-  const route = useFrontendService("navigationService")?.getSnapshot().activeRoute;
+  const navigation = useFrontendService("navigationService");
+  const route = onExpand ? undefined : navigation?.getSnapshot().activeRoute;
   const seed = route && scheduleSeeds.get(route);
   // Leave the handoff available through React's double initialization, then
   // release it as soon as the editor is mounted.
@@ -276,10 +279,12 @@ export function ScheduledTasksPage({
   };
 
   return (
-    <section className="scheduled-tasks-page">
+    <section className="scheduled-tasks-page" data-embedded={onExpand ? "true" : undefined}>
       <header className="work-center-header">
-        <h1>定时任务</h1>
+        {onExpand ? <h2>我的任务</h2> : <h1>定时任务</h1>}
         <div className="work-center-header-actions">
+          {onExpand && <button type="button" className="icon-button" title="在独立页面管理定时任务"
+            aria-label="在独立页面管理定时任务" onClick={onExpand}><Expand size={16} /></button>}
           <button type="button" className="icon-button" title="刷新" onClick={refreshNow} disabled={loading}>
             <RefreshCw size={16} className={loading ? "spinner-icon" : ""} />
           </button>
@@ -302,7 +307,6 @@ export function ScheduledTasksPage({
           <CalendarClock size={26} />
           <strong>还没有定时任务</strong>
           <span>可以先试试让千机在每个工作日早上检查项目，整理待办。</span>
-          <button type="button" className="primary-button" onClick={() => openCreate()}><Plus size={15} />新建任务</button>
         </div>
       )}
 

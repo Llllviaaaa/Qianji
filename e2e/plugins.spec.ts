@@ -55,10 +55,10 @@ test("install a local full-stack plugin, hot-reload its TSX UI, configure it, an
       `,
     );
 
-    await app.getByRole("button", { name: "设置" }).click();
+    await app.getByRole("button", { name: "设置", exact: true }).click();
     await app.locator(".settings-nav-scroll").getByRole("button", { name: "插件" }).click();
 
-    await app.getByRole("button", { name: "安装插件" }).click();
+    await app.getByRole("button", { name: "安装本地插件" }).click();
     const dialog = app.getByRole("dialog", { name: "安装插件" });
     await dialog.getByLabel("本地插件目录路径").fill(pluginDir);
     await dialog.getByRole("button", { name: "立即安装并加载" }).click();
@@ -92,7 +92,7 @@ test("install a local full-stack plugin, hot-reload its TSX UI, configure it, an
     // Edit JSON config and hot-apply without reloading the page.
     await card.getByRole("button", { name: "设置", exact: true }).click();
     const feature = app.locator('[data-feature-id="e2e-fullstack-ext"]');
-    await expect(app.locator(".settings-nav-scroll")).toContainText("E2E 全栈示例插件");
+    await expect(app.getByRole("heading", { name: "E2E 全栈示例插件" })).toBeVisible();
     await expect(feature.getByLabel("JSON 配置")).not.toBeVisible();
     await feature.getByText("高级设置", { exact: true }).click();
     await feature.getByLabel("JSON 配置").fill('{"greeting": "custom"}');
@@ -169,7 +169,7 @@ test("an extension without its own page is searchable by field and saves typed s
     `);
     await app.getByRole("button", { name: "设置", exact: true }).click();
     await app.getByTestId("settings-nav-plugins").click();
-    await app.getByRole("button", { name: "安装插件" }).click();
+    await app.getByRole("button", { name: "安装本地插件" }).click();
     const add = app.getByRole("dialog", { name: "安装插件" });
     await add.getByLabel("本地插件目录路径").fill(pluginDir);
     await add.getByRole("button", { name: "立即安装并加载" }).click();

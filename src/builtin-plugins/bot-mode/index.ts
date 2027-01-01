@@ -123,7 +123,7 @@ export const botModePlugin: Plugin.Object = {
       id: `${BOT_ENTRY_PLUGIN_ID}:toggle-sidebar`,
       pluginId: BOT_ENTRY_PLUGIN_ID,
       key: "Ctrl+J",
-      label: "折叠或展开所有 Bot 的会话",
+      label: "折叠或展开所有分身的对话",
       allowInEditable: true,
       when: (sc) => isBotActive() && !sc.inTerminal,
       run: () => toggleAllBotFolds(),

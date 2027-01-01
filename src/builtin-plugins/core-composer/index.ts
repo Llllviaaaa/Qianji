@@ -49,6 +49,7 @@ export const coreComposerPlugin: Plugin.Object = {
         "composer.banners": CORE_SLOT_SPECS["composer.banners"],
         "composer.attachments": CORE_SLOT_SPECS["composer.attachments"],
         "composer.input": CORE_SLOT_SPECS["composer.input"],
+        "composer.projectActions": CORE_SLOT_SPECS["composer.projectActions"],
         "composer.toolbar": CORE_SLOT_SPECS["composer.toolbar"],
         "composer.status": CORE_SLOT_SPECS["composer.status"],
       },

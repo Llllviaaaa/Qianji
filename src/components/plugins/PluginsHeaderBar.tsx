@@ -44,7 +44,7 @@ export function PluginsHeaderBar({
           <input
             type="search"
             aria-label="搜索插件"
-            placeholder={filter === "settings" ? "搜索功能或设置项" : "搜索插件…"}
+            placeholder={filter === "settings" ? "搜索功能或设置项" : "按名称或功能搜索插件"}
             value={search}
             onKeyDown={event => {
               if (event.key !== "Escape" || event.nativeEvent.isComposing || !search) return;
@@ -100,7 +100,7 @@ export function PluginsHeaderBar({
             onClick={() => onOpenInstall("local")}
           >
             <Plus size={14} />
-            <span>安装插件</span>
+            <span>安装本地插件</span>
           </button>
         </div>
       </div>

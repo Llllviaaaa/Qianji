@@ -92,7 +92,7 @@ test("fork the conversation from its latest checkpoint", async ({ app, harness }
   await expect(answer(app, "Second answer.")).toBeVisible();
   await settled(app);
   const sessionsBeforeFork = (await harness.host.host.ctx.sessions.list()).length;
-  await app.getByTitle("线程操作").click();
+  await app.getByTitle("对话操作").click();
   await app.getByRole("button", { name: "从最新检查点分叉" }).click();
   await expect.poll(async () => (await harness.host.host.ctx.sessions.list()).length).toBe(sessionsBeforeFork + 1);
   await expect(answer(app, "First answer.")).toBeVisible();
@@ -305,14 +305,14 @@ test("requireCtrlEnter toggle switches Enter and Ctrl+Enter across composer and 
   await expect(answer(app, "Default mode reply.")).toBeVisible();
   await settled(app);
 
-  // 2. Enable "使用 Ctrl + Enter 发送消息" in General settings.
-  await app.getByRole("button", { name: "设置" }).click();
-  const ctrlEnterSwitch = app.getByRole("switch", { name: "使用 Ctrl+Enter 发送" });
-  await expect(ctrlEnterSwitch).toHaveAttribute("aria-checked", "false");
-  await ctrlEnterSwitch.click();
-  await expect(ctrlEnterSwitch).toHaveAttribute("aria-checked", "true");
+  // 2. Select Ctrl + Enter in General settings.
+  await app.getByRole("button", { name: "设置", exact: true }).click();
+  const ctrlEnterOption = app.getByRole("radio", { name: "Ctrl + Enter", exact: true });
+  await expect(ctrlEnterOption).toHaveAttribute("aria-checked", "false");
+  await ctrlEnterOption.click();
+  await expect(ctrlEnterOption).toHaveAttribute("aria-checked", "true");
   await app.locator(".settings-back-btn").click();
-  await expect(app.getByRole("region", { name: "设置" })).toHaveCount(0);
+  await expect(app.getByRole("region", { name: "设置", exact: true })).toHaveCount(0);
 
   // Composer reflects the active shortcut in both placeholder and send tooltip.
   await expect(input).toHaveAttribute("placeholder", /Ctrl\+Enter 发送/);

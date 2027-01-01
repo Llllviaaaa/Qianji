@@ -10,7 +10,7 @@ async function smallWindow(app: Page) {
   await app.locator(".settings-navigation").getByRole("button", { name: "外观", exact: true }).click();
   await app.getByRole("radiogroup", { name: "界面缩放" }).getByRole("radio", { name: "125%" }).click();
   await expect.poll(() => app.evaluate(() => document.documentElement.style.getPropertyValue("--ui-scale"))).toBe("1.25");
-  await app.getByRole("button", { name: "返回应用" }).click();
+  await app.getByRole("button", { name: "返回工作区" }).click();
 }
 
 async function inFront(panel: Locator) {
@@ -35,10 +35,11 @@ test("home customization stays discoverable when all shortcuts have been hidden"
     await panel.getByRole("switch", { name }).click();
   }
   await save(panel);
-  const back = app.getByRole("button", { name: "返回应用" });
+  const back = app.getByRole("button", { name: "返回工作区" });
   await back.click();
   await expect(app.getByRole("button", { name: "梳理项目架构" })).toHaveCount(0);
   await app.getByRole("button", { name: "添加快捷指令" }).click();
+  await panel.getByRole("button", { name: "新建指令" }).click();
   await panel.getByLabel("自定义按钮名称").fill("列待办");
   await panel.getByLabel("指令内容", { exact: true }).fill("列出今天需要跟进的事");
   await save(panel);
@@ -69,7 +70,7 @@ test("usage stays in front at 125%, previews currency temporarily and links to p
   const panel = app.locator('[data-feature-id="session-usage"]');
   await panel.getByRole("combobox", { name: "显示币种" }).selectOption({ label: "美元 (USD)" });
   await save(panel);
-  await app.getByRole("button", { name: "返回应用" }).click();
+  await app.getByRole("button", { name: "返回工作区" }).click();
   await expect(composer(app)).toHaveValue("留着这段话");
   expect(harness.provider.requests).toHaveLength(0);
   await ring.hover();
@@ -79,7 +80,7 @@ test("usage stays in front at 125%, previews currency temporarily and links to p
   await app.keyboard.press("Control+,");
   await expect(app.locator(".settings-navigation")).toBeVisible();
   await expect(usage).toHaveCount(0);
-  await app.getByRole("button", { name: "返回应用" }).click();
+  await app.getByRole("button", { name: "返回工作区" }).click();
   harness.provider.push(textReply("已保留。"));
   await send(app, "留着这段话");
   await expect(answer(app, "已保留。")).toBeVisible();
@@ -136,7 +137,7 @@ test("rewind respects Cancel, Close, settings and protected drafts with the undo
   await open();
   await app.keyboard.press("Control+,");
   await expect(sheet).toHaveCount(0);
-  await app.getByRole("button", { name: "返回应用" }).click();
+  await app.getByRole("button", { name: "返回工作区" }).click();
   await open();
   await sheet.getByRole("button", { name: "回退选项" }).press("Enter");
   await expect(sheet).toHaveCount(0);
@@ -144,7 +145,7 @@ test("rewind respects Cancel, Close, settings and protected drafts with the undo
   await expect(panel.getByRole("switch", { name: "没有文件改动时直接回退" })).not.toBeChecked();
   await panel.getByRole("switch", { name: "显示撤销提示" }).click();
   await save(panel);
-  await app.getByRole("button", { name: "返回应用" }).click();
+  await app.getByRole("button", { name: "返回工作区" }).click();
   await expect(composer(app)).toHaveValue(draft);
   await open();
   await confirm.click();
@@ -209,7 +210,7 @@ async function disableFeature(app: Page, term: string, id: string) {
   await expect(confirmation.or(feature.locator(".qj-feature-enable [aria-checked=false]"))).toBeVisible();
   if (await confirmation.isVisible()) await confirmation.click();
   await expect(toggle).not.toBeChecked();
-  await app.getByRole("button", { name: "返回应用" }).click();
+  await app.getByRole("button", { name: "返回工作区" }).click();
   return toggle;
 }
 
@@ -229,7 +230,7 @@ for (const [tool, term, id] of [
     await input.fill("notes.txt");
     await panel.getByRole("button", { name: "查看" + term + "设置" }).click();
     await expect(toggle).not.toBeChecked();
-    await app.getByRole("button", { name: "返回应用" }).click();
+    await app.getByRole("button", { name: "返回工作区" }).click();
     await expect(input).toHaveValue("notes.txt");
     expect(harness.provider.requests).toHaveLength(1);
   });
@@ -247,7 +248,7 @@ test("the unavailable snapshot notice opens its switch without rewinding the con
   const sheet = app.locator("[data-smart-rewind-dialog]");
   await sheet.getByRole("button", { name: "查看代码快照" }).click();
   await expect(toggle).not.toBeChecked();
-  await app.getByRole("button", { name: "返回应用" }).click();
+  await app.getByRole("button", { name: "返回工作区" }).click();
   await expect(answer(app, "我先等你确认。")).toBeVisible();
 });
 
@@ -260,7 +261,7 @@ test("instant rewind never silently discards an unprotected draft", async ({ app
   await panel.getByRole("switch", { name: "没有文件改动时直接回退" }).click();
   await panel.getByRole("switch", { name: "保留未发送的草稿" }).click();
   await save(panel);
-  await app.getByRole("button", { name: "返回应用" }).click();
+  await app.getByRole("button", { name: "返回工作区" }).click();
   harness.provider.push(textReply("好的。"), textReply("已经列好。"));
   await send(app, "开始准备");
   await expect(answer(app, "好的。")).toBeVisible();

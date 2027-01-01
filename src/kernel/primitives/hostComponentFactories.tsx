@@ -45,6 +45,7 @@ import {
   type HostToolCallFactoryProps,
   type HostUserMessageFactoryProps,
 } from "./hostConversationFactories";
+import { HostGeneralSettingsFactory } from "./generalPreferenceFactory";
 import { useLiveAppSettingsForm } from "./hostSettingsForm";
 import { registerHostComposerFactories } from "./hostComposerFactories";
 import { registerHostShellFactories } from "./hostShellFactories";
@@ -77,6 +78,8 @@ export interface HostComposerModelPickerFactoryProps {
 }
 
 export interface HostScheduledHubFactoryProps {
+  /** Open the full task view from the embedded settings list. */
+  readonly onExpand?: () => void;
   readonly cwd?: string;
   readonly workspaces?: readonly string[];
   readonly onOpenSession?: (workspace: string, file: string) => void;
@@ -121,15 +124,9 @@ const FeatureSettingsPage = lazy(() => import("../../components/plugins/FeatureS
 const PluginsSettingsPanel = lazy(() => import("../../components/PluginsSettingsPanel").then(m => ({ default: m.PluginsSettingsPanel })));
 const ScheduledTasksPage = lazy(() => import("../../components/ScheduledTasksPage").then(m => ({ default: m.ScheduledTasksPage })));
 const AppearancePage = lazy(() => import("../../components/settings/AppearanceSettingsPage").then(m => ({ default: m.AppearancePage })));
-const GeneralPage = lazy(() => import("../../components/settings/GeneralSettingsPage").then(m => ({ default: m.GeneralPage })));
 
 function loadingPage(page: ReactElement): ReactElement {
   return <Suspense fallback={<div className="pid-wb-empty" role="status">正在加载…</div>}>{page}</Suspense>;
-}
-
-function HostGeneralSettingsFactory(): ReactElement {
-  const { form, update } = useLiveAppSettingsForm();
-  return loadingPage(createElement(GeneralPage, { form, update }));
 }
 
 function HostAppearanceSettingsFactory(): ReactElement {
@@ -272,6 +269,10 @@ function HostComposerModelPickerFactory(
         open={open}
         onToggle={() => setOpen((v) => !v)}
         onClose={() => setOpen(false)}
+        onManage={props.ctx?.navigationService ? () => {
+          setOpen(false);
+          props.ctx?.navigationService.openSettings("providers");
+        } : undefined}
         onModelChange={handleModelChange}
         onThinkingChange={handleThinkingChange}
       />
@@ -292,6 +293,7 @@ function HostScheduledHubFactory(
   }, [cwd, props.cwd, props.workspaces, sessions]);
 
   return loadingPage(createElement(ScheduledTasksPage, {
+    onExpand: props.onExpand,
     workspaces,
     defaultWorkspace,
     onTasksChanged: () => {

@@ -1,9 +1,9 @@
 import type { Page } from "@playwright/test";
-import { expect, test, expectBotViews } from "./fixtures.ts";
+import { enterBot, selectBotSettings, expect, test, expectBotViews } from "./fixtures.ts";
 
 async function openCenter(app: Page) {
   await app.setViewportSize({ width: 1360, height: 850 });
-  await app.locator('[data-bot-nav="chat"]').click();
+  await enterBot(app);
   await app.locator('[data-bot-nav="more"]').click();
   await app.getByRole("menuitem", { name: "功能中心", exact: true }).click();
   const center = app.getByTestId("bot-feature-center");
@@ -59,7 +59,7 @@ test("feature center previews, cancels and applies a whole Bot group, reflecting
   for (const id of ["bot-goals", "schedule", "bot-spaces"]) {
     await expect(app.locator('[data-bot-plugin="' + id + '"]').getByRole("switch")).not.toBeChecked();
   }
-  await app.locator('[data-settings-page="bot:features"]').click();
+  await selectBotSettings(app, "features");
   await tasks.getByRole("button", { name: "整组启用" }).click();
   await ui.confirm();
   await expectBotViews(app, { goals: 1 });

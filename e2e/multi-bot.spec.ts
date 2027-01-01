@@ -1,4 +1,4 @@
-import { expect, settled, test, textReply } from "./fixtures.ts";
+import { enterBot, expect, settled, test, textReply } from "./fixtures.ts";
 
 const shots = process.env.QJ_SHOTS;
 
@@ -22,7 +22,7 @@ test("several Bots: create from a template, switch without mixing chats or draft
   const reply = app.locator(".qj-sanctuary-bubble-bot");
   const row = (name: string) => rail.getByRole("button", { name: `${name} 主聊天` });
 
-  await app.locator('[data-bot-nav="chat"]').click();
+  await enterBot(app);
   await expect(rows).toHaveCount(1);
   harness.provider.push(textReply("主 Bot 的回答"));
   await composer.fill("第一个问题");
@@ -30,9 +30,9 @@ test("several Bots: create from a template, switch without mixing chats or draft
   await expect(reply.last()).toContainText("主 Bot 的回答");
   await composer.fill("主 Bot 没发出的草稿");
 
-  await rail.getByRole("button", { name: "新建 Bot" }).click();
+  await rail.getByRole("button", { name: "新建分身" }).click();
   await app.getByRole("radio", { name: "代码审查" }).click();
-  await expect(app.getByRole("textbox", { name: "Bot 名称" })).toHaveValue("代码审查");
+  await expect(app.getByRole("textbox", { name: "分身名称" })).toHaveValue("代码审查");
   await expect(app.getByTestId("bot-form-first-chat")).toContainText("问清要审查哪个仓库");
   await shot("create");
   // Once made, the Bot speaks first: its answer, and no message from the user
@@ -89,9 +89,9 @@ test("several Bots: create from a template, switch without mixing chats or draft
   await row("千机").click();
   await rail.getByRole("button", { name: "更多操作 代码审查" }).click();
   await shot("row-menu");
-  await app.getByRole("menuitem", { name: "编辑 Bot" }).click();
+  await app.getByRole("menuitem", { name: "编辑分身" }).click();
   await expect(app.getByRole("textbox", { name: "人格与职责" })).toHaveValue(/负责在合并之前审查代码改动/);
-  await app.getByRole("textbox", { name: "Bot 名称" }).fill("审查员");
+  await app.getByRole("textbox", { name: "分身名称" }).fill("审查员");
   await shot("edit");
   // Ctrl+Enter saves, even from the persona's box
   await app.getByRole("textbox", { name: "人格与职责" }).press("Control+Enter");
@@ -101,13 +101,13 @@ test("several Bots: create from a template, switch without mixing chats or draft
   // Settings say which Bot they are for, and can switch to another.
   await app.locator('[data-bot-nav="more"]').click();
   await app.getByRole("menuitem", { name: /^分身设置/ }).click();
-  const target = app.getByRole("combobox", { name: "正在设置的 Bot" });
-  await target.selectOption({ label: "审查员" });
+  const roster = app.getByRole("region", { name: "我的分身" });
+  await roster.getByRole("button", { name: "切换到审查员", exact: true }).click();
   await expect(app.getByRole("textbox", { name: "分身名称" })).toHaveValue("审查员");
   await shot("settings");
-  await target.selectOption({ label: "千机" });
+  await roster.getByRole("button", { name: "切换到千机", exact: true }).click();
   await expect(app.getByRole("textbox", { name: "分身名称" })).toHaveValue("千机");
-  await app.getByRole("button", { name: "返回应用" }).click();
+  await app.getByRole("button", { name: "返回工作区" }).click();
 
   // Archiving the Bot on screen brings the first one back.
   await row("审查员").click();

@@ -1,0 +1,161 @@
+/* The same project bar belongs to the new task and to the active conversation. */
+.codex-shot .new-task-screen.dsh-claude-home {
+  padding: 28px clamp(16px, 3vw, 36px) 36px;
+  justify-content: flex-start;
+}
+.codex-shot .minimal-home-core {
+  width: min(762px, 100%);
+  padding-bottom: 4vh;
+  gap: 32px;
+  flex: none;
+}
+.codex-shot .qj-welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  text-align: center;
+}
+.codex-shot .qj-welcome .dsh-claude-brand-mark {
+  width: 46px;
+  height: 46px;
+  background-size: contain;
+  background-repeat: no-repeat;
+}
+.codex-shot .dsh-claude-home .new-task-heading {
+  font: 700 var(--qj-fs-welcome)/1.4 var(--qj-font-sans);
+  color: var(--qj-text-primary);
+  margin: 0;
+}
+.codex-shot .qj-welcome p { margin: -8px 0 0; color: var(--qj-text-muted); font-size: var(--qj-fs-lg); }
+.codex-shot .qj-home-below {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-height: 36px;
+  margin-top: 2px;
+}
+.codex-shot .qj-home-below :is(.qj-home-guide,.qj-home-start,.dsh-home-starters) { display: contents; }
+.codex-shot .qj-home-below :is(.dsh-home-starter-pill,.qj-summarize) {
+  height: 36px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 0 14px;
+  border: 1px solid var(--qj-border-default);
+  color: var(--qj-text-primary);
+  border-radius: var(--qj-radius-md);
+  background: transparent;
+}
+.codex-shot .qj-home-below .dsh-home-starter-pill:hover { background: var(--qj-bg-hover); }
+.codex-shot .qj-home-below .dsh-home-starter-pill svg { color: var(--qj-focus-ink); }
+.codex-shot .qj-home-below .dsh-home-starter-pill[data-command="git-review"] svg { color: var(--qj-status-info); }
+.codex-shot .qj-home-below .qj-summarize svg { color: var(--qj-status-success); }
+.codex-shot .qj-home-below .qp-customize { order: 1; color: var(--qj-text-muted); }
+.codex-shot .qj-home-below .qj-home-links { order: 3; flex: 1 1 100%; width: 100%; }
+.codex-shot .qj-home-below .qj-home-start .dsh-home-starter-pill {
+  order: -1;
+  color: var(--qj-text-inverse);
+  background: var(--qj-brand-primary);
+}
+.codex-shot .qj-home-below .qj-home-start .dsh-home-starter-pill svg { color: inherit; }
+.codex-shot .qj-example {
+  position: relative;
+  order: 2;
+  flex-basis: 100%;
+  text-align: center;
+  font-size: var(--qj-fs-sm);
+  color: var(--qj-text-muted);
+}
+.codex-shot .qj-example summary {
+  display: inline-flex;
+  cursor: pointer;
+  padding: 6px 10px;
+  border-radius: var(--qj-radius-sm);
+}
+.codex-shot .qj-example summary:hover { background: var(--qj-bg-hover); color: var(--qj-text-primary); }
+.codex-shot .qj-example[open] > div { display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.codex-shot .qj-example .qj-home-action { color: var(--qj-focus-ink); }
+
+.codex-shot .composer-area .composer-card[data-composer-card] {
+  justify-content: flex-end;
+  border-color: var(--qj-border-strong);
+  border-radius: var(--qj-radius-lg);
+  box-shadow: 0 1px 3px var(--qj-black-04), 0 5px 20px var(--qj-black-06);
+}
+.codex-shot .task-start-composer .composer-card[data-composer-card] {
+  min-height: 150px;
+  padding: 18px 4px 12px;
+  border-radius: var(--qj-radius-lg);
+}
+.codex-shot .composer-area .composer-card[data-composer-card]:focus-within {
+  border-color: color-mix(in srgb, var(--qj-focus-ink) 42%, var(--qj-border-default));
+}
+.codex-shot .composer-area .composer-input-slot { flex: 1 0 auto; min-width: 0; }
+.codex-shot .task-start-composer .dsh-claude-input-box { padding-inline: 15px; }
+.codex-shot .task-start-composer .composer-input-slot .composer-input {
+  min-height: 66px;
+  font-size: var(--qj-fs-xl);
+  caret-color: var(--qj-focus-ink);
+}
+.codex-shot .composer-input-slot .composer-input::placeholder { color: var(--qj-text-muted); opacity: .88; }
+.codex-shot .composer-toolbar .chip { font-size: var(--qj-fs-sm); }
+.codex-shot .composer-toolbar .dsh-primary-send { width: 35px; height: 35px; }
+.codex-shot .composer-toolbar .model-combo { color: var(--qj-text-secondary); font-size: var(--qj-fs-sm); }
+.codex-shot .composer-toolbar .su-ring-pill:not(:hover, [aria-expanded="true"]) { background: transparent; }
+.codex-shot .composer-area .composer-breadcrumb-trail {
+  min-height: 38px;
+  padding: 8px 2px 0;
+  gap: 4px;
+}
+.codex-shot .composer-breadcrumb-trail .chip {
+  max-width: 100%;
+  min-width: 0;
+  font-size: var(--qj-fs-sm);
+  color: var(--qj-text-muted);
+  font-weight: 400;
+  border-radius: var(--qj-radius-sm);
+}
+.codex-shot .composer-breadcrumb-trail .workspace-context-wrap { min-width: 0; }
+.codex-shot .composer-breadcrumb-trail .environment-context-wrap { order: 1; }
+.codex-shot .composer-breadcrumb-trail .chip-branch { margin: 0; }
+.codex-shot .composer-breadcrumb-trail span.chip { cursor: default; background: transparent; }
+.codex-shot .qj-project-actions {
+  order: 2;
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+}
+.codex-shot .qj-project-actions:empty { display: none; }
+.codex-shot .qj-project-actions .qj-home-action {
+  padding: 3px 8px;
+  min-height: 28px;
+  color: var(--qj-text-muted);
+  white-space: nowrap;
+}
+@container home (max-width: 580px) {
+  .codex-shot .qj-welcome { gap: 10px; }
+  .codex-shot .qj-welcome .new-task-heading { font-size: var(--qj-fs-5xl); }
+  .codex-shot .qj-home-below { gap: 7px; margin-top: 0; }
+  .codex-shot .qj-home-below :is(.dsh-home-starter-pill,.qj-summarize) { padding: 0 9px; font-size: var(--qj-fs-xs); }
+  .codex-shot .composer-area .composer-breadcrumb-trail { gap: 1px; padding-inline: 0; }
+  .codex-shot .composer-breadcrumb-trail .chip { font-size: var(--qj-fs-xs); padding: 0 5px; }
+  .codex-shot .composer-breadcrumb-trail .chip-branch { display: none; }
+}
+@media (max-height: 730px) {
+  .codex-shot .minimal-home-core { gap: 18px; padding-bottom: 0; }
+  .codex-shot .qj-welcome { gap: 10px; }
+  .codex-shot .qj-welcome .dsh-claude-brand-mark { width: 39px; height: 39px; }
+  .codex-shot .qj-welcome .new-task-heading { font-size: var(--qj-fs-6xl); }
+  .codex-shot .task-start-composer .composer-card[data-composer-card] { min-height: 130px; }
+}
+@media (max-height: 540px) {
+  .codex-shot .qj-welcome .dsh-claude-brand-mark { display: none; }
+  .codex-shot .new-task-screen.dsh-claude-home { padding-block: 18px; }
+  .codex-shot .task-start-composer .composer-input-slot .composer-input { min-height: 44px; }
+  .codex-shot .task-start-composer .composer-card[data-composer-card] { min-height: 110px; }
+}

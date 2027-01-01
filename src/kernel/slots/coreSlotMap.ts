@@ -397,6 +397,7 @@ export interface CoreSlotMap {
   "composer.banners": SlotSpec<ComposerSlotBaseProps, "list", "session-maybe">;
   "composer.attachments": SlotSpec<ComposerAttachmentsSlotProps, "single", "session-maybe">;
   "composer.input": SlotSpec<ComposerInputSlotProps, "single", "session-maybe">;
+  "composer.projectActions": SlotSpec<ComposerSlotBaseProps, "list", "session-maybe">;
   "composer.toolbar": SlotSpec<ComposerSlotBaseProps, "list", "session-maybe">;
   "composer.status": SlotSpec<ComposerStatusSlotProps, "list", "session-maybe">;
   // Workbench
@@ -452,6 +453,7 @@ export const CORE_SLOT_SPECS: Readonly<Record<CoreSlotKey, ChildSlotDecl>> = {
   "composer.banners": { kind: "list", scope: "session-maybe" },
   "composer.attachments": { kind: "single", scope: "session-maybe" },
   "composer.input": { kind: "single", scope: "session-maybe" },
+  "composer.projectActions": { kind: "list", scope: "session-maybe" },
   "composer.toolbar": { kind: "list", scope: "session-maybe" },
   "composer.status": { kind: "list", scope: "session-maybe" },
   "workbench.topbarControls": { kind: "list", scope: "session-maybe" },

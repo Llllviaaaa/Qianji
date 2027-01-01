@@ -33,12 +33,17 @@ export function CoreHomeHero(props: SlotComponentProps<HomeHeroSlotProps, "root"
   const workspaceSnap = useWorkspaceState(ctx);
 
   const cwd = props.cwd !== undefined ? props.cwd : (workspaceSnap?.draftWorkspace ?? "");
-  const headline = isDefaultChat(cwd, workspaceSnap?.projects) ? "接下来聊些什么？" : "接下来做什么？";
+  const welcome = isDefaultChat(cwd, workspaceSnap?.projects);
+  const headline = welcome ? "你好，我是千机" : "接下来做什么？";
   const lastError = sessionSnap?.lastError ?? null;
 
   return (
     <>
-      <h1 className="new-task-heading">{headline}</h1>
+      <div className="qj-welcome">
+        <span className="dsh-claude-brand-mark" aria-hidden="true" />
+        <h1 className="new-task-heading">{headline}</h1>
+        {welcome && <p>可以直接聊，也可以打开一个项目一起工作。</p>}
+      </div>
       {lastError !== null && lastError !== "" && <p role="alert" className="new-task-error">{lastError}</p>}
     </>
   );
@@ -262,7 +267,7 @@ export function CoreHomeStage(props: SlotComponentProps<CoreShellStageProps, "se
       <div className="conversation-scroll new-task-scroll" data-core-plugin="core-home">
         <div className="conversation new-task-conversation">
           <div className="new-task-screen codex-home vetta-home dsh-claude-home">
-            <div className="minimal-home-core">
+            <div className="minimal-home-core" data-quick-chat={isQuickChat}>
               {renderSlot("home.hero", {
                 cwd: effectiveCwd,
                 workspaceOptions,
@@ -301,6 +306,7 @@ export function CoreHomeStage(props: SlotComponentProps<CoreShellStageProps, "se
                 />
               </div>
 
+              <div className="qj-home-below">
               {showQuickActions && (
                 <div className="dsh-home-starters" aria-label="快捷指令建议">
                   <SlotHost slotKey="home.quickActions" kind="list" scope="root" props={quickCtx} />
@@ -311,6 +317,7 @@ export function CoreHomeStage(props: SlotComponentProps<CoreShellStageProps, "se
                 cwd: effectiveCwd,
                 sessionFile,
               })}
+              </div>
             </div>
           </div>
         </div>

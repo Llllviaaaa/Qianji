@@ -23,7 +23,7 @@ export function BotViewsMenu(props: {
     act();
   };
   return (
-    <div className="qj-bot-more-popover" role="menu" aria-label="Bot 更多菜单" style={{ top: props.top }}>
+    <div className="qj-bot-more-popover" role="menu" aria-label="分身更多菜单" style={{ top: props.top }}>
       {props.items.map(({ id, label, Icon }) => (
         <button
           key={id}
@@ -61,7 +61,7 @@ export function BotViewsMenu(props: {
       </button>
       <div className="qj-bot-menu-sep" />
       <button type="button" role="menuitem" onClick={manage(props.onEdit)}>
-        <span>编辑 Bot</span>
+        <span>编辑分身</span>
       </button>
       <button
         type="button"

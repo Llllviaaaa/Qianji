@@ -4,6 +4,7 @@ import { answer, composer, expect, settled, test, textReply } from "./fixtures.t
 test("a first task stays editable until sent, then reopens from the workspace without running again", async ({ app, harness }) => {
   const input = composer(app);
   const example = app.getByRole("button", { name: "填入待办示例" });
+  await app.getByText("了解常用功能", { exact: true }).click();
   await expect(example).toBeVisible();
   await expect(app.getByRole("button", { name: "新会话", exact: true })).toBeVisible();
   await expect(app.locator('style[data-qj-plugin-style="task-recovery"]').first()).toBeAttached();
@@ -13,6 +14,7 @@ test("a first task stays editable until sent, then reopens from the workspace wi
   await expect(input).toBeFocused();
   await app.getByRole("button", { name: "清除示例" }).click();
   await expect(input).toHaveValue("");
+  if (!await example.isVisible()) await app.getByText("了解常用功能", { exact: true }).click();
   await example.click();
   const prompt = (await input.inputValue()).replace("小林", "阿岚");
   await input.fill(prompt);

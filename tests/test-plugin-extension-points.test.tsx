@@ -363,7 +363,8 @@ describe("settings pages and sections", () => {
     expect(syncHtml).toContain("高级同步选项@plugin:sync");
     expect(syncHtml).toContain('data-qj-plugin="sync-plugin"');
     expect(syncHtml).toContain('data-qj-slot="settings.sections"');
-    expect(syncHtml).toMatch(/<button[^>]*class="active"[^>]*data-qj-contributed-by="sync-plugin"/);
+    expect(syncHtml).toMatch(/<button[^>]*class="active"[^>]*data-settings-page="advanced"/);
+    expect(syncHtml).toContain('data-active-settings-page="plugin:sync"');
 
     root.navigationService.openSettings("general");
     const generalHtml = renderToStaticMarkup(
@@ -400,7 +401,7 @@ describe("settings pages and sections", () => {
       // The plugin card list reads the app-wide registry.
       globalSlotDisposers.push(clientSlotsRegistry.register("settings.pages", page));
     }
-    root.navigationService.openSettings("general");
+    root.navigationService.openSettings("advanced");
     const settingsHtml = renderToStaticMarkup(
       withQueryClient(
         createElement(
@@ -415,7 +416,9 @@ describe("settings pages and sections", () => {
         ),
       ),
     );
-    expect(settingsHtml).toContain('class="settings-nav-group-count">6</em>');
+    for (let i = 1; i <= 6; i += 1) {
+      expect(settingsHtml).toContain(`data-settings-destination="plugin:ext-page-${i}"`);
+    }
     expect(settingsHtml).toContain('class="settings-nav-filter-input"');
     expect(settingsHtml).toContain('aria-label="搜索设置"');
 
@@ -515,11 +518,11 @@ describe("settings pages and sections", () => {
         ),
       ),
     );
-    expect(html).toContain('data-settings-nav-group="常用功能"');
-    expect(html).not.toContain('data-settings-nav-group="扩展"');
+    expect(html).toContain('data-settings-nav-group="偏好设置"');
+    expect(html).toContain('data-settings-nav-group="扩展"');
     expect(html).not.toContain('data-settings-page="plugin:missing"');
     expect(html).toContain('aria-label="搜索设置"');
-    expect(html).toContain("对话与输入");
+    expect(html).toContain("<h2>对话</h2>");
   });
 
   it("lists sidebar rows by order in one list, with unpinned rows waiting in the 更多 menu", async () => {
@@ -572,7 +575,7 @@ describe("settings pages and sections", () => {
 
     const html = render();
     const navHtml = navOf(html);
-    inOrder(navHtml, ["扩展插件", "定时任务", "自绘入口", "扩展页一", "扩展页二", "更多"]);
+    inOrder(navHtml, ["自动化", "插件", "自绘入口", "扩展页一", "扩展页二", "更多"]);
     expect(navHtml).not.toContain("p3");
     expect(navHtml).toMatch(/class="nav-item pid-sidebar-plugin-nav-btn active" aria-current="page" data-qj-contributed-by="ext-p2"/);
     // The rail draws no pin buttons; New Session stays in the list column, not on it.
@@ -617,9 +620,10 @@ describe("settings pages and sections", () => {
     const slotIdx = html.indexOf("pid-sidebar-plugin-slot");
     const footerIdx = html.indexOf("sidebar-footer");
     expect(slotIdx).toBeGreaterThan(-1);
-    // The footer sits at the bottom of the rail, ahead of the list column.
+    // The footer sits at the bottom of the rail, after the list column.
     expect(footerIdx).toBeGreaterThan(html.indexOf('class="pid-rail"'));
-    expect(footerIdx).toBeLessThan(slotIdx);
+    expect(slotIdx).toBeGreaterThan(0);
+    expect(footerIdx).toBeGreaterThan(slotIdx);
     expect(html).toContain("状态:/repo");
     expect(html).toContain('data-qj-slot="sidebar.sections"');
   });

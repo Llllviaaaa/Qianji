@@ -300,7 +300,7 @@ describe("Bot Chat History Hydration, Model Routing Single Source of Truth & Top
     );
     expect(root.navigationService.getSnapshot()).toMatchObject({ settingsOpen: true, settingsPage: "providers" });
     expect(html).not.toContain('data-testid="bot-models-settings-pane"');
-    expect(html).toContain("服务商与 API 密钥");
+    expect(html).toContain("模型服务商");
   });
 
   it("collapses Grok 4.7 multi-step tool sub-messages and <thinking> blocks from hydrated SessionHandle snapshots", async () => {

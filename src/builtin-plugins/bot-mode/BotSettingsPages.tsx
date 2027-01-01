@@ -26,7 +26,7 @@ import { useBotRuntimeSync } from "./useBotRuntimeSync";
 type PageProps = SlotComponentProps<SettingsPageSlotProps, "root">;
 
 /** The sections that differ from Bot to Bot. The others hold what all Bots share. */
-const PER_BOT_TABS: ReadonlySet<BotSettingsTab> = new Set(["general", "voice", "data"]);
+const PER_BOT_TABS: ReadonlySet<BotSettingsTab> = new Set(["voice", "data"]);
 
 /** Names the Bot these settings are for, and switches to another, once there is more than one. */
 function BotSettingsTarget({ ctx }: { readonly ctx?: Context }): ReactElement | null {
@@ -39,7 +39,7 @@ function BotSettingsTarget({ ctx }: { readonly ctx?: Context }): ReactElement | 
     <label className="qj-bset-target">
       <span>正在设置</span>
       <Select
-        aria-label="正在设置的 Bot"
+        aria-label="正在设置的分身"
         value={snapshot.botId ?? PRIMARY_BOT_ID}
         options={bots.map((bot) => ({ value: bot.id, label: bot.displayName }))}
         onValueChange={(id) => {
@@ -107,7 +107,7 @@ export function BotSettingsPage({ ctx, page }: PageProps): ReactElement {
             <h2 className="qj-bset-crumb-current">{activeConnectorTitle}</h2>
           </div>
         )}
-        <BotSettingsPaneContent ctx={ctx as Context | undefined} tab={tab} />
+        <BotSettingsPaneContent key={tab === "general" ? snapshot.botId ?? PRIMARY_BOT_ID : tab} ctx={ctx as Context | undefined} tab={tab} />
       </div>
     </ConnectorDraftGuard>
   );

@@ -73,6 +73,7 @@ export function CoreSidebarNotifications({ ctx }: { readonly ctx?: Context }) {
         }}
       >
         <Bell size={15} strokeWidth={1.75} aria-hidden="true" />
+        <span className="pid-sidebar-plugin-nav-label">通知</span>
         {unreadCount > 0 && <span className="notification-dot" />}
       </button>
 

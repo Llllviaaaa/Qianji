@@ -521,8 +521,6 @@ textarea.question-field { min-height: 132px; resize: vertical; font-family: var(
 .setting-row > span strong { font-size: var(--qj-fs-xs); font-weight: 600; }
 .setting-row > div { flex: 0 0 auto; display: flex; align-items: center; }
 .settings-default-workspace-control { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; max-width: min(460px, 52vw); }
-.settings-workspace-path { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 5px 8px; border: 1px solid var(--border); border-radius: var(--qj-radius-xs); background: var(--app); color: var(--text-2); font: 11px var(--code-font); }
-.settings-workspace-actions { display: inline-flex; align-items: center; gap: 6px; }
 .settings-inline-btn { min-height: 28px; padding: 0 10px; font-size: var(--qj-fs-xs); }
 .setting-row input:not([type="checkbox"]):not([type="color"]):not([type="range"]), .setting-row select { width: min(280px, 30vw); height: 32px; border: 1px solid var(--border); border-radius: var(--qj-radius-sm); background: var(--app); color: var(--text); outline: 0; padding: 0 9px; font-size: var(--qj-fs-2xs); }
 .setting-row input:focus, .setting-row select:focus { border-color: var(--accent-custom); }

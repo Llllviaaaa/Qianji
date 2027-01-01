@@ -8,7 +8,6 @@ import { sameLocalPath } from "@qianji/protocol";
 import { HomeModelSetup } from "./HomeModelSetup";
 import { projectAttention, projectDraftSnapshot, projectTasks } from "./recentProjectTask";
 import { HomeTaskLinks } from "./HomeTaskLinks";
-import { ProjectResults } from "./ProjectResults";
 import { EXAMPLE, needsSummaryFile, SUMMARY } from "./homeTaskPrompts";
 
 export function HomeTaskGuide({ ctx, cwd = "", sessionFile }: SlotComponentProps<HomeSectionSlotProps, "root">) {
@@ -78,8 +77,6 @@ export function HomeTaskGuide({ ctx, cwd = "", sessionFile }: SlotComponentProps
     <div className="qj-home-guide">
       <div className="qj-home-start">
         <HomeModelSetup ctx={ctx} />
-        {available && cwd.trim() && !project?.projects.some(item => item.hidden && sameLocalPath(item.path, cwd)) &&
-          <ProjectResults key={cwd} cwd={cwd} tasks={tasks} />}
         {needsFile && (
           <>
             <button type="button" className="qj-home-action" disabled={loading} onClick={() => void addFile()}>
@@ -100,14 +97,20 @@ export function HomeTaskGuide({ ctx, cwd = "", sessionFile }: SlotComponentProps
           </button>
         ) : (
           <>
-            <button type="button" className="qj-home-action" onClick={() => fill(EXAMPLE)}
-              title="把一段交接记录放进输入框，编辑后再发送" disabled={loading}>
-              <ListChecks size={16} aria-hidden="true" />填入待办示例
-            </button>
-            <button type="button" className="qj-home-action" disabled={loading}
-              title="选择附件并填入总结要求，确认后再发送" onClick={() => void addFile()}>
+            <details className="qj-example">
+              <summary>了解常用功能</summary>
+              <div>
+                <button type="button" className="qj-home-action" onClick={() => fill(EXAMPLE)}
+                  title="把一段交接记录放进输入框，编辑后再发送" disabled={loading}>
+                  <ListChecks size={16} aria-hidden="true" />填入待办示例
+                </button>
+                <span>输入 @ 引用项目文件，输入 / 查找指令。</span>
+              </div>
+            </details>
+            <button type="button" className="qj-home-action qj-summarize" disabled={loading}
+              aria-label="选文件做总结" title="选择附件并填入总结要求，确认后再发送" onClick={() => void addFile()}>
               {loading ? <LoaderCircle size={15} aria-hidden="true" /> : <FileText size={15} aria-hidden="true" />}
-              {loading ? "正在添加文件…" : "选文件做总结"}
+              {loading ? "正在添加文件…" : "总结文件"}
             </button>
           </>
         ))}

@@ -1,6 +1,6 @@
 # UI Placement Guide & Chrome Restraint Rules
 
-Qianji exposes **47 typed core slots** (`ctx.slots`), so any plugin *can* mount almost anywhere. Because of that flexibility, careless slot selection quickly litters the desktop chrome with redundant buttons, bars, and cards.
+Qianji exposes **48 typed core slots** (`ctx.slots`), so any plugin *can* mount almost anywhere. Because of that flexibility, careless slot selection quickly litters the desktop chrome with redundant buttons, bars, and cards.
 
 Follow these placement rules for every UI plugin unless the user explicitly asks for a different location.
 

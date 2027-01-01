@@ -315,6 +315,7 @@ describe("ADR 0023 Wave 2A: CoreSlotMap, BuiltinCorePluginCoordinator & SafeMode
       "composer.banners",
       "composer.attachments",
       "composer.input",
+      "composer.projectActions",
       "composer.toolbar",
       "composer.status",
       "workbench.topbarControls",

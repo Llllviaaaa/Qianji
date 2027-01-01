@@ -167,13 +167,13 @@ export function BotLeftRail(
     <section className="qj-chan-sidebar" aria-label="Bots" data-testid="bot-left-rail">
       {roster && (
         <div className="qj-chan-head qj-bot-roster-head">
-          <span className="qj-chan-head-title">Bots</span>
+          <span className="qj-chan-head-title">我的分身</span>
           {foldable.length > 0 && (
             <button
               type="button"
               className="qj-chan-action"
-              aria-label={allFolded ? "展开所有 Bot" : "折叠所有 Bot"}
-              title={allFolded ? "展开所有 Bot（Ctrl+J）" : "折叠所有 Bot（Ctrl+J）"}
+              aria-label={allFolded ? "展开所有分身" : "折叠所有分身"}
+              title={allFolded ? "展开所有分身（Ctrl+J）" : "折叠所有分身（Ctrl+J）"}
               onClick={() => toggleAllBotFolds(foldable)}
             >
               {allFolded ? <ChevronsUpDown size={13.5} /> : <ChevronsDownUp size={13.5} />}
@@ -182,7 +182,7 @@ export function BotLeftRail(
           <button
             type="button"
             className="qj-chan-action"
-            aria-label="搜索 Bot"
+            aria-label="搜索分身"
             aria-pressed={query !== null}
             onClick={() => setQuery((open) => (open === null ? "" : null))}
           >
@@ -191,7 +191,7 @@ export function BotLeftRail(
           <button
             type="button"
             className="qj-chan-action"
-            aria-label="新建 Bot"
+            aria-label="新建分身"
             onClick={() => {
               // The stage reads the models; from the workbench they may not be there yet.
               if (ui.availableModels.length === 0) void refresh();
@@ -206,8 +206,8 @@ export function BotLeftRail(
         <input
           type="search"
           className="qj-input qj-chan-search"
-          aria-label="按名称筛选 Bot"
-          placeholder="搜索 Bot"
+          aria-label="按名称筛选分身"
+          placeholder="搜索分身"
           value={query}
           autoFocus
           onChange={(e) => setQuery(e.target.value)}

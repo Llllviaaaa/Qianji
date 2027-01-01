@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { ArrowRight, X } from "lucide-react";
-import { useFrontendService } from "@qianji/client";
-import { clientSlotsRegistry } from "@qianji/client-slots";
+import { useFrontendService, useWorkspaceState } from "@qianji/client";
+import { clientSlotsRegistry, SlotFactoryHost } from "@qianji/client-slots";
 import type { PluginInfo } from "@qianji/protocol";
 import { listSidebarPages } from "../../builtin-plugins/core-sidebar/sidebarPins";
 import { describeFeature, featurePageId, forBotOnly, isCoreFeature } from "../../builtin-plugins/core-settings/featureCatalog";
@@ -10,6 +10,7 @@ import { requestOpenSettings } from "../../lib/shellBridge";
 import { isTauriDesktop } from "../../lib/tauriRuntime";
 import type { AppSettings } from "../../types";
 import type { UpdatePreference } from "./FeatureControls";
+import { PermissionPreferences } from "./PermissionPreferences";
 import { BotExtensionSettings } from "./BotExtensionSettings";
 import { CoreCapabilityDrawer } from "./CoreCapabilityDrawer";
 import { hasRenderableConfigSchema } from "./PluginConfigSchemaForm";
@@ -78,6 +79,7 @@ function FeatureBody({ cwd, plugin, state, form, update, onClose }: Props & {
     : "开关立即生效。插件未提供单独的设置表单。";
   return (
     <article className="qj-feature" data-feature-id={plugin.id} aria-label={label + "设置"}>
+      {plugin.id === "permission" && plugin.tier === "builtin" && <PermissionPreferences />}
       {plugin.canDisable !== false && !(core && plugin.id === "hooks" && plugin.enabled) && (
         <div className="qj-feature-enable">
           <div>
@@ -123,8 +125,28 @@ function FeatureBody({ cwd, plugin, state, form, update, onClose }: Props & {
       {!graphical && relatedLink}
       <PluginCardDrawer plugin={plugin} cwd={cwd} busy={busy} stale={state.pluginsQuery.isRefetchError} advancedOnly={core || !graphical} />
       {graphical && relatedLink}
+      {plugin.tier === "builtin" && plugin.enabled && <OpenWorkspaceFeature id={plugin.id} />}
     </article>
   );
+}
+
+function OpenWorkspaceFeature({ id }: { id: string }) {
+  const navigation = useFrontendService("navigationService");
+  const workbench = useFrontendService("workbenchService");
+  const destination = id === "web-preview"
+    ? { pane: "preview", title: "打开网页预览", description: "在右侧输入网址，或打开保存的常用地址。" }
+    : id === "side-chat" ? { pane: "side-chat", title: "打开侧边对话", description: "在当前任务旁边单独讨论问题。" }
+    : id === "code-review" ? { pane: "review", title: "查看项目改动", description: "查看工作区的文件差异，按行添加批注。" } : null;
+  if (!destination || !navigation || !workbench) return null;
+  return <button type="button" className="qj-feature-link" onClick={() => navigation.closeSettings(() => {
+    navigation.setShellMode("agent");
+    navigation.setHubView(null);
+    if (destination.pane === "review") workbench.openReview();
+    else workbench.openPane(destination.pane);
+  })}>
+    <span><strong>{destination.title}</strong><small>{destination.description}</small></span>
+    <ArrowRight size={16} aria-hidden="true" />
+  </button>;
 }
 
 function ExtensionPages({ id }: { id: string }) {
@@ -150,20 +172,31 @@ const related: Record<string, { id: string; description: string }> = {
 };
 
 function RelatedFeature({ plugin, plugins }: { plugin: PluginInfo; plugins: readonly PluginInfo[] }) {
-  const navigation = useFrontendService("navigationService");
-  const schedule = plugin.id === "schedule";
+  if (plugin.id === "schedule") return plugin.enabled ? <ScheduledPreferences /> : null;
   const target = related[plugin.id];
   const other = target && plugins.find(item => item.tier === "builtin" && item.id === target.id);
   const details = other && describeFeature(other);
-  if (!schedule && !details) return null;
+  if (!other || !details) return null;
   return (
-    <button type="button" className="qj-feature-link" disabled={schedule && !plugin.enabled} onClick={() => {
-      if (schedule) navigation?.navigate({ kind: "hub", view: "scheduled" });
-      else if (other) requestOpenSettings(featurePageId(other));
-    }}>
-      <span><strong>{schedule ? "管理定时任务" : details?.label}</strong>
-        <small>{schedule ? "创建、暂停任务或查看运行记录。" : target.description}</small></span>
+    <button type="button" className="qj-feature-link" onClick={() => requestOpenSettings(featurePageId(other))}>
+      <span><strong>{details.label}</strong><small>{target.description}</small></span>
       <ArrowRight size={16} aria-hidden="true" />
     </button>
   );
+}
+
+function ScheduledPreferences() {
+  const navigation = useFrontendService("navigationService");
+  const workspace = useWorkspaceState();
+  const open = () => navigation?.navigate({ kind: "hub", view: "scheduled" });
+  return <SlotFactoryHost factoryKey="host.hub.scheduled" occurrenceKey="preferences-schedule"
+    fallback={<button type="button" className="qj-feature-link" onClick={open}>管理定时任务</button>}
+    props={{
+      cwd: workspace?.cwd ?? "",
+      workspaces: workspace?.workspaceOptions ?? [],
+      onExpand: open,
+      onOpenSession: (cwd: string, file: string) => navigation?.navigate({ kind: "session", cwd, file }),
+      onError: (message: string) => navigation?.showToast(message, "error"),
+    }}
+  />;
 }

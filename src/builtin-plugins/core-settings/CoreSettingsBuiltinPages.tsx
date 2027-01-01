@@ -8,9 +8,9 @@ import type { SettingsPageSlotProps, SlotComponentProps } from "@qianji/client-s
 
 type PageCompProps = SlotComponentProps<SettingsPageSlotProps, "root">;
 
-export function GeneralSettingsSlotPage({ ctx, cwd, renderFactory }: PageCompProps): ReactElement {
+export function GeneralSettingsSlotPage({ ctx, cwd, page, renderFactory }: PageCompProps): ReactElement {
   const workspaceState = useWorkspaceState(ctx);
-  return <>{renderFactory("host.settings.general", { cwd: workspaceState?.cwd || cwd || "" })}</>;
+  return <>{renderFactory("host.settings.general", { featurePage: page, cwd: workspaceState?.cwd || cwd || "" })}</>;
 }
 
 export function AppearanceSettingsSlotPage({ renderFactory }: PageCompProps): ReactElement {

@@ -32,12 +32,12 @@ export function DefaultPreferencesCard({
 
   return (
     <section className="settings-layered-section">
-      <h2>默认偏好</h2>
+      <h2>默认模型</h2>
       <div className="settings-soft-card">
         <div className="setting-row">
           <span>
-            <strong>默认对话模型</strong>
-            <small>新对话与后台自动化任务默认使用此模型。可在下方为每个模型单独设置思考等级。</small>
+            <strong>新对话</strong>
+            <small>用于新对话和后台自动化，已有对话保留各自的选择。</small>
             {staleDefault && <small role="status">当前目录中找不到这个模型，请重新选择或刷新目录。</small>}
           </span>
           <div>

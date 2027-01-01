@@ -1,10 +1,10 @@
-import { expect, settled, test } from "./fixtures.ts";
+import { enterBot, expect, settled, test } from "./fixtures.ts";
 
 const shots = process.env.QJ_SHOTS;
 
 test("a narrow window: the right panel steps aside, opens over the chat, and comes back when wide", async ({ app }) => {
   await app.setViewportSize({ width: 1360, height: 800 });
-  await app.locator('[data-bot-nav="chat"]').click();
+  await enterBot(app);
   await settled(app);
   const stage = app.getByTestId("bot-stage");
   const panel = app.locator("#bot-right-wrap");

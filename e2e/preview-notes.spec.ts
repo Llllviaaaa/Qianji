@@ -84,8 +84,8 @@ test("selects two crops across captures, sends only selected pixels and saves a 
   try {
     await manager.goto(app.url());
     await manager.getByRole("button", { name: "扩展插件", exact: true }).click();
-    await manager.getByRole("button", { name: "插件管理", exact: true }).click();
-    await manager.getByPlaceholder("搜索插件…").fill("preview-notes");
+    await manager.getByRole("navigation", { name: "插件中心" }).getByRole("button", { name: "已安装", exact: true }).click();
+    await manager.getByPlaceholder("按名称或功能搜索插件").fill("preview-notes");
     const card = manager.locator('article[data-plugin-id="preview-notes"]');
     const toggleNotes = async (enabled: boolean) => {
       await card.getByRole("switch").click();

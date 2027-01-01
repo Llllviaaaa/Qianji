@@ -421,7 +421,7 @@ describe("Bot Mode Frontend Microkernel & 1:1 Muse Integration", () => {
     // 9-tab Settings: General Workspace, Virtual Server Storage, & Muse/GrokBot Connectors Directory
     openBotModal("settings", "general");
     const generalHtml = harness.renderHtml();
-    expect(generalHtml).toContain("分身主工作区目录 (/workspace)");
+    expect(generalHtml).toContain("分身工作目录");
 
     openBotModal("settings", "server");
     const localServerHtml = harness.renderHtml();
@@ -512,8 +512,8 @@ describe("Bot Mode Frontend Microkernel & 1:1 Muse Integration", () => {
 
     // The Bot's pages sit in the app's Settings under 分身, with one sidebar and no window of their own.
     const pageSettingsHtml = harness.renderHtml();
-    expect(pageSettingsHtml).toContain('data-settings-nav-group="分身"');
-    expect(pageSettingsHtml).toContain("返回应用");
+    expect(pageSettingsHtml).toContain('data-settings-nav-group="连接与自动化"');
+    expect(pageSettingsHtml).toContain("返回工作区");
     expect(pageSettingsHtml).not.toContain("qj-bset-shell");
 
     // Origin-aware breadcrumbs & reversible sub-modals

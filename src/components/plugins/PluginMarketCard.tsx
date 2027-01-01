@@ -61,6 +61,7 @@ export function PluginMarketCard({ selection, saved, toggle, detail, manage, bot
           </span>
         </span>
         <span className="plugin-market-description">{summary}</span>
+        <span className="qj-market-more" aria-hidden="true">查看详情</span>
       </button>
       <button type="button" className="market-save" aria-label={(saved ? "取消收藏 " : "收藏 ") + name}
         aria-pressed={saved} onClick={toggle} title={saved ? "取消收藏" : "收藏"}>

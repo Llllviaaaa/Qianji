@@ -259,7 +259,8 @@ describe("ClientBundleRegistry .global.css channel & ADR 0023 shared externals",
     expect(slotIds.has("composer.main")).toBe(true);
     expect(slotIds.has("workbench.panes")).toBe(true);
     expect(slotIds.has("workbench.moreActions")).toBe(true);
-    expect(slotIds.size).toBe(47);
+    expect(slotIds.has("composer.projectActions")).toBe(true);
+    expect(slotIds.size).toBe(48);
     for (const slot of CORE_SLOT_CATALOG) {
       if (slot.parent !== null) {
         expect(slotIds.has(slot.parent), `parent "${slot.parent}" of slot "${slot.id}" must exist`).toBe(true);

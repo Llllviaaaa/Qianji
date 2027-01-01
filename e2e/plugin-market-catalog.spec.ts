@@ -92,7 +92,7 @@ test.describe("Qianji-Plugins catalog", () => {
     await app.screenshot({ path: info.outputPath("detail.png") });
     await dialog.getByRole("button", { name: "信任并安装" }).click();
     await expect(table).toContainText("已安装");
-    await app.getByRole("button", { name: "已安装", exact: true }).click();
+    await app.getByRole("navigation", { name: "浏览市场" }).getByRole("button", { name: "已安装", exact: true }).click();
     await expect(app.locator("[data-market-id]")).toHaveCount(1);
     const manifest = join(harness.dataDir, "plugins", "markdown-table", "package.json");
     const pkg = JSON.parse(readFileSync(manifest, "utf8"));
@@ -104,7 +104,7 @@ test.describe("Qianji-Plugins catalog", () => {
     await app.getByRole("button", { name: "信任并更新" }).click();
     await expect(app.getByText("当前来源没有可用更新")).toBeVisible();
     expect(JSON.parse(readFileSync(manifest, "utf8")).version).toBe(pkg.version);
-    await app.getByRole("button", { name: "已安装", exact: true }).click();
+    await app.getByRole("navigation", { name: "浏览市场" }).getByRole("button", { name: "已安装", exact: true }).click();
     await table.getByRole("button", { name: "打开 表格转换器" }).click();
     const panel = app.locator("section.converter");
     await panel.locator("textarea").first().fill("城市,地点\n杭州,孤山");

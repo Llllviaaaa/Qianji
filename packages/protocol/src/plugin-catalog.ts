@@ -98,6 +98,7 @@ export const CORE_SLOT_CATALOG: readonly CoreSlotMetadata[] = [
   coreSlot("composer.banners", "list", "session-maybe", "composer.main", "core-composer", false, "输入栏上方上下文/排队消息提示条列表"),
   coreSlot("composer.attachments", "single", "session-maybe", "composer.main", "core-composer", true, "输入栏待发送图片与文件附件预览条"),
   coreSlot("composer.input", "single", "session-maybe", "composer.main", "core-composer", true, "富文本/多行输入框与斜杠命令补全控件"),
+  coreSlot("composer.projectActions", "list", "session-maybe", "composer.main", "core-composer", false, "主对话输入框下方的项目操作", "Only for contextual actions on the current project."),
   coreSlot("composer.toolbar", "list", "session-maybe", "composer.main", "core-composer", false, "输入栏左下角工具按钮与快捷能力列表", "High-noise chrome: reserve for per-turn input controls."),
   coreSlot("composer.status", "list", "session-maybe", "composer.main", "core-composer", false, "输入栏右下角模型选择器两侧状态微件列表"),
   // Workbench (6)

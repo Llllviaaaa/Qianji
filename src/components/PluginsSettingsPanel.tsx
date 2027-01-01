@@ -17,7 +17,7 @@ import { PluginMarketPanel } from "./plugins/PluginMarketPanel";
 import type { PluginFilter } from "./plugins/pluginHelpers";
 import { PluginsEmptyHub } from "./plugins/PluginsEmptyHub";
 import { contributedSettings } from "../builtin-plugins/core-settings/settingsEntries";
-import { PluginSettingsDirectory, settingsDirectory } from "./plugins/PluginSettingsDirectory";
+import { CommonPlugins, PluginSettingsDirectory, settingsDirectory } from "./plugins/PluginSettingsDirectory";
 import { BuiltinPluginsDisclosure } from "./plugins/BuiltinPluginsDisclosure";
 import { PluginsHeaderBar } from "./plugins/PluginsHeaderBar";
 import { usePluginsPanelState } from "./plugins/usePluginsPanelState";
@@ -122,7 +122,7 @@ export function PluginsSettingsPanel({
   const filterTabs: ReadonlyArray<{ id: PluginFilter; label: string; count: number }> = [
     { id: "all", label: "全部", count: state.counts.all },
     { id: "settings", label: "可设置", count: directory.reduce((n, group) => n + group.items.length, 0) },
-    { id: "user", label: "已安装", count: state.counts.user },
+    { id: "user", label: "用户级", count: state.counts.user },
     { id: "workspace", label: "项目级", count: state.counts.workspace },
   ];
   const visibleGroups = [
@@ -160,9 +160,9 @@ export function PluginsSettingsPanel({
   return (
     <div ref={panelRef} className="plugins-panel">
       <nav className="plugin-market-nav" aria-label="插件中心">
-        {hub && <h1>扩展插件</h1>}
+        {hub && <h1>插件</h1>}
         <button type="button" aria-pressed={!market} onClick={() => changeView(false)}>
-          <Blocks size={16} />插件管理
+          <Blocks size={16} />已安装
         </button>
         <button type="button" aria-pressed={market} onClick={() => changeView(true)}>
           <Store size={16} />插件市场
@@ -241,6 +241,9 @@ export function PluginsSettingsPanel({
             />
           ) : (
             <div className="plugins-groups">
+              {state.filter === "all" && !isSearching && !initialExpandPluginId && (
+                <CommonPlugins groups={directory} showAll={() => state.setFilter("settings")} />
+              )}
               {visibleGroups.map((group) => (
                 <section key={group.id} className="plugins-group">
                   {showGroupHeadings && (

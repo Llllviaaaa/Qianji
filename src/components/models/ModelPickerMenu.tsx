@@ -3,7 +3,7 @@
  * (`src/components/models/ModelPickerMenu.tsx`).
  */
 import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { Check, ChevronRight, Image as ImageIcon, Search, X } from "lucide-react";
+import { Check, ChevronRight, Image as ImageIcon, Search, Settings2, X } from "lucide-react";
 import { thinkingLabel } from "../../lib/thinkingLevels";
 import type { ModelInfo } from "../../types";
 import { ThinkingLevelMenu } from "./ThinkingLevelMenu";
@@ -19,6 +19,7 @@ export interface ModelPickerMenuProps {
   removableCustomLevels: ReadonlySet<string>;
   currentLevel: string | null;
   onClose: () => void;
+  onManage?: () => void;
   onModelChange: (model: ModelInfo) => void;
   onThinkingChange: (level: string) => void;
   onAddCustomLevel: (raw: string) => void;
@@ -32,6 +33,7 @@ export function ModelPickerMenu({
   removableCustomLevels,
   currentLevel,
   onClose,
+  onManage,
   onModelChange,
   onThinkingChange,
   onAddCustomLevel,
@@ -209,6 +211,9 @@ export function ModelPickerMenu({
           </div>
         )}
       </div>
+      {onManage && <button type="button" className="qj-manage-models" data-picker-item="" onClick={onManage}>
+        <Settings2 size={15} />管理模型
+      </button>}
     </div>
   );
 }

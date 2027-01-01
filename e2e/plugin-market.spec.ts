@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
-import { expect, test } from "./fixtures.ts";
+import { enterBot, expect, test } from "./fixtures.ts";
 
 async function visitMarket(app: Page) {
   await app.getByRole("button", { name: "扩展插件", exact: true }).click();
@@ -98,19 +98,19 @@ test("market install, open, manage, update an older disabled copy, enable and un
 });
 
 test("Bot plugin settings share the catalog and show Agent-only compatibility", async ({ app }) => {
-  await app.locator('[data-bot-nav="chat"]').click();
+  await enterBot(app);
   await app.locator("#btn-edit-avatar").click();
   // The shared catalog still offers a shortcut to the dedicated Bot page.
   await app.locator('[data-settings-page="plugins"]').click();
   await app.getByTestId("bot-plugins-settings-section").getByRole("button", { name: "管理分身插件" }).click();
   await expect(app.getByTestId("bot-plugins-settings-pane")).toBeVisible();
-  await expect(app.locator('[data-settings-page="bot:plugins"]')).toHaveAttribute("aria-current", "page");
+  await expect(app.locator(".settings-page")).toHaveAttribute("data-active-settings-page", "bot:plugins");
   await app.locator('[data-settings-page="plugins"]').click();
   await app.getByRole("button", { name: "插件市场", exact: true }).click();
   await expect(app.getByRole("button", { name: "插件市场", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(app.locator('[data-market-id="quick-notes"]')).toContainText("仅 Agent");
-  await app.getByRole("button", { name: "插件管理", exact: true }).click();
-  await expect(app.getByRole("button", { name: "安装插件", exact: true })).toBeVisible();
+  await app.getByRole("navigation", { name: "插件中心" }).getByRole("button", { name: "已安装", exact: true }).click();
+  await expect(app.getByRole("button", { name: "安装本地插件", exact: true })).toBeVisible();
 });
 
 test("a disabled bundled plugin can be enabled in place without installing another copy", async ({ app }) => {

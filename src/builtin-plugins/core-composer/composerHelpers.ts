@@ -10,7 +10,7 @@ export const PERMISSION_OPTIONS: ReadonlyArray<{
   readonly description: string;
 }> = [
   { value: "read-only", label: "只读", description: "可检查文件，不能修改或执行交互操作" },
-  { value: "ask", label: "先询问", description: "写入文件和执行命令前请求确认" },
+  { value: "ask", label: "修改前询问", description: "写入文件和执行命令前请求确认" },
   { value: "workspace-write", label: "工作区写入", description: "可修改当前工作区，命令仍按规则确认" },
   { value: "full-access", label: "完全访问", description: "允许修改文件并执行命令，不再逐项确认" },
 ];
@@ -43,7 +43,7 @@ export function buildComposerPlaceholder(options: {
   readonly requireCtrlEnter: boolean;
 }): string {
   const { disabled, isStreaming, streamingBehavior, variant, requireCtrlEnter } = options;
-  const idleTail = requireCtrlEnter ? "，Ctrl+Enter 发送…" : "…";
+  const idleTail = requireCtrlEnter ? "，Ctrl+Enter 发送" : "";
   const streamingTail = requireCtrlEnter ? "（Ctrl+Enter 发送）…" : "…";
   if (disabled === true) return "正在准备…";
   if (isStreaming) {
@@ -52,8 +52,8 @@ export function buildComposerPlaceholder(options: {
       : `写下一条消息，这一轮结束后发送${streamingTail}`;
   }
   return variant === "task-start"
-    ? `描述要做的事，用 / 调用命令${idleTail}`
-    : `继续对话，用 / 调用命令${idleTail}`;
+    ? `描述你想完成的事，输入 @ 引用文件，/ 使用指令${idleTail}`
+    : `继续对话，输入 @ 引用文件${idleTail}`;
 }
 
 /** Keep labels stable when the user filters the picker. Only expand colliding folder names. */

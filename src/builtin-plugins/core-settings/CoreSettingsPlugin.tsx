@@ -22,6 +22,7 @@ import {
   normalizeSettingsPageKey,
   type BuiltinSettingsPageMeta,
 } from "./CoreSettingsShell";
+import { AdvancedSettingsPage } from "./settingsDirectory";
 import { PluginsSettingsSlotPage, PluginsSlotsShortcutSection } from "./PluginsSettingsPages";
 import { isFeaturePage } from "./featureCatalog";
 import { SlotOwnershipPanel } from "./SlotOwnershipPanel";
@@ -78,6 +79,17 @@ export const coreSettingsPlugin: Plugin = {
       key: "general",
       component: GeneralSettingsSlotPage,
     });
+
+    for (const key of ["notifications", "shortcuts", "advanced"] as const) {
+      ctx.slots.register("settings.pages", {
+        id: `${CORE_SETTINGS_PLUGIN_ID}:page:${key}`,
+        pluginId: CORE_SETTINGS_PLUGIN_ID,
+        tier: "builtin",
+        priority: 0,
+        key,
+        component: key === "advanced" ? AdvancedSettingsPage : GeneralSettingsSlotPage,
+      });
+    }
 
     ctx.slots.register("settings.pages", {
       id: `${CORE_SETTINGS_PLUGIN_ID}:page:appearance`,

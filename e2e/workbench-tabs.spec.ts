@@ -161,7 +161,7 @@ test("file search and creation keep duplicate names safe and focus the right fie
 test("dark workbench at the minimum desktop size keeps menus and dismissal reachable", async ({ app }) => {
   await app.setViewportSize({ width: 800, height: 600 });
   await app.keyboard.press("Control+,");
-  const settings = app.getByRole("region", { name: "设置" });
+  const settings = app.getByRole("region", { name: "设置", exact: true });
   await settings.getByRole("button", { name: "外观", exact: true }).click();
   await app.getByRole("radio", { name: "深色", exact: true }).click();
   await expect(app.locator("html")).toHaveAttribute("data-theme", "dark");
@@ -411,5 +411,5 @@ test("review, quote, preview and direct menu actions keep their scope", async ({
   await app.keyboard.press("Escape");
   await button(app, "更多工具").click();
   await button(app, "权限审批").click();
-  await expect(app.getByRole("region", { name: "设置" })).toContainText("权限审批");
+  await expect(app.getByRole("region", { name: "设置", exact: true })).toContainText("权限审批");
 });

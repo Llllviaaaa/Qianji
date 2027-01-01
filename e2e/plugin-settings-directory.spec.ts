@@ -24,7 +24,7 @@ test("opening settings removes the underlying workspace from keyboard navigation
   await expect(open).toHaveCount(0);
   await expect(rail.getByRole("searchbox", { name: "搜索设置" })).toBeFocused();
   await app.keyboard.press("Shift+Tab");
-  await expect(rail.getByRole("button", { name: "返回应用" })).toBeFocused();
+  await expect(rail.getByRole("button", { name: "返回工作区" })).toBeFocused();
   await app.keyboard.press("Enter");
   await expect(app.locator(".workspace-shell")).toHaveJSProperty("inert", false);
   await expect(open).toBeEnabled();
@@ -34,14 +34,14 @@ test("the plugin directory lists every feature and contributed page in navigatio
   const { rail, find } = await openSettings(app);
   await find("插件设置", "plugins");
   const groups = rail.locator("[data-settings-nav-group]");
-  for (const group of await groups.all()) {
-    const toggle = group.locator(".settings-nav-group-toggle");
-    if (await toggle.getAttribute("aria-expanded") === "false") await toggle.click();
-  }
-  const names = await groups.locator(".settings-nav-name").allTextContents();
+  await expect(groups).toHaveCount(4);
+  await expect(groups.locator(".settings-nav-name")).toHaveCount(14);
   const dir = app.locator(".qj-settings-directory");
   await app.getByRole("tab", { name: /可设置/ }).click();
-  await expect(dir.locator("button > span")).toHaveText(names);
+  await expect(dir.locator("button > span")).toHaveCount(35);
+  const names = await dir.locator("button > span").allTextContents();
+  expect(new Set(names).size).toBe(names.length);
+  expect(names).toEqual(expect.arrayContaining(["首页快捷指令", "代码审查", "消息渠道", "记忆", "浏览器操作"]));
   await expect(dir.getByRole("region", { name: "分身" }).getByRole("button")).toHaveCount(10);
   await expect(dir.getByRole("switch")).toHaveCount(0);
   await app.getByRole("searchbox", { name: "搜索插件" }).fill("飞书");

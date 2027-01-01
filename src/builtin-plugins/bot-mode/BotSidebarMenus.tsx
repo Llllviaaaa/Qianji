@@ -106,7 +106,7 @@ export function BotMenuItems(props: {
   const muted = useReplyMuted(botMuteKey(bot.id));
   return (
     <>
-      {bot.loadError === undefined && !bot.archived && <Item onClick={props.onEdit}>编辑 Bot</Item>}
+      {bot.loadError === undefined && !bot.archived && <Item onClick={props.onEdit}>编辑分身</Item>}
       {!bot.archived && (
         <Item checked={!muted} onClick={() => setReplyMuted(botMuteKey(bot.id), !muted)}>回复时通知</Item>
       )}

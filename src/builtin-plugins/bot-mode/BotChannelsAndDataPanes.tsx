@@ -36,11 +36,8 @@ export function BotChannelsSettingsPane({ ctx }: { readonly ctx?: Context }): Re
   const hasChannels = flags.email || flags.telegram || flags.feishu || channels.length > 0;
 
   return (
-    <div className="qj-bset-stack">
+    <div className="qj-bset-stack qj-channel-settings">
       {featuresOf(snapshot).inbox && (<section className="qj-bset-group">
-        <div className="qj-bset-group-head">
-          <span className="qj-bset-group-title">分身聚合收件箱</span>
-        </div>
         <div className="qj-bset-card">
           <div className="qj-bset-row">
             <div className="qj-bset-row-copy">
@@ -51,7 +48,7 @@ export function BotChannelsSettingsPane({ ctx }: { readonly ctx?: Context }): Re
               <div className="qj-bset-row-desc">
                 {snapshot.inboxEnabled
                   ? `本地收件箱可用（${snapshot.inboxAddress || "local-inbox"}），可在右侧「邮箱」查看本地记录。`
-                  : "启用本地收件箱，可集中查看消息摘要。"}
+                  : "在一处查看各个渠道的消息摘要。"}
               </div>
             </div>
             {snapshot.inboxEnabled ? (
@@ -77,7 +74,7 @@ export function BotChannelsSettingsPane({ ctx }: { readonly ctx?: Context }): Re
 
       {hasChannels ? <section className="qj-bset-group">
         <div className="qj-bset-group-head">
-          <span className="qj-bset-group-title">消息服务与账号</span>
+          <span className="qj-bset-group-title">聊天工具和邮箱</span>
         </div>
         <div className="qj-conn-list">
           <NativeConnectorSection adapter="feishu" ctx={ctx} />

@@ -13,6 +13,7 @@ import {
   useWorkspaceState,
 } from "@qianji/client";
 import type { CoreRootSlotProps, SlotComponentProps } from "@qianji/client-slots";
+import { IntegratedTopbar } from "./IntegratedTopbar";
 import { CoreShellGlobalChrome, CoreShellStatusbar } from "./CoreShellChrome";
 import { isCollapsibleNarrowViewport } from "./narrowViewport";
 import {
@@ -247,6 +248,11 @@ export function CoreShellRoot(props: SlotComponentProps<CoreRootSlotProps, "root
   });
 
   const listPreview = !sidebarVisible && sidebarHoverPreview;
+  // A replacement for either slot keeps its own stage and lifecycle.
+  const combineTitle = !settingsOpen && !isBotMode && !pageOpen && navSnap?.newTask === false
+    && (["shell.menubar", "shell.topbar"] as const).every(slot =>
+      slotsRegistry?.getEntries(slot).every(entry => entry.pluginId === "core-shell"));
+  const sessionBar = renderSlot("shell.topbar", { cwd: effectiveCwd, sessionFile, title: resolvedTitle });
   const hasSlotStatusbarItems = (slotsRegistry?.getEntries("shell.statusbar").length ?? 0) > 0;
 
   return (
@@ -259,11 +265,13 @@ export function CoreShellRoot(props: SlotComponentProps<CoreRootSlotProps, "root
       data-safe-mode={props.safeMode ? "true" : undefined}
       style={{ ["--sidebar-width" as string]: `${sidebarWidth}px` }}
     >
-      {renderSlot("shell.menubar", {
-        title: resolvedTitle,
-        sidebarVisible,
-        onToggleSidebar: handleToggleSidebar,
-      })}
+      <IntegratedTopbar.Provider value={combineTitle ? sessionBar : null}>
+        {renderSlot("shell.menubar", {
+          title: resolvedTitle,
+          sidebarVisible,
+          onToggleSidebar: handleToggleSidebar,
+        })}
+      </IntegratedTopbar.Provider>
 
       <div
         className="workspace-shell"
@@ -315,11 +323,7 @@ export function CoreShellRoot(props: SlotComponentProps<CoreRootSlotProps, "root
 
         <div className="work-surface">
           <div className="stage-canvas">
-            {renderSlot("shell.topbar", {
-              cwd: effectiveCwd,
-              sessionFile,
-              title: resolvedTitle,
-            })}
+            {!combineTitle && sessionBar}
 
             <div className="work-body">
               <main className="main-stage">

@@ -3,8 +3,8 @@
  * and the sidebar footer (Settings) at the bottom. It stays when the list
  * column beside it is folded away.
  */
-import type { MouseEvent as ReactMouseEvent } from "react";
-import { MessagesSquare } from "lucide-react";
+import type { MouseEvent as ReactMouseEvent, ReactNode } from "react";
+import { Bot, ChevronDown, MessagesSquare } from "lucide-react";
 import { useFrontendService, useNavigationState } from "@qianji/client";
 import type { BoundRenderSlotFn, SidebarNavSlotProps } from "@qianji/client-slots";
 import type { Context } from "@deepseek-ai/cordis";
@@ -17,7 +17,15 @@ export function CoreSidebarRail({
   slotProps,
   moreOpen,
   onToggleMore,
+  onToggleBots,
+  showBots,
+  header,
+  children,
 }: {
+  readonly onToggleBots?: () => void;
+  readonly showBots: boolean;
+  readonly header?: ReactNode;
+  readonly children?: ReactNode;
   readonly ctx?: Context;
   readonly renderSlot: BoundRenderSlotFn;
   readonly slotProps: SidebarNavSlotProps;
@@ -45,8 +53,9 @@ export function CoreSidebarRail({
 
   return (
     <div className="pid-rail" role="toolbar" aria-orientation="vertical" aria-label="应用工具">
-      <div className="pid-rail-group">
-        <button
+      {header}
+      <div className="pid-rail-group" data-navigation="">
+        {!header && <button
           type="button"
           className={`nav-item${sessionsActive ? " active" : ""}`}
           aria-label="会话"
@@ -56,8 +65,13 @@ export function CoreSidebarRail({
           onClick={openSessions}
         >
           <MessagesSquare size={15} strokeWidth={1.75} aria-hidden="true" />
-        </button>
-        <CoreSidebarNotifications ctx={ctx} />
+        </button>}
+        {onToggleBots && <button type="button" className="nav-item qj-roster-toggle" title="分身"
+          aria-label="分身" aria-expanded={showBots} onClick={onToggleBots}>
+          <Bot size={16} strokeWidth={1.7} aria-hidden="true" />
+          <span className="pid-sidebar-plugin-nav-label">分身</span>
+          <ChevronDown className="qj-roster-indicator" size={13} aria-hidden="true" />
+        </button>}
         <CoreSidebarNavList
           ctx={ctx}
           renderSlot={renderSlot}
@@ -66,7 +80,9 @@ export function CoreSidebarRail({
           onToggleMore={onToggleMore}
         />
       </div>
-      <div className="pid-rail-group">
+      {children}
+      <div className="pid-rail-group" data-footer="">
+        <CoreSidebarNotifications ctx={ctx} />
         {renderSlot("sidebar.footer", {
           cwd: slotProps.cwd,
           sessionFile: slotProps.sessionFile,

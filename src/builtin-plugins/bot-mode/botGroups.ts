@@ -113,7 +113,7 @@ export function replyOfKey(key: string): BotGroupReply {
 export function replyOptions(members: ReadonlyArray<{ id: string; displayName: string }>): Array<{ value: string; label: string }> {
   return [
     ...members.map((m) => ({ value: `bot:${m.id}`, label: m.displayName })),
-    { value: "all", label: "所有 Bot" },
+    { value: "all", label: "所有分身" },
     { value: "mentions", label: "仅在被提及时" },
   ];
 }

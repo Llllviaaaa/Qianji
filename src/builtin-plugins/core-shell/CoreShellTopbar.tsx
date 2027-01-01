@@ -146,8 +146,9 @@ export function CoreShellTopbar(props: SlotComponentProps<CoreShellTopbarProps, 
               <button
                 type="button"
                 className="icon-button title-more"
-                title="线程操作"
-                aria-label="线程操作"
+                title="对话操作"
+                aria-label="对话操作"
+                aria-expanded={moreOpen}
                 onClick={() => setMoreOpen((value) => !value)}
               >
                 <ChevronDown size={14} strokeWidth={1.75} />

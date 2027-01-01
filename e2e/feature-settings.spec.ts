@@ -56,7 +56,8 @@ test("search settings by task, navigate by keyboard, and protect edits on naviga
   await app.keyboard.press("Enter");
   await expect(app.getByRole("button", { name: "保留登录", exact: true })).toBeVisible();
   const rewind = await find("草稿", "smart-rewind");
-  await expect(rail.locator('[data-settings-nav-group="任务与自动化"] [aria-current]')).toHaveText("撤销与回退");
+  await expect(rail.locator('[data-settings-nav-group="扩展"] [aria-current]')).toHaveText("高级功能");
+  await expect(app.getByRole("heading", { name: "撤销与回退", level: 1 })).toBeVisible();
   const preserve = rewind.getByRole("switch", { name: "保留未发送的草稿" });
   await preserve.click();
   await rail.getByRole("button", { name: "外观", exact: true }).click();
@@ -92,13 +93,14 @@ test("everyday search terms focus individual controls without changing those pre
   expect(await desktopSettings(app)).toEqual(before);
 });
 
-test("title bar and global shortcuts ask before leaving a draft and resume only the chosen action", async ({ app }) => {
+test("the return button and global shortcuts ask before leaving a draft and resume only the chosen action", async ({ app }) => {
   const { rail, find } = await settings(app);
   const feature = await find("首页快捷指令", "quick-prompts");
+  await app.getByRole("button", { name: "新建指令" }).click();
   const title = feature.getByLabel("自定义按钮名称");
   await title.fill("保留这个内容");
   const confirm = app.getByRole("dialog", { name: "还有未保存的更改" });
-  await app.getByRole("button", { name: "后退", exact: true }).click();
+  await app.getByRole("button", { name: "返回工作区", exact: true }).click();
   await confirm.getByRole("button", { name: "继续编辑" }).click();
   await expect(title).toHaveValue("保留这个内容");
   await app.keyboard.press("Control+,");
@@ -111,21 +113,23 @@ test("title bar and global shortcuts ask before leaving a draft and resume only 
   await confirm.getByRole("button", { name: "放弃更改" }).click();
   await expect(rail.locator("[aria-current=page]")).toHaveText("通用");
   await find("首页快捷指令", "quick-prompts");
+  await app.getByRole("button", { name: "新建指令" }).click();
   await expect(title).toHaveValue("");
   await title.fill("临时草稿");
-  await app.getByRole("button", { name: "后退", exact: true }).click();
+  await app.getByRole("button", { name: "返回工作区", exact: true }).click();
   await confirm.getByRole("button", { name: "放弃更改" }).click();
   await expect(rail).toHaveCount(0);
 });
 
 test("custom home action previews, persists and fills the real composer without sending a message", async ({ app, harness }) => {
   const { rail } = await settings(app);
-  await rail.getByRole("button", { name: /对话与消息/ }).click();
-  await rail.getByRole("button", { name: "首页快捷指令", exact: true }).click();
+  await rail.locator('[data-settings-page="plugins"]').click();
+  await app.getByRole("region", { name: "常用插件" }).getByRole("button", { name: "首页快捷指令设置" }).click();
   const feature = app.locator('[data-feature-id="quick-prompts"]');
   const title = "写项目周报";
   const body = "整理本周的进展和待办事项";
   const preview = feature.getByRole("region", { name: "项目首页预览" });
+  await feature.getByRole("button", { name: "新建指令" }).click();
   await feature.getByLabel("自定义按钮名称").fill(title);
   await expect(preview).toContainText("再填入指令内容");
   await expect(feature.getByRole("button", { name: "保存更改" })).toBeDisabled();
@@ -138,7 +142,7 @@ test("custom home action previews, persists and fills the real composer without 
   expect(storedConfig(harness.dataDir, "quick-prompts")).toMatchObject({
     customLabel: title, customPrompt: body, showArchitecture: false, sendImmediately: false,
   });
-  await rail.getByRole("button", { name: "返回应用" }).click();
+  await rail.getByRole("button", { name: "返回工作区" }).click();
   await app.getByRole("button", { name: title, exact: true }).click();
   await expect(composer(app)).toHaveValue(body);
   expect(harness.provider.requests).toHaveLength(0);
@@ -146,12 +150,13 @@ test("custom home action previews, persists and fills the real composer without 
   await expect(composer(app)).toBeEnabled();
   const reopened = await settings(app);
   await reopened.find("开场白", "quick-prompts");
+  await feature.getByRole("button", { name: "编辑" + title }).click();
   await expect(feature.getByLabel("自定义按钮名称")).toHaveValue(title);
   await feature.getByRole("button", { name: "恢复默认" }).click();
   await feature.getByRole("button", { name: "确认恢复" }).click();
   await expect(feature.getByLabel("自定义按钮名称")).toHaveValue("");
   expect(storedConfig(harness.dataDir, "quick-prompts")?.customLabel).toBe(title);
-  await feature.getByRole("button", { name: "取消" }).click();
+  await feature.getByRole("button", { name: "取消", exact: true }).click();
   await expect(feature.getByLabel("自定义按钮名称")).toHaveValue(title);
 });
 
@@ -297,7 +302,7 @@ test("the preferred preview address is only opened on request", async ({ app }) 
   await url.fill(target);
   await save.click();
   await expect(feature).toContainText("设置已保存");
-  await rail.getByRole("button", { name: "返回应用" }).click();
+  await rail.getByRole("button", { name: "返回工作区" }).click();
   await app.locator('.pid-wb-topbar-controls [data-wb-tab="preview"]').click();
   const open = app.getByRole("button", { name: "打开常用地址" });
   await expect(open).toBeVisible();
@@ -326,10 +331,15 @@ test("all bundled preference pages are reachable in a small dark dialog without 
   };
   for (const [id, label] of Object.entries(pages)) {
     const page = await find(label, id);
-    await expect(app.getByRole("heading", { name: label, exact: true, level: 1 })).toBeVisible();
+    await expect(app.getByRole("heading", { name: id === "schedule" ? "自动化" : id === "permission" ? "权限" : label, exact: true, level: 1 })).toBeVisible();
     await expect(page.locator(".qj-config-source textarea")).not.toBeVisible();
     await expect(page.getByRole("switch").first()).toBeVisible();
-    if (["checkpoints", "intelligent-ui", "plan", "schedule", "smart-rewind", "goal-tracker", "diagram-viewer"].includes(id)) {
+    if (id === "schedule") {
+      await expect(page.getByRole("heading", { name: "我的任务" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "新建任务", exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: "在独立页面管理定时任务" })).toBeVisible();
+    }
+    if (["checkpoints", "intelligent-ui", "plan", "smart-rewind", "goal-tracker", "diagram-viewer"].includes(id)) {
       const link = page.locator(".qj-feature-link");
       await expect(link).toBeVisible();
       expect(await link.evaluate(el => {
@@ -376,12 +386,12 @@ test("linked settings explain related choices and return to the selected feature
   const { rail, find } = await settings(app);
   const snapshots = await find("代码快照", "checkpoints");
   await snapshots.getByRole("button", { name: /撤销与回退/ }).click();
-  await expect(rail.locator("[aria-current=page]")).toHaveText("撤销与回退");
+  await expect(app.locator(".settings-header-titles h1")).toHaveText("撤销与回退");
   await app.locator('[data-feature-id="smart-rewind"]').getByRole("button", { name: /代码快照/ }).click();
   await expect(snapshots).toBeVisible();
   const plan = await find("任务计划", "plan");
   await plan.getByRole("button", { name: /目标追踪/ }).click();
-  await expect(rail.locator("[aria-current=page]")).toHaveText("目标追踪");
+  await expect(app.locator(".settings-header-titles h1")).toHaveText("目标追踪");
   await app.setViewportSize({ width: 800, height: 520 });
   await expect(rail.locator("[aria-current=page]")).toBeInViewport();
   const scheduler = await find("定时任务", "schedule");
@@ -393,6 +403,7 @@ test("linked settings explain related choices and return to the selected feature
 test("a concurrent preferences change cannot silently replace another window's draft", async ({ app, harness }) => {
   const { find } = await settings(app);
   const page = await find("首页快捷指令", "quick-prompts");
+  await page.getByRole("button", { name: "新建指令" }).click();
   const input = page.getByLabel("自定义按钮名称");
   await input.fill("窗口甲");
   const other = await app.context().newPage();
@@ -400,6 +411,7 @@ test("a concurrent preferences change cannot silently replace another window's d
   await expect(composer(other)).toBeEnabled();
   const second = await settings(other);
   const panel = await second.find("首页快捷指令", "quick-prompts");
+  await panel.getByRole("button", { name: "新建指令" }).click();
   await panel.getByLabel("自定义按钮名称").fill("窗口乙");
   await panel.getByLabel("指令内容", { exact: true }).fill("整理新的报告");
   await panel.getByRole("button", { name: "保存更改" }).click();
@@ -499,6 +511,7 @@ test("a failed plugin refresh preserves the draft and waits for a successful ret
   await expect(composer(app)).toBeEnabled();
   const { find } = await settings(app);
   const page = await find("首页快捷指令", "quick-prompts");
+  await page.getByRole("button", { name: "新建指令" }).click();
   const title = page.getByLabel("自定义按钮名称");
   const save = page.getByRole("button", { name: "保存更改" });
   await title.fill("整理本周进展");

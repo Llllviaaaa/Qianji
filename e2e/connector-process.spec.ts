@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { expect, test } from "./fixtures.ts";
+import { enterBot, expect, test } from "./fixtures.ts";
 
 test("one desktop installation opens a standalone Bot connector, configures it and stages a write", async ({ app, harness }) => {
   await app.setViewportSize({ width: 1360, height: 850 });
@@ -12,7 +12,7 @@ test("one desktop installation opens a standalone Bot connector, configures it a
   await install.getByRole("button", { name: "立即安装并加载" }).click();
   await expect(install).toHaveCount(0);
   await app.getByRole("button", { name: "会话", exact: true }).click();
-  await app.locator('[data-bot-nav="chat"]').click();
+  await enterBot(app);
   await app.locator('[data-bot-nav="more"]').click();
   await app.getByRole("menuitem", { name: "功能中心", exact: true }).click();
   const row = app.locator('[data-bot-function="work-journal"]');
@@ -37,7 +37,7 @@ test("one desktop installation opens a standalone Bot connector, configures it a
 test("the settings shortcut for a Bot-only extension writes only to the Bot", async ({ app, harness }) => {
   await app.getByRole("button", { name: "设置", exact: true }).click();
   await app.getByTestId("settings-nav-plugins").click();
-  await app.getByRole("button", { name: "安装插件" }).click();
+  await app.getByRole("button", { name: "安装本地插件" }).click();
   const add = app.getByRole("dialog", { name: "安装插件" });
   await add.getByLabel("本地插件目录路径").fill(resolve("examples/plugins/work-journal"));
   await add.getByRole("button", { name: "立即安装并加载" }).click();

@@ -76,7 +76,7 @@ export function apply(ctx: Context, rawConfig: SessionUsageClientConfig = {}): v
     id: "session-usage:ring",
     order: 20,
     component: ({ position, isolated, cwd = "", sessionFile = null, variant }) =>
-      position !== "before-model" && !isolated ? (
+      position === "before-model" && !isolated ? (
         <RingAndPopoverStatus store={uiStore} slotContext={{ cwd, sessionFile, variant }} />
       ) : null,
   });

@@ -23,6 +23,7 @@ import {
   useBotSnapshot,
   useBotUiState,
 } from "./botStore";
+import { BotSettingsRoster } from "./BotSettingsRoster";
 
 export function BotSettingsPaneContent({
   ctx,
@@ -83,10 +84,11 @@ export function BotSettingsPaneContent({
 
   return (
     <div className="qj-bset-stack">
+      <BotSettingsRoster ctx={ctx} pendingPath={wsDraft !== (snapshot.customBotCwd ?? "")} />
       {/* 1. Identity & Appearance */}
       <section className="qj-bset-group">
         <div className="qj-bset-group-head">
-          <span className="qj-bset-group-title">身份</span>
+          <span className="qj-bset-group-title">当前分身</span>
           <button
             type="button"
             className="qj-bset-text-link"
@@ -101,7 +103,7 @@ export function BotSettingsPaneContent({
           <div className="qj-bset-row">
             <div className="qj-bset-row-copy">
               <div className="qj-bset-row-title">分身名称</div>
-              <div className="qj-bset-row-desc">显示在右侧陪伴栏、主聊天欢迎语与全局搜索中</div>
+              <div className="qj-bset-row-desc">用于对话、侧栏和搜索结果。</div>
             </div>
             <input
               type="text"
@@ -119,8 +121,8 @@ export function BotSettingsPaneContent({
 
           <div className="qj-bset-row">
             <div className="qj-bset-row-copy">
-              <div className="qj-bset-row-title">关闭窗口时驻留系统托盘</div>
-              <div className="qj-bset-row-desc">关闭主窗后继续接收后台任务通知</div>
+              <div className="qj-bset-row-title">关闭窗口后在后台运行</div>
+              <div className="qj-bset-row-desc">在系统托盘中保留千机，继续接收任务通知。</div>
             </div>
             <Switch
               checked={closeToTray}
@@ -138,13 +140,13 @@ export function BotSettingsPaneContent({
       {/* 2. Dedicated Bot Model Routing */}
       <section className="qj-bset-group">
         <div className="qj-bset-group-head">
-          <span className="qj-bset-group-title">分身专属模型选择</span>
+          <span className="qj-bset-group-title">模型</span>
           <button
             type="button"
             className="qj-bset-text-link"
             onClick={() => openBotSettings("models")}
           >
-            <span>配置模型供应商与密钥</span>
+            <span>管理模型</span>
             <ArrowRight size={12.5} />
           </button>
         </div>
@@ -152,7 +154,7 @@ export function BotSettingsPaneContent({
         <div className="qj-bset-card qj-bset-card-pad">
           {availableModels.length === 0 && (
             <div className="qj-bset-callout">
-              <span>当前尚未配置可用模型密钥，请先在「模型」中添加 API 密钥或自定义服务商。</span>
+              <span>还没有可用模型。添加服务商和密钥后就可以开始对话。</span>
               <button
                 type="button"
                 className="qj-bset-btn soft xs"
@@ -165,7 +167,7 @@ export function BotSettingsPaneContent({
 
           <div className="qj-bset-grid-2">
             <label className="qj-bset-field">
-              <span className="qj-bset-field-label">主力对话与理解模型</span>
+              <span className="qj-bset-field-label">对话模型</span>
               <select
                 aria-label="主力对话模型"
                 data-testid="bot-primary-model-select"
@@ -212,7 +214,7 @@ export function BotSettingsPaneContent({
       {/* 3. Proactive Heartbeat & Quiet Hours */}
       {(flags.patrol || flags.schedule) && (<section className="qj-bset-group">
         <div className="qj-bset-group-head">
-          <span className="qj-bset-group-title">{flags.patrol ? "贴心主动巡检 (Heartbeat) 与免打扰" : "预定任务"}</span>
+          <span className="qj-bset-group-title">{flags.patrol ? "后台巡检与免打扰" : "预定任务"}</span>
           {flags.schedule && (<button
             type="button"
             className="qj-bset-text-link"
@@ -298,14 +300,14 @@ export function BotSettingsPaneContent({
       {/* 4. Workspace & Desktop Awareness */}
       <section className="qj-bset-group">
         <div className="qj-bset-group-head">
-          <span className="qj-bset-group-title">工作空间与桌面感知</span>
+          <span className="qj-bset-group-title">工作目录和应用监测</span>
         </div>
 
         <div className="qj-bset-card">
           <div className="qj-bset-row stack">
             <div className="qj-bset-row-top">
               <div className="qj-bset-row-copy">
-                <div className="qj-bset-row-title">分身主工作区目录 (/workspace)</div>
+                <div className="qj-bset-row-title">分身工作目录</div>
                 <div className="qj-bset-row-desc">
                   当前生效：<code className="qj-bset-code">{snapshot.botCwd || "默认目录"}</code>
                   <span className="qj-bset-tag">{snapshot.customBotCwd ? "自定义" : "默认"}</span>
@@ -322,7 +324,7 @@ export function BotSettingsPaneContent({
               )}
             </div>
 
-            <div className="qj-bset-path-bar">
+            <div className="qj-bset-path-bar" data-settings-dirty={wsDraft !== (snapshot.customBotCwd ?? "") || undefined}>
               <input
                 type="text"
                 aria-label="分身主工作区目录"
@@ -343,6 +345,10 @@ export function BotSettingsPaneContent({
               >
                 选择目录
               </button>
+              {wsDraft !== (snapshot.customBotCwd ?? "") && (
+                <button type="button" className="qj-bset-btn soft sm"
+                  onClick={() => setWsDraft(snapshot.customBotCwd ?? "")}>还原路径</button>
+              )}
               <button
                 type="button"
                 className="qj-bset-btn primary sm"

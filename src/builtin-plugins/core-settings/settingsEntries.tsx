@@ -19,8 +19,11 @@ export interface SettingsNavEntry {
 }
 
 const builtInSearch: Record<string, string> = {
-  general: "桌面系统通知 快捷键 Ctrl Enter 发送消息 换行 防止休眠 防止系统休眠 默认外部编辑器 默认目录 默认工作目录 默认文件夹 后台 插队 排队 排队下一轮 立即引导 检查更新 应用更新 更新方式 自动下载",
-  appearance: "深色模式 浅色模式 暗色 亮色 对话阅读字号 全局界面缩放 消息密度 侧边栏 切换左侧栏快捷键 弹窗 设置页面展示方式 思考 推理",
+  shortcuts: "新建对话 新会话 快捷键 按键 键盘 切换左侧栏快捷键 打开终端",
+  notifications: "提醒 消息 桌面通知 桌面系统通知 后台通知 任务完成 工具授权",
+  advanced: "高级设置 其他设置 更多功能 实验性",
+  general: " 快捷键 Ctrl Enter 发送消息 换行 防止休眠 防止系统休眠 默认外部编辑器 默认目录 默认工作目录 默认文件夹 后台 插队 排队 排队下一轮 立即引导 检查更新 应用更新 更新方式 自动下载",
+  appearance: "深色模式 浅色模式 暗色 亮色 对话阅读字号 全局界面缩放 消息密度 侧边栏 弹窗 设置页面展示方式 思考 推理",
   providers: "API Key 密钥 供应商 接口地址 提供商 默认模型 模型配置 思考强度 定价 价格 协作 分工",
   plugins: "插件设置 插件管理 安装 更新 市场 信任 启用 停用 卸载 项目插件 导入插件 离线压缩包 本地目录",
   "bot:general": "分身设置 分身模型 分身名称 后台模型 主力模型 免打扰 进程 专注 巡检频率 工作目录",
@@ -96,7 +99,7 @@ export function contributedSettings(entries: readonly {
   readonly meta?: SlotEntryMeta;
 }[]) {
   const items: SettingsNavEntry[] = [];
-  const knownIds = new Set<string>(["general", "appearance", "providers", "plugins", "slots", "plugin:slots"]);
+  const knownIds = new Set<string>(["general", "appearance", "shortcuts", "notifications", "advanced", "providers", "plugins", "slots", "plugin:slots"]);
   for (const entry of entries) {
     for (const rawKey of entry.keys ?? []) {
       const key = rawKey.trim();

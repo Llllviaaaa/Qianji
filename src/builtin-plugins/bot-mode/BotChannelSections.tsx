@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { Switch } from "@qianji/client-primitives";
 import { BotConnectorModal, MailForm } from "./BotConnectorModals";
@@ -23,12 +23,32 @@ function useChannelEditor(channel: "feishu" | "telegram" | "email") {
   };
 }
 
+function webhookIssue(value: string): string {
+  if (!value) return "";
+  const invalid = "请粘贴完整的 HTTPS 机器人地址。";
+  if (!/^https:\/\//i.test(value) || /\s/.test(value)) return invalid;
+  try {
+    const url = new URL(value);
+    if (url.username || url.password || url.hash || url.pathname === "/") return invalid;
+    if (["open.feishu.cn", "open.larksuite.com"].includes(url.hostname)
+      && !/^\/open-apis\/bot\/v2\/hook\/[a-zA-Z0-9_-]+\/?$/.test(url.pathname)) {
+      return "请从群机器人设置中复制完整地址，包含 hook 后面的标识。";
+    }
+    return "";
+  } catch {
+    return invalid;
+  }
+}
+
 export function FeishuChannel({ ctx }: Props) {
   const ctrl = useBotController(ctx);
   const im = useBotSnapshot().connectorConfigs.meetingsIm;
   const { focused, editing, toggle, busy } = useChannelEditor("feishu");
   const [feishuUrl, setFeishuUrl] = useState("");
+  const hint = useId();
+  const [checked, setChecked] = useState<"saved" | "failed" | null>(null);
   const feishuConnected = im.feishuEnabled && Boolean(im.hasFeishuWebhook);
+  const issue = webhookIssue(feishuUrl.trim());
 
   return (
     <div className="qj-conn-section-card" data-settings-dirty={!!feishuUrl || undefined}>
@@ -37,7 +57,8 @@ export function FeishuChannel({ ctx }: Props) {
           <ConnectorBrandIcon id="feishu" size={36} />
           <div>
             {!focused && <div className="qj-conn-row-name">飞书机器人</div>}
-            <div className="qj-conn-row-sub">通过群机器人同步日报，发送消息前需要你批准。</div>
+            <div className="qj-conn-row-sub">通过群机器人同步日报。发送前由你批准，不会读取群聊。</div>
+            {feishuConnected && <span className="qj-channel-state">已保存地址</span>}
           </div>
         </div>
         {!focused && <button type="button" className="qj-bset-btn soft sm" aria-expanded={editing} onClick={toggle}>
@@ -49,27 +70,36 @@ export function FeishuChannel({ ctx }: Props) {
           <label className="qj-conn-field">飞书 Webhook 地址
             <input
               type="password"
-              aria-label="飞书 Webhook 地址"
+              aria-label="飞书 Webhook 地址" aria-describedby={hint}
+              aria-invalid={Boolean(issue)} disabled={busy} spellCheck={false}
               autoComplete="off"
               placeholder={im.hasFeishuWebhook ? "已保存，留空保留原值" : "https://open.feishu.cn/open-apis/bot/v2/hook/…"}
               value={feishuUrl}
-              onChange={(e) => setFeishuUrl(e.target.value)}
+              onChange={(e) => { setFeishuUrl(e.target.value); setChecked(null); }}
               className="qj-conn-input mono"
             />
-            <span className="qj-conn-hint">在飞书群设置中添加自定义机器人，复制它的 Webhook 地址。</span>
+            <span id={hint} className="qj-conn-hint" role={issue ? "alert" : undefined}>
+              {issue || "在飞书群设置中添加自定义机器人，复制它的 Webhook 地址。"}
+            </span>
           </label>
+          <p className="qj-channel-feedback" role="status">
+            {checked === "failed" ? "校验未完成，请检查配置后重试。"
+              : checked === "saved" ? "已检查本机保存的配置。实际投递将在你批准后进行。"
+              : "只检查并保存配置，不会发送测试消息。"}
+          </p>
           <div className="qj-bset-end-actions">
             <button
               type="button"
-              disabled={busy || (!im.hasFeishuWebhook && !feishuUrl.trim())}
+              disabled={busy || !!issue || (!im.hasFeishuWebhook && !feishuUrl.trim())}
               data-testid="test-feishu-connector"
               className="qj-bset-btn primary sm"
               onClick={async () => {
+                setChecked(null);
                 if (!await ctrl.configureBot({
                   meetingsIm: { feishuEnabled: true, ...(feishuUrl.trim() ? { feishuWebhook: feishuUrl.trim() } : {}) },
                 })) return;
                 setFeishuUrl("");
-                await ctrl.testConnector("feishu");
+                setChecked((await ctrl.testConnector("feishu"))?.ok ? "saved" : "failed");
               }}
             >
               保存并校验
@@ -159,6 +189,7 @@ export function ImapChannel({ ctx }: Props) {
   );
   return <>
     <button type="button" className="qj-conn-row" onClick={() => setEmailOpen(true)}>
+      <ConnectorBrandIcon id="imap_email" size={36} />
       <div className="qj-conn-row-copy">
         <div className="qj-conn-row-name">外部邮箱 · IMAP / SMTP</div>
         <div className="qj-conn-row-sub">{mail.status}</div>

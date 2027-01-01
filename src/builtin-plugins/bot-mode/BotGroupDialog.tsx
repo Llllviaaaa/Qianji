@@ -98,7 +98,7 @@ export function BotGroupDialog(props: {
             onValueChange={setPicked}
           />
         </label>
-        <p className="qj-bot-form-first">没有 @ 任何 Bot 的消息由这里选的来回复；其他 Bot 被 @ 时才开口。</p>
+        <p className="qj-bot-form-first">没有指定分身时，由这里选定的分身回复。其他分身只在被 @ 时回复。</p>
         <div className="qj-chan-dialog-actions">
           <Button type="button" variant="ghost" onClick={onClose}>取消</Button>
           <Button variant="primary" type="submit" title="Ctrl+Enter" disabled={!enough || busy}>{group ? "保存" : "创建"}</Button>

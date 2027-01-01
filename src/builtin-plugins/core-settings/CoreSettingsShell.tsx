@@ -13,7 +13,11 @@ import {
   type ReactNode,
 } from "react";
 import {
+  ArrowLeft,
+  Bell,
   Boxes,
+  Keyboard,
+  Settings2,
   Cpu,
   Layers,
   Maximize2,
@@ -38,12 +42,13 @@ import {
 import { Button, Dialog } from "@qianji/client-primitives";
 import { CoreSettingsNav, type SettingsNavEntry } from "./CoreSettingsNav";
 import { contributedSettings } from "./settingsEntries";
+import { SettingsDirectoryContext, SettingsLinks, buildSettingsGroups } from "./settingsDirectory";
 import { isFeaturePage } from "./featureCatalog";
 import { useFeaturePages } from "./useFeaturePages";
 import { resolveSlotRegistry } from "./resolveSlotRegistry";
 
 export interface BuiltinSettingsPageMeta {
-  readonly id: "general" | "appearance" | "providers" | "plugins" | "slots";
+  readonly id: "general" | "appearance" | "shortcuts" | "notifications" | "advanced" | "providers" | "plugins" | "slots";
   readonly label: string;
   readonly heading: string;
   readonly subtitle: string;
@@ -53,8 +58,11 @@ export interface BuiltinSettingsPageMeta {
 export const BUILTIN_SETTINGS_PAGE_META: readonly BuiltinSettingsPageMeta[] = [
   { id: "general", label: "通用", heading: "通用", subtitle: "常规偏好、默认工作区、发送快捷键与运行行为", wide: false },
   { id: "appearance", label: "外观", heading: "外观", subtitle: "定制主题、界面显示比例、字体与消息阅读密度", wide: false },
-  { id: "providers", label: "模型", heading: "模型与密钥", subtitle: "配置模型提供商、API 密钥、默认模型与思考强度", wide: false },
-  { id: "plugins", label: "插件", heading: "扩展插件", subtitle: "在「可设置」里按功能查找选项，或直接在左侧搜索设置。", wide: true },
+  { id: "shortcuts", label: "快捷键", heading: "快捷键", subtitle: "调整常用操作的按键组合", wide: false },
+  { id: "notifications", label: "通知", heading: "通知", subtitle: "设置何时接收桌面提醒", wide: false },
+  { id: "advanced", label: "高级功能", heading: "高级功能", subtitle: "工作环境、恢复与诊断", wide: false },
+  { id: "providers", label: "模型", heading: "模型", subtitle: "配置模型提供商、API 密钥、默认模型与思考强度", wide: false },
+  { id: "plugins", label: "插件", heading: "插件", subtitle: "管理、配置和安装插件", wide: true },
   {
     id: "slots",
     label: "槽位接管",
@@ -73,6 +81,12 @@ function renderBuiltinPageIcon(id: BuiltinSettingsPageMeta["id"]): ReactNode {
       return <SlidersHorizontal {...ICON_PROPS} />;
     case "appearance":
       return <Palette {...ICON_PROPS} />;
+    case "shortcuts":
+      return <Keyboard {...ICON_PROPS} />;
+    case "notifications":
+      return <Bell {...ICON_PROPS} />;
+    case "advanced":
+      return <Settings2 {...ICON_PROPS} />;
     case "providers":
       return <Cpu {...ICON_PROPS} />;
     case "plugins":
@@ -173,6 +187,7 @@ export function CoreSettingsShell({
     if (!destination || !open) return;
     const panel = pageScrollRef.current;
     if (!panel) return;
+    let resize: ResizeObserver | undefined;
     const reveal = () => {
       const page = panel.querySelector<HTMLElement>("[data-active-settings-page]");
       if (page?.dataset.activeSettingsPage !== destination.page) return false;
@@ -181,15 +196,38 @@ export function CoreSettingsShell({
       if (!control) return false;
       control.scrollIntoView({ block: "center" });
       control.focus({ preventScroll: true });
+      // Lazy settings can appear above an extension after its heading has received focus.
+      if (typeof ResizeObserver !== "undefined") {
+        resize = new ResizeObserver(() => {
+          if (document.activeElement === control) control.scrollIntoView({ block: "center" });
+        });
+        resize.observe(page);
+      }
       return true;
     };
-    if (reveal() || typeof MutationObserver === "undefined") return;
-    // The settings form can still be waiting on a lazy import or its first plugin list.
-    const observer = new MutationObserver(() => { if (reveal()) observer.disconnect(); });
-    observer.observe(panel, { childList: true, subtree: true });
-    const stop = window.setTimeout(() => observer.disconnect(), 3000);
-    return () => { observer.disconnect(); window.clearTimeout(stop); };
+    let observer: MutationObserver | undefined;
+    if (!reveal() && typeof MutationObserver !== "undefined") {
+      observer = new MutationObserver(() => { if (reveal()) observer?.disconnect(); });
+      observer.observe(panel, { childList: true, subtree: true });
+    }
+    const cancel = () => {
+      observer?.disconnect();
+      resize?.disconnect();
+      panel.removeEventListener("wheel", cancel);
+      panel.removeEventListener("pointerdown", cancel);
+      panel.removeEventListener("keydown", cancel);
+    };
+    panel.addEventListener("wheel", cancel, { passive: true });
+    panel.addEventListener("pointerdown", cancel);
+    panel.addEventListener("keydown", cancel);
+    const stop = window.setTimeout(cancel, 3000);
+    return () => { cancel(); window.clearTimeout(stop); };
   }, [destination, open]);
+
+  const [history, setHistory] = useState({ page: requestedPage, previous: "" });
+  if (history.page !== requestedPage) {
+    setHistory({ page: requestedPage, previous: history.page });
+  }
 
   const [leaving, setLeaving] = useState<(() => void) | null>(null);
   const resuming = useRef(false);
@@ -268,6 +306,14 @@ export function CoreSettingsShell({
   const shownPage = activeMeta?.id ?? "general";
   const isWideGrid = activeMeta?.wide === true;
   const isPage = displayMode === "page";
+  const { top, bots, advanced } = buildSettingsGroups(allNavItems);
+  const primary = top.find(item => item.id === shownPage);
+  const inBot = bots.some(item => item.id === shownPage);
+  const fromPlugins = history.previous === "plugins" && shownPage !== "plugins";
+  const jump = (id: string) => {
+    const go = () => { setDestination(undefined); selectNow(id); };
+    if (!confirmLeave(go)) go();
+  };
 
   return (
     <div
@@ -287,13 +333,14 @@ export function CoreSettingsShell({
       >
         <CoreSettingsNav
           isPage={isPage}
-          shownPage={shownPage}
+          shownPage={fromPlugins && !primary ? "plugins" : shownPage}
           shortcutLabel={themeState?.shortcutSettings ?? "Ctrl+,"}
           builtinNav={builtinNav}
           extensionNav={featureNav}
           searchOnly={allBuiltinMeta.filter(item => item.id === "slots")}
           onSelectPage={(next, field) => {
             const go = () => {
+              setHistory({ page: next, previous: "" });
               setDestination(field ? { page: next, field } : undefined);
               if (next !== shownPage) selectNow(next);
             };
@@ -320,12 +367,22 @@ export function CoreSettingsShell({
           <header className="settings-stage-header">
             <div className={`settings-stage-header-inner ${isWideGrid ? "is-wide" : ""}`}>
               <div className="settings-header-titles">
-                <h1>{activeMeta?.heading ?? "设置"}</h1>
-                {activeMeta?.subtitle !== undefined && activeMeta.subtitle !== "" && (
+                {(!primary || fromPlugins) && (
+                  <button type="button" className="qj-settings-up"
+                    onClick={() => jump(fromPlugins ? "plugins" : inBot ? "bot:general" : "advanced")}>
+                    <ArrowLeft size={14} />{fromPlugins ? "已安装插件" : inBot ? "分身" : "高级功能"}
+                  </button>
+                )}
+                <h1>{primary?.heading ?? activeMeta?.heading ?? "设置"}</h1>
+                {!primary && activeMeta?.subtitle && (
                   <p className="settings-header-sub">{activeMeta.subtitle}</p>
                 )}
               </div>
               <div className="settings-header-actions">
+                {shownPage === "bot:channels" && bots.some(item => item.id === "bot:connectors") && (
+                  <button type="button" className="secondary-button" data-settings-destination="bot:connectors"
+                    onClick={() => jump("bot:connectors")}>管理连接器</button>
+                )}
                 <button
                   type="button"
                   className="settings-mode-toggle-btn"
@@ -342,8 +399,8 @@ export function CoreSettingsShell({
                     className="settings-close-circle"
                     data-testid="core-settings-close"
                     onClick={closeSettings}
-                    title="返回应用 (Esc)"
-                    aria-label="返回应用"
+                    title="返回工作区 (Esc)"
+                    aria-label="返回工作区"
                   >
                     <X size={15} strokeWidth={2} />
                   </button>
@@ -354,7 +411,11 @@ export function CoreSettingsShell({
 
           <div ref={pageScrollRef} data-settings-panel={panelId} className="settings-page-scroll">
             <div className={`settings-page ${isWideGrid ? "is-wide" : ""}`} data-active-settings-page={shownPage}>
-              {renderSlot("settings.pages", { cwd, sessionFile, page: shownPage, closeSettings }, { key: shownPage })}
+              <SettingsDirectoryContext.Provider value={{ sections: advanced, open: jump }}>
+                {renderSlot("settings.pages", { cwd, sessionFile, page: shownPage, closeSettings }, { key: shownPage })}
+              </SettingsDirectoryContext.Provider>
+              {shownPage === "bot:general" && bots.length > 0 &&
+                <SettingsLinks sections={[{ name: "更多分身设置", entries: bots }]} open={jump} />}
 
               {renderSlot("settings.sections", { cwd, sessionFile, page: shownPage, closeSettings })}
             </div>

@@ -34,7 +34,7 @@
   color: var(--qj-status-info);
   background: color-mix(in srgb, var(--qj-status-info) 11%, transparent);
 }
-@media (max-width: 800px) {
+@media (max-width: 870px) {
   .codex-shot .window-menubar .pid-wb-topbar-controls .pid-wb-top-toggle {
     gap: 3px;
     padding-inline: 5px;

@@ -25,7 +25,11 @@
       "showBugHunt": true,
       "showGitReview": true,
       "customLabel": "",
-      "customPrompt": ""
+      "customPrompt": "",
+      "architecturePrompt": "梳理当前项目的核心目录架构，指出值得优先优化的模块。",
+      "bugPrompt": "排查当前项目里值得优先修复的潜在缺陷或边界情况，并给出修复建议。",
+      "reviewPrompt": "检查当前工作区的 Git 未提交变更，总结风险点并给出改进建议。",
+      "extraPrompts": []
     },
     "configSchema": {
       "type": "object",
@@ -44,6 +48,10 @@
           "format": "textarea",
           "examples": ["根据本周的提交记录，列出已完成的工作、遇到的问题和下一步计划。"]
         },
+        "architecturePrompt": {"type":"string","title":"梳理项目架构的指令内容","default":"梳理当前项目的核心目录架构，指出值得优先优化的模块。","format":"textarea"},
+        "bugPrompt": {"type":"string","title":"排查潜在缺陷的指令内容","default":"排查当前项目里值得优先修复的潜在缺陷或边界情况，并给出修复建议。","format":"textarea"},
+        "reviewPrompt": {"type":"string","title":"审查未提交变更的指令内容","default":"检查当前工作区的 Git 未提交变更，总结风险点并给出改进建议。","format":"textarea"},
+        "extraPrompts": {"type":"array","title":"更多自定义指令","items":{"type":"object","properties":{"label":{"type":"string"},"prompt":{"type":"string"}},"required":["label","prompt"]},"default":[]},
         "sendImmediately": {
           "type": "boolean",
           "title": "点击后直接发送",

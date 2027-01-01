@@ -42,8 +42,27 @@ export async function openAppMenu(page: Page, menu: string): Promise<Locator> {
   return page.locator(".app-menu-dropdown.menu-sub");
 }
 
+/** Reach the bot list through the disclosure that is collapsed on a fresh Agent home. */
+export async function showBotList(page: Page) {
+  const toggle = page.getByRole("button", { name: "分身", exact: true }).first();
+  if (await toggle.getAttribute("aria-expanded") !== "true") await toggle.click();
+}
+
+export async function enterBot(page: Page) {
+  await showBotList(page);
+  await page.locator('[data-bot-nav="chat"]').click();
+}
+
+export async function selectBotSettings(page: Page, id: string) {
+  const main = id === "channels" ? id : "general";
+  await page.locator('[data-settings-page="bot:' + main + '"]').click();
+  if (id !== main) await page.locator('[data-settings-destination="bot:' + id + '"]').click();
+  await expect(page.locator(".settings-page")).toHaveAttribute("data-active-settings-page", "bot:" + id);
+}
+
 /** The other Bot views live in the sidebar's `更多` menu. */
 export async function openBotView(page: Page, id: string): Promise<void> {
+  await showBotList(page);
   await page.locator('[data-bot-nav="more"]').click();
   await page.locator(`[data-bot-nav="${id}"]`).click();
 }
@@ -54,7 +73,7 @@ export async function expectBotViews(page: Page, expected: Record<string, 0 | 1>
   await more.dispatchEvent("click");
   // This helper checks live registrations while settings makes the workspace inert.
   const behindSettings = await page.locator(".workspace-shell[inert]").count() === 1;
-  await expect(page.getByRole("menu", { name: "Bot 更多菜单", includeHidden: behindSettings })).toHaveCount(1);
+  await expect(page.getByRole("menu", { name: "分身更多菜单", includeHidden: behindSettings })).toHaveCount(1);
   for (const [id, count] of Object.entries(expected)) {
     await expect(page.locator(`[data-bot-nav="${id}"]`)).toHaveCount(count);
   }

@@ -17,7 +17,7 @@
   --qj-dur-release: 180ms;
   --qj-press-scale: 0.97;
   --qj-press-scale-icon: 0.94;
-  --font-ui: "Inter Variable", "Inter", "Noto Sans SC Variable", "Noto Sans SC", "Source Han Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", sans-serif;
+  --font-ui: "Inter Variable", "Inter", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC Variable", "Noto Sans SC", "Source Han Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", sans-serif;
   --font-serif: "Noto Serif Variable", "Noto Serif", Georgia, "Times New Roman", "Noto Sans SC Variable", "Noto Sans SC", "Source Han Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   --font-prose: var(--font-ui);
   --code-font: "JetBrains Mono Variable", "JetBrains Mono", "Cascadia Code", "SF Mono", "Fira Code", Consolas, "Liberation Mono", Menlo, Courier, monospace;
@@ -40,6 +40,8 @@
   --qj-fs-5xl: 24px;
   --qj-fs-6xl: 28px;
   --qj-fs-display: 34px;
+  --qj-fs-page: 26px;
+  --qj-fs-welcome: 31px;
 
   /*
    * Radius scale: 2xs chips and tags, xs small controls, sm buttons and fields,
@@ -114,10 +116,11 @@
   --qj-white-90: rgba(255, 255, 255, 0.9);
 
   /* ── Authoritative `--qj-*` Semantic Tokens (Dark Default) ── */
-  --qj-bg-app: #0f0f10;
+  --qj-bg-app: #1c1d21;
+  --qj-focus-ink: #91aaff;
   --qj-bg-canvas: var(--qj-bg-app);
-  --qj-bg-sidebar: #151516;
-  --qj-bg-surface: #151516;
+  --qj-bg-sidebar: #161719;
+  --qj-bg-surface: #222429;
   --qj-bg-subtle: #1a1a1c;
   --qj-bg-elevated: #222224;
   --qj-bg-hover: rgba(255, 255, 255, 0.06);
@@ -126,8 +129,8 @@
   --qj-bg-control: #2a2a2c;
 
   --qj-text-primary: #f2f3f5;
-  --qj-text-secondary: #a2a3a8;
-  --qj-text-muted: #8e8f94;
+  --qj-text-secondary: #c1c6d0;
+  --qj-text-muted: #a6aebd;
   --qj-text-inverse: #0f0f10;
 
   --qj-border-subtle: rgba(255, 255, 255, 0.07);
@@ -272,7 +275,8 @@
   --qj-hairline: rgba(17, 18, 20, 0.09);
   --qj-bg-app: #ffffff;
   --qj-bg-canvas: var(--qj-bg-app);
-  --qj-bg-sidebar: #fafafa;
+  --qj-bg-sidebar: #f6f7f9;
+  --qj-focus-ink: #425bd2;
   --qj-bg-surface: #ffffff;
   --qj-bg-subtle: #f5f5f5;
   --qj-bg-elevated: #ececec;
@@ -280,14 +284,14 @@
   --qj-bg-active: rgba(17, 18, 20, 0.085);
   --qj-bg-control: #ffffff;
 
-  --qj-text-primary: #111214;
-  --qj-text-secondary: #55565a;
-  --qj-text-muted: #68696d;
+  --qj-text-primary: #1e2026;
+  --qj-text-secondary: #444b59;
+  --qj-text-muted: #5e687a;
   --qj-text-inverse: #ffffff;
 
   --qj-border-subtle: rgba(17, 18, 20, 0.06);
-  --qj-border-default: rgba(17, 18, 20, 0.09);
-  --qj-border-strong: rgba(17, 18, 20, 0.16);
+  --qj-border-default: #e3e6ec;
+  --qj-border-strong: #d9dee8;
 
   --qj-brand-primary: #111214;
   --qj-brand-contrast: #ffffff;

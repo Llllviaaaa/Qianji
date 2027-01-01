@@ -164,6 +164,9 @@ describe("Unified Plugins Hub, MCP and Skills navigation", () => {
     expect(primaryLeftRail.map((item) => item.id)).toEqual([
       "general",
       "appearance",
+      "shortcuts",
+      "notifications",
+      "advanced",
       "providers",
       "plugins",
     ]);
@@ -227,7 +230,7 @@ describe("Unified Plugins Hub, MCP and Skills navigation", () => {
     expect(skillsHtml).not.toContain("调用 MCP 工具前确认");
 
     const pluginsHtml = await renderSettingsFor("plugins");
-    expect(pluginsHtml).toContain("扩展插件");
+    expect(pluginsHtml).toContain("<h1>插件</h1>");
     expect(pluginsHtml).not.toContain('aria-label="扩展能力模块"');
     expect(pluginsHtml).not.toContain("官方插件");
     expect(pluginsHtml).toContain("项目级");
@@ -251,7 +254,7 @@ describe("Unified Plugins Hub, MCP and Skills navigation", () => {
         ),
       ),
     );
-    expect(navHtml.match(/>扩展插件</g)).toHaveLength(1);
+    expect(navHtml.match(/>插件</g)).toHaveLength(1);
     expect(navHtml).toContain('class="nav-item active" aria-current="page"');
     expect(navHtml).not.toContain("MCP 服务");
     expect(navHtml).not.toContain(">技能<");

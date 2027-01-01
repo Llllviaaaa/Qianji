@@ -1,4 +1,4 @@
-import { expect, settled, test, textReply } from "./fixtures.ts";
+import { enterBot, expect, settled, test, textReply } from "./fixtures.ts";
 
 test("客服连续七次交班，刷新保留 Bot 与群聊文字，关窗前可主动复制", async ({ app, harness }, info) => {
   test.setTimeout(120_000);
@@ -26,11 +26,11 @@ test("客服连续七次交班，刷新保留 Bot 与群聊文字，关窗前可
   const url = app.url();
   let page = app;
   const openBot = async () => {
-    await page.locator('[data-bot-nav="chat"]').click();
+    await enterBot(page);
     await page.getByRole("button", { name: "千机 主聊天" }).click();
   };
   await openBot();
-  await page.getByRole("button", { name: "新建 Bot" }).click();
+  await page.getByRole("button", { name: "新建分身" }).click();
   await page.getByRole("radio", { name: "代码审查" }).click();
   harness.provider.push(textReply("值班开始。"));
   await page.getByRole("button", { name: "创建", exact: true }).click();

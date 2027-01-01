@@ -209,6 +209,7 @@ describe("ADR 0023 Phase 6: qianji_inspect core topics & core-override/global-sk
       "composer.banners",
       "composer.attachments",
       "composer.input",
+      "composer.projectActions",
       "composer.toolbar",
       "composer.status",
     ]);

@@ -6,6 +6,7 @@ import { ProviderBrandIcon } from "./ProviderBrandIcon";
 import type { AppSettings } from "../types";
 import { CustomProviderEditor } from "./models/CustomProviderEditor";
 import { DefaultPreferencesCard } from "./models/DefaultPreferencesCard";
+import { modelKey } from "../lib/modelProviders";
 import { draftFromConfig, effectiveModelThinking, emptyDraft, type Update } from "./models/modelPageHelpers";
 import { PresetAccordionBody } from "./models/PresetAccordionBody";
 import { ProviderAccordionBody } from "./models/ProviderAccordionBody";
@@ -42,7 +43,7 @@ export function ModelsPage({
       <section className="settings-layered-section">
         <div className="models-section-head">
           <div className="models-section-title-wrap">
-            <h2>服务商与 API 密钥</h2>
+            <h2>模型服务商</h2>
             {state.connectedCount > 0 && (
               <span className="models-connected-count">已启用 {state.connectedCount}</span>
             )}
@@ -52,7 +53,8 @@ export function ModelsPage({
             <label className="models-inline-search">
               <Search size={13} />
               <input
-                placeholder="搜索服务商或模型…"
+                placeholder="搜索服务商或模型"
+                aria-label="搜索服务商或模型"
                 value={state.query}
                 onChange={(event) => state.setQuery(event.target.value)}
               />
@@ -81,7 +83,7 @@ export function ModelsPage({
               disabled={!state.hasHost || state.loading || Boolean(state.loadError)}
             >
               <Plus size={13} strokeWidth={2.1} />
-              <span>添加自定义提供商</span>
+              <span>添加服务商</span>
             </button>
           </div>
         </div>
@@ -133,6 +135,7 @@ export function ModelsPage({
 
               if (entry.kind === "provider") {
                 const { provider, presetMeta } = entry;
+                const visible = provider.models.filter(m => !state.hidden.has(modelKey(provider.id, m.id))).length;
                 const config = state.configs.find((item) => item.id === provider.id);
                 const summary = presetMeta?.subtitle
                   ?? (provider.models.slice(0, 3).map((m) => m.name || m.id).join(" · ") || provider.id);
@@ -152,7 +155,7 @@ export function ModelsPage({
                       <ProviderBrandIcon id={provider.id} name={provider.name} size="sm" />
                       <span className="models-acc-titles">
                         <strong>{provider.name}</strong>
-                        <small>{summary}</small>
+                        <small title={summary}>{provider.configured ? `${visible} 个模型可见` : summary}</small>
                       </span>
                       <span className="models-acc-right">
                         {provider.configured ? (
@@ -163,6 +166,7 @@ export function ModelsPage({
                         ) : (
                           <span className="models-acc-status">未设密钥</span>
                         )}
+                        <span className="qj-provider-action">{isOpen ? "收起" : provider.configured ? "管理" : "配置"}</span>
                         <ChevronDown size={15} className={`models-acc-chevron ${isOpen ? "open" : ""}`} />
                       </span>
                     </button>
@@ -222,7 +226,7 @@ export function ModelsPage({
                     </span>
                     <span className="models-acc-right">
                       <span className="models-acc-status">
-                        {preset.keyless ? "免密钥直连" : "配置密钥"}
+                        {isOpen ? "收起" : preset.keyless ? "免密钥直连" : "配置密钥"}
                       </span>
                       <ChevronDown size={15} className={`models-acc-chevron ${isOpen ? "open" : ""}`} />
                     </span>

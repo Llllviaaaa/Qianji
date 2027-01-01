@@ -47,13 +47,13 @@ test("full Plugins Hub, Composer slash & @ mention menus, popover Escape dismiss
 
   // 5. Plugins Hub renders full production PluginsSettingsPanel with "安装插件".
   await app.getByRole("button", { name: "扩展插件" }).click();
-  await expect(app.getByRole("button", { name: "安装插件" })).toBeVisible();
+  await expect(app.getByRole("button", { name: "安装本地插件" })).toBeVisible();
   // A page takes the full width; the rail leads back to the list.
   await app.getByRole("button", { name: "会话", exact: true }).click();
   await app.getByRole("button", { name: "新会话" }).click();
 
   // 6. Settings defaults to page mode (`is-page`, no legacy `.settings-modal`) and switches to modal immediately.
-  await app.getByRole("button", { name: "设置" }).click();
+  await app.getByRole("button", { name: "设置", exact: true }).click();
   const settingsShell = app.locator("[data-testid='core-settings-shell']");
   await expect(settingsShell).toBeVisible();
   await expect(settingsShell).toHaveClass(/is-page/);

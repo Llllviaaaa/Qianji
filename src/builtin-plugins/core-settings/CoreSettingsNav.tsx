@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type ReactElement } from "react";
-import { ArrowLeft, ChevronDown, Search, X } from "lucide-react";
-import { COMMON, EXTENSIONS } from "./featureCatalog";
-import { groupSettings, matchingField, searchSettings, type SettingsNavEntry } from "./settingsEntries";
+import { ArrowLeft, Search, X } from "lucide-react";
+import { buildSettingsGroups } from "./settingsDirectory";
+import { matchingField, searchSettings, type SettingsNavEntry } from "./settingsEntries";
 
 export { searchSettings, type SettingsNavEntry } from "./settingsEntries";
+
+declare const __QJ_DESKTOP_VERSION__: string;
 
 interface CoreSettingsNavProps {
   readonly isPage: boolean;
@@ -19,27 +21,18 @@ interface CoreSettingsNavProps {
 export function CoreSettingsNav({
   isPage, shownPage, shortcutLabel = "Ctrl+,", builtinNav, extensionNav, searchOnly = [], onSelectPage, onClose,
 }: CoreSettingsNavProps): ReactElement {
-  const [openChoices, setOpenChoices] = useState<ReadonlyMap<string, boolean>>(() => new Map());
   const [query, setQuery] = useState("");
-  const [lastShown, setLastShown] = useState<string | null>(null);
   const search = useRef<HTMLInputElement>(null);
   const nav = useRef<HTMLElement>(null);
-  const selected = extensionNav.find(item => item.id === shownPage);
-  const selectedGroup = selected ? selected.group ?? EXTENSIONS : undefined;
-  const selectionKey = JSON.stringify([shownPage, selectedGroup]);
-  if (lastShown !== selectionKey) {
-    setLastShown(selectionKey);
-    if (selectedGroup && openChoices.get(selectedGroup) === false) {
-      const choices = new Map(openChoices);
-      choices.delete(selectedGroup);
-      setOpenChoices(choices);
-    }
-  }
-
-  const groups = groupSettings(extensionNav);
-  const groupNames = [...groups.keys()];
+  const { groups, top, bots } = buildSettingsGroups([...builtinNav, ...extensionNav, ...searchOnly]);
+  const current = top.some(item => item.id === shownPage) ? shownPage
+    : bots.some(item => item.id === shownPage) ? "bot:general" : "advanced";
   const searching = query.trim() !== "";
-  const hits = searching ? searchSettings([...builtinNav, ...extensionNav, ...searchOnly], query) : [];
+  const hits = searching ? searchSettings([...builtinNav, ...extensionNav, ...searchOnly].map(item => {
+    const title = top.find(entry => entry.id === item.id);
+    return title && title.label !== item.label
+      ? { ...title, keywords: [item.label, item.keywords].join(" ") } : item;
+  }), query) : [];
   const choose = (item: SettingsNavEntry) => {
     setQuery("");
     onSelectPage(item.id, matchingField(item, query)?.key);
@@ -58,7 +51,7 @@ export function CoreSettingsNav({
     const observer = new ResizeObserver(reveal);
     observer.observe(list);
     return () => observer.disconnect();
-  }, [selectionKey, searching]);
+  }, [current, searching, top.length]);
   useEffect(() => {
     const find = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing || !(event.ctrlKey || event.metaKey)
@@ -73,7 +66,7 @@ export function CoreSettingsNav({
   }, []);
 
   const renderNavButton = (item: SettingsNavEntry): ReactElement => {
-    const active = shownPage === item.id;
+    const active = (searching ? shownPage : current) === item.id;
     const hint = item.sourceLabel ?? (searching && (matchingField(item, query)?.label ?? item.group));
     return (
       <button key={item.id} type="button" className={active ? "active" : ""}
@@ -96,8 +89,8 @@ export function CoreSettingsNav({
     <aside className="settings-navigation">
       {isPage ? (
         <button type="button" className="settings-back-btn" onClick={onClose}
-          title="返回应用 (Esc)" aria-label="返回应用">
-          <ArrowLeft size={15} strokeWidth={1.9} /><span>返回应用</span>
+          title="返回工作区 (Esc)" aria-label="返回工作区">
+          <ArrowLeft size={15} strokeWidth={1.9} /><span>返回工作区</span><kbd>Esc</kbd>
         </button>
       ) : <div className="settings-modal-brand">设置</div>}
       <div className="settings-nav-filter-wrap">
@@ -141,29 +134,19 @@ export function CoreSettingsNav({
           </div>
           {hits.map(renderNavButton)}
         </> : <>
-          {builtinNav.map(renderNavButton)}
-          {groupNames.map(name => {
-            const items = groups.get(name) ?? [];
-            const open = openChoices.get(name) ?? (selectedGroup === name || [COMMON, EXTENSIONS].includes(name));
-            return (
-              <div key={name} className="settings-nav-group" data-settings-nav-group={name}>
-                <div className="settings-nav-group-header">
-                  <button type="button" className="settings-nav-group-toggle" aria-expanded={open}
-                    onClick={() => setOpenChoices(new Map(openChoices).set(name, !open))}>
-                    <span className="settings-nav-group-label">{name}</span>
-                    <span className="settings-nav-group-meta">
-                      {items.length > 1 && <em className="settings-nav-group-count">{items.length}</em>}
-                      <ChevronDown size={13} className={open ? "is-open" : ""} aria-hidden="true" />
-                    </span>
-                  </button>
-                </div>
-                {open && items.map(renderNavButton)}
+          {groups.map(section => (
+            <div key={section.name} className="settings-nav-group" data-settings-nav-group={section.name}>
+              <div className="settings-nav-group-header">
+                <span className="settings-nav-group-label">{section.name}</span>
               </div>
-            );
-          })}
+              {section.entries.map(renderNavButton)}
+            </div>
+          ))}
         </>}
       </nav>
-      <div className="settings-nav-footer"><span className="settings-nav-app">千机</span><kbd>{shortcutLabel}</kbd></div>
+      <div className="settings-nav-footer"><span className="dsh-claude-brand-mark" aria-hidden />
+        <span className="settings-nav-app" title={`打开设置 (${shortcutLabel})`}>千机</span>
+        {typeof __QJ_DESKTOP_VERSION__ === "string" && <small>v{__QJ_DESKTOP_VERSION__}</small>}</div>
     </aside>
   );
 }

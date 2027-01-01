@@ -8,10 +8,10 @@ test.use({ deviceScaleFactor: 2 });
 
 test("smart-rewind plugin refills rewound message into Composer, protects unsent drafts, supports undo, and opens Esc Esc timeline", async ({ app, harness }) => {
   // 1. Install `plugins/smart-rewind` from the Settings -> Plugins UI.
-  await app.getByRole("button", { name: "设置" }).click();
+  await app.getByRole("button", { name: "设置", exact: true }).click();
   await app.locator(".settings-nav-scroll").getByRole("button", { name: "插件" }).click();
 
-  await app.getByRole("button", { name: "安装插件" }).click();
+  await app.getByRole("button", { name: "安装本地插件" }).click();
   const installDialog = app.getByRole("dialog", { name: "安装插件" });
   await installDialog.getByLabel("本地插件目录路径").fill(SMART_REWIND_PLUGIN_DIR);
   await installDialog.getByRole("button", { name: "立即安装并加载" }).click();
@@ -28,7 +28,7 @@ test("smart-rewind plugin refills rewound message into Composer, protects unsent
     await app.screenshot({ path: join(SHOTS_DIR, "v6-smart-rewind-plugin-card.png") });
   }
 
-  await app.getByRole("button", { name: "返回应用" }).click();
+  await app.getByRole("button", { name: "返回工作区" }).click();
 
   // 2. Send two turns in the conversation.
   harness.provider.push(

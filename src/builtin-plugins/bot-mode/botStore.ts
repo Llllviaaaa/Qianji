@@ -310,7 +310,7 @@ export function useBotController(ctx?: Context) {
       resetBotDrafts();
       applyBotActionSnapshot(snap);
       patchBotUi({ ...EMPTY_BOT_DRAFT, activeSessionId: null, savedDrafts: new Map(), modal: null });
-      navigationService?.showToast("已清空所有 Bot 对话与动态记录", "info");
+      navigationService?.showToast("已清空所有分身的对话与动态记录", "info");
     }
   }, [navigationService, rpcService]);
 

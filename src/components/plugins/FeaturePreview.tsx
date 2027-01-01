@@ -1,20 +1,19 @@
 import { ArrowRight, Code2, FileCode, GitCompare, History, Link2, Quote, Share2, Sparkles, Zap } from "lucide-react";
 
-export function incompletePrompt(value: Record<string, unknown>) {
-  const title = typeof value.customLabel === "string" && value.customLabel.trim() !== "";
-  const prompt = typeof value.customPrompt === "string" && value.customPrompt.trim() !== "";
-  if (title !== prompt) return title ? "请再填入指令内容" : "请再填入按钮名称";
-}
+import { promptIssue } from "./QuickPromptsEditor";
 
 function QuickPromptPreview({ value }: { value: Record<string, unknown> }) {
   const title = typeof value.customLabel === "string" ? value.customLabel.trim() : "";
   const prompt = typeof value.customPrompt === "string" ? value.customPrompt.trim() : "";
-  const hint = incompletePrompt(value);
+  const hint = promptIssue(value);
   const buttons = [
     value.showArchitecture !== false && <span key="architecture"><Code2 />梳理项目架构</span>,
     value.showBugHunt !== false && <span key="bugs"><Sparkles />排查潜在缺陷</span>,
     value.showGitReview !== false && <span key="git"><GitCompare />审查未提交变更</span>,
     title && prompt && <span key="custom" title={prompt}><Zap />{title}</span>,
+    ...(Array.isArray(value.extraPrompts) ? value.extraPrompts.map((row, index) =>
+      typeof row?.label === "string" && row.label.trim() && typeof row.prompt === "string" && row.prompt.trim()
+        ? <span key={index} title={row.prompt}><Zap />{row.label}</span> : null) : []),
   ].filter(Boolean);
   return (
     <section className="qj-feature-preview" aria-label="项目首页预览">

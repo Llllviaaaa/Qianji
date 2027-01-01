@@ -53,7 +53,7 @@ export function useBotRosterActions(ctx: Context | undefined, refresh: () => Pro
   }, [refresh]);
 
   const create = useCallback(async (params: BotCreateParams): Promise<boolean> => {
-    const res = await mutate("新建 Bot", () => rpc?.call("bot.roster.create", params), (r) => !!r.bot?.id, "bot-create");
+    const res = await mutate("新建分身", () => rpc?.call("bot.roster.create", params), (r) => !!r.bot?.id, "bot-create");
     if (!res) return false;
     take(res.bots);
     open(res.bot);
@@ -113,7 +113,7 @@ export function useBotRosterActions(ctx: Context | undefined, refresh: () => Pro
   }, [mutate, navigation, rpc, take]);
 
   const remove = useCallback(async (entry: BotRosterEntry): Promise<void> => {
-    const res = await mutate("删除 Bot",
+    const res = await mutate("删除分身",
       () => rpc?.call("bot.roster.delete", { id: entry.id }), (r) => Array.isArray(r.bots), "bot-delete:" + entry.id);
     if (!res) return;
     take(res.bots);

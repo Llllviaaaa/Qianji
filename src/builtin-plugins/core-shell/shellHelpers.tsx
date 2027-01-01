@@ -14,7 +14,7 @@ export interface PanelSizeBounds {
 export const SIDEBAR_BOUNDS: PanelSizeBounds = {
   min: 200,
   max: 380,
-  fallback: 260,
+  fallback: 254,
   step: 16,
 };
 

@@ -554,24 +554,24 @@ describe("core-settings plugin & SlotOwnershipPanel", () => {
     await act(async () => { root.navigationService.openSettings("avatar:models"); });
 
     const groups = [...container.querySelectorAll("[data-settings-nav-group]")];
-    // The offline harness still lists bundled settings ahead of contributed pages.
-    expect(groups.map((g) => g.getAttribute("data-settings-nav-group"))).toEqual([
-      "常用功能", "对话与消息", "任务与自动化", "开发工具", "分身", "扩展",
+    expect(groups.map(group => group.getAttribute("data-settings-nav-group"))).toEqual([
+      "偏好设置", "智能体", "连接与自动化", "扩展",
     ]);
-    expect(groups[0]?.textContent).toContain("记忆");
-    expect(groups.at(-2)?.textContent).toContain("分身模型");
-    expect(groups.at(-2)?.textContent).toContain("分身数据");
-    expect(groups.at(-2)?.textContent).not.toContain("IM机器人");
-    expect(groups.at(-1)?.textContent).toContain("IM机器人");
-    expect(groups.at(-1)?.textContent).not.toContain("分身模型");
+    expect(groups[1]?.textContent).toContain("记忆");
+    expect(groups.at(-1)?.textContent).toContain("高级功能");
+    expect(container.querySelector(".settings-navigation")?.textContent).not.toContain("分身模型");
     // The page is the open one, and it can be reached by its own id.
     expect(container.querySelector("[data-testid='avatar-models-body']")).not.toBeNull();
     expect(root.navigationService.getSnapshot().settingsPage).toBe("plugin:avatar:models");
 
-    // A section folds on its own, without folding the others.
-    clickElement(groups.at(-2)?.querySelector(".settings-nav-group-toggle") ?? null);
-    const after = [...container.querySelectorAll("[data-settings-nav-group]")];
-    expect(after.at(-2)?.textContent).not.toContain("分身模型");
-    expect(after.at(-1)?.textContent).toContain("IM机器人");
+    clickElement(container.querySelector("[data-settings-page='advanced']"));
+    const sections = [...container.querySelectorAll("[data-settings-category]")];
+    const avatar = sections.find(section => section.getAttribute("data-settings-category") === "分身");
+    expect(avatar?.textContent).toContain("分身模型");
+    expect(avatar?.textContent).toContain("分身数据");
+    expect(avatar?.textContent).not.toContain("IM机器人");
+    expect(sections.some(section => section.textContent?.includes("IM机器人"))).toBe(true);
+    clickElement(avatar?.querySelector("[data-settings-destination='avatar:data']") ?? null);
+    expect(root.navigationService.getSnapshot().settingsPage).toBe("plugin:avatar:data");
   });
 });
