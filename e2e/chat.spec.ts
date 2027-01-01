@@ -36,7 +36,13 @@ test.describe("a tool call that needs permission", () => {
     await send(app, "Write made.txt");
     const dialog = app.locator("[data-permission-dialog]");
     await expect(dialog).toBeVisible();
+    const pending = app.locator("[data-awaiting-approval]");
+    await expect(pending.getByRole("button", { name: "等待你的确认" })).toBeVisible();
+    await expect(pending.locator(".dshc-title")).toHaveText("申请写入");
+    await expect(pending).toContainText("made.txt");
+    expect(existsSync(join(harness.workspace, "made.txt"))).toBe(false);
     await app.getByRole("button", { name: "允许一次" }).click();
+    await expect(pending).toHaveCount(0);
     await expect(answer(app, "Wrote it.")).toBeVisible();
     expect(readFileSync(join(harness.workspace, "made.txt"), "utf8")).toBe("made by the agent");
   });
@@ -45,7 +51,12 @@ test.describe("a tool call that needs permission", () => {
     harness.provider.push(writeNote(), textReply("Understood, not writing."));
     await send(app, "Write made.txt");
     await expect(app.locator("[data-permission-dialog]")).toBeVisible();
+    const pending = app.getByRole("button", { name: "等待你的确认" });
+    await pending.click();
+    await expect(pending).toHaveAttribute("aria-expanded", "false");
+    await expect(app.locator("[data-permission-dialog]")).toContainText("made.txt");
     await app.getByRole("button", { name: "拒绝" }).click();
+    await expect(pending).toHaveCount(0);
     await expect(answer(app, "Understood, not writing.")).toBeVisible();
     expect(existsSync(join(harness.workspace, "made.txt"))).toBe(false);
   });
@@ -92,7 +103,7 @@ test("fork the conversation from its latest checkpoint", async ({ app, harness }
   await expect(answer(app, "Second answer.")).toBeVisible();
   await settled(app);
   const sessionsBeforeFork = (await harness.host.host.ctx.sessions.list()).length;
-  await app.getByTitle("线程操作").click();
+  await app.getByTitle("对话操作").click();
   await app.getByRole("button", { name: "从最新检查点分叉" }).click();
   await expect.poll(async () => (await harness.host.host.ctx.sessions.list()).length).toBe(sessionsBeforeFork + 1);
   await expect(answer(app, "First answer.")).toBeVisible();
@@ -108,9 +119,9 @@ test("chat beside the conversation", async ({ app, harness }) => {
   await settled(app);
 
   // A side chat runs in the right column, on a hidden fork of the task.
-  await app.keyboard.press("Control+Alt+B");
+  await app.getByRole("button", { name: "更多工具", exact: true }).click();
+  await app.getByRole("button", { name: "侧边对话", exact: true }).click();
   const sidebar = app.locator("[data-rightbar-col]");
-  await sidebar.getByRole("tab", { name: "侧边对话" }).click();
   await expect(composer(sidebar)).toBeEnabled();
   await composer(sidebar).fill("side question");
   await sidebar.getByTitle("发送").click();
@@ -147,9 +158,9 @@ test("side chat fills workbench width, syncs permission, resets cleanly, and iso
   await settled(app);
 
   // Open Right Workbench -> 侧边对话.
-  await app.keyboard.press("Control+Alt+B");
+  await app.getByRole("button", { name: "更多工具", exact: true }).click();
+  await app.getByRole("button", { name: "侧边对话", exact: true }).click();
   const sidebar = app.locator("[data-rightbar-col]");
-  await sidebar.getByRole("tab", { name: "侧边对话" }).click();
   const sidePane = sidebar.locator(".side-chat-pane");
   await expect(composer(sidebar)).toBeEnabled();
 
@@ -175,7 +186,7 @@ test("side chat fills workbench width, syncs permission, resets cleanly, and iso
   expect(Math.abs(widePaneBox.width - wideSidebarBox.width)).toBeLessThanOrEqual(2);
 
   // Maximize workbench and verify `.side-chat-pane` still fills 100% of `[data-rightbar-col]`, then restore.
-  await sidebar.getByTitle("最大化工作台").click();
+  await sidebar.getByTitle("放大工作区").click();
   await expect(app.locator(".stage-canvas")).toBeHidden();
   const maxSidebarBox = await sidebar.boundingBox();
   const maxPaneBox = await sidePane.boundingBox();
@@ -305,14 +316,14 @@ test("requireCtrlEnter toggle switches Enter and Ctrl+Enter across composer and 
   await expect(answer(app, "Default mode reply.")).toBeVisible();
   await settled(app);
 
-  // 2. Enable "使用 Ctrl + Enter 发送消息" in General settings.
-  await app.getByRole("button", { name: "设置" }).click();
-  const ctrlEnterSwitch = app.getByRole("switch", { name: "使用 Ctrl+Enter 发送" });
-  await expect(ctrlEnterSwitch).toHaveAttribute("aria-checked", "false");
-  await ctrlEnterSwitch.click();
-  await expect(ctrlEnterSwitch).toHaveAttribute("aria-checked", "true");
+  // 2. Select Ctrl + Enter in General settings.
+  await app.getByRole("button", { name: "设置", exact: true }).click();
+  const ctrlEnterOption = app.getByRole("radio", { name: "Ctrl + Enter", exact: true });
+  await expect(ctrlEnterOption).toHaveAttribute("aria-checked", "false");
+  await ctrlEnterOption.click();
+  await expect(ctrlEnterOption).toHaveAttribute("aria-checked", "true");
   await app.locator(".settings-back-btn").click();
-  await expect(app.getByRole("region", { name: "设置" })).toHaveCount(0);
+  await expect(app.getByRole("region", { name: "设置", exact: true })).toHaveCount(0);
 
   // Composer reflects the active shortcut in both placeholder and send tooltip.
   await expect(input).toHaveAttribute("placeholder", /Ctrl\+Enter 发送/);

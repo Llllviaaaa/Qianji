@@ -110,7 +110,7 @@ describe("Sidebar Persistence, Minimize Guard & Reversible Narrow Viewport", () 
     expect(formatShortcutChord({ key: "b", ctrlKey: false, metaKey: false, altKey: false, shiftKey: false })).toBeNull();
     expect(formatShortcutChord({ key: "Enter", ctrlKey: false, metaKey: false, altKey: false, shiftKey: false })).toBeNull();
 
-    const settingsSource = readFileSync(resolve(__dirname, "../src/components/settings/AppearanceSettingsPage.tsx"), "utf8");
+    const settingsSource = readFileSync(resolve(__dirname, "../src/components/settings/PreferencePages.tsx"), "utf8");
     const shortcutServiceSource = readFileSync(resolve(__dirname, "../src/kernel/services/shortcutService.ts"), "utf8");
     const modelPickerMenuSource = readFileSync(resolve(__dirname, "../src/components/models/ModelPickerMenu.tsx"), "utf8");
     expect(settingsSource).toContain("shortcutToggleSidebar");

@@ -4,7 +4,7 @@ import { E2E_MODEL } from "../packages/host/test/e2e-host.ts";
 test("首页快捷指令保留草稿，重复点选不叠加，也不直接发送", async ({ app, harness }) => {
   const input = composer(app);
   await input.fill("优先看前端");
-  const start = app.getByRole("button", { name: "梳理项目架构" });
+  const start = app.getByRole("button", { name: "梳理项目结构" });
   await start.click();
   await expect(input).toHaveValue(/^优先看前端\n梳理当前项目/);
   const draft = await input.inputValue();
@@ -39,9 +39,9 @@ test("小窗口项目选择器保留完整路径，支持键盘和中文输入",
 test("首次打开终端才加载 xterm，Agent 首页无需 Live2D 和 ZIP 引擎", async ({ app }) => {
   const scripts = () => app.evaluate(() => performance.getEntriesByType("resource")
     .map(entry => new URL(entry.name).pathname).filter(path => path.endsWith(".js")));
-  await expect(app.getByRole("button", { name: "梳理项目架构" })).toBeVisible();
+  await expect(app.getByRole("button", { name: "梳理项目结构" })).toBeVisible();
   expect((await scripts()).some(path => /\/(xterm|live2dStageRuntime|pixiCspRuntime|jszip)[.-]/i.test(path))).toBe(false);
-  await app.getByRole("button", { name: "集成终端", exact: true }).click();
+  await app.getByRole("button", { name: "终端", exact: true }).click();
   await expect(app.getByText("当前环境未检测到可用的本地 PTY Shell。")).toBeVisible();
   expect((await scripts()).some(path => path.includes("/xterm-"))).toBe(true);
 });

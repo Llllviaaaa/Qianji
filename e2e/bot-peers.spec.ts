@@ -1,5 +1,5 @@
 import type { LlmRequest } from "@qianji/llm";
-import { expect, settled, test, textReply, toolReply } from "./fixtures.ts";
+import { enterBot, expect, settled, test, textReply, toolReply } from "./fixtures.ts";
 
 const shots = process.env.QJ_SHOTS;
 
@@ -19,8 +19,8 @@ test("one Bot asks another: a chip on its reply, and the question listed under t
   const reply = app.locator(".qj-sanctuary-bubble-bot");
   const row = (name: string) => rail.getByRole("button", { name: `${name} 主聊天` });
 
-  await app.locator('[data-bot-nav="chat"]').click();
-  await rail.getByRole("button", { name: "新建 Bot" }).click();
+  await enterBot(app);
+  await rail.getByRole("button", { name: "新建分身" }).click();
   await app.getByRole("radio", { name: "代码审查" }).click();
   harness.provider.push(textReply("你好，我是代码审查。"));
   await app.getByRole("button", { name: "创建", exact: true }).click();

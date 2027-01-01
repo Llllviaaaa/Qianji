@@ -11,7 +11,7 @@ export interface SizeBounds {
   fallback: number;
 }
 
-export const SIDEBAR_BOUNDS: SizeBounds = { min: 200, max: 380, fallback: 240 };
+export const SIDEBAR_BOUNDS: SizeBounds = { min: 200, max: 380, fallback: 254 };
 
 export const SIDEBAR_WIDTH_KEY = STORAGE_KEYS.sidebarWidth;
 export const SIDEBAR_PINNED_KEY = STORAGE_KEYS.sidebarPinned;

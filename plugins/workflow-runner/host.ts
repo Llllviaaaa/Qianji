@@ -117,10 +117,13 @@ export function apply(ctx: Context) {
       last.note = "上次执行已中断，结果未知。重试前请核对文件和费用。";
       last.cost = null;
     }
-    const problem = errors.get(session.id) ??
-      (!ctx.tools.get("delegate_task") ? "请在扩展插件中启用并行子代理（subagents）。" :
-       !ctx.get("permissions") ? "请先恢复工具权限策略（permissions）。" :
-       !session.state().model ? "请在原会话中选择模型。" : undefined);
+    const failure = errors.get(session.id);
+    if (failure) return { flow, problem: failure };
+    if (!ctx.tools.get("delegate_task")) {
+      return { flow, problem: "请先在设置中启用「子智能体」。", missingFeature: "subagents" };
+    }
+    const problem = !ctx.get("permissions") ? "请先恢复工具权限策略。" :
+      !session.state().model ? "请在原会话中选择模型。" : undefined;
     return { flow, problem };
   }
 

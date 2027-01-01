@@ -58,6 +58,22 @@
 @import "./scheduled-tasks.css" layer(components);
 @import "../components/scheduleDialog.css";
 @import "./gallery.css" layer(components);
+@import "./feature-settings.css" layer(components);
+@import "./feature-connections.css" layer(components);
+@import "./plugin-management.css" layer(components);
+@import "./workbench-tabs.css" layer(components);
+@import "./desktop-shell.css" layer(components);
+@import "./desktop-composer.css" layer(components);
+@import "./desktop-settings.css" layer(components);
+@import "./desktop-preferences.css" layer(components);
+@import "./desktop-chat.css" layer(components);
+@import "./desktop-extensions.css" layer(components);
+@import "./desktop-prompts.css" layer(components);
+@import "./desktop-catalog.css" layer(components);
+@import "./desktop-services.css" layer(components);
+@import "./desktop-management.css" layer(components);
+@import "./desktop-channels.css" layer(components);
+@import "./desktop-automation.css" layer(components);
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 

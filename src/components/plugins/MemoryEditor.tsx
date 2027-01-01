@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useImperativeHandle, useRef, useState, type Ref } from "react";
+import { FolderOpen, UserRound } from "lucide-react";
 import { containsSensitivePreference, type MemoryGetResult } from "@qianji/protocol";
 import { harnessRuntimes } from "../../lib/harnessRuntime";
 import "./memoryEditor.css";
@@ -23,7 +24,11 @@ function replaceLine(source: string, { index, text, remove }: Edit): string {
   return source + (source && !/[\n\r]$/.test(source) ? eol : "") + text + eol;
 }
 
-export function MemoryEditor(target: { scope: "project"; cwd: string } | { scope: "user" }) {
+type MemoryTarget = { scope: "project"; cwd: string } | { scope: "user" };
+export interface MemoryCommands { add: () => void }
+
+export function MemoryEditor({ ref, ...target }: MemoryTarget & { ref?: Ref<MemoryCommands> }) {
+  const root = useRef<HTMLElement>(null);
   const project = target.scope === "project";
   const noProject = project && !target.cwd.trim();
   const title = project ? "项目记忆" : "全局记忆";
@@ -43,7 +48,7 @@ export function MemoryEditor(target: { scope: "project"; cwd: string } | { scope
   const changed = edit && source && edit.text.trim() && replaceLine(source.content, edit) !== source.content;
   const sensitive = Boolean(edit && !edit.remove && containsSensitivePreference(edit.text));
 
-  async function read() {
+  async function read(add = false) {
     setBusy(true);
     setNotice("");
     try {
@@ -51,7 +56,7 @@ export function MemoryEditor(target: { scope: "project"; cwd: string } | { scope
       if (result.scope !== target.scope || !result.path) throw new Error();
       setSource(result);
       setNeedsRead(false);
-      setEdit(undefined);
+      setEdit(add && result.trusted ? { index: -1, text: "" } : undefined);
       setPage(0);
     } catch {
       setNeedsRead(true);
@@ -60,6 +65,19 @@ export function MemoryEditor(target: { scope: "project"; cwd: string } | { scope
       setBusy(false);
     }
   }
+
+  useImperativeHandle(ref, () => ({
+    add() {
+      root.current?.scrollIntoView({ block: "nearest" });
+      if (busy || noProject) return;
+      if (edit) {
+        setNotice("请先保存或取消当前编辑。");
+        root.current?.querySelector("input")?.focus();
+        return;
+      }
+      void read(true);
+    },
+  }));
 
   async function save() {
     if (needsRead || !source?.trusted || !edit || !changed || sensitive) return;
@@ -95,13 +113,18 @@ export function MemoryEditor(target: { scope: "project"; cwd: string } | { scope
   }
 
   return (
-    <section className="qj-memory-editor" aria-label={title + "管理"}>
-      <div className="plugin-config-top">
+    <section ref={root} className="qj-memory-editor" aria-label={title + "管理"} data-settings-dirty={!!changed || undefined}>
+      <div className="qj-memory-heading">
+        <span className="qj-service-symbol" data-scope={project ? "project" : "user"}>
+          {project ? <FolderOpen size={20} /> : <UserRound size={20} />}
+        </span>
+        <span><strong>{project ? "项目约定" : "个人偏好"}</strong>
+          <small>{project ? (target.cwd.split(/[\\/]/).filter(Boolean).pop() || "打开项目后查看") : "在所有项目中使用"}</small>
+        </span>
         <button type="button" className="secondary-button" disabled={busy || noProject}
           onClick={() => void read()}>
           {source ? edit ? "放弃修改并重新读取" : "重新读取" : "查看" + title}
         </button>
-        {source && <strong>{title}</strong>}
         {source?.trusted && !needsRead && !edit && (
           <button type="button" className="secondary-button" disabled={busy} onClick={() => start({ index: -1, text: "" })}>
             新增一条
@@ -114,7 +137,7 @@ export function MemoryEditor(target: { scope: "project"; cwd: string } | { scope
       {source && (
         <>
           <small>{source.path}</small>
-          {!source.trusted && <span>当前项目尚未受信任，记忆仅供查看。可在本页顶部查看信任范围，信任后再点「重新读取」。</span>}
+          {!source.trusted && <span>当前项目尚未受信任，记忆仅供查看。可在下方查看信任范围，信任后再点「重新读取」。</span>}
           {edit ? (
             <>
               {edit.remove ? (
@@ -123,7 +146,7 @@ export function MemoryEditor(target: { scope: "project"; cwd: string } | { scope
                 </div>
               ) : <label>
                 {edit.index < 0 ? "新增一行" : "修改第 " + (edit.index + 1) + " 行"}
-                <input className="plugin-structured-input" value={edit.text} disabled={busy}
+                <input autoFocus className="plugin-structured-input" value={edit.text} disabled={busy}
                   onChange={event => setEdit({ ...edit, text: event.target.value })} />
               </label>}
               {sensitive && <span role="alert">检测到可能的密钥或密码。请移除敏感内容再保存。</span>}

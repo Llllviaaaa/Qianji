@@ -1,4 +1,4 @@
-import { expect, settled, test, textReply } from "./fixtures.ts";
+import { showBotList, expect, settled, test, textReply } from "./fixtures.ts";
 
 test("support shift keeps separate Bot and group drafts over a workbench reload", async ({ app, harness }, info) => {
   const stream = harness.provider.stream.bind(harness.provider);
@@ -13,6 +13,7 @@ test("support shift keeps separate Bot and group drafts over a workbench reload"
   const chat = app.getByTestId("bot-group-chat");
   const box = chat.getByRole("textbox", { name: "群聊消息" });
   const input = app.locator("#muse-msg-input");
+  await showBotList(app);
   const nav = app.locator('[data-bot-nav="chat"]');
   const agent = app.locator(".composer-area textarea").first();
   const ticket = "客户甲 · 请确认退款时间";
@@ -21,7 +22,7 @@ test("support shift keeps separate Bot and group drafts over a workbench reload"
   await agent.fill("工单日报草稿");
   await nav.click();
   await input.fill(ticket);
-  await rail.getByRole("button", { name: "新建 Bot" }).click();
+  await rail.getByRole("button", { name: "新建分身" }).click();
   await app.getByRole("radio", { name: "代码审查" }).click();
   harness.provider.push(textReply("请提供日志。"));
   await app.getByRole("button", { name: "创建", exact: true }).click();

@@ -10,6 +10,8 @@ describe("plugin and MCP notices", () => {
     expect(pluginOutcome({ ...plugin, status: "pending", missingInject: ["storage"] }, "已安装"))
       .toMatchObject({ kind: "error", text: expect.stringContaining("storage") });
     expect(pluginOutcome({ ...plugin, status: "disabled" }, "已安装").text).toContain("未启用");
+    expect(pluginOutcome({ ...plugin, enabled: false, status: "disabled" }, "已停用「首页快捷指令」。").text)
+      .toBe("已停用「首页快捷指令」。");
     expect(pluginOutcome({ ...plugin, clientError: { phase: "load", message: "bad import" } }, "已安装").kind).toBe("error");
   });
 

@@ -27,9 +27,9 @@ test("two renderers reload unchanged plugins, pause one window, then converge af
     writeClient(1);
     await peer.goto(app.url());
     await expect(composer(peer)).toBeEnabled();
-    await app.getByRole("button", { name: "设置" }).click();
+    await app.getByRole("button", { name: "设置", exact: true }).click();
     await app.locator(".settings-nav-scroll").getByRole("button", { name: "插件" }).click();
-    await app.getByRole("button", { name: "安装插件" }).click();
+    await app.getByRole("button", { name: "安装本地插件" }).click();
     const install = app.getByRole("dialog", { name: "安装插件" });
     await install.getByLabel("本地插件目录路径").fill(pluginDir);
     await install.getByRole("button", { name: "立即安装并加载" }).click();

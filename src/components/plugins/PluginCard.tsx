@@ -1,6 +1,7 @@
-import { AnimatePresence } from "motion/react";
+import { useId, useState } from "react";
 import type { McpServerStatus, PluginInfo, PluginMutationResult, SkillInfo } from "@qianji/protocol";
 import {
+  ChevronDown,
   CircleAlert,
   CloudDownload,
   FolderOpen,
@@ -12,14 +13,13 @@ import {
 import { agent } from "../../lib/agent";
 import { pluginClient } from "../../lib/pluginClient";
 import type { AppSettings } from "../../types";
-import { PluginCardDrawer } from "./PluginCardDrawer";
-import { PluginSlotDetails } from "./PluginSlotDetails";
+import { SlotReport } from "./PluginSlotDetails";
 import { usePluginSwitch } from "./PluginSwitch";
-import { hasRenderableConfigSchema } from "./PluginConfigSchemaForm";
+import { describeFeature, featurePageId, forBotOnly } from "../../builtin-plugins/core-settings/featureCatalog";
+import { requestOpenSettings } from "../../lib/shellBridge";
 import {
   canCheckUpdate,
   cleanDisplayName,
-  CORE_EXTENSION_SET,
   coreOperationalChips,
   iconAccentTone,
   isBundledFeaturePlugin,
@@ -33,7 +33,7 @@ import {
 export interface PluginCardProps {
   plugin: PluginInfo;
   compactSystem?: boolean;
-  hasDedicatedSettingsPage?: boolean;
+  dedicatedPage?: string;
   cwd: string;
   isTauri: boolean;
   busy: boolean;
@@ -43,25 +43,17 @@ export interface PluginCardProps {
   mcpStatuses: readonly McpServerStatus[];
   mcpReconnecting: boolean;
   onReconnectMcp: (serverId?: string) => void;
-  onMcpServersUpdated: () => void;
   skills?: readonly SkillInfo[];
   onNotify: (notice: Notice) => void;
-  isEditing: boolean;
-  onToggleEdit: (plugin: PluginInfo) => void;
-  configDraft: string;
-  onChangeConfigDraft: (next: string) => void;
-  onCloseDrawer: () => void;
-  onSaveConfig: (plugin: PluginInfo) => void;
   confirmRemove: boolean;
   onSetConfirmRemove: (id: string | null) => void;
   onRunTask: (task: { run: () => Promise<PluginMutationResult>; label: string }) => void;
-  onCloseSettings?: () => void;
 }
 
 export function PluginCard({
   plugin,
   compactSystem = false,
-  hasDedicatedSettingsPage = false,
+  dedicatedPage,
   cwd,
   isTauri,
   busy,
@@ -71,19 +63,11 @@ export function PluginCard({
   mcpStatuses,
   mcpReconnecting,
   onReconnectMcp,
-  onMcpServersUpdated,
   skills,
   onNotify,
-  isEditing,
-  onToggleEdit,
-  configDraft,
-  onChangeConfigDraft,
-  onCloseDrawer,
-  onSaveConfig,
   confirmRemove,
   onSetConfirmRemove,
   onRunTask,
-  onCloseSettings,
 }: PluginCardProps) {
   const clientError = runtimeClientError ?? plugin.clientError?.message;
   const status = statusState(plugin, clientError);
@@ -93,17 +77,20 @@ export function PluginCard({
   const switching = usePluginSwitch({ plugin, onNotify, onRunTask, onSyncAppSetting });
   const switchDisabled = busy || switching.pending || plugin.status === "untrusted" || cannotDisable;
   const isExternal = plugin.tier === "user" || plugin.tier === "workspace";
-  const isStructuredCore = !isExternal && CORE_EXTENSION_SET.has(plugin.id);
-  const hasSchema = hasRenderableConfigSchema(plugin.configSchema);
-  const canConfigureInline = !cannotDisable && !hasDedicatedSettingsPage && (isStructuredCore || hasSchema || isExternal);
+  const botOnly = forBotOnly(plugin);
+  const feature = describeFeature(plugin);
+  const settingsPage = dedicatedPage ?? (feature ? featurePageId(plugin) : undefined);
+  const [details, setDetails] = useState(false);
+  const reportId = useId();
   const isBundled = isBundledFeaturePlugin(plugin);
   const isDiskPlugin = isExternal || isBundled;
-  const title = cleanDisplayName(plugin);
+  const title = feature?.label ?? cleanDisplayName(plugin);
+  const description = feature?.subtitle || plugin.description;
   const opChips = compactSystem ? [] : coreOperationalChips(plugin, form, mcpStatuses, skills);
   const scopeWorkspace = plugin.tier === "workspace" ? (plugin.workspace ?? cwd) : undefined;
 
   const extCapabilities: string[] = [];
-  if (isBundled) extCapabilities.push("官方插件");
+  if (isBundled) extCapabilities.push("随应用安装");
   else if (isExternal && channel !== null) extCapabilities.push(channel);
   if (isDiskPlugin && plugin.hasHost) extCapabilities.push("后端 Host");
   if (isDiskPlugin && plugin.hasClient) extCapabilities.push("前端 UI");
@@ -127,7 +114,6 @@ export function PluginCard({
         "plugin-bento-card",
         compactSystem ? "is-compact" : "",
         !plugin.enabled ? "is-disabled" : "",
-        isEditing ? "is-editing" : "",
       ].filter(Boolean).join(" ")}
       data-plugin-id={plugin.id}
       data-plugin-tier={plugin.tier}
@@ -138,7 +124,7 @@ export function PluginCard({
           <PluginCategoryIcon id={plugin.id} tier={plugin.tier} />
         </div>
 
-        <button
+        {!botOnly && <button
           type="button"
           role="switch"
           aria-checked={plugin.enabled}
@@ -149,55 +135,25 @@ export function PluginCard({
           onClick={() => switching.request(!plugin.enabled)}
         >
           <span />
-        </button>
+        </button>}
       </div>
 
       <div className="plugin-card-body">
         <div className="plugin-card-title-row">
           <strong>{title}</strong>
-          {shouldShowVersion(plugin.version, plugin.tier) && (
-            <span className="plugin-version">v{plugin.version}</span>
-          )}
-          {modeScopeBadge !== null && <span className="plugin-quiet-pill">{modeScopeBadge}</span>}
+          {botOnly && !combinedError && plugin.status !== "untrusted" ? <span className="plugin-quiet-pill">仅分身</span>
+            : <span className={`plugin-status-line ${status.tone}`}>
+              <span className="plugin-status-dot" aria-hidden="true" />
+              <span>{status.label}</span>
+            </span>}
           {cannotDisable && <span className="plugin-quiet-pill">必需</span>}
           {plugin.overridesBuiltin && <span className="plugin-quiet-pill">覆盖内置</span>}
         </div>
 
-        {plugin.description !== undefined && plugin.description !== "" && (
-          <p className="plugin-card-desc">{plugin.description}</p>
-        )}
-
-        {opChips.length > 0 && (
-          <div className="plugin-op-chips">
-            {opChips.map((chip) => (
-              <span
-                key={chip.key}
-                className={`plugin-op-chip${chip.tone ? ` tone-${chip.tone}` : ""}`}
-              >
-                {chip.label}
-              </span>
-            ))}
-          </div>
-        )}
-
-        {extCapabilities.length > 0 && (
-          <div className="plugin-card-ext-meta" title={plugin.origin?.spec}>
-            {extCapabilities.map((item, idx) => (
-              <span key={item}>
-                {idx > 0 && <i aria-hidden="true">·</i>}
-                {item}
-              </span>
-            ))}
-          </div>
-        )}
+        {description && <p className="plugin-card-desc">{description}</p>}
       </div>
 
       <div className="plugin-card-foot">
-        <div className={`plugin-status-line ${status.tone}`}>
-          <span className="plugin-status-dot" aria-hidden="true" />
-          <span>{status.label}</span>
-        </div>
-
         <div className="plugin-card-actions">
           {plugin.removable && confirmRemove ? (
             <>
@@ -243,15 +199,10 @@ export function PluginCard({
                 </button>
               )}
 
-              {canConfigureInline && (
-                <button
-                  type="button"
-                  className={`plugin-ghost-btn ${isEditing ? "active" : ""}`}
-                  disabled={busy}
-                  onClick={() => onToggleEdit(plugin)}
-                >
-                  <Settings2 size={12.5} />
-                  <span>{isEditing ? "收起" : "配置"}</span>
+              {settingsPage && (
+                <button type="button" className="plugin-ghost-btn qj-open-feature" disabled={busy}
+                  onClick={() => requestOpenSettings(settingsPage)}>
+                  <Settings2 size={14} /><span>{botOnly ? "分身设置" : "设置"}</span>
                 </button>
               )}
 
@@ -314,6 +265,9 @@ export function PluginCard({
             </>
           )}
         </div>
+        <button type="button" className="icon-button qj-plugin-info-trigger" aria-controls={reportId}
+          aria-label={title + "的运行详情与槽位"} aria-expanded={details} title="运行详情与槽位"
+          onClick={() => setDetails(!details)}><ChevronDown size={15} /></button>
       </div>
 
       {plugin.status === "pending" && (
@@ -349,33 +303,42 @@ export function PluginCard({
         </div>
       )}
 
-      <PluginSlotDetails plugin={plugin} />
-      {switching.dialog}
-
-      <AnimatePresence initial={false}>
-        {canConfigureInline && isEditing && (
-          <PluginCardDrawer
-            plugin={plugin}
-            cwd={cwd}
-            isTauri={isTauri}
-            busy={busy}
-            form={form}
-            onSyncAppSetting={onSyncAppSetting}
-            mcpStatuses={mcpStatuses}
-            mcpReconnecting={mcpReconnecting}
-            onReconnectMcp={onReconnectMcp}
-            onMcpServersUpdated={onMcpServersUpdated}
-            skills={skills}
-            onNotify={onNotify}
-            configDraft={configDraft}
-            onChangeConfigDraft={onChangeConfigDraft}
-            onCloseDrawer={onCloseDrawer}
-            onSaveConfig={onSaveConfig}
-            onRunTask={onRunTask}
-            onCloseSettings={onCloseSettings}
-          />
+      <section className="qj-plugin-slots qj-plugin-info" hidden={!details} id={reportId} aria-label={title + "运行详情"}>
+        <div className="plugin-card-title-row">
+          <strong>{plugin.name}</strong>
+          <code>{plugin.id}</code>
+          {shouldShowVersion(plugin.version, plugin.tier) && (
+            <span className="plugin-version">v{plugin.version}</span>
+          )}
+          {modeScopeBadge !== null && <span className="plugin-quiet-pill">{modeScopeBadge}</span>}
+        </div>
+        {description !== plugin.description && plugin.description && <p>{plugin.description}</p>}
+        {opChips.length > 0 && (
+          <div className="plugin-op-chips">
+            {opChips.map((chip) => (
+              <span
+                key={chip.key}
+                className={`plugin-op-chip${chip.tone ? ` tone-${chip.tone}` : ""}`}
+              >
+                {chip.label}
+              </span>
+            ))}
+          </div>
         )}
-      </AnimatePresence>
+
+        {extCapabilities.length > 0 && (
+          <div className="plugin-card-ext-meta" title={plugin.origin?.spec}>
+            {extCapabilities.map((item, idx) => (
+              <span key={item}>
+                {idx > 0 && <i aria-hidden="true">·</i>}
+                {item}
+              </span>
+            ))}
+          </div>
+        )}
+        {details && <SlotReport plugin={plugin} />}
+      </section>
+      {switching.dialog}
     </article>
   );
 }

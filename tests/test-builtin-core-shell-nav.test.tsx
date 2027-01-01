@@ -294,7 +294,7 @@ describe("ADR 0023 Wave 2B built-in core-shell / core-sidebar / core-home / core
 
     // Home view default
     expect(html).toContain("new-task-screen");
-    expect(html).toContain("接下来聊些什么？");
+    expect(html).toContain("你好，我是千机");
     expect(html).toContain("dsh-claude-home-composer-wrap");
 
     // Workspace-specific headline when cwd is selected
@@ -573,11 +573,11 @@ describe("ADR 0023 Wave 2B built-in core-shell / core-sidebar / core-home / core
 
     const overriddenHeroHtml = stack.renderApp();
     expect(overriddenHeroHtml).toContain("Welcome Custom Hero");
-    expect(overriddenHeroHtml).not.toContain("接下来聊些什么？");
+    expect(overriddenHeroHtml).not.toContain("你好，我是千机");
 
     await customHeroFiber.dispose();
     const restoredHeroHtml = stack.renderApp();
-    expect(restoredHeroHtml).toContain("接下来聊些什么？");
+    expect(restoredHeroHtml).toContain("你好，我是千机");
     expect(restoredHeroHtml).not.toContain("Welcome Custom Hero");
   });
 
@@ -667,7 +667,7 @@ describe("ADR 0023 Wave 2B built-in core-shell / core-sidebar / core-home / core
 
     expect(stack.abdication.isAbdicated("home.hero", "broken-hero-entry", "broken-hero-plugin")).toBe(true);
     const afterHeroAbdicateHtml = stack.renderApp();
-    expect(afterHeroAbdicateHtml).toContain("接下来聊些什么？");
+    expect(afterHeroAbdicateHtml).toContain("你好，我是千机");
 
     // 3. Throwing chain selector on shell.stage abdicates immediately during render back to core-home
     const offBadStage = stack.registry.register("shell.stage", {
@@ -685,7 +685,7 @@ describe("ADR 0023 Wave 2B built-in core-shell / core-sidebar / core-home / core
     const afterStageAbdicateHtml = stack.renderApp();
     expect(stack.abdication.isAbdicated("shell.stage", "broken-stage-chain", "broken-stage-plugin")).toBe(true);
     expect(afterStageAbdicateHtml).toContain("new-task-screen");
-    expect(afterStageAbdicateHtml).toContain("接下来聊些什么？");
+    expect(afterStageAbdicateHtml).toContain("你好，我是千机");
   });
 
   it("wires core shell shortcuts via shortcutService and disposes all registrations cleanly on Fiber teardown", async () => {

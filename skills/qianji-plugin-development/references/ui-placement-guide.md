@@ -1,6 +1,6 @@
 # UI Placement Guide & Chrome Restraint Rules
 
-Qianji exposes **46 typed core slots** (`ctx.slots`), so any plugin *can* mount almost anywhere. Because of that flexibility, careless slot selection quickly litters the desktop chrome with redundant buttons, bars, and cards.
+Qianji exposes **48 typed core slots** (`ctx.slots`), so any plugin *can* mount almost anywhere. Because of that flexibility, careless slot selection quickly litters the desktop chrome with redundant buttons, bars, and cards.
 
 Follow these placement rules for every UI plugin unless the user explicitly asks for a different location.
 
@@ -42,6 +42,7 @@ Follow these placement rules for every UI plugin unless the user explicitly asks
 Treat the following slots as **opt-in by explicit user request only**:
 
 1. **`workbench.topbarControls`**
+   - Use `workbench.moreActions` for secondary commands that need a place under the More menu. Panes are listed automatically.
    - *Why*: Reserved for primary workbench toggles (`files`, `terminal`, `review`, `preview`, `side-chat`, `inspector`).
    - *Use instead*: `workbench.panes` + `menubar.tools`.
 2. **`shell.statusbar`**

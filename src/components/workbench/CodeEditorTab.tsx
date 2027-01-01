@@ -4,21 +4,28 @@ import {
   Code2,
   Columns2,
   Copy,
+  Ellipsis,
   ExternalLink,
   Eye,
   FileCode2,
   FolderOpen,
+  GitCompareArrows,
+  MessageSquarePlus,
+  PanelLeft,
   RefreshCw,
   RotateCcw,
   Save,
   X,
 } from "lucide-react";
 import { SlotHost, clientSlotsRegistry } from "@qianji/client-slots";
+import { WorkbenchMenu } from "../../builtin-plugins/core-workbench/WorkbenchMenu";
 import { useFileActions } from "../WorkspaceOpeners";
 import { agent } from "../../lib/agent";
 import { describeError } from "../../lib/errors";
-import { resolveWorkspacePath } from "../../lib/workspaceEditors";
+import { useWorkbenchPaneAvailable } from "../../kernel/runtime/featureSlotQueries";
+import { relativeWorkspacePath, resolveWorkspacePath } from "../../lib/workspaceEditors";
 import { useAppStore } from "../../store";
+import { useWorkbenchLayoutStore } from "../../store/workbenchLayoutStore";
 import {
   matchesWorkbenchFileCwd,
   previewKindForPath,
@@ -35,13 +42,19 @@ const LazyCodeMirrorSurface = lazy(() => import("./CodeMirrorSurface"));
 
 export interface CodeEditorTabProps {
   cwd: string;
+  unifiedTabs?: boolean;
+  onAddToChat?: (path: string) => void;
 }
 
-export function CodeEditorTab({ cwd }: CodeEditorTabProps) {
+export function CodeEditorTab({ cwd, unifiedTabs, onAddToChat }: CodeEditorTabProps) {
+  const treeOpen = useWorkbenchLayoutStore(state => state.fileDrawerOpen);
+  const treeLabel = treeOpen ? "收起文件树" : "展开文件树";
   const openFiles = useWorkbenchStore((state) => state.openFiles);
   const preferredPath = useWorkbenchStore((state) => resolveWorkspaceActiveFilePath(state, cwd));
   const sessionFile = useAppStore((state) => state.sessionFile);
   const fileActions = useFileActions();
+  const canReview = useWorkbenchPaneAvailable("review");
+  const git = useAppStore(state => state.git);
   const inTauri = isTauriDesktop();
   useSyncExternalStore(
     (listener) => clientSlotsRegistry.subscribe(listener),
@@ -108,7 +121,11 @@ export function CodeEditorTab({ cwd }: CodeEditorTabProps) {
 
   const handleSave = useCallback(async () => {
     if (!activeFile || !effectiveFileCwd) return;
+    const owner = useWorkbenchStore.getState().parkFiles;
     const saved = await useWorkbenchStore.getState().saveFile(effectiveFileCwd, activeFile.path);
+    if (saved && owner === useWorkbenchStore.getState().parkFiles) {
+      window.dispatchEvent(new CustomEvent("qj:local-preview-saved", { detail: effectiveFileCwd }));
+    }
     if (saved) {
       setPreviewNonce((n) => n + 1);
       useAppStore.getState().showToast(`已保存 ${activeFile.path.split(/[\\/]/).pop() ?? activeFile.path}`, "info");
@@ -199,9 +216,12 @@ export function CodeEditorTab({ cwd }: CodeEditorTabProps) {
     useWorkbenchStore.getState().setFileViewMode(activeFile.path, mode, effectiveFileCwd);
   };
 
+  const path = relativeWorkspacePath(effectiveFileCwd, activeFile.path).replaceAll("\\", "/");
+  const directory = path.slice(0, Math.max(0, path.lastIndexOf("/"))).split("/").join("  /  ");
+  const hasDiff = canReview && git?.isRepository && git.files.some(file => file.path.replaceAll("\\", "/") === path);
   return (
     <div className="pid-wb-pane">
-      <div
+      {!unifiedTabs && <div
         className="pid-wb-editor-tabs"
         role="tablist"
         aria-label="已打开文件"
@@ -243,22 +263,20 @@ export function CodeEditorTab({ cwd }: CodeEditorTabProps) {
             </div>
           );
         })}
-      </div>
+      </div>}
 
-      <div className="pid-wb-subbar">
-        <span className="pid-wb-filepath" title={activeFile.path}>{activeFile.path}</span>
-        <button
-          type="button"
-          className="pid-wb-icon-btn"
-          title="复制相对路径"
-          aria-label="复制相对路径"
-          onClick={() => {
-            void navigator.clipboard?.writeText(activeFile.path);
-            useAppStore.getState().showToast("已复制文件路径", "info");
-          }}
-        >
-          <Copy size={12} />
-        </button>
+      <div className="pid-wb-subbar qj-editor-tools">
+        {unifiedTabs && <button type="button" className="pid-wb-icon-btn" title={treeLabel}
+          aria-label={treeLabel} aria-expanded={treeOpen} onClick={() => useWorkbenchLayoutStore.getState().toggleFileDrawer()}>
+          <PanelLeft size={15} />
+        </button>}
+        <span className="pid-wb-filepath" title={activeFile.path}>{unifiedTabs ? directory || "项目根目录" : activeFile.path}</span>
+        {hasDiff && <button type="button" className="pid-wb-btn small qj-file-compare" title="对比已保存的改动"
+          onClick={() => useWorkbenchStore.getState().openReview(path)}><GitCompareArrows size={14} /><span>对比</span></button>}
+        {onAddToChat && <button type="button" className="pid-wb-icon-btn" title="在主对话中引用此文件"
+          aria-label="在主对话中引用此文件" onClick={() => onAddToChat(activeFile.path)}>
+          <MessageSquarePlus size={14} />
+        </button>}
         <div className="pid-wb-subbar-actions">
           {canRenderPreview && !activeFile.isBinary && (
             <div className="pid-wb-view-seg" role="tablist" aria-label="文件视图模式">
@@ -298,69 +316,30 @@ export function CodeEditorTab({ cwd }: CodeEditorTabProps) {
             </div>
           )}
 
-          {showBrowserExternal ? (
-            <>
-              <button
-                type="button"
-                className="pid-wb-icon-btn"
-                title="重新运行动态预览"
-                aria-label="刷新预览"
-                onClick={() => setPreviewNonce((n) => n + 1)}
-              >
-                <RefreshCw size={13} />
-              </button>
-              <button
-                type="button"
-                className="pid-wb-icon-btn"
-                title={previewHttpUrl ? "在外部浏览器中打开" : "使用系统默认应用打开"}
-                aria-label={previewHttpUrl ? "在外部浏览器中打开" : "使用系统默认应用打开"}
-                onClick={() => {
-                  if (previewHttpUrl) {
-                    void openUrl(previewHttpUrl).catch((error) => {
-                      useAppStore.getState().showToast(`打开外部浏览器失败：${describeError(error)}`, "error");
-                    });
-                  } else {
-                    handleOpenExternalDefault();
-                  }
-                }}
-              >
-                <ExternalLink size={13} />
-              </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              className="pid-wb-icon-btn"
-              title="使用系统默认应用打开"
-              aria-label="使用系统默认应用打开"
-              onClick={handleOpenExternalDefault}
-            >
-              <ExternalLink size={13} />
-            </button>
+          {showBrowserExternal && (
+            <button type="button" className="pid-wb-icon-btn" title="重新运行动态预览" aria-label="刷新预览"
+              onClick={() => setPreviewNonce(n => n + 1)}><RefreshCw size={13} /></button>
           )}
-
-          <button
-            type="button"
-            className="pid-wb-icon-btn"
-            title="在文件资源管理器中显示"
-            aria-label="在文件资源管理器中显示"
-            onClick={handleRevealInExplorer}
-          >
-            <FolderOpen size={13} />
-          </button>
-
-          {activeFile.truncated && (
-            <span className="pid-wb-badge warn" title="大文件已截断为只读预览">只读（大文件截断）</span>
-          )}
-          <button
-            type="button"
-            className="pid-wb-icon-btn"
-            title="从磁盘重新加载"
-            onClick={handleReload}
-          >
-            <RotateCcw size={13} />
-          </button>
-          {!activeFile.isBinary && !activeFile.truncated && (
+          {activeFile.truncated && <span className="pid-wb-badge warn" title="大文件已截断为只读预览">只读</span>}
+          <WorkbenchMenu label="文件操作" trigger={<Ellipsis size={15} />}>
+            <button type="button" onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(activeFile.path);
+                useAppStore.getState().showToast("已复制文件路径", "info");
+              } catch {
+                useAppStore.getState().showToast("复制失败，请重试", "warning");
+              }
+            }}><Copy size={14} />复制相对路径</button>
+            <button type="button" aria-label="在文件资源管理器中显示" onClick={handleRevealInExplorer}><FolderOpen size={14} />在文件资源管理器中显示</button>
+            <button type="button" aria-label={showBrowserExternal && previewHttpUrl ? "在外部浏览器中打开" : "使用系统默认应用打开"} onClick={() => {
+              if (showBrowserExternal && previewHttpUrl) {
+                void openUrl(previewHttpUrl).catch(error =>
+                  useAppStore.getState().showToast(`打开外部浏览器失败：${describeError(error)}`, "error"));
+              } else handleOpenExternalDefault();
+            }}><ExternalLink size={14} />{showBrowserExternal && previewHttpUrl ? "在外部浏览器中打开" : "使用系统默认应用打开"}</button>
+            <button type="button" onClick={handleReload}><RotateCcw size={14} />从磁盘重新加载</button>
+          </WorkbenchMenu>
+          {!activeFile.isBinary && !activeFile.truncated && (isDirty || activeFile.saving) && (
             <button
               type="button"
               className={`pid-wb-btn small${isDirty ? " primary" : ""}`}

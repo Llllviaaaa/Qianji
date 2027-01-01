@@ -3,7 +3,7 @@
  *
  * Eliminates the fake `sideChatEnabled` gate by registering its keyed `"side-chat"`
  * pane (wrapped in `<SessionArea sessionId={...}>`) into `workbench.panes` and
- * its topbar toggle into `workbench.topbarControls`.
+ * its action into `workbench.moreActions`.
  */
 import type { Context, Plugin } from "@deepseek-ai/cordis";
 import { SideChatTab, SideChatTopbarButton } from "./SideChatTab";
@@ -21,9 +21,9 @@ export const sideChatPlugin: Plugin = {
       component: SideChatTab,
     });
 
-    ctx.slots.register("workbench.topbarControls", {
+    ctx.slots.register("workbench.moreActions", {
       id: `${SIDE_CHAT_PLUGIN_ID}:topbar`,
-      order: 50,
+      order: 5,
       component: SideChatTopbarButton,
     });
   },

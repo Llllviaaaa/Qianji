@@ -17,7 +17,9 @@ export function useEscapeToClose(onClose: () => void, enabled = true): void {
   useEffect(() => {
     if (!enabled || typeof window === "undefined") return undefined;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && !event.isComposing && !event.defaultPrevented) {
+        // A focused confirmation dialog owns Escape until it has been dismissed.
+        if (event.target instanceof Element && event.target.closest('[role="dialog"][data-contain-focus]')) return;
         event.stopPropagation();
         onClose();
       }

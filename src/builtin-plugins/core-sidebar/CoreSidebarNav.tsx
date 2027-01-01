@@ -13,7 +13,7 @@ import {
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from "react";
-import { Boxes, Check, Clock3, LayoutGrid, Pin, Plus, Puzzle, SquarePen, Store } from "lucide-react";
+import { Check, Clock3, Ellipsis, LayoutGrid, Pin, Plus, Puzzle, SquarePen, Store } from "lucide-react";
 import { useFrontendService, useNavigationState, useThemeState } from "@qianji/client";
 import type { BoundRenderSlotFn, RenderSlotOptions, SidebarNavSlotProps } from "@qianji/client-slots";
 import type { Context } from "@deepseek-ai/cordis";
@@ -74,14 +74,14 @@ function usePanelRows(ctx: Context | undefined): readonly PanelRow[] {
       key: pageRowKey("plugins"),
       order: 0,
       label: "扩展插件",
-      icon: <Boxes size={15} strokeWidth={1.75} aria-hidden="true" />,
+      icon: <LayoutGrid size={15} strokeWidth={1.75} aria-hidden="true" />,
       fixed: true,
       active: activeHub === "plugins",
       open: leaveFor(() => navigationService?.navigate({ kind: "hub", view: "plugins" })),
     },
     {
       key: pageRowKey("scheduled"),
-      order: 10,
+      order: -1,
       label: "定时任务",
       icon: <Clock3 size={15} strokeWidth={1.75} aria-hidden="true" />,
       active: activeHub === "scheduled",
@@ -109,14 +109,15 @@ export function CoreSidebarNewSession({ ctx, cwd }: { readonly ctx?: Context; re
       type="button"
       className="pid-sidebar-compose"
       aria-label="新会话"
-      title={`新会话 (${shortcut})`}
+      title={`新建对话 (${shortcut})`}
       onClick={() => {
         navigationService?.emitSidebarCommand({ type: "close-popovers" });
         navigationService?.emitSidebarCommand({ type: "close-preview" });
         navigationService?.navigate({ kind: "home", workspace: cwd });
       }}
     >
-      <SquarePen size={16} strokeWidth={1.75} aria-hidden="true" />
+      <SquarePen size={17} strokeWidth={1.75} aria-hidden="true" />
+      <span>新建对话</span><kbd aria-hidden="true">{shortcut.replaceAll("+", " ")}</kbd>
     </button>
   );
 }
@@ -142,17 +143,20 @@ export function CoreSidebarNavList({
       key: row.key,
       order: row.order,
       node: (
-        <div className="pid-sidebar-row">
+        <div className="pid-sidebar-row" data-entry={row.key}>
           <button
             type="button"
             className={`nav-item${row.pluginId === undefined ? "" : " pid-sidebar-plugin-nav-btn"}${row.active ? " active" : ""}`}
             aria-current={row.active ? "page" : undefined}
             data-qj-contributed-by={row.pluginId}
             title={row.label}
+            aria-label={row.label}
             onClick={row.open}
           >
             {row.icon}
-            <span className="pid-sidebar-plugin-nav-label">{row.label}</span>
+            <span className="pid-sidebar-plugin-nav-label">
+              {row.key === pageRowKey("plugins") ? "插件" : row.key === pageRowKey("scheduled") ? "自动化" : row.label}
+            </span>
           </button>
         </div>
       ),
@@ -180,7 +184,7 @@ export function CoreSidebarNavList({
         title="更多"
         onClick={onToggleMore}
       >
-        <LayoutGrid size={15} strokeWidth={1.75} aria-hidden="true" />
+        <Ellipsis size={16} strokeWidth={1.75} aria-hidden="true" />
         <span className="pid-sidebar-plugin-nav-label">更多</span>
       </button>
     </nav>

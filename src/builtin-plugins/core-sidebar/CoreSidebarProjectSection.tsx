@@ -6,7 +6,7 @@ import {
   Folder,
   MoreHorizontal,
   Pin,
-  SquarePen,
+  Plus,
   X,
 } from "lucide-react";
 import {
@@ -173,7 +173,7 @@ export function CoreSidebarProjectSection({
                   onNewProjectSession();
                 }}
               >
-                <SquarePen size={13.5} />
+                <Plus size={13.5} />
               </button>
               <button
                 type="button"

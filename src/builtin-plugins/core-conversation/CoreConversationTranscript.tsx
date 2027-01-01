@@ -240,9 +240,12 @@ export function CoreConversationTranscript({
   const density = themeState?.transcriptDensity ?? "normal";
 
   const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE_TURNS);
-  const [pagedSessionId, setPagedSessionId] = useState(sessionId);
-  if (pagedSessionId !== sessionId) {
-    setPagedSessionId(sessionId);
+  // Saved history is visible before the runtime id arrives. Preserve the turn picker,
+  // keyboard focus and paging across that handoff, but reset on a real thread switch.
+  const threadKey = matchesActiveMain ? resolvedSessionFile || sessionId : sessionId;
+  const [pagedSessionId, setPagedSessionId] = useState(threadKey);
+  if (pagedSessionId !== threadKey) {
+    setPagedSessionId(threadKey);
     setVisibleCount(INITIAL_VISIBLE_TURNS);
   }
 
@@ -296,7 +299,7 @@ export function CoreConversationTranscript({
 
       {!compact && visibleTurns.length > 1 && (
         <TurnNavigator
-          key={sessionId}
+          key={threadKey}
           turns={visibleTurns}
           leadingNotice={messages[0]?.role !== "user"}
           previousCount={previousCount}

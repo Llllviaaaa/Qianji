@@ -81,6 +81,11 @@ function Runner({ sessionId, cwd }: { sessionId: string; cwd?: string }) {
       {!running && !editing && !stage && <p>流程已完成，检查结果仅供参考。不会自动提交或合并。</p>}
       {!running && stage === "change" && <p role="alert">确认后子代理可直接修改当前工作区文件。请先核对审查结论和已有改动。</p>}
       {(error || data?.problem || problem) && <p role="alert">{error || data?.problem || problem}</p>}
+      {!error && data?.missingFeature && (
+        <button type="button" onClick={() => navigation?.openSettings("plugin:feature:active:" + data.missingFeature)}>
+          查看子智能体设置
+        </button>
+      )}
       {!!request && (
         <SessionArea sessionId={sessionId}>
           <SlotHost slotKey="conversation.approvalDialog" scope="session" kind="chain"

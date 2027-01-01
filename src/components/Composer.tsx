@@ -1,6 +1,7 @@
 /** The editable input for the built-in composer.input slot. */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import type { SlotComponentProps } from "@qianji/client-slots";
+import { focusDraft, ReviewDraftSummary } from "./composer/ReviewDraftSummary";
 import { ComposerDirectiveBar } from "./composer/ComposerDirectiveBar";
 import { ComposerSuggestionMenus } from "./composer/ComposerSuggestionMenus";
 import { useComposerSuggestionsAndDrop } from "./composer/useComposerSuggestionsAndDrop";
@@ -74,9 +75,7 @@ export function Composer({
     window.requestAnimationFrame(() => {
       const el = textareaRef.current;
       if (el === null) return;
-      const targetLen = textRef.current.length;
-      el.focus();
-      el.setSelectionRange(targetLen, targetLen);
+      focusDraft(el, textRef.current.length);
     });
   }, [externalFocusNonce]);
 
@@ -105,12 +104,10 @@ export function Composer({
         window.requestAnimationFrame(() => {
           const el = textareaRef.current;
           if (el === null) return;
-          const end = textRef.current.length;
-          el.focus();
-          el.setSelectionRange(end, end);
+          focusDraft(el, textRef.current.length);
         });
       } else {
-        textareaRef.current.focus();
+        focusDraft(textareaRef.current, textRef.current.length);
       }
       return true;
     });
@@ -253,6 +250,7 @@ export function Composer({
       />
 
       <div className="dsh-claude-input-box" data-input-scroll="" onClick={() => textareaRef.current?.focus()}>
+        {!isolated && !quickChat && <ReviewDraftSummary cwd={cwd} text={text} edit={() => textareaRef.current?.focus()} />}
         <textarea
           ref={textareaRef}
           value={text}

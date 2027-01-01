@@ -1,7 +1,7 @@
 import { parseConfirmDiffMessage } from "@qianji/protocol";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { SlotComponentProps, SlotPropsOf } from "@qianji/client-slots";
-import { ShieldAlert } from "lucide-react";
+import { Clock, ShieldAlert, ShieldCheck } from "lucide-react";
 import {
   parsePermissionEnvelopeFromRequest,
   serializePermissionResponse,
@@ -127,6 +127,8 @@ export function PermissionApprovalCard({ request, onAnswer, selected }: Approval
     envelope.targetPath && !envelope.message.includes(envelope.targetPath) ? envelope.targetPath : undefined;
 
   return (
+    <div className="qj-perm-request" data-qj-plugin="permission">
+    <div className="qj-perm-wait"><Clock size={17} />等待你的确认</div>
     <section
       ref={cardRef}
       tabIndex={-1}
@@ -146,7 +148,7 @@ export function PermissionApprovalCard({ request, onAnswer, selected }: Approval
           </p>
         )}
 
-        <h2 className="qj-perm-title">{envelope.title}</h2>
+        <h2 className="qj-perm-title"><ShieldCheck size={18} aria-hidden="true" />{envelope.title}</h2>
 
         {(toolName || targetPath || envelope.requestedAgentMode || envelope.requestedPermission) && (
           <div className="qj-perm-meta-chips">
@@ -218,11 +220,12 @@ export function PermissionApprovalCard({ request, onAnswer, selected }: Approval
           ref={primaryBtnRef}
           type="button"
           className="qj-perm-btn is-primary"
+          aria-label={isAgentRequest && !envelope.allowSessionOption ? "批准切换" : "允许一次"}
           disabled={isSubmitting}
           title="Enter"
           onClick={() => respond("allow_once")}
         >
-          {isAgentRequest && !envelope.allowSessionOption ? "批准切换" : "允许一次"}
+          {isAgentRequest && !envelope.allowSessionOption ? "批准切换" : "仅允许这次"}
         </button>
 
         <div className="qj-perm-secondary">
@@ -278,5 +281,6 @@ export function PermissionApprovalCard({ request, onAnswer, selected }: Approval
         </div>
       </footer>
     </section>
+    </div>
   );
 }

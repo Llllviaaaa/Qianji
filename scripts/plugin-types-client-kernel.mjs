@@ -90,16 +90,18 @@ export interface CoreSlotMap {
   "composer.banners": SlotSpec<{ readonly cwd?: string; readonly sessionFile?: string | null; readonly variant?: "task-start" | "follow-up"; readonly sessionKey?: string; readonly isolated?: boolean }, "list", "session-maybe">;
   "composer.attachments": SlotSpec<{ readonly cwd?: string; readonly sessionFile?: string | null; readonly variant?: "task-start" | "follow-up"; readonly sessionKey?: string; readonly isolated?: boolean; readonly attachments: readonly unknown[]; readonly onRemove?: (index: number) => void }, "single", "session-maybe">;
   "composer.input": SlotSpec<{ readonly cwd?: string; readonly sessionFile?: string | null; readonly variant?: "task-start" | "follow-up"; readonly sessionKey?: string; readonly isolated?: boolean; readonly quickChat?: boolean; readonly placeholder?: string; readonly disabled?: boolean; readonly onSubmit?: () => void }, "single", "session-maybe">;
+  "composer.projectActions": SlotSpec<{ readonly cwd?: string; readonly sessionFile?: string | null; readonly variant?: "task-start" | "follow-up"; readonly sessionKey?: string; readonly isolated?: boolean }, "list", "session-maybe">;
   "composer.toolbar": SlotSpec<{ readonly cwd?: string; readonly sessionFile?: string | null; readonly variant?: "task-start" | "follow-up"; readonly sessionKey?: string; readonly isolated?: boolean }, "list", "session-maybe">;
   "composer.status": SlotSpec<{ readonly cwd?: string; readonly sessionFile?: string | null; readonly variant?: "task-start" | "follow-up"; readonly sessionKey?: string; readonly isolated?: boolean; readonly position?: "before-model" | "after-model" }, "list", "session-maybe">;
   "workbench.topbarControls": SlotSpec<{ readonly cwd?: string; readonly sessionFile?: string | null }, "list", "session-maybe">;
+  "workbench.moreActions": SlotSpec<{ readonly cwd?: string; readonly sessionFile?: string | null }, "list", "session-maybe">;
   "workbench.tilingGrid": SlotSpec<{ readonly cwd?: string; readonly sessionFile?: string | null; readonly openPanes?: readonly string[]; readonly maximizedPaneId?: string | null }, "single", "session-maybe">;
   "workbench.panes": SlotSpec<{ readonly cwd?: string; readonly sessionFile?: string | null; readonly paneId: string; readonly active: boolean; readonly maximized?: boolean; readonly onClose?: () => void; readonly paneControls?: ReactNode }, "keyed", "session-maybe">;
   "workbench.fileViewer": SlotSpec<{ readonly cwd?: string; readonly sessionFile?: string | null; readonly path: string; readonly content: string; readonly isBinary: boolean; readonly mimeType?: string; readonly dataBase64?: string; readonly size: number; readonly truncated?: boolean }, "keyed", "session-maybe">;
   "workbench.inspector.sections": SlotSpec<{ readonly cwd?: string; readonly sessionFile?: string | null }, "list", "session-maybe">;
   "workbench.bottom.tabs": SlotSpec<{ readonly cwd?: string; readonly sessionFile?: string | null; readonly tabId: string; readonly active: boolean }, "keyed", "session-maybe">;
   "settings.shell": SlotSpec<{ readonly open?: boolean; readonly page?: string; readonly cwd?: string; readonly sessionFile?: string | null; readonly onClose?: () => void; readonly onSelectPage?: (page: string) => void }, "single", "root">;
-  "settings.pages": SlotSpec<{ readonly cwd?: string; readonly sessionFile?: string | null; readonly page: string; readonly closeSettings: () => void }, "keyed", "root">;
+  "settings.pages": SlotSpec<{ readonly renderActions?: (children: ReactNode) => ReactNode; readonly cwd?: string; readonly sessionFile?: string | null; readonly page: string; readonly closeSettings: () => void }, "keyed", "root">;
   "settings.sections": SlotSpec<{ readonly cwd?: string; readonly sessionFile?: string | null; readonly page: string; readonly closeSettings: () => void }, "list", "root">;
   "hub.pages": SlotSpec<{ readonly cwd?: string; readonly sessionFile?: string | null; readonly pageId: string; readonly onClose?: () => void }, "keyed", "root">;
 }
@@ -110,6 +112,7 @@ export interface SlotMap extends CoreSlotMap {
   "webPreview.review": SlotSpec<
     {
       readonly sessionKey: string;
+      readonly renderCaptureAction?: (request: () => void) => ReactNode;
       readonly activeUrl: string;
       readonly viewport: "responsive" | "mobile" | "desktop";
       readonly snapshot: {
@@ -138,6 +141,12 @@ export interface SlotFactoryMap {
   "host.diagram.block": SlotFactorySpec<{ readonly kind: "mermaid" | "plantuml"; readonly source: string }, "root">;
   "bot.rail": SlotFactorySpec<{ readonly active?: boolean }, "root">;
   "bot.stage": SlotFactorySpec<{ readonly active?: boolean; readonly cwd?: string }, "root">;
+  "host.settings.plugins": SlotFactorySpec<{
+    readonly cwd?: string;
+    readonly onClose?: () => void;
+    readonly initialExpandPluginId?: string;
+    readonly featurePage?: string;
+  }, "root">;
   "host.settings.providers": SlotFactorySpec<
     {
       readonly cwd?: string;
@@ -793,6 +802,10 @@ export interface FrontendSubscribableService<S = Record<string, unknown>> {
 export interface NavigationServiceBridge extends FrontendSubscribableService {
   setShellMode(mode: "agent" | "bot", options?: { persist?: boolean }): void;
   navigate(target: { kind: "session"; cwd: string; file: string }, options?: { syncStore?: boolean }): void;
+  openSettings(page?: string): void;
+  closeSettings(afterClose?: () => void): void;
+  /** Return true to pause a settings navigation until the user explicitly resumes it. */
+  onBeforeSettingsLeave(handler: (resume: () => void) => boolean): () => void;
   onAppQuitRequest(handler: () => void | Promise<void>): () => void;
   requestAppQuit(): Promise<boolean>;
   onExportMarkdownRequest(handler: () => void | Promise<void>): () => void;
@@ -816,6 +829,12 @@ export interface WorkspaceServiceBridge extends FrontendSubscribableService {
 }
 
 export interface WorkbenchServiceBridge extends FrontendSubscribableService {
+  searchFiles(): void;
+  createRightTerminal(): void;
+  openLastTurnReview(): void;
+  toggleTool(paneId: string): void;
+  setTiled(enabled: boolean): void;
+  collapseRight(): void;
   setWorkspacePanelWidth(width: number): void;
   setBottomPanelHeight(height: number): void;
   toggleTerminalShortcutPanel(): void;

@@ -7,6 +7,7 @@ import { needsSummaryFile } from "./homeTaskPrompts";
 interface HomeSendContext {
   cwd: string;
   worktree: boolean;
+  summaryPrompt?: string;
   session: Pick<SessionService, "connect" | "sendMessage" | "getSnapshot">;
   workspace?: Pick<WorkspaceService, "getSnapshot" | "pickFolder" | "quickChatDir" | "createWorktree" | "selectWorkspace">;
   navigation?: Pick<NavigationService, "getSnapshot" | "showToast" | "setDraftMode" | "openSettings">;
@@ -36,13 +37,13 @@ async function hasNoProvider(rpc: NonNullable<HomeSendContext["rpc"]>) {
 /** A canceled connect resolves normally. Keep the draft until the intended
  * workspace AND route have survived each asynchronous operation. */
 export async function sendHomeDraft(
-  { cwd, worktree, session, workspace, navigation, rpc }: HomeSendContext,
+  { cwd, worktree, session, workspace, navigation, rpc, summaryPrompt }: HomeSendContext,
   text: string,
   attachments?: AttachmentPayload[],
 ): Promise<boolean> {
   const trimmed = text.trim();
   if (!trimmed && !attachments?.length) return false;
-  if (needsSummaryFile(trimmed, Boolean(attachments?.length))) {
+  if (needsSummaryFile(trimmed, Boolean(attachments?.length), summaryPrompt)) {
     navigation?.showToast("还没有附件，请重新选择文件或修改总结要求。", "warning");
     return false;
   }

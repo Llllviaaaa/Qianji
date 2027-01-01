@@ -1,10 +1,10 @@
-import { useState } from "react";
-import { BookmarkPlus, Files } from "lucide-react";
-import { showToast, useFrontendService } from "@qianji/client";
+import { useMemo, useState } from "react";
+import { BookmarkPlus, ChevronRight, Files } from "lucide-react";
+import { showToast, useFrontendService, useSessionState, useWorkspaceState } from "@qianji/client";
 import { Dialog } from "@qianji/client-primitives";
-import type { ConversationMessageActionSlotProps } from "@qianji/client-slots";
+import type { ComposerSlotBaseProps, ConversationMessageActionSlotProps, SlotComponentProps, WorkbenchSlotBaseProps } from "@qianji/client-slots";
 import { sameLocalPath } from "@qianji/protocol";
-import type { ProjectTask } from "./recentProjectTask";
+import { projectTasks, type ProjectTask } from "./recentProjectTask";
 import { readResults, removeResult, saveResult, type SavedResult } from "./resultStorage";
 import "./projectResults.css";
 
@@ -64,7 +64,19 @@ export function SaveResultAction({ cwd, sessionFile, message, contentText }: Con
   </>;
 }
 
-export function ProjectResults({ cwd, tasks }: { cwd: string; tasks: readonly ProjectTask[] }) {
+export function ComposerProjectResults(props: SlotComponentProps<ComposerSlotBaseProps, "session-maybe">) {
+  return <ProjectResultsMenuAction {...props} inline />;
+}
+
+export function ProjectResultsMenuAction({ ctx, cwd = "", inline }: SlotComponentProps<WorkbenchSlotBaseProps, "session-maybe"> & { inline?: boolean }) {
+  const session = useSessionState(ctx);
+  const project = useWorkspaceState(ctx);
+  const tasks = useMemo(() => projectTasks(session?.sessions ?? [], cwd), [session?.sessions, cwd]);
+  if (!cwd.trim() || project?.projects.some(item => item.hidden && sameLocalPath(item.path, cwd))) return null;
+  return <ProjectResults key={cwd} cwd={cwd} tasks={tasks} menu={!inline} />;
+}
+
+export function ProjectResults({ cwd, tasks, menu }: { cwd: string; tasks: readonly ProjectTask[]; menu?: boolean }) {
   const [rows, setRows] = useState<SavedResult[] | null>(null);
   const navigation = useFrontendService("navigationService");
   const [query, setQuery] = useState("");
@@ -99,7 +111,7 @@ export function ProjectResults({ cwd, tasks }: { cwd: string; tasks: readonly Pr
   const needle = query.trim().toLowerCase();
   const matches = (rows ?? []).filter(r => !needle || r.title.toLowerCase().includes(needle) || r.text.toLowerCase().includes(needle));
   return <>
-    <button type="button" className="qj-home-action" onClick={open}><Files size={15} aria-hidden="true" />项目成果</button>
+    <button type="button" className={menu ? undefined : "qj-home-action"} onClick={open}><Files size={15} aria-hidden="true" />项目成果{!menu && <ChevronRight size={12} aria-hidden="true" />}</button>
     {rows && <Dialog open containFocus className="qj-result-dialog" title="项目成果"
       description={cwd} onOpenChange={next => { if (!next) setRows(null); }}>
       {selected ? <>

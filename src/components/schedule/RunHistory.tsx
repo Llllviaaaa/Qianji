@@ -13,6 +13,7 @@ function RunStatusIcon({ status }: { status: ScheduledRunRecord["status"] }) {
 }
 
 interface HistoryProps {
+  embedded?: boolean;
   historyRef: Ref<HTMLElement>;
   taskName?: string;
   onShowAll: () => void;
@@ -38,14 +39,14 @@ async function copyOutput(value: string) {
 }
 
 export function RunHistory({
-  historyRef, taskName, onShowAll, loading, failed, onRetry,
+  embedded, historyRef, taskName, onShowAll, loading, failed, onRetry,
   runs, defaultWorkspace, onOpenSession, expandedId, onExpand, issuesOnly, onIssuesOnlyChange,
 }: HistoryProps) {
   const visible = issuesOnly ? runs.filter(run => needsAttention(run.status)) : runs;
   return (
     <section ref={historyRef} tabIndex={-1} className="scheduled-run-history" aria-label="运行记录">
       <header>
-        <div><h2>运行记录</h2>{runs.length > 0 && <span>最近 {runs.length} 次</span>}</div>
+        <div><h2>{embedded ? "最近运行" : "运行记录"}</h2>{!embedded && runs.length > 0 && <span>最近 {runs.length} 次</span>}</div>
         {runs.length > 0 && <label><input type="checkbox" checked={issuesOnly}
           onChange={e => onIssuesOnlyChange(e.target.checked)} />只看异常</label>}
       </header>
@@ -72,14 +73,16 @@ export function RunHistory({
                 <span className="scheduled-run-status-icon"><RunStatusIcon status={run.status} /></span>
                 <span className="scheduled-run-copy">
                   <strong title={run.taskName}>{run.taskName}</strong>
-                  <small>{formatRunTime(run.startedAt)} · {run.durationMs == null && run.status !== "running" ? "耗时未知" : formatDuration(run.durationMs)} · {run.trigger === "manual" ? "手动运行" : "计划运行"}</small>
+                  {!embedded && <small>{formatRunTime(run.startedAt)} · {run.durationMs == null && run.status !== "running" ? "耗时未知" : formatDuration(run.durationMs)} · {run.trigger === "manual" ? "手动运行" : "计划运行"}</small>}
                 </span>
-                <span className={`run-status ${run.status}`}>{runStatusLabel(run.status)}</span>
+                {embedded && <time>{formatRunTime(run.startedAt)}</time>}
+                <span className={`run-status ${run.status}`}>{embedded && run.status === "success" ? expanded ? "收起结果" : "查看结果" : runStatusLabel(run.status)}</span>
                 {expanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
               </button>
               {expanded && (
                 <div className="scheduled-run-detail">
                   <div className="scheduled-run-path">
+                    {embedded && <span>{run.trigger === "manual" ? "手动运行" : "计划运行"} · {run.durationMs == null && run.status !== "running" ? "耗时未知" : formatDuration(run.durationMs)}</span>}
                     <span>{run.cwdFromCurrentTask ? "当前目录（旧记录未保存目录）" : workspaceName(run.cwd, defaultWorkspace) || "未记录目录"}</span>
                     <code title={run.cwd}>{run.cwd}</code>
                     {run.exitCode != null && <em>退出码 {run.exitCode}</em>}

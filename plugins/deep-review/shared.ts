@@ -32,7 +32,11 @@ export interface Review {
   warnings: string[];
   children: { id: string; label: string; reads: number; turns: number }[];
 }
-export interface State { last?: Review; problem?: string }
+export interface State {
+  last?: Review;
+  problem?: string;
+  missingFeature?: "code-review" | "subagents";
+}
 export function busy(review?: Review) {
   return review?.status === "reviewing" || review?.status === "verifying";
 }

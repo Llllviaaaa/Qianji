@@ -743,7 +743,7 @@ describe("ADR 0023 Wave 2B: core-conversation & core-composer built-in plugins",
       expect(placeholder()).not.toContain("Ctrl+Enter 发送");
       act(() => { useAppStore.setState({ settings: { ...DEFAULT_SETTINGS, requireCtrlEnter: true } }); });
       expect(title()).toBe("发送 (Ctrl+Enter)");
-      expect(placeholder()).toContain("Ctrl+Enter 发送…");
+      expect(placeholder()).toContain("Ctrl+Enter 发送");
     } finally {
       mounted.unmount();
       useAppStore.setState({ settings: original });

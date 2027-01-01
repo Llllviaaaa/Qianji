@@ -147,6 +147,7 @@ const LAST_BOT_KEY = "qianji.bot.active";
 let restored = false;
 
 export function rememberBot(id: string): void {
+  restored = true;
   try {
     window.localStorage.setItem(LAST_BOT_KEY, id);
   } catch {
@@ -154,38 +155,41 @@ export function rememberBot(id: string): void {
   }
 }
 
-/** After a start, go back to the Bot that was on screen when the app was closed. */
-function restoreLast(bots: readonly BotRosterEntry[]): boolean {
+/** A pinned Bot is local to the UI. A removed, archived or damaged Bot must not be opened. */
+function restoreLast(bots: readonly BotRosterEntry[], preferred: string): boolean {
   if (restored) return false;
   restored = true;
-  let last: string | null = null;
-  try {
-    last = window.localStorage.getItem(LAST_BOT_KEY);
-  } catch {
-    return false;
+  const available = bots.filter((bot) => !bot.archived && bot.loadError === undefined);
+  let entry = available.find((bot) => bot.id === preferred);
+  if (!entry) {
+    try {
+      const last = window.localStorage.getItem(LAST_BOT_KEY);
+      entry = available.find((bot) => bot.id === last);
+    } catch {
+      return false;
+    }
   }
-  const entry = bots.find((bot) => bot.id === last && !bot.archived && bot.loadError === undefined);
   if (!entry || entry.id === activeBotId()) return false;
   switchBot(entry);
   return true;
 }
 
-export async function refreshRoster(rpc: BotRpcClient): Promise<void> {
+export async function refreshRoster(rpc: BotRpcClient, preferred = ""): Promise<void> {
   const read = ++reading;
   const result = await rpc.call("bot.roster.list", {}).catch(() => null);
   if (read !== reading || !Array.isArray(result?.bots)) return;
   botRosterDamageStore.set(typeof result.damaged === "string" ? result.damaged : null);
   const moved = applyRoster(result.bots);
-  if (restoreLast(result.bots) || moved) await refreshBotSnapshot(rpc);
+  if (restoreLast(result.bots, preferred) || moved) await refreshBotSnapshot(rpc);
 }
 
 /** Keep the rows of the Bots that are not on screen current. */
-export function subscribeBotRoster(rpc: BotRpcClient): () => void {
+export function subscribeBotRoster(rpc: BotRpcClient, preferred = ""): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const schedule = () => {
     timer ??= setTimeout(() => {
       timer = undefined;
-      void refreshRoster(rpc);
+      void refreshRoster(rpc, preferred);
     }, 120);
   };
   schedule();

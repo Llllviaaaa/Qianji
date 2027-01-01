@@ -25,7 +25,7 @@ const groups: Group[] = [
       { id: features.patrol, name: "主动巡检", description: "定时检查近况，按免打扰时段提醒你。", target: { label: "频率与时段", tab: "general" } },
       { id: features.feed, name: "动态与简报", description: "把近期动态整理成简报。", target: { label: "看简报", view: "feed" } },
       { id: features.ideas, name: "点子发现", description: "从近期工作发现可跟进的想法。", target: { label: "看点子", view: "ideas" } },
-      { id: apps.processes, name: "进程感知", description: "配合巡检识别专注状态和任务完成。", target: { label: "盯守设置", tab: "general" } },
+      { id: apps.processes, name: "进程感知", description: "配合巡检识别专注状态和任务完成。", target: { label: "盯守设置", connector: connectorRoute("processes") } },
     ],
   },
   {
@@ -139,7 +139,7 @@ function destinations(item: Definition, catalog: readonly BotPluginConnectorCata
   const adapter = connectorKey(item.id);
   if (adapter) {
     return adapter === "email" || adapter === "telegram" || adapter === "feishu"
-      ? [{ label: "消息渠道", tab: "channels" }]
+      ? [{ label: "消息渠道", connector: connectorRoute(adapter) }]
       : [{ label: "连接设置", connector: connectorRoute(adapter) }];
   }
   const targets: CenterTarget[] = catalog

@@ -1,4 +1,5 @@
 import { localPathKey, sameLocalPath, errorMessage } from "@qianji/protocol";
+import { History, FolderOpen } from "lucide-react";
 import { memo, type MouseEvent as ReactMouseEvent } from "react";
 import { useFrontendService, useMenusState, useNavigationState, useSessionState, useWorkspaceState } from "@qianji/client";
 import {
@@ -23,54 +24,13 @@ import {
   type SidebarSessionItem,
 } from "./sidebarHelpers";
 import type { SidebarMenuPlacement } from "./sidebarPopover";
+import { computeMenuPlacement } from "./menuPlacement";
 import { handleSidebarSearchKey } from "./sidebarSearch";
 import { useCoreSidebarThreads, type SidebarThreadData } from "./useCoreSidebarThreads";
 
 export { CoreSidebarSessionRow };
 
-function resolveMenuAnchor(event: ReactMouseEvent<HTMLElement>): Element | null {
-  const targetCandidate = event.target as { closest?: Element["closest"] } | null;
-  return (
-    event.currentTarget ??
-    (typeof Element !== "undefined" && event.target instanceof Element
-      ? event.target
-      : targetCandidate !== null && typeof targetCandidate?.closest === "function"
-        ? (targetCandidate as Element)
-        : null)
-  );
-}
-
-export function computeMenuPlacement(
-  event: ReactMouseEvent<HTMLElement>,
-  mode: "button" | "context",
-): SidebarMenuPlacement {
-  const anchor = resolveMenuAnchor(event);
-  const sidebar = anchor?.closest<HTMLElement>("[data-slot='sidebar']") ?? null;
-  const sidebarRect = sidebar?.getBoundingClientRect();
-  const sidebarTop = sidebarRect?.top ?? 0;
-  const sidebarLeft = sidebarRect?.left ?? 0;
-  const sidebarWidth = sidebarRect?.width ?? 0;
-
-  if (mode === "button") {
-    if (anchor !== null && typeof anchor.getBoundingClientRect === "function") {
-      const anchorRect = anchor.getBoundingClientRect();
-      if (anchorRect.height > 0) {
-        return {
-          top: Math.max(54, Math.round(anchorRect.bottom - sidebarTop + 4)),
-          anchorTop: Math.round(anchorRect.top - sidebarTop),
-        };
-      }
-    }
-    return { top: Math.max(54, Math.round(event.clientY - sidebarTop - 7)) };
-  }
-
-  const top = Math.max(54, Math.round(event.clientY - sidebarTop + 2));
-  const left =
-    sidebarWidth > 0
-      ? Math.max(8, Math.min(Math.round(event.clientX - sidebarLeft), Math.max(8, Math.round(sidebarWidth - 204))))
-      : undefined;
-  return left === undefined ? { top } : { top, left };
-}
+export { computeMenuPlacement } from "./menuPlacement";
 
 export function openSidebarProjectMenu(
   event: ReactMouseEvent<HTMLElement>,
@@ -351,8 +311,7 @@ const SidebarThreadList = memo(function SidebarThreadList(props: SidebarThreadDa
             onDelete={state.handleDeleteSession}
           />
         ) : state.groups.length === 0 ? (
-          <div className="sidebar-empty">
-            <span>还没有项目</span>
+          <div className="sidebar-empty qj-empty-projects">
             <button
               type="button"
               className="text-link"
@@ -365,8 +324,9 @@ const SidebarThreadList = memo(function SidebarThreadList(props: SidebarThreadDa
                 });
               }}
             >
-              选择文件夹
+              <FolderOpen size={15} aria-hidden="true" /> 打开项目
             </button>
+            <small>打开文件夹后，相关对话会放在项目下，方便下次继续。</small>
           </div>
         ) : state.groupMode === "recent" ? (
           <div className="thread-list-recent">
@@ -453,6 +413,13 @@ const SidebarThreadList = memo(function SidebarThreadList(props: SidebarThreadDa
               />
             );
           })
+        )}
+        {!searching && !archived && state.groups.length > 0 && (
+          <button type="button" className="qj-history-link"
+            onClick={() => state.selectGroupMode(state.groupMode === "recent" ? "project" : "recent")}>
+            {state.groupMode === "recent" ? <FolderOpen size={15} /> : <History size={15} />}
+            {state.groupMode === "recent" ? "按项目查看" : "历史对话"}
+          </button>
         )}
       </div>
 

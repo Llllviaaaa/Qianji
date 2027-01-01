@@ -70,7 +70,7 @@ export function BotLocalCalendar({ ctx, onBack }: { ctx?: Context; onBack: () =>
 
   return (
     <div className="qj-conn-detail-wrap" data-testid="local-ics-detail" data-escape-layer>
-      <form className="qj-conn-section-card" onSubmit={(e) => { e.preventDefault(); void sync(); }}>
+      <form className="qj-conn-section-card qj-conn-form" data-settings-dirty={changed || undefined} onSubmit={(e) => { e.preventDefault(); void sync(); }}>
         <p className="qj-conn-hint">粘贴 .ics 文件的完整路径，或选择存放日历的文件夹。千机只读取日历，不修改原文件。</p>
         {config.icsUrl && <p className="qj-conn-hint">同步时还会读取已配置的日历订阅。</p>}
         {accountSync && <p className="qj-conn-hint">开启本地日历后会暂停在线账户的日历同步。停止本地同步后恢复。</p>}
@@ -83,7 +83,7 @@ export function BotLocalCalendar({ ctx, onBack }: { ctx?: Context; onBack: () =>
           {active && <button type="button" className="qj-soft-btn qj-conn-pill-btn" disabled={busy} onClick={() => void disconnect()}>停止本地同步</button>}
           {workspace && <button type="button" className="qj-soft-btn qj-conn-pill-btn" disabled={busy} onClick={async () => {
             try {
-              const picked = await workspace.pickFolder();
+              const picked = await workspace.pickFolder({ select: false });
               if (picked) { setPath(picked); setError(""); setFeedback(""); }
             } catch { setError("未能选择文件夹，请直接粘贴路径。"); }
           }}>选择文件夹</button>}

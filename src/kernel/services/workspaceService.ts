@@ -270,7 +270,7 @@ export class WorkspaceService extends Service {
 
   async pickFolder(options?: { select?: boolean }): Promise<string | null> {
     if (!isTauriDesktop()) return null;
-    const selected = await openDialog({ directory: true, multiple: false, title: "打开工作区" });
+    const selected = await openDialog({ directory: true, multiple: false, title: options?.select === false ? "选择目录" : "打开工作区" });
     if (typeof selected !== "string" || selected.trim() === "") return null;
     if (options?.select !== false) this.selectWorkspace(selected);
     return selected;

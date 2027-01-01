@@ -25,6 +25,7 @@ test("skill command search, Esc, late response and failed save keep the right do
   await expect(composer(app)).toBeEnabled();
   await app.getByRole("button", { name: "设置", exact: true }).click();
   await app.locator(".settings-nav-scroll").getByRole("button", { name: /插件/ }).click();
+  await app.getByText("插件管理工具", { exact: true }).click();
   await app.getByRole("button", { name: "技能管理", exact: true }).click();
   const search = app.getByLabel("搜索 Agent 技能");
   await search.fill("/skill:qa-beta");
@@ -244,7 +245,9 @@ test("undo discards stale selections and never auto-retries a write with an unkn
     w.writes = 0;
     w.failOnRead = 1;
     w.__TAURI_INTERNALS__.invoke = async (command, args) => {
-      if (command === "git_review_snapshot" && args?.filter === "unstaged" && w.failOnRead > 0) {
+      // The review pane can refresh independently. Inject failures only into a visible undo transaction.
+      if (command === "git_review_snapshot" && args?.filter === "unstaged" && w.failOnRead > 0
+        && document.querySelector('[role="dialog"]')) {
         w.failOnRead--;
         if (w.failOnRead === 0) throw new Error("模拟读取失败");
       }

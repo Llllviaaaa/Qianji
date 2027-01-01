@@ -1,5 +1,7 @@
+import { createPortal } from "react-dom";
 import { normalizePreviewUrl, sanitizePreviewUrl } from "@qianji/protocol";
 import { useEffect, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { usePluginConfig } from "@qianji/client";
 import { SlotHost, type SlotPropsOf } from "@qianji/client-slots";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
@@ -18,6 +20,8 @@ import {
   X,
 } from "lucide-react";
 import { useSyncOnChange } from "../../hooks/useSyncOnChange";
+import { usePreviewOptions } from "./usePreviewOptions";
+import { usePaneValue } from "./usePaneValue";
 import { agent } from "../../lib/agent";
 import { useAppStore } from "../../store";
 import { dispatchWorkbenchPrompt } from "../../store/workbenchLayoutStore";
@@ -47,26 +51,36 @@ export function BrowserPreviewTab({
   paneControls,
   onHeaderPointerDown,
 }: BrowserPreviewTabProps) {
+  const { defaultPreviewUrl, openTarget, rememberPage, previewWidth, refreshOnSave } = usePluginConfig("web-preview", {
+    defaultPreviewUrl: "", openTarget: "panel", rememberPage: true, previewWidth: "responsive", refreshOnSave: false,
+  });
+  const favorite = typeof defaultPreviewUrl === "string" ? sanitizePreviewUrl(defaultPreviewUrl) : null;
   const previewUrl = useWorkbenchStore((state) => state.previewUrl);
   const setPreviewUrl = useWorkbenchStore((state) => state.setPreviewUrl);
   const agentBrowser = useAppStore((state) => state.agentBrowser);
   const sessionId = useAppStore((state) => state.sessionId ?? state.runtimeId);
   const sessionKey = JSON.stringify([cwd, sessionId]);
 
-  const [draftUrl, setDraftUrl] = useState(() => previewUrl);
-  const [urlHistory, setUrlHistory] = useState<string[]>(() => (previewUrl.trim() ? [previewUrl.trim()] : []));
-  const [historyIdx, setHistoryIdx] = useState(() => (previewUrl.trim() ? 0 : -1));
+  const [draftUrl, setDraftUrl] = usePaneValue("preview:input", previewUrl);
+  const [urlHistory, setUrlHistory] = usePaneValue<string[]>("preview:history", previewUrl.trim() ? [previewUrl.trim()] : []);
+  const [historyIdx, setHistoryIdx] = usePaneValue("preview:index", previewUrl.trim() ? 0 : -1);
   const [reloadNonce, setReloadNonce] = useState(0);
+  const [captureAnchor, setCaptureAnchor] = useState<HTMLDivElement | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [viewportMode, setViewportMode] = useState<PreviewViewportMode>("responsive");
+  const [viewportOverride, setViewportMode] = usePaneValue<PreviewViewportMode | null>("preview:width:" + previewWidth, null);
+  const viewportMode: PreviewViewportMode = viewportOverride ??
+    (previewWidth === "desktop" || previewWidth === "mobile" ? previewWidth : "responsive");
   const [feedbackOpen, setFeedbackOpen] = useState(false);
-  const [feedbackText, setFeedbackText] = useState("");
+  const [feedbackText, setFeedbackText] = usePaneValue("preview:feedback", "");
   const [sendingFeedback, setSendingFeedback] = useState(false);
   const [detectingServer, setDetectingServer] = useState(false);
   const detection = useRef<AbortController | null>(null);
   useEffect(() => () => detection.current?.abort(), [cwd, previewUrl, draftUrl]);
 
+  const [previousUrl, setPreviousUrl] = usePaneValue("preview:previousUrl", previewUrl);
   useSyncOnChange([previewUrl], () => {
+    if (previousUrl === previewUrl) return;
+    setPreviousUrl(previewUrl);
     setDraftUrl(previewUrl);
     const trimmed = previewUrl.trim();
     if (trimmed !== "" && urlHistory[historyIdx] !== trimmed) {
@@ -86,6 +100,7 @@ export function BrowserPreviewTab({
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
       setMenuOpen(false);
     };
     document.addEventListener("pointerdown", onPointerDown);
@@ -103,9 +118,28 @@ export function BrowserPreviewTab({
   const canGoBack = historyIdx > 0;
   const canGoForward = historyIdx >= 0 && historyIdx < urlHistory.length - 1;
 
+  const scope = useWorkbenchStore(state => state.sessionScope);
   const navigateUrl = (nextUrl: string) => {
+    if (scope !== useWorkbenchStore.getState().sessionScope) return;
     setDraftUrl(nextUrl);
     setPreviewUrl(nextUrl);
+  };
+
+  usePreviewOptions(cwd, activeUrl, refreshOnSave, rememberPage, setReloadNonce, () => {
+    setUrlHistory([]);
+    setHistoryIdx(-1);
+    setPreviousUrl("");
+    setDraftUrl("");
+  });
+
+  const openAddress = (next: string) => {
+    if (scope !== useWorkbenchStore.getState().sessionScope) return;
+    const safe = sanitizePreviewUrl(next);
+    if (openTarget === "browser" && safe && /^https?:\/\//i.test(safe)) {
+      void openUrl(safe).catch(() => useAppStore.getState().showToast("无法在浏览器中打开，请检查网址。", "error"));
+      return;
+    }
+    navigateUrl(next);
   };
 
   const handleStepHistory = (delta: -1 | 1) => {
@@ -131,7 +165,7 @@ export function BrowserPreviewTab({
       });
       return;
     }
-    navigateUrl(normalizePreviewUrl(raw));
+    openAddress(normalizePreviewUrl(raw));
   };
 
   const handleDetectDevServer = async () => {
@@ -201,24 +235,12 @@ export function BrowserPreviewTab({
         onPointerDown={onHeaderPointerDown}
         onSubmit={handleSubmit}
       >
-        <div className="pid-wb-browser-urlbar">
-          <Globe size={14} className="pid-wb-search-icon" />
-          <input
-            type="text"
-            className="pid-wb-search-input"
-            aria-label="浏览器预览地址"
-            placeholder="输入网址（如 localhost:5173）"
-            value={draftUrl}
-            onChange={(event) => setDraftUrl(event.target.value)}
-          />
-        </div>
-        <div className="pid-wb-pane-actions">
+        <div className="pid-wb-pane-actions qj-browser-history">
           <button
             type="button"
             className="pid-wb-icon-btn"
             disabled={!canGoBack}
-            title="后退"
-            aria-label="后退"
+            title="后退" aria-label="后退"
             onClick={() => handleStepHistory(-1)}
           >
             <ChevronLeft size={14} />
@@ -226,9 +248,9 @@ export function BrowserPreviewTab({
           <button
             type="button"
             className="pid-wb-icon-btn"
+            hidden={!canGoForward}
             disabled={!canGoForward}
-            title="前进"
-            aria-label="前进"
+            title="前进" aria-label="前进"
             onClick={() => handleStepHistory(1)}
           >
             <ChevronRight size={14} />
@@ -237,24 +259,22 @@ export function BrowserPreviewTab({
             type="button"
             className="pid-wb-icon-btn"
             disabled={!activeUrl}
-            title="重新加载预览"
-            aria-label="重新加载预览"
+            title="重新加载预览" aria-label="重新加载预览"
             onClick={() => setReloadNonce((value) => value + 1)}
           >
             <RotateCw size={13} />
           </button>
-          <button
-            type="button"
-            className="pid-wb-icon-btn"
-            disabled={!activeUrl}
-            title="在外部浏览器中打开"
-            aria-label="在外部浏览器中打开"
-            onClick={() => {
-              if (activeUrl) void openUrl(activeUrl);
-            }}
-          >
-            <ExternalLink size={13} />
-          </button>
+        </div>
+        <div className="pid-wb-browser-urlbar">
+          <Globe size={14} className="pid-wb-search-icon" />
+          <input
+            type="text"
+            className="pid-wb-search-input"
+            aria-label="浏览器预览地址"
+            placeholder={favorite ? `输入网址（如 ${favorite.replace(/^http:\/\//, "")}）` : "输入网址"}
+            value={draftUrl}
+            onChange={(event) => setDraftUrl(event.target.value)}
+          />
           <div className="pid-wb-menu-anchor">
             <button
               type="button"
@@ -299,6 +319,7 @@ export function BrowserPreviewTab({
                 <span>桌面 (1280px)</span>
               </button>
               <div className="pid-wb-popover-sep" />
+              <div className="qj-preview-capture" ref={setCaptureAnchor} />
               <button
                 type="button"
                 role="menuitem"
@@ -317,6 +338,25 @@ export function BrowserPreviewTab({
               </button>
             </div>
           </div>
+        </div>
+        <div className="pid-wb-pane-actions qj-browser-actions">
+          <button type="button" className="pid-wb-icon-btn qj-preview-mobile" aria-pressed={viewportMode === "mobile"}
+            title={viewportMode === "mobile" ? "恢复自适应宽度" : "手机宽度 (390px)"}
+            aria-label={viewportMode === "mobile" ? "恢复自适应宽度" : "手机宽度"}
+            onClick={() => setViewportMode(viewportMode === "mobile" ? "responsive" : "mobile")}>
+            {viewportMode === "mobile" ? <Maximize2 size={14} /> : <Smartphone size={15} />}
+          </button>
+          <button
+            type="button"
+            className="pid-wb-icon-btn"
+            disabled={!activeUrl}
+            title="在外部浏览器中打开" aria-label="在外部浏览器中打开"
+            onClick={() => {
+              if (activeUrl) void openUrl(activeUrl);
+            }}
+          >
+            <ExternalLink size={13} />
+          </button>
           {paneControls}
         </div>
       </form>
@@ -383,19 +423,18 @@ export function BrowserPreviewTab({
         key={sessionKey} slotKey="webPreview.review" kind="single" scope="root"
         props={{
           sessionKey, snapshot: agentBrowser ?? null, activeUrl, viewport: viewportMode, onLoadUrl: navigateUrl,
+          renderCaptureAction: request => captureAnchor && createPortal(
+            <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); request(); }}>
+              <Monitor size={13} />请 Agent 截图
+            </button>, captureAnchor,
+          ),
         } satisfies SlotPropsOf<"webPreview.review">}
         fallback={agentBrowser?.screenshot && /^image\/(png|jpeg|webp)$/i.test(agentBrowser.screenshot.mimeType) && (
         <div className="pid-wb-browser-snapshot">
           <div className="pid-wb-section-header">
             <span>Agent 浏览器最新快照：{agentBrowser.title}</span>
             {safeAgentBrowserUrl && (
-              <button
-                type="button"
-                className="pid-wb-btn small"
-                onClick={() => navigateUrl(safeAgentBrowserUrl)}
-              >
-                载入此地址
-              </button>
+              <button type="button" className="pid-wb-btn small" onClick={() => navigateUrl(safeAgentBrowserUrl)}>载入此地址</button>
             )}
           </div>
           <img
@@ -429,9 +468,15 @@ export function BrowserPreviewTab({
               <Globe size={20} strokeWidth={1.5} />
             </div>
             <strong>与 Agent 协同浏览</strong>
-            <p>输入网址或让 Agent 打开页面，支持实时查看、点击与交互验证。</p>
+            <p>在上方输入网址，或打开本地项目。</p>
+            {favorite && (
+              <button type="button" className="pid-wb-inline-strong-btn"
+                title={favorite} onClick={() => openAddress(favorite)}>
+                打开常用地址
+              </button>
+            )}
             <div className="pid-wb-empty-hint-row">
-              <span>需要预览本地应用？</span>
+              <span className="qj-dev-caption">本地预览</span>
               <button
                 type="button"
                 className="pid-wb-inline-strong-btn"

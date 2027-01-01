@@ -28,9 +28,9 @@ test("model checks distinguish saving, discovery and authentication without leak
     const address = server.address();
     if (!address || typeof address === "string") throw new Error("Expected a local TCP address");
     await composer(app).fill(draft);
-    await app.getByRole("button", { name: "设置" }).click();
+    await app.getByRole("button", { name: "设置", exact: true }).click();
     await app.locator(".settings-nav-scroll").getByRole("button", { name: "模型" }).click();
-    await app.getByRole("button", { name: "添加自定义提供商" }).click();
+    await app.getByRole("button", { name: "添加服务商" }).click();
     const editor = app.getByRole("dialog", { name: "添加自定义提供商" });
     await editor.getByPlaceholder("例如 公司网关 或 本地 Ollama").fill("Feedback Local");
     await editor.getByLabel("接口协议").selectOption("openai-completions");
@@ -52,7 +52,7 @@ test("model checks distinguish saving, discovery and authentication without leak
     await expect(row.getByRole("status")).toContainText(listOnly);
 
     // A local service with no API key can be the default, including after leaving settings.
-    const defaults = app.locator(".models-combo-trigger");
+    const defaults = app.getByRole("button", { name: /^新对话模型，/ });
     await defaults.click();
     const localModel = app.locator(".models-combo").getByRole("option", { name: /feedback-only/ });
     await localModel.click();
@@ -63,15 +63,16 @@ test("model checks distinguish saving, discovery and authentication without leak
       const settings = calls.filter(call => call.command === "set_settings").at(-1)?.args?.settings;
       return [settings?.provider, settings?.model];
     })).toEqual(["feedback-local", "feedback-only"]);
-    await app.getByRole("button", { name: "返回应用" }).click();
+    await app.getByRole("button", { name: "返回工作区" }).click();
     await expect(composer(app)).toHaveValue(draft);
-    await app.getByRole("button", { name: "设置" }).click();
+    await app.getByRole("button", { name: "设置", exact: true }).click();
     await app.locator(".settings-nav-scroll").getByRole("button", { name: "模型" }).click();
     await expect(defaults).toContainText("Feedback Local");
     await defaults.click();
     await expect(localModel).toHaveAttribute("aria-selected", "true");
     await defaults.click();
 
+    await row.locator(".models-acc-header").click();
     mode = "missing";
     await check.click();
     await expect(row.getByRole("status")).toContainText("未找到 1 个已选模型");
@@ -141,7 +142,7 @@ test("model checks distinguish saving, discovery and authentication without leak
     await expect(submit).toBeDisabled();
     await expect(discover).toBeDisabled();
     await edit.getByRole("button", { name: "取消" }).click();
-    await app.getByRole("button", { name: "返回应用" }).click();
+    await app.getByRole("button", { name: "返回工作区" }).click();
     await expect(composer(app)).toHaveValue(draft);
     await expect(app.locator(".chip-project")).toHaveAttribute("title", harness.workspace);
     expect(unexpected).toEqual([]);
@@ -154,7 +155,7 @@ test("model checks distinguish saving, discovery and authentication without leak
 });
 
 test("changing a preset server clears a typed key before enabling or opening advanced settings", async ({ app, harness }) => {
-  await app.getByRole("button", { name: "设置" }).click();
+  await app.getByRole("button", { name: "设置", exact: true }).click();
   await app.locator(".settings-nav-scroll").getByRole("button", { name: "模型" }).click();
   const row = app.locator('.models-acc-item[data-provider-id="deepseek"]');
   const header = row.locator(".models-acc-header");

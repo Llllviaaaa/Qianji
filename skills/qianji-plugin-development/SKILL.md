@@ -7,7 +7,7 @@ description: Develop, verify, and hot-reload Qianji Desktop plugins (Host tools/
 
 Dual-plane `@deepseek-ai/cordis` microkernel + companion skills:
 - **Host (`index.ts`)**: tools, JSON-RPC, commands, prompts, HTTP routes, same-ID overrides (`agent-loop`).
-- **Client (`client.tsx`)**: React 19 on typed `ctx.slots` (46 slots), 11 services, `@qianji/client-{slots,store,primitives}`, `--qj-*` tokens.
+- **Client (`client.tsx`)**: React 19 on typed `ctx.slots` (48 slots), 11 services, `@qianji/client-{slots,store,primitives}`, `--qj-*` tokens.
 - **Skills (`skills/<name>/SKILL.md`)**: read-only Agent Skills & `/skill:<name>`.
 
 ## 1. Routing & Placement Budget

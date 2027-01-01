@@ -125,12 +125,13 @@ test("manages built-in intelligent-ui toggle in Settings -> Plugins and supports
   await expect(app.locator(".pi-iui-composer-chip")).toHaveCount(0);
 
   // Open Right Workbench and verify the `画布` tab is registered by default
-  await app.getByRole("button", { name: "切换右侧工作台 (Ctrl+Alt+B)" }).click();
+  await app.getByRole("button", { name: "更多工具", exact: true }).click();
   const canvasTabBtn = app.locator('[data-wb-tab="intelligent-ui-canvas"]');
   await expect(canvasTabBtn).toBeVisible();
 
+  await app.keyboard.press("Escape");
   // Open Settings -> Plugins and verify built-in `intelligent-ui` card is active
-  await app.getByRole("button", { name: "设置" }).click();
+  await app.getByRole("button", { name: "设置", exact: true }).click();
   await app.locator(".settings-nav-scroll").getByRole("button", { name: "插件" }).click();
 
   const pluginCard = app.locator('article[data-plugin-id="intelligent-ui"]');
@@ -146,11 +147,10 @@ test("manages built-in intelligent-ui toggle in Settings -> Plugins and supports
   // Re-enable `intelligent-ui` -> `画布` tab mounts back immediately
   await pluginCard.getByRole("switch").click();
   await expect(pluginCard).toContainText("运行中");
-  await app.getByRole("region", { name: "设置" }).getByRole("button", { name: "返回应用" }).click();
+  await app.getByRole("region", { name: "设置", exact: true }).getByRole("button", { name: "返回工作区" }).click();
+  await app.getByRole("button", { name: "更多工具", exact: true }).click();
   await expect(canvasTabBtn).toBeVisible();
-
-  // Close Right Workbench first so we can verify HTML Artifact auto-opens it
-  await app.getByRole("button", { name: "隐藏工作台 (Ctrl+Alt+B)" }).click();
+  await app.keyboard.press("Escape");
 
   // Render a sandboxed HTML Artifact (800px tall + inline script)
   harness.provider.push(

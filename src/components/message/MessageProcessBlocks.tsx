@@ -1,3 +1,5 @@
+import { CirclePause } from "lucide-react";
+import { PendingTool, usePendingTool } from "./toolApproval";
 import type { WorkStep } from "../../types";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useSyncOnChange } from "../../hooks/useSyncOnChange";
@@ -119,6 +121,7 @@ export function ReasoningRow({
 export function ProcessGroup({
   grouped,
   live,
+  waiting,
   autoOpen = false,
   summary,
   activity,
@@ -126,6 +129,7 @@ export function ProcessGroup({
 }: {
   grouped: boolean;
   live: boolean;
+  waiting?: boolean;
   autoOpen?: boolean;
   summary: string;
   activity: ToolKind | "thinking";
@@ -175,7 +179,7 @@ export function ProcessGroup({
   }
 
   return (
-    <div className="dshc-group" data-step-process="" data-open={open || undefined}>
+    <div className="dshc-group" data-step-process="" data-awaiting-approval={waiting || undefined} data-open={open || undefined}>
       <button
         type="button"
         className="dshc-group-title"
@@ -190,7 +194,7 @@ export function ProcessGroup({
       >
         <span className="dshc-group-leading" aria-hidden="true">
           <span className="dshc-group-activity" data-step-process-icon="">
-            <ProcessActivityIcon kind={activity} />
+            {waiting ? <CirclePause size={17} /> : <ProcessActivityIcon kind={activity} />}
           </span>
           <span className="dshc-group-chevron" data-step-process-chevron="">
             {open ? <IconChevronUp /> : <IconChevronDown />}
@@ -262,6 +266,7 @@ export function RunningRow({
 
 /** The narration and tool groups of one assistant turn, in order; the last one is live while the turn runs. */
 export function ProcessSegments({
+  sessionId,
   segments,
   grouped,
   working,
@@ -269,6 +274,7 @@ export function ProcessSegments({
   hasRunningTool,
   renderStep,
 }: {
+  sessionId?: string;
   segments: ProcessSegment[];
   grouped: boolean;
   working: boolean;
@@ -276,6 +282,7 @@ export function ProcessSegments({
   hasRunningTool: boolean;
   renderStep: (step: WorkStep, index: number) => ReactNode;
 }) {
+  const pending = usePendingTool(working, sessionId, segments);
   return segments.map((segment, position) => {
     const last = working && position === segments.length - 1;
     if (segment.kind === "text") {
@@ -286,19 +293,24 @@ export function ProcessSegments({
       );
     }
     const active = last && (!hasContent || hasRunningTool);
+    const waiting = active && pending !== null && segment.members.some(({ step }) =>
+      step.kind === "tool" && step.call.id === pending);
     return (
       <ProcessGroup
         key={segment.key}
         grouped={grouped}
-        live={active}
+        live={active && !waiting}
+        waiting={waiting}
         autoOpen={active}
-        summary={summarizeProcessGroup(
+        summary={waiting ? "等待你的确认" : summarizeProcessGroup(
           segment.thinking,
           segment.members.flatMap(({ step }) => (step.kind === "tool" ? [step.call] : [])),
         )}
         activity={segment.activity}
       >
-        {segment.members.map(({ step, index }) => renderStep(step, index))}
+        <PendingTool.Provider value={pending}>
+          {segment.members.map(({ step, index }) => renderStep(step, index))}
+        </PendingTool.Provider>
       </ProcessGroup>
     );
   });

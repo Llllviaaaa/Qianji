@@ -30,30 +30,30 @@
       "properties": {
         "showStatusBarPill": {
           "type": "boolean",
-          "title": "显示状态栏健康胶囊",
-          "description": "是否在底部状态栏展示系统崩溃告警、插件故障与日志快捷入口",
+          "title": "在状态栏提示异常",
+          "description": "出现故障或未读异常时提供日志入口，正常时自动收起。",
           "default": true
         },
         "autoRefreshMs": {
           "type": "integer",
-          "title": "自动轮询间隔 (ms)",
-          "description": "可观测面板与状态栏健康指标的自动刷新间隔（1000 ~ 30000 毫秒）",
+          "title": "刷新间隔（毫秒）",
+          "description": "每 1,000 毫秒为 1 秒，可填 1,000 至 30,000。",
           "default": 3000,
           "minimum": 1000,
           "maximum": 30000
         },
         "defaultTailLines": {
           "type": "integer",
-          "title": "默认日志尾部条数",
-          "description": "实时日志流单次默认拉取的最大记录条数（50 ~ 1000 条）",
+          "title": "每次读取的日志条数",
+          "description": "只读取最近的记录，可填 50 至 1,000。",
           "default": 200,
           "minimum": 50,
           "maximum": 1000
         },
         "dedupeMirroredStderr": {
           "type": "boolean",
-          "title": "去重 Sidecar 镜像日志",
-          "description": "同时加载 desktop 与 host 日志时自动过滤 desktop 日志中重复的 Sidecar stderr 行",
+          "title": "隐藏重复日志",
+          "description": "同时查看桌面端和后台服务的日志时，同一条后台错误只显示一次。",
           "default": true
         }
       }

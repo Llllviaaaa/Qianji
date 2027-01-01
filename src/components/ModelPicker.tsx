@@ -24,6 +24,7 @@ interface ModelPickerProps {
   open: boolean;
   onToggle: () => void;
   onClose: () => void;
+  onManage?: () => void;
   onModelChange: (model: ModelInfo) => void;
   onThinkingChange: (level: string) => void;
 }
@@ -43,6 +44,7 @@ export function ModelPicker({
   open,
   onToggle,
   onClose,
+  onManage,
   onModelChange,
   onThinkingChange,
 }: ModelPickerProps) {
@@ -134,13 +136,13 @@ export function ModelPicker({
         type="button"
         className={`model-combo ${open ? "active" : ""} ${isSwitchingModel ? "switching" : ""}`}
         title={isSwitchingModel ? "正在确认模型切换" : model ? `${model.provider}/${model.id}` : "选择模型"}
-        disabled={disabled || models.length === 0}
+        disabled={disabled || (!onManage && models.length === 0)}
         data-needs-choice={!model && models.length > 0 && !isSwitchingModel || undefined}
         aria-haspopup="dialog"
         aria-expanded={open}
-        onClick={onToggle}
+        onClick={!models.length && onManage ? onManage : onToggle}
       >
-        <span className="model-combo-text">{modelName ?? (models.length ? "选择模型" : "模型")}</span>
+        <span className="model-combo-text">{modelName ?? (models.length ? "选择模型" : onManage ? "设置模型" : "模型")}</span>
         {modelName && currentLevel && currentLevel !== "off" && (
           <span className="model-combo-level">{thinkingLabel(currentLevel)}</span>
         )}
@@ -154,6 +156,7 @@ export function ModelPicker({
           removableCustomLevels={removableCustomLevels}
           currentLevel={currentLevel}
           onClose={onClose}
+          onManage={onManage}
           onModelChange={onModelChange}
           onThinkingChange={onThinkingChange}
           onAddCustomLevel={handleAddCustomLevel}

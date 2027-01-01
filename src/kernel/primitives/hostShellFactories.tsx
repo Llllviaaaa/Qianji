@@ -60,6 +60,11 @@ function HostGitActionFactory({
   const storeCwd = useAppStore((s) => s.cwd);
   const git = useAppStore((s) => s.git);
   const model = useAppStore((s) => s.model);
+  const quick = useAppStore(s => s.settings?.quickTaskModel ?? "");
+  const divider = quick.indexOf("/");
+  const commitModel = divider > 0 && quick.slice(divider + 1)
+    ? { provider: quick.slice(0, divider), id: quick.slice(divider + 1) }
+    : model ? { provider: model.provider, id: model.id } : null;
   const isStreaming = useAppStore((s) => s.isStreaming);
   const workspaceCwd = (ownerCwd && ownerCwd.trim() !== "" ? ownerCwd : storeCwd).trim();
 
@@ -129,7 +134,7 @@ function HostGitActionFactory({
           cwd={workspaceCwd}
           git={git}
           initialPush={commitDialog.push}
-          model={model ? { provider: model.provider, id: model.id } : null}
+          model={commitModel}
           agentRunning={isStreaming}
           onClose={() => setCommitDialog(null)}
           onDone={handleFinishCommit}
@@ -157,9 +162,13 @@ function HostSessionChangeCardFactory({
   const handleOpenFile = useCallback(
     (path: string) => {
       if (workspaceCwd === "") return;
+      if (codeReviewEnabled && stats.has(path)) {
+        useWorkbenchStore.getState().openReview(path, false, true);
+        return;
+      }
       void useWorkbenchStore.getState().openFile(workspaceCwd, path);
     },
-    [workspaceCwd],
+    [workspaceCwd, codeReviewEnabled, stats],
   );
 
   const handleRequestReview = useCallback(() => {
@@ -176,6 +185,7 @@ function HostSessionChangeCardFactory({
         stats={stats}
         onOpenFile={handleOpenFile}
         onRestore={() => setRestoreTarget({ cwd: workspaceCwd, paths: sessionFiles.map(file => file.path) })}
+        onView={codeReviewEnabled ? () => useWorkbenchStore.getState().openReview(undefined, false, true) : undefined}
         onReview={codeReviewEnabled ? () => void handleRequestReview() : undefined}
       />
       {restoreTarget && <RestoreChangesDialog session {...restoreTarget}

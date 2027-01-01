@@ -101,6 +101,13 @@ export interface AppSettings {
   notifyOnCompletion: boolean;
   notifyOnApproval: boolean;
   notifyOnlyWhenUnfocused: boolean;
+  /** Leave OS notification content private unless a task name is explicitly requested. */
+  notifyShowTaskName?: boolean;
+  notifyApprovalSound?: boolean;
+  notifyOnInterrupt?: boolean;
+  showContextUsage?: boolean;
+  /** Optional provider/model for explicitly requested commit descriptions. */
+  quickTaskModel?: string;
   theme: string;
   petEnabled?: boolean;
   petCharacter?: string;
@@ -164,6 +171,10 @@ export interface AppSettings {
   botRemoteUser: string;
   botRemoteWorkDir: string;
   botWorkspaceDir: string;
+  /** Empty uses the last Bot in this window. Never restore archived or damaged Bots. */
+  defaultBotId?: string;
+  /** Show the Bot name above its main conversation. */
+  showBotName?: boolean;
   botStorageDir: string;
   closeToTrayInBotMode: boolean;
   archivedSessions: string[];
@@ -207,6 +218,11 @@ export const DEFAULT_APP_SETTINGS: Required<AppSettings> = {
   notifyOnCompletion: true,
   notifyOnApproval: true,
   notifyOnlyWhenUnfocused: true,
+  notifyShowTaskName: false,
+  notifyApprovalSound: false,
+  notifyOnInterrupt: true,
+  showContextUsage: true,
+  quickTaskModel: "",
   theme: "light",
   petEnabled: false,
   petCharacter: "cat",
@@ -269,6 +285,8 @@ export const DEFAULT_APP_SETTINGS: Required<AppSettings> = {
   botRemoteUser: "",
   botRemoteWorkDir: "~/.qianji-vm",
   botWorkspaceDir: "",
+  defaultBotId: "",
+  showBotName: true,
   botStorageDir: "",
   closeToTrayInBotMode: true,
   archivedSessions: [],

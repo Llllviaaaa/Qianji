@@ -102,7 +102,7 @@ export function CoreConversationStage({
         </div>
 
         <ConversationFollow
-          key={`${activeSessionId}:${resolvedSessionFile ?? "new"}`}
+          key={resolvedSessionFile || activeSessionId}
           scrollRef={scrollRef}
           messages={messages}
           isStreaming={isStreaming}
@@ -147,6 +147,8 @@ export interface SessionConversationSurfaceProps {
   readonly variant?: "task-start" | "follow-up";
   readonly showHeader?: boolean;
   readonly showComposerDock?: boolean;
+  /** Optional conversation-level action immediately after the last reply, inside the scroll area. */
+  readonly afterTranscript?: ReactNode;
   readonly className?: string;
 }
 
@@ -159,6 +161,7 @@ export function SessionConversationSurface({
   variant = "follow-up",
   showHeader = false,
   showComposerDock = true,
+  afterTranscript,
   className,
 }: SessionConversationSurfaceProps): ReactNode {
   const inheritedScope = useSlotScope();
@@ -241,6 +244,7 @@ export function SessionConversationSurface({
                   : {}),
               }}
             />
+            {afterTranscript}
           </div>
         </div>
         <ConversationFollow

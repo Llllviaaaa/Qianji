@@ -280,12 +280,12 @@
   position: relative;
   background: transparent !important;
   background-image: none !important;
-  padding: 4px 24px 18px !important;
+  padding: 4px var(--qj-reading-gutter, 24px) 27px;
   box-shadow: none !important;
 }
 
 .codex-shot .pid-right-workbench .side-chat-surface .composer-dock {
-  padding: 6px 10px 10px !important;
+  padding: 6px 24px 24px;
 }
 
 .codex-shot .composer-dock::before,
@@ -575,7 +575,6 @@
 /* On the center-stage Home Composer, open menus downward so they never clip at the top */
 .codex-shot .task-start-composer .permission-menu,
 .codex-shot .task-start-composer .composer-actions-menu,
-.codex-shot .task-start-composer .model-picker-menu,
 .codex-shot .task-start-composer .command-menu {
   top: calc(100% + 8px) !important;
   bottom: auto !important;

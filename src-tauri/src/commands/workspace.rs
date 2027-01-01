@@ -175,6 +175,63 @@ pub(crate) fn read_workspace_file(
     })
 }
 
+/// Create a single entry directly below the project root. Never open an existing
+/// file for writing, even if another process creates it after the dialog opens.
+#[tauri::command(async)]
+pub(crate) fn create_workspace_entry(
+    cwd: String,
+    name: String,
+    directory: bool,
+) -> Result<(), AppError> {
+    let stem = name
+        .split('.')
+        .next()
+        .unwrap_or("")
+        .trim_end()
+        .to_ascii_uppercase();
+    let device = matches!(
+        stem.as_str(),
+        "AUX" | "CON" | "NUL" | "PRN" | "CONIN$" | "CONOUT$"
+    ) || ["COM", "LPT"].iter().any(|prefix| {
+        stem.strip_prefix(prefix).is_some_and(|n| {
+            matches!(
+                n,
+                "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"
+            )
+        })
+    });
+    if name.is_empty()
+        || name.trim() != name
+        || name.ends_with('.')
+        || device
+        || name
+            .chars()
+            .any(|c| c.is_control() || r#"\/:*?"<>|"#.contains(c))
+    {
+        return Err(AppError::InvalidInput(
+            "请填写有效的名称，不能包含路径或系统保留字符。".into(),
+        ));
+    }
+    let root = fs::canonicalize(validate_workspace_directory(&cwd)?)
+        .map_err(|err| AppError::NotFound(format!("无法打开项目目录。{err}")))?;
+    let path = root.join(name);
+    let created = if directory {
+        fs::create_dir(path)
+    } else {
+        fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(path)
+            .map(drop)
+    };
+    created.map_err(|err| match err.kind() {
+        std::io::ErrorKind::AlreadyExists => {
+            AppError::InvalidInput("这个名称已存在，请换一个名称。".into())
+        }
+        _ => AppError::Io(format!("无法创建，请检查目录与写入权限。{err}")),
+    })
+}
+
 #[tauri::command(async)]
 pub(crate) fn write_workspace_file(
     cwd: String,
@@ -284,6 +341,37 @@ mod tests {
     use std::time::{SystemTime, UNIX_EPOCH};
 
     use super::*;
+
+    #[test]
+    fn creates_entries_below_the_root_without_overwriting() {
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("qianji-create-{stamp}"));
+        fs::create_dir(&dir).unwrap();
+        let create = |name: &str, folder| {
+            create_workspace_entry(dir.to_string_lossy().to_string(), name.to_owned(), folder)
+        };
+        for invalid in [
+            "", ".", "..", "../a", r"a\b", "/file", "a:stream", "a.", "a ", "a?", "NUL.txt",
+            "com1", "lpt3.log", "CONOUT$",
+        ] {
+            assert!(create(invalid, false).is_err(), "{invalid}");
+            assert!(create(invalid, true).is_err(), "{invalid}");
+        }
+        create("示例", true).unwrap();
+        assert!(dir.join("示例").is_dir());
+        assert!(create("示例", false).is_err());
+        create("笔记.md", false).unwrap();
+        let file = dir.join("笔记.md");
+        assert_eq!(fs::metadata(&file).unwrap().len(), 0);
+        fs::write(&file, "original").unwrap();
+        assert!(create("笔记.md", false).is_err());
+        assert!(create("笔记.md", true).is_err());
+        assert_eq!(fs::read_to_string(file).unwrap(), "original");
+        fs::remove_dir_all(dir).unwrap();
+    }
 
     #[test]
     fn confines_relative_and_absolute_files_to_the_workspace() {

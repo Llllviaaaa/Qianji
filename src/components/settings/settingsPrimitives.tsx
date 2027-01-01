@@ -1,3 +1,4 @@
+import { Pencil } from "lucide-react";
 /**
  * Shared building blocks for Settings pages: layout cards, rows, the switch,
  * the custom select and the shortcut recorder, plus the form defaults.
@@ -83,7 +84,10 @@ export function ShortcutRecorder({
           setRecording(false);
         }}
       >
-        <kbd>{recording ? "按下组合键…" : current}</kbd>
+        {recording ? <kbd>按下组合键…</kbd> : <>
+          {current.split("+").map((part, i) => <kbd key={i}>{part}</kbd>)}
+          <Pencil size={15} aria-hidden="true" />
+        </>}
       </button>
       {isCustom && (
         <button

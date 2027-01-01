@@ -98,7 +98,7 @@ export function CoreSidebarHeader(props: SlotComponentProps<SidebarHeaderSlotPro
             value={query}
             aria-label="搜索会话与项目"
             title={query !== "" ? `搜索：${query} (Ctrl+K)` : "搜索会话与项目 (Ctrl+K)"}
-            placeholder="搜索会话与项目"
+            placeholder={searchFocused || query ? "搜索会话与项目" : "搜索"}
             onChange={(event) => updateQuery(event.target.value)}
             onFocus={(event) => {
               // Refining a search from a result must keep the original typing position.

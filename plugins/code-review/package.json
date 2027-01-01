@@ -24,21 +24,35 @@
       "menus": ["menubar.tools", "thread.more", "file.context"]
     },
     "defaultConfig": {
+        "defaultScope": "uncommitted",
+        "fileLimit": 20,
+        "skipGenerated": false,
+        "suggestFixes": true,
+        "checkTests": true,
       "maxDiffChars": 24000,
       "strictSeverityFilter": true
     },
     "configSchema": {
       "type": "object",
       "properties": {
+        "defaultScope": {"type":"string","title":"默认比较对象","description":"没有指定范围时，/review 会检查这些改动。","enum":["uncommitted","staged","unstaged","untracked"],"enumNames":["未提交的改动","已暂存的改动","未暂存的改动","新建的文件"],"default":"uncommitted"},
+        "fileLimit": {"type":"integer","title":"每次读取的文件数","description":"限制一次审查读取的文件数量，最多 80 个。","minimum":1,"maximum":80,"default":20},
+        "skipGenerated": {"type":"boolean","title":"忽略自动生成的文件","description":"跳过构建目录和带有 .generated 或 .min 标记的文件。","default":false},
+        "suggestFixes": {"type":"boolean","title":"显示建议的修改方式","description":"让审查回复附上修复建议。","default":true},
+        "checkTests": {"type":"boolean","title":"检查测试覆盖","description":"关注改动中遗漏的测试场景。","default":true},
         "maxDiffChars": {
-          "type": "number",
+          "type": "integer",
+          "title": "每次审查的字符上限",
+          "description": "控制一次最多读取多少个字符的 Git 改动。可填 4,000 至 100,000。",
+          "default": 24000,
           "minimum": 4000,
-          "maximum": 100000,
-          "description": "单次读取 Git 差异的最大字符数预算"
+          "maximum": 100000
         },
         "strictSeverityFilter": {
           "type": "boolean",
-          "description": "审查提示词中优先要求仅报告高置信度、可验证的真实问题"
+          "title": "优先报告有依据的问题",
+          "description": "要求千机优先指出可以验证的错误，减少推测性建议。",
+          "default": true
         }
       }
     }

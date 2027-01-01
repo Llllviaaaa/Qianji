@@ -1,10 +1,10 @@
-import { expect, test } from "./fixtures.ts";
+import { enterBot, expect, test } from "./fixtures.ts";
 
 test("a session sits under its Bot, survives a reload, and can be renamed, archived, restored and deleted", async ({ app }) => {
   await app.setViewportSize({ width: 1360, height: 850 });
   const chats = app.getByTestId("bot-sessions");
   const sessionRow = chats.getByTestId("bot-session-row");
-  await app.locator('[data-bot-nav="chat"]').click();
+  await enterBot(app);
 
   // Under the Bot: its main chat, and no other chat yet. No channels, groups or filters.
   await expect(chats.getByTestId("bot-main-chat-row")).toContainText("主聊天");
@@ -25,7 +25,7 @@ test("a session sits under its Bot, survives a reload, and can be renamed, archi
   await expect(sessionRow).toContainText("排查登录问题");
 
   await app.reload();
-  await app.locator('[data-bot-nav="chat"]').click();
+  await enterBot(app);
   await expect(sessionRow).toContainText("排查登录问题");
 
   // An archived chat leaves the short list; "show all" lists it, last, and can restore it.

@@ -6,14 +6,13 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { localPathKey } from "@qianji/protocol";
 import { Check, ChevronDown, Folder, GitBranch, Monitor } from "lucide-react";
 import { WorkspacePicker } from "./WorkspacePicker";
-import { useThemeState } from "@qianji/client";
-import { formatSendShortcutHint } from "./composerKeys";
 import { workspaceNames } from "./composerHelpers";
 
 export function CoreComposerBreadcrumb({
   workspace,
   workspaceOptions,
   branchLabel,
+  children,
   quickChat = false,
   environment = "local",
   onSelectWorkspace,
@@ -24,6 +23,7 @@ export function CoreComposerBreadcrumb({
   readonly workspace: string;
   readonly workspaceOptions: readonly string[];
   readonly branchLabel: string;
+  readonly children?: ReactNode;
   readonly quickChat?: boolean;
   readonly environment?: "local" | "worktree";
   readonly onSelectWorkspace: (next: string) => void;
@@ -33,13 +33,12 @@ export function CoreComposerBreadcrumb({
 }): ReactNode {
   const [open, setOpen] = useState(false);
   const [envOpen, setEnvOpen] = useState(false);
-  const requireCtrlEnter = useThemeState()?.requireCtrlEnter === true;
   const workspaceWrapRef = useRef<HTMLDivElement>(null);
   const envWrapRef = useRef<HTMLDivElement>(null);
 
   const isDefaultWorkspaceMode = quickChat || workspace.trim() === "";
   const names = useMemo(() => workspaceNames([workspace, ...workspaceOptions]), [workspace, workspaceOptions]);
-  const workspaceName = isDefaultWorkspaceMode ? "默认工作区" : names.get(localPathKey(workspace)) ?? workspace;
+  const workspaceName = isDefaultWorkspaceMode ? "打开项目" : names.get(localPathKey(workspace)) ?? workspace;
 
   useEffect(() => {
     if ((!open && !envOpen) || typeof document === "undefined") return undefined;
@@ -117,7 +116,7 @@ export function CoreComposerBreadcrumb({
             }}
           >
             {environment === "worktree" ? <GitBranch size={13} /> : <Monitor size={13} />}
-            <span>{environment === "worktree" ? "Worktree" : "本地"}</span>
+            <span>{environment === "worktree" ? "Worktree" : "本机"}</span>
             <ChevronDown size={11} strokeWidth={1.75} />
           </button>
           {envOpen && (
@@ -159,10 +158,7 @@ export function CoreComposerBreadcrumb({
           <span>{branchLabel}</span>
         </span>
       )}
-      <span className="qj-composer-keys">
-        <kbd>{formatSendShortcutHint(requireCtrlEnter)}</kbd> 发送
-        <kbd>{requireCtrlEnter ? "Enter" : "Shift+Enter"}</kbd> 换行
-      </span>
+      {children}
     </div>
   );
 }

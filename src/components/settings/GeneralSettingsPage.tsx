@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { LayoutGroup, motion } from "motion/react";
+import { Folder, MoreHorizontal, RotateCcw } from "lucide-react";
 import { agent } from "../../lib/agent";
 import { queryKeys } from "../../lib/queries";
 import type { AppSettings } from "../../types";
@@ -40,27 +41,31 @@ export function GeneralPage({ form, update }: { form: AppSettings; update: Updat
   };
 
   const editorOptions = [
-    { value: "system", label: "自动选择已安装编辑器" },
+    { value: "system", label: "自动选择" },
     ...editors.map((editor) => ({ value: editor.id, label: editor.name })),
     ...(savedMissing ? [{ value: form.defaultFileOpener, label: `${form.defaultFileOpener}（未检测到）` }] : []),
   ];
 
   return (
     <>
-      <Section title="对话与输入">
-        <Row title="使用 Ctrl + Enter 发送消息" description="开启后按 Enter 换行、Ctrl + Enter 发送；关闭时按 Enter 发送、Shift + Enter 或 Ctrl + Enter 换行">
-          <SettingsSwitch
-            label="使用 Ctrl+Enter 发送"
-            checked={form.requireCtrlEnter}
-            onChange={(value) => update("requireCtrlEnter", value)}
-          />
+      <Section title="对话">
+        <Row title="发送消息" description={form.requireCtrlEnter ? "按 Enter 换行。" : "另一组快捷键用于换行。"}>
+          <div className="settings-segmented" role="radiogroup" aria-label="发送消息">
+            {[false, true].map(modified => (
+              <button key={String(modified)} type="button" role="radio" aria-checked={modified === form.requireCtrlEnter}
+                className={modified === form.requireCtrlEnter ? "active" : ""}
+                onClick={() => update("requireCtrlEnter", modified)}>
+                <span>{modified ? "Ctrl + Enter" : "Enter"}</span>
+              </button>
+            ))}
+          </div>
         </Row>
-        <Row title="回复生成期间的发送策略" description="智能体正在流式输出时，继续发送新消息的处理方式">
+        <Row title="回复时收到新消息" description="选择让千机立即考虑补充内容，或等本轮结束再处理。">
           <LayoutGroup id="general-followup-seg">
             <div className="settings-segmented" role="radiogroup" aria-label="运行中发送方式">
               {([
-                ["steer", "立即引导"],
-                ["followUp", "排队下一轮"],
+                ["steer", "立即补充"],
+                ["followUp", "排到下一轮"],
               ] as const).map(([value, label]) => {
                 const active = form.followUpBehavior === value;
                 return (
@@ -80,55 +85,23 @@ export function GeneralPage({ form, update }: { form: AppSettings; update: Updat
             </div>
           </LayoutGroup>
         </Row>
-        <Row title="任务运行期间防止系统休眠" description="后台执行长耗时编码或自动化任务时保持本机唤醒状态">
-          <SettingsSwitch
-            label="任务运行期间防止系统休眠"
-            checked={form.preventSleep}
-            onChange={(value) => update("preventSleep", value)}
-          />
-        </Row>
       </Section>
 
-      {inTauri && <DesktopUpdateSettings form={form} update={update} />}
-
-      <Section title="工作区与系统">
-        <Row title="默认工作目录" description="新建会话未选项目或创建通用定时任务时使用的默认目录">
+      <Section title="工作区">
+        <Row title="默认项目目录" description="没有选择项目时，在这里开始新对话和定时任务。">
           <div className="settings-default-workspace-control">
-            <code className="settings-workspace-path" title={resolvedDefaultWorkspace || "内置默认工作目录"}>
-              {customDefaultWorkspace || (resolvedDefaultWorkspace ? `${resolvedDefaultWorkspace}（内置默认）` : "内置默认工作目录")}
-            </code>
-            <div className="settings-workspace-actions">
-              {inTauri && resolvedDefaultWorkspace && (
-                <button
-                  type="button"
-                  className="secondary-button settings-inline-btn"
-                  onClick={() => void agent.openWorkspaceInFileManager(resolvedDefaultWorkspace)}
-                >
-                  打开
-                </button>
-              )}
-              {inTauri && (
-                <button
-                  type="button"
-                  className="secondary-button settings-inline-btn"
-                  onClick={() => void pickDefaultWorkspace()}
-                >
-                  更改…
-                </button>
-              )}
-              {Boolean(customDefaultWorkspace) && (
-                <button
-                  type="button"
-                  className="secondary-button settings-inline-btn"
-                  onClick={() => update("defaultWorkspace", "")}
-                >
-                  恢复默认
-                </button>
-              )}
-            </div>
+            <button type="button" className="qj-folder-path" disabled={!inTauri || !resolvedDefaultWorkspace}
+              aria-label="打开默认工作目录" title={resolvedDefaultWorkspace || "内置默认工作目录"}
+              onClick={() => void agent.openWorkspaceInFileManager(resolvedDefaultWorkspace)}>
+              <Folder size={16} /><span>{resolvedDefaultWorkspace || "内置默认工作目录"}</span>
+            </button>
+            {inTauri && <button type="button" title="更改默认工作目录" aria-label="更改默认工作目录"
+              onClick={() => void pickDefaultWorkspace()}><MoreHorizontal size={16} /></button>}
+            {customDefaultWorkspace && <button type="button" aria-label="恢复默认工作目录" title="恢复默认工作目录"
+              onClick={() => update("defaultWorkspace", "")}><RotateCcw size={15} /></button>}
           </div>
         </Row>
-        <Row title="默认外部编辑器" description="点击工作区文件跳转源码行号或外部打开项目时优先调用的编辑器">
+        <Row title="打开文件的方式" description="在外部打开源文件和项目时使用。">
           <SettingsSelect
             label="默认外部编辑器"
             value={form.defaultFileOpener}
@@ -136,14 +109,15 @@ export function GeneralPage({ form, update }: { form: AppSettings; update: Updat
             onChange={(next) => update("defaultFileOpener", next)}
           />
         </Row>
-        <Row title="桌面系统通知" description="窗口处于后台时，在任务执行完毕或需要工具授权时推送通知">
+        <Row title="执行任务时保持电脑唤醒" description="避免电脑休眠打断长时间运行的任务。">
           <SettingsSwitch
-            label="桌面通知"
-            checked={form.notificationsEnabled}
-            onChange={(value) => update("notificationsEnabled", value)}
+            label="执行任务时保持电脑唤醒"
+            checked={form.preventSleep}
+            onChange={(value) => update("preventSleep", value)}
           />
         </Row>
       </Section>
+      {inTauri && <DesktopUpdateSettings form={form} update={update} />}
     </>
   );
 }

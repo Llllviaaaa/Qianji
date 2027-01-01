@@ -214,7 +214,7 @@ export function WorkbenchPaneHeader({
             className="pid-wb-icon-btn"
             title="新建终端标签页"
             aria-label="新建终端标签页"
-            onClick={() => workbenchService?.bumpTerminalCreateNonce()}
+            onClick={() => workbenchService?.createRightTerminal()}
           >
             <Plus size={14} />
           </button>

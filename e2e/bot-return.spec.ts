@@ -1,4 +1,4 @@
-import { expect, openBotView, test } from "./fixtures.ts";
+import { enterBot, expect, openBotView, test } from "./fixtures.ts";
 
 test("a refused return and a lost receipt preserve one verified summary across reload", async ({ app, harness }, info) => {
   test.setTimeout(100_000);
@@ -31,7 +31,7 @@ test("a refused return and a lost receipt preserve one verified summary across r
     });
   });
   await app.reload();
-  await app.locator('[data-bot-nav="chat"]').click();
+  await enterBot(app);
   await openBotView(app, "spaces");
   const input = app.locator("#muse-msg-input");
   await input.fill("我想创建一个空间，关于 回传核对");
@@ -65,12 +65,12 @@ test("a refused return and a lost receipt preserve one verified summary across r
   expect(attempts[0]).toBeTruthy();
   expect(new Set(attempts).size).toBe(1);
   await app.reload();
-  await app.locator('[data-bot-nav="chat"]').click();
+  await enterBot(app);
   await expect(app.locator(".qj-sanctuary-bubble-bot").filter({ hasText: summary })).toHaveCount(1);
 });
 
 test("returning a side chat does not write to the main chat, and opening it alone makes no claim", async ({ app }) => {
-  await app.locator('[data-bot-nav="chat"]').click();
+  await enterBot(app);
   await app.getByRole("button", { name: /^新建 .+ 的会话$/ }).click();
   const row = app.getByTestId("bot-session-row");
   const open = async () => {
@@ -91,7 +91,7 @@ test("returning a side chat does not write to the main chat, and opening it alon
   await dialog.getByRole("button", { name: "确认回传" }).click();
   await expect(app.locator(".app-shell")).toHaveAttribute("data-shell-mode", "bot");
   await app.reload();
-  await app.locator('[data-bot-nav="chat"]').click();
+  await enterBot(app);
   await row.getByRole("button").first().click();
   await expect(app.locator(".qj-sanctuary-bubble-bot")).toHaveCount(1);
   await expect(app.locator(".qj-sanctuary-bubble-bot")).toContainText("检查完旁聊附件");

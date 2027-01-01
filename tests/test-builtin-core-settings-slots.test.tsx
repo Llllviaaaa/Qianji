@@ -258,9 +258,9 @@ async function mountInDom(node: ReactNode) {
   const { createRoot } = await import("react-dom/client");
   let root: Root | null = null;
   act(() => { root = createRoot(container as unknown as Element); root.render(node); });
-  cleanups.push(() => {
+  cleanups.push(async () => {
     win.clearAllTimers();
-    act(() => { root?.unmount(); });
+    await act(async () => { root?.unmount(); });
     for (const key of keys) { if (saved[key] === undefined) delete g[key]; else g[key] = saved[key]; }
   });
   return { doc, win, container };
@@ -301,7 +301,7 @@ describe("core-settings plugin & SlotOwnershipPanel", () => {
     expect(container.querySelector("[data-testid='core-settings-shell']")).toBeNull();
     expect(CORE_SETTINGS_PLUGIN_ID).toBe("core-settings");
 
-    act(() => { root.navigationService.openSettings("slots"); });
+    await act(async () => { root.navigationService.openSettings("slots"); });
 
     const shell = container.querySelector("[data-testid='core-settings-shell']");
     expect(shell).not.toBeNull();
@@ -334,7 +334,7 @@ describe("core-settings plugin & SlotOwnershipPanel", () => {
         <SlotHost slotKey="shell.modals" kind="list" scope="root" />
       </SlotKernelProvider>,
     );
-    act(() => { root.navigationService.openSettings("slots"); });
+    await act(async () => { root.navigationService.openSettings("slots"); });
 
     expect(container.querySelector("[data-testid='live-sidebar-owner']")?.textContent).toBe("beta-sidebar-view");
     expect(container.querySelector("[data-testid='slot-winner-shell.sidebar']")?.textContent).toBe("ext-sidebar-beta");
@@ -379,7 +379,7 @@ describe("core-settings plugin & SlotOwnershipPanel", () => {
         <SlotHost slotKey="shell.modals" kind="list" scope="root" />
       </SlotKernelProvider>,
     );
-    act(() => { root.navigationService.openSettings("slots"); });
+    await act(async () => { root.navigationService.openSettings("slots"); });
 
     expect(container.querySelector("[data-testid='slot-abdication-badge-shell.topbar']")?.textContent).toContain("异常退让");
     const detail = container.querySelector("[data-testid='slot-abdication-detail-shell.topbar']");
@@ -400,7 +400,7 @@ describe("core-settings plugin & SlotOwnershipPanel", () => {
         <SlotHost slotKey="shell.modals" kind="list" scope="root" />
       </SlotKernelProvider>,
     );
-    act(() => { root.navigationService.openSettings("slots"); });
+    await act(async () => { root.navigationService.openSettings("slots"); });
 
     const listRows = () => container.querySelectorAll("[data-slot-key]");
     expect(listRows().length).toBeGreaterThanOrEqual(Object.keys(CORE_SLOT_SPECS).length);
@@ -452,7 +452,7 @@ describe("core-settings plugin & SlotOwnershipPanel", () => {
     expect(safeModeCtrl.isEnabled()).toBe(false);
     expect(container.querySelector("[data-testid='slots-safe-mode-banner']")).toBeNull();
 
-    act(() => { root.navigationService.openSettings("plugins"); });
+    await act(async () => { root.navigationService.openSettings("plugins"); });
     expect(container.querySelector("[data-host-view='host.settings.plugins']")).not.toBeNull();
     expect(container.querySelector("[data-testid='plugins-slots-shortcut-section']")).not.toBeNull();
 
@@ -471,7 +471,7 @@ describe("core-settings plugin & SlotOwnershipPanel", () => {
     expect(root.navigationService.getSnapshot().settingsOpen).toBe(false);
     expect(container.querySelector("[data-testid='core-settings-shell']")).toBeNull();
 
-    act(() => { root.navigationService.openSettings("general"); });
+    await act(async () => { root.navigationService.openSettings("general"); });
     // Toggle to modal display mode so backdrop click dismisses the settings dialog.
     clickElement(container.querySelector(".settings-mode-toggle-btn"));
     act(() => { container.querySelector("[data-testid='core-settings-backdrop']")?.dispatchEvent(new MiniEvent("mousedown", { bubbles: true, cancelable: true })); });
@@ -505,7 +505,7 @@ describe("core-settings plugin & SlotOwnershipPanel", () => {
       </SlotKernelProvider>,
     );
 
-    act(() => { root.navigationService.openSettings("plugin:im-demo"); });
+    await act(async () => { root.navigationService.openSettings("plugin:im-demo"); });
     const pageBody = container.querySelector("[data-testid='im-settings-body']");
     expect(pageBody).not.toBeNull();
     const pageScope = pageBody?.parentElement;
@@ -516,7 +516,7 @@ describe("core-settings plugin & SlotOwnershipPanel", () => {
     const activePageWrap = container.querySelector("[data-active-settings-page='plugin:im-demo']");
     expect(activePageWrap?.className).toContain("is-wide");
 
-    act(() => { root.navigationService.openSettings("general"); });
+    await act(async () => { root.navigationService.openSettings("general"); });
     const sectionBody = container.querySelector("[data-testid='im-section-body']");
     expect(sectionBody).not.toBeNull();
     const sectionScope = sectionBody?.parentElement;
@@ -551,23 +551,27 @@ describe("core-settings plugin & SlotOwnershipPanel", () => {
         <SlotHost slotKey="shell.modals" kind="list" scope="root" />
       </SlotKernelProvider>,
     );
-    act(() => { root.navigationService.openSettings("avatar:models"); });
+    await act(async () => { root.navigationService.openSettings("avatar:models"); });
 
     const groups = [...container.querySelectorAll("[data-settings-nav-group]")];
-    expect(groups.map((g) => g.getAttribute("data-settings-nav-group"))).toEqual(["分身", "扩展"]);
-    expect(groups[0]?.textContent).toContain("分身模型");
-    expect(groups[0]?.textContent).toContain("分身数据");
-    expect(groups[0]?.textContent).not.toContain("IM机器人");
-    expect(groups[1]?.textContent).toContain("IM机器人");
-    expect(groups[1]?.textContent).not.toContain("分身模型");
+    expect(groups.map(group => group.getAttribute("data-settings-nav-group"))).toEqual([
+      "偏好设置", "智能体", "连接与自动化", "扩展",
+    ]);
+    expect(groups[1]?.textContent).toContain("记忆");
+    expect(groups.at(-1)?.textContent).toContain("高级功能");
+    expect(container.querySelector(".settings-navigation")?.textContent).not.toContain("分身模型");
     // The page is the open one, and it can be reached by its own id.
     expect(container.querySelector("[data-testid='avatar-models-body']")).not.toBeNull();
     expect(root.navigationService.getSnapshot().settingsPage).toBe("plugin:avatar:models");
 
-    // A section folds on its own, without folding the others.
-    clickElement(groups[0]?.querySelector(".settings-nav-group-toggle") ?? null);
-    const after = [...container.querySelectorAll("[data-settings-nav-group]")];
-    expect(after[0]?.textContent).not.toContain("分身模型");
-    expect(after[1]?.textContent).toContain("IM机器人");
+    clickElement(container.querySelector("[data-settings-page='advanced']"));
+    const sections = [...container.querySelectorAll("[data-settings-category]")];
+    const avatar = sections.find(section => section.getAttribute("data-settings-category") === "分身");
+    expect(avatar?.textContent).toContain("分身模型");
+    expect(avatar?.textContent).toContain("分身数据");
+    expect(avatar?.textContent).not.toContain("IM机器人");
+    expect(sections.some(section => section.textContent?.includes("IM机器人"))).toBe(true);
+    clickElement(avatar?.querySelector("[data-settings-destination='avatar:data']") ?? null);
+    expect(root.navigationService.getSnapshot().settingsPage).toBe("plugin:avatar:data");
   });
 });

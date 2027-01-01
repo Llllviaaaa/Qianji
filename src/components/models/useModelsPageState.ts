@@ -40,7 +40,7 @@ export function useModelsPageState(form: AppSettings, update: Update) {
   const configs = snapshot?.configs ?? NO_CONFIGS;
 
   const [query, setQuery] = useState("");
-  const [expandedId, setExpandedId] = useState<string | null | undefined>(undefined);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
   const [connecting, setConnecting] = useState<string | null>(null);
   const [check, setCheck] = useState<CheckState | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
@@ -110,7 +110,7 @@ export function useModelsPageState(form: AppSettings, update: Update) {
     return list;
   }, [availablePresets, groups, presetMap]);
 
-  const activeExpandedId = expandedId === undefined ? (entries[0]?.id ?? null) : expandedId;
+  const activeExpandedId = expandedId;
   const connectedCount = useMemo(() => providers.filter((p) => p.configured).length, [providers]);
   const hidden = useMemo(() => new Set(form.hiddenModels ?? []), [form.hiddenModels]);
   // A saved provider may still be missing a model. Wait for the refreshed catalog,

@@ -28,11 +28,15 @@
       "properties": {
         "enableMermaid": {
           "type": "boolean",
-          "description": "启用 Mermaid（流程图、时序图、类图等）交互式图表渲染"
+          "title": "Mermaid 图表",
+          "description": "显示流程图、时序图和类图等。",
+          "default": true
         },
         "enablePlantUml": {
           "type": "boolean",
-          "description": "启用 PlantUML（UML 时序图、组件图、架构图等）渲染"
+          "title": "PlantUML 图表",
+          "description": "显示 UML 时序图、组件图和架构图等。",
+          "default": true
         }
       }
     }

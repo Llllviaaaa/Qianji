@@ -1,7 +1,7 @@
 {
   "name": "smart-rewind",
   "version": "1.0.0",
-  "description": "竞品级对话与代码检查点时光机：回退消息自动回填输入框与附件、支持三态回退（对话+代码 / 仅对话 / 仅代码）、原草稿防丢暂存、一键撤销回退及双击 Esc 时间线。",
+  "description": "返回之前的消息，选择是否恢复代码改动，并保留未发送的草稿。",
   "author": "千机",
   "keywords": ["回退", "检查点"],
   "market": {
@@ -18,7 +18,7 @@
     ],
     "contributes": { "slots": ["composer.banners", "shell.overlays"], "menus": ["thread.more"] },
     "name": "智能检查点回退",
-    "description": "竞品级检查点时光机（对标 Cursor / Claude Code）：回退消息自动回填输入框与图片附件，支持「回退对话与代码 / 仅回退对话 / 仅恢复代码」三态选择、变更文件预览、未发送草稿暂存保护、一键撤销回退及双击 Esc 时间线。",
+    "description": "返回之前的消息，选择是否恢复代码改动，并保留未发送的草稿。",
     "host": "./host.ts",
     "client": "./client.tsx",
     "defaultConfig": {
@@ -33,24 +33,35 @@
       "properties": {
         "defaultMode": {
           "type": "string",
+          "title": "默认回退范围",
+          "description": "有文件快照时，可以同时恢复对话和文件。",
+          "default": "both",
           "enum": ["both", "conversation"],
-          "description": "默认回退模式：both（回退对话与代码改动）或 conversation（仅回退对话，保留代码）"
+          "enumNames": ["对话和代码", "仅对话，保留代码"]
         },
         "instantWhenClean": {
           "type": "boolean",
-          "description": "当工作区无文件改动时，点击回退按钮免确认直接回退并回填输入框"
+          "title": "没有文件改动时直接回退",
+          "description": "把原消息放回输入框。如果会覆盖未保护的草稿，仍会请你确认。",
+          "default": false
         },
         "protectDraft": {
           "type": "boolean",
-          "description": "回退填充原消息前自动暂存输入框中已有的未发送草稿，支持一键切换恢复"
+          "title": "保留未发送的草稿",
+          "description": "回退前暂存输入框里的内容，之后可以恢复。",
+          "default": true
         },
         "showUndoBanner": {
           "type": "boolean",
-          "description": "回退完成后在输入框顶部展示回退状态条与「撤销回退 / 恢复原草稿」快捷操作"
+          "title": "显示撤销提示",
+          "description": "回退后在输入框上方显示撤销按钮。关闭后仍可恢复暂存的草稿。",
+          "default": true
         },
         "doubleEscShortcut": {
           "type": "boolean",
-          "description": "启用连按两次 Esc（Esc Esc）呼出对话检查点时光机面板"
+          "title": "双击 Esc 查看历史",
+          "description": "连续按两次 Esc，选择要返回的消息。",
+          "default": true
         }
       }
     }

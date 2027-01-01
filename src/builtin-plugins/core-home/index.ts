@@ -1,8 +1,8 @@
 import type { Context, Plugin } from "@deepseek-ai/cordis";
 import { CORE_SLOT_SPECS, type CoreShellStageProps } from "@qianji/client-slots";
 import { CoreHomeHero, CoreHomeStage } from "./CoreHomePlugin";
-import { HomeTaskGuide } from "./HomeTaskGuide";
-import { SaveResultAction } from "./ProjectResults";
+import { ExampleMenuAction, HomeTaskGuide } from "./HomeTaskGuide";
+import { ComposerProjectResults, ProjectResultsMenuAction, SaveResultAction } from "./ProjectResults";
 
 export const CORE_HOME_PLUGIN_ID = "core-home";
 
@@ -29,6 +29,21 @@ export const coreHomePlugin: Plugin.Object = {
     "themeService",
   ],
   apply(ctx: Context) {
+    ctx.slots.register("composer.projectActions", {
+      id: `${CORE_HOME_PLUGIN_ID}:composer-results`,
+      order: 10,
+      component: ComposerProjectResults,
+    });
+    ctx.slots.register("workbench.moreActions", {
+      id: `${CORE_HOME_PLUGIN_ID}:project-results`,
+      order: 10,
+      component: ProjectResultsMenuAction,
+    });
+    ctx.slots.register("workbench.moreActions", {
+      id: `${CORE_HOME_PLUGIN_ID}:example`,
+      order: 20,
+      component: ExampleMenuAction,
+    });
     ctx.slots.register("conversation.message.actions", {
       id: `${CORE_HOME_PLUGIN_ID}:save-result`,
       pluginId: CORE_HOME_PLUGIN_ID,

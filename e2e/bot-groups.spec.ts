@@ -1,5 +1,5 @@
 import type { LlmRequest } from "@qianji/llm";
-import { expect, settled, test, textReply } from "./fixtures.ts";
+import { enterBot, expect, settled, test, textReply } from "./fixtures.ts";
 
 const shots = process.env.QJ_SHOTS;
 
@@ -17,8 +17,8 @@ test("a group chat: make one, the first Bot answers, @ completes a name and call
   const rail = app.getByTestId("bot-left-rail");
   const reply = app.locator(".qj-sanctuary-bubble-bot");
 
-  await app.locator('[data-bot-nav="chat"]').click();
-  await rail.getByRole("button", { name: "新建 Bot" }).click();
+  await enterBot(app);
+  await rail.getByRole("button", { name: "新建分身" }).click();
   await app.getByRole("radio", { name: "代码审查" }).click();
   harness.provider.push(textReply("你好，我是代码审查。"));
   await app.getByRole("button", { name: "创建", exact: true }).click();

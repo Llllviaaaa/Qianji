@@ -1,8 +1,8 @@
-import { expect, test, textReply, openBotView } from "./fixtures.ts";
+import { enterBot, expect, test, textReply, openBotView } from "./fixtures.ts";
 
 test.beforeEach(async ({ app }) => {
   await app.setViewportSize({ width: 1440, height: 900 });
-  await app.locator('[data-bot-nav="chat"]').click();
+  await enterBot(app);
   await expect(app.locator(".app-shell")).toHaveAttribute("data-shell-mode", "bot");
 });
 
@@ -40,7 +40,7 @@ test("Bot keeps main/side drafts, quotes and uploads separate across switches", 
   await expect(attachment).toHaveCount(0);
   await expect(quote).toHaveCount(0);
   await composer.fill("独立旁聊草稿");
-  await app.locator('[data-bot-nav="chat"]').click();
+  await enterBot(app);
   await expect(composer).toHaveValue("仅主聊可见的草稿");
   await expect(attachment).toBeVisible();
   await expect(quote).toBeVisible();
@@ -51,7 +51,7 @@ test("Bot keeps main/side drafts, quotes and uploads separate across switches", 
   await composer.press("Enter");
   await expect(app.locator(".qj-sanctuary-bubble-bot").last()).toContainText("旁聊已收到");
   await expect(composer).toHaveValue("");
-  await app.locator('[data-bot-nav="chat"]').click();
+  await enterBot(app);
   await expect(composer).toHaveValue("仅主聊可见的草稿");
   await expect(attachment).toBeVisible();
   await expect(quote).toBeVisible();
@@ -88,7 +88,7 @@ test("Bot feedback is stored only locally and can be reopened after a reload", a
   await app.getByRole("button", { name: "保存到本机" }).click();
   await expect(app.getByText("本机记录（1）")).toBeVisible();
   await app.reload();
-  await app.locator('[data-bot-nav="chat"]').click();
+  await enterBot(app);
   await openIssue();
   await app.locator(".qj-muse-compact-modal details summary").click();
   await expect(app.getByText("回归样本，仅限本机", { exact: true })).toBeVisible();

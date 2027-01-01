@@ -6,8 +6,26 @@ import {
   groupSessionsByTimeBucket,
   sortSidebarSessions,
   visibleProjectSessions,
+  withActiveProject,
 } from "../src/builtin-plugins/core-sidebar/sidebarHelpers";
 import type { ProjectConfig, SessionInfo } from "../src/types";
+
+test("a selected empty project is present before the first chat without changing the project catalog", () => {
+  const stored: ProjectConfig[] = [];
+  const cwd = "D:/day/明川相册";
+  const rows = withActiveProject(stored, cwd);
+  const groups = (query: string) => buildSidebarProjectGroups({ projects: rows, sessions: [], pinnedFiles: [], query });
+  assert.deepEqual(groups(""), [[cwd, []]]);
+  assert.deepEqual(groups("明川"), [[cwd, []]]);
+  assert.deepEqual(groups("not-found"), []);
+  assert.deepEqual(stored, []);
+  assert.equal(withActiveProject(rows, "d:\\day\\明川相册\\"), rows);
+  assert.equal(withActiveProject(stored, ""), stored);
+  assert.equal(withActiveProject(stored, "D:/profile/qianji/quick-chat"), stored);
+  const removed = [{ path: cwd, name: "归档相册", pinned: false, hidden: true }];
+  assert.equal(withActiveProject(removed, cwd), removed);
+  assert.deepEqual(buildSidebarProjectGroups({ projects: removed, sessions: [], pinnedFiles: [], query: "" }), []);
+});
 
 test("sidebar session recency sorting and fixed project order", () => {
   function session(file: string, cwd: string, updatedAt: number): SessionInfo {

@@ -1,7 +1,8 @@
 import type { Context } from "@deepseek-ai/cordis";
 import { showToast, useFrontendService, usePluginConfig } from "@qianji/client";
 import { useSlotScope } from "@qianji/client-slots";
-import { Link2, Quote, Share2 } from "lucide-react";
+import { useId, useRef } from "react";
+import { Ellipsis, Link2, Quote, Share2 } from "lucide-react";
 
 export const name = "message-actions";
 export const inject = ["slots"];
@@ -25,6 +26,8 @@ function AssistantMessageTools({
   messageId: string;
   contentText: string;
 }) {
+  const menuId = useId();
+  const menu = useRef<HTMLDivElement>(null);
   const cfg = usePluginConfig<MessageActionsConfig>("message-actions", DEFAULT_CONFIG);
   const { sessionId } = useSlotScope();
   const composer = useFrontendService("composerService");
@@ -52,8 +55,10 @@ function AssistantMessageTools({
   const anchorMessage = () => {
     const node = document.getElementById(`message-${messageId}`);
     node?.scrollIntoView({ behavior: "smooth", block: "center" });
-    const base = window.location.href.split("#")[0] ?? "";
-    const url = `${base}#message-${messageId}`;
+    const address = new URL(window.location.href);
+    address.searchParams.delete("token");
+    address.hash = "message-" + messageId;
+    const url = address.href;
     void navigator.clipboard
       .writeText(url)
       .then(() => showToast("已复制消息定位", "info"))
@@ -73,23 +78,38 @@ function AssistantMessageTools({
     composer.prefill([previous, `${excerpt}\n\n请基于以上内容继续说明：`].filter(Boolean).join("\n\n"), sessionId);
   };
 
+  if (!enableShare && !enablePermalink && !enableQuoteReply) return null;
   return (
     <>
-      {enableShare && (
-        <button type="button" className="dshc-action" title="分享" aria-label="分享" onClick={shareContent}>
-          <Share2 size={15} strokeWidth={1.25} />
-        </button>
-      )}
-      {enablePermalink && (
-        <button type="button" className="dshc-action" title="定位此消息" aria-label="定位此消息" onClick={anchorMessage}>
-          <Link2 size={15} strokeWidth={1.25} />
-        </button>
-      )}
-      {enableQuoteReply && (
-        <button type="button" className="dshc-action" title="引用追问" aria-label="引用追问" onClick={quoteReply}>
-          <Quote size={14} strokeWidth={1.4} />
-        </button>
-      )}
+      <button type="button" className="dshc-action" title="更多操作" aria-label="更多操作"
+        popoverTarget={menuId} onClick={event => {
+          const panel = menu.current;
+          if (!panel) return;
+          const rect = event.currentTarget.getBoundingClientRect();
+          panel.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - 184)) + "px";
+          const above = rect.bottom + 156 > window.innerHeight;
+          panel.style.top = above ? "auto" : rect.bottom + 5 + "px";
+          panel.style.bottom = above ? window.innerHeight - rect.top + 5 + "px" : "auto";
+        }}>
+        <Ellipsis size={16} strokeWidth={1.7} />
+      </button>
+      <div id={menuId} ref={menu} popover="auto" className="qj-message-more" role="group" aria-label="消息操作"
+        data-contain-focus="true"
+        onToggle={(event: { newState: string }) => { if (event.newState === "open") menu.current?.querySelector("button")?.focus(); }}
+        onClick={event => {
+          if (event.target instanceof Element && event.target.closest("button")) menu.current?.hidePopover();
+        }}
+        onKeyDown={event => {
+          if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+          event.preventDefault();
+          const choices = Array.from(menu.current?.querySelectorAll("button") ?? []);
+          const index = choices.findIndex(item => item === event.target);
+          choices[(index + (event.key === "ArrowUp" ? -1 : 1) + choices.length) % choices.length]?.focus();
+        }}>
+        {enableQuoteReply && <button type="button" onClick={quoteReply}><Quote size={15} />引用追问</button>}
+        {enableShare && <button type="button" onClick={shareContent}><Share2 size={15} />分享</button>}
+        {enablePermalink && <button type="button" onClick={anchorMessage}><Link2 size={15} />定位此消息</button>}
+      </div>
     </>
   );
 }

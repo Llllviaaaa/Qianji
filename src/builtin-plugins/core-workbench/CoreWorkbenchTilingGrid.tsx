@@ -49,6 +49,7 @@ import {
 } from "./tilingHelpers";
 import { useElementWidth } from "./useElementWidth";
 import { WorkbenchPaneHeader } from "./WorkbenchPaneHeader";
+import { WorkbenchTabs } from "./WorkbenchTabs";
 
 interface ActivePaneDrag {
   readonly sourceId: string;
@@ -99,6 +100,10 @@ export function CoreWorkbenchTilingGrid({
   const rawOpenPanes = propOpenPanes ?? workbench?.openPanes ?? [];
   const activePanes = filterRegisteredPanes(rawOpenPanes, registry);
   const availablePanes = listAvailableWorkbenchPanes(registry, activePanes);
+  const tiled = Boolean(workbench?.tiled);
+  const requested = workbench?.activeTab ?? "files";
+  const current = ["editor", "code"].includes(requested) ? "files" : requested;
+  const active = activePanes.includes(current) ? current : activePanes[0] ?? "";
   const maximizedPaneId = propMaximizedPaneId !== undefined ? propMaximizedPaneId : (workbench?.maximizedPaneId ?? null);
   const rightMaximized = workbench?.rightMaximized ?? false;
   const inspectorOpen = workbench?.inspectorOpen ?? false;
@@ -110,7 +115,6 @@ export function CoreWorkbenchTilingGrid({
 
   const [terminalVisited, setTerminalVisited] = useState(false);
   const [sideChatVisited, setSideChatVisited] = useState(false);
-  const [prevSessionFile, setPrevSessionFile] = useState<string | null>(sessionFile);
   const [dragState, setDragState] = useState<ActivePaneDrag | null>(null);
   const [switcherId, setSwitcherId] = useState<string | null>(null);
   const gridRef = useRef<HTMLDivElement | null>(null);
@@ -124,12 +128,6 @@ export function CoreWorkbenchTilingGrid({
 
   if (activePanes.includes("terminal") && !terminalVisited) setTerminalVisited(true);
   if (activePanes.includes("side-chat") && !sideChatVisited) setSideChatVisited(true);
-  if (prevSessionFile !== sessionFile) {
-    setPrevSessionFile(sessionFile);
-    if (!activePanes.includes("side-chat") && sideChatVisited) {
-      setSideChatVisited(false);
-    }
-  }
 
   useEffect(() => () => {
     dragCleanupRef.current?.();
@@ -141,7 +139,7 @@ export function CoreWorkbenchTilingGrid({
   const tileLayout = computeTileLayout(tooNarrow && effectiveTree !== null ? stackTree(effectiveTree) : effectiveTree);
   const isPaneMaximized = maximizedPaneId !== null && activePanes.includes(maximizedPaneId);
   const fullMaximized = rightMaximized || isPaneMaximized;
-  const visibleMaximizedId = isPaneMaximized
+  const visibleMaximizedId = !tiled ? active : isPaneMaximized
     ? maximizedPaneId
     : fullMaximized && activePanes.length > 0
       ? (activePanes[0] ?? null)
@@ -153,7 +151,7 @@ export function CoreWorkbenchTilingGrid({
   const occupied = typeof window === "undefined" ? 0 : Math.max(0, window.innerWidth - surfaceWidth);
   const sidebarWidth = navigation?.sidebarVisible ? Math.min(occupied, navigation.sidebarWidth) : 0;
   const split = splitAction(tileLayout.hasHorizontalSplit, surfaceWidth, sidebarWidth);
-  const splitControl = activePanes.length === 2 && !fullMaximized ? (
+  const splitControl = tiled && activePanes.length === 2 && !fullMaximized ? (
     <button
       type="button"
       className="pid-wb-icon-btn"
@@ -300,12 +298,17 @@ export function CoreWorkbenchTilingGrid({
 
   return (
     <>
+      {workbench && workbenchService && activePanes.length > 0 && (
+        <WorkbenchTabs cwd={cwd} active={active} panes={activePanes} available={availablePanes}
+          service={workbenchService} state={workbench} tiled={tiled} />
+      )}
       <div
         ref={attachGrid}
         className="pid-wb-panes-grid"
         hidden={activePanes.length === 0}
         data-pane-count={activePanes.length}
-        data-has-horizontal-split={tileLayout.hasHorizontalSplit ? "true" : "false"}
+        data-layout={tiled ? "tiles" : "tabs"}
+        data-has-horizontal-split={tiled && tileLayout.hasHorizontalSplit ? "true" : "false"}
       >
         {visibleMaximizedId === null && tileLayout.sashes.map((sash) => {
           const isHorizontal = sash.direction === "horizontal";
@@ -342,7 +345,7 @@ export function CoreWorkbenchTilingGrid({
 
           return (
             <section
-              key={paneId}
+              key={paneId === "terminal" || paneId === "side-chat" ? paneId : `${workbench?.sessionScope}:${paneId}`}
               className={`pid-wb-grid-pane${dropZone !== null ? ` drop-${dropZone}` : ""}${isDragging ? " is-dragging" : ""}`}
               data-pane-id={paneId}
               aria-label={title}
@@ -354,7 +357,7 @@ export function CoreWorkbenchTilingGrid({
                   <span className="pid-wb-drop-badge">{DROP_ZONE_LABELS[dropZone]}</span>
                 </div>
               )}
-              {paneId !== "preview" && (
+              {tiled && paneId !== "preview" && (
                 <WorkbenchPaneHeader
                   paneId={paneId}
                   title={title}
@@ -377,7 +380,7 @@ export function CoreWorkbenchTilingGrid({
               <div
                 className="pid-wb-pane-content"
                 onPointerDown={
-                  paneId === "preview"
+                  tiled && paneId === "preview"
                     ? (event) => {
                         const target = event.target instanceof Element ? event.target : null;
                         if (target !== null && target.closest(".pid-wb-preview-bar") !== null) {
@@ -393,10 +396,10 @@ export function CoreWorkbenchTilingGrid({
                     cwd,
                     sessionFile,
                     paneId,
-                    active: visible,
+                    active: visible && (workbench?.rightOpen ?? true),
                     maximized: paneMaximized,
                     onClose: () => workbenchService?.closePane(paneId),
-                    ...(paneId === "preview"
+                    ...(tiled && paneId === "preview"
                       ? {
                           paneControls: (
                             <>

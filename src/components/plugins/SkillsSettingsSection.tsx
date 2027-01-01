@@ -1,7 +1,9 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { SkillInfo, SkillScope } from "@qianji/protocol";
-import { Check, Eye, FileText, FolderOpen, Play, Plus, RefreshCw, Trash2, X } from "lucide-react";
+import { Braces, Check, CodeXml, FileSearch, FolderOpen, Play, Plus, RefreshCw, Trash2, X } from "lucide-react";
+import { SettingsTools } from "../settings/SettingsTools";
+import { builtinCopy, scopeBadgeLabel } from "./skillPresentation";
 import { useSkillEditor } from "./useSkillEditor";
 import { agent } from "../../lib/agent";
 import { describeError } from "../../lib/errors";
@@ -15,23 +17,16 @@ type ScopeFilter = "all" | SkillScope;
 export interface SkillsSettingsSectionProps {
   cwd: string;
   search: string;
+  scopeFilter: ScopeFilter;
   onNotify: (notice: { kind: "success" | "error"; text: string } | null) => void;
   onCloseSettings?: () => void;
 }
 
 const NO_SKILLS: SkillInfo[] = [];
 
-function scopeBadgeLabel(scope: SkillScope, readOnly?: boolean, pluginId?: string): string {
-  if (pluginId) return `插件 · ${pluginId}`;
-  if (scope === "builtin") return "内置只读";
-  if (scope === "project") return "项目级";
-  return readOnly ? "全局只读" : "全局用户";
-}
-
-export function SkillsSettingsSection({ cwd, search, onNotify, onCloseSettings }: SkillsSettingsSectionProps) {
+export function SkillsSettingsSection({ cwd, search, onNotify, onCloseSettings, scopeFilter }: SkillsSettingsSectionProps) {
   const queryClient = useQueryClient();
   const inTauri = isTauriDesktop();
-  const [scopeFilter, setScopeFilter] = useState<ScopeFilter>("all");
   const [creating, setCreating] = useState(false);
   const [createScope, setCreateScope] = useState<"user" | "project">("user");
   const [createName, setCreateName] = useState("");
@@ -47,19 +42,12 @@ export function SkillsSettingsSection({ cwd, search, onNotify, onCloseSettings }
   const skills = skillsQuery.data ?? NO_SKILLS;
   const needle = search.trim().toLowerCase().replace(/^\/skill(?:\s*:\s*|\s+|$)/, "");
 
-  const counts = useMemo(() => {
-    const base = { all: skills.length, builtin: 0, user: 0, project: 0 };
-    for (const s of skills) {
-      base[s.scope] += 1;
-    }
-    return base;
-  }, [skills]);
-
   const filtered = useMemo(() => {
     return skills.filter((item) => {
+      const display = builtinCopy(item);
       if (scopeFilter !== "all" && item.scope !== scopeFilter) return false;
       if (needle === "") return true;
-      return `${item.name} ${item.description} ${item.pluginId ?? ""} ${item.path}`.toLowerCase().includes(needle);
+      return `${item.name} ${item.description} ${display?.label ?? ""} ${display?.description ?? ""} ${item.pluginId ?? ""} ${item.path}`.toLowerCase().includes(needle);
     });
   }, [skills, scopeFilter, needle]);
 
@@ -145,7 +133,9 @@ export function SkillsSettingsSection({ cwd, search, onNotify, onCloseSettings }
   }
 
   return (
-    <div className="skills-panel" onKeyDown={event => {
+    <div className="skills-panel"
+      data-settings-dirty={editor.dirty || (creating && !!(createName || createDesc)) || undefined}
+      onKeyDown={event => {
       if (event.key !== "Escape" || event.nativeEvent.isComposing || editor.dialog) return;
       if (!confirmDeletePath && !editor.path && !creating) return;
       event.preventDefault();
@@ -158,54 +148,30 @@ export function SkillsSettingsSection({ cwd, search, onNotify, onCloseSettings }
     }}>
       {editor.dialog}
       {needle && <div role="status">匹配 {filtered.length} / {skills.length} 个技能</div>}
+      <SettingsTools>
+        <button type="button" className="primary-button qj-skill-new" disabled={busy}
+          aria-expanded={creating} onClick={() => {
+            if (creating && (createName || createDesc)) {
+              onNotify({ kind: "error", text: "新技能尚未保存，请完成创建或点击取消。" });
+              return;
+            }
+            setCreating(!creating);
+          }}>
+          <Plus size={16} />{creating ? "收起表单" : "添加技能"}
+        </button>
+      </SettingsTools>
       <div className="skills-toolbar">
-        <div className="skills-filter-pills" role="tablist" aria-label="技能来源筛选">
-          {([
-            { id: "all", label: "全部", count: counts.all },
-            { id: "builtin", label: "内置规范", count: counts.builtin },
-            { id: "user", label: "全局用户", count: counts.user },
-            { id: "project", label: "当前项目", count: counts.project },
-          ] as const).map((pill) => (
-            <button
-              key={pill.id}
-              type="button"
-              role="tab"
-              aria-selected={scopeFilter === pill.id}
-              className={scopeFilter === pill.id ? "active" : ""}
-              onClick={() => setScopeFilter(pill.id)}
-            >
-              {pill.label}
-              <span>{pill.count}</span>
-            </button>
-          ))}
-        </div>
-
+        <h2>可用技能</h2>
         <div className="skills-toolbar-actions">
-          <button
-            type="button"
-            className="secondary-button"
-            disabled={busy}
-            onClick={() => void skillsQuery.refetch()}
-          >
-            <RefreshCw size={13} />
-            <span>刷新</span>
-          </button>
-          <button
-            type="button"
-            className="primary-button"
-            disabled={busy}
-            onClick={() => setCreating((v) => !v)}
-          >
-            <Plus size={13} />
-            <span>新建技能</span>
-          </button>
+          <button type="button" className="icon-button" aria-label="刷新技能" title="刷新技能" disabled={busy}
+            onClick={() => void skillsQuery.refetch()}><RefreshCw size={14} /></button>
         </div>
       </div>
 
       {creating && (
         <div className="skills-create-card">
           <header>
-            <strong>新建渐进式技能包（SKILL.md）</strong>
+            <strong>新建技能</strong>
             <button type="button" className="icon-button" aria-label="关闭新建技能" onClick={() => setCreating(false)}>
               <X size={14} />
             </button>
@@ -214,30 +180,30 @@ export function SkillsSettingsSection({ cwd, search, onNotify, onCloseSettings }
             <button
               type="button"
               className={createScope === "user" ? "active" : ""}
+              aria-pressed={createScope === "user"}
               onClick={() => setCreateScope("user")}
             >
-              全局技能（~/.qianji/skills）
+              所有项目
             </button>
             <button
               type="button"
               disabled={cwd.trim() === ""}
               className={createScope === "project" ? "active" : ""}
+              aria-pressed={createScope === "project"}
               onClick={() => setCreateScope("project")}
             >
-              项目技能（.qianji/skills）
+              仅当前项目
             </button>
           </div>
           <div className="skills-create-grid">
-            <input
-              placeholder="技能标识符，例如 repo-audit"
-              value={createName}
-              onChange={(event) => setCreateName(event.target.value)}
-            />
-            <input
-              placeholder="一句话触发描述（注入系统提示词摘要）"
-              value={createDesc}
-              onChange={(event) => setCreateDesc(event.target.value)}
-            />
+            <label className="qj-field">
+              <span>技能名称</span>
+              <input placeholder="例如 repo-audit" value={createName} onChange={event => setCreateName(event.target.value)} />
+            </label>
+            <label className="qj-field">
+              <span>技能用途</span>
+              <input placeholder="什么时候用这个技能？" value={createDesc} onChange={event => setCreateDesc(event.target.value)} />
+            </label>
           </div>
           <footer>
             <button type="button" className="secondary-button" onClick={() => setCreating(false)}>
@@ -257,10 +223,12 @@ export function SkillsSettingsSection({ cwd, search, onNotify, onCloseSettings }
       )}
 
       {filtered.length === 0 ? (
-        <div className="plugins-empty">当前筛选下暂无匹配的技能包。</div>
+        <div className="plugins-empty">没有匹配的技能。换个关键词，或切换到「全部」。</div>
       ) : (
         <div className="skills-list">
           {filtered.map((skill) => {
+            const display = builtinCopy(skill);
+            const Icon = skill.scope === "project" ? CodeXml : skill.scope === "builtin" ? Braces : FileSearch;
             const isReadOnly = skill.readOnly === true || skill.scope === "builtin";
             const isOpen = editor.path === skill.path;
             return (
@@ -271,35 +239,37 @@ export function SkillsSettingsSection({ cwd, search, onNotify, onCloseSettings }
                 data-skill-scope={skill.scope}
               >
                 <div className="skill-item-main">
+                  <span className="qj-service-symbol" data-scope={skill.scope}><Icon size={20} /></span>
                   <div className="skill-item-info">
                     <div className="skill-item-title-row">
-                      <strong>{skill.name}</strong>
-                      <span className={`skill-scope-badge${skill.scope === "project" ? " project" : ""}`}>
-                        {scopeBadgeLabel(skill.scope, skill.readOnly, skill.pluginId)}
-                      </span>
-                      <span className="skill-slash-tag">/skill:{skill.name}</span>
+                      <strong>{display?.label ?? skill.name}</strong>
+                      {isOpen && <span className="skill-slash-tag">/skill:{skill.name}</span>}
                       {!skill.enabled && <span className="skill-disabled-badge">已停用</span>}
                     </div>
-                    <p className="skill-item-desc">{skill.description}</p>
-                    <span className="skill-item-path">{skill.path}</span>
+                    <p className="skill-item-desc">{display?.description ?? skill.description}</p>
+                    {isOpen && <span className="skill-item-path">{skill.path}</span>}
                   </div>
 
                   <div className="skill-item-actions">
+                    <span className="skill-scope-badge" title={scopeBadgeLabel(skill.scope, skill.readOnly, skill.pluginId)}>
+                      {scopeBadgeLabel(skill.scope, skill.readOnly, skill.pluginId)}
+                    </span>
                     {skill.enabled && (
                       <button
                         type="button"
-                        className="plugin-primary-btn"
+                        className="secondary-button"
                         title={`将 /skill:${skill.name} 放到输入框开头，保留已有文字`}
+                        disabled={editor.dirty || (creating && !!(createName || createDesc))}
                         onClick={() => {
                           insertComposerText(`/skill:${skill.name} `, "skill");
                           onCloseSettings?.();
                         }}
                       >
-                        <Play size={12} />
+                        <Play size={14} />
                         <span>使用</span>
                       </button>
                     )}
-                    {inTauri && skill.path.trim() !== "" && (
+                    {isOpen && inTauri && skill.path.trim() !== "" && (
                       <button
                         type="button"
                         className="plugin-ghost-btn"
@@ -315,8 +285,7 @@ export function SkillsSettingsSection({ cwd, search, onNotify, onCloseSettings }
                       disabled={busy}
                       onClick={() => { setConfirmDeletePath(null); editor.switchTo(isOpen ? null : skill.path); }}
                     >
-                      {isReadOnly ? <Eye size={12.5} /> : <FileText size={12.5} />}
-                      <span>{isOpen ? "收起" : isReadOnly ? "查看" : "编辑"}</span>
+                      <span>{isOpen ? "收起" : isReadOnly ? "详情" : "编辑"}</span>
                     </button>
                     <button
                       type="button"

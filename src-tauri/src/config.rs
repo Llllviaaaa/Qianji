@@ -72,6 +72,16 @@ pub(crate) struct AppSettings {
     pub(crate) notify_on_completion: bool,
     pub(crate) notify_on_approval: bool,
     pub(crate) notify_only_when_unfocused: bool,
+    #[serde(default)]
+    pub(crate) notify_show_task_name: bool,
+    #[serde(default)]
+    pub(crate) notify_approval_sound: bool,
+    #[serde(default = "default_true")]
+    pub(crate) notify_on_interrupt: bool,
+    #[serde(default = "default_true")]
+    pub(crate) show_context_usage: bool,
+    #[serde(default)]
+    pub(crate) quick_task_model: String,
     pub(crate) theme: String,
     pub(crate) pet_enabled: bool,
     pub(crate) pet_character: String,
@@ -139,6 +149,10 @@ pub(crate) struct AppSettings {
     pub(crate) bot_remote_work_dir: String,
     #[serde(default)]
     pub(crate) bot_workspace_dir: String,
+    #[serde(default)]
+    pub(crate) default_bot_id: String,
+    #[serde(default = "default_true")]
+    pub(crate) show_bot_name: bool,
     #[serde(default)]
     pub(crate) bot_storage_dir: String,
     pub(crate) close_to_tray_in_bot_mode: bool,
@@ -293,6 +307,11 @@ impl Default for AppSettings {
             notify_on_completion: true,
             notify_on_approval: true,
             notify_only_when_unfocused: true,
+            notify_show_task_name: false,
+            notify_approval_sound: false,
+            notify_on_interrupt: true,
+            show_context_usage: true,
+            quick_task_model: String::new(),
             theme: "light".to_string(),
             pet_enabled: false,
             pet_character: "cat".to_string(),
@@ -355,6 +374,8 @@ impl Default for AppSettings {
             bot_remote_user: String::new(),
             bot_remote_work_dir: "~/.qianji-vm".to_string(),
             bot_workspace_dir: String::new(),
+            default_bot_id: String::new(),
+            show_bot_name: true,
             bot_storage_dir: String::new(),
             close_to_tray_in_bot_mode: true,
             archived_sessions: Vec::new(),

@@ -14,10 +14,9 @@ test("研究员月底回查并修正第一周的项目约定，不改全局偏�
   const days = Array.from({ length: 30 }, (_, i) => "第 " + (i + 1) + " 天 · " + (i === 2 ? old : "样本 " + (i + 1)));
   const initial = days.join("\r\n") + "\n";
   writeFileSync(file, initial);
-  await app.getByRole("button", { name: "设置" }).click();
-  await app.locator(".settings-nav-scroll").getByRole("button", { name: "插件" }).click();
-  const card = app.locator('article[data-plugin-id="memory"]');
-  await card.getByRole("button", { name: "配置", exact: true }).click();
+  await app.getByRole("button", { name: "设置", exact: true }).click();
+  await app.locator(".settings-nav-scroll").getByRole("button", { name: "记忆", exact: true }).click();
+  const card = app.locator('article[data-feature-id="memory"]');
   const project = card.getByRole("region", { name: "项目记忆管理" });
   const global = card.getByRole("region", { name: "全局记忆管理" });
   await project.getByRole("button", { name: "查看项目记忆" }).click();

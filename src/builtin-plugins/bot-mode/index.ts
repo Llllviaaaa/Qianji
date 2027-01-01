@@ -49,7 +49,7 @@ export const botModePlugin: Plugin.Object = {
 
     // The Bot's settings are pages of the app's Settings, under 分身.
     registerBotSettingsPages(ctx, BOT_ENTRY_PLUGIN_ID, BotSettingsPage);
-    // Which plugins the Bot uses is set on the app's 插件 page, under the app's own plugin list.
+    // Keep a shortcut from the shared plugin catalog to the Bot’s dedicated page.
     ctx.slots.register("settings.sections", {
       id: `${BOT_ENTRY_PLUGIN_ID}:settings:plugins`,
       pluginId: BOT_ENTRY_PLUGIN_ID,
@@ -123,7 +123,7 @@ export const botModePlugin: Plugin.Object = {
       id: `${BOT_ENTRY_PLUGIN_ID}:toggle-sidebar`,
       pluginId: BOT_ENTRY_PLUGIN_ID,
       key: "Ctrl+J",
-      label: "折叠或展开所有 Bot 的会话",
+      label: "折叠或展开所有分身的对话",
       allowInEditable: true,
       when: (sc) => isBotActive() && !sc.inTerminal,
       run: () => toggleAllBotFolds(),

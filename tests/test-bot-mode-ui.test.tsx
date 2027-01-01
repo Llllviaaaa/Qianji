@@ -421,7 +421,7 @@ describe("Bot Mode Frontend Microkernel & 1:1 Muse Integration", () => {
     // 9-tab Settings: General Workspace, Virtual Server Storage, & Muse/GrokBot Connectors Directory
     openBotModal("settings", "general");
     const generalHtml = harness.renderHtml();
-    expect(generalHtml).toContain("分身主工作区目录 (/workspace)");
+    expect(generalHtml).toContain("分身工作目录");
 
     openBotModal("settings", "server");
     const localServerHtml = harness.renderHtml();
@@ -429,7 +429,7 @@ describe("Bot Mode Frontend Microkernel & 1:1 Muse Integration", () => {
     expect(localServerHtml).toContain('data-bot-settings-current="server"');
     expect(localServerHtml).toContain("分身");
     expect(localServerHtml).toContain("运行环境");
-    expect(localServerHtml).toContain("Bot 的运行环境");
+    expect(localServerHtml).toContain("分身的运行环境");
     expect(localServerHtml).toContain('data-testid="vserver-manage-btn"');
     expect(localServerHtml).toContain("这台电脑");
     expect(localServerHtml).toContain("沙箱模式");
@@ -464,10 +464,9 @@ describe("Bot Mode Frontend Microkernel & 1:1 Muse Integration", () => {
 
     openBotModal("settings", "plugins");
     const botPluginsHtml = harness.renderHtml();
-    // The Bot's plugin sharing is a section of the app's 插件 page, not a page under 分身.
-    expect(botPluginsHtml).toContain('data-testid="bot-plugins-settings-section"');
+    expect(botPluginsHtml).toContain('data-bot-settings-current="plugins"');
     expect(botPluginsHtml).toContain('data-testid="bot-plugins-settings-pane"');
-    expect(botPluginsHtml).toContain("在分身中使用");
+    expect(botPluginsHtml).toContain("分身插件");
 
     // Unconnected view has 1-click 连接 CTA and zero inline credential input boxes
     openBotConnector("github");
@@ -509,12 +508,12 @@ describe("Bot Mode Frontend Microkernel & 1:1 Muse Integration", () => {
     const customMcpHtml = harness.renderHtml();
     expect(customMcpHtml).toContain('data-testid="bot-custom-mcp-sheet"');
     expect(customMcpHtml).toContain("添加自定义 MCP 服务器");
-    expect(customMcpHtml).toContain("OAuth 2.1 自动网页授权");
+    expect(customMcpHtml).toContain("浏览器登录 (OAuth 2.1)");
 
     // The Bot's pages sit in the app's Settings under 分身, with one sidebar and no window of their own.
     const pageSettingsHtml = harness.renderHtml();
-    expect(pageSettingsHtml).toContain('data-settings-nav-group="分身"');
-    expect(pageSettingsHtml).toContain("返回应用");
+    expect(pageSettingsHtml).toContain('data-settings-nav-group="连接与自动化"');
+    expect(pageSettingsHtml).toContain("返回工作区");
     expect(pageSettingsHtml).not.toContain("qj-bset-shell");
 
     // Origin-aware breadcrumbs & reversible sub-modals

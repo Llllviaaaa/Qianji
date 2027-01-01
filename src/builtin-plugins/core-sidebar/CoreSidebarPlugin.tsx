@@ -66,8 +66,9 @@ function CoreSidebarList({
   renderSlot,
   renderFactory,
   preview,
-}: Pick<CoreSidebarRootProps, "ctx" | "renderSlot" | "renderFactory"> & { readonly preview: boolean }) {
-  const navigationService = useFrontendService("navigationService", ctx);
+  showBots,
+}: Pick<CoreSidebarRootProps, "ctx" | "renderSlot" | "renderFactory"> & { readonly preview: boolean; readonly showBots: boolean }) {
+  const navigation = useFrontendService("navigationService", ctx);
   const sessionSnap = useSessionState(ctx);
   const workspaceSnap = useWorkspaceState(ctx);
   const botStage = useBotStageOpen(ctx);
@@ -85,17 +86,16 @@ function CoreSidebarList({
       data-slot="sidebar"
       data-sidebar-mode={preview ? "preview" : "pinned"}
     >
-      <div className="pid-sidebar-top">
-        {renderSlot("sidebar.header", {
-          cwd,
-          onNewTask: () => navigationService?.navigate({ kind: "home", workspace: cwd }),
-        })}
+      {preview && <div className="pid-sidebar-top">
         <CoreSidebarNewSession ctx={ctx} cwd={cwd} />
-      </div>
+        {renderSlot("sidebar.header", { cwd, onNewTask: () => navigation?.navigate({ kind: "home", workspace: cwd }) })}
+      </div>}
 
       {/* One viewport: the Bot scrolls away first, then the session list scrolls. */}
       <div ref={scrollRef} className="pid-sidebar-scroll-area">
-        {renderFactory("bot.rail", { active: botStage })}
+        <div className="qj-roster-section" hidden={!showBots}>
+          {renderFactory("bot.rail", { active: botStage })}
+        </div>
 
         <div className="pid-sidebar-region">
           {renderSlot("sidebar.threads", {
@@ -138,6 +138,15 @@ export function CoreSidebarRoot(props: CoreSidebarRootProps) {
   const listOpen = props.listOpen ?? true;
   const preview = listOpen && props.visible === false;
 
+  const botStage = useBotStageOpen(ctx);
+  const canShowBots = (slotsRegistry?.getFactoryCandidates("bot.rail").length ?? 0) > 0;
+  const [roster, setRoster] = useState<boolean | null>(() => {
+    try {
+      const saved = window.sessionStorage.getItem("qianji.sidebar.roster");
+      return saved === null ? null : saved === "open";
+    } catch { return null; }
+  });
+  const showBots = roster ?? botStage;
   const [moreAt, setMoreAt] = useState<SidebarMenuPlacement | null>(null);
   const closeMore = useCallback(() => setMoreAt(null), []);
   useEffect(() => navigationService?.onSidebarCommand((command) => {
@@ -160,15 +169,28 @@ export function CoreSidebarRoot(props: CoreSidebarRootProps) {
     >
       <CoreSidebarRail
         ctx={ctx}
+        header={listOpen && !preview && <div className="pid-sidebar-top">
+          <CoreSidebarNewSession ctx={ctx} cwd={cwd} />
+          {renderSlot("sidebar.header", { cwd, onNewTask: () => navigationService?.navigate({ kind: "home", workspace: cwd }) })}
+        </div>}
+        showBots={showBots}
+        onToggleBots={canShowBots ? () => {
+          if (!listOpen) navigationService?.emitSidebarCommand({ type: "toggle-request" });
+          const open = !listOpen || !showBots;
+          setRoster(open);
+          try { window.sessionStorage.setItem("qianji.sidebar.roster", open ? "open" : "closed"); }
+          catch { /* The disclosure still works when storage is unavailable. */ }
+        } : undefined}
         renderSlot={renderSlot}
         slotProps={navProps}
         moreOpen={moreAt !== null}
         onToggleMore={toggleMore}
-      />
-
-      {listOpen && (
-        <CoreSidebarList ctx={ctx} renderSlot={renderSlot} renderFactory={renderFactory} preview={preview} />
-      )}
+      >
+        {listOpen && !preview && <CoreSidebarList ctx={ctx} renderSlot={renderSlot} renderFactory={renderFactory}
+          showBots={showBots} preview={false} />}
+      </CoreSidebarRail>
+      {preview && <CoreSidebarList ctx={ctx} renderSlot={renderSlot} renderFactory={renderFactory}
+        showBots={showBots} preview />}
 
       {moreAt !== null && (
         <CoreSidebarMoreMenu

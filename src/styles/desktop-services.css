@@ -1,0 +1,119 @@
+/* Connector and identity settings use the same rows as the primary preferences. */
+.settings-center .qj-bset-stack { gap: 32px; }
+.settings-center .qj-bset-group { gap: 4px; }
+.settings-center .qj-bset-group-head { padding: 0; margin-bottom: 4px; }
+.settings-center .qj-bset-group-title {
+  color: var(--qj-text-primary); margin: 0; font-size: var(--qj-fs-xl); font-weight: 600;
+}
+.settings-center .qj-bset-card:not(.danger) {
+  border: 0; border-radius: 0; background: transparent; overflow: visible;
+}
+.settings-center .qj-bset-row, .settings-center .qj-bset-row:last-child {
+  padding: 15px 0; gap: 14px; border-bottom: 1px solid var(--qj-border-subtle);
+}
+.settings-center .qj-bset-card-pad { padding: 12px 0; gap: 16px; }
+.settings-center .qj-bset-callout, .settings-center .qj-bset-subbar {
+  padding: 12px 14px; background: var(--qj-bg-sidebar); border: 0; border-radius: var(--qj-radius-sm);
+  color: var(--qj-text-secondary); font-size: var(--qj-fs-sm);
+}
+.settings-center .qj-bset-subbar { margin-top: 6px; }
+.settings-center .qj-bset-page :is(.qj-bset-row-title, .qj-conn-row-name) {
+  color: var(--qj-text-primary); font-size: var(--qj-fs-md); font-weight: 500; line-height: 1.55;
+}
+.settings-center .qj-bset-page :is(.qj-bset-row-desc, .qj-conn-row-sub, .qj-conn-hint) {
+  color: var(--qj-text-secondary); font-size: var(--qj-fs-sm); line-height: 1.6; overflow-wrap: anywhere;
+}
+.settings-center .qj-bset-page :is(.qj-bset-btn, .qj-conn-action-chip) {
+  border-radius: var(--qj-radius-sm); font-size: var(--qj-fs-sm); font-weight: 500;
+  padding: 6px 13px; min-height: 32px; flex: none;
+}
+.settings-center .qj-bset-btn.soft, .settings-center .qj-conn-action-chip:not(.connected) {
+  border: 1px solid var(--qj-border-strong); background: var(--qj-bg-surface); color: var(--qj-text-primary);
+}
+.settings-center .qj-bset-page .qj-bset-text-link { font-size: var(--qj-fs-sm); color: var(--qj-text-secondary); }
+.settings-center .qj-bset-text-link:disabled { opacity: .55; cursor: default; }
+.settings-center .qj-bset-page :is(.qj-bset-input, .qj-bset-select, .qj-conn-input, .qj-bset-time-input) {
+  border-radius: var(--qj-radius-sm); border-color: var(--qj-border-strong);
+  background: var(--qj-bg-surface); font-size: var(--qj-fs-sm); min-height: 34px;
+}
+.settings-center .qj-bset-page .qj-conn-input[aria-invalid=true] { border-color: var(--qj-status-danger); }
+.settings-center .qj-bset-page .qj-conn-field [role=alert] { color: var(--qj-status-danger); }
+.settings-center .qj-conn-list { gap: 0; }
+.settings-center .qj-bset-page :is(.qj-conn-section-card, .qj-conn-row) {
+  padding: 16px 2px; background: none; border: 0; border-radius: 0;
+  border-bottom: 1px solid var(--qj-border-subtle);
+}
+.settings-center .qj-bset-page .qj-conn-row:hover { background: var(--qj-bg-hover); }
+.settings-center .qj-conn-row-sub { white-space: normal; }
+.settings-center .qj-channel-settings .qj-conn-form {
+  margin-top: 16px; padding: 18px; background: var(--qj-bg-sidebar); border-radius: var(--qj-radius-sm);
+}
+.settings-center .qj-channel-settings .qj-conn-field { gap: 8px; }
+.settings-center .qj-channel-settings .qj-conn-input { width: 100%; }
+.settings-center .qj-bot-roster .qj-bset-text-link { align-self: center; flex-shrink: 0; }
+.settings-center .qj-bot-roster .qj-bset-row-copy { flex: 1; }
+.qj-bot-current, .qj-bot-roster p { font-size: var(--qj-fs-sm); color: var(--qj-text-secondary); }
+.qj-bot-current { display: flex; gap: 6px; align-items: center; flex: none; }
+.qj-bot-current::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--qj-status-success); }
+@container bot-settings (max-width: 590px) {
+  .settings-center .qj-bset-row, .settings-center .qj-bset-row:last-child { gap: 10px; }
+  .settings-center .qj-bot-roster .qj-bset-row { flex-direction: row; flex-wrap: wrap; }
+  .settings-center .qj-bset-path-bar { flex-wrap: wrap; }
+  .settings-center .qj-bset-path-bar > input { min-width: 100%; }
+  .settings-center .qj-bset-row .qj-bset-input { max-width: 100%; }
+  .settings-center .qj-bset-page .qj-conn-row { flex-wrap: wrap; gap: 9px; }
+  .settings-center .qj-bset-page .qj-conn-row-copy { flex: 1 1 130px; }
+  .settings-center .qj-conn-row-right { flex-shrink: 0; }
+  .settings-center .qj-channel-settings .qj-conn-form { padding: 14px; }
+}
+
+
+/* Automated tasks share the same filters and history in settings and in the main view. */
+.settings-center .qj-feature .scheduled-tasks-page[data-embedded] {
+  --qj-page-gutter: 0px;
+  height: auto; min-height: 0; width: 100%; min-width: 0; overflow: visible;
+  padding: 0; margin: 0;
+}
+.settings-center .qj-feature .scheduled-tasks-page[data-embedded] > .work-center-header {
+  position: static; z-index: auto; min-height: 46px; flex-wrap: wrap;
+  gap: 10px; margin: 0 0 10px; padding: 0; background: transparent; border: none;
+}
+.settings-center .scheduled-tasks-page .work-center-header h2 {
+  margin: 0; color: var(--qj-text-primary); font-size: var(--qj-fs-xl); font-weight: 600;
+}
+.settings-center .scheduled-tasks-page .work-center-header-actions { gap: 8px; }
+.settings-center .scheduled-tasks-page .work-center-header-actions .primary-button { border-radius: var(--qj-radius-sm); }
+.settings-center .scheduled-tasks-page .work-center-empty {
+  background: var(--qj-bg-sidebar); border-radius: var(--qj-radius-md); min-height: 176px;
+}
+.codex-shot .scheduled-tasks-page .work-center-empty span { font-size: var(--qj-fs-sm); }
+.codex-shot .scheduled-tasks-page .work-center-empty strong { font-size: var(--qj-fs-md); }
+.codex-shot .scheduled-tasks-page .scheduled-task-list { gap: 0; }
+.codex-shot .scheduled-tasks-page .scheduled-task-row {
+  border: 0; border-bottom: 1px solid var(--qj-border-default); padding: 16px 4px;
+  border-radius: 0; background: none;
+}
+.codex-shot .scheduled-tasks-page .scheduled-task-row:hover { background: var(--qj-bg-hover); }
+.codex-shot .scheduled-tasks-page .scheduled-task-copy small { font-size: var(--qj-fs-sm); }
+.codex-shot .scheduled-task-actions .secondary-button { border-radius: var(--qj-radius-sm); }
+.settings-center .scheduled-tasks-page .scheduled-run-history { margin-top: 28px; }
+.settings-center .skills-panel .skill-item-card {
+  padding: 17px 0; border: 0; border-radius: 0; border-bottom: 1px solid var(--qj-border-subtle); background: none;
+}
+.settings-center .skills-panel .skill-item-desc { margin-top: 6px; font-size: var(--qj-fs-sm); color: var(--qj-text-secondary); }
+.settings-center .qj-skills-search .skills-drawer-search {
+  border: 1px solid var(--qj-border-strong); border-radius: var(--qj-radius-sm); min-height: 38px; background: transparent;
+}
+.settings-center .qj-skills-search .skills-drawer-search input { font-size: var(--qj-fs-sm); }
+.settings-center .qj-connection-heading h3 { font-size: var(--qj-fs-xl); font-weight: 600; }
+.settings-center .qj-preset-list { gap: 8px; }
+.settings-center .qj-preset-list button { padding: 6px 10px; border-radius: var(--qj-radius-sm); font-size: var(--qj-fs-sm); }
+.settings-center .qj-form-body .qj-field input { border-radius: var(--qj-radius-sm); min-height: 36px; font-size: var(--qj-fs-sm); }
+.settings-center .qj-field :is(small, p) { font-size: var(--qj-fs-sm); }
+@container preferences (max-width: 540px) {
+  .settings-center .scheduled-tasks-page .work-center-header-actions { flex-wrap: nowrap; gap: 4px; }
+  .settings-center .qj-connection-heading { flex-wrap: wrap; }
+  .settings-center .qj-preset-list { gap: 6px; }
+  .settings-center .skills-panel .skill-item-main { flex-wrap: wrap; }
+  .settings-center .skills-panel .skill-item-actions { flex-wrap: wrap; }
+}

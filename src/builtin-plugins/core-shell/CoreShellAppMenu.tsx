@@ -5,7 +5,7 @@
  * the text menubar used to hold.
  */
 import { useState } from "react";
-import { ChevronRight, Ellipsis } from "lucide-react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import {
   useFrontendService,
   useMenusState,
@@ -79,7 +79,7 @@ export function CoreShellAppMenu({
   readonly sidebarVisible: boolean;
   readonly onToggleSidebar: () => void;
   /** Workbench panels live on the Agent stage, so opening one leaves settings, pages and the Bot. */
-  readonly showWorkbenchStage: () => void;
+  readonly showWorkbenchStage: (action: () => void) => void;
   /** Closes the desktop window; the menu does not detect the desktop shell itself. */
   readonly onCloseWindow: () => void;
 }) {
@@ -132,7 +132,8 @@ export function CoreShellAppMenu({
         title="应用菜单"
         onClick={() => (open ? closeMenu() : setOpen(true))}
       >
-        <Ellipsis size={15} strokeWidth={1.75} aria-hidden="true" />
+        <span className="dsh-claude-brand-mark" aria-hidden="true" /><strong>千机</strong>
+          <ChevronDown size={13} strokeWidth={1.75} aria-hidden="true" />
       </button>
 
       {open && (
@@ -174,7 +175,6 @@ export function CoreShellAppMenu({
               type="button"
               onClick={() => {
                 closeMenu();
-                navigationService?.closeSettings();
                 navigationService?.navigate({ kind: "home", workspace: cwd });
               }}
             >
@@ -184,11 +184,10 @@ export function CoreShellAppMenu({
               type="button"
               onClick={() => {
                 closeMenu();
-                navigationService?.closeSettings();
-                void workspaceService?.pickFolder().then((selected) => {
-                  if (selected) {
-                    navigationService?.navigate({ kind: "home", workspace: selected });
-                  }
+                navigationService?.closeSettings(() => {
+                  void workspaceService?.pickFolder().then((selected) => {
+                    if (selected) navigationService.navigate({ kind: "home", workspace: selected });
+                  });
                 });
               }}
             >
@@ -294,8 +293,7 @@ export function CoreShellAppMenu({
               type="button"
               onClick={() => {
                 closeMenu();
-                showWorkbenchStage();
-                workbenchService?.toggleInspector();
+                showWorkbenchStage(() => workbenchService?.toggleInspector());
               }}
             >
               右侧工作台  Ctrl+Alt+B
@@ -304,8 +302,7 @@ export function CoreShellAppMenu({
               type="button"
               onClick={() => {
                 closeMenu();
-                showWorkbenchStage();
-                workbenchService?.toggleTerminalShortcutPanel();
+                showWorkbenchStage(() => workbenchService?.toggleTerminalShortcutPanel());
               }}
             >
               集成终端  Ctrl+J
@@ -315,8 +312,7 @@ export function CoreShellAppMenu({
                 type="button"
                 onClick={() => {
                   closeMenu();
-                  showWorkbenchStage();
-                  workbenchService?.openPane("preview");
+                  showWorkbenchStage(() => workbenchService?.openPane("preview"));
                 }}
               >
                 浏览器  Ctrl+T
@@ -336,7 +332,6 @@ export function CoreShellAppMenu({
               type="button"
               onClick={() => {
                 closeMenu();
-                navigationService?.closeSettings();
                 navigationService?.navigate({ kind: "hub", view: "plugins" });
               }}
             >
@@ -370,8 +365,7 @@ export function CoreShellAppMenu({
               type="button"
               onClick={() => {
                 closeMenu();
-                showWorkbenchStage();
-                workbenchService?.openSummary("diagnostics");
+                showWorkbenchStage(() => workbenchService?.openSummary("diagnostics"));
               }}
             >
               诊断日志

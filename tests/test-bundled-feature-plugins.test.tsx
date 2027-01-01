@@ -372,7 +372,7 @@ describe("Official bundled feature plugins suite", () => {
 
     const session = host.ctx.sessions.create({ cwd: workspaceDir });
     const rewind = await host.ctx.commands.run("rewind", "", { ...env, sessionId: session.id });
-    expect(rewind.output).toContain("checkpoints");
+    expect(rewind.output).toContain("在设置中搜索「代码快照」");
     expect(rewind.output).toContain("仍可回退对话");
     await host.ctx.tools.execute(
       { id: "c3", name: "create_goal", args: { objective: "Verify DSH goal lifecycle" } },
@@ -488,8 +488,9 @@ describe("Official bundled feature plugins suite", () => {
     const ids = (slot: string) => slots.getListEntries(slot).map((entry) => entry.id);
     expect(ids("home.quickActions")).toEqual([
       "quick-prompts:architecture",
-      "quick-prompts:bug-hunt",
       "quick-prompts:git-review",
+      "quick-prompts:bug-hunt",
+      "quick-prompts:customize",
     ]);
     expect(ids("conversation.message.actions")).toContain("message-actions:assistant");
     expect(ids("composer.banners")).toContain("goal-tracker:banner");

@@ -335,6 +335,8 @@ export interface SettingsShellSlotProps {
 }
 
 export interface SettingsPageSlotProps {
+  /** Optional, for pages hosted in the desktop settings shell. */
+  readonly renderActions?: (children: ReactNode) => ReactNode;
   readonly cwd?: string;
   readonly sessionFile?: string | null;
   readonly page: string;
@@ -397,10 +399,12 @@ export interface CoreSlotMap {
   "composer.banners": SlotSpec<ComposerSlotBaseProps, "list", "session-maybe">;
   "composer.attachments": SlotSpec<ComposerAttachmentsSlotProps, "single", "session-maybe">;
   "composer.input": SlotSpec<ComposerInputSlotProps, "single", "session-maybe">;
+  "composer.projectActions": SlotSpec<ComposerSlotBaseProps, "list", "session-maybe">;
   "composer.toolbar": SlotSpec<ComposerSlotBaseProps, "list", "session-maybe">;
   "composer.status": SlotSpec<ComposerStatusSlotProps, "list", "session-maybe">;
   // Workbench
   "workbench.topbarControls": SlotSpec<WorkbenchSlotBaseProps, "list", "session-maybe">;
+  "workbench.moreActions": SlotSpec<WorkbenchSlotBaseProps, "list", "session-maybe">;
   "workbench.tilingGrid": SlotSpec<WorkbenchTilingGridSlotProps, "single", "session-maybe">;
   "workbench.panes": SlotSpec<WorkbenchPaneSlotProps, "keyed", "session-maybe">;
   "workbench.fileViewer": SlotSpec<WorkbenchFileViewerSlotProps, "keyed", "session-maybe">;
@@ -451,9 +455,11 @@ export const CORE_SLOT_SPECS: Readonly<Record<CoreSlotKey, ChildSlotDecl>> = {
   "composer.banners": { kind: "list", scope: "session-maybe" },
   "composer.attachments": { kind: "single", scope: "session-maybe" },
   "composer.input": { kind: "single", scope: "session-maybe" },
+  "composer.projectActions": { kind: "list", scope: "session-maybe" },
   "composer.toolbar": { kind: "list", scope: "session-maybe" },
   "composer.status": { kind: "list", scope: "session-maybe" },
   "workbench.topbarControls": { kind: "list", scope: "session-maybe" },
+  "workbench.moreActions": { kind: "list", scope: "session-maybe" },
   "workbench.tilingGrid": { kind: "single", scope: "session-maybe" },
   "workbench.panes": { kind: "keyed", scope: "session-maybe" },
   "workbench.fileViewer": { kind: "keyed", scope: "session-maybe" },

@@ -31,7 +31,7 @@ export function CodeReviewTopbarButton({
 }: SlotComponentProps<WorkbenchSlotBaseProps, "session-maybe">): ReactElement {
   const workbench = useWorkbenchState(ctx);
   const workbenchService = useFrontendService("workbenchService", ctx);
-  const isOpen = (workbench?.openPanes ?? []).includes("review");
+  const isOpen = workbench?.rightOpen && workbench.activeTab === "review";
 
   return (
     <button
@@ -39,12 +39,13 @@ export function CodeReviewTopbarButton({
       data-wb-tab="review"
       data-plugin-topbar="code-review"
       className={`pid-wb-top-toggle${isOpen ? " active" : ""}`}
-      title="代码变更 (Changes)"
-      aria-label="代码变更"
+      title={isOpen ? "收起改动" : "查看代码改动"}
+      aria-label="改动"
       aria-pressed={isOpen}
-      onClick={() => workbenchService?.togglePane("review")}
+      onClick={() => workbenchService?.toggleTool("review")}
     >
       <ChangesDiffIcon size={15} />
+      <span>改动</span>
     </button>
   );
 }

@@ -68,10 +68,10 @@ test("clicking generated .html in chat opens dynamic interactive HTML preview wi
   await expect(workbench.locator('[data-workbench-preview="html"]')).toHaveCount(0);
 
   // 2. Add a reasoning model (`gpt-5.4`) via Settings -> 模型, then verify expanded & custom thinking levels in Composer!
-  await app.getByRole("button", { name: "设置" }).click();
-  const settingsView = app.getByRole("region", { name: "设置" });
+  await app.getByRole("button", { name: "设置", exact: true }).click();
+  const settingsView = app.getByRole("region", { name: "设置", exact: true });
   await settingsView.locator(".settings-nav-scroll").getByRole("button", { name: "模型" }).click();
-  await settingsView.getByRole("button", { name: "添加自定义提供商" }).click();
+  await settingsView.getByRole("button", { name: "添加服务商" }).click();
 
   const editor = app.getByRole("dialog", { name: "添加自定义提供商" });
   await editor.getByPlaceholder("例如 公司网关 或 本地 Ollama").fill("xAI Gateway");
@@ -100,7 +100,7 @@ test("clicking generated .html in chat opens dynamic interactive HTML preview wi
   await expect(gpt54ThinkBtn).toHaveText(/思考·中/);
 
   // Return from settings page
-  await settingsView.getByRole("button", { name: "返回应用" }).click();
+  await settingsView.getByRole("button", { name: "返回工作区" }).click();
   await expect(settingsView).toHaveCount(0);
 
   // Open Composer's ModelPicker and select `gpt-5.4`

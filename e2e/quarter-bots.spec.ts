@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test } from "./fixtures.ts";
+import { enterBot, expect, test } from "./fixtures.ts";
 
 test("客服主管在季度群聊里按助理找回承诺，草稿留在原群", async ({ app, harness }, info) => {
   const day = 86_400_000;
@@ -35,7 +35,7 @@ test("客服主管在季度群聊里按助理找回承诺，草稿留在原群",
     writeFileSync(join(directory, "groups.json"), JSON.stringify({ version: 1, groups }));
   });
   await app.reload();
-  await app.locator('[data-bot-nav="chat"]').click();
+  await enterBot(app);
   const room = (name: string) => app.getByTestId("bot-group-row").filter({ hasText: name }).getByRole("button");
   await room("季度交接").click();
   const draft = app.getByRole("textbox", { name: "群聊消息" });

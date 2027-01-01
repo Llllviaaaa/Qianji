@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
-import { expect, test } from "./fixtures.ts";
+import { enterBot, expect, test } from "./fixtures.ts";
 
 async function visitMarket(app: Page) {
   await app.getByRole("button", { name: "扩展插件", exact: true }).click();
@@ -21,12 +21,12 @@ test("browse offline plugins, filter in Chinese, review source and cancel before
   await expect(app.locator("[data-market-id]").first()).toHaveAttribute("data-market-id", "text-workshop");
   await query.fill("清除空行 行首尾空格");
   await expect(app.locator("[data-market-id]")).toHaveCount(1);
-  await app.getByRole("button", { name: "效率工具", exact: true }).click();
+  await app.getByRole("combobox", { name: "市场分类" }).selectOption({ label: "效率工具" });
   await expect(app.getByText("没有匹配的插件")).toBeVisible();
   await app.getByRole("button", { name: "清除筛选" }).click();
   await expect(query).toHaveValue("");
   await app.setViewportSize({ width: 800, height: 650 });
-  await app.getByRole("button", { name: "文本工具", exact: true }).click();
+  await app.getByRole("combobox", { name: "市场分类" }).selectOption({ label: "文本工具" });
   await expect(app.locator("[data-market-id]")).toHaveCount(1);
   await workshop.getByRole("button", { name: /查看.*详情/ }).click();
   const details = app.getByRole("dialog", { name: "文本工坊" });
@@ -38,6 +38,7 @@ test("browse offline plugins, filter in Chinese, review source and cancel before
   await app.keyboard.press("Escape");
   await expect(details).toHaveCount(0);
   await expect(workshop.getByRole("button", { name: "安装 文本工坊" })).toBeVisible();
+  await app.getByRole("button", { name: "更多市场操作" }).click();
   await app.getByRole("button", { name: "从其他来源安装" }).click();
   await expect(app.getByRole("dialog", { name: "安装插件" })).toContainText("没有沙箱或权限隔离");
 });
@@ -98,16 +99,19 @@ test("market install, open, manage, update an older disabled copy, enable and un
 });
 
 test("Bot plugin settings share the catalog and show Agent-only compatibility", async ({ app }) => {
-  await app.locator('[data-bot-nav="chat"]').click();
+  await enterBot(app);
   await app.locator("#btn-edit-avatar").click();
-  // The Bot's plugin sharing sits on the app's 插件 page, under the app's own plugins.
+  // The shared catalog still offers a shortcut to the dedicated Bot page.
   await app.locator('[data-settings-page="plugins"]').click();
-  await expect(app.getByTestId("bot-plugins-settings-section")).toBeVisible();
+  await app.getByTestId("bot-plugins-settings-section").getByRole("button", { name: "管理分身插件" }).click();
+  await expect(app.getByTestId("bot-plugins-settings-pane")).toBeVisible();
+  await expect(app.locator(".settings-page")).toHaveAttribute("data-active-settings-page", "bot:plugins");
+  await app.locator('[data-settings-page="plugins"]').click();
   await app.getByRole("button", { name: "插件市场", exact: true }).click();
   await expect(app.getByRole("button", { name: "插件市场", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(app.locator('[data-market-id="quick-notes"]')).toContainText("仅 Agent");
-  await app.getByRole("button", { name: "插件管理", exact: true }).click();
-  await expect(app.getByRole("button", { name: "安装插件", exact: true })).toBeVisible();
+  await app.getByRole("navigation", { name: "插件中心" }).getByRole("button", { name: "已安装", exact: true }).click();
+  await expect(app.getByRole("button", { name: "安装本地插件", exact: true })).toBeVisible();
 });
 
 test("a disabled bundled plugin can be enabled in place without installing another copy", async ({ app }) => {

@@ -35,6 +35,10 @@ export function CoreShellTopbar(props: SlotComponentProps<CoreShellTopbarProps, 
     slotsRegistry === undefined ||
     slotsRegistry.getKeyedCandidates("workbench.panes", "review").length > 0;
 
+  // The built-in review pane hosts Git commands next to the files they affect.
+  // Other pane owners still get the global controls.
+  const inlineGit = codeReviewAvailable && slotsRegistry?.getKeyedCandidates("workbench.panes", "review")[0]?.tier === "builtin";
+
   const [moreOpen, setMoreOpen] = useState(false);
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState("");
@@ -146,8 +150,9 @@ export function CoreShellTopbar(props: SlotComponentProps<CoreShellTopbarProps, 
               <button
                 type="button"
                 className="icon-button title-more"
-                title="线程操作"
-                aria-label="线程操作"
+                title="对话操作"
+                aria-label="对话操作"
+                aria-expanded={moreOpen}
                 onClick={() => setMoreOpen((value) => !value)}
               >
                 <ChevronDown size={14} strokeWidth={1.75} />
@@ -296,7 +301,7 @@ export function CoreShellTopbar(props: SlotComponentProps<CoreShellTopbarProps, 
       </div>
 
       <div className="topbar-right" data-tauri-drag-region="">
-        {hubView === null && (
+        {hubView === null && !inlineGit && (
           <div className="panel-toggles codex-layout-chrome">
             {!newTask && codeReviewAvailable && reviewFileCount > 0 && (
               <div className="main-pane-controls">

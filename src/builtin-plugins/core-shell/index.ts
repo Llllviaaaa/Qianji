@@ -62,15 +62,16 @@ export const coreShellPlugin: Plugin.Object = {
     });
 
     /** Workbench shortcuts act on the Agent stage. */
-    const showWorkbenchStage = () => {
-      ctx.navigationService.closeSettings();
-      ctx.navigationService.setShellMode("agent");
-      ctx.navigationService.setHubView(null);
+    const showWorkbenchStage = (action: () => void) => {
+      ctx.navigationService.closeSettings(() => {
+        ctx.navigationService.setShellMode("agent");
+        ctx.navigationService.setHubView(null);
+        action();
+      });
     };
 
     const dispatchTerminalShortcut = () => {
-      showWorkbenchStage();
-      ctx.workbenchService.toggleTerminalShortcutPanel();
+      showWorkbenchStage(() => ctx.workbenchService.toggleTerminalShortcutPanel());
     };
 
     const isPaneAvailable = (paneId: string): boolean => {
@@ -151,7 +152,6 @@ export const coreShellPlugin: Plugin.Object = {
           label: "新建对话",
           allowInEditable: true,
           run: () => {
-            ctx.navigationService.closeSettings();
             const cwd = ctx.workspaceService.getSnapshot().cwd;
             ctx.navigationService.navigate({ kind: "home", workspace: cwd });
           },
@@ -173,8 +173,7 @@ export const coreShellPlugin: Plugin.Object = {
           allowInEditable: true,
           when: (sc) => !sc.inTerminal && isPaneAvailable("review"),
           run: () => {
-            showWorkbenchStage();
-            ctx.workbenchService.openReview();
+            showWorkbenchStage(() => ctx.workbenchService.openReview());
           },
         }),
       ];
@@ -254,6 +253,17 @@ export const coreShellPlugin: Plugin.Object = {
     });
 
     ctx.shortcutService.register({
+      id: `${CORE_SHELL_PLUGIN_ID}:find-workspace-file`,
+      pluginId: CORE_SHELL_PLUGIN_ID,
+      key: "Ctrl+P",
+      label: "查找文件",
+      allowInEditable: true,
+      when: (sc) => !sc.inTerminal && !isBotStageActive() && isPaneAvailable("files")
+        && !ctx.navigationService.getSnapshot().settingsOpen,
+      run: () => showWorkbenchStage(() => ctx.workbenchService.searchFiles()),
+    });
+
+    ctx.shortcutService.register({
       id: `${CORE_SHELL_PLUGIN_ID}:open-browser-preview`,
       pluginId: CORE_SHELL_PLUGIN_ID,
       key: "Ctrl+T",
@@ -261,8 +271,7 @@ export const coreShellPlugin: Plugin.Object = {
       allowInEditable: true,
       when: (sc) => !sc.inTerminal && isPaneAvailable("preview"),
       run: () => {
-        showWorkbenchStage();
-        ctx.workbenchService.openPane("preview");
+        showWorkbenchStage(() => ctx.workbenchService.toggleTool("preview"));
       },
     });
 
@@ -273,8 +282,7 @@ export const coreShellPlugin: Plugin.Object = {
       label: "切换右侧工作台",
       allowInEditable: true,
       run: () => {
-        showWorkbenchStage();
-        ctx.workbenchService.toggleInspector();
+        showWorkbenchStage(() => ctx.workbenchService.toggleInspector());
       },
     });
 

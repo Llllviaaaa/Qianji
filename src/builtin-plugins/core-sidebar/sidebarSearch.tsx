@@ -50,7 +50,8 @@ export function handleSidebarSearchKey(event: KeyboardEvent<HTMLElement>) {
   const { key, target } = event;
   if (key !== "ArrowDown" && key !== "ArrowUp" && key !== "Enter" && key !== "Escape") return;
   if (!(target instanceof HTMLElement)) return;
-  const sidebar = target.closest('[data-slot="sidebar"]');
+  // Docked search sits above the list, while a temporary drawer owns its search field.
+  const sidebar = target.closest(".pid-shell-sidebar") ?? target.closest('[data-slot="sidebar"]');
   const input = sidebar?.querySelector<HTMLInputElement>("[data-sidebar-query]");
   if (!sidebar || !input) return;
   const typing = target === input;

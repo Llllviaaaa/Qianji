@@ -121,9 +121,9 @@ export function apply(ctx: Context) {
 const dataset = (app: Page, key: string) => app.evaluate((name) => document.documentElement.dataset[name], key);
 
 async function installPlugin(app: Page, pluginDir: string): Promise<void> {
-  await app.getByRole("button", { name: "设置" }).click();
+  await app.getByRole("button", { name: "设置", exact: true }).click();
   await app.locator(".settings-nav-scroll").getByRole("button", { name: "插件" }).click();
-  await app.getByRole("button", { name: "安装插件" }).click();
+  await app.getByRole("button", { name: "安装本地插件" }).click();
   const dialog = app.getByRole("dialog", { name: "安装插件" });
   await dialog.getByLabel("本地插件目录路径").fill(pluginDir);
   await dialog.getByRole("button", { name: "立即安装并加载" }).click();
@@ -147,10 +147,11 @@ test("a client plugin extends settings, menus, keybindings, file and session men
     const extCard = app.locator('article[data-plugin-id="e2e-ext-points"]');
     await expect(extCard.getByRole("button", { name: "配置" })).toHaveCount(0);
     const switchBg = await extCard.locator("button.settings-switch.on").evaluate((el) => window.getComputedStyle(el).backgroundColor);
-    expect(switchBg).toBe("rgb(17, 18, 20)");
+    expect(switchBg).toBe("rgb(33, 35, 41)");
     const nav = app.locator(".settings-nav-scroll");
-    await expect(nav.locator(".settings-nav-group-label")).toHaveText(["分身", "扩展"]);
-    await nav.getByRole("button", { name: "扩展点演示" }).click();
+    await expect(nav.locator(".settings-nav-group-label")).toHaveText(["偏好设置", "智能体", "连接与自动化", "扩展"]);
+    await nav.getByRole("button", { name: "高级功能" }).click();
+    await app.locator(".qj-settings-links").getByRole("button", { name: /扩展点演示/ }).click();
     const extPage = app.getByTestId("ext-settings-page");
     await expect(extPage).toContainText("设置页内容@plugin:ext-points");
     await expect(app.locator(".settings-header-sub")).toHaveText("插件贡献的设置页");
@@ -183,7 +184,7 @@ test("a client plugin extends settings, menus, keybindings, file and session men
       display: "grid",
       backgroundColor: "rgb(7, 193, 96)",
       borderRadius: "14px",
-      btnBackground: "rgb(17, 18, 20)",
+      btnBackground: "rgb(33, 35, 41)",
       btnColor: "rgb(255, 255, 255)",
       btnFontSize: "12.5px",
       btnFontWeight: "600",
@@ -209,7 +210,7 @@ test("a client plugin extends settings, menus, keybindings, file and session men
       backgroundColor: "rgb(51, 112, 255)",
       color: "rgb(255, 255, 255)",
     });
-    await app.getByRole("button", { name: "返回应用" }).first().click();
+    await app.getByRole("button", { name: "返回工作区" }).first().click();
     await expect(nav).toHaveCount(0);
 
     // Menubar: the 工具 menu appears for plugin items; a 帮助 item opens the plugin settings page.
@@ -217,7 +218,7 @@ test("a client plugin extends settings, menus, keybindings, file and session men
     await expect.poll(() => dataset(app, "extTool")).toBe("ran");
     await (await openAppMenu(app, "帮助")).getByRole("menuitem", { name: "打开扩展点设置" }).click();
     await expect(app.getByTestId("ext-settings-page")).toBeVisible();
-    await app.getByRole("button", { name: "返回应用" }).first().click();
+    await app.getByRole("button", { name: "返回工作区" }).first().click();
 
     // Keybinding: fires outside text fields.
     await app.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
@@ -225,7 +226,6 @@ test("a client plugin extends settings, menus, keybindings, file and session men
     await expect.poll(() => dataset(app, "extKey")).toBe("pressed");
 
     // Workbench file tree: right-click shows plugin file items.
-    await app.getByRole("button", { name: "切换右侧工作台 (Ctrl+Alt+B)" }).click();
     await app.locator('[data-wb-tab="files"]').click();
     await app.locator(".pid-wb-tree-row", { hasText: "notes.txt" }).click({ button: "right" });
     await app.locator(".file-context-menu").getByRole("menuitem", { name: "插件文件项" }).click();
@@ -238,7 +238,7 @@ test("a client plugin extends settings, menus, keybindings, file and session men
     await expect(app.getByTestId("ext-fence")).toHaveText("图表:1 2 3");
 
     // Thread "…" menu in the top bar.
-    await app.getByTitle("线程操作").click();
+    await app.getByTitle("对话操作").click();
     await app.locator(".title-menu").getByRole("menuitem", { name: "插件线程项" }).click();
     await expect.poll(() => dataset(app, "extThread")).toMatch(/\S/);
     expect(await dataset(app, "extThread")).not.toBe("none");

@@ -1,29 +1,8 @@
-/* Home-only pieces added with the project picker and the send/newline hint.
+/* Home-only pieces added with the project picker.
    The composer card, menu surface and rows keep the flat-ink styles in
    skin-composer.css; this file only adds what those rules do not cover. */
 .new-task-scroll .minimal-home-core { container: home / inline-size; }
 .new-task-heading, .new-task-error { min-width: 0; overflow-wrap: anywhere; }
-
-.qj-composer-keys {
-  margin-left: auto;
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 5px;
-  color: var(--qj-text-muted);
-  font-family: var(--qj-font-sans);
-  font-size: var(--qj-fs-2xs);
-}
-.qj-composer-keys kbd {
-  padding: 1px 5px;
-  border: 1px solid var(--qj-border-default);
-  border-radius: var(--qj-radius-2xs);
-  color: inherit;
-  font-family: inherit;
-  font-size: var(--qj-fs-3xs);
-  line-height: 1.4;
-}
-.qj-composer-keys kbd + kbd { margin-left: 6px; }
 
 .qj-project-picker {
   box-sizing: border-box;
@@ -53,7 +32,6 @@
 .qj-project-picker small { padding: 12px; }
 
 @container home (max-width: 600px) {
-  .qj-composer-keys { display: none; }
 }
 @container home (max-width: 440px) {
   .new-task-scroll .chip-branch { display: none; }

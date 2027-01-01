@@ -1,5 +1,7 @@
+import { useContext } from "react";
+import { IntegratedTopbar } from "./IntegratedTopbar";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { ArrowLeft, ArrowRight, Minus, Square, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, FolderClosed, Minus, Square, X } from "lucide-react";
 import {
   useFrontendService,
   useNavigationState,
@@ -8,6 +10,7 @@ import {
   useWorkspaceState,
 } from "@qianji/client";
 import type { CoreShellMenubarProps, SlotComponentProps } from "@qianji/client-slots";
+import { sameLocalPath, localPathKey } from "@qianji/protocol";
 import { CoreShellAppMenu } from "./CoreShellAppMenu";
 import { DockLeftIcon } from "./shellHelpers";
 import { useSlotRegistryVersion } from "./useSlotRegistryVersion";
@@ -20,6 +23,7 @@ export function CoreShellMenubar(props: SlotComponentProps<CoreShellMenubarProps
   const workspaceSnap = useWorkspaceState(props.ctx);
   const themeSnap = useThemeState(props.ctx);
 
+  const sessionBar = useContext(IntegratedTopbar);
   const slotsRegistry = props.ctx?.slots?.registry;
   useSlotRegistryVersion(slotsRegistry);
   const hasWorkbenchControls = (slotsRegistry?.getEntries("workbench.topbarControls").length ?? 0) > 0;
@@ -33,14 +37,22 @@ export function CoreShellMenubar(props: SlotComponentProps<CoreShellMenubarProps
     : (workspaceSnap?.cwd || sessionSnap?.cwd || "");
   const sessionFile = sessionSnap?.sessionFile ?? null;
 
+  const project = workspaceSnap?.projects.find(item => sameLocalPath(item.path, cwd));
+  const projectName = !project && localPathKey(cwd).endsWith("/qianji/quick-chat")
+    ? "" : project?.name || cwd.split(/[\\/]/).filter(Boolean).at(-1);
+  const inChat = !settingsOpen && navSnap?.shellMode !== "bot" && !navSnap?.hubView;
+  const title = navSnap?.draftMode || navSnap?.newTask ? "新对话" : props.title || "新对话";
+
   const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
   const appWindow = isTauri ? getCurrentWindow() : null;
 
   // Workbench panels live on the Agent stage.
-  const showWorkbenchStage = () => {
-    navigationService?.closeSettings();
-    navigationService?.setShellMode("agent");
-    navigationService?.setHubView(null);
+  const showWorkbenchStage = (action: () => void) => {
+    navigationService?.closeSettings(() => {
+      navigationService.setShellMode("agent");
+      navigationService.setHubView(null);
+      action();
+    });
   };
 
   const handleToggleSidebar = () => {
@@ -55,9 +67,8 @@ export function CoreShellMenubar(props: SlotComponentProps<CoreShellMenubarProps
   const toggleSidebarShortcut = themeSnap?.shortcutToggleSidebar || "Ctrl+B";
 
   return (
-    <div className="window-menubar" data-tauri-drag-region="">
+    <div className="window-menubar" data-expanded={sidebarVisible} data-preferences={settingsOpen} data-tauri-drag-region="">
       <div className="window-menubar-left" data-tauri-drag-region="">
-        <span className="dsh-claude-brand-mark" aria-hidden="true" title="千机" />
         <CoreShellAppMenu
           ctx={props.ctx}
           cwd={cwd}
@@ -103,16 +114,23 @@ export function CoreShellMenubar(props: SlotComponentProps<CoreShellMenubarProps
 
       </div>
 
-      <div className="window-menubar-center" data-tauri-drag-region="" />
+      <div className="window-menubar-center" data-tauri-drag-region="">
+        {inChat && <div className="qj-window-path" data-tauri-drag-region="">
+          {projectName && <>
+            <FolderClosed size={15} strokeWidth={1.65} aria-hidden="true" />
+            <span>{projectName}</span><i aria-hidden="true">/</i>
+          </>}
+          {sessionBar ?? (navSnap?.newTask !== false ? <strong>{title}</strong> : null)}
+        </div>}
+      </div>
 
       <div className="window-menubar-right" data-tauri-drag-region="">
-        {hasWorkbenchControls && (
+        {!settingsOpen && hasWorkbenchControls && (
           <div
             className="pid-wb-topbar-controls"
             role="toolbar"
             aria-label="工作区面板开关"
             onClickCapture={() => {
-              if (settingsOpen) navigationService?.closeSettings();
               if (navSnap?.hubView !== null && navSnap?.hubView !== undefined) {
                 navigationService?.setHubView(null);
               }

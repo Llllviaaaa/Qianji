@@ -20,12 +20,12 @@ it("keeps the MCP settings route available and distinguishes a stopped plugin fr
   const command = (name: string) => host.ctx.commands.run(name, "", { cwd: dataDir, signal: new AbortController().signal });
   try {
     await manager.sync();
-    expect((await command("mcp")).output).toContain("未配置");
+    expect((await command("mcp")).output).toContain("还没有启用的 MCP 服务");
     await manager.setEnabled("mcp", false);
-    expect(await command("mcp")).toMatchObject({ handled: true, isError: true, output: expect.stringContaining("扩展插件") });
+    expect(await command("mcp")).toMatchObject({ handled: true, isError: true, output: expect.stringContaining("设置 → MCP 服务") });
     expect((await command("doctor")).output).toContain("插件未运行");
     await manager.setEnabled("mcp", true);
-    expect((await command("mcp")).output).toContain("未配置");
+    expect((await command("mcp")).output).toContain("还没有启用的 MCP 服务");
   } finally {
     await manager.dispose();
     await host.stop();

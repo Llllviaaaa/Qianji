@@ -8,19 +8,24 @@ import {
   CalendarClock,
   CaseSensitive,
   ChartPie,
+  ChevronsDownUp,
   CircleHelp,
   Cpu,
+  FolderSearch,
   GitCompare,
   GitFork,
   Globe,
   History,
   ListChecks,
+  MemoryStick,
   MessageSquare,
   Monitor,
   NotebookPen,
   Package,
   Quote,
   RotateCcw,
+  Search,
+  Server,
   Shield,
   ShieldCheck,
   Sparkles,
@@ -30,7 +35,7 @@ import {
 } from "lucide-react";
 import type { AppSettings, DesktopHookConfig } from "../../types";
 
-export type PluginFilter = "all" | "user" | "workspace";
+export type PluginFilter = "all" | "settings" | "user" | "workspace" | "enabled" | "disabled";
 export type Notice = { kind: "success" | "error"; text: string } | null;
 export type OpChipTone = "neutral" | "accent" | "green" | "warn";
 
@@ -46,7 +51,6 @@ export interface McpPresetTemplate {
   badge: string;
   command: string;
   buildArgs: (cwd: string) => string[];
-  trustedReadOnly?: boolean;
 }
 
 export const PILL_SPRING = { type: "spring" as const, stiffness: 520, damping: 38, mass: 0.7 };
@@ -88,48 +92,47 @@ export const MCP_PRESET_TEMPLATES: readonly McpPresetTemplate[] = [
   {
     id: "filesystem",
     name: "Filesystem 本地文件",
-    badge: "+ 本地文件",
+    badge: "本地文件",
     command: "npx",
     buildArgs: (cwd) => ["-y", "@modelcontextprotocol/server-filesystem", cwd.trim() || "."],
   },
   {
     id: "playwright",
     name: "Playwright 浏览器",
-    badge: "+ Playwright（默认后台运行）",
+    badge: "Playwright（默认后台运行）",
     command: "npx",
     buildArgs: () => ["-y", "@playwright/mcp@latest", "--headless"],
   },
   {
     id: "memory-graph",
     name: "Memory 知识图谱",
-    badge: "+ 知识图谱",
+    badge: "知识图谱",
     command: "npx",
     buildArgs: () => ["-y", "@modelcontextprotocol/server-memory"],
   },
   {
     id: "sequential-thinking",
     name: "Sequential Thinking",
-    badge: "+ 分步推理",
+    badge: "分步推理",
     command: "npx",
     buildArgs: () => ["-y", "@modelcontextprotocol/server-sequential-thinking"],
-    trustedReadOnly: true,
   },
   {
     id: "github",
     name: "GitHub 仓库协作",
-    badge: "+ GitHub",
+    badge: "GitHub",
     command: "npx",
     buildArgs: () => ["-y", "@modelcontextprotocol/server-github"],
   },
 ];
 
 export const HOOK_EVENT_LABELS: ReadonlyArray<{ id: DesktopHookConfig["event"]; label: string }> = [
-  { id: "session_start", label: "会话启动 (session_start)" },
-  { id: "before_agent_start", label: "推理开始前 (before_agent_start)" },
-  { id: "tool_call", label: "工具调用前 (tool_call)" },
-  { id: "tool_result", label: "工具返回后 (tool_result)" },
-  { id: "agent_end", label: "单轮结束 (agent_end)" },
-  { id: "agent_settled", label: "任务完成 (agent_settled)" },
+  { id: "session_start", label: "新建会话时" },
+  { id: "before_agent_start", label: "开始处理消息前" },
+  { id: "tool_call", label: "调用工具前" },
+  { id: "tool_result", label: "工具返回结果后" },
+  { id: "agent_end", label: "本轮对话结束时" },
+  { id: "agent_settled", label: "任务完成时" },
 ];
 
 export const PLUGIN_TO_APP_SETTING: Partial<Record<string, keyof AppSettings>> = {
@@ -140,8 +143,7 @@ export const PLUGIN_TO_APP_SETTING: Partial<Record<string, keyof AppSettings>> =
   browser: "browserEnabled",
   computer: "computerEnabled",
   sandbox: "sandboxEnabled",
-  memory: "memoryEnabled",
-  hooks: "hooksEnabled",
+  // The memory and hooks plugins have separate preferences for the data or scripts in use.
 };
 
 export function cleanDisplayName(plugin: PluginInfo): string {
@@ -158,7 +160,12 @@ export function shouldShowVersion(version: string, tier: PluginInfo["tier"]): bo
 }
 
 export function iconAccentTone(id: string): string {
-  if (id === "text-workshop") return "blue";
+  if (id === "text-workshop" || id === "dsh-remote") return "blue";
+  if (id === "billion-context" || id === "dsh-prime-memory") return "violet";
+  if (id === "dsh-context") return "indigo";
+  if (id === "dsh-free-search") return "sky";
+  if (id === "dsh-ops" || id === "dsh-mnemon") return "teal";
+  if (id === "cc-safety-net") return "emerald";
   if (["quick-notes", "permission", "quick-prompts", "checkpoints", "memory"].includes(id)) return "amber";
   if (id === "question") return "indigo";
   if (id === "smart-rewind") return "violet";
@@ -184,6 +191,14 @@ export function iconAccentTone(id: string): string {
 }
 
 export function PluginCategoryIcon({ id, tier }: { id: string; tier: PluginInfo["tier"] }) {
+  if (id === "billion-context") return <ChevronsDownUp size={18} />;
+  if (id === "cc-safety-net") return <ShieldCheck size={18} />;
+  if (id === "dsh-context") return <ChartPie size={18} />;
+  if (id === "dsh-free-search") return <Search size={18} />;
+  if (id === "dsh-mnemon") return <BookMarked size={18} />;
+  if (id === "dsh-prime-memory") return <MemoryStick size={18} />;
+  if (id === "dsh-remote") return <Server size={18} />;
+  if (id === "dsh-ops") return <FolderSearch size={18} />;
   if (id === "text-workshop") return <CaseSensitive size={22} strokeWidth={1.8} />;
   if (id === "quick-notes") return <NotebookPen size={19} strokeWidth={1.8} />;
   if (id === "question") return <CircleHelp size={18} strokeWidth={1.8} />;
@@ -275,7 +290,7 @@ export function coreOperationalChips(
       const totalTools = mcpStatuses.reduce((sum, s) => sum + (s.toolCount || 0), 0);
       if (configured.length === 0 && mcpStatuses.length === 0) {
         return [
-          { key: "empty", label: "暂未挂载服务 · 点击「配置」接入" },
+          { key: "empty", label: "还没有连接服务" },
           ...(form?.mcpConfirmTools !== false ? [{ key: "confirm", label: "调用前确认" }] : []),
         ];
       }
@@ -307,8 +322,8 @@ export function coreOperationalChips(
     }
     case "browser":
       return [
-        { key: "headless", label: form?.browserHeadless !== false ? "无头静默" : "可视窗口" },
-        { key: "profile", label: form?.browserProfileMode === "persistent" ? "持久化登录态" : "临时隔离会话" },
+        { key: "headless", label: form?.browserHeadless !== false ? "后台操作" : "可视窗口" },
+        { key: "profile", label: form?.browserProfileMode === "persistent" ? "保留登录" : "临时会话" },
       ];
     case "computer":
       return [
@@ -332,10 +347,10 @@ export function coreOperationalChips(
     case "schedule":
       return [{ key: "cron", label: "Cron 周期任务 · 延时唤醒" }];
     case "hooks": {
-      const activeHooks = (form?.hooks ?? []).filter((h) => h.enabled).length;
+      const activeHooks = form?.hooksEnabled ? form.hooks.filter((h) => h.enabled).length : 0;
       return [{
         key: "hooks",
-        label: activeHooks > 0 ? `${activeHooks} 个生效钩子` : "支持生命周期脚本拦截",
+        label: activeHooks > 0 ? `${activeHooks} 个脚本已开启` : "暂无运行中的脚本",
         tone: activeHooks > 0 ? "accent" : "neutral",
       }];
     }
@@ -383,18 +398,4 @@ export function parseShellArgLine(raw: string): string[] {
   if (quote !== null) return [];
   if (started) tokens.push(current);
   return tokens;
-}
-
-export function parseKeyValuePairs(raw: string): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const part of raw.split(/[\n,;]+/)) {
-    const trimmed = part.trim();
-    if (!trimmed) continue;
-    const idx = trimmed.indexOf("=");
-    if (idx <= 0) continue;
-    const key = trimmed.slice(0, idx).trim();
-    const val = trimmed.slice(idx + 1).trim();
-    if (key) out[key] = val;
-  }
-  return out;
 }

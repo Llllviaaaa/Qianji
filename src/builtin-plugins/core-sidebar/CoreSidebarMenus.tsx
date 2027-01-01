@@ -84,7 +84,7 @@ export function SidebarProjectsHeader({
           <span>已归档</span>
         </button>
       ) : (
-        <span className="sidebar-projects-label">{groupMode === "recent" ? "最近" : "工作区"}</span>
+        <span className="sidebar-projects-label">{groupMode === "recent" ? "最近" : "项目"}</span>
       )}
       <div className="sidebar-projects-tools">
         <button

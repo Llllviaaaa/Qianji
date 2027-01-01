@@ -1,5 +1,7 @@
 import { formatDraftCommentsPrompt, matchesReviewPath } from "@qianji/protocol";
-import { useState, type KeyboardEvent } from "react";
+import { useComposerState } from "../../sdk/frontendServices";
+import { revealMainComposer } from "../../lib/revealMainComposer";
+import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { Check, MessageSquarePlus, Pencil, Send, Sparkles, Trash2, X } from "lucide-react";
 import type { CodeReviewComment } from "@qianji/protocol";
 import {
@@ -33,6 +35,8 @@ export interface InlineCommentComposerProps {
   body: string;
   onChange: (body: string) => void;
   onSave: (body: string) => void;
+  onAddToDraft?: (body: string) => void;
+  onDismiss?: () => void;
   onCancel: () => void;
 }
 
@@ -43,6 +47,8 @@ export function InlineCommentComposer({
   body,
   onChange,
   onSave,
+  onAddToDraft,
+  onDismiss,
   onCancel,
 }: InlineCommentComposerProps) {
   const submit = () => {
@@ -58,7 +64,7 @@ export function InlineCommentComposer({
       submit();
     } else if (event.key === "Escape") {
       event.preventDefault();
-      onCancel();
+      (onDismiss ?? onCancel)();
     }
   };
 
@@ -72,8 +78,9 @@ export function InlineCommentComposer({
         <button
           type="button"
           className="pid-wb-icon-btn"
-          title="取消 (Esc)"
-          onClick={onCancel}
+          title="收起批注 (Esc)"
+          aria-label="收起批注"
+          onClick={onDismiss ?? onCancel}
         >
           <X size={12} />
         </button>
@@ -93,13 +100,16 @@ export function InlineCommentComposer({
         </button>
         <button
           type="button"
-          className="pid-wb-btn small primary"
+          className="pid-wb-btn small"
           disabled={body.trim() === ""}
           onClick={submit}
         >
           <Check size={12} />
           <span>保存批注</span>
         </button>
+        {onAddToDraft && <button type="button" className="pid-wb-btn small primary"
+          title="追加到主对话草稿，稍后再发送" disabled={!body.trim()}
+          onClick={() => onAddToDraft(body.trim())}>加入草稿</button>}
       </div>
     </div>
   );
@@ -113,12 +123,15 @@ export interface UserDraftCommentCardProps {
 }
 
 export function UserDraftCommentCard({ comment, lineChanged, onEdit, onDelete }: UserDraftCommentCardProps) {
+  const text = useComposerState()?.draft;
+  const prompt = formatDraftCommentsPrompt([comment]);
+  const inserted = text === prompt || text?.endsWith("\n\n" + prompt);
   return (
     <div className="pid-wb-inline-comment-box is-user">
       <div className="pid-wb-inline-comment-head">
         <span className="pid-wb-inline-comment-tag">
           <MessageSquarePlus size={12} />
-          <span>待发送批注 · {comment.side === "old" ? `旧 L${comment.line}` : `L${comment.line}`}</span>
+          <span>{inserted ? "已加入草稿" : `待发送批注 · ${comment.side === "old" ? "旧 " : ""}L${comment.line}`}</span>
         </span>
         <div className="pid-wb-subbar-actions">
           <button type="button" className="pid-wb-icon-btn" title="编辑批注" onClick={onEdit}>
@@ -189,15 +202,20 @@ export function AiReviewCommentCard({ comment }: AiReviewCommentCardProps) {
 export interface DraftReviewSubmitBarProps {
   cwd: string;
   comments: readonly DraftDiffComment[];
+  children?: ReactNode;
   onClear: (submitted?: readonly DraftDiffComment[]) => void;
 }
 
-export function DraftReviewSubmitBar({ cwd, comments, onClear }: DraftReviewSubmitBarProps) {
+export function DraftReviewSubmitBar({ cwd, comments, onClear, children }: DraftReviewSubmitBarProps) {
   const [sending, setSending] = useState(false);
+  const draft = useComposerState()?.draft;
 
-  if (comments.length === 0) return null;
+  if (comments.length === 0) return children ?? null;
 
   const prompt = formatDraftCommentsPrompt(comments);
+  const inserted = draft === prompt || draft?.endsWith("\n\n" + prompt);
+
+  if (inserted && children) return children;
 
   const handleSend = async () => {
     if (sending) return;
@@ -214,20 +232,22 @@ export function DraftReviewSubmitBar({ cwd, comments, onClear }: DraftReviewSubm
     <div className="pid-wb-review-submit-bar" role="region" aria-label="批注汇总操作栏">
       <div className="pid-wb-review-submit-info">
         <span className="pid-wb-badge">{comments.length} 条批注</span>
-        <span className="pid-wb-muted">将合并为一轮指令发给当前对话</span>
+        <span className="pid-wb-muted">{inserted ? "已加入草稿，发送前可在输入框中修改" : "将合并为一轮指令发给当前对话"}</span>
       </div>
       <div className="pid-wb-subbar-actions">
         <button type="button" className="pid-wb-btn small" onClick={() => onClear()}>
-          清空
+          {inserted ? "清除批注副本" : "清空"}
         </button>
-        <button
+        {!inserted && <button
           type="button"
           className="pid-wb-btn small"
-          onClick={() => void dispatchWorkbenchPrompt(prompt, { prefillOnly: true, cwd })}
+          onClick={() => void dispatchWorkbenchPrompt(prompt, { prefillOnly: true, cwd }).then(done => {
+            if (done) revealMainComposer();
+          })}
         >
           填入输入框
-        </button>
-        <button
+        </button>}
+        {!inserted && <button
           type="button"
           className="pid-wb-btn small primary"
           disabled={sending}
@@ -235,7 +255,7 @@ export function DraftReviewSubmitBar({ cwd, comments, onClear }: DraftReviewSubm
         >
           <Send size={12} />
           <span>{sending ? "发送中…" : "发送给 Agent 修改"}</span>
-        </button>
+        </button>}
       </div>
     </div>
   );

@@ -57,6 +57,7 @@ export interface MicrokernelFileActionsConfig {
 }
 
 export interface MicrokernelBootstrapResult {
+  readonly showUsage: boolean;
   readonly root: Context;
   readonly safeMode: SafeModeSnapshot;
   readonly fileActions: MicrokernelFileActionsConfig;
@@ -430,5 +431,5 @@ export function useMicrokernelBootstrap(): MicrokernelBootstrapResult {
     [effectiveWorkspace, onAddToChat, onNotify, onOpenPreview, preferredEditor, workspaceEditors],
   );
 
-  return { root, safeMode, fileActions };
+  return { root, safeMode, fileActions, showUsage: settings?.showContextUsage !== false };
 }

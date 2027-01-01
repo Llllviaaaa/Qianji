@@ -13,6 +13,7 @@ import {
   useWorkspaceState,
 } from "@qianji/client";
 import type { CoreRootSlotProps, SlotComponentProps } from "@qianji/client-slots";
+import { IntegratedTopbar } from "./IntegratedTopbar";
 import { CoreShellGlobalChrome, CoreShellStatusbar } from "./CoreShellChrome";
 import { isCollapsibleNarrowViewport } from "./narrowViewport";
 import {
@@ -46,7 +47,7 @@ export function CoreShellRoot(props: SlotComponentProps<CoreRootSlotProps, "root
   const [sidebarSearchActive, setSidebarSearchActive] = useState(false);
 
   const sidebarPinned = navSnap?.sidebarVisible ?? true;
-  const sidebarWidth = navSnap?.sidebarWidth ?? SIDEBAR_BOUNDS.fallback;
+  const storedSidebarWidth = navSnap?.sidebarWidth ?? SIDEBAR_BOUNDS.fallback;
   const settingsOpen = navSnap?.settingsOpen ?? false;
   const hubView = navSnap?.hubView ?? null;
   const draftMode = navSnap?.draftMode ?? true;
@@ -60,6 +61,12 @@ export function CoreShellRoot(props: SlotComponentProps<CoreRootSlotProps, "root
   const bottomOpen = workbenchSnap?.bottomOpen ?? false;
   const layoutScale = themeSnap?.resolvedScale ?? 1;
 
+  // Only adapt the default. User-resized sidebars keep their stored width.
+  const [viewportWidth, setViewportWidth] = useState(() => typeof window === "undefined" ? 1440 : window.innerWidth);
+  const sidebarWidth = storedSidebarWidth === SIDEBAR_BOUNDS.fallback
+    ? Math.round(Math.max(202, Math.min(storedSidebarWidth, (viewportWidth / layoutScale - 216) / 4)))
+    : storedSidebarWidth;
+
   const [isNarrowViewport, setIsNarrowViewport] = useState(() => {
     if (typeof window === "undefined") return false;
     return isCollapsibleNarrowViewport(window.innerWidth, window.innerHeight, layoutScale);
@@ -69,6 +76,7 @@ export function CoreShellRoot(props: SlotComponentProps<CoreRootSlotProps, "root
     if (typeof window === "undefined") return undefined;
     const syncViewport = () => {
       if (window.innerWidth <= 0 || window.innerHeight <= 0) return;
+      setViewportWidth(window.innerWidth);
       setIsNarrowViewport(isCollapsibleNarrowViewport(window.innerWidth, window.innerHeight, layoutScale));
     };
     const raf = typeof window.requestAnimationFrame === "function"
@@ -247,6 +255,11 @@ export function CoreShellRoot(props: SlotComponentProps<CoreRootSlotProps, "root
   });
 
   const listPreview = !sidebarVisible && sidebarHoverPreview;
+  // A replacement for either slot keeps its own stage and lifecycle.
+  const combineTitle = !settingsOpen && !isBotMode && !pageOpen && navSnap?.newTask === false
+    && (["shell.menubar", "shell.topbar"] as const).every(slot =>
+      slotsRegistry?.getEntries(slot).every(entry => entry.pluginId === "core-shell"));
+  const sessionBar = renderSlot("shell.topbar", { cwd: effectiveCwd, sessionFile, title: resolvedTitle });
   const hasSlotStatusbarItems = (slotsRegistry?.getEntries("shell.statusbar").length ?? 0) > 0;
 
   return (
@@ -259,14 +272,18 @@ export function CoreShellRoot(props: SlotComponentProps<CoreRootSlotProps, "root
       data-safe-mode={props.safeMode ? "true" : undefined}
       style={{ ["--sidebar-width" as string]: `${sidebarWidth}px` }}
     >
-      {renderSlot("shell.menubar", {
-        title: resolvedTitle,
-        sidebarVisible,
-        onToggleSidebar: handleToggleSidebar,
-      })}
+      <IntegratedTopbar.Provider value={combineTitle ? sessionBar : null}>
+        {renderSlot("shell.menubar", {
+          title: resolvedTitle,
+          sidebarVisible,
+          onToggleSidebar: handleToggleSidebar,
+        })}
+      </IntegratedTopbar.Provider>
 
       <div
         className="workspace-shell"
+        inert={settingsOpen}
+        aria-hidden={settingsOpen || undefined}
         style={{
           ["--sidebar-width" as string]: `${sidebarWidth}px`,
           ["--workspace-panel-width" as string]: `${resize.workspacePanelWidth}px`,
@@ -313,11 +330,7 @@ export function CoreShellRoot(props: SlotComponentProps<CoreRootSlotProps, "root
 
         <div className="work-surface">
           <div className="stage-canvas">
-            {renderSlot("shell.topbar", {
-              cwd: effectiveCwd,
-              sessionFile,
-              title: resolvedTitle,
-            })}
+            {!combineTitle && sessionBar}
 
             <div className="work-body">
               <main className="main-stage">

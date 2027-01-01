@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, test } from "./fixtures.ts";
+import { enterBot, selectBotSettings, expect, test } from "./fixtures.ts";
 
 const adapters = [
   "bot-email", "bot-ics-calendar", "bot-meeting-notes", "bot-telegram", "bot-feishu",
@@ -8,14 +8,9 @@ const adapters = [
 const routes = ["local-ics", "builtin:meeting_notes", "builtin:notion", "builtin:slack", "builtin:custom_webhook"];
 
 function botSettings(app: Page) {
-  // Plugin sharing is a section of the app's 插件 page; the other sections are pages under 分身.
-  // The 分身 section of the Settings sidebar starts folded; a page in it is opened through it.
+  // The 分身 group can start folded. All Bot pages, including 分身插件, share this route.
   const tab = async (id: string) => {
-    if (id !== "plugins") {
-      const group = app.locator('[data-settings-nav-group="分身"] .settings-nav-group-toggle');
-      if (await group.getAttribute("aria-expanded") === "false") await group.click();
-    }
-    await app.locator('[data-settings-page="' + (id === "plugins" ? id : "bot:" + id) + '"]').click();
+    await selectBotSettings(app, id);
   };
   const plugin = (id: string) => app.locator('[data-bot-plugin="' + id + '"]');
   const control = (id: string) => plugin(id).getByRole("switch");
@@ -24,7 +19,7 @@ function botSettings(app: Page) {
     tab, plugin, control, row,
     async open() {
       await app.setViewportSize({ width: 1440, height: 900 });
-      await app.locator('[data-bot-nav="chat"]').click();
+      await enterBot(app);
       await app.locator('[data-bot-nav="more"]').click();
       await app.getByRole("menuitem", { name: "分身插件" }).click();
     },
@@ -98,8 +93,14 @@ test("disabling a connector in a second window tears down only that form and nev
     await manager.toggle("bot-email", true);
     await email.click();
     await expect(password).toHaveValue("");
-    await app.getByRole("button", { name: "关闭弹窗" }).click();
-    await ui.tab("connectors");
+    await app.getByRole("dialog", { name: "连接外部邮箱" }).getByRole("button", { name: "关闭对话框" }).click();
+    const manageLinks = app.getByRole("button", { name: "管理连接器", exact: true });
+    await manageLinks.click();
+    const leave = app.getByRole("dialog", { name: "还有未保存的更改" });
+    await leave.getByRole("button", { name: "继续编辑" }).click();
+    await expect(telegram.getByLabel("Telegram Chat ID")).toHaveValue("local draft");
+    await manageLinks.click();
+    await leave.getByRole("button", { name: "放弃更改" }).click();
     await ui.row("builtin:custom_webhook").click();
     await app.getByRole("button", { name: "配置 Webhook" }).click();
     await expect(app.getByLabel("Webhook URL")).toBeVisible();
@@ -130,6 +131,7 @@ test("local connector configuration and process watch settings survive plugin di
   await ui.row("builtin:meeting_notes").click();
   await expect(path).toHaveValue(harness.workspace);
   await ui.tab("general");
+  await app.locator(".qj-bot-specific > summary").click();
   const proc = app.getByLabel("添加盯守进程名");
   await proc.fill("qj-connector-test.exe");
   await proc.press("Enter");
@@ -138,17 +140,20 @@ test("local connector configuration and process watch settings survive plugin di
   await ui.tab("plugins");
   await ui.toggle("bot-process-sensor", false);
   await ui.tab("general");
+  await app.locator(".qj-bot-specific > summary").click();
   await expect(proc).toHaveCount(0);
-  await expect(app.getByText("贴心主动巡检", { exact: false }).first()).toBeVisible();
+  await expect(app.getByText("后台巡检与免打扰", { exact: false }).first()).toBeVisible();
   await ui.tab("plugins");
   await ui.toggle("bot-patrol", false);
   await ui.toggle("bot-process-sensor", true);
   await expect(ui.plugin("bot-process-sensor")).toContainText("启用巡检后可设置进程感知");
   await ui.tab("general");
+  await app.locator(".qj-bot-specific > summary").click();
   await expect(proc).toHaveCount(0);
   await ui.tab("plugins");
   await ui.toggle("bot-patrol", true);
   await ui.tab("general");
+  await app.locator(".qj-bot-specific > summary").click();
   await expect(watched).toBeVisible();
 });
 

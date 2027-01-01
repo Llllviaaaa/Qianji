@@ -8,6 +8,7 @@ const catalog = process.env.QIANJI_E2E_MARKET_INDEX ?? "";
 async function visit(app: Page) {
   await app.getByRole("button", { name: "扩展插件", exact: true }).click();
   await app.getByRole("button", { name: "插件市场", exact: true }).click();
+  await app.getByRole("button", { name: "更多市场操作" }).click();
 }
 
 test("favorites survive a reload, and browsing sources is independent of installing", async ({ app }) => {
@@ -80,11 +81,13 @@ test.describe("Qianji-Plugins catalog", () => {
     test.setTimeout(105_000);
     const table = app.locator('[data-market-id="markdown-table"]');
     await expect(table.getByRole("button", { name: "安装 表格转换器" })).toBeVisible();
-    await expect.poll(() => table.locator("img").evaluateAll(nodes => nodes.some(n => (n as HTMLImageElement).naturalWidth > 0))).toBe(true);
+    await expect(table.locator(".plugin-icon-tile svg")).toBeVisible();
+    await expect(app.locator("[data-market-id] img")).toHaveCount(0);
     await app.screenshot({ path: info.outputPath("discover.png") });
     await table.getByRole("button", { name: "安装 表格转换器" }).click();
     const dialog = app.getByRole("dialog", { name: "表格转换器" });
     await expect(dialog).toContainText("SHA-256");
+    await expect.poll(() => dialog.locator(".market-gallery img").evaluateAll(nodes => nodes.some(n => (n as HTMLImageElement).naturalWidth > 0))).toBe(true);
     await dialog.getByRole("button", { name: "放大预览图 1" }).click();
     await expect(app.getByRole("dialog", { name: "表格转换器大图" })).toBeVisible();
     await app.keyboard.press("Escape");
@@ -92,7 +95,7 @@ test.describe("Qianji-Plugins catalog", () => {
     await app.screenshot({ path: info.outputPath("detail.png") });
     await dialog.getByRole("button", { name: "信任并安装" }).click();
     await expect(table).toContainText("已安装");
-    await app.getByRole("button", { name: "已安装", exact: true }).click();
+    await app.getByRole("navigation", { name: "浏览市场" }).getByRole("button", { name: "已安装", exact: true }).click();
     await expect(app.locator("[data-market-id]")).toHaveCount(1);
     const manifest = join(harness.dataDir, "plugins", "markdown-table", "package.json");
     const pkg = JSON.parse(readFileSync(manifest, "utf8"));
@@ -104,11 +107,38 @@ test.describe("Qianji-Plugins catalog", () => {
     await app.getByRole("button", { name: "信任并更新" }).click();
     await expect(app.getByText("当前来源没有可用更新")).toBeVisible();
     expect(JSON.parse(readFileSync(manifest, "utf8")).version).toBe(pkg.version);
-    await app.getByRole("button", { name: "已安装", exact: true }).click();
+    await app.getByRole("navigation", { name: "浏览市场" }).getByRole("button", { name: "已安装", exact: true }).click();
     await table.getByRole("button", { name: "打开 表格转换器" }).click();
     const panel = app.locator("section.converter");
     await panel.locator("textarea").first().fill("城市,地点\n杭州,孤山");
     await expect(panel.getByRole("cell", { name: "孤山" })).toBeVisible();
+  });
+
+  test("browsing keeps local icons when preview images are slow or offline", async ({ app }) => {
+    const table = app.locator('[data-market-id="markdown-table"]');
+    const thumb = table.locator(".plugin-icon-tile svg");
+    await table.evaluate(node => node.scrollIntoView({ block: "center", behavior: "instant" }));
+    await expect(thumb).toBeInViewport();
+    const position = await thumb.boundingBox();
+    expect(position).not.toBeNull();
+    let release: () => void = () => {};
+    const stalled = new Promise<void>(done => { release = done; });
+    let started = false;
+    await app.route("**/screenshots/*.png", async route => {
+      started = true;
+      await stalled;
+      await route.abort("internetdisconnected");
+    });
+    try {
+      await table.getByRole("button", { name: /查看.*详情/ }).click();
+      await expect.poll(() => started).toBe(true);
+      await expect(thumb).toBeVisible();
+      await expect(app.getByRole("button", { name: "信任并安装" })).toBeEnabled();
+    } finally { release(); }
+    await expect(app.locator(".market-gallery img")).toHaveCount(0);
+    await app.keyboard.press("Escape");
+    await expect(thumb).toBeVisible();
+    expect(await thumb.boundingBox()).toEqual(position);
   });
 
   test("themes switch exclusively, survive management, and revert when disabled", async ({ app }, info) => {

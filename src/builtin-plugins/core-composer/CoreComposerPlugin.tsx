@@ -9,12 +9,15 @@
  * Designed to survive `overlay: true` chain takeover under `display: none`
  * without unmounting or losing typed draft state.
  */
-import { parseSlashCommandText } from "@qianji/protocol";
+import { localPathKey, parseSlashCommandText } from "@qianji/protocol";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ArrowUp,
   Bookmark,
   BookmarkCheck,
+  FolderClosed,
+  GitBranch,
+  Monitor,
   Check,
   ChevronDown,
   CornerUpRight,
@@ -235,6 +238,9 @@ export function CoreComposerMain({
   const showWorkspaceChips = variant === "task-start";
   const isInlineVariant = variant === "follow-up";
   const branchLabel = workspaceState?.git?.isRepository ? (workspaceState.git.branch ?? "") : "";
+  const projectName = workspaceState?.projects.find(item => localPathKey(item.path) === localPathKey(resolvedCwd))?.name
+    || resolvedCwd.split(/[\\/]/).filter(Boolean).at(-1);
+  const inProject = resolvedCwd && !quickChat && !localPathKey(resolvedCwd).endsWith("/qianji/quick-chat");
   const activeStreaming =
     STREAMING_BEHAVIOR_OPTIONS.find((opt) => opt.value === streamingBehavior) ?? STREAMING_BEHAVIOR_OPTIONS[0];
   const baseChildProps = {
@@ -244,6 +250,10 @@ export function CoreComposerMain({
     sessionKey: resolvedSessionKey,
     ...(isolated === true ? { isolated: true } : {}),
   };
+
+  const projectActions = !isolated && inProject ? (
+    <div className="qj-project-actions">{renderSlot("composer.projectActions", baseChildProps)}</div>
+  ) : null;
 
   return (
     <div
@@ -271,7 +281,18 @@ export function CoreComposerMain({
             })
           }
           onEnvironmentChange={onEnvironmentChange}
-        />
+        >{projectActions}</CoreComposerBreadcrumb>
+      )}
+      {isInlineVariant && !isolated && inProject && (
+        <div className="composer-breadcrumb-trail qj-session-path" aria-label="当前对话项目">
+          <button type="button" className="chip chip-project" title={resolvedCwd}
+            onClick={() => void workspaceService?.openInFileManager(resolvedCwd)}>
+            <FolderClosed size={14} /><span>{projectName}</span>
+          </button>
+          {branchLabel && <span className="chip chip-branch" title="当前分支"><GitBranch size={14} /><span>{branchLabel}</span></span>}
+          <span className="chip chip-env"><Monitor size={14} /><span>本机</span></span>
+          {projectActions}
+        </div>
       )}
 
       <div className="composer-dock-banners">

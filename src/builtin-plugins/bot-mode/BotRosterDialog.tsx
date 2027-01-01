@@ -89,8 +89,8 @@ export function BotFormDialog(props: {
     <Dialog
       open
       className="qj-bot-form-dialog"
-      title={bot ? `编辑 ${bot.displayName}` : "新建 Bot"}
-      description={bot ? undefined : "它有自己的对话、记忆和定时任务。连接器账号、插件和电脑与其他 Bot 共用。"}
+      title={bot ? `编辑 ${bot.displayName}` : "新建分身"}
+      description={bot ? undefined : "它有自己的对话、记忆和定时任务。连接器账号、插件和电脑与其他分身共用。"}
       onOpenChange={(open) => !open && onClose()}
     >
       <form
@@ -125,7 +125,7 @@ export function BotFormDialog(props: {
         <label className="qj-bot-form-field">
           <span>名称</span>
           <Input
-            aria-label="Bot 名称"
+            aria-label="分身名称"
             maxLength={NAME_LIMIT}
             value={draft.displayName}
             autoFocus
@@ -146,7 +146,7 @@ export function BotFormDialog(props: {
         <label className="qj-bot-form-field">
           <span>模型</span>
           <Select
-            aria-label="Bot 模型"
+            aria-label="分身模型"
             value={modelKey}
             options={models}
             onValueChange={(value) => patch({ model: decodeBotModelKey(value) ?? undefined })}
@@ -185,7 +185,7 @@ export function BotEditDialog(props: {
   if (details === null) {
     return (
       <Dialog open title={`编辑 ${bot.displayName}`} onOpenChange={(open) => !open && onClose()}>
-        <p role="alert">读取不到这个 Bot 的资料，请检查后台连接后重试。</p>
+        <p role="alert">读取不到这个分身的资料，请检查后台连接后重试。</p>
       </Dialog>
     );
   }

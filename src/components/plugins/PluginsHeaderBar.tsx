@@ -1,9 +1,9 @@
-import { LayoutGroup, motion } from "motion/react";
 import { useState } from "react";
-import type { PluginInstallChannel, PluginMutationResult } from "@qianji/protocol";
-import { CloudDownload, Plus, RefreshCw, Search, X } from "lucide-react";
+import type { PluginMutationResult } from "@qianji/protocol";
+import { ArrowLeft, ChevronDown, CloudDownload, ListFilter, RefreshCw, Search, X } from "lucide-react";
+import { SettingsTools } from "../settings/SettingsTools";
 import { pluginClient } from "../../lib/pluginClient";
-import { PILL_SPRING, type PluginFilter } from "./pluginHelpers";
+import type { PluginFilter } from "./pluginHelpers";
 import { PluginTrustNotice } from "./PluginTrustNotice";
 import { useMarketDialog } from "./useMarketDialog";
 
@@ -18,7 +18,6 @@ export interface PluginsHeaderBarProps {
   onChangeFilter: (next: PluginFilter) => void;
   filterTabs: ReadonlyArray<{ id: PluginFilter; label: string; count: number }>;
   updatableCount: number;
-  onOpenInstall: (channel: PluginInstallChannel) => void;
   onRunTask: (task: { run: () => Promise<PluginMutationResult>; label: string }) => void;
 }
 
@@ -33,17 +32,27 @@ export function PluginsHeaderBar({
   onChangeFilter,
   filterTabs,
   updatableCount,
-  onOpenInstall,
   onRunTask,
 }: PluginsHeaderBarProps) {
   const [confirmBatch, setConfirmBatch] = useState(false);
+  const directory = filter === "settings";
   return (
     <div className="plugins-header-stack">
+      {directory && <SettingsTools>
+        <div className="qj-plugin-directory-title">
+          <button type="button" className="qj-settings-up" onClick={() => { onChangeSearch(""); onChangeFilter("all"); }}>
+            <ArrowLeft size={14} />已安装插件
+          </button>
+          <h1>全部插件</h1>
+        </div>
+      </SettingsTools>}
       <div className="plugins-top-search-row">
-        <label className="plugins-search-box">
-          <Search size={14} />
+        <div className="plugins-search-box">
+          <Search size={14} aria-hidden="true" />
           <input
-            placeholder="搜索插件…"
+            type="search"
+            aria-label="搜索插件"
+            placeholder={filter === "settings" ? "搜索名称或功能，例如「回退」" : "按名称或功能搜索插件"}
             value={search}
             onKeyDown={event => {
               if (event.key !== "Escape" || event.nativeEvent.isComposing || !search) return;
@@ -54,15 +63,31 @@ export function PluginsHeaderBar({
             onChange={(event) => onChangeSearch(event.target.value)}
           />
           {search.trim() && total !== undefined && (
-            <small role="status">匹配 {filterTabs.find(tab => tab.id === filter)?.count ?? 0}/{total}</small>
+            <small role="status">匹配 {filterTabs.find(tab => tab.id === filter)?.count ?? 0}{filter === "settings" ? " 项" : "/" + total}</small>
           )}
           {search !== "" && (
             <button type="button" aria-label="清空搜索" onClick={() => onChangeSearch("")}>
               <X size={12} />
             </button>
           )}
-        </label>
+        </div>
 
+        {!directory && <div className="plugins-toolbar-right">
+          <label className="qj-plugin-filter">
+            <ListFilter size={15} />
+            <span>{filter === "all" ? "全部状态" : filterTabs.find(item => item.id === filter)?.label}</span>
+            <ChevronDown size={13} />
+            <select aria-label="筛选插件" value={filter} onChange={event => {
+              const next = filterTabs.find(item => item.id === event.target.value);
+              if (next) onChangeFilter(next.id);
+            }}>
+              {filterTabs.map(item => <option key={item.id} value={item.id}>{item.label} ({item.count})</option>)}
+            </select>
+          </label>
+        </div>}
+      </div>
+      {!directory && <details className="qj-plugin-utilities">
+        <summary>插件管理工具</summary>
         <div className="plugins-toolbar-right">
           {onSkills && <button type="button" className="secondary-button" disabled={busy} onClick={onSkills}>
             技能管理
@@ -92,45 +117,8 @@ export function PluginsHeaderBar({
           >
             <RefreshCw size={13.5} />
           </button>
-          <button
-            type="button"
-            className="primary-button"
-            disabled={busy}
-            onClick={() => onOpenInstall("local")}
-          >
-            <Plus size={14} />
-            <span>安装插件</span>
-          </button>
         </div>
-      </div>
-
-      <LayoutGroup id="plugins-filter-bar">
-        <div className="settings-segmented plugins-full-segmented" role="tablist" aria-label="插件分类筛选">
-          {filterTabs.map((tab) => {
-            const active = filter === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                className={active ? "active" : ""}
-                onClick={() => onChangeFilter(tab.id)}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="plugins-filter-pill"
-                    className="settings-segmented-thumb"
-                    transition={PILL_SPRING}
-                  />
-                )}
-                <span>{tab.label}</span>
-                <small className="plugins-tab-count">{tab.count}</small>
-              </button>
-            );
-          })}
-        </div>
-      </LayoutGroup>
+      </details>}
       {confirmBatch && <BatchUpdateDialog busy={busy} close={() => setConfirmBatch(false)} run={() => {
         setConfirmBatch(false);
         onRunTask({ run: () => pluginClient.update({}), label: "已更新其他来源的插件。市场插件请在「更新管理」中逐个确认。" });

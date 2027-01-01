@@ -279,7 +279,7 @@ describe("ADR 0023 Wave 2A: CoreSlotMap, BuiltinCorePluginCoordinator & SafeMode
     clearPluginTiers();
   });
 
-  it("declares all 46 canonical ADR 0023 §3 core slots with expected kind and scope", () => {
+  it("declares all canonical ADR 0023 §3 core slots with expected kind and scope", () => {
     const expectedKeys: CoreSlotKey[] = [
       "root",
       "shell.menubar",
@@ -315,9 +315,11 @@ describe("ADR 0023 Wave 2A: CoreSlotMap, BuiltinCorePluginCoordinator & SafeMode
       "composer.banners",
       "composer.attachments",
       "composer.input",
+      "composer.projectActions",
       "composer.toolbar",
       "composer.status",
       "workbench.topbarControls",
+      "workbench.moreActions",
       "workbench.tilingGrid",
       "workbench.panes",
       "workbench.fileViewer",

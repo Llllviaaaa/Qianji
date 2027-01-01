@@ -8,10 +8,10 @@ test.use({ deviceScaleFactor: 2 });
 
 test("smart-rewind plugin refills rewound message into Composer, protects unsent drafts, supports undo, and opens Esc Esc timeline", async ({ app, harness }) => {
   // 1. Install `plugins/smart-rewind` from the Settings -> Plugins UI.
-  await app.getByRole("button", { name: "设置" }).click();
+  await app.getByRole("button", { name: "设置", exact: true }).click();
   await app.locator(".settings-nav-scroll").getByRole("button", { name: "插件" }).click();
 
-  await app.getByRole("button", { name: "安装插件" }).click();
+  await app.getByRole("button", { name: "安装本地插件" }).click();
   const installDialog = app.getByRole("dialog", { name: "安装插件" });
   await installDialog.getByLabel("本地插件目录路径").fill(SMART_REWIND_PLUGIN_DIR);
   await installDialog.getByRole("button", { name: "立即安装并加载" }).click();
@@ -28,7 +28,7 @@ test("smart-rewind plugin refills rewound message into Composer, protects unsent
     await app.screenshot({ path: join(SHOTS_DIR, "v6-smart-rewind-plugin-card.png") });
   }
 
-  await app.getByRole("button", { name: "返回应用" }).click();
+  await app.getByRole("button", { name: "返回工作区" }).click();
 
   // 2. Send two turns in the conversation.
   harness.provider.push(
@@ -58,7 +58,7 @@ test("smart-rewind plugin refills rewound message into Composer, protects unsent
   const rewindSheet = app.locator("[data-smart-rewind-dialog]");
   await expect(rewindSheet).toBeVisible();
   await expect(rewindSheet).toContainText("智能检查点回退");
-  await expect(rewindSheet).toContainText("回退对话与代码改动");
+  await expect(rewindSheet.getByRole("radio")).toHaveCount(0);
   await expect(rewindSheet).toContainText("仅回退对话（保留当前代码）");
   await expect(rewindSheet).toContainText("检测到输入框内已有未发送草稿");
 
@@ -113,4 +113,11 @@ test("smart-rewind plugin refills rewound message into Composer, protects unsent
 
   await timelineSheet.getByRole("button", { name: "取消" }).click();
   await expect(timelineSheet).toHaveCount(0);
+
+  // A locally installed plugin replaces the bundled one. The shortcut follows that active copy.
+  await userRow(app, secondPrompt).hover();
+  await userRow(app, secondPrompt).getByRole("button", { name: "回退消息和改动" }).click();
+  await rewindSheet.getByRole("button", { name: "回退选项" }).click();
+  await expect(app.locator('[data-active-settings-page="plugin:feature:user:smart-rewind"]')).toBeVisible();
+  await expect(app.locator('[data-feature-id="smart-rewind"]').getByRole("switch", { name: "保留未发送的草稿" })).toBeChecked();
 });

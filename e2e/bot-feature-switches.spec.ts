@@ -1,8 +1,8 @@
-import { expect, test, textReply, expectBotViews, openBotView } from "./fixtures.ts";
+import { enterBot, selectBotSettings, expect, test, textReply, expectBotViews, openBotView } from "./fixtures.ts";
 
 test("Bot plugin switches retire live views independently and survive a browser reload", async ({ app, harness }) => {
   await app.setViewportSize({ width: 1440, height: 900 });
-  const goBot = () => app.locator('[data-bot-nav="chat"]').click();
+  const goBot = () => enterBot(app);
   const nav = (id: string) => app.locator('[data-bot-nav="' + id + '"]');
   const switchFor = (id: string) => app.locator('[data-bot-plugin="' + id + '"]').getByRole("switch");
   const openPlugins = async () => {
@@ -17,7 +17,7 @@ test("Bot plugin switches retire live views independently and survive a browser 
     await expect(control).toHaveAttribute("aria-checked", String(enabled));
     await expect(control).toBeEnabled();
   };
-  const close = () => app.getByRole("button", { name: "返回应用" }).click();
+  const close = () => app.getByRole("button", { name: "返回工作区" }).click();
   const chat = app.locator("#muse-msg-input");
   const heartbeat = app.getByTitle("查看 Heartbeat 详情与运行记录");
   const createSchedule = app.getByTestId("bot-companion-new-scheduled");
@@ -97,7 +97,7 @@ test("Bot plugin switches retire live views independently and survive a browser 
 
 test("Bot files can be switched off while spaces, connectors and text drafts stay usable", async ({ app }) => {
   await app.setViewportSize({ width: 1440, height: 900 });
-  await app.locator('[data-bot-nav="chat"]').click();
+  await enterBot(app);
   const toggle = async (enabled: boolean) => {
     await app.locator('[data-bot-nav="more"]').click();
     await app.getByRole("menuitem", { name: "分身插件" }).click();
@@ -105,7 +105,7 @@ test("Bot files can be switched off while spaces, connectors and text drafts sta
     await button.click();
     await expect(button).toHaveAttribute("aria-checked", String(enabled));
     await expect(button).toBeEnabled();
-    await app.getByRole("button", { name: "返回应用" }).click();
+    await app.getByRole("button", { name: "返回工作区" }).click();
   };
   const chat = app.locator("#muse-msg-input");
   const file = app.locator('.qj-muse-pill-composer input[type="file"]');
@@ -126,7 +126,7 @@ test("Bot files can be switched off while spaces, connectors and text drafts sta
   await expect(app.locator(".qj-bot-page-tabs")).toContainText("空间");
   await expect(app.locator(".qj-bot-page-tabs")).not.toContainText("文档");
   await expect(app.locator(".qj-bot-page-tabs")).not.toContainText("系统文件");
-  await app.locator('[data-bot-nav="chat"]').click();
+  await enterBot(app);
   await toggle(true);
   await expect(file).toHaveCount(1);
   await expect(remove).toBeVisible();
@@ -135,15 +135,10 @@ test("Bot files can be switched off while spaces, connectors and text drafts sta
 
 test("Bot inbox and live view preserve mail setup, remote execution and the local access policy", async ({ app }) => {
   await app.setViewportSize({ width: 1440, height: 900 });
-  const goBot = () => app.locator('[data-bot-nav="chat"]').click();
-  // Plugin sharing is a section of the app's 插件 page; the other sections are pages under 分身.
+  const goBot = () => enterBot(app);
+  // The 分身 group can start folded. All Bot pages, including 分身插件, share this route.
   const tab = async (id: string) => {
-    // The 分身 section of the Settings sidebar starts folded; a page in it is opened through it.
-    if (id !== "plugins") {
-      const group = app.locator('[data-settings-nav-group="分身"] .settings-nav-group-toggle');
-      if (await group.getAttribute("aria-expanded") === "false") await group.click();
-    }
-    await app.locator('[data-settings-page="' + (id === "plugins" ? id : "bot:" + id) + '"]').click();
+    await selectBotSettings(app, id);
   };
   const inbox = app.locator('[data-companion-tab="inbox"]');
   const toggle = async (id: string, enabled: boolean) => {
@@ -153,7 +148,7 @@ test("Bot inbox and live view preserve mail setup, remote execution and the loca
     await expect(control).toHaveAttribute("aria-checked", String(enabled));
     await expect(control).toBeEnabled();
   };
-  const close = () => app.getByRole("button", { name: "返回应用" }).click();
+  const close = () => app.getByRole("button", { name: "返回工作区" }).click();
   const server = app.getByTestId("bot-panel-settings-btn");
   const local = app.getByRole("switch", { name: "允许操作本机电脑" });
   const viewer = app.getByTestId("bot-header-computer-btn");

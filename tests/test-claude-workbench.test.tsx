@@ -210,7 +210,8 @@ describe("Claude Desktop 2D Multi-Pane Right Workbench & Hairline Inspector", ()
     expect(controlsClosedHtml).toContain('data-wb-tab="files"');
     expect(controlsClosedHtml).toContain('data-wb-tab="terminal"');
     expect(controlsClosedHtml).toContain('data-wb-tab="summary"');
-    expect(controlsClosedHtml).toContain("切换右侧工作台 (Ctrl+Alt+B)");
+    expect(controlsClosedHtml).toContain("更多工具");
+    expect(controlsClosedHtml).toContain("环境与上下文 (Ctrl+Alt+B)");
 
     const renderRightWorkbench = () =>
       renderWithQuery(
@@ -235,6 +236,7 @@ describe("Claude Desktop 2D Multi-Pane Right Workbench & Hairline Inspector", ()
     expect(soleHtml).not.toContain("pid-wb-inspector-popover");
 
     // Mode 2: Docked Inspector + Files.
+    useWorkbenchLayoutStore.getState().setTiled(true);
     useWorkbenchLayoutStore.getState().openPane("files");
     const dockedHtml = renderRightWorkbench();
     expect(dockedHtml).toContain("is-mode-docked");
@@ -257,14 +259,15 @@ describe("Claude Desktop 2D Multi-Pane Right Workbench & Hairline Inspector", ()
     expect(gridFloatingHtml).toContain("与 Agent 协同浏览");
   });
 
-  it("renders Files pane with empty editor stage on the left and file tree rail on the right", () => {
+  it("places the searchable file tree before the editor", () => {
     const filesHtml = renderWithQuery(createElement(CodeWorkspacePane, { cwd: "D:\\Work\\RepoA" }));
     const mainPos = filesHtml.indexOf("pid-wb-code-main");
     const treePos = filesHtml.indexOf("pid-wb-file-tree-rail");
     expect(mainPos).toBeGreaterThan(-1);
-    expect(treePos).toBeGreaterThan(mainPos);
+    expect(treePos).toBeGreaterThan(-1);
+    expect(treePos).toBeLessThan(mainPos);
     expect(filesHtml).toContain("打开的文件将显示在此处");
-    expect(filesHtml).toContain("筛选文件，或输入 / 搜索…");
+    expect(filesHtml).toContain('aria-label="查找文件"');
   });
 
   it("renders headerless hairline Inspector sections in Environment -> Context -> Connectors -> Outputs order with collapsed diagnostics", async () => {

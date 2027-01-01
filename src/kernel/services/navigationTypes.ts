@@ -101,6 +101,7 @@ export function normalizePluginPageId(raw: string): string {
 
 /** Typed action & interceptor channel bus replacing `window` CustomEvents. */
 export class NavigationActionBus {
+  readonly settingsLeaveHandlers = new Set<(resume: () => void) => boolean>();
   readonly appQuitHandlers = new Set<() => void | Promise<void>>();
   readonly exportMarkdownHandlers = new Set<() => void | Promise<void>>();
   readonly botOpenSettingsHandlers = new Set<() => boolean | void>();
@@ -136,6 +137,7 @@ export class NavigationActionBus {
   }
 
   clear(): void {
+    this.settingsLeaveHandlers.clear();
     this.appQuitHandlers.clear();
     this.exportMarkdownHandlers.clear();
     this.botOpenSettingsHandlers.clear();

@@ -1,0 +1,178 @@
+/* Form sections for local tools, remote services and task scripts. */
+.qj-connection-form,
+.qj-connection-list,
+.qj-form-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+fieldset.qj-connection-form, fieldset.qj-form-body { min-width: 0; border: 0; padding: 0; }
+fieldset.qj-form-body { margin: 0; }
+.qj-connection-list, .qj-connection-form { margin: 24px 0 16px; }
+.qj-connection-list { gap: 0; }
+.qj-connection-list .qj-connection-form {
+  padding: 16px;
+  margin: 12px 0;
+  border-radius: var(--qj-radius-md);
+  background: var(--qj-bg-subtle);
+}
+
+.qj-feature h3 {
+  margin: 0;
+  font-size: var(--qj-fs-lg);
+  font-weight: 600;
+}
+
+.qj-connection-heading,
+.qj-connection-row,
+.qj-form-footer,
+.qj-inline-actions,
+.qj-preset-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.qj-connection-heading, .qj-connection-row { justify-content: space-between; gap: 10px 14px; }
+.qj-connection-row {
+  padding: 15px 0;
+  border-bottom: 1px solid var(--qj-border-subtle);
+}
+
+.qj-connection-copy {
+  display: grid;
+  flex: 1 1 230px;
+  gap: 4px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.qj-connection-copy strong, .qj-field > span, .qj-field > label, .qj-credentials .qj-connection-heading {
+  font-weight: 500;
+  color: var(--qj-text-primary);
+}
+
+.qj-connection-copy strong { font-size: var(--qj-fs-md); }
+.qj-connection-copy code { font-size: var(--qj-fs-xs); white-space: pre-wrap; }
+.qj-feature .qj-inline-actions .icon-button { width: 30px; height: 30px; }
+.qj-feature .qj-inline-actions .settings-switch { margin-left: 6px; }
+
+.qj-connection-list small,
+.qj-connection-form small {
+  color: var(--qj-text-secondary);
+  font-size: var(--qj-fs-xs);
+  font-weight: 400;
+}
+
+.qj-connection-form .qj-feature-more { margin: 0; }
+.qj-connection-form .qj-feature-more > summary { padding-block: 0; }
+.qj-connection-form .qj-feature-more[open] > * + * { margin-top: 10px; }
+.qj-preset-list { gap: 7px; }
+.qj-preset-list > button {
+  cursor: pointer;
+  padding: 5px 10px;
+  color: var(--qj-text-primary);
+  border: 1px solid var(--qj-border-default);
+  background: var(--qj-bg-canvas);
+  border-radius: var(--qj-radius-pill);
+  font: inherit;
+  font-size: var(--qj-fs-xs);
+}
+
+.qj-preset-list > button:disabled { opacity: .55; cursor: default; }
+.qj-preset-list > button[aria-pressed="true"], .qj-preset-list > button:enabled:hover {
+  background: var(--qj-bg-subtle);
+  border-color: var(--qj-border-strong);
+}
+
+.qj-field-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.qj-field,
+.qj-credentials {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px;
+  min-width: 0;
+}
+
+.qj-field > :is(select, input, textarea) { width: 100%; }
+.qj-field > input.mono { font-family: var(--code-font); }
+.qj-field > span small { margin-left: 5px; }
+.qj-feature :is(.qj-field, .qj-credentials, .qj-connection-copy) [role="alert"] { color: var(--qj-status-danger); }
+.qj-feature .qj-field [aria-invalid="true"] { border-color: var(--qj-status-danger); }
+.qj-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  cursor: pointer;
+  color: var(--qj-text-primary);
+}
+.qj-option > input { width: 15px; height: 15px; margin: 3px 0 0; flex: none; accent-color: var(--qj-brand-primary); }
+.qj-script-timeout .qj-field { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.qj-script-timeout input { width: 94px; }
+.qj-credential-row { grid-template-columns: minmax(0, .75fr) minmax(0, 1fr) auto; align-items: center; }
+.qj-form-footer { padding-top: 14px; border-top: 1px solid var(--qj-border-subtle); justify-content: flex-end; }
+.qj-form-footer > small { flex: 1 1 200px; }
+.qj-feature > div:has(> .qj-memory-editor) > .plugin-structured-row { padding-bottom: 6px; border: 0; }
+.qj-feature .qj-memory-editor { border-top: none; border-bottom: 1px solid var(--qj-border-subtle); padding: 6px 0 18px; }
+.qj-feature .qj-memory-editor .plugin-config-top { flex-wrap: wrap; gap: 8px; }
+.qj-feature .plugins-trust-banner + .qj-memory-editor { margin-top: 6px; }
+
+.qj-replace-template {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  background: var(--qj-bg-subtle);
+  border-radius: var(--qj-radius-sm);
+  padding: 12px;
+  font-size: var(--qj-fs-sm);
+}
+.qj-replace-template > span { flex: 1 1 220px; }
+.qj-connection-form:has([data-transport-draft="stdio"][hidden] [data-settings-dirty]) [data-transport-choice="stdio"]::after,
+.qj-connection-form:has([data-transport-draft="http"][hidden] [data-settings-dirty]) [data-transport-choice="http"]::after {
+  content: "草稿";
+  font-size: var(--qj-fs-2xs);
+  color: var(--qj-text-secondary);
+  margin-left: 4px;
+}
+
+@container (max-width: 480px) {
+  .qj-field-pair { grid-template-columns: 1fr; }
+  .qj-form-footer > small { flex-basis: 100%; }
+  .qj-credential-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .qj-credential-row input { grid-column: 1; }
+  .qj-credential-row button { grid-column: 2; grid-row: 1; }
+  .qj-connection-list .qj-connection-form { padding: 12px; }
+}
+
+.qj-skills-search {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 18px 0 12px;
+}
+.qj-skills-search small { color: var(--qj-text-secondary); font-size: var(--qj-fs-xs); }
+.qj-skills-search .skills-drawer-search { max-width: none; flex: 1 1 180px; }
+.qj-feature .skills-toolbar { flex-wrap: wrap; gap: 12px; }
+.qj-feature .skills-filter-pills { flex-wrap: wrap; }
+.qj-feature .skill-item-card { border: 0; border-radius: 0; border-bottom: 1px solid var(--qj-border-subtle); }
+.qj-feature .skills-list { gap: 0; }
+.qj-feature .skill-item-main { align-items: center; padding: 16px 0; }
+.qj-feature .skill-item-info { gap: 7px; overflow-wrap: anywhere; }
+.qj-feature .skill-item-title-row strong { font-weight: 500; font-size: var(--qj-fs-md); }
+.qj-feature .skill-slash-tag { white-space: normal; max-width: 100%; overflow-wrap: anywhere; }
+.qj-feature .skill-item-desc { font-size: var(--qj-fs-sm); line-height: 1.55; }
+.qj-feature .skill-item-actions { flex-wrap: wrap; max-width: 100%; }
+.qj-feature .skills-create-grid { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); }
+@container (max-width: 610px) {
+  .qj-feature .skill-item-main { flex-direction: column; align-items: stretch; }
+  .qj-feature .skill-item-actions > .settings-switch { margin-left: auto; }
+  .qj-feature .skills-create-grid { grid-template-columns: minmax(0, 1fr); }
+}
