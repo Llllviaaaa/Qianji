@@ -3,23 +3,21 @@
  *
  * Each section the Bot used to show in its own settings window is one `settings.pages` entry
  * (`bot:<section>`), so the app has one place for settings. The Settings shell draws the
- * heading and the sidebar; a page here draws the section, plus the actions that belonged to
- * the old window's header and the way back out of a connector's detail view.
+ * heading and the sidebar; a page here draws the section, plus the way back out of a connector's detail view.
  */
 import { useEffect, useRef, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
-import { ArrowLeft, MonitorPlay } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { Select } from "@qianji/client-primitives";
 import { PRIMARY_BOT_ID } from "@qianji/protocol";
 import type { SettingsPageSlotProps, SlotComponentProps } from "@qianji/client-slots";
-import { directConnectorEntries } from "./botDirectConnectors";
+import { focusedConnector } from "./botDirectConnectors";
 import { getMergedConnectorCatalog } from "./botConnectorCatalog";
-import { featuresOf } from "./botFeatures";
 import { botSettingsTabOfPage } from "./botSettingsNavigator";
 import { isBotSettingsTab, resolveBotSettingsTabLabel } from "./botSettingsTabs";
 import { BotSettingsPaneContent } from "./BotSettingsPanes";
-import { openBotLiveView, useBotController, useBotSnapshot, useBotUiState, type BotSettingsTab } from "./botStore";
-import { closeBotConnectorDrilldown } from "./botUiActions";
+import { useBotController, useBotSnapshot, useBotUiState, type BotSettingsTab } from "./botStore";
+import { ConnectorBackButton, ConnectorDraftGuard } from "./ConnectorDraft";
 import { useComputerStudioRuntimeSync } from "./computer-studio";
 import { useBotRoster } from "./botRoster";
 import { useBotRosterActions } from "./useBotRosterActions";
@@ -53,7 +51,7 @@ function BotSettingsTarget({ ctx }: { readonly ctx?: Context }): ReactElement | 
   );
 }
 
-/** The page a section is drawn on: the section, with the header actions and the connector crumb. */
+/** The page a section is drawn on: the section, with the connector crumb. */
 export function BotSettingsPage({ ctx, page }: PageProps): ReactElement {
   const requested = botSettingsTabOfPage(page);
   const tab: BotSettingsTab = isBotSettingsTab(requested) ? requested : "general";
@@ -72,7 +70,7 @@ export function BotSettingsPage({ ctx, page }: PageProps): ReactElement {
 
   const mcpServers = snapshot.connectorConfigs.mcpServers ?? [];
   const mergedCatalog = getMergedConnectorCatalog(ui.pluginConnectors, snapshot);
-  const activeDirect = directConnectorEntries(snapshot).find((item) => item.id === ui.activeConnectorId);
+  const activeDirect = focusedConnector(snapshot, ui.activeConnectorId);
   const isConnectorDrilldown = tab === "connectors" && (
     !!activeDirect || ui.activeConnectorId === "custom-mcp" ||
     ui.activeConnectorId?.startsWith("mcp-srv:") === true || mergedCatalog.some((c) => c.id === ui.activeConnectorId)
@@ -95,39 +93,22 @@ export function BotSettingsPage({ ctx, page }: PageProps): ReactElement {
       ? `返回${resolveBotSettingsTabLabel(ui.connectorOriginTab)}`
       : "返回连接器";
 
-  const showLiveView = tab === "browser" && featuresOf(snapshot).liveView;
-  const hasActions = showLiveView;
-
   return (
-    <div ref={rootRef} className="qj-bset-page" data-bot-settings-current={tab}>
-      {PER_BOT_TABS.has(tab) && <BotSettingsTarget ctx={ctx as Context | undefined} />}
-      {(isConnectorDrilldown || hasActions) && (
-        <div className="qj-bset-page-bar">
-          {isConnectorDrilldown && (
-            <div className="qj-bset-crumb-bar">
-              <button type="button" className="qj-bset-crumb-back" onClick={() => closeBotConnectorDrilldown(ui.connectorOriginTab)}>
-                <ArrowLeft size={14} strokeWidth={1.9} />
-                <span>{originBackLabel}</span>
-              </button>
-              <span className="qj-bset-crumb-sep">/</span>
-              <h2 className="qj-bset-crumb-current">{activeConnectorTitle}</h2>
-            </div>
-          )}
-          <div className="qj-bset-page-actions">
-            {showLiveView && (
-              <button
-                type="button"
-                className="qj-bset-head-cta"
-                onClick={() => openBotLiveView(undefined, { returnToCurrent: true })}
-              >
-                <MonitorPlay size={13.5} />
-                <span>查看实时画面</span>
-              </button>
-            )}
+    <ConnectorDraftGuard isDirty={() => !!rootRef.current?.querySelector('[data-settings-dirty="true"]')}>
+      <div ref={rootRef} className="qj-bset-page" data-bot-settings-current={tab}>
+        {PER_BOT_TABS.has(tab) && <BotSettingsTarget ctx={ctx as Context | undefined} />}
+        {isConnectorDrilldown && (
+          <div className="qj-bset-crumb-bar">
+            <ConnectorBackButton>
+              <ArrowLeft size={14} strokeWidth={1.9} />
+              <span>{originBackLabel}</span>
+            </ConnectorBackButton>
+            <span className="qj-bset-crumb-sep">/</span>
+            <h2 className="qj-bset-crumb-current">{activeConnectorTitle}</h2>
           </div>
-        </div>
-      )}
-      <BotSettingsPaneContent ctx={ctx as Context | undefined} tab={tab} />
-    </div>
+        )}
+        <BotSettingsPaneContent ctx={ctx as Context | undefined} tab={tab} />
+      </div>
+    </ConnectorDraftGuard>
   );
 }

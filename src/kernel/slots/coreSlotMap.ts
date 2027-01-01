@@ -401,6 +401,7 @@ export interface CoreSlotMap {
   "composer.status": SlotSpec<ComposerStatusSlotProps, "list", "session-maybe">;
   // Workbench
   "workbench.topbarControls": SlotSpec<WorkbenchSlotBaseProps, "list", "session-maybe">;
+  "workbench.moreActions": SlotSpec<WorkbenchSlotBaseProps, "list", "session-maybe">;
   "workbench.tilingGrid": SlotSpec<WorkbenchTilingGridSlotProps, "single", "session-maybe">;
   "workbench.panes": SlotSpec<WorkbenchPaneSlotProps, "keyed", "session-maybe">;
   "workbench.fileViewer": SlotSpec<WorkbenchFileViewerSlotProps, "keyed", "session-maybe">;
@@ -454,6 +455,7 @@ export const CORE_SLOT_SPECS: Readonly<Record<CoreSlotKey, ChildSlotDecl>> = {
   "composer.toolbar": { kind: "list", scope: "session-maybe" },
   "composer.status": { kind: "list", scope: "session-maybe" },
   "workbench.topbarControls": { kind: "list", scope: "session-maybe" },
+  "workbench.moreActions": { kind: "list", scope: "session-maybe" },
   "workbench.tilingGrid": { kind: "single", scope: "session-maybe" },
   "workbench.panes": { kind: "keyed", scope: "session-maybe" },
   "workbench.fileViewer": { kind: "keyed", scope: "session-maybe" },

@@ -24,6 +24,7 @@ interface E2eStubWindow {
   __E2E_OPEN_PATH__?: string;
   __E2E_QUICK_CHAT_DIR__?: string;
   __E2E_GIT_SNAPSHOT__?: GitSnapshot;
+  __E2E_LAST_TURN__?: GitSnapshot & { startedAt: number };
   __E2E_GIT_REPO_ROOT__?: string | null;
   __E2E_GIT_OPENED_ROOT__?: string;
 }
@@ -46,6 +47,7 @@ const calls: Array<{ command: string; args: Args }> = [];
 const callbacks = new Map<number, (payload: unknown) => void>();
 let nextCallback = 0;
 
+const stubDirs = new Set<string>();
 const stubFiles = new Map<string, string>([["notes.txt", "hello from the workspace\n"]]);
 
 const commands: Record<string, (args: Args) => unknown> = {
@@ -60,6 +62,7 @@ const commands: Record<string, (args: Args) => unknown> = {
   register_project_cmd: () => null,
   save_project_cmd: () => null,
   git_snapshot: () => e2eWin.__E2E_GIT_SNAPSHOT__ ?? git,
+  git_last_turn_snapshot: () => e2eWin.__E2E_LAST_TURN__ ?? null,
   git_review_snapshot: () => e2eWin.__E2E_GIT_SNAPSHOT__ ?? git,
   git_repository_root: () => (e2eWin.__E2E_GIT_REPO_ROOT__ !== undefined ? e2eWin.__E2E_GIT_REPO_ROOT__ : null),
   git_repository_root_as_opened: () => e2eWin.__E2E_GIT_OPENED_ROOT__ ?? e2eWin.__E2E_GIT_REPO_ROOT__ ?? null,
@@ -71,6 +74,10 @@ const commands: Record<string, (args: Args) => unknown> = {
     const prefix = typeof args?.path === "string" ? args.path.replace(/^\/+|\/+$/g, "") : "";
     const seenDirs = new Set<string>();
     const entries: Array<{ name: string; path: string; isDir: boolean }> = [];
+    if (!prefix) for (const name of stubDirs) {
+      seenDirs.add(name);
+      entries.push({ name, path: name, isDir: true });
+    }
     for (const filePath of stubFiles.keys()) {
       if (prefix !== "" && !filePath.startsWith(`${prefix}/`)) continue;
       const rest = prefix === "" ? filePath : filePath.slice(prefix.length + 1);
@@ -117,12 +124,21 @@ const commands: Record<string, (args: Args) => unknown> = {
       size: text.length,
     };
   },
+  create_workspace_entry: (args) => {
+    const name = String(args?.name ?? "");
+    if (!name || /[\\/:*?"<>|]/.test(name) || name.endsWith(".")) throw new Error("请填写有效的名称。");
+    if (stubFiles.has(name) || stubDirs.has(name)) throw new Error("这个名称已存在，请换一个名称。");
+    if (args?.directory) stubDirs.add(name);
+    else stubFiles.set(name, "");
+    return null;
+  },
   write_workspace_file: (args) => {
     const path = (typeof args?.path === "string" ? args.path : "").replaceAll("\\", "/");
     const content = typeof args?.content === "string" ? args.content : "";
     if (path !== "") stubFiles.set(path, content);
     return null;
   },
+  open_workspace_in_file_manager: () => null,
   list_workspace_editors: () => [],
   list_terminal_apps: () => [],
   terminal_shells: () => [],

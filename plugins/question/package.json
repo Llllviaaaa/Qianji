@@ -33,26 +33,30 @@
       "type": "object",
       "properties": {
         "maxQuestions": {
-          "type": "number",
-          "minimum": 1,
-          "maximum": 12,
+          "type": "integer",
+          "title": "一次最多问几个问题",
+          "description": "可填 1 至 12。",
           "default": 6,
-          "description": "单次 question 调用最多允许合并提问的问题数量（默认 6）"
+          "minimum": 1,
+          "maximum": 12
         },
         "allowCustomAnswerByDefault": {
           "type": "boolean",
-          "default": true,
-          "description": "选择题未显式指定 allowOther 时，默认允许用户点击「其他 / 自由补充」输入自定义回答"
+          "title": "允许自己填写答案",
+          "description": "问题没有特别要求时，除了选择已有选项，你还可以补充答案。",
+          "default": true
         },
         "enableReviewStep": {
           "type": "boolean",
-          "default": true,
-          "description": "多题问卷（2 题及以上）提交前默认展示答案汇总审阅页"
+          "title": "提交前核对答案",
+          "description": "一次回答多个问题时，先看汇总再提交。",
+          "default": true
         },
         "injectPromptGuidance": {
           "type": "boolean",
-          "default": true,
-          "description": "向系统提示词注入结构化追问规范（遇到关键需求歧义时优先调用 question 而非盲目假设）"
+          "title": "需求不明确时优先提问",
+          "description": "提示千机先问清关键细节再动手。",
+          "default": true
         }
       }
     }

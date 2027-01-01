@@ -5,6 +5,7 @@
 import {
   useCallback,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -34,7 +35,11 @@ import {
   type SettingsShellSlotProps,
   type SlotComponentProps,
 } from "@qianji/client-slots";
+import { Button, Dialog } from "@qianji/client-primitives";
 import { CoreSettingsNav, type SettingsNavEntry } from "./CoreSettingsNav";
+import { contributedSettings } from "./settingsEntries";
+import { isFeaturePage } from "./featureCatalog";
+import { useFeaturePages } from "./useFeaturePages";
 import { resolveSlotRegistry } from "./resolveSlotRegistry";
 
 export interface BuiltinSettingsPageMeta {
@@ -49,7 +54,7 @@ export const BUILTIN_SETTINGS_PAGE_META: readonly BuiltinSettingsPageMeta[] = [
   { id: "general", label: "通用", heading: "通用", subtitle: "常规偏好、默认工作区、发送快捷键与运行行为", wide: false },
   { id: "appearance", label: "外观", heading: "外观", subtitle: "定制主题、界面显示比例、字体与消息阅读密度", wide: false },
   { id: "providers", label: "模型", heading: "模型与密钥", subtitle: "配置模型提供商、API 密钥、默认模型与思考强度", wide: false },
-  { id: "plugins", label: "插件", heading: "扩展插件", subtitle: "统一管理扩展插件、核心能力、Agent 技能 (Skills) 与 MCP 工具服务", wide: true },
+  { id: "plugins", label: "插件", heading: "扩展插件", subtitle: "在「可设置」里按功能查找选项，或直接在左侧搜索设置。", wide: true },
   {
     id: "slots",
     label: "槽位接管",
@@ -81,7 +86,6 @@ function renderBuiltinPageIcon(id: BuiltinSettingsPageMeta["id"]): ReactNode {
 export function normalizeSettingsPageKey(rawPage: string | undefined): string {
   const trimmed = rawPage?.trim() ?? "";
   if (trimmed === "") return "general";
-  if (trimmed === "mcp" || trimmed === "skills") return "plugins";
   if (trimmed === "slots" || trimmed === "plugin:slots") return "slots";
   if (BUILTIN_PAGE_ID_SET.has(trimmed)) return trimmed;
   return trimmed;
@@ -163,7 +167,41 @@ export function CoreSettingsShell({
     }
   }, [requestedPage]);
 
-  const closeSettings = useCallback((): void => {
+  const panelId = useId();
+  const [destination, setDestination] = useState<{ page: string; field: string }>();
+  useEffect(() => {
+    if (!destination || !open) return;
+    const panel = pageScrollRef.current;
+    if (!panel) return;
+    const reveal = () => {
+      const page = panel.querySelector<HTMLElement>("[data-active-settings-page]");
+      if (page?.dataset.activeSettingsPage !== destination.page) return false;
+      const control = Array.from(page.querySelectorAll<HTMLElement>("[data-settings-field]"))
+        .find(element => element.dataset.settingsField === destination.field);
+      if (!control) return false;
+      control.scrollIntoView({ block: "center" });
+      control.focus({ preventScroll: true });
+      return true;
+    };
+    if (reveal() || typeof MutationObserver === "undefined") return;
+    // The settings form can still be waiting on a lazy import or its first plugin list.
+    const observer = new MutationObserver(() => { if (reveal()) observer.disconnect(); });
+    observer.observe(panel, { childList: true, subtree: true });
+    const stop = window.setTimeout(() => observer.disconnect(), 3000);
+    return () => { observer.disconnect(); window.clearTimeout(stop); };
+  }, [destination, open]);
+
+  const [leaving, setLeaving] = useState<(() => void) | null>(null);
+  const resuming = useRef(false);
+  const confirmLeave = useCallback((resume: () => void): boolean => {
+    if (!document.querySelector(`[data-settings-panel="${panelId}"] [data-settings-dirty="true"]`)) return false;
+    setLeaving(current => current ?? resume);
+    return true;
+  }, [panelId, setLeaving]);
+  useEffect(() => {
+    if (open) return navigationService?.onBeforeSettingsLeave?.(resume => !resuming.current && confirmLeave(resume));
+  }, [open, navigationService, confirmLeave]);
+  const closeNow = useCallback((): void => {
     if (onClose !== undefined) {
       onClose();
       return;
@@ -171,7 +209,11 @@ export function CoreSettingsShell({
     navigationService?.closeSettings();
   }, [onClose, navigationService]);
 
-  const selectPage = useCallback(
+  const closeSettings = useCallback(() => {
+    if (!confirmLeave(closeNow)) closeNow();
+  }, [closeNow, confirmLeave]);
+
+  const selectNow = useCallback(
     (nextPage: string): void => {
       const normalized = normalizeSettingsPageKey(nextPage);
       if (onSelectPage !== undefined) onSelectPage(normalized);
@@ -183,7 +225,7 @@ export function CoreSettingsShell({
   useEffect(() => {
     if (!open || typeof window === "undefined") return undefined;
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" || event.isComposing || event.defaultPrevented) return;
       if (typeof document !== "undefined" && document.querySelector("[data-escape-layer]") !== null) return;
       event.preventDefault();
       closeSettings();
@@ -197,7 +239,7 @@ export function CoreSettingsShell({
     [],
   );
 
-  // Keep the primary Settings left rail at the 4 minimalist modules (通用 / 外观 / 模型 / 插件);
+  // Slot diagnostics stay off the main rail but are searchable.
   // "slots" remains a built-in keyed page reachable from 插件 -> 管理槽位接管 & openSettingsPage("slots").
   const builtinNav = useMemo<SettingsNavEntry[]>(
     () => allBuiltinMeta.filter((meta) => meta.id !== "slots"),
@@ -206,40 +248,23 @@ export function CoreSettingsShell({
 
   const extensionNav = useMemo<SettingsNavEntry[]>(() => {
     void registryVersion;
-    const items: SettingsNavEntry[] = [];
-    const knownIds = new Set<string>([...BUILTIN_PAGE_ID_SET, "plugin:slots"]);
-    for (const entry of registry.getEntries("settings.pages")) {
-      for (const rawKey of entry.keys ?? []) {
-        const key = rawKey.trim();
-        if (key === "" || key === "*" || knownIds.has(key)) continue;
-        knownIds.add(key);
-        const meta = entry.meta;
-        const label = meta?.label ?? (key.startsWith("plugin:") ? key.slice("plugin:".length) : key);
-        items.push({
-          id: key,
-          label,
-          heading: meta?.heading ?? label,
-          subtitle: meta?.subtitle ?? "",
-          icon: meta?.icon ?? <Boxes {...ICON_PROPS} />,
-          wide: meta?.wide === true,
-          contributedBy: entry.pluginId,
-          ...(meta?.group === undefined ? {} : { group: meta.group }),
-        });
-      }
-    }
-    return items;
+    return contributedSettings(registry.getEntries("settings.pages"));
   }, [registry, registryVersion]);
 
+  const featureNav = useFeaturePages(resolvedCtx, cwd, extensionNav, open);
   if (!open) return null;
 
   const strippedRequested = pluginSettingsPageId(requestedPage);
-  const allNavItems = [...allBuiltinMeta, ...extensionNav];
+  const allNavItems = [...allBuiltinMeta, ...featureNav];
+  // A shortcut belongs to the installed plugin even if a project or user copy replaces the built-in.
+  const activeOwner = requestedPage.match(/^plugin:feature:active:(.+)$/)?.[1];
   const activeMeta =
+    (activeOwner ? allNavItems.find(item => item.contributedBy === activeOwner) : undefined) ??
     allNavItems.find((item) => item.id === requestedPage) ??
     (strippedRequested !== undefined
       ? allNavItems.find((item) => item.id === strippedRequested)
       : allNavItems.find((item) => item.id === `plugin:${requestedPage}`)) ??
-    allBuiltinMeta[0];
+    (isFeaturePage(requestedPage) ? { id: requestedPage, heading: "功能设置", subtitle: "", wide: false } : allBuiltinMeta[0]);
   const shownPage = activeMeta?.id ?? "general";
   const isWideGrid = activeMeta?.wide === true;
   const isPage = displayMode === "page";
@@ -265,11 +290,32 @@ export function CoreSettingsShell({
           shownPage={shownPage}
           shortcutLabel={themeState?.shortcutSettings ?? "Ctrl+,"}
           builtinNav={builtinNav}
-          extensionNav={extensionNav}
-          onSelectPage={selectPage}
+          extensionNav={featureNav}
+          searchOnly={allBuiltinMeta.filter(item => item.id === "slots")}
+          onSelectPage={(next, field) => {
+            const go = () => {
+              setDestination(field ? { page: next, field } : undefined);
+              if (next !== shownPage) selectNow(next);
+            };
+            if (next === shownPage || !confirmLeave(go)) go();
+          }}
           onClose={closeSettings}
         />
 
+        {leaving && (
+          <Dialog open containFocus title="还有未保存的更改" onOpenChange={() => setLeaving(null)}
+            footer={<>
+              <Button onClick={() => setLeaving(null)}>继续编辑</Button>
+              <Button variant="danger" onClick={() => {
+                setLeaving(null);
+                // Navigation also observes the guard for title bar actions and global shortcuts.
+                resuming.current = true;
+                try { leaving(); } finally { resuming.current = false; }
+              }}>放弃更改</Button>
+            </>}>
+            离开此页会丢失尚未保存的内容。
+          </Dialog>
+        )}
         <main className="settings-content">
           <header className="settings-stage-header">
             <div className={`settings-stage-header-inner ${isWideGrid ? "is-wide" : ""}`}>
@@ -306,7 +352,7 @@ export function CoreSettingsShell({
             </div>
           </header>
 
-          <div ref={pageScrollRef} className="settings-page-scroll">
+          <div ref={pageScrollRef} data-settings-panel={panelId} className="settings-page-scroll">
             <div className={`settings-page ${isWideGrid ? "is-wide" : ""}`} data-active-settings-page={shownPage}>
               {renderSlot("settings.pages", { cwd, sessionFile, page: shownPage, closeSettings }, { key: shownPage })}
 

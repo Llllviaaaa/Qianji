@@ -24,15 +24,20 @@ export function CodeWorkspacePane({ cwd, onAddToChat }: CodeWorkspacePaneProps) 
   );
 
   const hasOpenFiles = workspaceFiles.length > 0;
+  const tiled = useWorkbenchLayoutStore(state => state.tiled);
+  const scope = useWorkbenchStore(state => state.sessionScope);
 
   return (
     <div
       className={`pid-wb-code-workspace${hasOpenFiles ? " has-open-files" : " is-empty-editor"}${fileDrawerOpen ? " has-tree" : ""}`}
     >
+      <div className="pid-wb-file-tree-rail" aria-label="工作区文件树" hidden={!fileDrawerOpen}>
+        <WorkspaceFilesTab key={scope} cwd={cwd} onAddToChat={onAddToChat} />
+      </div>
       <div className={`pid-wb-code-main${hasOpenFiles ? "" : " is-empty"}`}>
         {hasOpenFiles ? (
           <Suspense fallback={<div className="pid-wb-empty">正在加载编辑器…</div>}>
-            <LazyCodeEditorTab cwd={cwd} />
+            <LazyCodeEditorTab key={scope} cwd={cwd} unifiedTabs={!tiled} onAddToChat={onAddToChat} />
           </Suspense>
         ) : (
           <div className="pid-wb-empty pid-wb-claude-empty">
@@ -40,8 +45,8 @@ export function CodeWorkspacePane({ cwd, onAddToChat }: CodeWorkspacePaneProps) 
             <strong>打开的文件将显示在此处</strong>
             <p>
               {fileDrawerOpen
-                ? "在右侧文件树中选择文件，或点击对话中的文件路径。"
-                : "点击对话中的文件路径，或展开右侧文件树选择文件。"}
+                ? "从左侧选一个文件，或点击对话里的文件路径。"
+                : "点击对话里的文件路径，或展开文件树选择文件。"}
             </p>
             {!fileDrawerOpen && (
               <button type="button" className="pid-wb-btn small" onClick={() => setFileDrawerOpen(true)}>
@@ -52,11 +57,6 @@ export function CodeWorkspacePane({ cwd, onAddToChat }: CodeWorkspacePaneProps) 
         )}
       </div>
 
-      {fileDrawerOpen && (
-        <div className="pid-wb-file-tree-rail" aria-label="工作区文件树">
-          <WorkspaceFilesTab cwd={cwd} onAddToChat={onAddToChat} />
-        </div>
-      )}
     </div>
   );
 }

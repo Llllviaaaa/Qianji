@@ -108,20 +108,22 @@ export function BotDataControlSettingsPane({ ctx }: { readonly ctx?: Context }):
   const snapshot = useBotSnapshot();
   const flags = featuresOf(snapshot);
   const ctrl = useBotController(ctx);
-  const [confirmReset, setConfirmReset] = useState(false);
+  const [resetTarget, setResetTarget] = useState<string | null>(null);
+  const targetId = snapshot.botId ?? "";
+  const confirmReset = resetTarget === targetId;
 
   return (
     <div className="qj-bset-stack">
       {(flags.soul || flags.memory) && <section className="qj-bset-group">
         <div className="qj-bset-group-head">
-          <span className="qj-bset-group-title">{flags.soul && flags.memory ? "透明契约与长期记忆档案" : flags.soul ? "分身设定" : "长期记忆"}</span>
+          <span className="qj-bset-group-title">{flags.soul && flags.memory ? "设定与记忆" : flags.soul ? "分身设定" : "长期记忆"}</span>
         </div>
-        <div className="qj-bset-grid-2">
+        <div className="qj-bset-grid-2 qj-bset-docs">
           {flags.soul && <div className="qj-bset-doc-card">
             <div>
-              <div className="qj-bset-row-title">SOUL.md · 灵魂契约</div>
+              <div className="qj-bset-row-title">分身设定</div>
               <div className="qj-bset-row-desc">
-                定义分身的性格底色、沟通语气与行事准则（更新于 {snapshot.soulUpdatedAt}）
+                分身的性格、说话方式和做事习惯。{snapshot.soulUpdatedAt && `更新于 ${snapshot.soulUpdatedAt}`}
               </div>
             </div>
             <div className="qj-bset-inline-controls">
@@ -131,7 +133,7 @@ export function BotDataControlSettingsPane({ ctx }: { readonly ctx?: Context }):
                 onClick={() => openBotModal("soul", undefined, { returnToCurrent: true })}
               >
                 <FilePenLine size={12} />
-                <span>在线编辑</span>
+                <span>编辑设定</span>
               </button>
               <button
                 type="button"
@@ -146,9 +148,9 @@ export function BotDataControlSettingsPane({ ctx }: { readonly ctx?: Context }):
 
           {flags.memory && <div className="qj-bset-doc-card">
             <div>
-              <div className="qj-bset-row-title">MEMORY.md · 长期记忆</div>
+              <div className="qj-bset-row-title">长期记忆</div>
               <div className="qj-bset-row-desc">
-                记录你的偏好、长期目标与关键协作上下文（更新于 {snapshot.memoryUpdatedAt}）
+                分身记住的偏好、目标和重要信息。{snapshot.memoryUpdatedAt && `更新于 ${snapshot.memoryUpdatedAt}`}
               </div>
             </div>
             <div className="qj-bset-inline-controls">
@@ -158,7 +160,7 @@ export function BotDataControlSettingsPane({ ctx }: { readonly ctx?: Context }):
                 onClick={() => openBotModal("memory", undefined, { returnToCurrent: true })}
               >
                 <FilePenLine size={12} />
-                <span>在线编辑</span>
+                <span>编辑记忆</span>
               </button>
               <button
                 type="button"
@@ -180,21 +182,21 @@ export function BotDataControlSettingsPane({ ctx }: { readonly ctx?: Context }):
         <div className="qj-bset-card danger">
           <div className="qj-bset-row">
             <div className="qj-bset-row-copy">
-              <div className="qj-bset-row-title">清空 Bot 对话与状态数据</div>
+              <div className="qj-bset-row-title">清空分身对话与活动记录</div>
               <div className="qj-bset-row-desc">
-                重置主聊天、旁聊、空间、目标与动态记录，恢复全新初始状态（操作不可撤销）
+                主聊天、旁聊、空间、目标和动态记录都会被清空，操作无法撤销。
               </div>
             </div>
             {confirmReset ? (
               <div className="qj-bset-inline-controls">
-                <button type="button" className="qj-bset-btn soft sm" onClick={() => setConfirmReset(false)}>
+                <button type="button" className="qj-bset-btn soft sm" onClick={() => setResetTarget(null)}>
                   取消
                 </button>
                 <button
                   type="button"
                   className="qj-bset-btn danger sm"
                   onClick={() => {
-                    setConfirmReset(false);
+                    setResetTarget(null);
                     void ctrl.resetAllData();
                   }}
                 >
@@ -202,9 +204,9 @@ export function BotDataControlSettingsPane({ ctx }: { readonly ctx?: Context }):
                 </button>
               </div>
             ) : (
-              <button type="button" className="qj-bset-btn danger-outline sm" onClick={() => setConfirmReset(true)}>
+              <button type="button" className="qj-bset-btn danger-outline sm" onClick={() => setResetTarget(targetId)}>
                 <Trash2 size={13} />
-                <span>清空重置</span>
+                <span>清空记录</span>
               </button>
             )}
           </div>

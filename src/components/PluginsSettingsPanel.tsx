@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import type { PluginInfo } from "@qianji/protocol";
-import { Blocks, ShieldAlert, ShieldCheck, Store, X } from "lucide-react";
+import { Blocks, Store, X } from "lucide-react";
 import { clientSlotsRegistry } from "@qianji/client-slots";
+import { WorkspaceTrustBanner } from "./plugins/WorkspaceTrustBanner";
+import { requestOpenSettings } from "../lib/shellBridge";
 import { describeError } from "../lib/errors";
 import { useAppStore } from "../store";
 import { useSyncOnChange } from "../hooks/useSyncOnChange";
@@ -14,6 +16,8 @@ import { initialMarketView } from "./plugins/pluginMarket";
 import { PluginMarketPanel } from "./plugins/PluginMarketPanel";
 import type { PluginFilter } from "./plugins/pluginHelpers";
 import { PluginsEmptyHub } from "./plugins/PluginsEmptyHub";
+import { contributedSettings } from "../builtin-plugins/core-settings/settingsEntries";
+import { PluginSettingsDirectory, settingsDirectory } from "./plugins/PluginSettingsDirectory";
 import { BuiltinPluginsDisclosure } from "./plugins/BuiltinPluginsDisclosure";
 import { PluginsHeaderBar } from "./plugins/PluginsHeaderBar";
 import { usePluginsPanelState } from "./plugins/usePluginsPanelState";
@@ -87,14 +91,9 @@ export function PluginsSettingsPanel({
     clientSlotsRegistry.getVersion,
     clientSlotsRegistry.getVersion,
   );
-  const dedicatedSettingsPluginIds = useMemo(() => {
+  const settingsPages = useMemo(() => {
     void slotsVersion;
-    const ids = new Set<string>();
-    // A `settings.pages` entry that names itself in the Settings rail is the plugin's own page.
-    for (const entry of clientSlotsRegistry.getEntries("settings.pages")) {
-      if (entry.meta?.label !== undefined) ids.add(entry.pluginId);
-    }
-    return ids;
+    return contributedSettings(clientSlotsRegistry.getEntries("settings.pages"));
   }, [slotsVersion]);
 
   useEffect(() => {
@@ -103,6 +102,8 @@ export function PluginsSettingsPanel({
     card?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
   }, [initialExpandPluginId, state.pluginsQuery.isPending]);
 
+  const directory = useMemo(() => settingsDirectory(state.pluginsQuery.data ?? [], settingsPages, state.search),
+    [state.pluginsQuery.data, settingsPages, state.search]);
   const isSearching = state.search.trim() !== "";
   const builtinCount = state.bundledList.length + state.systemList.length;
   const builtinOpen = isSearching || state.systemExpanded;
@@ -112,14 +113,15 @@ export function PluginsSettingsPanel({
     if (linkedBuiltin) state.setSystemExpanded(true);
   });
   const currentTrust = state.trustQuery.data?.current;
-  const showTrustCard = currentTrust !== undefined && (
+  const showTrustCard = state.filter !== "settings" && currentTrust !== undefined && (
     currentTrust.hasProjectPlugins || currentTrust.hasProjectConfig || currentTrust.trusted ||
-    state.editingConfigId === "memory" || state.filter === "workspace"
+    state.filter === "workspace"
   );
   const busy = state.actionMutation.isPending || state.trustMutation.isPending;
 
   const filterTabs: ReadonlyArray<{ id: PluginFilter; label: string; count: number }> = [
     { id: "all", label: "全部", count: state.counts.all },
+    { id: "settings", label: "可设置", count: directory.reduce((n, group) => n + group.items.length, 0) },
     { id: "user", label: "已安装", count: state.counts.user },
     { id: "workspace", label: "项目级", count: state.counts.workspace },
   ];
@@ -130,13 +132,13 @@ export function PluginsSettingsPanel({
   const showGroupHeadings = visibleGroups.length > 1 || (state.filter === "all" && builtinCount > 0);
 
   const renderCard = (plugin: PluginInfo, compactSystem = false) => {
-    const hasDedicatedSettingsPage = dedicatedSettingsPluginIds.has(plugin.id);
+    const dedicatedPage = settingsPages.find(page => page.contributedBy === plugin.id)?.id;
     return (
       <PluginCard
         key={`${plugin.tier}:${plugin.id}`}
         plugin={plugin}
         compactSystem={compactSystem}
-        hasDedicatedSettingsPage={hasDedicatedSettingsPage}
+        dedicatedPage={dedicatedPage}
         cwd={cwd}
         isTauri={isTauri}
         busy={busy}
@@ -146,19 +148,11 @@ export function PluginsSettingsPanel({
         mcpStatuses={state.mcpStatuses}
         mcpReconnecting={state.mcpReconnectMutation.isPending}
         onReconnectMcp={(serverId) => state.mcpReconnectMutation.mutate(serverId)}
-        onMcpServersUpdated={state.scheduleMcpRefresh}
         skills={state.skills}
         onNotify={state.setNotice}
-        isEditing={!hasDedicatedSettingsPage && state.editingConfigId === plugin.id}
-        onToggleEdit={state.openConfigEditor}
-        configDraft={state.configDraft}
-        onChangeConfigDraft={state.setConfigDraft}
-        onCloseDrawer={() => state.setEditingConfigId(null)}
-        onSaveConfig={state.saveConfig}
         confirmRemove={state.confirmRemoveId === plugin.id}
         onSetConfirmRemove={state.setConfirmRemoveId}
         onRunTask={(task) => state.actionMutation.mutate(task)}
-        onCloseSettings={onDismissHub}
       />
     );
   };
@@ -185,12 +179,7 @@ export function PluginsSettingsPanel({
         filterTabs={filterTabs}
         total={state.total}
         onSkills={state.pluginsQuery.data?.some(item => item.id === "prompt-context") ? () => {
-          state.setSearch("技能管理");
-          state.setFilter("all");
-          state.setEditingConfigId("prompt-context");
-          requestAnimationFrame(() => panelRef.current?.querySelector<HTMLInputElement>(
-            '[aria-label="搜索 Agent 技能"]',
-          )?.focus());
+          requestOpenSettings("skills");
         } : undefined}
         updatableCount={state.updatableCount}
         onOpenInstall={(ch) => {
@@ -226,33 +215,7 @@ export function PluginsSettingsPanel({
               onResult={state.applyMutationResult} onDismiss={onDismissHub}
               onSyncAppSetting={handleSyncAppSetting} />
           ) : <>
-          {showTrustCard && currentTrust !== undefined && (
-            <div className={`plugins-trust-banner${currentTrust.trusted ? " trusted" : ""}`}>
-              <div className="plugins-trust-body">
-                <strong>
-                  {currentTrust.trusted ? "工作区已信任" : "工作区尚未信任"}
-                </strong>
-                <p>
-                  <code>{currentTrust.workspace}</code>
-                  {currentTrust.pluginIds.length > 0 && ` · 项目插件 ${currentTrust.pluginIds.join("、")}`}
-                </p>
-                <p>信任后允许加载项目记忆、配置和插件。插件可以执行代码，请先核实项目来源。</p>
-              </div>
-              <div>
-                {currentTrust.trusted ? (
-                  <button type="button" className="secondary-button" disabled={busy} onClick={() => state.trustMutation.mutate(false)}>
-                    <ShieldAlert size={13} />
-                    <span>撤销信任</span>
-                  </button>
-                ) : (
-                  <button type="button" className="primary-button" disabled={busy} onClick={() => state.trustMutation.mutate(true)}>
-                    <ShieldCheck size={13} />
-                    <span>信任并启用项目插件</span>
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
+          {showTrustCard && <WorkspaceTrustBanner state={state} />}
 
           {state.pluginsQuery.isPending ? (
             <div className="plugins-empty">正在读取插件列表…</div>
@@ -261,6 +224,8 @@ export function PluginsSettingsPanel({
               <span>读取插件列表失败：{describeError(state.pluginsQuery.error)}</span>
               <button type="button" className="plugin-ghost-btn" onClick={() => void state.pluginsQuery.refetch()}>重试</button>
             </div>
+          ) : state.filter === "settings" ? (
+            <PluginSettingsDirectory groups={directory} reset={() => { state.setFilter("all"); state.setSearch(""); }} />
           ) : state.installedList.length === 0 && state.coreList.length === 0 && builtinCount === 0 ? (
             <PluginsEmptyHub
               cwd={cwd}

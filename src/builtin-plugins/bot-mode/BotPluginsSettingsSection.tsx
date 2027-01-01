@@ -1,59 +1,54 @@
-/**
- * The Bot's plugin sharing, drawn as a section of the app's 插件 page (`BotPluginsSettingsSection.tsx`),
- * so plugins are managed in one place instead of on a second page under 分身.
- */
-import { useEffect, useRef, type ReactElement } from "react";
+import { useState, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
+import { ArrowRight } from "lucide-react";
+import { useBotPluginList } from "./useBotPluginList";
 import type { SettingsSectionSlotProps, SlotComponentProps } from "@qianji/client-slots";
-import { BotPluginsSettingsPane } from "./BotPluginsSettingsPane";
-import { takeBotSectionReveal } from "./botSettingsNavigator";
-import { useBotRuntimeSync } from "./useBotRuntimeSync";
+import { Button } from "@qianji/client-primitives";
+import type { PluginInfo } from "@qianji/protocol";
+import { openBotSettings } from "./botStore";
+import { BotPluginConfigModal } from "./BotPluginsSettingsPane";
 
+/** A link on the shared plugin catalog and a separate editor for dual-host user plugins. */
 export function BotPluginsSettingsSection({
-  ctx,
-  page,
+  page, ctx,
 }: SlotComponentProps<SettingsSectionSlotProps, "root">): ReactElement | null {
-  return page === "plugins" ? <BotPluginsSection ctx={ctx as Context | undefined} /> : null;
-}
-
-function BotPluginsSection({ ctx }: { readonly ctx?: Context }): ReactElement {
-  // Settings can open on this page before the Bot's stage has been shown.
-  useBotRuntimeSync(ctx);
-  // Opened from the Bot (its 分身插件 menu, say), the page starts at this section, not at the app's list.
-  const sectionRef = useRef<HTMLElement | null>(null);
-  useEffect(() => {
-    const section = sectionRef.current;
-    if (section === null || !takeBotSectionReveal("plugins")) return undefined;
-    return keepInViewWhileLoading(section);
-  }, []);
+  const prefix = "plugin:feature:user:";
+  if (page.startsWith(prefix)) {
+    const id = page.slice(prefix.length);
+    return <BotPluginPreferences key={id} id={id} ctx={ctx} />;
+  }
+  if (page !== "plugins") return null;
   return (
-    <section ref={sectionRef} className="settings-layered-section settings-plugin-section" data-testid="bot-plugins-settings-section">
-      <h2>在分身中使用</h2>
-      <div className="qj-bset-page">
-        <BotPluginsSettingsPane ctx={ctx} />
+    <section className="qj-settings-shortcut" data-testid="bot-plugins-settings-section">
+      <div>
+        <strong>在分身中使用</strong>
+        <p>选择分身能使用哪些插件，管理连接和权限。</p>
       </div>
+      <Button type="button" variant="secondary" onClick={() => openBotSettings("plugins")}>
+        管理分身插件 <ArrowRight size={14} />
+      </Button>
     </section>
   );
 }
 
-/**
- * Scrolls a section to the top of the page, and keeps it there while what is above it is still
- * loading (the app's plugin list), until the person scrolls themself or a few seconds pass.
- */
-function keepInViewWhileLoading(section: HTMLElement): () => void {
-  const page = section.closest(".settings-page");
-  const reveal = () => section.scrollIntoView({ block: "start" });
-  reveal();
-  if (page === null || typeof ResizeObserver === "undefined") return () => undefined;
-  const observer = new ResizeObserver(reveal);
-  observer.observe(page);
-  const events = ["wheel", "pointerdown", "keydown"] as const;
-  const stop = () => {
-    observer.disconnect();
-    window.clearTimeout(timer);
-    for (const type of events) window.removeEventListener(type, stop, true);
-  };
-  const timer = window.setTimeout(stop, 4000);
-  for (const type of events) window.addEventListener(type, stop, true);
-  return stop;
+function BotPluginPreferences({ id, ctx }: { id: string; ctx?: Context }) {
+  const { plugins, load } = useBotPluginList(ctx);
+  const plugin = plugins?.find(item => item.id === id && item.tier === "user" &&
+    item.status !== "untrusted" && item.targets?.includes("agent") && item.targets.includes("bot"));
+  const [editing, setEditing] = useState<PluginInfo>();
+  if (!plugin && !editing) return null;
+  return (
+    <section className="qj-settings-shortcut">
+      <div>
+        <strong>分身中的设置</strong>
+        <p>上面的选项只用于普通对话。分身有自己的设置，修改一边不会影响另一边。</p>
+      </div>
+      <Button type="button" variant="secondary" disabled={!plugin} onClick={() => setEditing(plugin)}>
+        编辑分身设置 <ArrowRight size={14} />
+      </Button>
+      {editing && <BotPluginConfigModal pluginId={editing.id} pluginName={editing.name}
+        configSchema={editing.configSchema} initialConfig={editing.config} ctx={ctx}
+        onSaved={load} onClose={() => setEditing(undefined)} />}
+    </section>
+  );
 }

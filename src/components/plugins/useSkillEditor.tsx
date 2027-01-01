@@ -51,6 +51,7 @@ export function useSkillEditor(cwd: string, notify: (notice: Notice) => void) {
   return {
     path: editor?.path,
     loading: !doc,
+    dirty: !!doc && doc.original !== doc.content,
     content: doc?.content ?? "",
     switchTo,
     update: (content: string) => {

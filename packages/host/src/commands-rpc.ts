@@ -94,7 +94,7 @@ export function apply(ctx: Context, config: Config = {}): void {
             }
           }
           if (!mcpService) {
-            lines.push("- **MCP 服务器**: 插件未运行。请在扩展插件中检查 mcp。");
+            lines.push("- **MCP 服务器**: 插件未运行。请打开「设置 → MCP 服务」检查开关和连接状态。");
           } else if (mcpStatuses.length === 0) {
             lines.push("- **MCP 服务器**: 未配置已启用服务");
           } else {
@@ -124,12 +124,12 @@ export function apply(ctx: Context, config: Config = {}): void {
         async execute() {
           const mcpService = ctx.get("mcp");
           if (!mcpService) {
-            return { output: "MCP 插件未运行。请在设置 → 扩展插件中启用或重新加载 mcp。", isError: true };
+            return { output: "MCP 服务未运行。请打开「设置 → MCP 服务」检查开关和连接状态。", isError: true };
           }
           await mcpService.ready;
           const statuses = mcpService.statuses();
           if (statuses.length === 0) {
-            return { output: "当前未配置或未启用任何 MCP 服务器。可在设置 → 扩展插件（mcp）添加并启用连接器。" };
+            return { output: "还没有启用的 MCP 服务。请前往「设置 → MCP 服务」添加或启用服务。" };
           }
           const connectedCount = statuses.filter((item) => item.connected).length;
           const totalTools = statuses.reduce((acc, item) => acc + item.toolCount, 0);
@@ -159,7 +159,7 @@ export function apply(ctx: Context, config: Config = {}): void {
           const allCommands = await ctx.commands.list(env.cwd);
           const skillCommands = allCommands.filter((item) => item.source === "skill");
           if (skillCommands.length === 0) {
-            return { output: "当前工作区尚未启用任何 Agent 技能。可在设置 → 扩展插件（prompt-context）创建或启用技能。" };
+            return { output: "当前项目还没有可用的技能。请前往「设置 → 技能」新建或启用技能。" };
           }
           const lines = [`### 已启用 Agent 技能（共 ${skillCommands.length} 个）`];
           for (const item of skillCommands) {

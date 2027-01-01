@@ -347,8 +347,8 @@ export interface AvailableWorkbenchPaneItem {
 const ORDERED_KNOWN_PANES: readonly string[] = [
   "files",
   "review",
-  "preview",
   "terminal",
+  "preview",
   "side-chat",
   "intelligent-ui-canvas",
   "swarm",

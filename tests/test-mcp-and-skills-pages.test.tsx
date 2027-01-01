@@ -31,7 +31,8 @@ import {
 import { coreSidebarPlugin } from "../src/builtin-plugins/core-sidebar";
 import { PluginsHubPage } from "../src/components/PluginsHubPage";
 import { PluginsSettingsPanel } from "../src/components/PluginsSettingsPanel";
-import { PluginCardDrawer } from "../src/components/plugins/PluginCardDrawer";
+import { FeatureSettingsPage } from "../src/components/plugins/FeatureSettingsPage";
+import { DEFAULT_SETTINGS } from "../src/types";
 import { registerHostComponentFactories } from "../src/kernel/primitives/hostComponentFactories";
 import { registerFrontendServices } from "../src/kernel/services";
 import {
@@ -168,8 +169,8 @@ describe("Unified Plugins Hub, MCP and Skills navigation", () => {
     ]);
     const pluginsNav = BUILTIN_SETTINGS_PAGE_META.find((item) => item.id === "plugins");
     expect(pluginsNav?.wide).toBe(true);
-    expect(normalizeSettingsPageKey("mcp")).toBe("plugins");
-    expect(normalizeSettingsPageKey("skills")).toBe("plugins");
+    expect(normalizeSettingsPageKey("mcp")).toBe("mcp");
+    expect(normalizeSettingsPageKey("skills")).toBe("skills");
     expect(resolveSettingsPageId("mcp")).toBe("mcp");
     expect(resolveSettingsPageId("skills")).toBe("skills");
 
@@ -185,7 +186,7 @@ describe("Unified Plugins Hub, MCP and Skills navigation", () => {
     }
   });
 
-  it("renders unified PluginsSettingsPanel via CoreSettingsShell without top module tabs and auto-expands mcp / prompt-context drawers", async () => {
+  it("opens independent MCP and skill settings from the bridge without mounting the plugin list", async () => {
     const { root, registry } = await createSettingsAndSidebarHarness();
     const renderSettingsFor = (page: string) => {
       root.navigationService.openSettings(page);
@@ -205,21 +206,25 @@ describe("Unified Plugins Hub, MCP and Skills navigation", () => {
     };
 
     const mcpHtml = await renderSettingsFor("mcp");
-    expect(mcpHtml).toContain("扩展插件");
+    expect(mcpHtml).toContain('data-active-settings-page="mcp"');
+    expect(mcpHtml).toContain('data-feature-id="mcp"');
+    expect(mcpHtml).not.toContain('class="plugins-panel"');
     expect(mcpHtml).not.toContain('aria-label="扩展能力模块"');
     expect(mcpHtml).not.toContain("打开 MCP 服务面板");
-    expect(mcpHtml).toContain("工具调用安全确认");
-    expect(mcpHtml).toContain("已配置服务器");
-    expect(mcpHtml).toContain("一键挂载官方常用连接器");
-    expect(mcpHtml).toContain("高级能力探测（Resources · Prompts）");
+    expect(mcpHtml).toContain("调用 MCP 工具前确认");
+    expect(mcpHtml).toContain("本地程序");
+    expect(mcpHtml).toContain("用模板填写");
+    expect(mcpHtml).toContain("远程地址");
     expect(mcpHtml).not.toContain("搜索技能、/skill 命令或插件来源…");
 
     const skillsHtml = await renderSettingsFor("skills");
     expect(skillsHtml).not.toContain('aria-label="扩展能力模块"');
-    expect(skillsHtml).toContain("插件附带 1 项");
+    expect(skillsHtml).toContain('data-feature-id="prompt-context"');
+    expect(skillsHtml).toContain('data-active-settings-page="skills"');
+    expect(skillsHtml).not.toContain('class="plugins-panel"');
     expect(skillsHtml).toContain("搜索技能、/skill 命令或插件来源…");
     expect(skillsHtml).toContain("插件 · demo-pack");
-    expect(skillsHtml).not.toContain("工具调用安全确认");
+    expect(skillsHtml).not.toContain("调用 MCP 工具前确认");
 
     const pluginsHtml = await renderSettingsFor("plugins");
     expect(pluginsHtml).toContain("扩展插件");
@@ -454,7 +459,7 @@ describe("Host /mcp and /skills slash commands & companion plugin skills", () =>
     expect(cmdsAfterDisable.commands.some((item) => item.name === "skill:deploy-check")).toBe(false);
   });
 
-  it("hydrates configDraft for initialExpandPluginId in usePluginsPanelState and preserves plugin.config when PluginCardDrawer draft is empty", () => {
+  it("links to an external feature page and pre-fills both the form and advanced editor from the stored settings", () => {
     const schemaPlugin: PluginInfo = {
       id: "demo-schema-plugin",
       name: "Demo Schema Plugin",
@@ -478,43 +483,25 @@ describe("Host /mcp and /skills slash commands & companion plugin skills", () =>
       },
     };
 
-    // 1. PluginsSettingsPanel with initialExpandPluginId hydrates configDraft from cached plugins on render
     const qc = createQueryClient();
     qc.setQueryData(queryKeys.plugins("/repo"), [schemaPlugin]);
     qc.setQueryData(queryKeys.skills("/repo"), []);
     qc.setQueryData(queryKeys.mcpStatus(), []);
-    const expandedHtml = renderToStaticMarkup(
-      createElement(
-        QueryClientProvider,
-        { client: qc },
-        createElement(PluginsSettingsPanel, {
-          cwd: "/repo",
-          initialExpandPluginId: "demo-schema-plugin",
-        }),
-      ),
+    const management = renderToStaticMarkup(
+      createElement(QueryClientProvider, { client: qc }, createElement(PluginsSettingsPanel, { cwd: "/repo" })),
     );
-    expect(expandedHtml).toContain("https://persisted.example/api");
-    expect(expandedHtml).toContain("maxRetries");
-
-    // 2. PluginCardDrawer with empty unhydrated configDraft falls back to plugin.config instead of {}
-    const drawerHtml = renderToStaticMarkup(
-      createElement(PluginCardDrawer, {
-        plugin: schemaPlugin,
-        cwd: "/repo",
-        isTauri: false,
-        busy: false,
-        mcpStatuses: [],
-        mcpReconnecting: false,
-        onReconnectMcp: () => undefined,
-        onMcpServersUpdated: () => undefined,
-        onNotify: () => undefined,
-        configDraft: "",
-        onChangeConfigDraft: () => undefined,
-        onCloseDrawer: () => undefined,
-        onSaveConfig: () => undefined,
-        onRunTask: () => undefined,
+    expect(management).toContain("qj-open-feature");
+    expect(management).not.toContain("https://persisted.example/api");
+    const feature = renderToStaticMarkup(createElement(
+      QueryClientProvider, { client: qc },
+      createElement(FeatureSettingsPage, {
+        page: "plugin:feature:user:demo-schema-plugin", form: DEFAULT_SETTINGS,
+        cwd: "/repo", update: () => undefined,
       }),
-    );
-    expect(drawerHtml).toContain("https://persisted.example/api");
+    ));
+    expect(feature).toContain('value="https://persisted.example/api"');
+    expect(feature).toContain('value="5"');
+    expect(feature).toContain("maxRetries&quot;: 5");
+    expect(feature).not.toContain('data-settings-dirty="true"');
   });
 });

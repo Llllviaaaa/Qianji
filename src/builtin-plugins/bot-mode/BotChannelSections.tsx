@@ -1,62 +1,80 @@
 import { useState } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { Switch } from "@qianji/client-primitives";
-import { BotConnectorModal } from "./BotConnectorModals";
+import { BotConnectorModal, MailForm } from "./BotConnectorModals";
+import { connectorRoute } from "./botConnectorPlugins";
+import { useConnectorBack } from "./ConnectorDraft";
+import { closeBotConnectorDrilldown } from "./botUiActions";
 import { ConnectorBrandIcon } from "./BotConnectorLogos";
-import { useBotController, useBotSnapshot } from "./botStore";
+import { useBotController, useBotSnapshot, useBotUiState } from "./botStore";
 import { resolveBotMailStatus } from "./botMailStatus";
 
 type Props = { readonly ctx?: Context };
 
+function useChannelEditor(channel: "feishu" | "telegram" | "email") {
+  const ui = useBotUiState();
+  const focused = ui.settingsTab === "connectors" && ui.activeConnectorId === connectorRoute(channel);
+  const [expanded, setExpanded] = useState(false);
+  const back = useConnectorBack();
+  return {
+    focused, editing: focused || expanded, busy: ui.serverBusy,
+    toggle: () => setExpanded(!expanded),
+    back, finish: () => closeBotConnectorDrilldown(ui.connectorOriginTab),
+  };
+}
+
 export function FeishuChannel({ ctx }: Props) {
   const ctrl = useBotController(ctx);
   const im = useBotSnapshot().connectorConfigs.meetingsIm;
-  const [editing, setEditing] = useState(false);
+  const { focused, editing, toggle, busy } = useChannelEditor("feishu");
   const [feishuUrl, setFeishuUrl] = useState("");
   const feishuConnected = im.feishuEnabled && Boolean(im.hasFeishuWebhook);
 
   return (
-    <div className="qj-conn-section-card">
+    <div className="qj-conn-section-card" data-settings-dirty={!!feishuUrl || undefined}>
       <div className="qj-bset-row-top">
         <div className="qj-bset-channel-meta">
           <ConnectorBrandIcon id="feishu" size={36} />
           <div>
-            <div className="qj-conn-row-name">飞书机器人</div>
-            <div className="qj-conn-row-sub">通过群机器人同步日报并在「批准」后向团队发送消息</div>
+            {!focused && <div className="qj-conn-row-name">飞书机器人</div>}
+            <div className="qj-conn-row-sub">通过群机器人同步日报，发送消息前需要你批准。</div>
           </div>
         </div>
-        <button
-          type="button"
-          className="qj-bset-btn soft sm"
-          onClick={() => setEditing(!editing)}
-        >
-          {feishuConnected ? "已绑定 · 修改" : "绑定"}
-        </button>
+        {!focused && <button type="button" className="qj-bset-btn soft sm" aria-expanded={editing} onClick={toggle}>
+          {editing ? "收起" : feishuConnected ? "管理" : "绑定"}
+        </button>}
       </div>
       {editing && (
-        <div className="qj-conn-form-foot">
-          <input
-            type="password"
-            aria-label="飞书 Webhook 地址"
-            placeholder="https://open.feishu.cn/open-apis/bot/v2/hook/..."
-            value={feishuUrl}
-            onChange={(e) => setFeishuUrl(e.target.value)}
-            className="qj-conn-input mono"
-          />
-          <button
-            type="button"
-            data-testid="test-feishu-connector"
-            className="qj-bset-btn primary sm"
-            onClick={async () => {
-              if (!await ctrl.configureBot({
-                meetingsIm: { feishuEnabled: true, ...(feishuUrl !== "" ? { feishuWebhook: feishuUrl } : {}) },
-              })) return;
-              setFeishuUrl("");
-              await ctrl.testConnector("feishu");
-            }}
-          >
-            保存并校验
-          </button>
+        <div className="qj-conn-form">
+          <label className="qj-conn-field">飞书 Webhook 地址
+            <input
+              type="password"
+              aria-label="飞书 Webhook 地址"
+              autoComplete="off"
+              placeholder={im.hasFeishuWebhook ? "已保存，留空保留原值" : "https://open.feishu.cn/open-apis/bot/v2/hook/…"}
+              value={feishuUrl}
+              onChange={(e) => setFeishuUrl(e.target.value)}
+              className="qj-conn-input mono"
+            />
+            <span className="qj-conn-hint">在飞书群设置中添加自定义机器人，复制它的 Webhook 地址。</span>
+          </label>
+          <div className="qj-bset-end-actions">
+            <button
+              type="button"
+              disabled={busy || (!im.hasFeishuWebhook && !feishuUrl.trim())}
+              data-testid="test-feishu-connector"
+              className="qj-bset-btn primary sm"
+              onClick={async () => {
+                if (!await ctrl.configureBot({
+                  meetingsIm: { feishuEnabled: true, ...(feishuUrl.trim() ? { feishuWebhook: feishuUrl.trim() } : {}) },
+                })) return;
+                setFeishuUrl("");
+                await ctrl.testConnector("feishu");
+              }}
+            >
+              保存并校验
+            </button>
+          </div>
         </div>
       )}
     </div>
@@ -66,65 +84,54 @@ export function FeishuChannel({ ctx }: Props) {
 export function TelegramChannel({ ctx }: Props) {
   const snapshot = useBotSnapshot();
   const ctrl = useBotController(ctx);
-  const [editing, setEditing] = useState(false);
+  const { focused, editing, toggle, busy } = useChannelEditor("telegram");
   const [tgChatId, setTgChatId] = useState(snapshot.connectorConfigs.meetingsIm.telegramChatId);
   const [tgToken, setTgToken] = useState("");
   const im = snapshot.connectorConfigs.meetingsIm;
   const tgConnected = im.telegramEnabled && Boolean(im.hasTelegramToken);
 
   return (
-    <div className="qj-conn-section-card">
+    <div className="qj-conn-section-card" data-settings-dirty={!!tgToken || tgChatId !== im.telegramChatId || undefined}>
       <div className="qj-bset-row-top">
         <div className="qj-bset-channel-meta">
           <ConnectorBrandIcon id="telegram" size={36} />
           <div>
-            <div className="qj-conn-row-name">Telegram Bot</div>
+            {!focused && <div className="qj-conn-row-name">Telegram Bot</div>}
             <div className="qj-conn-row-sub">
               {im.telegramChatId
-                ? `已绑定 Chat ID: ${im.telegramChatId}`
-                : "移动端随时向分身派发任务与接收提醒"}
+                ? `已绑定的会话 ID 为 ${im.telegramChatId}`
+                : "在 Telegram 里给分身发任务、接收提醒。"}
             </div>
           </div>
         </div>
-        <button
-          type="button"
-          className="qj-bset-btn soft sm"
-          onClick={() => setEditing(!editing)}
-        >
-          {tgConnected ? "已连接 · 管理" : "绑定"}
-        </button>
+        {!focused && <button type="button" className="qj-bset-btn soft sm" aria-expanded={editing} onClick={toggle}>
+          {editing ? "收起" : tgConnected ? "管理" : "绑定"}
+        </button>}
       </div>
       {editing && (
-        <div className="qj-bset-stack-sm">
-          <div className="qj-conn-grid-2">
-            <input
-              type="text"
-              aria-label="Telegram Chat ID"
-              placeholder="Chat ID（可选）"
-              value={tgChatId}
-              onChange={(e) => setTgChatId(e.target.value)}
-              className="qj-conn-input mono"
-            />
-            <input
-              type="password"
-              aria-label="Telegram Bot Token"
-              placeholder={im.hasTelegramToken ? "••••••（已加密保存）" : "BotFather Bot Token"}
-              value={tgToken}
-              onChange={(e) => setTgToken(e.target.value)}
-              className="qj-conn-input"
-            />
-          </div>
+        <div className="qj-conn-form">
+          <label className="qj-conn-field">机器人令牌 (Bot Token)
+            <input type="password" autoComplete="off" aria-label="Telegram Bot Token"
+              placeholder={im.hasTelegramToken ? "已保存，留空保留原值" : "粘贴 BotFather 提供的令牌"}
+              value={tgToken} onChange={e => setTgToken(e.target.value)} className="qj-conn-input" />
+            <span className="qj-conn-hint">在 Telegram 中打开 @BotFather，创建机器人后复制令牌。</span>
+          </label>
+          <label className="qj-conn-field">会话 ID (Chat ID，可选)
+            <input aria-label="Telegram Chat ID" placeholder="接收提醒的会话 ID"
+              value={tgChatId} onChange={e => setTgChatId(e.target.value)} className="qj-conn-input mono" />
+          </label>
           <div className="qj-bset-end-actions">
             <button
               type="button"
               data-testid="test-telegram-connector"
+              disabled={busy || (!im.hasTelegramToken && !tgToken.trim())}
               className="qj-bset-btn primary sm"
               onClick={async () => {
                 if (!await ctrl.configureBot({
                   meetingsIm: {
                     telegramEnabled: true,
                     telegramChatId: tgChatId.trim(),
-                    ...(tgToken !== "" ? { telegramToken: tgToken } : {}),
+                    ...(tgToken.trim() ? { telegramToken: tgToken.trim() } : {}),
                   },
                 })) return;
                 setTgToken("");
@@ -143,7 +150,13 @@ export function TelegramChannel({ ctx }: Props) {
 export function ImapChannel({ ctx }: Props) {
   const snapshot = useBotSnapshot();
   const [emailOpen, setEmailOpen] = useState(false);
+  const { focused, finish, back } = useChannelEditor("email");
   const mail = resolveBotMailStatus(snapshot, [], true);
+  if (focused) return (
+    <div className="qj-conn-section-card">
+      <MailForm ctx={ctx} defaultEmailPreset={snapshot.connectorConfigs.email.preset} onClose={finish} onCancel={back} />
+    </div>
+  );
   return <>
     <button type="button" className="qj-conn-row" onClick={() => setEmailOpen(true)}>
       <div className="qj-conn-row-copy">
@@ -182,7 +195,7 @@ export function ProcessSensor({ ctx }: Props) {
             <span className="qj-bset-tag">{snapshot.awareness.busyState}</span>
           </div>
           <div className="qj-bset-row-desc">
-            开会或专注时自动静默，下方盯守的长耗时命令结束后主动通知你
+            开会或专注时暂停打扰。下方列出的程序运行结束后，分身会提醒你。
           </div>
         </div>
         <Switch

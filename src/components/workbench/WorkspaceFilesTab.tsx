@@ -1,13 +1,12 @@
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
+  ArrowUpRight,
   ChevronDown,
   ChevronRight,
-  ChevronsDownUp,
   Folder,
   FolderOpen,
   MessageSquarePlus,
-  RefreshCw,
   Search,
   X,
 } from "lucide-react";
@@ -15,9 +14,13 @@ import { renderFileGlyph, sortEntries } from "../../builtin-plugins/core-workben
 import { useSyncOnChange } from "../../hooks/useSyncOnChange";
 import { agent } from "../../lib/agent";
 import { describeError } from "../../lib/errors";
+import { useAppStore } from "../../store";
 import { resolveWorkspaceActiveFilePath, useWorkbenchStore } from "../../store/workbenchStore";
 import type { WorkspaceDirEntry } from "../../types";
+import { useWorkbenchLayoutStore } from "../../store/workbenchLayoutStore";
 import { useFileActions } from "../WorkspaceOpeners";
+import { WorkspaceTreeMenu } from "./WorkspaceTreeMenu";
+import { usePaneValue } from "./usePaneValue";
 
 export interface WorkspaceFilesTabProps {
   cwd: string;
@@ -26,7 +29,8 @@ export interface WorkspaceFilesTabProps {
 
 export function WorkspaceFilesTab({ cwd, onAddToChat }: WorkspaceFilesTabProps) {
   const fileActions = useFileActions();
-  const [query, setQuery] = useState("");
+  const treeRoot = useRef<HTMLDivElement>(null);
+  const [query, setQuery] = usePaneValue("files:search", "");
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [childEntries, setChildEntries] = useState<Record<string, WorkspaceDirEntry[]>>({});
@@ -35,6 +39,14 @@ export function WorkspaceFilesTab({ cwd, onAddToChat }: WorkspaceFilesTabProps) 
   const searchBaseId = useId();
   const activeFilePath = useWorkbenchStore((state) => resolveWorkspaceActiveFilePath(state, cwd));
   const cwdRef = useRef(cwd);
+  const searchInput = useRef<HTMLInputElement>(null);
+  const focusSearch = useWorkbenchStore(state => state.focusFileSearch);
+  useLayoutEffect(() => {
+    if (!focusSearch || !searchInput.current) return;
+    searchInput.current.focus();
+    searchInput.current.select();
+    useWorkbenchStore.setState({ focusFileSearch: false });
+  }, [cwd, focusSearch]);
 
   useEffect(() => {
     cwdRef.current = cwd;
@@ -119,6 +131,8 @@ export function WorkspaceFilesTab({ cwd, onAddToChat }: WorkspaceFilesTabProps) 
 
   const handleOpenFile = useCallback((filePath: string) => {
     if (!cwd) return;
+    const width = treeRoot.current?.closest(".pid-wb-code-workspace")?.clientWidth;
+    if (width && width <= 475) useWorkbenchLayoutStore.getState().setFileDrawerOpen(false);
     void useWorkbenchStore.getState().openFile(cwd, filePath);
   }, [cwd]);
 
@@ -201,14 +215,43 @@ export function WorkspaceFilesTab({ cwd, onAddToChat }: WorkspaceFilesTabProps) 
   const hasExpandedDirs = Object.values(expanded).some(Boolean);
 
   return (
-    <div className="pid-wb-pane">
+    <div className="pid-wb-pane" ref={treeRoot}>
+      <div className="pid-wb-subbar qj-file-tree-head">
+        <button type="button" className="pid-wb-icon-btn qj-tree-close" aria-label="隐藏文件列表" title="隐藏文件列表"
+          onClick={() => useWorkbenchLayoutStore.getState().setFileDrawerOpen(false)}><X size={14} /></button>
+        <strong title={cwd}>{cwd.split(/[\\/]/).filter(Boolean).at(-1) ?? cwd}</strong>
+        <WorkspaceTreeMenu cwd={cwd}
+          onCollapse={hasExpandedDirs ? () => setExpanded({}) : undefined}
+          onRefresh={() => {
+            void rootQuery.refetch();
+            setExpanded({});
+            setChildEntries({});
+            if (trimmedQuery) void searchQuery.refetch();
+          }}
+          onCreated={(name, directory) => {
+            setQuery("");
+            if (directory) void toggleDirectory(name);
+            else handleOpenFile(name);
+          }} />
+      </div>
       <div className="pid-wb-subbar pid-wb-tree-filterbar">
         <div className="pid-wb-search-box is-flat">
           <Search size={13} className="pid-wb-search-icon" />
           <input
             type="text"
             className="pid-wb-search-input"
-            placeholder="筛选文件，或输入 / 搜索…"
+            ref={searchInput}
+            placeholder="查找文件"
+            aria-label="查找文件"
+            onKeyDown={e => {
+              if (e.key === "Escape" && query) {
+                e.preventDefault();
+                setQuery("");
+              } else if (e.key === "Enter" && !isSearching && searchQuery.data?.[0]) {
+                e.preventDefault();
+                handleOpenFile(searchQuery.data[0].path);
+              }
+            }}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
@@ -218,26 +261,6 @@ export function WorkspaceFilesTab({ cwd, onAddToChat }: WorkspaceFilesTabProps) 
             </button>
           )}
         </div>
-        {hasExpandedDirs && (
-          <button
-            type="button"
-            className="pid-wb-icon-btn"
-            title="折叠全部目录"
-            aria-label="折叠全部目录"
-            onClick={() => setExpanded({})}
-          >
-            <ChevronsDownUp size={12.5} />
-          </button>
-        )}
-        <button
-          type="button"
-          className="pid-wb-icon-btn"
-          title="刷新文件树"
-          aria-label="刷新文件树"
-          onClick={() => void rootQuery.refetch()}
-        >
-          <RefreshCw size={12} />
-        </button>
       </div>
 
       <div className="pid-wb-scroll">
@@ -290,6 +313,11 @@ export function WorkspaceFilesTab({ cwd, onAddToChat }: WorkspaceFilesTabProps) 
           renderTree(rootQuery.data ?? [], 0)
         )}
       </div>
+      <button type="button" className="qj-open-project-folder" title={cwd}
+        onClick={() => void agent.openWorkspaceInFileManager(cwd).catch(error =>
+          useAppStore.getState().showToast(`无法打开项目文件夹。${describeError(error)}`, "error"))}>
+        <FolderOpen size={14} /><span>打开项目文件夹</span><ArrowUpRight size={13} />
+      </button>
     </div>
   );
 }

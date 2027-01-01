@@ -1,5 +1,6 @@
 import { normalizePreviewUrl, sanitizePreviewUrl } from "@qianji/protocol";
 import { useEffect, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { usePluginConfig } from "@qianji/client";
 import { SlotHost, type SlotPropsOf } from "@qianji/client-slots";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
@@ -18,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { useSyncOnChange } from "../../hooks/useSyncOnChange";
+import { usePaneValue } from "./usePaneValue";
 import { agent } from "../../lib/agent";
 import { useAppStore } from "../../store";
 import { dispatchWorkbenchPrompt } from "../../store/workbenchLayoutStore";
@@ -47,26 +49,31 @@ export function BrowserPreviewTab({
   paneControls,
   onHeaderPointerDown,
 }: BrowserPreviewTabProps) {
+  const { defaultPreviewUrl } = usePluginConfig("web-preview", { defaultPreviewUrl: "" });
+  const favorite = typeof defaultPreviewUrl === "string" ? sanitizePreviewUrl(defaultPreviewUrl) : null;
   const previewUrl = useWorkbenchStore((state) => state.previewUrl);
   const setPreviewUrl = useWorkbenchStore((state) => state.setPreviewUrl);
   const agentBrowser = useAppStore((state) => state.agentBrowser);
   const sessionId = useAppStore((state) => state.sessionId ?? state.runtimeId);
   const sessionKey = JSON.stringify([cwd, sessionId]);
 
-  const [draftUrl, setDraftUrl] = useState(() => previewUrl);
-  const [urlHistory, setUrlHistory] = useState<string[]>(() => (previewUrl.trim() ? [previewUrl.trim()] : []));
-  const [historyIdx, setHistoryIdx] = useState(() => (previewUrl.trim() ? 0 : -1));
+  const [draftUrl, setDraftUrl] = usePaneValue("preview:input", previewUrl);
+  const [urlHistory, setUrlHistory] = usePaneValue<string[]>("preview:history", previewUrl.trim() ? [previewUrl.trim()] : []);
+  const [historyIdx, setHistoryIdx] = usePaneValue("preview:index", previewUrl.trim() ? 0 : -1);
   const [reloadNonce, setReloadNonce] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [viewportMode, setViewportMode] = useState<PreviewViewportMode>("responsive");
+  const [viewportMode, setViewportMode] = usePaneValue<PreviewViewportMode>("preview:width", "responsive");
   const [feedbackOpen, setFeedbackOpen] = useState(false);
-  const [feedbackText, setFeedbackText] = useState("");
+  const [feedbackText, setFeedbackText] = usePaneValue("preview:feedback", "");
   const [sendingFeedback, setSendingFeedback] = useState(false);
   const [detectingServer, setDetectingServer] = useState(false);
   const detection = useRef<AbortController | null>(null);
   useEffect(() => () => detection.current?.abort(), [cwd, previewUrl, draftUrl]);
 
+  const [previousUrl, setPreviousUrl] = usePaneValue("preview:previousUrl", previewUrl);
   useSyncOnChange([previewUrl], () => {
+    if (previousUrl === previewUrl) return;
+    setPreviousUrl(previewUrl);
     setDraftUrl(previewUrl);
     const trimmed = previewUrl.trim();
     if (trimmed !== "" && urlHistory[historyIdx] !== trimmed) {
@@ -86,6 +93,7 @@ export function BrowserPreviewTab({
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
       setMenuOpen(false);
     };
     document.addEventListener("pointerdown", onPointerDown);
@@ -103,7 +111,9 @@ export function BrowserPreviewTab({
   const canGoBack = historyIdx > 0;
   const canGoForward = historyIdx >= 0 && historyIdx < urlHistory.length - 1;
 
+  const scope = useWorkbenchStore(state => state.sessionScope);
   const navigateUrl = (nextUrl: string) => {
+    if (scope !== useWorkbenchStore.getState().sessionScope) return;
     setDraftUrl(nextUrl);
     setPreviewUrl(nextUrl);
   };
@@ -207,7 +217,7 @@ export function BrowserPreviewTab({
             type="text"
             className="pid-wb-search-input"
             aria-label="浏览器预览地址"
-            placeholder="输入网址（如 localhost:5173）"
+            placeholder={favorite ? `输入网址（如 ${favorite.replace(/^http:\/\//, "")}）` : "输入网址"}
             value={draftUrl}
             onChange={(event) => setDraftUrl(event.target.value)}
           />
@@ -254,6 +264,12 @@ export function BrowserPreviewTab({
             }}
           >
             <ExternalLink size={13} />
+          </button>
+          <button type="button" className="pid-wb-icon-btn qj-preview-mobile" aria-pressed={viewportMode === "mobile"}
+            title={viewportMode === "mobile" ? "恢复自适应宽度" : "手机宽度 (390px)"}
+            aria-label={viewportMode === "mobile" ? "恢复自适应宽度" : "手机宽度"}
+            onClick={() => setViewportMode(viewportMode === "mobile" ? "responsive" : "mobile")}>
+            {viewportMode === "mobile" ? <Maximize2 size={14} /> : <Smartphone size={15} />}
           </button>
           <div className="pid-wb-menu-anchor">
             <button
@@ -429,9 +445,15 @@ export function BrowserPreviewTab({
               <Globe size={20} strokeWidth={1.5} />
             </div>
             <strong>与 Agent 协同浏览</strong>
-            <p>输入网址或让 Agent 打开页面，支持实时查看、点击与交互验证。</p>
+            <p>在上方输入网址，或打开本地项目。</p>
+            {favorite && (
+              <button type="button" className="pid-wb-inline-strong-btn"
+                title={favorite} onClick={() => navigateUrl(favorite)}>
+                打开常用地址
+              </button>
+            )}
             <div className="pid-wb-empty-hint-row">
-              <span>需要预览本地应用？</span>
+              <span className="qj-dev-caption">本地预览</span>
               <button
                 type="button"
                 className="pid-wb-inline-strong-btn"

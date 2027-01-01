@@ -23,6 +23,7 @@ import {
   type BuiltinSettingsPageMeta,
 } from "./CoreSettingsShell";
 import { PluginsSettingsSlotPage, PluginsSlotsShortcutSection } from "./PluginsSettingsPages";
+import { isFeaturePage } from "./featureCatalog";
 import { SlotOwnershipPanel } from "./SlotOwnershipPanel";
 
 export const CORE_SETTINGS_PLUGIN_ID = "core-settings";
@@ -102,6 +103,15 @@ export const coreSettingsPlugin: Plugin = {
       tier: "builtin",
       priority: 0,
       key: "plugins",
+      component: PluginsSettingsSlotPage,
+    });
+
+    ctx.slots.register("settings.pages", {
+      id: `${CORE_SETTINGS_PLUGIN_ID}:page:feature`,
+      pluginId: CORE_SETTINGS_PLUGIN_ID,
+      tier: "builtin",
+      priority: -1,
+      matchKey: isFeaturePage,
       component: PluginsSettingsSlotPage,
     });
 

@@ -95,7 +95,7 @@ export function MemoryEditor(target: { scope: "project"; cwd: string } | { scope
   }
 
   return (
-    <section className="qj-memory-editor" aria-label={title + "管理"}>
+    <section className="qj-memory-editor" aria-label={title + "管理"} data-settings-dirty={!!changed || undefined}>
       <div className="plugin-config-top">
         <button type="button" className="secondary-button" disabled={busy || noProject}
           onClick={() => void read()}>
@@ -114,7 +114,7 @@ export function MemoryEditor(target: { scope: "project"; cwd: string } | { scope
       {source && (
         <>
           <small>{source.path}</small>
-          {!source.trusted && <span>当前项目尚未受信任，记忆仅供查看。可在本页顶部查看信任范围，信任后再点「重新读取」。</span>}
+          {!source.trusted && <span>当前项目尚未受信任，记忆仅供查看。可在上方查看信任范围，信任后再点「重新读取」。</span>}
           {edit ? (
             <>
               {edit.remove ? (

@@ -1,7 +1,9 @@
 /** A disposable, read-only-by-default fork of the current main conversation. */
+import { useState } from "react";
 import { SessionArea, SlotFactoryHost } from "@qianji/client-slots";
 import { useFrontendService } from "@qianji/client";
 import { ArrowLeftToLine, GitBranch, LoaderCircle, MessageSquare, Plus, RotateCcw, Sparkles, Trash2, X } from "lucide-react";
+import { revealMainComposer } from "../lib/revealMainComposer";
 import { useAppStore } from "../store";
 import type { SideChatPanelProps } from "./side-chat/sideChatHelpers";
 import { useSideChatSession } from "./side-chat/useSideChatSession";
@@ -22,6 +24,7 @@ function SideChatBranch(props: SideChatPanelProps) {
   const { cwd, onDelete, onNew, onClose, hidden = false } = props;
   const composer = useFrontendService("composerService");
   const session = useSideChatSession(props);
+  const [applied, setApplied] = useState<string>();
   const requestDelete = () => {
     const confirmed = window.confirm("这个侧边对话将被删除，且无法恢复。你确定吗？");
     if (confirmed) onDelete?.();
@@ -29,7 +32,7 @@ function SideChatBranch(props: SideChatPanelProps) {
 
   const statusBadge = session.isCompacting
     ? "正在压缩…"
-    : session.retryStatus || (session.hasNewerParentContext ? "主对话已有新进展" : "独立分叉 · 不修改主对话");
+    : session.retryStatus || (session.hasNewerParentContext ? "主对话已有新进展" : "仅在此处提问");
 
   const latestAssistantReply = !session.isStreaming
     ? [...session.messages]
@@ -59,12 +62,17 @@ function SideChatBranch(props: SideChatPanelProps) {
               onClick={() => {
                 if (!composer || useAppStore.getState().sessionFile !== props.parentSessionFile) return;
                 const main = composer.getSnapshot();
-                composer.prefill([main.prefill ?? main.draft, latestAssistantReply.content.trim()].filter(Boolean).join("\n\n"));
+                const original = main.prefill ?? main.draft;
+                const reply = latestAssistantReply.content.trim();
+                if (!original.trimEnd().endsWith(reply)) composer.prefill([original, reply].filter(Boolean).join("\n\n"));
+                setApplied(latestAssistantReply.id);
+                revealMainComposer();
+                composer.focusInput();
                 useAppStore.getState().showToast("已将侧边结论填入主对话输入框", "info");
               }}
             >
               <ArrowLeftToLine size={12} strokeWidth={1.8} />
-              <span>回填主对话</span>
+              <span>{applied === latestAssistantReply.id ? "已带回草稿" : "带回主对话"}</span>
             </button>
           )}
           <button
@@ -119,9 +127,8 @@ function SideChatBranch(props: SideChatPanelProps) {
           {session.phase === "ready" && session.messages.length === 0 && (
             <div className="side-chat-state side-chat-empty-state">
               <MessageSquare size={22} strokeWidth={1.45} />
-              <strong>侧边对话</strong>
-              <span>继承当前主对话上下文，用于临时追问、验证想法或查阅代码。</span>
-              <small>这里的提问和回复完全独立，不会写入或打乱左侧主对话。</small>
+              <strong>想单独问点什么？</strong>
+              <span>这里能看到主对话的内容，回复只留在这里。需要时可以带回主对话草稿。</span>
               <div className="side-chat-starters" role="group" aria-label="快捷追问">
                 {SIDE_CHAT_STARTERS.map((prompt) => (
                   <button

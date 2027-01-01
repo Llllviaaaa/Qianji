@@ -58,7 +58,7 @@ test("smart-rewind plugin refills rewound message into Composer, protects unsent
   const rewindSheet = app.locator("[data-smart-rewind-dialog]");
   await expect(rewindSheet).toBeVisible();
   await expect(rewindSheet).toContainText("智能检查点回退");
-  await expect(rewindSheet).toContainText("回退对话与代码改动");
+  await expect(rewindSheet.getByRole("radio")).toHaveCount(0);
   await expect(rewindSheet).toContainText("仅回退对话（保留当前代码）");
   await expect(rewindSheet).toContainText("检测到输入框内已有未发送草稿");
 
@@ -113,4 +113,11 @@ test("smart-rewind plugin refills rewound message into Composer, protects unsent
 
   await timelineSheet.getByRole("button", { name: "取消" }).click();
   await expect(timelineSheet).toHaveCount(0);
+
+  // A locally installed plugin replaces the bundled one. The shortcut follows that active copy.
+  await userRow(app, secondPrompt).hover();
+  await userRow(app, secondPrompt).getByRole("button", { name: "回退消息和改动" }).click();
+  await rewindSheet.getByRole("button", { name: "回退选项" }).click();
+  await expect(app.locator('[data-active-settings-page="plugin:feature:user:smart-rewind"]')).toBeVisible();
+  await expect(app.locator('[data-feature-id="smart-rewind"]').getByRole("switch", { name: "保留未发送的草稿" })).toBeChecked();
 });

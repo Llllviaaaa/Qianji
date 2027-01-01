@@ -160,6 +160,8 @@ export const agent = {
       isBinary: false,
     };
   },
+  createWorkspaceEntry: (cwd: string, name: string, directory: boolean) =>
+    invoke<void>("create_workspace_entry", { cwd, name, directory }),
   writeWorkspaceFile: (cwd: string, path: string, content: string) =>
     invoke<void>("write_workspace_file", { cwd, path, content }),
   openWorkspaceInFileManager: (path: string) => invoke<void>("open_workspace_in_file_manager", { path }),

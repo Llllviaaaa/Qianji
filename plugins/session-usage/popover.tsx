@@ -1,5 +1,6 @@
-import { useEffect, useSyncExternalStore } from "react";
-import { useActiveSession, type WorkbenchSlotContext } from "@qianji/client";
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import { ArrowUpDown, Settings2 } from "lucide-react";
+import { openSettingsPage, useActiveSession, useNavigationState, type WorkbenchSlotContext } from "@qianji/client";
 import {
   formatApproxTokens,
   formatContextCapacity,
@@ -35,7 +36,7 @@ export function CostToolbarPill({
     return null;
   }
 
-  const currency = store.effectiveCurrency();
+  const currency = snapshot.config.currency;
   const rate = snapshot.config.usdToCnyRate;
   const formattedTotal = formatCurrencyAmount(totalCostUsd, currency, rate);
   const formattedMain = formatCurrencyAmount(data.telemetry.costUsd, currency, rate);
@@ -52,6 +53,9 @@ export function CostToolbarPill({
       data-session-usage-root=""
       data-session-usage-cost=""
       title={title}
+      aria-label={title}
+      aria-haspopup="dialog"
+      aria-expanded={isOpen}
       onMouseEnter={store.onSurfaceEnter}
       onMouseLeave={store.onSurfaceLeave}
       onClick={store.togglePinned}
@@ -81,27 +85,69 @@ export function RingAndPopoverStatus({
     store.setSlotContext(variant, slotContext.cwd);
   }, [slotContext.cwd, store, variant]);
 
-  const isOpen = snapshot.hovered || snapshot.pinned;
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const settingsOpen = useNavigationState()?.settingsOpen === true;
+  const isOpen = !settingsOpen && (snapshot.hovered || snapshot.pinned);
 
   useEffect(() => {
-    if (!isOpen) return undefined;
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target instanceof Element ? event.target : null;
-      if (target !== null && target.closest("[data-session-usage-root]") !== null) return;
+    if (settingsOpen) store.closeAll();
+  }, [settingsOpen, store]);
+
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    const trigger = triggerRef.current;
+    if (!isOpen || !panel || !trigger) return;
+    // The toolbar and its siblings clip or paint over absolutely positioned children.
+    // Keep the panel inside the plugin scope and put it in the browser's top layer.
+    panel.showPopover?.();
+    const place = () => {
+      const anchor = trigger.getBoundingClientRect();
+      const scale = panel.getBoundingClientRect().width / panel.offsetWidth || 1;
+      const margin = 8 * scale;
+      panel.style.maxWidth = `${Math.max(0, window.innerWidth - 2 * margin) / scale}px`;
+      const below = window.innerHeight - anchor.bottom - margin - 26 * scale;
+      const above = anchor.top - margin - 38 * scale;
+      const height = (panel.scrollHeight + 2) * scale;
+      const placeAbove = variant === "task-start" ? below < height && above > below : above >= height || above > below;
+      panel.style.maxHeight = `${Math.max(0, placeAbove ? above : below) / scale}px`;
+      const box = panel.getBoundingClientRect();
+      const left = Math.max(margin, Math.min(anchor.right - box.width, window.innerWidth - box.width - margin));
+      const top = placeAbove ? anchor.top - margin - box.height : anchor.bottom + margin;
+      panel.style.left = `${left / scale}px`;
+      panel.style.top = `${top / scale}px`;
+    };
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(panel);
+    observer.observe(trigger);
+    const outside = (event: Event) => {
+      if (event.target instanceof Element && event.target.closest("[data-session-usage-root]")) return;
       store.closeAll();
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && !event.isComposing && !event.defaultPrevented) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (panel.contains(document.activeElement)) trigger.focus({ preventScroll: true });
         store.closeAll();
       }
     };
-    window.addEventListener("pointerdown", onPointerDown, true);
+    window.addEventListener("pointerdown", outside, true);
+    window.addEventListener("focusin", outside, true);
+    window.addEventListener("scroll", outside, true);
+    window.addEventListener("resize", place);
     window.addEventListener("keydown", onKeyDown, true);
     return () => {
-      window.removeEventListener("pointerdown", onPointerDown, true);
+      observer.disconnect();
+      window.removeEventListener("pointerdown", outside, true);
+      window.removeEventListener("focusin", outside, true);
+      window.removeEventListener("scroll", outside, true);
+      window.removeEventListener("resize", place);
       window.removeEventListener("keydown", onKeyDown, true);
+      panel.hidePopover?.();
     };
-  }, [isOpen, store]);
+  }, [isOpen, store, variant]);
 
   const data = resolveDisplayData(snapshot, variant, appSessionId, appModelWindow, appStats);
   const { context, telemetry } = data;
@@ -128,15 +174,18 @@ export function RingAndPopoverStatus({
     : 0;
   const totalActiveMs = telemetry.activeDurationMs + liveTurnExtraMs;
 
-  const currency = store.effectiveCurrency();
+  const currency = snapshot.currencyOverride ?? snapshot.config.currency;
+  const currencyName = currency === "CNY" ? "人民币" : "美元";
+  const swapCurrency = currency === "CNY" ? "临时查看美元" : "临时查看人民币";
   const rate = snapshot.config.usdToCnyRate;
   const mainCostLabel = data.hasSession || telemetry.costUsd > 0
     ? formatCurrencyAmount(telemetry.costUsd, currency, rate)
     : "—";
   const totalCostLabel = formatCurrencyAmount(telemetry.totalCostUsd, currency, rate);
+  const displayCost = telemetry.subagentCount > 0 ? totalCostLabel : mainCostLabel;
   const costTooltip = telemetry.subagentCount > 0
-    ? `主会话 ${mainCostLabel} · 含 ${telemetry.subagentCount} 个子代理合计 ${totalCostLabel}（点击切换 ¥ / $）`
-    : `点击切换币种（¥ / $）· 输入 ${data.tokens.inputTokens.toLocaleString()} / 缓存读取 ${data.tokens.cacheReadTokens.toLocaleString()} / 输出 ${data.tokens.outputTokens.toLocaleString()}`;
+    ? `主会话 ${mainCostLabel} · 含 ${telemetry.subagentCount} 个子代理合计 ${totalCostLabel}`
+    : `输入 ${data.tokens.inputTokens.toLocaleString()} / 缓存读取 ${data.tokens.cacheReadTokens.toLocaleString()} / 输出 ${data.tokens.outputTokens.toLocaleString()}`;
 
   return (
     <span
@@ -148,7 +197,10 @@ export function RingAndPopoverStatus({
       <button
         type="button"
         className={`su-ring-pill${isOpen ? " active" : ""}`}
+        ref={triggerRef}
         data-session-usage-ring=""
+        aria-haspopup="dialog"
+        title="查看用量与费用"
         aria-label={`上下文已用 ${percent}%`}
         aria-expanded={isOpen}
         onClick={store.togglePinned}
@@ -183,7 +235,10 @@ export function RingAndPopoverStatus({
 
       {isOpen && (
         <div
-          className={`su-popover${variant === "task-start" ? " su-popover-down" : ""}`}
+          className="su-popover"
+          ref={panelRef}
+          popover="manual"
+          onFocus={() => { if (!snapshot.pinned) store.pinOpen(); }}
           role="dialog"
           aria-label="会话用量与上下文统计"
           data-escape-layer=""
@@ -247,31 +302,30 @@ export function RingAndPopoverStatus({
             </div>
 
             <div className="su-metric-cell">
-              <span className="su-metric-label" title="首 token 平均 (TTFT)">
-                首 token 平均 (TTFT)
+              <span className="su-metric-label" title="从发送到开始回复的平均等待时间 (TTFT)">
+                首字等待
               </span>
               <span className="su-metric-value">{formatTtft(telemetry.avgTtftMs)}</span>
             </div>
 
             <div className="su-metric-cell">
-              <span className="su-metric-label" title="输出速度 (TPS)">
-                输出速度 (TPS)
+              <span className="su-metric-label" title="平均每秒生成的 token 数 (TPS)">
+                输出速度
               </span>
               <span className="su-metric-value">{formatTps(telemetry.outputTps)}</span>
             </div>
 
             <div className="su-metric-cell">
-              <span className="su-metric-label">费用</span>
+              <span className="su-metric-label">费用 · {currencyName}</span>
               <button
                 type="button"
                 className="su-metric-cost-btn"
-                title={costTooltip}
+                title={swapCurrency + "，关闭面板后恢复 · " + costTooltip}
+                aria-label={swapCurrency + "，当前" + displayCost}
                 onClick={() => store.toggleCurrency()}
               >
-                <span>{mainCostLabel}</span>
-                {telemetry.subagentCount > 0 && (
-                  <span className="su-subagent-tag">+{telemetry.subagentCount}子代理</span>
-                )}
+                <span>{displayCost}</span>
+                <ArrowUpDown size={12} aria-hidden="true" />
               </button>
             </div>
 
@@ -281,6 +335,17 @@ export function RingAndPopoverStatus({
                 {telemetry.cacheHitPercent !== null ? `${telemetry.cacheHitPercent}%` : "—"}
               </span>
             </div>
+            <button
+              className="su-settings"
+              type="button"
+              onClick={() => {
+                store.closeAll();
+                openSettingsPage("plugin:feature:active:session-usage");
+              }}
+            >
+              <Settings2 size={14} aria-hidden="true" />
+              费用设置
+            </button>
           </div>
         </div>
       )}

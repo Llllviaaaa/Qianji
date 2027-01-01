@@ -28,7 +28,11 @@
       "properties": {
         "defaultPreviewUrl": {
           "type": "string",
-          "description": "默认提示的本地开发服务器预览地址"
+          "title": "常用预览地址",
+          "description": "显示在空白地址栏里。点击“打开常用地址”后才会访问。",
+          "default": "http://localhost:5173",
+          "format": "uri",
+          "examples": ["http://localhost:5173"]
         }
       }
     }

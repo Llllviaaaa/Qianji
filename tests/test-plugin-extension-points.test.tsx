@@ -385,7 +385,7 @@ describe("settings pages and sections", () => {
     expect(generalHtml).toContain('data-qj-slot="settings.sections"');
   });
 
-  it("shows an extension filter box when 6+ settings pages exist and hides duplicate card 配置 buttons", async () => {
+  it("searches all pages and links cards to the existing or generated settings page", async () => {
     const { root, registry } = await createCoreUiHarness();
     for (let i = 1; i <= 6; i += 1) {
       const page = {
@@ -417,7 +417,7 @@ describe("settings pages and sections", () => {
     );
     expect(settingsHtml).toContain('class="settings-nav-group-count">6</em>');
     expect(settingsHtml).toContain('class="settings-nav-filter-input"');
-    expect(settingsHtml).toContain('aria-label="筛选扩展设置"');
+    expect(settingsHtml).toContain('aria-label="搜索设置"');
 
     const client = createQueryClient();
     const plugins: PluginInfo[] = [
@@ -490,10 +490,10 @@ describe("settings pages and sections", () => {
       const end = panelHtml.indexOf("</article>", start);
       return panelHtml.slice(start, end);
     };
-    // A plugin with its own Settings page uses the left rail instead of duplicating 配置 on the card.
+    expect(cardChunk("sync-plugin")).toContain("qj-open-feature");
     expect(cardChunk("sync-plugin")).not.toContain("<span>配置</span>");
-    // A schema-backed plugin without a Settings page still exposes inline 配置.
-    expect(cardChunk("smart-rewind")).toContain("<span>配置</span>");
+    expect(cardChunk("smart-rewind")).toContain("qj-open-feature");
+    expect(cardChunk("smart-rewind")).not.toContain("<span>配置</span>");
     // Zero-config bundled plugin does not show an empty JSON 配置 button.
     expect(cardChunk("observability")).not.toContain("<span>配置</span>");
   });
@@ -515,7 +515,10 @@ describe("settings pages and sections", () => {
         ),
       ),
     );
-    expect(html).not.toContain("settings-nav-group-label");
+    expect(html).toContain('data-settings-nav-group="常用功能"');
+    expect(html).not.toContain('data-settings-nav-group="扩展"');
+    expect(html).not.toContain('data-settings-page="plugin:missing"');
+    expect(html).toContain('aria-label="搜索设置"');
     expect(html).toContain("对话与输入");
   });
 

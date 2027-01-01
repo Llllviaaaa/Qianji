@@ -1,9 +1,10 @@
 import type { Context } from "@deepseek-ai/cordis";
 import type { ReactNode } from "react";
-import { Code2, GitCompare, Sparkles, Zap } from "lucide-react";
+import { openSettingsPage } from "@qianji/client";
+import { Code2, GitCompare, Settings2, Sparkles, Zap } from "lucide-react";
 
 export const name = "quick-prompts";
-export const inject = ["slots"];
+export const inject = ["slots", "styles"];
 
 export interface QuickPromptsConfig {
   sendImmediately?: boolean;
@@ -28,11 +29,11 @@ export function apply(ctx: Context, rawConfig: QuickPromptsConfig = {}): void {
         <button
           type="button"
           className="dsh-home-starter-pill"
-          title={(sendImmediately ? "直接发送\n" : "添加到输入框\n") + prompt}
+          title={(id === "custom" ? label + "\n" : "") + (sendImmediately ? "直接发送\n" : "添加到输入框\n") + prompt}
           onClick={() => (sendImmediately ? sendPrompt : prefillComposer)(prompt)}
         >
           {icon}
-          <span>{label}</span>
+          <span className="qp-title">{label}</span>
           {sendImmediately && <small>直接发送</small>}
         </button>
       ),
@@ -51,9 +52,57 @@ export function apply(ctx: Context, rawConfig: QuickPromptsConfig = {}): void {
 
   const customLabel = typeof rawConfig.customLabel === "string" ? rawConfig.customLabel.trim() : "";
   const customPrompt = typeof rawConfig.customPrompt === "string" ? rawConfig.customPrompt.trim() : "";
-  if (customLabel !== "" && customPrompt !== "") {
+  const hasCustom = customLabel !== "" && customPrompt !== "";
+  if (hasCustom) {
     addStarter("custom", 40, customLabel, <Zap size={13} strokeWidth={1.8} />, customPrompt);
   }
+
+  ctx.styles.inject(`
+    .qp-title {
+      min-width: 0;
+      max-width: 16em;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+    .qp-customize {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0 10px;
+      height: 34px;
+      border: 0;
+      background: transparent;
+      border-radius: 12px;
+      color: var(--qj-text-secondary);
+      font: inherit;
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+    .qp-customize:hover { background: var(--qj-bg-hover); color: var(--qj-text-primary); }
+    .qp-customize:focus-visible { outline: 2px solid var(--qj-brand-primary); outline-offset: 2px; }
+  `, "quick-prompts");
+  ctx.slots.register("home.quickActions", {
+    id: "quick-prompts:customize",
+    order: 50,
+    component: ({ quickChat }) => {
+      const hasStarters = hasCustom || (!quickChat &&
+        (rawConfig.showArchitecture || rawConfig.showBugHunt || rawConfig.showGitReview));
+      const label = hasStarters ? "自定义首页快捷指令" : "添加快捷指令";
+      return (
+        <button
+          type="button"
+          className="qp-customize"
+          aria-label={label}
+          title={label}
+          onClick={() => openSettingsPage("plugin:feature:active:quick-prompts")}
+        >
+          <Settings2 size={14} aria-hidden="true" />
+          {hasStarters ? "自定义" : label}
+        </button>
+      );
+    },
+  });
 }
 
 export default {

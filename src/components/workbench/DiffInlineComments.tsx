@@ -1,4 +1,5 @@
 import { formatDraftCommentsPrompt, matchesReviewPath } from "@qianji/protocol";
+import { revealMainComposer } from "../../lib/revealMainComposer";
 import { useState, type KeyboardEvent } from "react";
 import { Check, MessageSquarePlus, Pencil, Send, Sparkles, Trash2, X } from "lucide-react";
 import type { CodeReviewComment } from "@qianji/protocol";
@@ -33,6 +34,8 @@ export interface InlineCommentComposerProps {
   body: string;
   onChange: (body: string) => void;
   onSave: (body: string) => void;
+  onAddToDraft?: (body: string) => void;
+  onDismiss?: () => void;
   onCancel: () => void;
 }
 
@@ -43,6 +46,8 @@ export function InlineCommentComposer({
   body,
   onChange,
   onSave,
+  onAddToDraft,
+  onDismiss,
   onCancel,
 }: InlineCommentComposerProps) {
   const submit = () => {
@@ -58,7 +63,7 @@ export function InlineCommentComposer({
       submit();
     } else if (event.key === "Escape") {
       event.preventDefault();
-      onCancel();
+      (onDismiss ?? onCancel)();
     }
   };
 
@@ -72,8 +77,9 @@ export function InlineCommentComposer({
         <button
           type="button"
           className="pid-wb-icon-btn"
-          title="取消 (Esc)"
-          onClick={onCancel}
+          title="收起批注 (Esc)"
+          aria-label="收起批注"
+          onClick={onDismiss ?? onCancel}
         >
           <X size={12} />
         </button>
@@ -93,13 +99,16 @@ export function InlineCommentComposer({
         </button>
         <button
           type="button"
-          className="pid-wb-btn small primary"
+          className="pid-wb-btn small"
           disabled={body.trim() === ""}
           onClick={submit}
         >
           <Check size={12} />
           <span>保存批注</span>
         </button>
+        {onAddToDraft && <button type="button" className="pid-wb-btn small primary"
+          title="追加到主对话草稿，稍后再发送" disabled={!body.trim()}
+          onClick={() => onAddToDraft(body.trim())}>加入草稿</button>}
       </div>
     </div>
   );
@@ -223,7 +232,9 @@ export function DraftReviewSubmitBar({ cwd, comments, onClear }: DraftReviewSubm
         <button
           type="button"
           className="pid-wb-btn small"
-          onClick={() => void dispatchWorkbenchPrompt(prompt, { prefillOnly: true, cwd })}
+          onClick={() => void dispatchWorkbenchPrompt(prompt, { prefillOnly: true, cwd }).then(done => {
+            if (done) revealMainComposer();
+          })}
         >
           填入输入框
         </button>

@@ -15,6 +15,7 @@ import {
 import { SlidersHorizontal, X } from "lucide-react";
 import {
   useFrontendService,
+  useNavigationState,
   useSessionState,
   useThemeState,
   useWorkbenchState,
@@ -38,7 +39,7 @@ import { usePointerDrag } from "./usePointerDrag";
 
 export { CoreWorkbenchTilingGrid } from "./CoreWorkbenchTilingGrid";
 
-const DEFAULT_RIGHT_WIDTH = 460;
+const DEFAULT_RIGHT_WIDTH = 596;
 const DEFAULT_SOLE_WIDTH = 284;
 const MAX_SOLE_WIDTH = 480;
 
@@ -68,6 +69,7 @@ export function CoreWorkbenchRight({
   const workspace = useWorkspaceState(ctx);
   const session = useSessionState(ctx);
   const theme = useThemeState(ctx);
+  const navigation = useNavigationState(ctx);
   const workbenchService = useFrontendService("workbenchService", ctx);
   const registry = ctx?.get("slots")?.registry;
   useSlotRegistryVersion(registry);
@@ -96,7 +98,11 @@ export function CoreWorkbenchRight({
     [],
   );
   const surfaceWidth = useElementWidth(surface);
-  const maxAllowedWidth = maxRightWidth(surfaceWidth);
+  const overlay = !workbench?.tiled && surfaceWidth > 0 && surfaceWidth < 900;
+  const maxAllowedWidth = overlay ? Math.max(MIN_RIGHT_WIDTH, surfaceWidth - 12) : maxRightWidth(surfaceWidth);
+  // Leave room for the composer by default. A deliberate resize can use the full range.
+  const preferredWidth = !workbench?.tiled && !overlay && surfaceWidth && panelWidth === DEFAULT_RIGHT_WIDTH
+    ? Math.min(panelWidth, surfaceWidth - 426) : panelWidth;
 
   const rightOpen = propOpen ?? workbench?.rightOpen ?? false;
   const rightMaximized = propMaximized ?? workbench?.rightMaximized ?? false;
@@ -113,7 +119,28 @@ export function CoreWorkbenchRight({
   const tileLayout = computeTileLayout(effectiveTree);
   const isPaneMaximized = maximizedPaneId !== null && activePanes.includes(maximizedPaneId);
   const fullMaximized = rightMaximized || isPaneMaximized;
-  const isFloatingInspector = !fullMaximized && inspectorOpen && tileLayout.hasHorizontalSplit;
+  const horizontal = workbench?.tiled && tileLayout.hasHorizontalSplit;
+  const isFloatingInspector = rightOpen && !fullMaximized && inspectorOpen && activePanes.length > 0 &&
+    (horizontal || overlay || !workbench?.tiled);
+  const visible = rightOpen && (inspectorOpen || activePanes.length > 0);
+  const [visitedPersistentPane, setVisitedPersistentPane] = useState(false);
+  if (!visitedPersistentPane && activePanes.some(id => id === "terminal" || id === "side-chat")) setVisitedPersistentPane(true);
+
+  useEffect(() => {
+    if (!visible || isFloatingInspector || navigation?.settingsOpen || navigation?.hubView ||
+      navigation?.shellMode === "bot" || !workbenchService) return;
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing ||
+        event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+      if (event.target instanceof Element &&
+        event.target.closest('.xterm, .cm-editor, [role="dialog"], [role="menu"], [data-contain-focus]')) return;
+      if (document.querySelector('dialog[open], [aria-modal="true"], [popover]:popover-open')) return;
+      event.preventDefault();
+      workbenchService.collapseRight();
+    };
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, [visible, isFloatingInspector, navigation?.settingsOpen, navigation?.hubView, navigation?.shellMode, workbenchService]);
 
   useEffect(() => {
     if (!isFloatingInspector || workbenchService === undefined) return;
@@ -141,7 +168,7 @@ export function CoreWorkbenchRight({
       ? "closed"
       : activePanes.length === 0
         ? "sole"
-        : tileLayout.hasHorizontalSplit
+        : isFloatingInspector
           ? "floating"
           : "docked";
 
@@ -150,11 +177,11 @@ export function CoreWorkbenchRight({
   const effectiveWidth =
     inspectorMode === "sole"
       ? clampSoleWidth(soleWidth)
-      : tileLayout.hasHorizontalSplit
+      : horizontal
         ? Math.min(maxAllowedWidth, Math.max(panelWidth, 780))
         : inspectorMode === "docked"
           ? Math.min(maxAllowedWidth, Math.max(panelWidth, 720))
-          : clampWidth(panelWidth, maxAllowedWidth);
+          : clampWidth(preferredWidth, maxAllowedWidth);
 
   const beginWidthResize = (event: ReactPointerEvent<HTMLDivElement>) => {
     const startX = event.clientX;
@@ -171,7 +198,8 @@ export function CoreWorkbenchRight({
     });
   };
 
-  if (!rightOpen || (!inspectorOpen && activePanes.length === 0)) return null;
+  // Keep the PTY host mounted while a different conversation or a collapsed rail is on screen.
+  if (!visible && activePanes.length === 0 && !visitedPersistentPane) return null;
 
   const renderInspector = (): ReactElement => (
     <div className="pid-wb-pane pid-wb-inspector-pane">
@@ -198,9 +226,14 @@ export function CoreWorkbenchRight({
 
   return (
     <>
-      {!fullMaximized && (
+      {visible && !fullMaximized && overlay && (
+        <button type="button" className="qj-workbench-scrim" aria-label="返回主对话"
+          onClick={() => workbenchService?.setRightOpen(false)} />
+      )}
+      {visible && !fullMaximized && (
         <div
-          className="pid-right-resizer"
+          className={`pid-right-resizer${overlay ? " is-overlay" : ""}`}
+          style={overlay ? { right: effectiveWidth - 2 } : undefined}
           role="separator"
           aria-orientation="vertical"
           aria-label="调整右侧工作台宽度"
@@ -222,20 +255,21 @@ export function CoreWorkbenchRight({
             if (event.key === "ArrowLeft") {
               event.preventDefault();
               if (inspectorMode === "sole") setSoleWidth((prev) => clampSoleWidth(prev + step));
-              else setPanelWidth((prev) => clampWidth(prev + step, maxAllowedWidth));
+              else setPanelWidth(clampWidth(effectiveWidth + step, maxAllowedWidth));
             } else if (event.key === "ArrowRight") {
               event.preventDefault();
               if (inspectorMode === "sole") setSoleWidth((prev) => clampSoleWidth(prev - step));
-              else setPanelWidth((prev) => clampWidth(prev - step, maxAllowedWidth));
+              else setPanelWidth(clampWidth(effectiveWidth - step, maxAllowedWidth));
             }
           }}
         />
       )}
       <aside
         ref={measureSurface}
-        className={`pid-right-workbench is-mode-${inspectorMode}${fullMaximized ? " maximized" : ""}`}
+        className={`pid-right-workbench is-mode-${inspectorMode}${fullMaximized && visible ? " maximized" : ""}${overlay && !fullMaximized ? " is-overlay" : ""}`}
+        hidden={!visible}
         data-core-workbench="right"
-        data-rightbar-col=""
+        data-rightbar-col={visible ? "" : undefined}
         style={fullMaximized ? undefined : { width: `${effectiveWidth}px` }}
         aria-label="右侧工作台"
       >
@@ -251,6 +285,7 @@ export function CoreWorkbenchRight({
               {renderInspector()}
             </div>
           )}
+          <div className="qj-workbench-deck" hidden={!activePanes.length}>
           <WorkSurfaceWidth.Provider value={surfaceWidth}>
             {renderSlot("workbench.tilingGrid", {
               cwd,
@@ -259,6 +294,7 @@ export function CoreWorkbenchRight({
               maximizedPaneId,
             })}
           </WorkSurfaceWidth.Provider>
+          </div>
         </div>
       </aside>
     </>

@@ -58,6 +58,10 @@
 @import "./scheduled-tasks.css" layer(components);
 @import "../components/scheduleDialog.css";
 @import "./gallery.css" layer(components);
+@import "./feature-settings.css" layer(components);
+@import "./feature-connections.css" layer(components);
+@import "./plugin-management.css" layer(components);
+@import "./workbench-tabs.css" layer(components);
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 

@@ -17,14 +17,17 @@ import {
   type WorkbenchTileNode,
 } from "../lib/workbenchTiling";
 import { useAppStore } from "../store";
-import { hasPluginBottomTab, isWorkbenchPaneAvailable } from "../kernel/runtime/featureSlotQueries";
+import { isWorkbenchPaneAvailable } from "../kernel/runtime/featureSlotQueries";
 import { useWorkbenchStore } from "./workbenchStore";
 
 export * from "../lib/workbenchTiling";
 
 export interface WorkbenchLayoutState {
+  tiled: boolean;
+  setTiled: (enabled: boolean) => void;
   layoutTree: WorkbenchTileNode | null;
   openPanes: string[];
+  tabOrder: string[];
   inspectorOpen: boolean;
   maximizedPaneId: string | null;
   fileDrawerOpen: boolean;
@@ -159,7 +162,7 @@ function syncLegacyWorkbenchStore(openPanes: readonly string[], inspectorOpen: b
     useWorkbenchStore.setState({
       rightOpen: anyOpen,
       activeTab: nextActive,
-      ...(anyOpen ? {} : { rightMaximized: false }),
+      ...(!anyOpen || !openPanes.length ? { rightMaximized: false } : {}),
     });
   } finally {
     suppressWorkbenchSync = false;
@@ -167,8 +170,10 @@ function syncLegacyWorkbenchStore(openPanes: readonly string[], inspectorOpen: b
 }
 
 const initialLayoutState = {
+  tiled: false,
   layoutTree: null as WorkbenchTileNode | null,
   openPanes: [] as string[],
+  tabOrder: [] as string[],
   inspectorOpen: false,
   maximizedPaneId: null as string | null,
   fileDrawerOpen: true,
@@ -187,9 +192,14 @@ const initialLayoutState = {
 function buildTreePatch(nextTree: WorkbenchTileNode | null, fallbackDir: WorkbenchSplitDirection = "vertical") {
   const nextPanes = collectTreePanes(nextTree);
   const nextDir = deriveDirection(nextTree, fallbackDir);
+  // A split tree can rebalance as panes are added. Tabs stay where the user opened them.
+  const tabOrder = useWorkbenchLayoutStore.getState().tabOrder.filter(id => nextPanes.includes(id));
+  for (const id of nextPanes) if (!tabOrder.includes(id)) tabOrder.push(id);
   return {
     layoutTree: nextTree,
+    ...(nextPanes.length ? {} : { tiled: false }),
     openPanes: nextPanes,
+    tabOrder,
     twoPaneDirection: nextDir,
     splitDirection: nextDir,
   };
@@ -197,6 +207,7 @@ function buildTreePatch(nextTree: WorkbenchTileNode | null, fallbackDir: Workben
 
 export const useWorkbenchLayoutStore = create<WorkbenchLayoutState>((set, get) => ({
   ...initialLayoutState,
+  setTiled: (tiled) => set({ tiled }),
 
   togglePane: (rawId) => {
     const id = normalizePaneId(rawId);
@@ -226,7 +237,7 @@ export const useWorkbenchLayoutStore = create<WorkbenchLayoutState>((set, get) =
     const patch = buildTreePatch(insertPaneIntoTree(current.layoutTree, id));
     set({
       ...patch,
-      maximizedPaneId: current.maximizedPaneId && current.maximizedPaneId !== id ? null : current.maximizedPaneId,
+      maximizedPaneId: useWorkbenchStore.getState().rightMaximized ? id : null,
     });
     syncLegacyWorkbenchStore(patch.openPanes, current.inspectorOpen, id);
   },
@@ -240,7 +251,7 @@ export const useWorkbenchLayoutStore = create<WorkbenchLayoutState>((set, get) =
     set({
       ...patch,
       inspectorOpen: nextInspector,
-      maximizedPaneId: current.maximizedPaneId && current.maximizedPaneId !== id ? null : current.maximizedPaneId,
+      maximizedPaneId: useWorkbenchStore.getState().rightMaximized ? id : null,
     });
     syncLegacyWorkbenchStore(patch.openPanes, nextInspector, id);
   },
@@ -343,11 +354,7 @@ export const useWorkbenchLayoutStore = create<WorkbenchLayoutState>((set, get) =
   setRightRowRatio: (ratio) => set({ rightRowRatio: clampSplitRatio(ratio) }),
 
   toggleTerminalShortcutPanel: () => {
-    if (hasPluginBottomTab()) {
-      useWorkbenchStore.getState().toggleBottom();
-      return;
-    }
-    get().togglePane("terminal");
+    toggleWorkbenchTool("terminal");
   },
 
   setFileDrawerOpen: (open) => set({ fileDrawerOpen: open }),
@@ -437,9 +444,7 @@ useWorkbenchStore.subscribe((state, prev) => {
   if (suppressWorkbenchSync) return;
   const layout = useWorkbenchLayoutStore.getState();
   if (!state.rightOpen) {
-    if (layout.openPanes.length > 0 || layout.layoutTree !== null || layout.inspectorOpen || layout.maximizedPaneId !== null) {
-      useWorkbenchLayoutStore.setState({ layoutTree: null, openPanes: [], inspectorOpen: false, maximizedPaneId: null, splitOpen: false });
-    }
+    if (layout.maximizedPaneId !== null) useWorkbenchLayoutStore.setState({ maximizedPaneId: null });
     return;
   }
   const reopened = !prev.rightOpen;
@@ -474,3 +479,17 @@ useWorkbenchStore.subscribe((state, prev) => {
   const patch = buildTreePatch(insertPaneIntoTree(layout.layoutTree, targetPane));
   useWorkbenchLayoutStore.setState({ ...patch, maximizedPaneId: state.rightMaximized ? targetPane : null });
 });
+
+/** A tool button focuses an existing tab. Only × removes a tab from the working set. */
+export function toggleWorkbenchTool(rawId: string): void {
+  const id = normalizePaneId(rawId);
+  const wb = useWorkbenchStore.getState();
+  const layout = useWorkbenchLayoutStore.getState();
+  if (wb.rightOpen && normalizePaneId(wb.activeTab) === id && layout.openPanes.includes(id)) {
+    if (wb.rightMaximized && !layout.maximizedPaneId) wb.toggleRightMaximized();
+    else if (wb.rightMaximized) layout.toggleMaximizePane(id);
+    else wb.setRightOpen(false);
+    return;
+  }
+  layout.activateExtensionPane(id);
+}

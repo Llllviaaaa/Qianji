@@ -16,6 +16,7 @@ export function ConversationFollow({ scrollRef, messages, isStreaming }: Convers
   const [away, setAway] = useState(false);
   const english = useLocaleState()?.locale === "en";
   const pinned = useRef(true);
+  const followedTop = useRef(0);
   const userId = messages.findLast((message) => message.role === "user")?.id;
   const hasMessages = messages.length > 0;
 
@@ -24,6 +25,7 @@ export function ConversationFollow({ scrollRef, messages, isStreaming }: Convers
     if (!element) return;
     pinned.current = true;
     element.scrollTop = element.scrollHeight;
+    followedTop.current = element.scrollTop;
     setAway(false);
   }, [scrollRef]);
 
@@ -32,14 +34,24 @@ export function ConversationFollow({ scrollRef, messages, isStreaming }: Convers
     if (!scroller) return;
     pinned.current = true;
     scroller.scrollTop = scroller.scrollHeight;
+    followedTop.current = scroller.scrollTop;
     const gap = () => scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop;
     const onScroll = () => {
-      pinned.current = gap() <= BOTTOM_TOLERANCE;
-      setAway(!pinned.current);
+      // A bottom scroll can be delivered after another line wraps, before the
+      // resize observer runs. A growing gap alone isn't an upward scroll.
+      const atBottom = gap() <= BOTTOM_TOLERANCE;
+      if (pinned.current && !atBottom && scroller.scrollTop >= followedTop.current) {
+        scrollToLatest();
+        return;
+      }
+      pinned.current = atBottom;
+      if (atBottom) followedTop.current = scroller.scrollTop;
+      setAway(!atBottom);
     };
     const onResize = () => {
       if (pinned.current) {
         if (gap() > 0) scroller.scrollTop = scroller.scrollHeight;
+        followedTop.current = scroller.scrollTop;
         setAway(false);
       } else {
         onScroll();
@@ -87,7 +99,7 @@ export function ConversationFollow({ scrollRef, messages, isStreaming }: Convers
       scroller.removeEventListener("click", onExpand, true);
       if (expansionFrame !== null) window.cancelAnimationFrame(expansionFrame);
     };
-  }, [hasMessages, scrollRef, userId]);
+  }, [hasMessages, scrollRef, scrollToLatest, userId]);
 
   if (!away || !hasMessages) return null;
   return (

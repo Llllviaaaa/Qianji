@@ -201,6 +201,24 @@ flowchart TB
 
 ## 🔌 插件与连接器生态
 
+### 按功能找设置
+
+打开「设置」后，直接选择「记忆」「技能」或「MCP 服务」。其他功能按「对话与消息」「任务与自动化」「开发工具」和「分身」分组。按 `Ctrl+F`（macOS 使用 `⌘F`）搜索设置，按回车打开第一项。关键词只匹配一个表单选项时，会直接定位到对应的输入框或开关。
+
+| 想做什么 | 从哪里进入 |
+| --- | --- |
+| 在首页加一个常用按钮 | 点击首页的「自定义」或「添加快捷指令」，填写名称和指令内容，查看预览后保存 |
+| 调整费用显示 | 点击输入框旁的百分比 → 费用设置，选择币种并填写换算比例。点面板里的金额只临时切换币种 |
+| 调整回退行为 | 打开回退窗口 → 回退选项，或搜索「撤销与回退」，选择是否保留草稿、是否跳过确认 |
+| 管理自动化脚本 | 任务与自动化 → 自动化脚本，核对命令和触发时机后开启自动运行 |
+| 查看或撤销已保存的授权 | 常用功能 → 权限审批 → 已保存的授权，也可以直接搜「撤销授权」 |
+| 给分身启用插件 | 分身 → 分身插件，按名称查找插件 |
+| 安装、更新、停用或移除扩展 | 插件 → 插件管理，点插件旁的「设置」可直达对应页面 |
+
+支持普通对话和分身两种用法的用户插件会分别保存选项。打开该插件的设置，点击「编辑分身设置」即可单独修改分身这一侧。插件提供的配置表单支持 `Ctrl+S`（macOS 使用 `⌘S`）保存。
+
+输入 `/skills` 或 `/mcp` 也能直接打开对应页面。MCP 模板只填写命令，请先核对来源和工作目录，再点击「添加并连接」。
+
 ### 在市场中找插件
 
 打开 **扩展插件 → 插件市场**，可以直接输入「把 Excel 转成 Markdown」，或在聊天里输入 `/find-plugin 把重复的行删掉`。默认搜索会在本机匹配目录。聊天命令使用随附和已缓存的条目。点击「用模型增强」时，千机会把需求和候选插件说明发给当前模型。
@@ -216,7 +234,7 @@ flowchart TB
 
 <div align="center">
   <img src="docs/assets/screenshot-settings.png" alt="千机连接器与全栈动态插件中心" width="100%" />
-  <sub>统一插件中心：一站式管理核心能力、官方功能插件、MCP 服务桥接与第三方热重载扩展</sub>
+  <sub>插件管理与扩展市场</sub>
 </div>
 
 ### 官方插件示例 (`plugins/*`)
@@ -232,7 +250,7 @@ flowchart TB
 
 同时内置 **MCP 宿主**（STDIO + Streamable HTTP、大型服务按需激活、`list_changed` 热刷新、Resources/Prompts 与 DPAPI 凭据）、[**CDP 浏览器自动化**](packages/browser/README.md)（按会话隔离 Edge/Chrome，默认无头运行）与 [**Windows 原生 Computer Use**](packages/computer/README.md)（默认直接操作指定窗口的控件，不移动系统鼠标）。
 
-> 想扩展千机？前端提供 **46 个类型化、故障隔离的插槽（`ctx.slots`）**（原生侧栏、设置页、工作台标签、菜单、快捷键、Markdown 代码块渲染器、文件预览器、全局浮层等）与稳定 `@qianji/client` SDK，样式经由 `@layer plugin-ui` + `@scope` 严格隔离。详见 **[插件开发指南](skills/qianji-plugin-development/SKILL.md)**。
+> 想扩展千机？前端提供 **47 个类型化、故障隔离的插槽（`ctx.slots`）**（原生侧栏、设置页、工作台标签、菜单、快捷键、Markdown 代码块渲染器、文件预览器、全局浮层等）与稳定 `@qianji/client` SDK，样式经由 `@layer plugin-ui` + `@scope` 严格隔离。详见 **[插件开发指南](skills/qianji-plugin-development/SKILL.md)**。
 
 ---
 
@@ -295,7 +313,7 @@ Pop-Location
   <img src="docs/assets/architecture-diagram.svg" alt="千机三层双进程微内核架构全景图" width="100%" />
 </div>
 
-- **React 19 渲染层 (`src/`)**：Zustand 四分片状态树、纯函数转录归约、`@qianji/client` SDK 与 46 个故障隔离插槽，经本地回环 WebSocket JSON-RPC 2.0（`seq` / `liveSeq` 断线续传）直连引擎。
+- **React 19 渲染层 (`src/`)**：Zustand 四分片状态树、纯函数转录归约、`@qianji/client` SDK 与 47 个故障隔离插槽，经本地回环 WebSocket JSON-RPC 2.0（`seq` / `liveSeq` 断线续传）直连引擎。
 - **Tauri 2 Rust 壳层 (`src-tauri/`)**：专注原生窗口、单实例锁、托盘防休眠、原生 Git/Hunk/PR、ConPTY 终端、流式文件检索、Win32 桌面控制桥以及 Harness Host 进程守护与崩溃退避重启。
 - **Harness Host 引擎 (`packages/host`)**：由 `esbuild` + `bun build --compile` 打包为独立 `qianji-harness.exe`，所有模型协议、工具、会话、MCP、定时任务与插件均基于 `@deepseek-ai/cordis` 微内核热插拔编排。
 

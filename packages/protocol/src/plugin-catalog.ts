@@ -102,6 +102,7 @@ export const CORE_SLOT_CATALOG: readonly CoreSlotMetadata[] = [
   coreSlot("composer.status", "list", "session-maybe", "composer.main", "core-composer", false, "输入栏右下角模型选择器两侧状态微件列表"),
   // Workbench (6)
   coreSlot("workbench.topbarControls", "list", "session-maybe", "shell.menubar", "core-workbench", false, "窗口顶部菜单栏右侧的工作台核心面板开关列表", "High-noise chrome: reserved for primary pane toggles; extension panes are auto-discovered in workbench switcher and inspector."),
+  coreSlot("workbench.moreActions", "list", "session-maybe", "workbench.topbarControls", "core-workbench", false, "右侧工作区「更多」菜单操作", "Use for additional actions. Registered workbench panes already appear automatically."),
   coreSlot("workbench.tilingGrid", "single", "session-maybe", "shell.workbench.right", "core-workbench", true, "右侧工作台可拆分拖拽平铺布局网格"),
   coreSlot("workbench.panes", "keyed", "session-maybe", "workbench.tilingGrid", "core-workbench", true, "按 paneId 路由的右侧工作台功能面板集合（推荐的会话工具主容器）"),
   coreSlot("workbench.fileViewer", "keyed", "session-maybe", "workbench.panes", "core-workbench", true, "按文件扩展名或 MIME 类型路由的文件预览器"),
