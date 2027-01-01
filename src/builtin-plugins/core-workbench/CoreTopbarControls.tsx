@@ -1,173 +1,101 @@
-/**
- * Core workbench topbar toggle controls contributed into `workbench.topbarControls`
- * (`src/builtin-plugins/core-workbench/CoreTopbarControls.tsx`, ADR 0023).
- *
- * Feature plugins (`code-review`, `web-preview`, `side-chat`, etc.) register
- * their own toggle buttons into `workbench.topbarControls` independently —
- * zero hardcoded feature gates live here.
- */
-import type { ReactElement } from "react";
-import { FileText, Layers, Puzzle, SquareTerminal } from "lucide-react";
+import { useState, type ReactElement } from "react";
 import {
-  useFrontendService,
-  useWorkbenchState,
-} from "@qianji/client";
-import {
-  SlotHost,
-  type SlotComponentProps,
-  type WorkbenchSlotBaseProps,
-} from "@qianji/client-slots";
-import {
-  filterRegisteredPanes,
-  listRegisteredBottomTabIds,
-  useSlotRegistryVersion,
-} from "./tilingHelpers";
+  ChevronsUpDown, Ellipsis, Folder, Keyboard, PanelBottom, PanelRight, Settings, ShieldCheck, SquareTerminal,
+} from "lucide-react";
+import { useFrontendService, useShortcutsState, useWorkbenchState } from "@qianji/client";
+import { Dialog } from "@qianji/client-primitives";
+import { SlotHost, type SlotComponentProps, type WorkbenchSlotBaseProps } from "@qianji/client-slots";
+import { listAvailableWorkbenchPanes, listRegisteredBottomTabIds, useSlotRegistryVersion } from "./tilingHelpers";
+import { renderWorkbenchPaneGlyph } from "./WorkbenchPaneHeader";
+import { WorkbenchMenu } from "./WorkbenchMenu";
 
-function DockRightIcon({ open, size = 15 }: { readonly open: boolean; readonly size?: number }): ReactElement {
+type TopbarProps = SlotComponentProps<WorkbenchSlotBaseProps, "session-maybe">;
+
+export function CoreFilesButton({ ctx }: TopbarProps) {
+  const wb = useWorkbenchState(ctx);
+  const service = useFrontendService("workbenchService", ctx);
+  const active = wb?.rightOpen && ["files", "editor", "code"].includes(wb.activeTab);
   return (
-    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <rect x="1.75" y="2.25" width="12.5" height="11.5" rx="2.4" stroke="currentColor" strokeWidth="1.25" />
-      <path d="M10.5 2.75V13.25" stroke="currentColor" strokeWidth="1.25" />
-      {open && <rect x="10.9" y="2.9" width="2.7" height="10.2" rx="0.9" fill="currentColor" fillOpacity="0.22" />}
-    </svg>
+    <button type="button" data-wb-tab="files" className={`pid-wb-top-toggle${active ? " active" : ""}`}
+      title={active ? "收起文件" : "工作区文件"} aria-label="文件" aria-pressed={active}
+      onClick={() => service?.toggleTool("files")}>
+      <Folder size={15} strokeWidth={1.65} /><span>文件</span>
+    </button>
   );
 }
 
-function DockBottomIcon({ open, size = 15 }: { readonly open: boolean; readonly size?: number }): ReactElement {
+export function CoreTerminalButton({ ctx }: TopbarProps) {
+  const wb = useWorkbenchState(ctx);
+  const service = useFrontendService("workbenchService", ctx);
+  const active = wb?.rightOpen && wb.activeTab === "terminal";
   return (
-    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <rect x="1.75" y="2.25" width="12.5" height="11.5" rx="2.4" stroke="currentColor" strokeWidth="1.25" />
-      <path d="M2.25 10.25H13.75" stroke="currentColor" strokeWidth="1.25" />
-      {open && <rect x="2.4" y="10.6" width="11.2" height="2.6" rx="0.8" fill="currentColor" fillOpacity="0.22" />}
-    </svg>
+    <button type="button" data-wb-tab="terminal" className={`pid-wb-top-toggle${active ? " active" : ""}`}
+      title={active ? "收起终端" : "集成终端 (Ctrl+J)"} aria-label="终端" aria-pressed={active}
+      onClick={() => service?.toggleTool("terminal")}>
+      <SquareTerminal size={15} strokeWidth={1.65} /><span>终端</span>
+    </button>
   );
 }
 
-/** Core primary pane toggles (`files` and `terminal`), ordered between feature panes and chrome controls. */
-export function CorePrimaryTopbarButtons({
-  ctx,
-}: SlotComponentProps<WorkbenchSlotBaseProps, "session-maybe">): ReactElement {
-  const workbench = useWorkbenchState(ctx);
-  const workbenchService = useFrontendService("workbenchService", ctx);
+const primary = new Set(["files", "review", "terminal", "preview"]);
+export function CoreChromeTopbarButtons({ ctx, cwd, sessionFile, renderSlot }: TopbarProps): ReactElement {
+  const wb = useWorkbenchState(ctx);
+  const service = useFrontendService("workbenchService", ctx);
+  const nav = useFrontendService("navigationService", ctx);
   const registry = ctx?.get("slots")?.registry;
   useSlotRegistryVersion(registry);
-
-  const activePanes = filterRegisteredPanes(workbench?.openPanes ?? [], registry);
-  const filesOpen = activePanes.includes("files") || activePanes.includes("editor");
-  const terminalOpen = activePanes.includes("terminal");
-
-  return (
-    <>
-      <button
-        type="button"
-        data-wb-tab="files"
-        className={`pid-wb-top-toggle${filesOpen ? " active" : ""}`}
-        title="工作区文件 (Files)"
-        aria-label="工作区文件"
-        aria-pressed={filesOpen}
-        onClick={() => workbenchService?.togglePane("files")}
-      >
-        <FileText size={15} strokeWidth={1.65} />
-      </button>
-      <button
-        type="button"
-        data-wb-tab="terminal"
-        className={`pid-wb-top-toggle${terminalOpen ? " active" : ""}`}
-        title="集成终端 (Ctrl+J)"
-        aria-label="集成终端"
-        aria-pressed={terminalOpen}
-        onClick={() => workbenchService?.togglePane("terminal")}
-      >
-        <SquareTerminal size={15} strokeWidth={1.65} />
-      </button>
-    </>
-  );
-}
-
-/** Trailing topbar chrome: open extension pane pills, bottom drawer toggle, and inspector toggle. */
-export function CoreChromeTopbarButtons({
-  ctx,
-}: SlotComponentProps<WorkbenchSlotBaseProps, "session-maybe">): ReactElement {
-  const workbench = useWorkbenchState(ctx);
-  const workbenchService = useFrontendService("workbenchService", ctx);
-  const registry = ctx?.get("slots")?.registry;
-  useSlotRegistryVersion(registry);
-
-  const rightOpen = workbench?.rightOpen ?? false;
-  const bottomOpen = workbench?.bottomOpen ?? false;
-  const inspectorOpen = workbench?.inspectorOpen ?? false;
-  const activePanes = filterRegisteredPanes(workbench?.openPanes ?? [], registry);
-
-  // A pill closes each open pane that names itself with `meta.label`.
-  const pills = activePanes.flatMap((id) => {
-    const meta = registry?.getKeyedCandidates("workbench.panes", id)[0]?.meta;
-    return meta?.label === undefined ? [] : [{ id, label: meta.label, icon: meta.icon }];
-  });
-  const canvasOpen = activePanes.includes("intelligent-ui-canvas");
-  const hasExtraBottomTabs = listRegisteredBottomTabIds(registry).some((id) => id !== "terminal");
-  const showBottomControl = bottomOpen || hasExtraBottomTabs;
-
-  const inspectorLabel = !rightOpen
-    ? "切换右侧工作台 (Ctrl+Alt+B)"
-    : inspectorOpen && activePanes.length === 0
-      ? "隐藏工作台 (Ctrl+Alt+B)"
-      : "切换环境与上下文栏 (Ctrl+Alt+B)";
-
-  return (
-    <>
-      {canvasOpen && (
-        <button
-          type="button"
-          data-wb-tab="intelligent-ui-canvas"
-          className="pid-wb-top-toggle active"
-          title="关闭画布"
-          aria-label="画布"
-          aria-pressed
-          onClick={() => workbenchService?.togglePane("intelligent-ui-canvas")}
-        >
-          <Layers size={14} strokeWidth={1.65} />
-        </button>
-      )}
-      {pills.map((tab) => (
-        <button
-          key={tab.id}
-          type="button"
-          data-wb-tab={tab.id}
-          className="pid-wb-top-toggle active"
-          title={`关闭${tab.label}`}
-          aria-label={tab.label}
-          aria-pressed
-          onClick={() => workbenchService?.togglePane(tab.id)}
-        >
-          {tab.icon ?? <Puzzle size={14} strokeWidth={1.65} />}
+  const [showKeys, setShowKeys] = useState(false);
+  const shortcuts = useShortcutsState(ctx)?.shortcuts ?? [];
+  const extensions = listAvailableWorkbenchPanes(registry, wb?.openPanes)
+    .filter(item => !primary.has(item.id) && item.id !== "side-chat");
+  const bottomTabs = listRegisteredBottomTabIds(registry);
+  const inspector = wb?.rightOpen && wb.inspectorOpen;
+  const moreActive = wb?.rightOpen && (inspector || (wb.activeTab !== "editor" && !primary.has(wb.activeTab)));
+  return <>
+    <WorkbenchMenu label="更多工具" trigger={<Ellipsis size={16} />} active={moreActive}
+      className="pid-wb-top-toggle qj-workbench-more">
+      {renderSlot("workbench.moreActions", { cwd, sessionFile })}
+      {extensions.map(item => (
+        <button type="button" data-wb-tab={item.id} key={item.id}
+          aria-pressed={wb?.rightOpen && wb.activeTab === item.id} onClick={() => service?.toggleTool(item.id)}>
+          {renderWorkbenchPaneGlyph(item.id, 15)}<span>{item.label}</span>
         </button>
       ))}
-      {showBottomControl && (
-        <button
-          type="button"
-          data-wb-bottom-toggle="true"
-          className={`pid-wb-top-toggle${bottomOpen ? " active" : ""}`}
-          title="切换底部扩展面板"
-          aria-label="切换底部扩展面板"
-          aria-pressed={bottomOpen}
-          onClick={() => workbenchService?.toggleBottom()}
-        >
-          <DockBottomIcon open={bottomOpen} size={15} />
+      <hr />
+      <button type="button" data-wb-tab="summary" aria-pressed={inspector} title="环境与上下文 (Ctrl+Alt+B)"
+        onClick={() => service?.toggleInspector()}>
+        <PanelRight size={15} /><span>环境与上下文</span><kbd>Ctrl+Alt+B</kbd>
+      </button>
+      {bottomTabs.length > 0 && (
+        <button type="button" data-wb-bottom-toggle="true" aria-pressed={wb?.bottomOpen}
+          onClick={() => service?.toggleBottom()}>
+          <PanelBottom size={15} /><span>底部面板</span>
         </button>
       )}
-      <button
-        type="button"
-        data-wb-tab="summary"
-        className={`pid-wb-top-toggle${inspectorOpen ? " active" : ""}`}
-        title={inspectorLabel}
-        aria-label={inspectorLabel}
-        aria-pressed={inspectorOpen}
-        onClick={() => workbenchService?.toggleInspector()}
-      >
-        <DockRightIcon open={inspectorOpen} size={15} />
+      {wb && wb.openPanes.length > 0 && <button type="button" onClick={() => {
+        service?.setTiled(!wb?.tiled);
+        service?.setRightOpen(true);
+      }}><ChevronsUpDown size={15} />{wb.tiled ? "切回标签" : wb.openPanes.length > 1 ? "平铺已打开的工具" : "开启平铺模式"}</button>}
+      <hr />
+      <button type="button" onClick={() => nav?.openSettings("plugin:feature:builtin:permission")}>
+        <ShieldCheck size={15} /><span>权限审批</span>
       </button>
-    </>
-  );
+      <button type="button" onClick={() => setShowKeys(true)}>
+        <Keyboard size={15} /><span>快捷键</span>
+      </button>
+      <button type="button" onClick={() => nav?.openSettings("general")}>
+        <Settings size={15} /><span>设置</span>
+      </button>
+    </WorkbenchMenu>
+    {showKeys && <Dialog open containFocus title="快捷键" onOpenChange={setShowKeys}>
+      <dl className="qj-workbench-keys">
+        <div><dt>还原或收起工作区</dt><dd><kbd>Esc</kbd></dd></div>
+        {shortcuts.filter(item => item.label).map(item => (
+          <div key={item.id}><dt>{item.label}</dt><dd><kbd>{item.key}</kbd></dd></div>
+        ))}
+      </dl>
+    </Dialog>}
+  </>;
 }
 
 /** Standalone toolbar container rendering all registered `workbench.topbarControls` entries. */

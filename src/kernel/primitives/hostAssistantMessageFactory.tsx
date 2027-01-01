@@ -126,6 +126,7 @@ export function HostAssistantMessageFactory({
       expectVisibleThinking={expectVisibleThinking}
       density={transcriptDensity}
       allowRichContent
+      reviewInWorkspace={!isolated}
       plan={plan}
       onOpenPlan={canOpenPlan ? onOpenPlan : undefined}
       inlineCalls={inlineCalls}

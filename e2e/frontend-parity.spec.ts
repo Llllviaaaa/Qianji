@@ -68,6 +68,7 @@ test("full Plugins Hub, Composer slash & @ mention menus, popover Escape dismiss
   await send(app, "check full parity");
   await settled(app);
 
+  await app.getByRole("button", { name: "更多工具", exact: true }).click();
   await app.locator('.window-menubar-right .pid-wb-topbar-controls [data-wb-tab="summary"]').click();
   const rightWorkbench = app.locator(".pid-right-workbench");
   await expect(rightWorkbench).toBeVisible();

@@ -30,6 +30,8 @@ import { describeError } from "../../lib/errors";
 import { deriveSessionIntelligentUis } from "../../lib/intelligentUi";
 import { filterHiddenModels } from "../../lib/modelProviders";
 import { groupTranscriptMessages } from "../../lib/transcriptTurns";
+import { revealMainComposer } from "../../lib/revealMainComposer";
+import { useWorkbenchStore } from "../../store/workbenchStore";
 import { useAppStore } from "../../store";
 import type { ModelInfo, UiToolCall } from "../../types";
 import type { SessionHandle } from "../services/sessionHandle";
@@ -322,10 +324,20 @@ function HostCodeWorkspaceFactory(
       const resolved = /^(?:[A-Za-z]:[\\/]|[\\/])/.test(path)
         ? path
         : `${base.replace(/[\\/]+$/, "")}\\${path.replace(/\//g, "\\")}`;
+      const composer = props.ctx?.get("composerService");
+      if (!composer) return;
+      const session = composer.getSnapshot().sessionKey;
+      const scope = useWorkbenchStore.getState().sessionScope;
       void agent
         .readAttachment(resolved)
         .then((attachment) => {
-          props.ctx?.get("composerService")?.addAttachments([attachment]);
+          if (scope !== useWorkbenchStore.getState().sessionScope || composer.getSnapshot().sessionKey !== session) {
+            useAppStore.getState().showToast("对话已切换，文件未添加。", "info");
+            return;
+          }
+          composer.addAttachments([attachment]);
+          revealMainComposer();
+          composer.focusInput();
           useAppStore.getState().showToast(`${attachment.fileName} 已添加到聊天`, "info");
         })
         .catch((error) => {
@@ -342,7 +354,6 @@ function HostSideChatFactory(
 ): ReactElement {
   const sessionFile = props.sessionFile ?? "";
   return createElement(HostSideChatTab, {
-    key: sessionFile || "draft",
     sessionFile,
     fallbackCwd: props.cwd,
     tabId: `side:${sessionFile || props.cwd || "active"}`,

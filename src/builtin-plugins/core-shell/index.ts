@@ -253,6 +253,17 @@ export const coreShellPlugin: Plugin.Object = {
     });
 
     ctx.shortcutService.register({
+      id: `${CORE_SHELL_PLUGIN_ID}:find-workspace-file`,
+      pluginId: CORE_SHELL_PLUGIN_ID,
+      key: "Ctrl+P",
+      label: "查找文件",
+      allowInEditable: true,
+      when: (sc) => !sc.inTerminal && !isBotStageActive() && isPaneAvailable("files")
+        && !ctx.navigationService.getSnapshot().settingsOpen,
+      run: () => showWorkbenchStage(() => ctx.workbenchService.searchFiles()),
+    });
+
+    ctx.shortcutService.register({
       id: `${CORE_SHELL_PLUGIN_ID}:open-browser-preview`,
       pluginId: CORE_SHELL_PLUGIN_ID,
       key: "Ctrl+T",
@@ -260,7 +271,7 @@ export const coreShellPlugin: Plugin.Object = {
       allowInEditable: true,
       when: (sc) => !sc.inTerminal && isPaneAvailable("preview"),
       run: () => {
-        showWorkbenchStage(() => ctx.workbenchService.openPane("preview"));
+        showWorkbenchStage(() => ctx.workbenchService.toggleTool("preview"));
       },
     });
 

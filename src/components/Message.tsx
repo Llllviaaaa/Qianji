@@ -56,6 +56,7 @@ export const Message = memo(function Message({
   workingLabel,
   turnStartedAt,
   allowRichContent = false,
+  reviewInWorkspace = false,
   summaryMode = false,
   density = "normal",
   editing = false,
@@ -84,6 +85,7 @@ export const Message = memo(function Message({
   workingLabel?: string;
   turnStartedAt?: number;
   allowRichContent?: boolean;
+  reviewInWorkspace?: boolean;
   summaryMode?: boolean;
   density?: TranscriptDensity;
   editing?: boolean;
@@ -312,7 +314,7 @@ export const Message = memo(function Message({
           </div>
         </div>
       )}
-      {turnChanges.length > 0 && <TurnChangesCard changes={turnChanges} />}
+      {turnChanges.length > 0 && <TurnChangesCard changes={turnChanges} reviewInWorkspace={reviewInWorkspace} />}
       {isLengthIncomplete && <TurnIncompleteBanner isLast={isLastAssistant} onContinue={onContinue} />}
       {message.isError && <TurnErrorCard message={message} fallbackContent={assistantContent} isLast={isLastAssistant && !working} onRetry={onRetry} />}
       {working && (

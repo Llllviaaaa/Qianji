@@ -74,7 +74,7 @@ export function SessionChangeCard({
           {!single && <ChevronDown className="conversation-change-chevron" size={14} strokeWidth={1.8} aria-hidden="true" />}
         </button>
         <button type="button" className="change-card-secondary" onClick={onRestore}>选择撤销</button>
-        {onReview && <button type="button" onClick={onReview}>审核</button>}
+        {onReview && <button type="button" title="让 AI 审查本会话的改动" onClick={onReview}>AI 审查</button>}
       </div>
       {!single && open && (
         <ul className="conversation-change-files">

@@ -102,7 +102,7 @@ export function CoreConversationStage({
         </div>
 
         <ConversationFollow
-          key={`${activeSessionId}:${resolvedSessionFile ?? "new"}`}
+          key={resolvedSessionFile || activeSessionId}
           scrollRef={scrollRef}
           messages={messages}
           isStreaming={isStreaming}

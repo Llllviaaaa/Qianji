@@ -1,4 +1,7 @@
-import { Fragment, useState } from "react";
+import { Fragment } from "react";
+import { dispatchWorkbenchPrompt } from "../../store/workbenchLayoutStore";
+import { revealMainComposer } from "../../lib/revealMainComposer";
+import { usePaneValue } from "./usePaneValue";
 import { ChevronDown, ChevronRight, FileCode2, Minus, Plus, RotateCcw } from "lucide-react";
 import type { CodeReviewComment } from "@qianji/protocol";
 import type { ParsedDiffFile } from "@qianji/protocol";
@@ -73,7 +76,7 @@ export function DiffFileCard({
   onDeleteDraft,
 }: DiffFileCardProps) {
   // Unfinished text stays local to this file, out of the saved comments that can be sent.
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [drafts, setDrafts] = usePaneValue<Record<string, string>>(`review:drafts:${path}`, {});
   const discardDraft = (key: string) => setDrafts(previous => {
     const next = { ...previous };
     delete next[key];
@@ -105,9 +108,9 @@ export function DiffFileCard({
   const dirPath = lastSlash >= 0 ? normalizedPath.slice(0, lastSlash) : "";
 
   return (
-    <div className="pid-wb-diff-card">
+    <div className="pid-wb-diff-card" data-diff-path={path}>
       <div className="pid-wb-diff-header">
-        <button type="button" className="pid-wb-diff-title" onClick={onToggleCollapse}>
+        <button type="button" className="pid-wb-diff-title" aria-expanded={!collapsed} onClick={onToggleCollapse}>
           {collapsed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
           <span className="pid-wb-diff-path" title={path}>
             <span className="pid-wb-diff-basename">{baseName}</span>
@@ -283,6 +286,16 @@ export function DiffFileCard({
                             onSave={(body) => {
                               onSaveDraft(body, rowLine, rowSide, composingTarget.lineText, composingTarget.editingId);
                               discardDraft(draftKey);
+                            }}
+                            onDismiss={onCancelCompose}
+                            onAddToDraft={editingDraft ? undefined : (text) => {
+                              const location = rowSide === "old" ? `旧版第 ${rowLine} 行` : `第 ${rowLine} 行`;
+                              void dispatchWorkbenchPrompt(`${path} · ${location}\n${text}`, { cwd, prefillOnly: true }).then(done => {
+                                if (!done) return;
+                                discardDraft(draftKey);
+                                onCancelCompose();
+                                revealMainComposer();
+                              });
                             }}
                             onCancel={() => {
                               discardDraft(draftKey);

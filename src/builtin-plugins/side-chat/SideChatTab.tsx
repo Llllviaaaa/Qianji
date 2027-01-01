@@ -15,26 +15,26 @@ import {
   type WorkbenchSlotBaseProps
 } from "@qianji/client-slots";
 
-/** Topbar toggle button registered onto `workbench.topbarControls` by `side-chat`. */
+/** First entry in the workbench's More menu. */
 export function SideChatTopbarButton({
   ctx,
 }: SlotComponentProps<WorkbenchSlotBaseProps, "session-maybe">): ReactElement {
   const workbench = useWorkbenchState(ctx);
   const workbenchService = useFrontendService("workbenchService", ctx);
-  const isOpen = (workbench?.openPanes ?? []).includes("side-chat");
+  const isOpen = workbench?.rightOpen && workbench.activeTab === "side-chat";
 
   return (
     <button
       type="button"
       data-wb-tab="side-chat"
       data-plugin-topbar="side-chat"
-      className={`pid-wb-top-toggle${isOpen ? " active" : ""}`}
-      title={isOpen ? "关闭侧边对话" : "打开侧边对话 (Ctrl+Alt+S)"}
+      title={isOpen ? "收起侧边对话" : "打开侧边对话"}
       aria-label="侧边对话"
       aria-pressed={isOpen}
-      onClick={() => workbenchService?.togglePane("side-chat")}
+      onClick={() => workbenchService?.toggleTool("side-chat")}
     >
       <MessageSquare size={14} strokeWidth={1.65} />
+      <span>侧边对话</span>
     </button>
   );
 }

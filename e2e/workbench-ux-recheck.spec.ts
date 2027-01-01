@@ -35,6 +35,10 @@ test("a review draft survives folding the diff and remains separate from the oth
   await input.dispatchEvent("keydown", { key: "Escape", isComposing: true, bubbles: true });
   await expect(input).toBeVisible();
   await input.press("Escape");
+  await expect(input).toHaveCount(0);
+  await add.last().click();
+  await expect(input).toHaveValue("请保留升级步骤");
+  await card.getByRole("button", { name: "取消", exact: true }).click();
   await add.last().click();
   await expect(input).toHaveValue("");
   await expect(card.locator(".pid-wb-inline-comment-body")).toHaveText("旧文档暂不删除");
@@ -65,6 +69,9 @@ async function openSavedReview(app: Page) {
   });
   const root = card("notes.txt");
   const nested = card("docs/notes.txt");
+  await app.getByRole("button", { name: "跳转到改动" }).click();
+  await app.getByRole("group", { name: "跳转到改动" }).getByTitle("docs/notes.txt").click();
+  await expect(nested.locator(".pid-wb-diff-title")).toBeFocused();
   const input = root.getByRole("textbox");
   const add = root.getByRole("button", { name: "添加行内批注" }).last();
   await add.click();
@@ -123,6 +130,8 @@ test("saved review comments keep their original context when the line changes", 
 
 test("pane switcher hits text, row space and only the 26px plus at narrow and wide widths", async ({ app }) => {
   await app.locator('.pid-wb-topbar-controls [data-wb-tab="files"]').click();
+  await app.getByRole("button", { name: "更多工具", exact: true }).click();
+  await app.getByRole("button", { name: "开启平铺模式", exact: true }).click();
   const files = app.locator('[data-pane-id="files"]');
   const review = app.locator('[data-pane-id="review"]');
   const menu = app.getByRole("menu", { name: "切换右侧面板" });
@@ -157,6 +166,8 @@ test("one pane menu at a time, Esc returns focus, and actual split direction tra
   for (const tab of ["files", "review"]) {
     await app.locator(`.pid-wb-topbar-controls [data-wb-tab="${tab}"]`).click();
   }
+  await app.getByRole("button", { name: "打开工具", exact: true }).click();
+  await app.getByRole("button", { name: /开启平铺模式|平铺已打开的工具/ }).click();
   const files = app.locator('[data-pane-id="files"]');
   const review = app.locator('[data-pane-id="review"]');
   const grid = app.locator(".pid-wb-panes-grid");

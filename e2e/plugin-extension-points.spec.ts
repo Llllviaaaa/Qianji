@@ -225,7 +225,6 @@ test("a client plugin extends settings, menus, keybindings, file and session men
     await expect.poll(() => dataset(app, "extKey")).toBe("pressed");
 
     // Workbench file tree: right-click shows plugin file items.
-    await app.getByRole("button", { name: "切换右侧工作台 (Ctrl+Alt+B)" }).click();
     await app.locator('[data-wb-tab="files"]').click();
     await app.locator(".pid-wb-tree-row", { hasText: "notes.txt" }).click({ button: "right" });
     await app.locator(".file-context-menu").getByRole("menuitem", { name: "插件文件项" }).click();

@@ -392,6 +392,7 @@ pub fn run() {
             commands::workspace::search_workspace_files,
             commands::workspace::cancel_workspace_search,
             commands::workspace::read_workspace_file,
+            commands::workspace::create_workspace_entry,
             commands::workspace::write_workspace_file,
             commands::desktop::launchers::open_workspace_in_file_manager,
             commands::desktop::editors::list_workspace_editors,

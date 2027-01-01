@@ -30,6 +30,9 @@ test("return to a morning follow-up after an afternoon task, without disclosing 
   await expect(unsent).not.toContainText(note);
   await unsent.click();
   await expect(composer(app)).toHaveValue(note);
+  // Restored drafts can render while the reopened thread is still connecting.
+  await expect(composer(app)).toBeEnabled();
+  await expect(app.getByRole("button", { name: "发送", exact: true })).toBeEnabled();
   expect(harness.provider.requests).toHaveLength(2);
   await composer(app).press("Enter");
   await expect(answer(app, "已收到补充")).toBeVisible();

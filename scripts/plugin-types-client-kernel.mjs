@@ -93,6 +93,7 @@ export interface CoreSlotMap {
   "composer.toolbar": SlotSpec<{ readonly cwd?: string; readonly sessionFile?: string | null; readonly variant?: "task-start" | "follow-up"; readonly sessionKey?: string; readonly isolated?: boolean }, "list", "session-maybe">;
   "composer.status": SlotSpec<{ readonly cwd?: string; readonly sessionFile?: string | null; readonly variant?: "task-start" | "follow-up"; readonly sessionKey?: string; readonly isolated?: boolean; readonly position?: "before-model" | "after-model" }, "list", "session-maybe">;
   "workbench.topbarControls": SlotSpec<{ readonly cwd?: string; readonly sessionFile?: string | null }, "list", "session-maybe">;
+  "workbench.moreActions": SlotSpec<{ readonly cwd?: string; readonly sessionFile?: string | null }, "list", "session-maybe">;
   "workbench.tilingGrid": SlotSpec<{ readonly cwd?: string; readonly sessionFile?: string | null; readonly openPanes?: readonly string[]; readonly maximizedPaneId?: string | null }, "single", "session-maybe">;
   "workbench.panes": SlotSpec<{ readonly cwd?: string; readonly sessionFile?: string | null; readonly paneId: string; readonly active: boolean; readonly maximized?: boolean; readonly onClose?: () => void; readonly paneControls?: ReactNode }, "keyed", "session-maybe">;
   "workbench.fileViewer": SlotSpec<{ readonly cwd?: string; readonly sessionFile?: string | null; readonly path: string; readonly content: string; readonly isBinary: boolean; readonly mimeType?: string; readonly dataBase64?: string; readonly size: number; readonly truncated?: boolean }, "keyed", "session-maybe">;
@@ -826,6 +827,12 @@ export interface WorkspaceServiceBridge extends FrontendSubscribableService {
 }
 
 export interface WorkbenchServiceBridge extends FrontendSubscribableService {
+  searchFiles(): void;
+  createRightTerminal(): void;
+  openLastTurnReview(): void;
+  toggleTool(paneId: string): void;
+  setTiled(enabled: boolean): void;
+  collapseRight(): void;
   setWorkspacePanelWidth(width: number): void;
   setBottomPanelHeight(height: number): void;
   toggleTerminalShortcutPanel(): void;

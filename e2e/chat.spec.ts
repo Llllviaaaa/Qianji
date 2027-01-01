@@ -108,9 +108,9 @@ test("chat beside the conversation", async ({ app, harness }) => {
   await settled(app);
 
   // A side chat runs in the right column, on a hidden fork of the task.
-  await app.keyboard.press("Control+Alt+B");
+  await app.getByRole("button", { name: "更多工具", exact: true }).click();
+  await app.getByRole("button", { name: "侧边对话", exact: true }).click();
   const sidebar = app.locator("[data-rightbar-col]");
-  await sidebar.getByRole("tab", { name: "侧边对话" }).click();
   await expect(composer(sidebar)).toBeEnabled();
   await composer(sidebar).fill("side question");
   await sidebar.getByTitle("发送").click();
@@ -147,9 +147,9 @@ test("side chat fills workbench width, syncs permission, resets cleanly, and iso
   await settled(app);
 
   // Open Right Workbench -> 侧边对话.
-  await app.keyboard.press("Control+Alt+B");
+  await app.getByRole("button", { name: "更多工具", exact: true }).click();
+  await app.getByRole("button", { name: "侧边对话", exact: true }).click();
   const sidebar = app.locator("[data-rightbar-col]");
-  await sidebar.getByRole("tab", { name: "侧边对话" }).click();
   const sidePane = sidebar.locator(".side-chat-pane");
   await expect(composer(sidebar)).toBeEnabled();
 
@@ -175,7 +175,7 @@ test("side chat fills workbench width, syncs permission, resets cleanly, and iso
   expect(Math.abs(widePaneBox.width - wideSidebarBox.width)).toBeLessThanOrEqual(2);
 
   // Maximize workbench and verify `.side-chat-pane` still fills 100% of `[data-rightbar-col]`, then restore.
-  await sidebar.getByTitle("最大化工作台").click();
+  await sidebar.getByTitle("放大工作区").click();
   await expect(app.locator(".stage-canvas")).toBeHidden();
   const maxSidebarBox = await sidebar.boundingBox();
   const maxPaneBox = await sidePane.boundingBox();

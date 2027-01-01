@@ -76,6 +76,7 @@ test("primary sidebar stretches full height, pins Settings footer at bottom, and
   expect(threadMetrics.composerWidth).toBeGreaterThanOrEqual(520);
 
   // Opening the right workbench must keep workbench toggles anchored in the top window menubar (never inside .topbar).
+  await app.getByRole("button", { name: "更多工具", exact: true }).click();
   await app.locator('.window-menubar-right .pid-wb-topbar-controls [data-wb-tab="summary"]').click();
   await expect(app.locator(".pid-right-workbench")).toBeVisible();
   const wbPosition = await app.evaluate(() => {

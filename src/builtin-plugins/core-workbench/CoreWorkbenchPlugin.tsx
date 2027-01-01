@@ -17,7 +17,7 @@ import {
   InspectorOutputsSection,
 } from "./CoreInspectorSections";
 import { CoreBottomTerminalTab, CoreTerminalPane } from "./CoreTerminalPane";
-import { CoreChromeTopbarButtons, CorePrimaryTopbarButtons } from "./CoreTopbarControls";
+import { CoreChromeTopbarButtons, CoreFilesButton, CoreTerminalButton } from "./CoreTopbarControls";
 import { CoreWorkbenchBottom } from "./CoreWorkbenchBottom";
 import { CoreWorkbenchRight, CoreWorkbenchTilingGrid } from "./CoreWorkbenchRight";
 
@@ -114,15 +114,21 @@ export const coreWorkbenchPlugin: Plugin = {
       component: CoreBottomTerminalTab,
     });
 
-    // 6. Core topbar workbench toggles (`files`, `terminal`, extension pills, bottom, inspector)
+    // Leave positions 10 and 20 to the review and preview plugins.
     ctx.slots.register("workbench.topbarControls", {
       id: `${CORE_WORKBENCH_PLUGIN_ID}:topbar:primary`,
-      order: 30,
-      component: CorePrimaryTopbarButtons,
+      order: 5,
+      component: CoreFilesButton,
+    });
+    ctx.slots.register("workbench.topbarControls", {
+      id: `${CORE_WORKBENCH_PLUGIN_ID}:topbar:terminal`,
+      order: 15,
+      component: CoreTerminalButton,
     });
     ctx.slots.register("workbench.topbarControls", {
       id: `${CORE_WORKBENCH_PLUGIN_ID}:topbar:chrome`,
       order: 90,
+      children: { "workbench.moreActions": CORE_SLOT_SPECS["workbench.moreActions"] },
       component: CoreChromeTopbarButtons,
     });
   },

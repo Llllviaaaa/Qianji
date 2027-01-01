@@ -75,17 +75,8 @@
   z-index: 220;
 }
 
-.app-shell.codex-shot[data-bot-available="true"] .pid-wb-topbar-controls {
-  max-width: 240px;
-  overflow: hidden;
-  transition: max-width 240ms var(--qj-morph-ease), opacity 160ms ease, padding-right 200ms ease;
-}
-
 .app-shell.codex-shot[data-shell-mode="bot"] .pid-wb-topbar-controls {
-  max-width: 0;
-  opacity: 0;
-  padding-right: 0;
-  pointer-events: none;
+  display: none;
 }
 
 /* ── 2. The Bot stage takes the work surface; the sidebar stays ───────── */

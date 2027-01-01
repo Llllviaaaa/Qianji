@@ -250,7 +250,7 @@ flowchart TB
 
 同时内置 **MCP 宿主**（STDIO + Streamable HTTP、大型服务按需激活、`list_changed` 热刷新、Resources/Prompts 与 DPAPI 凭据）、[**CDP 浏览器自动化**](packages/browser/README.md)（按会话隔离 Edge/Chrome，默认无头运行）与 [**Windows 原生 Computer Use**](packages/computer/README.md)（默认直接操作指定窗口的控件，不移动系统鼠标）。
 
-> 想扩展千机？前端提供 **46 个类型化、故障隔离的插槽（`ctx.slots`）**（原生侧栏、设置页、工作台标签、菜单、快捷键、Markdown 代码块渲染器、文件预览器、全局浮层等）与稳定 `@qianji/client` SDK，样式经由 `@layer plugin-ui` + `@scope` 严格隔离。详见 **[插件开发指南](skills/qianji-plugin-development/SKILL.md)**。
+> 想扩展千机？前端提供 **47 个类型化、故障隔离的插槽（`ctx.slots`）**（原生侧栏、设置页、工作台标签、菜单、快捷键、Markdown 代码块渲染器、文件预览器、全局浮层等）与稳定 `@qianji/client` SDK，样式经由 `@layer plugin-ui` + `@scope` 严格隔离。详见 **[插件开发指南](skills/qianji-plugin-development/SKILL.md)**。
 
 ---
 
@@ -313,7 +313,7 @@ Pop-Location
   <img src="docs/assets/architecture-diagram.svg" alt="千机三层双进程微内核架构全景图" width="100%" />
 </div>
 
-- **React 19 渲染层 (`src/`)**：Zustand 四分片状态树、纯函数转录归约、`@qianji/client` SDK 与 46 个故障隔离插槽，经本地回环 WebSocket JSON-RPC 2.0（`seq` / `liveSeq` 断线续传）直连引擎。
+- **React 19 渲染层 (`src/`)**：Zustand 四分片状态树、纯函数转录归约、`@qianji/client` SDK 与 47 个故障隔离插槽，经本地回环 WebSocket JSON-RPC 2.0（`seq` / `liveSeq` 断线续传）直连引擎。
 - **Tauri 2 Rust 壳层 (`src-tauri/`)**：专注原生窗口、单实例锁、托盘防休眠、原生 Git/Hunk/PR、ConPTY 终端、流式文件检索、Win32 桌面控制桥以及 Harness Host 进程守护与崩溃退避重启。
 - **Harness Host 引擎 (`packages/host`)**：由 `esbuild` + `bun build --compile` 打包为独立 `qianji-harness.exe`，所有模型协议、工具、会话、MCP、定时任务与插件均基于 `@deepseek-ai/cordis` 微内核热插拔编排。
 

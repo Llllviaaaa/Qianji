@@ -131,6 +131,8 @@ test("several open panes leave the conversation 360px, and stack when they no lo
     await app.locator(`.pid-wb-topbar-controls [data-wb-tab="${tab}"]`).click();
   }
 
+  await app.getByRole("button", { name: "打开工具", exact: true }).click();
+  await app.getByRole("button", { name: "平铺已打开的工具", exact: true }).click();
   const workbench = app.getByRole("complementary", { name: "右侧工作台" });
   const grid = workbench.locator(".pid-wb-panes-grid");
   const conversationWidth = async () => (await app.locator(".stage-canvas").boundingBox())?.width ?? 0;
@@ -164,6 +166,8 @@ test("right workbench prioritizes top-and-bottom stacking and supports pointer d
   await app.locator('.pid-wb-topbar-controls [data-wb-tab="files"]').click();
   await app.locator('.pid-wb-topbar-controls [data-wb-tab="preview"]').click();
 
+  await app.getByRole("button", { name: "打开工具", exact: true }).click();
+  await app.getByRole("button", { name: "平铺已打开的工具", exact: true }).click();
   const workbench = app.getByRole("complementary", { name: "右侧工作台" });
   const filesPane = workbench.locator('[data-pane-id="files"]');
   const previewPane = workbench.locator('[data-pane-id="preview"]');

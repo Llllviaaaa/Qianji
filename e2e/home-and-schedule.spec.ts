@@ -41,7 +41,7 @@ test("首次打开终端才加载 xterm，Agent 首页无需 Live2D 和 ZIP 引�
     .map(entry => new URL(entry.name).pathname).filter(path => path.endsWith(".js")));
   await expect(app.getByRole("button", { name: "梳理项目架构" })).toBeVisible();
   expect((await scripts()).some(path => /\/(xterm|live2dStageRuntime|pixiCspRuntime|jszip)[.-]/i.test(path))).toBe(false);
-  await app.getByRole("button", { name: "集成终端", exact: true }).click();
+  await app.getByRole("button", { name: "终端", exact: true }).click();
   await expect(app.getByText("当前环境未检测到可用的本地 PTY Shell。")).toBeVisible();
   expect((await scripts()).some(path => path.includes("/xterm-"))).toBe(true);
 });

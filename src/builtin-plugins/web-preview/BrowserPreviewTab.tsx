@@ -25,7 +25,7 @@ export function WebPreviewTopbarButton({
 }: SlotComponentProps<WorkbenchSlotBaseProps, "session-maybe">): ReactElement {
   const workbench = useWorkbenchState(ctx);
   const workbenchService = useFrontendService("workbenchService", ctx);
-  const isOpen = (workbench?.openPanes ?? []).includes("preview");
+  const isOpen = workbench?.rightOpen && workbench.activeTab === "preview";
 
   return (
     <button
@@ -33,12 +33,13 @@ export function WebPreviewTopbarButton({
       data-wb-tab="preview"
       data-plugin-topbar="web-preview"
       className={`pid-wb-top-toggle${isOpen ? " active" : ""}`}
-      title="浏览器预览 (Ctrl+T)"
-      aria-label="浏览器预览"
+      title={isOpen ? "收起预览" : "网页预览 (Ctrl+T)"}
+      aria-label="预览"
       aria-pressed={isOpen}
-      onClick={() => workbenchService?.togglePane("preview")}
+      onClick={() => workbenchService?.toggleTool("preview")}
     >
       <Globe size={15} strokeWidth={1.65} />
+      <span>预览</span>
     </button>
   );
 }

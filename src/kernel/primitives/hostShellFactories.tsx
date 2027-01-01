@@ -157,9 +157,13 @@ function HostSessionChangeCardFactory({
   const handleOpenFile = useCallback(
     (path: string) => {
       if (workspaceCwd === "") return;
+      if (codeReviewEnabled && stats.has(path)) {
+        useWorkbenchStore.getState().openReview(path);
+        return;
+      }
       void useWorkbenchStore.getState().openFile(workspaceCwd, path);
     },
-    [workspaceCwd],
+    [workspaceCwd, codeReviewEnabled, stats],
   );
 
   const handleRequestReview = useCallback(() => {

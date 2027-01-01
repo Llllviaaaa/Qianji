@@ -13,8 +13,11 @@ import { describeError } from "../../lib/errors";
 import { localPathKey, sameLocalPath } from "@qianji/protocol";
 import { useAppStore } from "../../store";
 import { useWorkbenchStore } from "../../store/workbenchStore";
+import { useWorkbenchLayoutStore } from "../../store/workbenchLayoutStore";
+import { TerminalControls } from "./TerminalControls";
 
 interface TerminalSessionItem {
+  scope: number;
   id: string;
   title: string;
   cwd: string;
@@ -104,17 +107,26 @@ function createTerminalId(): string {
 }
 
 interface TerminalViewportProps {
+  clearRequest: number;
   session: TerminalSessionItem;
   selected: boolean;
   visible: boolean;
   onExited: (id: string, exitCode: number | null) => void;
 }
 
-function TerminalViewport({ session, selected, visible, onExited }: TerminalViewportProps) {
+function TerminalViewport({ session, selected, visible, onExited, clearRequest }: TerminalViewportProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const fitRef = useRef<FitAddon | null>(null);
   const termRef = useRef<Terminal | null>(null);
   const onExitedRef = useRef(onExited);
+  const lastClear = useRef(clearRequest);
+  useEffect(() => {
+    if (lastClear.current === clearRequest) return;
+    lastClear.current = clearRequest;
+    if (!selected || !visible) return;
+    termRef.current?.clear();
+    termRef.current?.focus();
+  }, [clearRequest, selected, visible]);
 
   useEffect(() => {
     onExitedRef.current = onExited;
@@ -126,6 +138,7 @@ function TerminalViewport({ session, selected, visible, onExited }: TerminalView
 
     const term = new Terminal({
       cursorBlink: true,
+      minimumContrastRatio: 4.5,
       fontSize: 12.5,
       fontFamily: "'JetBrains Mono Variable', Consolas, 'Cascadia Mono', monospace",
       lineHeight: 1.35,
@@ -273,8 +286,11 @@ export interface TerminalPanelProps {
 }
 
 export function TerminalPanel({ cwd, visible = true, compactHeader = false }: TerminalPanelProps) {
+  const scope = useWorkbenchStore(state => compactHeader ? state.sessionScope : 0);
+  const open = useWorkbenchLayoutStore(state => !compactHeader || state.openPanes.includes("terminal"));
+  const [clearRequest, setClearRequest] = useState(0);
   const preferredShell = useAppStore((state) => state.settings?.terminalShell ?? "");
-  const terminalCreateNonce = useWorkbenchStore((state) => state.terminalCreateNonce);
+  const terminalCreateNonce = useWorkbenchStore(state => compactHeader ? state.rightTerminalCreateNonce : state.terminalCreateNonce);
 
   const shellsQuery = useQuery({
     queryKey: ["workbench-terminal-shells"],
@@ -287,13 +303,20 @@ export function TerminalPanel({ cwd, visible = true, compactHeader = false }: Te
 
   const [sessions, setSessions] = useState<TerminalSessionItem[]>([]);
   const [activeIdByWorkspace, setActiveIdByWorkspace] = useState<Record<string, string | null>>({});
-  const [handledCreateNonce, setHandledCreateNonce] = useState(0);
+  const [handledRequests, setHandledRequests] = useState<Record<number, number>>({});
+  const requestScope = useWorkbenchStore(state => state.sessionScope);
 
-  const workspaceKey = cwd ? localPathKey(cwd) : "";
+  const workspaceKey = cwd ? `${scope}:${localPathKey(cwd)}` : "";
   const workspaceSessions = useMemo(
-    () => (cwd ? sessions.filter((item) => sameLocalPath(item.cwd, cwd)) : []),
-    [cwd, sessions],
+    () => (cwd ? sessions.filter((item) => item.scope === scope && sameLocalPath(item.cwd, cwd)) : []),
+    [cwd, sessions, scope],
   );
+
+  useSyncOnChange([scope, open], () => {
+    if (!open && sessions.some(item => item.scope === scope)) {
+      setSessions(prev => prev.filter(item => item.scope !== scope));
+    }
+  });
 
   const createSession = useCallback((shellOverride?: string) => {
     const shell = shellOverride || defaultShell;
@@ -301,24 +324,24 @@ export function TerminalPanel({ cwd, visible = true, compactHeader = false }: Te
     const id = createTerminalId();
     const label = shell.split(/[\\/]/).pop()?.replace(/\.exe$/i, "") || "终端";
     const repoLabel = workspaceShortName(cwd);
-    const key = localPathKey(cwd);
+    const key = workspaceKey;
     setSessions((prev) => {
-      const inWorkspaceCount = prev.filter((item) => sameLocalPath(item.cwd, cwd)).length;
+      const inWorkspaceCount = prev.filter((item) => item.scope === scope && sameLocalPath(item.cwd, cwd)).length;
       const nextIndex = inWorkspaceCount + 1;
       const title = repoLabel ? `${label} ${nextIndex} · ${repoLabel}` : `${label} ${nextIndex}`;
-      return [...prev, { id, title, cwd, shell }];
+      return [...prev, { id, title, cwd, shell, scope }];
     });
     if (key) {
       setActiveIdByWorkspace((prev) => ({ ...prev, [key]: id }));
     }
-  }, [cwd, defaultShell]);
+  }, [cwd, defaultShell, scope, workspaceKey]);
 
   // Coordinate `+` create requests and initial per-workspace auto-spawn in a single pass
   // so clicking `+` while `shellsQuery` is still resolving never double-spawns two shells.
-  useSyncOnChange([defaultShell, cwd, visible, terminalCreateNonce], () => {
+  useSyncOnChange([defaultShell, cwd, visible, terminalCreateNonce, requestScope], () => {
     if (!defaultShell || !cwd) return;
-    if (visible && terminalCreateNonce > handledCreateNonce) {
-      setHandledCreateNonce(terminalCreateNonce);
+    if (visible && terminalCreateNonce > (handledRequests[requestScope] ?? 0)) {
+      setHandledRequests(prev => ({ ...prev, [requestScope]: terminalCreateNonce }));
       createSession(defaultShell);
       return;
     }
@@ -377,11 +400,13 @@ export function TerminalPanel({ cwd, visible = true, compactHeader = false }: Te
     }
   }
 
-  const showTabStrip = !compactHeader || workspaceSessions.length > 1;
-
   return (
     <div className="pid-wb-terminal-wrap">
-      {showTabStrip && (
+      {compactHeader ? (
+        <TerminalControls cwd={cwd} sessions={workspaceSessions} active={resolvedActiveId}
+          onSelect={handleSelectSession} onCreate={() => createSession()} onClose={handleClose}
+          onClear={() => setClearRequest(n => n + 1)} canCreate={Boolean(cwd && defaultShell)} />
+      ) : (
         <div className="pid-wb-terminal-tabs">
           <div className="pid-wb-terminal-tab-list" role="tablist" aria-label="终端会话">
             {workspaceSessions.map((item) => {
@@ -446,6 +471,7 @@ export function TerminalPanel({ cwd, visible = true, compactHeader = false }: Te
         {sessions.map((session) => (
           <TerminalViewport
             key={session.id}
+            clearRequest={clearRequest}
             session={session}
             selected={session.id === resolvedActiveId && Boolean(cwd) && sameLocalPath(session.cwd, cwd)}
             visible={visible}

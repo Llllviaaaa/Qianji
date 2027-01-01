@@ -33,6 +33,9 @@ function normalizeWorkbenchTabId(tab: string): string {
 }
 
 export interface WorkbenchState extends WorkbenchFileActions {
+  /** Stable across a draft's first send. Used to isolate running terminals and editor buffers. */
+  sessionScope: number;
+  parkFiles: () => () => WorkbenchState;
   rightOpen: boolean;
   rightMaximized: boolean;
   activeTab: string;
@@ -41,17 +44,20 @@ export interface WorkbenchState extends WorkbenchFileActions {
   activeFileCwd: string | null;
   activeFilePathByWorkspace: Record<string, string | null>;
   previewUrl: string;
+  reviewFocus: { path: string | null; lastTurn?: boolean } | null;
   summaryFocus: "overview" | "diagnostics";
   bottomOpen: boolean;
   activeBottomTab: string;
   terminalCreateNonce: number;
+  rightTerminalCreateNonce: number;
+  focusFileSearch: boolean;
 
   toggleRight: () => void;
   setRightOpen: (open: boolean) => void;
   toggleRightMaximized: () => void;
   openTab: (tab: string) => void;
   openFilesTab: () => void;
-  openReview: () => void;
+  openReview: (path?: string, lastTurn?: boolean) => void;
   openPreview: (url?: string) => void;
   setPreviewUrl: (url: string) => void;
   openSummary: (focus?: "overview" | "diagnostics") => void;
@@ -74,15 +80,45 @@ const initialState = {
   activeFileCwd: null as string | null,
   activeFilePathByWorkspace: {} as Record<string, string | null>,
   previewUrl: "",
+  reviewFocus: null,
   summaryFocus: "overview" as "overview" | "diagnostics",
   bottomOpen: false,
   activeBottomTab: "terminal",
   terminalCreateNonce: 0,
+  rightTerminalCreateNonce: 0,
+  focusFileSearch: false,
 };
 
-export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
+let nextSessionScope = 0;
+
+// A read or save can finish after the user switches chats. Keep its setter bound
+// to the original editor, even if both chats have a file with the same path.
+export function createSessionBuffers(): WorkbenchFileActions & Pick<WorkbenchState, "sessionScope" | "parkFiles"> {
+  let parked: WorkbenchState | undefined;
+  const files = createWorkbenchFileActions<WorkbenchState>(
+    (update) => {
+      if (!parked) useWorkbenchStore.setState(update);
+      else parked = { ...parked, ...(typeof update === "function" ? update(parked) : update) };
+    },
+    () => parked ?? useWorkbenchStore.getState(),
+  );
+  return {
+    ...files,
+    sessionScope: ++nextSessionScope,
+    parkFiles() {
+      parked = useWorkbenchStore.getState();
+      return (): WorkbenchState => {
+        const snapshot = parked ?? useWorkbenchStore.getState();
+        parked = undefined;
+        return snapshot;
+      };
+    },
+  };
+}
+
+export const useWorkbenchStore = create<WorkbenchState>((set) => ({
   ...initialState,
-  ...createWorkbenchFileActions(set, get),
+  ...createSessionBuffers(),
 
   toggleRight: () => set((state) => ({
     rightOpen: !state.rightOpen,
@@ -103,7 +139,7 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
 
   openFilesTab: () => set({ rightOpen: true, activeTab: "files" }),
 
-  openReview: () => set({ rightOpen: true, activeTab: "review" }),
+  openReview: (path, lastTurn) => set({ rightOpen: true, activeTab: "review", reviewFocus: { path: path ?? null, lastTurn } }),
   openPreview: (url) => set((state) => ({ rightOpen: true, activeTab: "preview", previewUrl: url !== undefined ? url : state.previewUrl })),
   setPreviewUrl: (url) => set({ previewUrl: url }),
   openSummary: (focus = "overview") => set({ rightOpen: true, activeTab: "summary", summaryFocus: focus }),

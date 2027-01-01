@@ -13,7 +13,8 @@ import type {
   WorkbenchTileNode,
 } from "../../lib/workbenchTiling";
 import { useAppStore } from "../../store";
-import { useWorkbenchLayoutStore } from "../../store/workbenchLayoutStore";
+import { toggleWorkbenchTool, useWorkbenchLayoutStore } from "../../store/workbenchLayoutStore";
+import { WorkbenchSessions } from "../../store/workbenchSessions";
 import {
   matchesWorkbenchFileCwd,
   resolveWorkspaceActiveFilePath,
@@ -39,7 +40,7 @@ declare module "@deepseek-ai/cordis" {
 
 const MIN_WORKSPACE_PANEL_WIDTH = 268;
 const MAX_WORKSPACE_PANEL_WIDTH = 1080;
-const DEFAULT_WORKSPACE_PANEL_WIDTH = 460;
+const DEFAULT_WORKSPACE_PANEL_WIDTH = 596;
 const MIN_BOTTOM_PANEL_HEIGHT = 140;
 const MAX_BOTTOM_PANEL_HEIGHT = 560;
 const DEFAULT_BOTTOM_PANEL_HEIGHT = 240;
@@ -71,6 +72,8 @@ function writeStoredDimension(key: string, value: number): void {
 }
 
 export interface WorkbenchServiceSnapshot {
+  readonly tiled: boolean;
+  readonly sessionScope: number;
   readonly rightOpen: boolean;
   readonly rightMaximized: boolean;
   readonly workspacePanelWidth: number;
@@ -79,6 +82,7 @@ export interface WorkbenchServiceSnapshot {
   readonly activeBottomTab: string;
   readonly inspectorOpen: boolean;
   readonly openPanes: readonly string[];
+  readonly tabOrder: readonly string[];
   readonly layoutTree: WorkbenchTileNode | null;
   readonly maximizedPaneId: string | null;
   readonly twoPaneDirection: WorkbenchSplitDirection;
@@ -107,6 +111,8 @@ function buildWorkbenchSnapshot(
       ) ?? wb.openFiles.find((item) => item.path === resolvedPath) ?? null;
 
   return {
+    tiled: layout.tiled,
+    sessionScope: wb.sessionScope,
     rightOpen: wb.rightOpen,
     rightMaximized: wb.rightMaximized,
     workspacePanelWidth,
@@ -115,6 +121,7 @@ function buildWorkbenchSnapshot(
     activeBottomTab: wb.activeBottomTab,
     inspectorOpen: layout.inspectorOpen,
     openPanes: layout.openPanes,
+    tabOrder: layout.tabOrder,
     layoutTree: layout.layoutTree,
     maximizedPaneId: layout.maximizedPaneId,
     twoPaneDirection: layout.twoPaneDirection,
@@ -161,20 +168,41 @@ export class WorkbenchService extends Service {
       emitter: new ServiceEmitter("workbenchService"),
     };
 
+    const workspace = ctx.get("workspaceService");
+    const currentCwd = () => useAppStore.getState().cwd || workspace?.getSnapshot().draftWorkspace || "";
+    const sessions = new WorkbenchSessions(currentCwd(), useAppStore.getState().sessionFile, initialRightWidth);
+    let switching = false;
     const sync = () => {
-      this.publish();
+      if (!switching) this.publish();
+    };
+    const switchSession = (firstSend: boolean) => {
+      switching = true;
+      try {
+        this.internal.workspacePanelWidth = sessions.switchTo(
+          currentCwd(), useAppStore.getState().sessionFile, this.internal.workspacePanelWidth, firstSend,
+        );
+      } finally {
+        switching = false;
+      }
+      sync();
     };
 
     const offWb = useWorkbenchStore.subscribe(sync);
     const offLayout = useWorkbenchLayoutStore.subscribe(sync);
     const offApp = useAppStore.subscribe((state, prev) => {
-      if (state.cwd !== prev.cwd) sync();
+      if (state.cwd !== prev.cwd || state.sessionFile !== prev.sessionFile) {
+        switchSession(prev.sessionFile === null && state.connection !== "starting" && Boolean(prev.cwd));
+      }
+    });
+    const offWorkspace = workspace?.subscribe(() => {
+      if (!useAppStore.getState().cwd) switchSession(false);
     });
 
     ctx.effect(() => () => {
       offWb();
       offLayout();
       offApp();
+      offWorkspace?.();
       this.internal.emitter.clear();
     });
   }
@@ -238,6 +266,35 @@ export class WorkbenchService extends Service {
     useWorkbenchLayoutStore.getState().togglePane(paneId);
   }
 
+  searchFiles(): void {
+    const layout = useWorkbenchLayoutStore.getState();
+    layout.setFileDrawerOpen(true);
+    layout.activateExtensionPane("files");
+    useWorkbenchStore.setState({ focusFileSearch: true });
+  }
+
+  createRightTerminal(): void {
+    useWorkbenchLayoutStore.getState().activateExtensionPane("terminal");
+    useWorkbenchStore.setState(wb => ({ rightTerminalCreateNonce: wb.rightTerminalCreateNonce + 1 }));
+  }
+
+  toggleTool(paneId: string): void {
+    toggleWorkbenchTool(paneId);
+  }
+
+  setTiled(enabled: boolean): void {
+    useWorkbenchLayoutStore.getState().setTiled(enabled);
+  }
+
+  collapseRight(): void {
+    const wb = useWorkbenchStore.getState();
+    if (wb.rightMaximized) {
+      const layout = useWorkbenchLayoutStore.getState();
+      if (layout.maximizedPaneId) layout.toggleMaximizePane(layout.maximizedPaneId);
+      else wb.toggleRightMaximized();
+    } else wb.setRightOpen(false);
+  }
+
   activateExtensionPane(paneId: string): void {
     useWorkbenchLayoutStore.getState().activateExtensionPane(paneId);
   }
@@ -259,11 +316,20 @@ export class WorkbenchService extends Service {
   }
 
   toggleMaximizePane(paneId: string): void {
-    useWorkbenchLayoutStore.getState().toggleMaximizePane(paneId);
+    const layout = useWorkbenchLayoutStore.getState();
+    const wb = useWorkbenchStore.getState();
+    if (wb.rightMaximized && !layout.maximizedPaneId) wb.toggleRightMaximized();
+    else layout.toggleMaximizePane(paneId);
   }
 
   toggleInspector(): void {
-    useWorkbenchLayoutStore.getState().toggleInspector();
+    const wb = useWorkbenchStore.getState();
+    if (!wb.rightOpen && useWorkbenchLayoutStore.getState().inspectorOpen) {
+      wb.setRightOpen(true);
+    } else {
+      if (wb.rightMaximized) this.collapseRight();
+      useWorkbenchLayoutStore.getState().toggleInspector();
+    }
   }
 
   setInspectorOpen(open: boolean): void {
@@ -310,6 +376,10 @@ export class WorkbenchService extends Service {
 
   closeFile(path: string, cwd?: string): void {
     useWorkbenchStore.getState().closeFile(path, cwd);
+  }
+
+  openLastTurnReview(): void {
+    useWorkbenchStore.getState().openReview(undefined, true);
   }
 
   openReview(): void {

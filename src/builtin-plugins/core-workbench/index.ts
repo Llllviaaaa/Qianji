@@ -13,7 +13,8 @@ export {
 export { CoreBottomTerminalTab, CoreTerminalPane } from "./CoreTerminalPane";
 export {
   CoreChromeTopbarButtons,
-  CorePrimaryTopbarButtons,
+  CoreFilesButton,
+  CoreTerminalButton,
   CoreTopbarControls,
 } from "./CoreTopbarControls";
 export { CoreWorkbenchBottom } from "./CoreWorkbenchBottom";
