@@ -225,7 +225,8 @@ describe("Unified Plugins Hub, MCP and Skills navigation", () => {
     expect(skillsHtml).toContain('data-feature-id="prompt-context"');
     expect(skillsHtml).toContain('data-active-settings-page="skills"');
     expect(skillsHtml).not.toContain('class="plugins-panel"');
-    expect(skillsHtml).toContain("搜索技能、/skill 命令或插件来源…");
+    expect(skillsHtml).toContain('aria-label="搜索 Agent 技能"');
+    expect(skillsHtml).toContain('aria-label="技能来源筛选"');
     expect(skillsHtml).toContain("插件 · demo-pack");
     expect(skillsHtml).not.toContain("调用 MCP 工具前确认");
 

@@ -3,8 +3,8 @@ import { answer, composer, expect, settled, test, textReply } from "./fixtures.t
 
 test("a first task stays editable until sent, then reopens from the workspace without running again", async ({ app, harness }) => {
   const input = composer(app);
-  const example = app.getByRole("button", { name: "填入待办示例" });
-  await app.getByText("了解常用功能", { exact: true }).click();
+  const example = app.getByRole("menuitem", { name: "填入待办示例" });
+  await app.getByRole("button", { name: "更多工具" }).click();
   await expect(example).toBeVisible();
   await expect(app.getByRole("button", { name: "新会话", exact: true })).toBeVisible();
   await expect(app.locator('style[data-qj-plugin-style="task-recovery"]').first()).toBeAttached();
@@ -14,7 +14,7 @@ test("a first task stays editable until sent, then reopens from the workspace wi
   await expect(input).toBeFocused();
   await app.getByRole("button", { name: "清除示例" }).click();
   await expect(input).toHaveValue("");
-  if (!await example.isVisible()) await app.getByText("了解常用功能", { exact: true }).click();
+  if (!await example.isVisible()) await app.getByRole("button", { name: "更多工具" }).click();
   await example.click();
   const prompt = (await input.inputValue()).replace("小林", "阿岚");
   await input.fill(prompt);
@@ -78,7 +78,8 @@ test("a canceled picker is inert and a text file can be previewed before sending
   await app.getByRole("button", { name: "清除总结要求" }).click();
   await expect(composer(app)).toHaveValue("");
   await composer(app).fill("保留我手写的内容");
-  await expect(picker).toHaveCount(0);
+  await expect(picker).toBeVisible();
+  await expect(reselect).toHaveCount(0);
   await expect(composer(app)).toHaveValue("保留我手写的内容");
   expect(harness.provider.requests).toHaveLength(0);
 });
@@ -117,4 +118,28 @@ test("an edited meeting summary still needs a file after removing the wrong atta
   await settled(app);
   expect(harness.provider.requests).toHaveLength(1);
   expect(JSON.stringify(harness.provider.requests[0]?.messages)).toContain("每个待办");
+});
+
+test("summarizing a file after typing preserves the draft and keeps all project starters in place", async ({ app, harness }) => {
+  await app.setViewportSize({ width: 1440, height: 900 });
+  const picker = app.getByRole("button", { name: "选文件做总结" });
+  const actions = app.locator(".dsh-home-starter-pill, .qj-summarize, .qp-customize");
+  await expect(actions).toHaveCount(4);
+  const positions = () => actions.evaluateAll(nodes => nodes.map(node => Math.round(node.getBoundingClientRect().x)));
+  const before = await positions();
+  const prompt = "只列给项目组看的三件事。";
+  await composer(app).fill(prompt);
+  await expect(picker).toBeVisible();
+  expect(await positions()).toEqual(before);
+  await picker.click();
+  await expect(composer(app)).toHaveValue(prompt);
+  await app.evaluate(path => {
+    (window as Window & { __E2E_OPEN_PATH__?: string }).__E2E_OPEN_PATH__ = path;
+  }, join(harness.workspace, "notes.txt"));
+  await picker.click();
+  await expect(composer(app)).toHaveValue(/^只列给项目组看的三件事。\n请概括附件/);
+  await app.getByRole("button", { name: "移除附件 notes.txt" }).click();
+  await expect(app.getByRole("button", { name: "重新选择文件" })).toBeVisible();
+  await expect(app.getByRole("button", { name: "清除总结要求" })).toHaveCount(0);
+  expect(harness.provider.requests).toHaveLength(0);
 });

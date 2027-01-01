@@ -62,7 +62,14 @@ function pathsOf(stdout: string): string[] {
   return stdout.split("\0").filter(path => path.length > 0);
 }
 
-export async function readReviewDiff(cwd: string, args: CodeReviewDiffArgs, limit: number, signal?: AbortSignal) {
+export async function readReviewDiff(
+  cwd: string, args: CodeReviewDiffArgs, limit: number, signal?: AbortSignal,
+  preferences: { fileLimit?: number; skipGenerated?: boolean } = {},
+) {
+  const { fileLimit } = preferences;
+  const maxFiles = typeof fileLimit === "number" && Number.isFinite(fileLimit)
+    ? Math.min(MAX_FILES, Math.max(1, Math.floor(fileLimit))) : MAX_FILES;
+  const selected = new Set<string>();
   const { mode, files, base } = resolveArgs(args);
   const root = await reviewRoot(cwd, signal);
   const run = (command: string[], noIndex = false) => git(root, command, signal, noIndex);
@@ -97,10 +104,16 @@ export async function readReviewDiff(cwd: string, args: CodeReviewDiffArgs, limi
   for (const [i, { file, channel }] of changes.entries()) {
     if (signal?.aborted) throw new Error("审查已取消。");
     const label = labels[channel] + " " + file;
-    if (used >= allowance || i >= MAX_FILES) {
+    if (preferences.skipGenerated && !args.filePath &&
+        /(^|\/)(?:dist|build|coverage|out|\.next|node_modules)\/|\.(?:min|generated)\.[^/]+$/i.test(file)) {
+      omitted.push(label + "（按设置跳过生成文件）");
+      continue;
+    }
+    if (used >= allowance || i >= MAX_FILES || (!selected.has(file) && selected.size >= maxFiles)) {
       omitted.push(label + "（超出本次预算）");
       continue;
     }
+    selected.add(file);
     let patch: string;
     if (channel === "untracked") {
       const stat = await lstat(join(root, file));

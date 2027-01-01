@@ -48,7 +48,6 @@
 .settings-nav-scroll .settings-nav-group-count { background: transparent; font-weight: 400; padding-inline: 2px; }
 .settings-nav-scroll .settings-nav-group-meta { gap: 3px; }
 .settings-nav-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.settings-nav-scroll.is-searching > button,
 .settings-nav-scroll button:has(.settings-nav-name small) { height: auto; min-height: 34px; padding-block: 6px; }
 .settings-nav-name small { display: block; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; font-size: var(--qj-fs-2xs); color: var(--qj-text-secondary); }
 .settings-nav-match { margin: 4px 8px 8px; font-size: var(--qj-fs-xs); line-height: 1.6; color: var(--qj-text-secondary); }

@@ -103,9 +103,11 @@ test("several Bots: create from a template, switch without mixing chats or draft
   await app.getByRole("menuitem", { name: /^分身设置/ }).click();
   const roster = app.getByRole("region", { name: "我的分身" });
   await roster.getByRole("button", { name: "切换到审查员", exact: true }).click();
+  await app.getByText("更多设置 · 审查员", { exact: true }).click();
   await expect(app.getByRole("textbox", { name: "分身名称" })).toHaveValue("审查员");
   await shot("settings");
   await roster.getByRole("button", { name: "切换到千机", exact: true }).click();
+  await app.getByText("更多设置 · 千机", { exact: true }).click();
   await expect(app.getByRole("textbox", { name: "分身名称" })).toHaveValue("千机");
   await app.getByRole("button", { name: "返回工作区" }).click();
 

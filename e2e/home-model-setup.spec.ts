@@ -56,7 +56,7 @@ test("an empty home offers model settings and preserves the draft when a keyless
   await expect(page.getByRole("button", { name: "填入待办示例" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "你好，我是千机" })).toBeVisible();
   await expect(page.locator('style[data-qj-plugin-style="task-recovery"]').first()).toBeAttached();
-  await expect(page.getByRole("button", { name: "梳理项目架构" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "梳理项目结构" })).toHaveCount(0);
   await page.screenshot({ path: test.info().outputPath("no-model.png") });
   await composer(page).fill("请帮我总结 notes.txt");
   await composer(page).press("Enter");

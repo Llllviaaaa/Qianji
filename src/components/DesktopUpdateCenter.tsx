@@ -8,7 +8,7 @@ import { hasActiveStreamingTasks } from "../lib/quitGuard";
 import { isTauriDesktop } from "../lib/tauriRuntime";
 import { useAppStore } from "../store";
 import type { AppSettings } from "../types";
-import { Row, Section, SettingsSelect, type Update } from "./settings/settingsPrimitives";
+import { Row, Section, SettingsSelect, SettingsSwitch, type Update } from "./settings/settingsPrimitives";
 import { Button } from "./ui/Button";
 import { Dialog } from "./ui/Dialog";
 
@@ -47,15 +47,21 @@ export function DesktopUpdateSettings({ form, update }: { form: AppSettings; upd
     manual: "仅在你点击“检查更新”时连接更新服务。",
   }[form.desktopUpdateMode];
   const version = current ? "千机 v" + current : "千机桌面版";
-  const description = checkedAt ? "上次检查时间 " + new Date(checkedAt).toLocaleString("zh-CN") : "检查千机桌面版的新版本";
+  const description = checkedAt ? version + " · 上次检查 " + new Date(checkedAt).toLocaleString("zh-CN") : version;
   return (
     <Section title="应用更新">
-      <Row title={version} description={description}>
+      <Row title="自动检查更新" description={modeHint}>
+        <SettingsSwitch label="自动检查更新" checked={form.desktopUpdateMode !== "manual"}
+          onChange={enabled => update("desktopUpdateMode", enabled ? "notify" : "manual")} />
+      </Row>
+      <Row title="当前版本" description={description}>
         <Button size="sm" onClick={updates.show}>
           {phase === "ready" || phase === "available" || phase === "downloading" ? phaseText[phase] : "检查更新"}
         </Button>
       </Row>
-      <Row title="更新方式" description={modeHint}>
+      <details className="qj-update-options">
+        <summary>更新方式</summary>
+        <Row title="发现新版本时" description={modeHint}>
         <SettingsSelect
           label="应用更新方式"
           value={form.desktopUpdateMode}
@@ -68,7 +74,8 @@ export function DesktopUpdateSettings({ form, update }: { form: AppSettings; upd
             if (value === "notify" || value === "manual" || value === "auto") update("desktopUpdateMode", value);
           }}
         />
-      </Row>
+        </Row>
+      </details>
     </Section>
   );
 }

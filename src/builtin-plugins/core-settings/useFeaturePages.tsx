@@ -8,7 +8,7 @@ export function useFeaturePages(
   ctx: Context | undefined, cwd: string, contributed: readonly SettingsNavEntry[], open: boolean,
 ) {
   const rpc = useFrontendService("rpcService", ctx);
-  const { data, refetch } = useHostRpcQuery<PluginListResult>(
+  const { data, refetch, loading } = useHostRpcQuery<PluginListResult>(
     "plugin.list", cwd ? { workspace: cwd } : {}, { enabled: open && !!rpc },
   );
   useEffect(() => {
@@ -24,5 +24,6 @@ export function useFeaturePages(
     return () => off.forEach(dispose => dispose());
   }, [open, rpc, refetch]);
 
-  return useMemo(() => pluginSettings(data?.plugins, contributed), [data, contributed]);
+  const entries = useMemo(() => pluginSettings(data?.plugins, contributed), [data, contributed]);
+  return { entries, loading: loading && !data };
 }

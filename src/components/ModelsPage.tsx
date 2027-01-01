@@ -1,3 +1,6 @@
+import { useState } from "react";
+import { SettingsTools } from "./settings/SettingsTools";
+import { Row, Section, SettingsSwitch } from "./settings/settingsPrimitives";
 import { AnimatePresence, motion } from "motion/react";
 import { ChevronDown, CircleAlert, CircleCheck, LoaderCircle, Plus, RefreshCw, Search, X } from "lucide-react";
 import { isCustomProvider } from "../lib/modelProviders";
@@ -24,6 +27,15 @@ export function ModelsPage({
   hideDefaultPreferences?: boolean;
 }) {
   const state = useModelsPageState(form, update);
+  const [showAll, setShowAll] = useState(false);
+  const present = state.entries.filter(entry => entry.kind === "provider" &&
+    (entry.provider.configured || isCustomProvider(entry.provider, state.modelsJsonIds) || entry.id === form.provider));
+  const featured = ["deepseek", "anthropic", "openai"].flatMap(id => state.entries.filter(item => item.id === id));
+  const priority = [...new Set([...present, ...featured, ...state.entries])];
+  const collapsed = priority.slice(0, Math.max(3, present.length));
+  const expanded = !state.query.trim() && showAll;
+  const visibleEntries = state.query.trim() || expanded ? state.entries
+    : priority.filter(item => collapsed.includes(item) || item.id === state.activeExpandedId);
   const returnToChat = state.firstProvider ? onReturnToChat : undefined;
   const notice = state.notice ?? (returnToChat && state.firstProvider
     ? { kind: "success", text: `已保存 ${state.firstProvider.name}。` }
@@ -76,15 +88,15 @@ export function ModelsPage({
               <RefreshCw size={14} className={state.loading ? "spinner-icon" : ""} />
             </button>
 
-            <button
+            <SettingsTools><button
               type="button"
-              className="secondary-button models-add-trigger"
+              className="primary-button models-add-trigger"
               onClick={() => state.setEditor(emptyDraft())}
               disabled={!state.hasHost || state.loading || Boolean(state.loadError)}
             >
-              <Plus size={13} strokeWidth={2.1} />
+              <Plus size={16} strokeWidth={2} />
               <span>添加服务商</span>
-            </button>
+            </button></SettingsTools>
           </div>
         </div>
 
@@ -126,7 +138,7 @@ export function ModelsPage({
           </div>
         ) : (
           <div className="settings-soft-card models-accordion-card" inert={state.loading} aria-busy={state.loading}>
-            {state.entries.map((entry) => {
+            {visibleEntries.map((entry) => {
               const isOpen = state.activeExpandedId === entry.id;
               const toggleOpen = () => {
                 state.setExpandedId(isOpen ? null : entry.id);
@@ -164,7 +176,7 @@ export function ModelsPage({
                             <span>已启用</span>
                           </span>
                         ) : (
-                          <span className="models-acc-status">未设密钥</span>
+                          <span className="models-acc-status">待配置</span>
                         )}
                         <span className="qj-provider-action">{isOpen ? "收起" : provider.configured ? "管理" : "配置"}</span>
                         <ChevronDown size={15} className={`models-acc-chevron ${isOpen ? "open" : ""}`} />
@@ -226,8 +238,9 @@ export function ModelsPage({
                     </span>
                     <span className="models-acc-right">
                       <span className="models-acc-status">
-                        {isOpen ? "收起" : preset.keyless ? "免密钥直连" : "配置密钥"}
+                        <i />{preset.keyless ? "免密钥直连" : "待配置"}
                       </span>
+                      <span className="qj-provider-action">{isOpen ? "收起" : "配置"}</span>
                       <ChevronDown size={15} className={`models-acc-chevron ${isOpen ? "open" : ""}`} />
                     </span>
                   </button>
@@ -271,7 +284,19 @@ export function ModelsPage({
             })}
           </div>
         )}
+        {!state.query.trim() && (expanded || state.entries.length > visibleEntries.length) && (
+          <button type="button" className="qj-provider-more" aria-expanded={expanded}
+            onClick={() => setShowAll(!showAll)}>
+            <ChevronDown size={14} />{expanded ? "收起其他服务商" : "查看全部 " + state.entries.length + " 家服务商"}
+          </button>
+        )}
       </section>
+      {!hideDefaultPreferences && <Section title="使用情况">
+        <Row title="上下文用量" description="在输入框附近显示当前对话已用的上下文比例。">
+          <SettingsSwitch label="上下文用量" checked={form.showContextUsage !== false}
+            onChange={value => update("showContextUsage", value)} />
+        </Row>
+      </Section>}
 
       <AnimatePresence>
         {state.editor && (

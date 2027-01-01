@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, List, SlidersHorizontal } from "lucide-react";
 import type { PluginInfo } from "@qianji/protocol";
 import { pluginSettings, groupSettings, searchSettings, type SettingsNavEntry } from "../../builtin-plugins/core-settings/settingsEntries";
 import { forBotOnly } from "../../builtin-plugins/core-settings/featureCatalog";
@@ -78,15 +78,15 @@ export function CommonPlugins({ groups, showAll, switches }: {
   return (
     <section className="qj-common-plugins" aria-label="常用插件">
       <header><h2>常用插件</h2>
-        <button type="button" onClick={showAll}>查看全部 <ChevronRight size={14} /></button>
+        <button type="button" onClick={showAll}><List size={15} />查看全部</button>
       </header>
       {common.map(({ id, name, subtitle, icon, plugin }) => (
-        <div className="qj-common-row" key={id}>
+        <div className="qj-common-row" key={id} data-plugin={plugin?.id}>
           <button type="button" data-plugin-destination={id} aria-label={name + "设置"} onClick={() => requestOpenSettings(id)}>
             <span className={"plugin-icon-tile tone-" + iconAccentTone(plugin?.id ?? "")} aria-hidden="true">{icon}</span>
             <span className="qj-common-copy"><strong>{name}</strong><small>{subtitle}</small></span>
             {plugin?.enabled === false && <small>已停用</small>}
-            <span className="qj-common-configure">设置</span>
+            <span className="qj-common-configure"><SlidersHorizontal size={15} />设置</span>
           </button>
           {switches && plugin && plugin.canDisable !== false && !forBotOnly(plugin) &&
             <CommonSwitch {...switches} plugin={plugin} label={name} />}

@@ -14,7 +14,7 @@ import { useMicrokernelBootstrap } from "./kernel/runtime/useMicrokernelBootstra
 import { clientSlotsRegistry, SlotKernelProvider, SlotRoot } from "./kernel/slots";
 
 export default function App() {
-  const { root, safeMode, fileActions } = useMicrokernelBootstrap();
+  const { root, safeMode, fileActions, showUsage } = useMicrokernelBootstrap();
 
   return (
     <RegionErrorBoundary region="应用微内核">
@@ -29,6 +29,7 @@ export default function App() {
         >
           <WorkspaceFileOpenContext.Provider value={fileActions.onOpenPreview}>
             <div
+              data-context-usage={showUsage ? undefined : "hidden"}
               style={{
                 display: "flex",
                 flexDirection: "column",

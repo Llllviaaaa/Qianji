@@ -109,14 +109,11 @@ export function CoreShellGlobalChrome({
 
       <div className="toast-stack" aria-live="polite">
         {toasts.map((toast) => (
-          <button
-            key={toast.id}
-            type="button"
-            className={`toast ${toast.kind}`}
-            onClick={() => navigationService?.dismissToast(toast.id)}
-          >
-            {toast.message}
-          </button>
+          <div key={toast.id} className={`toast ${toast.kind}`}>
+            <span>{toast.message}</span>
+            <button type="button" title="关闭提示" aria-label="关闭提示"
+              onClick={() => navigationService?.dismissToast(toast.id)}>×</button>
+          </div>
         ))}
       </div>
     </>

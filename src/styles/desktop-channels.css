@@ -1,0 +1,128 @@
+/* The connector owns its breadcrumb, back action, draft and validation status. */
+.settings-center.is-page .settings-content:has(.qj-bset-page[data-channel-editor="true"]) { --settings-col-wide: var(--settings-col); }
+.settings-center.is-page .settings-content:has(.qj-bset-page[data-channel-editor="true"]) .settings-stage-header { display: none; }
+.settings-center.is-page .settings-content:has(.qj-bset-page[data-channel-editor="true"]) .settings-page-scroll { padding-top: 64px; }
+.settings-center .qj-bset-page[data-channel-editor="true"] { gap: 0; }
+.settings-center .qj-bset-page[data-channel-editor="true"] .qj-bset-crumb-bar {
+  display: grid; justify-items: start; align-items: start; gap: 12px; height: auto; padding: 0; border: 0; margin: 0 0 33px;
+}
+.settings-center .qj-bset-page[data-channel-editor="true"] .qj-bset-crumb-back {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0; background: transparent;
+  color: var(--qj-text-muted); font-size: var(--qj-fs-sm); border: 0;
+}
+.settings-center .qj-bset-page[data-channel-editor="true"] .qj-bset-crumb-current {
+  height: 42px; font-weight: 700; font-size: var(--qj-fs-page); line-height: 42px; color: var(--qj-text-primary); margin: 0;
+}
+.settings-center .qj-bset-page[data-channel-editor="true"] .qj-conn-section-card { padding: 0; margin: 0; border: 0; }
+.settings-center .qj-bset-page .qj-robot-setup {
+  padding: 0; margin: 0; gap: 0; background: transparent; border: 0; display: flex; flex-direction: column; align-items: stretch;
+}
+.settings-center .qj-robot-setup ol {
+  list-style: none; margin: 0 0 38px; padding: 0 23px; min-height: 62px; border-radius: var(--qj-radius-control);
+  background: var(--qj-bg-subtle); display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 14px;
+}
+.qj-robot-setup li { display: flex; align-items: center; gap: 11px; font-size: var(--qj-fs-md); color: var(--qj-text-muted); }
+.qj-robot-setup li > span { display: grid; place-items: center; width: 24px; height: 24px; flex: none;
+  font-size: var(--qj-fs-sm); font-weight: 600; border-radius: 50%; background: var(--qj-bg-active); }
+.qj-robot-setup li:not(:last-child)::after { content: ""; flex: 1; margin-inline: 12px; height: 1px; background: var(--qj-border-strong); }
+.qj-robot-setup li[aria-current] { color: var(--qj-text-primary); font-weight: 600; }
+.qj-robot-setup li[aria-current] > span { background: var(--qj-brand-primary); color: var(--qj-text-inverse); }
+.settings-center .qj-robot-intro { display: grid; grid-template-columns: minmax(0,1fr) auto; column-gap: 12px; row-gap: 11px; margin-bottom: 32px; }
+.settings-center .qj-robot-setup h2 { font-size: var(--qj-fs-xl); font-weight: 600; line-height: 27px; margin: 0; grid-column: 1/-1; }
+.settings-center .qj-robot-setup p { font-size: var(--qj-fs-md); color: var(--qj-text-muted); line-height: 26px; margin: 0; overflow-wrap: anywhere; }
+.settings-center .qj-robot-intro details { color: var(--qj-text-secondary); font-size: var(--qj-fs-sm); line-height: 24px; }
+.settings-center .qj-robot-intro details[open] { grid-column: 1/-1; }
+.settings-center .qj-robot-intro summary { display: inline-flex; align-items: center; gap: 7px; color: var(--qj-focus-ink); cursor: pointer; }
+.settings-center .qj-robot-intro details[open] summary { display: flex; margin-bottom: 6px; }
+.settings-center .qj-robot-setup .qj-conn-field {
+  font-size: var(--qj-fs-md); font-weight: 600; line-height: 24px; gap: 12px;
+  display: flex; flex-direction: column; align-items: stretch; margin: 0;
+}
+.qj-robot-input { display: flex; position: relative; }
+.settings-center .qj-robot-input input.qj-conn-input { width: 100%; height: 44px; padding: 0 48px 0 13px; font-weight: 400; }
+.qj-robot-input button { display: inline-grid; place-items: center; position: absolute; right: 6px; top: 4px; width: 36px;
+  height: 36px; border-radius: var(--qj-radius-xs); background: none; color: var(--qj-text-muted); border: none; }
+.qj-robot-input button:hover { background: var(--qj-bg-hover); }
+.settings-center .qj-robot-setup .qj-conn-hint { font-weight: 400; }
+.settings-center .qj-robot-setup .qj-channel-feedback { display: flex; align-items: center; gap: 8px; font-size: var(--qj-fs-sm); margin-top: 12px; }
+.settings-center .qj-robot-setup .qj-bset-end-actions { display: flex; justify-content: flex-end; border-top: 1px solid var(--qj-border-default);
+  margin: 52px 0 0; padding-top: 24px; gap: 12px; }
+.settings-center .qj-robot-setup .qj-bset-end-actions button { min-height: 38px; min-width: 80px; font-size: var(--qj-fs-md); }
+.settings-center .qj-robot-setup .qj-bset-end-actions button.primary { min-width: 98px; }
+.settings-center .qj-channel-settings .qj-conn-list :is(.qj-conn-section-card, .qj-conn-row),
+.settings-center .qj-bot-roster > .qj-bset-row { min-height: 92px; display: flex; justify-content: center; flex-flow: column; padding: 14px 0; }
+.settings-center .qj-channel-settings .qj-conn-list .qj-conn-row,
+.settings-center .qj-bot-roster > .qj-bset-row { flex-flow: row; align-items: center; gap: 15px; justify-content: flex-start; }
+.settings-center .qj-channel-settings .qj-conn-list .qj-bset-row-top { width: 100%; }
+.settings-center .qj-channel-settings .qj-channel-state {
+  display: inline-flex; align-items: center; gap: 7px; min-width: 98px;
+  margin-inline-start: auto; line-height: 22px; white-space: nowrap;
+}
+.settings-center .qj-channel-state::before {
+  content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor;
+}
+@container preferences (max-width: 590px) {
+  .settings-center .qj-channel-settings .qj-bset-row-top:has(.qj-channel-state) { flex-wrap: wrap; }
+  .settings-center .qj-channel-settings .qj-channel-state { margin-inline-start: 0; }
+}
+.settings-center .qj-channel-settings .qj-bset-channel-meta { gap: 15px; min-width: 0; }
+.settings-center .qj-channel-settings .qj-conn-list .qj-bset-btn,
+.settings-center .qj-bot-roster .qj-bset-btn { min-width: 84px; min-height: 35px; justify-content: center; }
+.settings-center .qj-bset-stack .qj-bset-group-title { font-size: var(--qj-fs-xl); font-weight: 600; line-height: 27px; }
+.settings-center .qj-channel-settings .qj-conn-list .qj-conn-row-name,
+.settings-center .qj-bot-roster > .qj-bset-row .qj-bset-row-title { font-size: var(--qj-fs-lg); line-height: 24px; font-weight: 600; }
+.settings-center .qj-channel-settings .qj-conn-list .qj-conn-row-sub,
+.settings-center .qj-bot-roster > .qj-bset-row .qj-bset-row-desc { color: var(--qj-text-muted); line-height: 22px; margin-top: 4px; }
+.settings-center .qj-bot-roster .qj-bot-current { background: color-mix(in srgb,var(--qj-status-success) 9%,transparent); border-radius: var(--qj-radius-xs); padding: 4px 12px; }
+.settings-center .qj-bot-roster .qj-bot-current::before { display: none; }
+@media (max-width: 960px) {
+  .settings-center .qj-robot-setup ol { padding-inline: 12px; gap: 6px; }
+  .qj-robot-setup li { gap: 6px; font-size: var(--qj-fs-sm); }
+  .qj-robot-setup li:not(:last-child)::after { margin-inline: 0; }
+  .settings-center .qj-bot-roster > .qj-bset-row { flex-wrap: wrap; gap: 10px; }
+}
+@media (max-width: 740px) {
+  .qj-robot-setup li { flex-direction: column; justify-content: center; text-align: center; }
+  .qj-robot-setup li::after { display: none; }
+  .settings-center .qj-robot-intro details { grid-column: 1/-1; }
+  .settings-center.is-page .settings-content:has(.qj-bset-page[data-channel-editor="true"]) .settings-page-scroll { padding-top: 28px; }
+}
+
+.settings-center .qj-bset-stack > .qj-bot-roster { margin-top: 16px; gap: 0; }
+.settings-center .qj-bot-roster .qj-bset-group-head { min-height: 27px; margin: 0 0 9px; }
+.settings-center .qj-bset-stack .qj-bot-roster > .qj-bset-row { min-height: 102px; border-bottom: 0; position: relative; }
+.settings-center .qj-bot-roster > .qj-bset-row:has(+ .qj-bset-row)::after {
+  position: absolute; content: ""; inset: auto 0 0 53px; height: 1px; background: var(--qj-border-default);
+}
+.settings-center .qj-bot-roster .qj-bset-btn.soft { width: 96px; padding-inline: 8px; gap: 7px; margin-left: 24px; }
+.settings-center .qj-bot-roster .qj-bot-current {
+  min-width: 83px; height: 26px; justify-content: center; padding: 0 6px; font-size: var(--qj-fs-xs); color: var(--qj-status-success);
+}
+.settings-center .qj-bot-roster .qj-bset-row .qj-bset-text-link { min-width: 72px; justify-content: center; }
+.settings-center .qj-bset-stack .qj-bot-startup { margin-top: 30px; gap: 0; }
+.settings-center .qj-bot-startup .qj-bset-group-title { margin: 0 0 6px; }
+.settings-center .qj-bot-startup .qj-bset-row { min-height: 78px; padding: 12px 0; border-color: var(--qj-border-default); }
+.settings-center .qj-bot-startup .qj-bset-row:last-child { border: 0; }
+.settings-center .qj-bot-startup .qj-bset-row-title { font-size: var(--qj-fs-lg); line-height: 24px; }
+.settings-center .qj-bot-startup .qj-bset-row-desc { font-size: var(--qj-fs-sm); margin-top: 3px; line-height: 22px; color: var(--qj-text-muted); }
+.settings-center .qj-bot-startup .qj-bset-select { width: 188px; height: 34px; font-size: var(--qj-fs-sm); }
+.qj-bot-specific { min-width: 0; }
+.qj-bot-specific > summary { cursor: pointer; padding: 9px 0; color: var(--qj-text-secondary); overflow-wrap: anywhere; }
+.qj-bot-specific > summary small { font-size: var(--qj-fs-sm); margin-inline-start: 12px; color: var(--qj-text-muted); }
+.qj-bot-specific > summary:hover { color: var(--qj-text-primary); }
+.qj-bot-specific[open] > summary { margin-bottom: 20px; }
+@container preferences (max-width: 538px) {
+  .settings-center .qj-bot-roster .qj-bset-btn.soft { width: auto; min-width: 64px; margin: 0; }
+  .settings-center .qj-bot-roster .qj-bset-row-copy { min-width: 130px; }
+  .settings-center .qj-bot-startup .qj-bset-row { flex-wrap: wrap; }
+}
+
+.settings-center .qj-channel-settings .qj-conn-list :is(.qj-conn-section-card, .qj-conn-row) { min-height: 91px; }
+.settings-center .qj-channel-settings .qj-bset-channel-meta, .settings-center .qj-channel-settings .qj-conn-list .qj-conn-row { gap: 22px; }
+.settings-center .qj-channel-settings .qj-conn-list .qj-bset-btn { min-width: 86px; min-height: 36px; }
+@media (min-width: 1100px) and (min-height: 761px) {
+  .settings-center.is-page .settings-content[data-preference="bot:channels"] .settings-stage-header { padding-bottom: 31px; }
+  .settings-center .qj-bset-stack.qj-channel-settings { gap: 39px; }
+  .settings-center .qj-channel-settings .qj-bset-card .qj-bset-row { min-height: 86px; }
+  .settings-center .qj-channel-settings .qj-bset-group-head { margin-bottom: 10px; }
+}

@@ -33,7 +33,7 @@ export function BotChannelsSettingsPane({ ctx }: { readonly ctx?: Context }): Re
   const ui = useBotUiState();
   const channels = accountDirectory(snapshot, ui.pluginConnectors, ui.mcpStatus)
     .filter(card => card.entry.id === "gmail" || card.key === "github");
-  const hasChannels = flags.email || flags.telegram || flags.feishu || channels.length > 0;
+  const hasChannels = flags.email || flags.telegram || flags.feishu;
 
   return (
     <div className="qj-bset-stack qj-channel-settings">
@@ -74,12 +74,18 @@ export function BotChannelsSettingsPane({ ctx }: { readonly ctx?: Context }): Re
 
       {hasChannels ? <section className="qj-bset-group">
         <div className="qj-bset-group-head">
-          <span className="qj-bset-group-title">聊天工具和邮箱</span>
+          <span className="qj-bset-group-title">聊天工具</span>
         </div>
         <div className="qj-conn-list">
           <NativeConnectorSection adapter="feishu" ctx={ctx} />
           <NativeConnectorSection adapter="telegram" ctx={ctx} />
           <NativeConnectorSection adapter="email" ctx={ctx} />
+        </div>
+      </section> : !channels.length && <button type="button" className="qj-bset-btn soft sm"
+        onClick={() => openBotSettings("plugins")}>在分身插件中启用消息服务</button>}
+      {channels.length > 0 && <section className="qj-bset-group">
+        <div className="qj-bset-group-head"><span className="qj-bset-group-title">其他账号</span></div>
+        <div className="qj-conn-list">
           {channels.map(({ entry, connected, label, accountLabel }) => (
             <button key={entry.id} type="button" className="qj-conn-row" onClick={() => openBotConnector(entry.id, "channels")}>
               <ConnectorBrandIcon id={entry.id} size={36} />
@@ -94,8 +100,7 @@ export function BotChannelsSettingsPane({ ctx }: { readonly ctx?: Context }): Re
             </button>
           ))}
         </div>
-      </section> : <button type="button" className="qj-bset-btn soft sm"
-        onClick={() => openBotSettings("plugins")}>在分身插件中启用消息服务</button>}
+      </section>}
     </div>
   );
 }

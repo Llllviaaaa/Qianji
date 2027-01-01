@@ -3,6 +3,7 @@ import { ShieldAlert, ShieldCheck } from "lucide-react";
 import {
   useFrontendService,
   useNavigationState,
+  usePluginConfig,
   useSessionState,
   useWorkspaceState,
   type AttachmentPayload,
@@ -22,7 +23,7 @@ const NOOP_UNSUB = (): void => undefined;
 
 // Desktop creates <app config>/qianji/quick-chat for users without a project.
 // A project with the same leaf name still gets the normal project controls.
-function isDefaultChat(path: string, projects: readonly { path: string }[] = []): boolean {
+export function isDefaultChat(path: string, projects: readonly { path: string }[] = []): boolean {
   return !path.trim() || (localPathKey(path).endsWith("/qianji/quick-chat") &&
     !projects.some(item => sameLocalPath(item.path, path)));
 }
@@ -199,6 +200,7 @@ export function CoreHomeStage(props: SlotComponentProps<CoreShellStageProps, "se
     void sessionService.connect(target);
   }, [effectiveCwd, sessionService]);
 
+  const { summaryPrompt } = usePluginConfig("quick-prompts", { summaryPrompt: "" });
   const sending = useRef(false);
   const handleSendFromHome = useCallback(
     async (text: string, attachments?: AttachmentPayload[]): Promise<boolean> => {
@@ -206,6 +208,7 @@ export function CoreHomeStage(props: SlotComponentProps<CoreShellStageProps, "se
       sending.current = true;
       try {
         return await sendHomeDraft({
+          summaryPrompt,
           cwd: effectiveCwd,
           worktree: !isQuickChat && environment === "worktree",
           session: sessionService,
@@ -217,7 +220,7 @@ export function CoreHomeStage(props: SlotComponentProps<CoreShellStageProps, "se
         sending.current = false;
       }
     },
-    [effectiveCwd, environment, isQuickChat, navigationService, rpcService, sessionService, workspaceService],
+    [effectiveCwd, environment, isQuickChat, summaryPrompt, navigationService, rpcService, sessionService, workspaceService],
   );
 
   const quickCtx = {

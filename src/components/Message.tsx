@@ -5,6 +5,7 @@ import { extractInlineThinking, foldThinking } from "@qianji/protocol";
 import { normalizeTranscriptDensity, type TranscriptDensity } from "../lib/transcriptDensity";
 import { useAppStore } from "../store";
 import type { UiMessage, UiToolCall, WorkStep } from "../types";
+import { RunningPlan } from "./LivePlanBar";
 import { ConversationPlan } from "./ConversationPlan";
 import { IconChevronDown } from "./DshIcons";
 import { Markdown } from "./Markdown";
@@ -36,15 +37,9 @@ import { UserMessageRow } from "./message/UserMessageRow";
 import { SlottedToolCall, ToolCall } from "./ToolCall";
 
 export {
-  buildProcessSummary,
-  formatMessageClock,
-  formatRunDuration,
-  isUserMessageOverLineLimit,
-  processSegments,
-  summarizeProcessGroup,
-  USER_MESSAGE_COLLAPSED_LINES,
-  type DurationPart,
-  type ProcessSegment,
+  buildProcessSummary, formatMessageClock, formatRunDuration, isUserMessageOverLineLimit,
+  processSegments, summarizeProcessGroup, USER_MESSAGE_COLLAPSED_LINES,
+  type DurationPart, type ProcessSegment,
 };
 
 export const Message = memo(function Message({
@@ -228,6 +223,7 @@ export const Message = memo(function Message({
 
   const renderProcess = (grouped: boolean) => (
     <ProcessSegments
+      sessionId={sessionId}
       segments={segments}
       grouped={grouped}
       working={working}
@@ -276,6 +272,7 @@ export const Message = memo(function Message({
         <button
           type="button"
           className="dshc-turn-process"
+          data-completed={!message.isError && !message.isAborted && !isLengthIncomplete && !emptyTurn.hint || undefined}
           data-open={(canCollapse && effectiveProcessOpen) || undefined}
           disabled={!canCollapse}
           aria-expanded={canCollapse ? effectiveProcessOpen : undefined}
@@ -297,7 +294,11 @@ export const Message = memo(function Message({
       )}
       {reasoningUnavailable && !hasProcess && <div className="dshc-hint">模型未返回可见推理</div>}
       {settledProcessVisible && !working && renderProcess(true)}
-      {liveProcessVisible && renderProcess(policy.liveGrouping)}
+      {working && reviewInWorkspace ? (
+        <RunningPlan>
+          {liveProcessVisible ? renderProcess(policy.liveGrouping) : null}
+        </RunningPlan>
+      ) : liveProcessVisible && renderProcess(policy.liveGrouping)}
       {plan && !working && <ConversationPlan plan={plan} onOpenPlan={onOpenPlan} />}
       {emptyTurn.hint && <div className="dshc-hint">{emptyTurn.hint}</div>}
       {hasUiWidgets && renderToolCall && (

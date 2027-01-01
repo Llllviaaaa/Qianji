@@ -244,6 +244,7 @@ export const coreConversationPlugin: Plugin.Object = {
         variant,
         showHeader,
         showComposerDock,
+        afterTranscript,
         className,
       }) =>
         createElement(SessionConversationSurface, {
@@ -255,6 +256,7 @@ export const coreConversationPlugin: Plugin.Object = {
           variant,
           showHeader,
           showComposerDock,
+          afterTranscript,
           className,
         }),
     });

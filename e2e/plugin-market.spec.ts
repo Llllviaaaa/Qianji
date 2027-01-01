@@ -21,12 +21,12 @@ test("browse offline plugins, filter in Chinese, review source and cancel before
   await expect(app.locator("[data-market-id]").first()).toHaveAttribute("data-market-id", "text-workshop");
   await query.fill("清除空行 行首尾空格");
   await expect(app.locator("[data-market-id]")).toHaveCount(1);
-  await app.getByRole("button", { name: "效率工具", exact: true }).click();
+  await app.getByRole("combobox", { name: "市场分类" }).selectOption({ label: "效率工具" });
   await expect(app.getByText("没有匹配的插件")).toBeVisible();
   await app.getByRole("button", { name: "清除筛选" }).click();
   await expect(query).toHaveValue("");
   await app.setViewportSize({ width: 800, height: 650 });
-  await app.getByRole("button", { name: "文本工具", exact: true }).click();
+  await app.getByRole("combobox", { name: "市场分类" }).selectOption({ label: "文本工具" });
   await expect(app.locator("[data-market-id]")).toHaveCount(1);
   await workshop.getByRole("button", { name: /查看.*详情/ }).click();
   const details = app.getByRole("dialog", { name: "文本工坊" });
@@ -38,6 +38,7 @@ test("browse offline plugins, filter in Chinese, review source and cancel before
   await app.keyboard.press("Escape");
   await expect(details).toHaveCount(0);
   await expect(workshop.getByRole("button", { name: "安装 文本工坊" })).toBeVisible();
+  await app.getByRole("button", { name: "更多市场操作" }).click();
   await app.getByRole("button", { name: "从其他来源安装" }).click();
   await expect(app.getByRole("dialog", { name: "安装插件" })).toContainText("没有沙箱或权限隔离");
 });

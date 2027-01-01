@@ -24,12 +24,22 @@
       "menus": ["menubar.tools", "thread.more", "file.context"]
     },
     "defaultConfig": {
+        "defaultScope": "uncommitted",
+        "fileLimit": 20,
+        "skipGenerated": false,
+        "suggestFixes": true,
+        "checkTests": true,
       "maxDiffChars": 24000,
       "strictSeverityFilter": true
     },
     "configSchema": {
       "type": "object",
       "properties": {
+        "defaultScope": {"type":"string","title":"默认比较对象","description":"没有指定范围时，/review 会检查这些改动。","enum":["uncommitted","staged","unstaged","untracked"],"enumNames":["未提交的改动","已暂存的改动","未暂存的改动","新建的文件"],"default":"uncommitted"},
+        "fileLimit": {"type":"integer","title":"每次读取的文件数","description":"限制一次审查读取的文件数量，最多 80 个。","minimum":1,"maximum":80,"default":20},
+        "skipGenerated": {"type":"boolean","title":"忽略自动生成的文件","description":"跳过构建目录和带有 .generated 或 .min 标记的文件。","default":false},
+        "suggestFixes": {"type":"boolean","title":"显示建议的修改方式","description":"让审查回复附上修复建议。","default":true},
+        "checkTests": {"type":"boolean","title":"检查测试覆盖","description":"关注改动中遗漏的测试场景。","default":true},
         "maxDiffChars": {
           "type": "integer",
           "title": "每次审查的字符上限",

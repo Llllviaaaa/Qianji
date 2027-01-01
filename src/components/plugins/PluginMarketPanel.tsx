@@ -2,7 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { PluginInfo, PluginMarketItem } from "@qianji/protocol";
 import { clientSlotsRegistry } from "@qianji/client-slots";
-import { ArrowDownToLine, Compass, Globe2, Heart, PackageCheck, Palette, Plus, RefreshCw, Search, Sparkles, X } from "lucide-react";
+import { ArrowDownToLine, ChevronDown, Compass, Globe2, ListFilter, MoreHorizontal, Heart, PackageCheck, Palette, Plus, RefreshCw, Search, Sparkles, X } from "lucide-react";
 import { describeError } from "../../lib/errors";
 import { pluginClient } from "../../lib/pluginClient";
 import { clearMarketDetailRequest, type MarketDetailRequest } from "../../lib/pluginMarketNavigation";
@@ -45,6 +45,7 @@ export function PluginMarketPanel({
 }: MarketProps) {
   const { cwd } = actions;
   const { page, category, search, sort } = view;
+  const [options, showOptions] = useState(false);
   const [saved, setSaved] = useState(readSaved);
   const [notice, setNotice] = useState("");
   const [selected, select] = useState<MarketSelection | null>(null);
@@ -120,7 +121,7 @@ export function PluginMarketPanel({
     updates,
   };
   const visible = lists[page];
-  const categories = [...new Set(visible.filter(item => item.kind !== "theme").map(item => item.category))];
+  const categories = [...new Set(all.filter(item => item.kind !== "theme").map(item => item.category))];
   const groups = marketGroups(visible, view);
   const filtering = Boolean(search.trim() || category);
   const switchView = (changes: Partial<MarketView>) => {
@@ -136,8 +137,8 @@ export function PluginMarketPanel({
     updates: failed.length || active === "local" ? "暂未发现更新，部分在线目录未检查" : "当前来源没有可用更新",
   };
   return (
-    <section className="plugin-market-catalog" aria-label="插件市场">
-      <div className="market-top">
+    <section className="plugin-market-catalog" data-market={page} aria-label="插件市场">
+      {options && <div className="market-top">
         <nav className="market-pages" aria-label="浏览市场">
           {pages.map(([id, name, Icon]) => <button type="button" key={id}
             aria-pressed={page === id} onClick={() => go(id)}>
@@ -155,11 +156,17 @@ export function PluginMarketPanel({
             <Plus size={16} />手动安装
           </button>
         </div>
-      </div>
+        {page === "discover" && !filtering && <select aria-label="市场排序" value={sort}
+          onChange={e => switchView({ sort: e.target.value as MarketView["sort"] })}>
+          <option value="featured">精选推荐</option>
+          <option value="latest">最近上架</option>
+          {all.some(item => item.downloadCount !== undefined) && <option value="popular">热门插件</option>}
+        </select>}
+      </div>}
       <div className="plugin-market-toolbar">
         <label className="plugins-search-box">
           <Search size={17} aria-hidden="true" />
-          <input aria-label="搜索插件市场" placeholder="搜索插件，或描述你想做的事"
+          <input aria-label="搜索插件市场" placeholder="搜索插件市场"
             value={search} onChange={event => switchView({ search: event.target.value })}
             onKeyDown={event => {
               if (event.nativeEvent.isComposing) return;
@@ -170,27 +177,36 @@ export function PluginMarketPanel({
               }
             }} />
           {search && <button type="button" aria-label="清空搜索" onClick={() => switchView({ search: "" })}><X size={13} /></button>}
+          <button type="button" className="market-ai-button" aria-pressed={intent !== null}
+            title={search.trim() ? "AI 找插件" : "为我推荐"} aria-label={search.trim() ? "AI 找插件" : "为我推荐"}
+            disabled={!all.length} onClick={() => setIntent(intent ? null : search.trim() ? "search" : "recommend")}>
+            <Sparkles size={15} />
+          </button>
+          <button type="button" aria-label="更多市场操作" aria-expanded={options} title="主题、收藏、更新管理与市场来源"
+            className="qj-market-options" onClick={() => showOptions(!options)}>
+            <MoreHorizontal size={17} />
+            {updates.length > 0 && <i />}
+          </button>
         </label>
-        <button type="button" className="market-ai-button" aria-pressed={intent !== null}
-          disabled={!all.length} onClick={() => setIntent(intent ? null : search.trim() ? "search" : "recommend")}>
-          <Sparkles size={15} />{search.trim() ? "AI 找插件" : "为我推荐"}
-        </button>
+        <label className="qj-plugin-filter">
+          <ListFilter size={15} /><span>{page === "discover" ? category || "所有分类" : pages.find(p => p[0] === page)?.[1]}</span><ChevronDown size={13} />
+          <select aria-label="市场分类" value={page === "discover" ? category : ":" + page} onChange={event => {
+            const option = event.currentTarget.value;
+            const dest = pages.find(item => ":" + item[0] === option);
+            if (dest) go(dest[0]);
+            else switchView({ page: "discover", category: option });
+          }}>
+            <option value="">所有分类</option>
+            {categories.map(value => <option key={value} value={value}>{value}</option>)}
+            <optgroup label="我的市场">
+              {pages.slice(1).map(([id, name]) => <option key={id} value={":" + id}>{name}</option>)}
+            </optgroup>
+          </select>
+        </label>
       </div>
       {intent && <PluginMarketSearch cwd={cwd} items={all} query={search} intent={intent}
         favorites={all.filter(i => saved.includes(favoriteKey(i))).map(i => i.id)}
         onSelect={item => select(selection(item))} onClose={() => setIntent(null)} />}
-      {page === "discover" && categories.length > 0 && <div className="plugin-market-categories" role="group" aria-label="市场分类">
-        {["", ...categories].map(value => (
-          <button type="button" key={value} aria-pressed={category === value}
-            onClick={() => switchView({ category: value })}>{value || "全部"}</button>
-        ))}
-        {!filtering && <select aria-label="市场排序" value={sort}
-          onChange={e => switchView({ sort: e.target.value as MarketView["sort"] })}>
-          <option value="featured">精选推荐</option>
-          <option value="latest">最近上架</option>
-          {all.some(item => item.downloadCount !== undefined) && <option value="popular">热门插件</option>}
-        </select>}
-      </div>}
       {botMode && <p className="plugin-market-hint">仅支持 Agent 的插件需要切换到 Agent 工作台使用。</p>}
       {notice && <div className="market-message" role="status">{notice}
         <button type="button" className="icon-button" aria-label="关闭市场提示" onClick={() => setNotice("")}><X size={14} /></button>
@@ -215,7 +231,7 @@ export function PluginMarketPanel({
             </button>
           </div>
         ) : groups.map(group => <div key={group.title} className="plugin-market-section">
-          {group.title && <h2>{group.title}</h2>}
+          {group.title && <h2 className="qj-market-group-label">{group.title}</h2>}
           <div className="plugin-market-grid">
             {group.items.map(item => <PluginMarketCard key={marketKey(item)} selection={selection(item)}
               saved={saved.includes(favoriteKey(item))} toggle={() => toggle(item)}

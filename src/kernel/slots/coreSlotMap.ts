@@ -335,6 +335,8 @@ export interface SettingsShellSlotProps {
 }
 
 export interface SettingsPageSlotProps {
+  /** Optional, for pages hosted in the desktop settings shell. */
+  readonly renderActions?: (children: ReactNode) => ReactNode;
   readonly cwd?: string;
   readonly sessionFile?: string | null;
   readonly page: string;

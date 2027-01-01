@@ -108,11 +108,11 @@ test("primary sidebar stays pinned across split-screen/narrow resizes, previews 
   const settingsView = app.getByRole("region", { name: "设置", exact: true });
   await settingsView.locator(".settings-nav-scroll").getByRole("button", { name: "快捷键" }).click();
   const recorder = settingsView.getByRole("button", { name: "展开或收起侧栏快捷键" });
-  await expect(recorder).toContainText("Ctrl+B");
+  await expect(recorder.locator("kbd")).toHaveText(["Ctrl", "B"]);
   await recorder.click();
   await expect(recorder).toContainText("按下组合键…");
   await app.keyboard.press("Control+Shift+b");
-  await expect(recorder).toContainText("Ctrl+Shift+B");
+  await expect(recorder.locator("kbd")).toHaveText(["Ctrl", "Shift", "B"]);
   await settingsView.getByRole("button", { name: "返回工作区" }).click();
   await expect(settingsView).toHaveCount(0);
 

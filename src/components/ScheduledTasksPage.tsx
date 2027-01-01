@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { SettingsTools } from "./settings/SettingsTools";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { ScheduleDialog } from "./ScheduleDialog";
@@ -12,7 +13,7 @@ import { localPathKey } from "@qianji/protocol";
 import type { UnlistenFn } from "@tauri-apps/api/event";
 import { scheduleClient } from "../lib/scheduleClient";
 import { scheduleSummary } from "../lib/schedule";
-import { CalendarClock, Expand, FolderOpen, LoaderCircle, Plus, RefreshCw, X } from "lucide-react";
+import { CalendarClock, Expand, FolderOpen, LoaderCircle, Plus, RefreshCw, Search, X } from "lucide-react";
 import { TaskList } from "./schedule/TaskList";
 import { RunHistory } from "./schedule/RunHistory";
 import { duplicateTask, isDefaultWorkspace, permissionLabel, workspaceName } from "./schedule/scheduleView";
@@ -88,6 +89,7 @@ export function ScheduledTasksPage({
     () => uniqueWorkspaces([effectiveDefaultWorkspace, ...workspaces]),
     [effectiveDefaultWorkspace, workspaces],
   );
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [manualRefreshing, setManualRefreshing] = useState(false);
   const navigation = useFrontendService("navigationService");
   const route = onExpand ? undefined : navigation?.getSnapshot().activeRoute;
@@ -278,26 +280,36 @@ export function ScheduledTasksPage({
     }
   };
 
+  const createButton = <button type="button" className="primary-button qj-new-schedule" onClick={() => openCreate()}>
+    <Plus size={15} />新建任务
+  </button>;
+  const refresh = <button type="button" className="icon-button" title={onExpand ? "刷新任务" : "刷新"} onClick={refreshNow} disabled={loading}>
+    <RefreshCw size={16} className={loading ? "spinner-icon" : ""} />
+  </button>;
   return (
     <section className="scheduled-tasks-page" data-embedded={onExpand ? "true" : undefined}>
-      <header className="work-center-header">
-        {onExpand ? <h2>我的任务</h2> : <h1>定时任务</h1>}
-        <div className="work-center-header-actions">
-          {onExpand && <button type="button" className="icon-button" title="在独立页面管理定时任务"
-            aria-label="在独立页面管理定时任务" onClick={onExpand}><Expand size={16} /></button>}
-          <button type="button" className="icon-button" title="刷新" onClick={refreshNow} disabled={loading}>
-            <RefreshCw size={16} className={loading ? "spinner-icon" : ""} />
-          </button>
-          <button type="button" className="primary-button" onClick={() => openCreate()}><Plus size={15} />新建任务</button>
-        </div>
-      </header>
+      {onExpand ? (
+        <SettingsTools>
+          {tasks.length > 0 && <button type="button" className="icon-button" title="搜索和筛选任务"
+            aria-expanded={filtersOpen} onClick={() => setFiltersOpen(open => !open)}><Search size={16} /></button>}
+          <button type="button" className="icon-button" title="在独立页面管理定时任务"
+            aria-label="在独立页面管理定时任务" onClick={onExpand}><Expand size={16} /></button>
+          {refresh}
+          {createButton}
+        </SettingsTools>
+      ) : (
+        <header className="work-center-header">
+          <h1>定时任务</h1>
+          <div className="work-center-header-actions">{refresh}{createButton}</div>
+        </header>
+      )}
 
       {scheduled.isError && <div className="schedule-load-error" role="alert">
         <span>{scheduled.data ? "刷新失败，以下是上次的结果。" : "加载定时任务失败。"}{describeError(scheduled.error)}</span>
         <button type="button" className="secondary-button" disabled={loading} onClick={refreshNow}>重试</button>
       </div>}
       {tasks.length > 0 ? (
-        <TaskList tasks={tasks} labels={labels} onFilterChange={stopFollowing} onHistory={openHistory}
+        <TaskList embedded={Boolean(onExpand)} filtersOpen={!onExpand || filtersOpen} tasks={tasks} labels={labels} onFilterChange={stopFollowing} onHistory={openHistory}
           createdId={createdId} onDismissCreated={() => setCreatedId("")}
           onEdit={openEdit} onDuplicate={openCreate} onAction={actOnTask} />
       ) : loading ? (
@@ -310,7 +322,7 @@ export function ScheduledTasksPage({
         </div>
       )}
 
-      {(runs.length > 0 || tasks.length > 0) && <RunHistory runs={runs} defaultWorkspace={effectiveDefaultWorkspace}
+      {(runs.length > 0 || tasks.length > 0) && <RunHistory embedded={Boolean(onExpand)} runs={runs} defaultWorkspace={effectiveDefaultWorkspace}
         historyRef={historyRef} taskName={scope ? labels.title(scope) : undefined} onShowAll={() => openHistory()}
         loading={Boolean(scope && taskRuns.isPending)} failed={Boolean(scope && taskRuns.isError)} onRetry={refreshNow}
         expandedId={expandedRunId} issuesOnly={history.issuesOnly} onOpenSession={onOpenSession}

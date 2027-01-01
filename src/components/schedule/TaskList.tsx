@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, Copy, History, LoaderCircle, Pencil, Play, Search, Square, Trash2, X } from "lucide-react";
+import { CalendarClock, CalendarDays, CalendarRange, ChevronDown, Check, Copy, History, LoaderCircle, Pencil, Play, Search, Square, Trash2, X } from "lucide-react";
 import { formatScheduleTime, scheduleSummary } from "../../lib/schedule";
+import { useSyncOnChange } from "../../hooks/useSyncOnChange";
 import type { ScheduledTask } from "../../types";
 import { needsAttention, permissionLabel, runStatusLabel } from "./scheduleView";
 
@@ -9,6 +10,8 @@ type Filter = typeof FILTERS[number];
 type Action = "run" | "cancel" | "toggle" | "remove";
 
 interface ListProps {
+  embedded?: boolean;
+  filtersOpen?: boolean;
   tasks: ScheduledTask[];
   createdId: string;
   onDismissCreated: () => void;
@@ -21,13 +24,22 @@ interface ListProps {
 }
 
 export function TaskList({
-  tasks, createdId, onDismissCreated, labels, onEdit, onDuplicate, onFilterChange, onHistory, onAction,
+  embedded = false, filtersOpen = true, tasks, createdId, onDismissCreated, labels, onEdit, onDuplicate, onFilterChange, onHistory, onAction,
 }: ListProps) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("全部");
   const [confirm, setConfirm] = useState<string | null>(null);
   const [pending, setPending] = useState<Record<string, boolean>>({});
   const [revealId, setRevealId] = useState("");
+  const [detailId, setDetailId] = useState("");
+  const search = useRef<HTMLInputElement>(null);
+  useSyncOnChange([filtersOpen], () => {
+    if (!filtersOpen) { setQuery(""); setFilter("全部"); }
+    setConfirm(null);
+  });
+  useEffect(() => {
+    if (embedded && filtersOpen) search.current?.focus();
+  }, [embedded, filtersOpen]);
   const notice = useRef<HTMLDivElement>(null);
   const revealed = useRef<HTMLElement>(null);
   const created = tasks.find(task => task.id === createdId);
@@ -87,10 +99,10 @@ export function TaskList({
         }}>{visible.includes(created) ? "定位任务" : "清除筛选并定位"}</button>
         <button type="button" className="icon-button" title="关闭保存提示" onClick={onDismissCreated}><X size={14} /></button>
       </div>}
-      <div className="schedule-controls">
+      {filtersOpen && <div className="schedule-controls">
         <label className="schedule-search">
           <Search size={15} />
-          <input type="search" placeholder="搜索任务、内容或工作目录" aria-label="搜索定时任务"
+          <input ref={search} type="search" placeholder="搜索任务、内容或工作目录" aria-label="搜索定时任务"
             value={query} onChange={e => changeFilter(filter, e.target.value)}
             onKeyDown={e => {
               if (e.key === "Escape" && !e.nativeEvent.isComposing && query) {
@@ -105,7 +117,7 @@ export function TaskList({
               onClick={() => changeFilter(label, query)}>{label}</button>
           ))}
         </div>
-      </div>
+      </div>}
       <div className="scheduled-task-list">
         {!visible.length && (
           <div className="schedule-no-match">
@@ -120,10 +132,9 @@ export function TaskList({
           const locked = busy || running || cancelling;
           const status = running ? "运行中" : task.lastStatus ? "上次" + runStatusLabel(task.lastStatus) : "未运行";
           const enableOnce = task.frequency === "once" && !task.enabled;
-          return (
-            <article key={task.id} className={`scheduled-task-row${task.enabled ? "" : " disabled"}`}
-              ref={task.id === revealId ? revealed : undefined} tabIndex={-1} aria-label={labels.title(task)}
-              onKeyDown={e => { if (e.key === "Escape" && confirm === task.id) { e.stopPropagation(); setConfirm(null); } }}>
+          const open = detailId === task.id;
+          const Icon = task.frequency === "weekly" ? CalendarRange : task.frequency === "daily" ? CalendarDays : CalendarClock;
+          const toggle = (
               <button type="button" role="switch" aria-checked={task.enabled} disabled={locked}
                 className={`schedule-toggle ${task.enabled ? "enabled" : ""}`}
                 title={task.enabled ? "停用" : "启用"}
@@ -133,14 +144,13 @@ export function TaskList({
                     onEdit({ ...task, enabled: true, runAt: null });
                   } else void act(task, "toggle");
                 }}><span /></button>
-              <div className="scheduled-task-copy">
-                <div>
-                  <strong title={task.name}>{task.name}</strong>
-                  <span title={task.lastMessage || undefined} className={`run-status ${running ? "running" : task.lastStatus || "idle"}`}>{status}</span>
-                </div>
+          );
+          const badge = <span title={task.lastMessage || undefined} className={`run-status ${running ? "running" : task.lastStatus || "idle"}`}>{status}</span>;
+          const details = (
+            <>
                 <p title={task.prompt}>{task.prompt}</p>
                 <small>
-                  <b>{scheduleSummary(task)}</b>
+                  {!embedded && <b>{scheduleSummary(task)}</b>}
                   <span>{task.enabled ? task.nextRunAt ? "下次 " + formatScheduleTime(task.nextRunAt) : "尚未安排" : "已停用"}</span>
                   <span title={task.cwd}>{labels.workspace(task.cwd)}</span>
                   <span>{permissionLabel(task.permissionMode)}</span>
@@ -148,8 +158,10 @@ export function TaskList({
                   <button type="button" className="schedule-history-link" aria-label={`查看${labels.title(task)}的运行记录`}
                     onClick={() => onHistory(task)}><History size={13} />运行记录</button>
                 </small>
-              </div>
-              <div className="scheduled-task-actions">
+            </>
+          );
+          const secondary = (
+            <>
                 {confirm === task.id && !locked ? (
                   <>
                     <button type="button" className="danger-text-button" onClick={() => void act(task, "remove")}><Check size={14} />确认删除</button>
@@ -157,6 +169,14 @@ export function TaskList({
                   </>
                 ) : (
                   <>
+                    <button type="button" className={embedded ? "schedule-history-link" : "icon-button"} title="复制为新任务" disabled={busy} onClick={() => onDuplicate(task)}><Copy size={15} />{embedded && "复制为新任务"}</button>
+                    <button type="button" className={embedded ? "schedule-history-link danger" : "icon-button danger"} title="删除" disabled={locked} onClick={() => setConfirm(task.id)}><Trash2 size={15} />{embedded && "删除"}</button>
+                  </>
+                )}
+            </>
+          );
+          const primary = (
+            <>
                     {running ? (
                       <button type="button" className="secondary-button danger-text-button" disabled={cancelling}
                         onClick={() => void act(task, "cancel")}>
@@ -164,15 +184,47 @@ export function TaskList({
                       </button>
                     ) : (
                       <button type="button" className="secondary-button" disabled={locked} onClick={() => void act(task, "run")}>
-                        <Play size={14} />立即运行
+                        {!embedded && <Play size={14} />}立即运行
                       </button>
                     )}
-                    <button type="button" className="icon-button" title="编辑" disabled={locked} onClick={() => onEdit(task)}><Pencil size={15} /></button>
-                    <button type="button" className="icon-button" title="复制为新任务" disabled={busy} onClick={() => onDuplicate(task)}><Copy size={15} /></button>
-                    <button type="button" className="icon-button danger" title="删除" disabled={locked} onClick={() => setConfirm(task.id)}><Trash2 size={15} /></button>
-                  </>
-                )}
+              <button type="button" className={embedded ? "secondary-button" : "icon-button"} title="编辑"
+                disabled={locked} onClick={() => onEdit(task)}>{embedded ? "编辑" : <Pencil size={15} />}</button>
+            </>
+          );
+          return (
+            <article key={task.id} className={`scheduled-task-row${task.enabled ? "" : " disabled"}`}
+              ref={task.id === revealId ? revealed : undefined} tabIndex={-1} aria-label={labels.title(task)}
+              onKeyDown={e => { if (e.key === "Escape" && confirm === task.id) { e.stopPropagation(); setConfirm(null); } }}>
+              {embedded ? <>
+                <button type="button" className="qj-task-summary" aria-expanded={open}
+                  onClick={() => { setDetailId(open ? "" : task.id); setConfirm(null); }}>
+                  <span className="qj-service-symbol"><Icon size={20} /></span>
+                  <span className="qj-task-description">
+                    <span><strong title={task.name}>{task.name}</strong><ChevronDown size={14} />
+                      {(running || needsAttention(task.lastStatus)) && badge}</span>
+                    <small title={task.cwd}>{scheduleSummary(task)}<span>·</span>{labels.workspace(task.cwd)}</small>
+                  </span>
+                </button>
+                <div className="scheduled-task-actions">{primary}</div>
+                {toggle}
+                {open && <div className="scheduled-task-copy qj-task-details">
+                  {details}
+                  <div>{secondary}</div>
+                </div>}
+              </> : <>
+                {toggle}
+              <div className="scheduled-task-copy">
+                <div>
+                  <strong title={task.name}>{task.name}</strong>
+                  {badge}
+                </div>
+                {details}
               </div>
+                <div className="scheduled-task-actions">
+                  {(confirm !== task.id || locked) && primary}
+                  {secondary}
+                </div>
+              </>}
             </article>
           );
         })}

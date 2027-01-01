@@ -26,6 +26,7 @@ test("check from Help, preview the notes, postpone, reopen from settings and con
   await expect(dialog).toHaveCount(0);
   expect(await calls()).toEqual(["desktop_update_check", "desktop_update_download"]);
   await app.getByRole("button", { name: "设置", exact: true }).click();
+  await app.getByText("更新方式", { exact: true }).click();
   await expect(app.getByRole("button", { name: "应用更新方式" })).toHaveText("自动下载，提醒安装");
   await app.getByRole("button", { name: "更新已就绪" }).click();
   await dialog.getByRole("button", { name: "重启并更新" }).click();
@@ -44,12 +45,15 @@ test("check from Help, preview the notes, postpone, reopen from settings and con
 
 test("settings saves the automatic update preference and can check on demand", async ({ app }, info) => {
   await app.getByRole("button", { name: "设置", exact: true }).click();
+  await app.getByText("更新方式", { exact: true }).click();
   const mode = app.getByRole("button", { name: "应用更新方式" });
   await mode.click();
   await app.getByRole("option", { name: "手动检查" }).click();
   await expect(mode).toHaveText("手动检查");
   await app.locator(".settings-back-btn").click();
   await app.getByRole("button", { name: "设置", exact: true }).click();
+  await expect(app.getByRole("switch", { name: "自动检查更新" })).toHaveAttribute("aria-checked", "false");
+  await app.getByText("更新方式", { exact: true }).click();
   await expect(mode).toHaveText("手动检查");
   await app.getByRole("button", { name: "检查更新" }).click();
   const dialog = app.getByRole("dialog", { name: "千机应用更新" });

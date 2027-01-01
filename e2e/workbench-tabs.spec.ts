@@ -310,7 +310,10 @@ test("side chat can return a reply to the original draft, without sending it or 
   await expect(side.locator(".dshc-answer", { hasText: "先导出清单再归档。" })).toBeVisible();
   await expect(composer(main)).toHaveValue("保留原文");
   await capture(app, "side-answer");
-  await button(app, "带回主对话").click();
+  const apply = button(app, "放回主对话");
+  await expect(rail(app).locator(".conversation-scroll .side-chat-apply-btn")).toBeVisible();
+  await apply.click();
+  await button(app, "已放入草稿").click();
   await expect(composer(main)).toHaveValue("保留原文\n\n先导出清单再归档。");
   await expect(main.locator(".dshc-answer", { hasText: "先导出清单再归档。" })).toHaveCount(0);
   await composer(side).fill("还有哪些限制？");
@@ -374,8 +377,17 @@ test("review, quote, preview and direct menu actions keep their scope", async ({
   await button(app, "保存批注").click();
   await app.getByRole("region", { name: "批注汇总操作栏" }).getByText("填入输入框").click();
   await expect(composer(app)).toHaveValue(/深色模式/);
+  const summary = app.getByRole('button', { name: /展开完整批注并编辑/ });
+  await expect(summary).toHaveText(/notes\.txt · .*第 \d+ 行这里还要补一项深色模式/);
+  await expect(card.getByText("已加入草稿")).toBeVisible();
+  await expect(rail(app).getByRole("button", { name: "打开预览", exact: true })).toBeVisible();
+  expect(await summary.evaluate(node => node.closest(".composer-card")?.clientHeight)).toBeLessThanOrEqual(108);
+  await expect(rail(app).getByText("发送给 Agent 修改")).toHaveCount(0);
   await capture(app, "review-filled");
   const prior = await composer(app).inputValue();
+  await summary.click();
+  await expect(composer(app)).toBeFocused();
+  await expect(composer(app)).toHaveValue(prior);
   const addNote = card.getByRole("button", { name: "添加行内批注" }).first();
   await addNote.click();
   await card.getByRole("textbox").fill("保留原来的文件名");
@@ -411,5 +423,7 @@ test("review, quote, preview and direct menu actions keep their scope", async ({
   await app.keyboard.press("Escape");
   await button(app, "更多工具").click();
   await button(app, "权限审批").click();
-  await expect(app.getByRole("region", { name: "设置", exact: true })).toContainText("权限审批");
+  const settingsRegion = app.getByRole("region", { name: "设置", exact: true });
+  await expect(settingsRegion.getByRole("heading", { name: "权限", exact: true, level: 1 })).toBeVisible();
+  await expect(settingsRegion.getByText("审批选项", { exact: true })).toBeVisible();
 });

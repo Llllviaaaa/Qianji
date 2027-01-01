@@ -21,11 +21,21 @@
       "menus": ["thread.more"]
     },
     "defaultConfig": {
+        "openPosition": "right",
+        "modelChoice": "parent",
+        "quoteSelection": false,
+        "keepDraft": true,
+        "bringBack": "manual",
       "enableShortcut": true
     },
     "configSchema": {
       "type": "object",
       "properties": {
+        "openPosition": {"type":"string","title":"打开位置","description":"选择是在主对话旁边查看，还是放大工作区。","enum":["right","expanded"],"enumNames":["右侧面板","放大工作区"],"default":"right"},
+        "modelChoice": {"type":"string","title":"默认模型","description":"可沿用主对话的模型，也可使用新对话的默认模型。","enum":["parent","default"],"enumNames":["与主对话相同","新对话默认模型"],"default":"parent"},
+        "quoteSelection": {"type":"boolean","title":"引用当前选中的内容","description":"打开侧边对话时，把主对话里选中的文字放入草稿。","default":false},
+        "keepDraft": {"type":"boolean","title":"关闭时保留草稿","description":"在同一个对话中再次打开时，恢复未发送的文字。","default":true},
+        "bringBack": {"type":"string","title":"同步到主对话","description":"带回内容只会填入草稿，仍需你确认发送。","enum":["manual","ask","off"],"enumNames":["手动选择","带回前确认","不带回"],"default":"manual"},
         "enableShortcut": {
           "type": "boolean",
           "title": "使用 Ctrl + Alt + S",

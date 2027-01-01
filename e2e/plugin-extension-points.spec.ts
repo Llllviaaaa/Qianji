@@ -147,7 +147,7 @@ test("a client plugin extends settings, menus, keybindings, file and session men
     const extCard = app.locator('article[data-plugin-id="e2e-ext-points"]');
     await expect(extCard.getByRole("button", { name: "配置" })).toHaveCount(0);
     const switchBg = await extCard.locator("button.settings-switch.on").evaluate((el) => window.getComputedStyle(el).backgroundColor);
-    expect(switchBg).toBe("rgb(30, 32, 38)");
+    expect(switchBg).toBe("rgb(33, 35, 41)");
     const nav = app.locator(".settings-nav-scroll");
     await expect(nav.locator(".settings-nav-group-label")).toHaveText(["偏好设置", "智能体", "连接与自动化", "扩展"]);
     await nav.getByRole("button", { name: "高级功能" }).click();
@@ -184,7 +184,7 @@ test("a client plugin extends settings, menus, keybindings, file and session men
       display: "grid",
       backgroundColor: "rgb(7, 193, 96)",
       borderRadius: "14px",
-      btnBackground: "rgb(30, 32, 38)",
+      btnBackground: "rgb(33, 35, 41)",
       btnColor: "rgb(255, 255, 255)",
       btnFontSize: "12.5px",
       btnFontWeight: "600",

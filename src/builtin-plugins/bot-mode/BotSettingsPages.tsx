@@ -5,7 +5,7 @@
  * (`bot:<section>`), so the app has one place for settings. The Settings shell draws the
  * heading and the sidebar; a page here draws the section, plus the way back out of a connector's detail view.
  */
-import { useEffect, useRef, type ReactElement } from "react";
+import { useLayoutEffect, useRef, type ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { ArrowLeft } from "lucide-react";
 import { Select } from "@qianji/client-primitives";
@@ -52,7 +52,7 @@ function BotSettingsTarget({ ctx }: { readonly ctx?: Context }): ReactElement | 
 }
 
 /** The page a section is drawn on: the section, with the connector crumb. */
-export function BotSettingsPage({ ctx, page }: PageProps): ReactElement {
+export function BotSettingsPage({ ctx, page, renderActions }: PageProps): ReactElement {
   const requested = botSettingsTabOfPage(page);
   const tab: BotSettingsTab = isBotSettingsTab(requested) ? requested : "general";
   // These pages stand on their own when the Bot's stage is not shown, so they keep the Bot's data current.
@@ -63,10 +63,11 @@ export function BotSettingsPage({ ctx, page }: PageProps): ReactElement {
   const rootRef = useRef<HTMLDivElement | null>(null);
 
   // Opening or leaving a connector's detail starts the page again from its top.
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (tab !== "connectors") return;
     const scroller = rootRef.current?.closest(".settings-page-scroll");
     if (scroller instanceof HTMLElement) scroller.scrollTop = 0;
-  }, [ui.activeConnectorId]);
+  }, [tab, ui.activeConnectorId]);
 
   const mcpServers = snapshot.connectorConfigs.mcpServers ?? [];
   const mergedCatalog = getMergedConnectorCatalog(ui.pluginConnectors, snapshot);
@@ -76,6 +77,7 @@ export function BotSettingsPage({ ctx, page }: PageProps): ReactElement {
     ui.activeConnectorId?.startsWith("mcp-srv:") === true || mergedCatalog.some((c) => c.id === ui.activeConnectorId)
   );
 
+  const channelEditor = isConnectorDrilldown && (activeDirect?.key === "feishu" || activeDirect?.key === "telegram");
   const activeConnectorTitle = (() => {
     const cid = ui.activeConnectorId;
     if (!cid) return "";
@@ -95,7 +97,7 @@ export function BotSettingsPage({ ctx, page }: PageProps): ReactElement {
 
   return (
     <ConnectorDraftGuard isDirty={() => !!rootRef.current?.querySelector('[data-settings-dirty="true"]')}>
-      <div ref={rootRef} className="qj-bset-page" data-bot-settings-current={tab}>
+      <div ref={rootRef} className="qj-bset-page" data-bot-settings-current={tab} data-channel-editor={channelEditor || undefined}>
         {PER_BOT_TABS.has(tab) && <BotSettingsTarget ctx={ctx as Context | undefined} />}
         {isConnectorDrilldown && (
           <div className="qj-bset-crumb-bar">
@@ -103,11 +105,13 @@ export function BotSettingsPage({ ctx, page }: PageProps): ReactElement {
               <ArrowLeft size={14} strokeWidth={1.9} />
               <span>{originBackLabel}</span>
             </ConnectorBackButton>
-            <span className="qj-bset-crumb-sep">/</span>
-            <h2 className="qj-bset-crumb-current">{activeConnectorTitle}</h2>
+            {channelEditor ? <h1 className="qj-bset-crumb-current">连接{activeConnectorTitle}</h1> : <>
+              <span className="qj-bset-crumb-sep">/</span>
+              <h2 className="qj-bset-crumb-current">{activeConnectorTitle}</h2>
+            </>}
           </div>
         )}
-        <BotSettingsPaneContent key={tab === "general" ? snapshot.botId ?? PRIMARY_BOT_ID : tab} ctx={ctx as Context | undefined} tab={tab} />
+        <BotSettingsPaneContent renderActions={renderActions} key={tab === "general" ? snapshot.botId ?? PRIMARY_BOT_ID : tab} ctx={ctx as Context | undefined} tab={tab} />
       </div>
     </ConnectorDraftGuard>
   );

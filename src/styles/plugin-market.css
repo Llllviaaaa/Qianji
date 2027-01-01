@@ -46,16 +46,16 @@
   font: 400 13px/1.55 var(--qj-font-sans);
 }
 .market-top, .market-pages, .market-tools, .market-message,
-.plugin-market-toolbar, .plugin-market-categories, .plugin-market-actions, .plugin-market-foot,
+.plugin-market-toolbar, .plugin-market-actions, .plugin-market-foot,
 .market-card-head, .market-source-entry, .market-add-source, .plugin-market-detail header, .plugin-market-detail footer {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.market-top, .market-pages, .market-tools, .plugin-market-categories, .plugin-market-foot { flex-wrap: wrap; }
+.market-top, .market-pages, .market-tools, .plugin-market-foot { flex-wrap: wrap; }
 .market-top, .market-message { justify-content: space-between; }
-.market-pages, .market-tools, .plugin-market-categories { gap: 3px; }
-.market-top button, .plugin-market-categories button, .market-ai-button,
+.market-pages, .market-tools { gap: 3px; }
+.market-top button, .market-ai-button,
 .market-save, .plugin-market-get, .plugin-market-meta {
   display: inline-flex;
   align-items: center;
@@ -71,7 +71,7 @@
   cursor: pointer;
   transition: background 140ms, color 140ms;
 }
-.market-top button:hover, .plugin-market-categories button:hover, .market-save:hover {
+.market-top button:hover, .market-save:hover {
   color: var(--qj-text-primary);
   background: var(--qj-bg-hover);
 }
@@ -104,24 +104,6 @@
 .market-ai-button:hover, .market-ai-button[aria-pressed="true"] {
   color: var(--qj-brand-contrast);
   background: var(--qj-brand-primary);
-}
-.plugin-market-categories { margin-block: -4px 0; }
-.plugin-market-categories button { padding: 4px 9px; font-size: var(--qj-fs-xs); }
-.plugin-market-categories button[aria-pressed="true"] {
-  background: var(--qj-bg-active);
-  color: var(--qj-text-primary);
-  font-weight: 600;
-}
-.plugin-market-categories select {
-  font: inherit;
-  font-size: var(--qj-fs-xs);
-  color: var(--qj-text-secondary);
-  background-color: var(--qj-bg-surface);
-  border: none;
-  border-radius: var(--qj-radius-sm);
-  margin-left: auto;
-  padding: 4px;
-  cursor: pointer;
 }
 .market-message, .plugin-market-hint {
   margin: 0;

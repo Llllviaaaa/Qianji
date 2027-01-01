@@ -4,11 +4,22 @@ import { useComposerState, useFrontendService, useSessionHandle } from "@qianji/
 import { useSyncOnChange } from "../../hooks/useSyncOnChange";
 import { promptTitle, type SideChatPanelProps, type SideChatPhase } from "./sideChatHelpers";
 
+// Text only, for the lifetime of this desktop session. Explicit restarts discard the prior draft.
+const drafts = new Map<string, string>();
 export function useSideChatSession({
-  chatId, cwd, parentSessionFile, parentModel, parentThinkingLevel,
+  chatId, cwd, parentSessionFile, parentModel, parentThinkingLevel, keepDraft = true, quoteSelection = false,
   parentMessageCount = 0, parentIsStreaming = false, onStateChange, onError,
 }: SideChatPanelProps) {
   const id = useId();
+  const [quoted] = useState(() => {
+    if (!quoteSelection || typeof window === "undefined") return "";
+    const selection = window.getSelection();
+    return selection?.rangeCount && !selection.isCollapsed &&
+      selection.anchorNode?.parentElement?.closest(".main-stage .conversation-transcript") &&
+      selection.focusNode?.parentElement?.closest(".main-stage .conversation-transcript")
+      ? selection.toString().trim().slice(0, 6000) : "";
+  });
+  const draftId = JSON.stringify([cwd, parentSessionFile, chatId]);
   const [seed, setSeed] = useState({
     generation: 0, parentMessageCount, model: parentModel, thinkingLevel: parentThinkingLevel,
   });
@@ -38,9 +49,22 @@ export function useSideChatSession({
     if (hasNewerParentContext && phase === "ready" && untouched) restart();
   });
 
-  useEffect(() => () => {
-    composer?.releaseTemporaryDraft(sessionId);
-  }, [composer, sessionId]);
+  useEffect(() => {
+    if (!composer) return;
+    const saved = keepDraft && seed.generation === 0 ? drafts.get(draftId) : undefined;
+    drafts.delete(draftId);
+    const selected = seed.generation === 0 ? quoted : "";
+    const initial = saved || (selected ? "> " + selected.replaceAll("\n", "\n> ") + "\n\n" : "");
+    if (initial && !composer.getSnapshot(sessionId).draft) composer.setDraft(initial, sessionId);
+    return () => {
+      const text = composer.getSnapshot(sessionId).draft;
+      if (text && keepDraft) {
+        drafts.set(draftId, text);
+        if (drafts.size > 32) drafts.delete([...drafts.keys()][0]);
+      } else drafts.delete(draftId);
+      composer.releaseTemporaryDraft(sessionId);
+    };
+  }, [composer, draftId, sessionId, keepDraft, quoted, seed.generation]);
 
   useEffect(() => {
     onStateChange?.(chatId, { title, phase, isStreaming });

@@ -200,19 +200,20 @@ const qianjiHighlightStyle = HighlightStyle.define(
 const editorTheme = EditorView.theme({
   "&": {
     height: "100%",
-    fontSize: "12.5px",
+    fontSize: "var(--qj-fs-sm)",
     backgroundColor: "transparent",
     color: "var(--text)",
   },
   ".cm-scroller": {
     fontFamily: "var(--font-mono, 'JetBrains Mono Variable', Consolas, monospace)",
-    lineHeight: "1.55",
+    lineHeight: "2",
     overflow: "auto",
   },
+  ".cm-content": { padding: "12px 0 28px" },
   ".cm-gutters": {
     backgroundColor: "transparent",
     color: "var(--text-3)",
-    borderRight: "1px solid var(--border)",
+    borderRight: "none",
   },
   ".cm-activeLineGutter": {
     backgroundColor: "var(--panel-soft)",
@@ -229,6 +230,12 @@ const editorTheme = EditorView.theme({
   },
 });
 
+const typeNames: Record<string, string> = {
+  ts: "TypeScript", tsx: "TypeScript JSX", js: "JavaScript", jsx: "JavaScript JSX", css: "CSS", html: "HTML",
+  md: "Markdown", json: "JSON", py: "Python", rs: "Rust", go: "Go", cpp: "C/C++", java: "Java", php: "PHP",
+  sql: "SQL", xml: "XML", yaml: "YAML",
+};
+
 export interface CodeMirrorSurfaceProps {
   cwd: string;
   file: OpenWorkbenchFile;
@@ -236,6 +243,7 @@ export interface CodeMirrorSurfaceProps {
 }
 
 export default function CodeMirrorSurface({ cwd, file, onSave }: CodeMirrorSurfaceProps) {
+  const lineCount = useRef<HTMLSpanElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const langCompartmentRef = useRef(new Compartment());
@@ -252,6 +260,7 @@ export default function CodeMirrorSurface({ cwd, file, onSave }: CodeMirrorSurfa
   useEffect(() => {
     const container = hostRef.current;
     if (!container) return;
+    const counter = lineCount.current;
     const langCompartment = langCompartmentRef.current;
     const readOnlyCompartment = readOnlyCompartmentRef.current;
     const effectiveCwd = file.cwd || cwd;
@@ -289,6 +298,7 @@ export default function CodeMirrorSurface({ cwd, file, onSave }: CodeMirrorSurfa
         ]),
         EditorView.updateListener.of((update) => {
           if (!update.docChanged) return;
+          if (counter) counter.textContent = update.state.doc.lines.toLocaleString();
           const nextText = update.state.doc.toString();
           lastEmittedDocRef.current = nextText;
           useWorkbenchStore.getState().updateFileContent(
@@ -302,6 +312,7 @@ export default function CodeMirrorSurface({ cwd, file, onSave }: CodeMirrorSurfa
 
     const view = new EditorView({ state, parent: container });
     viewRef.current = view;
+    if (counter) counter.textContent = state.doc.lines.toLocaleString();
 
     let cancelled = false;
     void loadLanguageExtension(file.path).then((ext) => {
@@ -354,5 +365,12 @@ export default function CodeMirrorSurface({ cwd, file, onSave }: CodeMirrorSurfa
     });
   }, [cwd, file.cwd, file.line, file.lineNonce, file.path]);
 
-  return <div ref={hostRef} className="pid-wb-cm-host" />;
+  return <div className="qj-code-editor">
+    <div ref={hostRef} className="pid-wb-cm-host" />
+    <footer className="qj-code-status">
+      <span>{typeNames[languageKeyForPath(file.path)] || "纯文本"}</span>
+      <span><span ref={lineCount} /> 行{file.truncated && "（截断）"}</span>
+      <span title="文本编辑编码">UTF-8</span>
+    </footer>
+  </div>;
 }

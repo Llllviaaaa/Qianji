@@ -16,6 +16,9 @@ export interface SideChatPanelProps {
   chatId: string;
   cwd: string;
   parentSessionFile: string;
+  keepDraft?: boolean;
+  bringBack?: string;
+  quoteSelection?: boolean;
   parentModel?: ModelInfo | null;
   parentThinkingLevel?: string;
   parentMessageCount?: number;

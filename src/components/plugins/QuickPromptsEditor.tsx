@@ -1,126 +1,78 @@
 import { useState } from "react";
-import { ChevronDown, ChevronUp, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronUp, GripVertical, Plus } from "lucide-react";
 import { SettingsSwitch } from "../settings/settingsPrimitives";
+import { PromptDialog, type PromptActions, type PromptEditorState } from "./PromptDialog";
+import { customId, promptRows, writePrompt, type Prompt, type PromptConfig } from "./quickPromptRows";
 
-type Config = Record<string, unknown>;
-interface Prompt { label: string; prompt: string }
-
-const templates = [
-  ["showArchitecture", "architecturePrompt", "梳理项目架构"],
-  ["showBugHunt", "bugPrompt", "排查潜在缺陷"],
-  ["showGitReview", "reviewPrompt", "审查未提交变更"],
-] as const;
-const text = (s: unknown) => typeof s === "string" ? s : "";
-
-function customRows(value: Config): Prompt[] {
-  const first = { label: text(value.customLabel), prompt: text(value.customPrompt) };
-  const extra = Array.isArray(value.extraPrompts) ? value.extraPrompts.map(row => ({
-    label: text(row?.label), prompt: text(row?.prompt),
-  })) : [];
-  return first.label || first.prompt || extra.length ? [first, ...extra] : [];
-}
-
-export function promptIssue(value: Config) {
-  if (value.extraPrompts != null && !Array.isArray(value.extraPrompts)) return "请检查自定义指令列表";
-  const labels = new Set<string>();
-  for (const row of customRows(value)) {
-    if (!row.label.trim()) return "请再填入按钮名称";
-    if (!row.prompt.trim()) return "请再填入指令内容";
-    if (labels.has(row.label.trim())) return "请给每条指令取不同的名称";
-    labels.add(row.label.trim());
-  }
-}
-
-export function QuickPromptsEditor({ value, schema, disabled, change }: {
-  value: Config;
-  schema: Config;
-  disabled: boolean;
-  change: (value: Config) => void;
+export function QuickPromptsEditor({ value, schema, dirty, ...actions }: PromptActions & {
+  value: PromptConfig;
+  schema: PromptConfig;
+  dirty: boolean;
 }) {
-  const [edit, select] = useState<string | number | null>(null);
-  const items = customRows(value);
-  const properties = schema.properties as Record<string, { default?: unknown }> | undefined;
-  const update = (rows: Prompt[]) => {
-    const [first, ...rest] = rows;
-    change({ ...value, customLabel: first?.label ?? "", customPrompt: first?.prompt ?? "", extraPrompts: rest });
+  const [editor, select] = useState<PromptEditorState | null>(null);
+  const [drag, setDrag] = useState<string>();
+  const rows = promptRows(value, schema);
+  const create = () => {
+    const custom = rows.filter(row => row.custom != null).length;
+    const prompt: Prompt = { id: customId(custom), label: "", prompt: "", enabled: true, custom };
+    select({ prompt, initial: value, creating: true, pending: dirty });
   };
-  const move = (at: number, delta: number) => {
-    const list = items.slice();
-    list.splice(at + delta, 0, ...list.splice(at, 1));
-    update(list);
-    select(null);
+  const move = (at: number, to: number) => {
+    if (at < 0 || to < 0 || to >= rows.length || at === to) return;
+    const order = rows.map(row => row.id);
+    order.splice(to, 0, ...order.splice(at, 1));
+    actions.change({ ...value, promptOrder: order });
   };
-  // A blank extra row is local until the first keystroke. It can be dismissed without dirtying settings.
-  const creating = edit === items.length;
-  const rows = creating ? [...items, { label: "", prompt: "" }] : items;
-  return <fieldset disabled={disabled} className="qj-prompts">
+  return <fieldset disabled={actions.disabled} className="qj-prompts">
     <header>
       <h2>指令列表</h2>
-      <button type="button" className="secondary-button" disabled={creating}
-        onClick={() => select(items.length)}><Plus size={14} />新建指令</button>
+      <button type="button" className="primary-button" onClick={create}><Plus size={15} />新建指令</button>
     </header>
-    {rows.map(({ label, prompt }, i) => {
-      const patch = (delta: Partial<Prompt>) => update(rows.map((item, index) => index === i ? { ...item, ...delta } : item));
-      const expanded = edit === i;
-      const name = label || "新指令";
-      return <div className="qj-prompt-row" key={i} data-editing={expanded || undefined}>
+    {rows.map((row, i) =>
+      <div className="qj-prompt-row" key={row.id} data-settings-field={row.toggle}
+        onDragOver={event => { if (drag) event.preventDefault(); }}
+        onDrop={event => {
+          if (!drag) return;
+          event.preventDefault();
+          move(rows.findIndex(item => item.id === drag), i);
+          setDrag(undefined);
+        }}>
         <div>
-          <span><strong>{name}</strong><small>{prompt || "填写一个名称和指令内容。"}</small></span>
-          {!expanded && <>
-            {items.length > 1 && <>
-              <button type="button" className="icon-button" disabled={i === 0} aria-label={"上移" + name}
-                onClick={() => move(i, -1)}><ChevronUp size={16} /></button>
-              <button type="button" className="icon-button" disabled={i === items.length - 1} aria-label={"下移" + name}
-                onClick={() => move(i, 1)}><ChevronDown size={16} /></button>
-            </>}
-          </>}
-          <button type="button" className="secondary-button" aria-expanded={expanded}
-            aria-label={(expanded ? "收起" : "编辑") + name} onClick={() => select(expanded ? null : i)}>
-            {expanded ? "收起" : "编辑"}
-          </button>
+          <button type="button" className="qj-prompt-handle icon-button" draggable={!actions.disabled}
+            title="拖动排序，也可以用上下方向键" aria-label={"调整顺序 " + row.label}
+            aria-keyshortcuts="ArrowUp ArrowDown" onKeyDown={event => {
+              if (!["ArrowUp", "ArrowDown"].includes(event.key)) return;
+              event.preventDefault();
+              move(i, i + (event.key === "ArrowUp" ? -1 : 1));
+            }}
+            onClick={event => event.currentTarget.focus()}
+            onDragStart={event => {
+              event.dataTransfer.effectAllowed = "move";
+              event.dataTransfer.setData("text/plain", row.label);
+              setDrag(row.id);
+            }}
+            onDragEnd={() => setDrag(undefined)}><GripVertical size={16} /></button>
+          <span><strong>{row.label}</strong><small>{row.prompt}</small></span>
+          <div className="qj-prompt-arrows">
+            <button type="button" className="icon-button" disabled={!i} aria-label={"上移" + row.label}
+              onClick={() => move(i, i - 1)}><ChevronUp size={16} /></button>
+            <button type="button" className="icon-button" disabled={i === rows.length - 1} aria-label={"下移" + row.label}
+              onClick={() => move(i, i + 1)}><ChevronDown size={16} /></button>
+          </div>
+          <button type="button" className="secondary-button" aria-label={"编辑" + row.label}
+            onClick={() => select({ prompt: row, initial: value, creating: false, pending: dirty })}>编辑</button>
+          <SettingsSwitch label={row.label} checked={row.enabled}
+            onChange={enabled => actions.change(writePrompt(value, { ...row, enabled }))} />
         </div>
-        {expanded && <div className="qj-prompt-edit">
-          <label>按钮名称
-            <input autoFocus aria-label="自定义按钮名称" value={label} placeholder="例如，整理本周进展"
-              onChange={event => patch({ label: event.target.value })} />
-          </label>
-          <label>指令内容
-            <textarea aria-label="指令内容" value={prompt} rows={3} placeholder="例如，根据本周的提交，整理出已完成的工作和下一步计划。"
-              onChange={event => patch({ prompt: event.target.value })} />
-          </label>
-          <button type="button" className="qj-remove-prompt" onClick={() => {
-            if (!creating) update(items.filter((_, index) => index !== i));
-            select(null);
-          }}><Trash2 size={14} />{creating ? "取消新建" : "移除这条指令"}</button>
-        </div>}
-      </div>;
-    })}
-    {templates.map(([toggle, key, label]) => {
-      const expanded = edit === key;
-      const defaultPrompt = text(properties?.[key]?.default);
-      const body = text(value[key]) || defaultPrompt;
-      return <div className="qj-prompt-row" key={toggle} data-settings-field={toggle}>
-        <div>
-          <span><strong>{label}</strong><small>{body}</small></span>
-          <button type="button" className="secondary-button" aria-expanded={expanded} aria-label={(expanded ? "收起" : "编辑") + label}
-            onClick={() => select(expanded ? null : key)}>{expanded ? "收起" : "编辑"}</button>
-          <SettingsSwitch label={label} checked={value[toggle] !== false} onChange={show => change({ ...value, [toggle]: show })} />
-        </div>
-        {expanded && <div className="qj-prompt-edit">
-          <label>指令内容
-            <textarea rows={3} value={typeof value[key] === "string" ? text(value[key]) : defaultPrompt}
-              placeholder={defaultPrompt} onChange={event => change({ ...value, [key]: event.target.value })} />
-          </label>
-          <button type="button" className="secondary-button" onClick={() => change({ ...value, [key]: defaultPrompt })}>恢复原文</button>
-        </div>}
-      </div>;
-    })}
+      </div>
+    )}
     <div className="qj-prompt-row" data-settings-field="sendImmediately">
       <div>
         <span><strong>点击后直接发送</strong><small>关闭时先填入输入框，你可以修改后再发送。</small></span>
         <SettingsSwitch label="点击后直接发送" checked={value.sendImmediately === true}
-          onChange={next => change({ ...value, sendImmediately: next })} />
+          onChange={next => actions.change({ ...value, sendImmediately: next })} />
       </div>
     </div>
+    {editor && <PromptDialog state={editor} close={() => select(null)} {...actions} />}
   </fieldset>;
 }

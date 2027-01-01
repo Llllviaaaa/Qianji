@@ -35,7 +35,7 @@ import {
 } from "lucide-react";
 import type { AppSettings, DesktopHookConfig } from "../../types";
 
-export type PluginFilter = "all" | "settings" | "user" | "workspace";
+export type PluginFilter = "all" | "settings" | "user" | "workspace" | "enabled" | "disabled";
 export type Notice = { kind: "success" | "error"; text: string } | null;
 export type OpChipTone = "neutral" | "accent" | "green" | "warn";
 

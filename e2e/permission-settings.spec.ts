@@ -32,7 +32,7 @@ test("saved permissions can be found and revoked individually without clearing o
   await expect(section).toHaveCount(0);
   const search = app.getByRole("searchbox", { name: "搜索设置" });
   await search.fill("查看月报");
-  await expect(app.locator(".settings-nav-scroll")).toContainText("没有匹配的设置");
+  await expect(app.locator(".qj-result-list")).toContainText("没有匹配的设置");
   await search.fill("撤销授权");
   await search.press("Enter");
   await expect(section.getByRole("heading", { name: "已保存的授权" })).toBeFocused();

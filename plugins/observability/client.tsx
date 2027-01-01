@@ -85,8 +85,9 @@ function ObservabilityStatusPill({ slotContext }: { slotContext: WorkbenchSlotCo
   const incomplete = overviewQuery.error || pluginsQuery.error;
   const variantClass = unhealthyPlugins > 0 ? " danger"
     : incomplete || errorLogsToday || events?.unreadIds.size ? " warn" : "";
+  if (!variantClass && overviewQuery.data && pluginsQuery.data) return null;
   const label = [
-    "观测",
+    "运行提醒",
     unhealthyPlugins > 0 && `${unhealthyPlugins} 个插件异常`,
     events?.todayUnread && `今日 ${events.todayUnread} 组未读`,
     events?.historyUnread && `${events.historyUnread} 组历史未读`,

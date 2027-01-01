@@ -1,5 +1,6 @@
 import { displayPath, parseUnifiedDiff, type ParsedDiffFile } from "@qianji/protocol";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ReviewFooter } from "./ReviewFooter";
 import { ReviewFileMenu } from "./ReviewFileMenu";
 import { usePaneValue } from "./usePaneValue";
 import { useSyncOnChange } from "../../hooks/useSyncOnChange";
@@ -74,12 +75,12 @@ export function ReviewDiffTab({
 
   useSyncOnChange([focus], () => {
     if (!focus) return;
-    setFilter(focus.lastTurn ? "last-turn" : "uncommitted");
+    setFilter(focus.lastTurn ? "last-turn" : focus.session ? "session" : "uncommitted");
     const path = focus.path;
     if (path) setCollapsedPaths(previous => ({ ...previous, [path]: false }));
   });
   useLayoutEffect(() => {
-    if (!focus || !body.current || filter !== (focus.lastTurn ? "last-turn" : "uncommitted")) return;
+    if (!focus || !body.current || filter !== (focus.lastTurn ? "last-turn" : focus.session ? "session" : "uncommitted")) return;
     const row = Array.from(body.current.querySelectorAll<HTMLElement>("[data-diff-path]"))
       .find(el => el.dataset.diffPath === focus.path);
     if (row) row.scrollIntoView({ block: "start", inline: "nearest" });
@@ -327,7 +328,7 @@ export function ReviewDiffTab({
         </div>
       </div>
 
-      {git.branch && (
+      {git.branch && (lastTurn || effectiveFilter === "base-branch" || git.sync?.upstream || aiComments.length > 0) && (
         <div className="pid-wb-meta-strip">
           <GitBranch size={12} />
           <span>{git.branch}</span>
@@ -489,8 +490,11 @@ export function ReviewDiffTab({
           </>
         )}
       </div>
-
-      <DraftReviewSubmitBar cwd={cwd} comments={draftComments} onClear={sent => clearDraftComments(cwd, sent)} />
+      <DraftReviewSubmitBar cwd={cwd} comments={draftComments} onClear={sent => clearDraftComments(cwd, sent)}>
+        <ReviewFooter cwd={cwd} session={effectiveFilter === "session"} onRestore={onRestoreFiles}
+          paths={allowGitActions && !filterError && !isLoadingFiltered
+            ? filteredFiles.filter(file => file.unstaged && !file.untracked).map(file => file.path) : []} />
+      </DraftReviewSubmitBar>
     </div>
   );
 }

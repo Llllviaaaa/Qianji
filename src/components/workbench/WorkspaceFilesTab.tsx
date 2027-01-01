@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowUpRight,
@@ -37,6 +37,8 @@ export function WorkspaceFilesTab({ cwd, onAddToChat }: WorkspaceFilesTabProps) 
   const [loadingDirs, setLoadingDirs] = useState<Record<string, boolean>>({});
   const [dirErrors, setDirErrors] = useState<Record<string, string>>({});
   const searchBaseId = useId();
+  const files = useAppStore(state => state.cwd === cwd ? state.git?.files : undefined);
+  const changed = useMemo(() => new Map(files?.map(file => [file.path, file])), [files]);
   const activeFilePath = useWorkbenchStore((state) => resolveWorkspaceActiveFilePath(state, cwd));
   const cwdRef = useRef(cwd);
   const searchInput = useRef<HTMLInputElement>(null);
@@ -143,13 +145,15 @@ export function WorkspaceFilesTab({ cwd, onAddToChat }: WorkspaceFilesTabProps) 
         const isLoading = Boolean(loadingDirs[entry.path]);
         const children = childEntries[entry.path];
         const dirError = dirErrors[entry.path];
+        const change = !entry.isDir && changed.get(entry.path);
         const isSelected = !entry.isDir && activeFilePath === entry.path;
 
         return (
           <li key={entry.path} className="pid-wb-tree-item" role="treeitem" aria-expanded={entry.isDir ? isExpanded : undefined}>
             <div
               className={`pid-wb-tree-row${isSelected ? " active" : ""}`}
-              style={{ paddingLeft: `${8 + depth * 14}px` }}
+              data-changed={change ? change.status : undefined}
+              style={{ paddingLeft: `${6 + depth * 13}px` }}
               onContextMenu={entry.isDir ? undefined : (event) => fileActions?.showMenu(event, entry.path)}
             >
               <button
@@ -170,11 +174,11 @@ export function WorkspaceFilesTab({ cwd, onAddToChat }: WorkspaceFilesTabProps) 
                   </>
                 ) : (
                   <>
-                    <span className="pid-wb-tree-chevron" />
                     {renderFileGlyph(entry.name)}
                   </>
                 )}
                 <span className="pid-wb-tree-name">{entry.name}</span>
+                {change && <span className="qj-file-changed" aria-label={change.untracked ? "未跟踪" : "有改动"} />}
               </button>
               {!entry.isDir && onAddToChat && (
                 <button

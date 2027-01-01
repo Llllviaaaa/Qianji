@@ -2,6 +2,7 @@
  * Message stream helpers, Muse Floating Topbar, and Quick-Option Bubble renderer
  * for `BotChatView` (`src/builtin-plugins/bot-mode/BotChatThreadWidgets.tsx`).
  */
+import { useAppStore } from "@qianji/client";
 import type { ReactElement } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import {
@@ -99,10 +100,11 @@ export function BotChatFloatingTopbar(props: {
     onOpenRightPanel,
   } = props;
 
+  const showName = useAppStore(s => s.settings?.showBotName !== false);
   return (
     <header className="qj-muse-float-topbar" data-tauri-drag-region="">
       <div className="qj-bot-topbar-left">
-        <span className="qj-muse-pill-label">{isMain ? botName : topTitle}</span>
+        {(!isMain || showName) && <span className="qj-muse-pill-label">{isMain ? botName : topTitle}</span>}
       </div>
 
       <div className="qj-bot-topbar-right">

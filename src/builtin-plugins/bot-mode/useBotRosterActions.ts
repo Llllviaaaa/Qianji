@@ -1,7 +1,7 @@
 /** Opening, creating, editing, archiving and deleting Bots. */
 import { useCallback, useEffect } from "react";
 import type { Context } from "@deepseek-ai/cordis";
-import { useBotRpcService, useFrontendService } from "@qianji/client";
+import { useAppStore, useBotRpcService, useFrontendService } from "@qianji/client";
 import type { BotAvatarPresetId, BotCreateParams, BotModelConfig, BotRosterEntry, RpcParamsOf } from "@qianji/protocol";
 import { useFeatureRpc } from "./botFeatureRpc";
 import { useBotMutation } from "./botMutation";
@@ -30,13 +30,14 @@ export const sameModel = (a: BotDetails["model"], b: BotDetails["model"]): boole
 export function useBotRosterActions(ctx: Context | undefined, refresh: () => Promise<void>) {
   const client = useBotRpcService(ctx);
   const rpc = useFeatureRpc(client);
+  const preferred = useAppStore(s => s.settings?.defaultBotId ?? "");
   const navigation = useFrontendService("navigationService", ctx);
   // The roster refuses in words meant for the user ("最多可以有 50 个 Bot")
   const mutate = useBotMutation(navigation, { sayWhy: true });
 
   useEffect(
-    () => client && holdSharedSubscription(client, "bot-roster", () => subscribeBotRoster(client)),
-    [client],
+    () => client && holdSharedSubscription(client, "bot-roster", () => subscribeBotRoster(client, preferred)),
+    [client, preferred],
   );
 
   const open = useCallback((entry: BotRosterEntry) => {
@@ -96,10 +97,10 @@ export function useBotRosterActions(ctx: Context | undefined, refresh: () => Pro
         () => rpc?.call("bot.configure", forBot<"bot.configure">(entry.id, { modelConfig: { primary: after.model ?? null } })),
         (r) => !!r.snapshot);
     }
-    if (client) void refreshRoster(client);
+    if (client) void refreshRoster(client, preferred);
     if (entry.id === activeBotId()) void refresh();
     return saved;
-  }, [client, mutate, refresh, rpc]);
+  }, [client, mutate, refresh, rpc, preferred]);
 
   const setArchived = useCallback(async (entry: BotRosterEntry, archived: boolean): Promise<void> => {
     const res = await mutate(archived ? "归档" : "恢复",

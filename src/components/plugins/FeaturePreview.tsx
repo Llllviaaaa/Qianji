@@ -1,28 +1,21 @@
-import { ArrowRight, Code2, FileCode, GitCompare, History, Link2, Quote, Share2, Sparkles, Zap } from "lucide-react";
+import { ArrowRight, Files, ScanSearch, SlidersHorizontal, FileCode, GitPullRequest, History, Link2, Quote, Share2, Sparkles, Zap } from "lucide-react";
 
-import { promptIssue } from "./QuickPromptsEditor";
+import { promptIssue, promptRows } from "./quickPromptRows";
 
 function QuickPromptPreview({ value }: { value: Record<string, unknown> }) {
-  const title = typeof value.customLabel === "string" ? value.customLabel.trim() : "";
-  const prompt = typeof value.customPrompt === "string" ? value.customPrompt.trim() : "";
   const hint = promptIssue(value);
-  const buttons = [
-    value.showArchitecture !== false && <span key="architecture"><Code2 />梳理项目架构</span>,
-    value.showBugHunt !== false && <span key="bugs"><Sparkles />排查潜在缺陷</span>,
-    value.showGitReview !== false && <span key="git"><GitCompare />审查未提交变更</span>,
-    title && prompt && <span key="custom" title={prompt}><Zap />{title}</span>,
-    ...(Array.isArray(value.extraPrompts) ? value.extraPrompts.map((row, index) =>
-      typeof row?.label === "string" && row.label.trim() && typeof row.prompt === "string" && row.prompt.trim()
-        ? <span key={index} title={row.prompt}><Zap />{row.label}</span> : null) : []),
-  ].filter(Boolean);
+  const buttons = promptRows(value).filter(row => row.enabled && row.label && (row.custom == null || row.prompt)).map(row => {
+    const Icon = row.id === "architecture" ? ScanSearch : row.id === "git-review" ? GitPullRequest
+      : row.id === "summary" ? Files : row.id === "bug-hunt" ? Sparkles : Zap;
+    return <span key={row.id} data-command={row.id} title={row.prompt}><Icon />{row.label}</span>;
+  });
   return (
     <section className="qj-feature-preview" aria-label="项目首页预览">
-      <header>项目首页预览</header>
-      <div>{buttons.length ? buttons : "当前不显示快捷指令"}</div>
+      <header>首页预览</header>
+      <div>{buttons.length ? buttons : "当前不显示快捷指令"}<span className="qj-custom-preview"><SlidersHorizontal />自定义</span></div>
       {hint
         ? <small>{hint}，自定义指令就会出现在这里。</small>
-        : <small>{value.sendImmediately === true && buttons.length > 0 ? "点击后会直接发送。" : ""}
-          {buttons.length ? "快速对话首页只显示自定义指令。" : "首页保留「添加快捷指令」入口。"}</small>}
+        : value.sendImmediately === true && <small>文字指令会直接发送。总结文件仍需要你确认。</small>}
     </section>
   );
 }

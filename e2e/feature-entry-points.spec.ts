@@ -8,7 +8,8 @@ async function smallWindow(app: Page) {
   await app.setViewportSize({ width: 800, height: 600 });
   await app.getByRole("button", { name: "设置", exact: true }).click();
   await app.locator(".settings-navigation").getByRole("button", { name: "外观", exact: true }).click();
-  await app.getByRole("radiogroup", { name: "界面缩放" }).getByRole("radio", { name: "125%" }).click();
+  await app.getByRole("button", { name: "界面缩放" }).click();
+  await app.getByRole("option", { name: "125%" }).click();
   await expect.poll(() => app.evaluate(() => document.documentElement.style.getPropertyValue("--ui-scale"))).toBe("1.25");
   await app.getByRole("button", { name: "返回工作区" }).click();
 }
@@ -31,18 +32,22 @@ async function save(panel: Locator) {
 test("home customization stays discoverable when all shortcuts have been hidden", async ({ app, harness }) => {
   await app.getByRole("button", { name: "自定义首页快捷指令" }).click();
   const panel = app.locator('[data-feature-id="quick-prompts"]');
-  for (const name of ["梳理项目架构", "排查潜在缺陷", "审查未提交变更"]) {
+  const optional = panel.getByRole("switch", { name: "排查潜在缺陷" });
+  await expect(optional).toHaveAttribute("aria-checked", "false");
+  await optional.click();
+  for (const name of ["梳理项目结构", "排查潜在缺陷", "审查未提交的更改"]) {
     await panel.getByRole("switch", { name }).click();
   }
   await save(panel);
   const back = app.getByRole("button", { name: "返回工作区" });
   await back.click();
-  await expect(app.getByRole("button", { name: "梳理项目架构" })).toHaveCount(0);
+  await expect(app.getByRole("button", { name: "梳理项目结构" })).toHaveCount(0);
   await app.getByRole("button", { name: "添加快捷指令" }).click();
   await panel.getByRole("button", { name: "新建指令" }).click();
   await panel.getByLabel("自定义按钮名称").fill("列待办");
   await panel.getByLabel("指令内容", { exact: true }).fill("列出今天需要跟进的事");
-  await save(panel);
+  await panel.getByRole("dialog").getByRole("button", { name: "保存", exact: true }).click();
+  await expect(panel.getByRole("dialog")).toHaveCount(0);
   await back.click();
   await app.getByRole("button", { name: "列待办", exact: true }).click();
   await expect(composer(app)).toHaveValue("列出今天需要跟进的事");
@@ -203,11 +208,12 @@ async function disableFeature(app: Page, term: string, id: string) {
   await search.fill(term);
   await search.press("Enter");
   const feature = app.locator('[data-feature-id="' + id + '"]');
-  const toggle = feature.getByRole("switch", { name: "启用" + term, exact: true });
+  await expect(feature).toBeVisible();
+  const toggle = app.getByRole("switch", { name: "启用" + term, exact: true });
   await expect(toggle).toBeChecked();
   await toggle.click();
   const confirmation = app.getByRole("dialog", { name: "确认插件变更" }).getByRole("button", { name: "确认变更" });
-  await expect(confirmation.or(feature.locator(".qj-feature-enable [aria-checked=false]"))).toBeVisible();
+  await expect(confirmation.or(app.locator(".qj-feature-enable [aria-checked=false]"))).toBeVisible();
   if (await confirmation.isVisible()) await confirmation.click();
   await expect(toggle).not.toBeChecked();
   await app.getByRole("button", { name: "返回工作区" }).click();

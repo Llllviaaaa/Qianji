@@ -34,14 +34,17 @@ export function buildSettingsGroups(items: readonly Entry[]) {
     return { name, entries };
   };
   const advanced = [
-    pick("工作环境", "computer", "browser", "sandbox", "hooks"),
-    pick("恢复与诊断", "smart-rewind", "checkpoints", "task-recovery", "observability", "slots"),
+    pick("工作环境", "computer", "browser", "hooks"),
+    pick("恢复与诊断", "smart-rewind", "checkpoints", "observability"),
+    pick("执行与恢复策略", "sandbox", "task-recovery", "slots"),
     ...Array.from(groupSettings(tools.filter(item => !selected.has(item.id))), ([name, entries]) => ({ name, entries })),
   ].filter(section => section.entries.length);
   return { groups, top, bots, advanced };
 }
 
 interface DirectoryContextValue {
+  /** Host pages can project their own controls into the shared header. */
+  readonly toolbar?: HTMLDivElement | null;
   readonly sections: readonly Group[];
   readonly open: (id: string) => void;
 }

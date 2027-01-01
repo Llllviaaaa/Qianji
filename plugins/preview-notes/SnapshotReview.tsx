@@ -246,6 +246,13 @@ export function SnapshotReview(props: SnapshotReviewProps) {
     return true;
   }
 
+  // When there is nothing to review yet, keep capture reachable in the preview menu.
+  // As soon as the user requests a capture, show progress, errors and notes here.
+  if (props.renderCaptureAction && active && !hasImage && !book.items.length && !draft.content
+    && !after && !busy && !notice) {
+    return props.renderCaptureAction(() => { void send(book); });
+  }
+
   return <section className="qj-preview-review" aria-label="网页截图验收">
     <div className="qj-preview-tools">
       <Scan size={14} />

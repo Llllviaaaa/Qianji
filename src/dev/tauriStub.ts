@@ -20,6 +20,7 @@ type Args = Record<string, unknown> | undefined;
 
 interface E2eStubWindow {
   __E2E_APP_VERSION__?: string;
+  __E2E_INITIAL_SETTINGS__?: Partial<AppSettings>;
   __E2E_SAVE_PATH__?: string;
   __E2E_OPEN_PATH__?: string;
   __E2E_QUICK_CHAT_DIR__?: string;
@@ -37,7 +38,7 @@ const token = params.get("token") ?? "";
 const workspace = params.get("workspace") ?? "";
 if (workspace !== "") window.localStorage.setItem(STORAGE_KEYS.lastWorkspace, workspace);
 
-let settings: AppSettings = { ...DEFAULT_SETTINGS };
+let settings: AppSettings = { ...DEFAULT_SETTINGS, ...e2eWin.__E2E_INITIAL_SETTINGS__ };
 const projects: ProjectConfig[] = workspace === "" ? [] : [{ path: workspace, name: workspace.split(/[\\/]/).pop() ?? workspace, pinned: false, hidden: false }];
 const git: GitSnapshot = { isRepository: false, files: [], diff: "" };
 

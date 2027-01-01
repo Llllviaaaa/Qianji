@@ -62,7 +62,7 @@ const bundled: readonly Feature[] = [
   { id: "side-chat", label: "侧边对话", group: CHAT, icon: MessagesSquare,
     subtitle: "在右侧临时提问，保留主对话里的工作进度。", keywords: "小窗 旁聊 侧聊 侧栏 快捷键" },
   { id: "smart-rewind", label: "撤销与回退", group: TASKS, icon: RotateCcw,
-    subtitle: "选择返回之前的消息时，如何处理代码改动和未发送的内容。", keywords: "还原 恢复 回滚 检查点 快照" },
+    subtitle: "选择返回之前的消息时，如何处理代码改动和未发送的内容。", keywords: "还原 恢复 回滚 检查点 快照 草稿" },
   { id: "task-recovery", label: "任务恢复", group: TASKS, icon: History,
     subtitle: "选择千机意外关闭后，哪些任务可以自动继续。", keywords: "重启 自动恢复 接着干 断点续跑 中断任务 恢复任务" },
   { id: "goal-tracker", label: "目标追踪", group: TASKS, icon: Target,

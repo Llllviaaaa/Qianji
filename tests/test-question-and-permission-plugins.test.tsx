@@ -1058,7 +1058,7 @@ describe("Built-in question & permission full-stack plugins", () => {
     // Pinned body + footer layout exists and primary button receives mount focus
     expect(container.findOne((el) => el.className.includes("qj-perm-body"))).toBeDefined();
     expect(container.findOne((el) => el.className.includes("qj-perm-footer"))).toBeDefined();
-    expect(doc.activeElement?.textContent).toContain("允许一次");
+    expect(doc.activeElement?.textContent).toContain("仅允许这次");
 
     // Pressing Enter while focused on "拒绝" button must NOT fire card-level allow_once
     const denyBtn = container.findOne((el) => el.tagName === "BUTTON" && el.textContent.includes("拒绝"));

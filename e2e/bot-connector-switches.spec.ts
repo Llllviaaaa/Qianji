@@ -131,6 +131,7 @@ test("local connector configuration and process watch settings survive plugin di
   await ui.row("builtin:meeting_notes").click();
   await expect(path).toHaveValue(harness.workspace);
   await ui.tab("general");
+  await app.locator(".qj-bot-specific > summary").click();
   const proc = app.getByLabel("添加盯守进程名");
   await proc.fill("qj-connector-test.exe");
   await proc.press("Enter");
@@ -139,6 +140,7 @@ test("local connector configuration and process watch settings survive plugin di
   await ui.tab("plugins");
   await ui.toggle("bot-process-sensor", false);
   await ui.tab("general");
+  await app.locator(".qj-bot-specific > summary").click();
   await expect(proc).toHaveCount(0);
   await expect(app.getByText("后台巡检与免打扰", { exact: false }).first()).toBeVisible();
   await ui.tab("plugins");
@@ -146,10 +148,12 @@ test("local connector configuration and process watch settings survive plugin di
   await ui.toggle("bot-process-sensor", true);
   await expect(ui.plugin("bot-process-sensor")).toContainText("启用巡检后可设置进程感知");
   await ui.tab("general");
+  await app.locator(".qj-bot-specific > summary").click();
   await expect(proc).toHaveCount(0);
   await ui.tab("plugins");
   await ui.toggle("bot-patrol", true);
   await ui.tab("general");
+  await app.locator(".qj-bot-specific > summary").click();
   await expect(watched).toBeVisible();
 });
 

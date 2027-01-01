@@ -13,6 +13,11 @@ export const name = "code-review";
 export const inject = ["tools", "commands", "rpc", "sessions"];
 
 export interface CodeReviewConfig {
+  defaultScope?: string;
+  fileLimit?: number;
+  skipGenerated?: boolean;
+  suggestFixes?: boolean;
+  checkTests?: boolean;
   maxDiffChars?: number;
   strictSeverityFilter?: boolean;
 }
@@ -49,6 +54,8 @@ export function sessionReviewPaths(events: readonly SessionEvent[], root: string
 }
 
 export function apply(ctx: Context, rawConfig: CodeReviewConfig = {}): void {
+  const defaultArg = rawConfig.defaultScope && ["staged", "unstaged", "untracked"].includes(rawConfig.defaultScope)
+    ? "--" + rawConfig.defaultScope : "";
   const maxDiffChars = clampMaxChars(rawConfig.maxDiffChars);
   const strictSeverity = rawConfig.strictSeverityFilter !== false;
 
@@ -71,7 +78,9 @@ export function apply(ctx: Context, rawConfig: CodeReviewConfig = {}): void {
       },
       async execute(args, env) {
         try {
-          const result = await readReviewDiff(env.cwd, args, maxDiffChars, env.signal);
+          const result = await readReviewDiff(env.cwd, args, maxDiffChars, env.signal, {
+            fileLimit: rawConfig.fileLimit, skipGenerated: rawConfig.skipGenerated === true,
+          });
           return {
             ...textOutput(result.text),
             details: { version: CODE_REVIEW_VERSION, mode: result.mode, files: result.files, omitted: result.omitted, spans: result.spans },
@@ -88,7 +97,7 @@ export function apply(ctx: Context, rawConfig: CodeReviewConfig = {}): void {
     () => ctx.commands.register({
       name: "review",
       argsHint: "[--staged | --unstaged | --untracked | --session | --file 路径 | --base 分支]",
-      description: "按 Git 范围审查代码，默认包括全部未提交变更。也可直接指定基线分支。",
+      description: "按 Git 范围审查代码，未指定时使用代码审查设置中的默认范围。",
       source: "plugin",
       async execute(rawArgs, env) {
         try {
@@ -98,7 +107,7 @@ export function apply(ctx: Context, rawConfig: CodeReviewConfig = {}): void {
             if (!session) throw new Error("请先选择已有会话。");
             sessionPaths = sessionReviewPaths(session.events, await reviewRoot(env.cwd, env.signal), env.cwd);
           }
-          let args = rawArgs.trim();
+          let args = rawArgs.trim() || defaultArg;
           if (args.startsWith("--file ")) {
             const raw = args.slice(7).trim();
             const path = raw.startsWith('"') ? JSON.parse(raw) : raw;
@@ -106,7 +115,11 @@ export function apply(ctx: Context, rawConfig: CodeReviewConfig = {}): void {
             args = "--file " + JSON.stringify(relative);
           }
           const scope = parseReviewArgs(args, sessionPaths);
-          return { prompt: buildCodeReviewPrompt(scope, strictSeverity) };
+          const guidance = [
+            rawConfig.suggestFixes === false ? "仅列出问题、依据和影响，不展开修复方案。" : "对确认的问题给出简短、可操作的修改建议。",
+            rawConfig.checkTests === false ? "" : "留意当前范围中缺失的回归测试。无法确定时不要推测覆盖率。",
+          ].filter(Boolean);
+          return { prompt: [buildCodeReviewPrompt(scope, strictSeverity), ...guidance].join("\n") };
         } catch (error) {
           return { output: "无法发起审查，" + errorMessage(error), isError: true };
         }

@@ -76,7 +76,8 @@ export function TurnChangesCard({ changes, reviewInWorkspace }: { changes: reado
   const shown = expanded ? changes : changes.slice(0, VISIBLE_ROWS);
   const hidden = changes.length - VISIBLE_ROWS;
   return (
-    <section className="dshc-changes" aria-label="本次改动">
+    <section className="dshc-changes" aria-label="本次改动"
+      data-in-workspace={changes.every(file => changed.has(relativeWorkspacePath(cwd, file.path))) || undefined}>
       <header className="dshc-changes-head">
         <span className="dshc-changes-title">已修改 {changes.length} 个文件</span>
         <DiffCounts added={total.added} removed={total.removed} />

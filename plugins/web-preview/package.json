@@ -21,11 +21,19 @@
       "commands": ["preview"]
     },
     "defaultConfig": {
+        "openTarget": "panel",
+        "rememberPage": true,
+        "previewWidth": "responsive",
+        "refreshOnSave": false,
       "defaultPreviewUrl": "http://localhost:5173"
     },
     "configSchema": {
       "type": "object",
       "properties": {
+        "openTarget": {"type":"string","title":"打开位置","description":"手动输入网址或点击常用地址时使用。","enum":["panel","browser"],"enumNames":["右侧面板","系统浏览器"],"default":"panel"},
+        "rememberPage": {"type":"boolean","title":"记住上次浏览的页面","description":"在本次运行中，切换工具后记住当前对话的预览记录。","default":true},
+        "previewWidth": {"type":"string","title":"预览宽度","description":"检查网页在不同设备上的效果。","enum":["responsive","mobile","desktop"],"enumNames":["跟随窗口","手机 · 390 px","桌面 · 1280 px"],"default":"responsive"},
+        "refreshOnSave": {"type":"boolean","title":"本地文件更新后刷新","description":"在千机保存项目文件后刷新本机预览。","default":false},
         "defaultPreviewUrl": {
           "type": "string",
           "title": "常用预览地址",

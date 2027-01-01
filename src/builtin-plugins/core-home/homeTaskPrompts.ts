@@ -6,7 +6,9 @@ export const SUMMARY = SUBJECT + "，每个要点" + EVIDENCE + "。" + READ_ONL
 
 // A user can edit one part of the template before removing the file or reloading.
 // Keep ordinary questions about attachments and summaries of pasted text sendable.
-export function needsSummaryFile(text: string, hasFiles: boolean) {
+export function needsSummaryFile(text: string, hasFiles: boolean, custom?: string) {
+  const summary = typeof custom === "string" ? custom.trim() : "";
+  if (!hasFiles && summary && (text.trim() === summary || text.trimEnd().endsWith("\n" + summary))) return true;
   if (hasFiles || !text.includes("附件")) return false;
   return [SUBJECT, EVIDENCE, READ_ONLY].filter(part => text.includes(part)).length >= 2;
 }

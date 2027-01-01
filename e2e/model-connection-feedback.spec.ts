@@ -52,7 +52,7 @@ test("model checks distinguish saving, discovery and authentication without leak
     await expect(row.getByRole("status")).toContainText(listOnly);
 
     // A local service with no API key can be the default, including after leaving settings.
-    const defaults = app.locator(".models-combo-trigger");
+    const defaults = app.getByRole("button", { name: /^新对话模型，/ });
     await defaults.click();
     const localModel = app.locator(".models-combo").getByRole("option", { name: /feedback-only/ });
     await localModel.click();

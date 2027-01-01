@@ -1,3 +1,5 @@
+import { FolderPlus } from "lucide-react";
+import { SettingsTools } from "./settings/SettingsTools";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import type { PluginInfo } from "@qianji/protocol";
@@ -106,7 +108,7 @@ export function PluginsSettingsPanel({
     [state.pluginsQuery.data, settingsPages, state.search]);
   const isSearching = state.search.trim() !== "";
   const builtinCount = state.bundledList.length + state.systemList.length;
-  const builtinOpen = isSearching || state.systemExpanded;
+  const builtinOpen = isSearching || state.systemExpanded || state.filter === "enabled" || state.filter === "disabled";
   // A link to one built-in plugin unfolds the list it sits in.
   const linkedBuiltin = [...state.bundledList, ...state.systemList].some((item) => item.id === initialExpandPluginId);
   useSyncOnChange([linkedBuiltin], () => {
@@ -120,7 +122,9 @@ export function PluginsSettingsPanel({
   const busy = state.actionMutation.isPending || state.trustMutation.isPending;
 
   const filterTabs: ReadonlyArray<{ id: PluginFilter; label: string; count: number }> = [
-    { id: "all", label: "全部", count: state.counts.all },
+    { id: "all", label: "全部状态", count: state.counts.all },
+    { id: "enabled", label: "已启用", count: state.counts.enabled },
+    { id: "disabled", label: "已停用", count: state.counts.disabled },
     { id: "settings", label: "可设置", count: directory.reduce((n, group) => n + group.items.length, 0) },
     { id: "user", label: "用户级", count: state.counts.user },
     { id: "workspace", label: "项目级", count: state.counts.workspace },
@@ -157,9 +161,20 @@ export function PluginsSettingsPanel({
     );
   };
 
+  const directoryOpen = !market && state.filter === "settings";
+  const changeFilter = (next: PluginFilter) => {
+    state.setFilter(next);
+    panelRef.current?.closest(".settings-page-scroll")?.scrollTo({ top: 0 });
+  };
   return (
-    <div ref={panelRef} className="plugins-panel">
-      <nav className="plugin-market-nav" aria-label="插件中心">
+    <div ref={panelRef} className="plugins-panel" data-directory={directoryOpen || undefined}>
+      {!directoryOpen && <SettingsTools>
+        <button type="button" className="secondary-button qj-plugin-install" disabled={busy}
+          onClick={() => { state.setNotice(null); state.setInstallChannel("local"); }}>
+          <FolderPlus size={16} />安装本地插件
+        </button>
+      </SettingsTools>}
+      {!directoryOpen && <nav className="plugin-market-nav" aria-label="插件中心">
         {hub && <h1>插件</h1>}
         <button type="button" aria-pressed={!market} onClick={() => changeView(false)}>
           <Blocks size={16} />已安装
@@ -167,7 +182,7 @@ export function PluginsSettingsPanel({
         <button type="button" aria-pressed={market} onClick={() => changeView(true)}>
           <Store size={16} />插件市场
         </button>
-      </nav>
+      </nav>}
       <div className="plugins-panel-body">
       {!market && <PluginsHeaderBar
         cwd={cwd}
@@ -175,17 +190,13 @@ export function PluginsSettingsPanel({
         search={state.search}
         onChangeSearch={state.setSearch}
         filter={state.filter}
-        onChangeFilter={state.setFilter}
+        onChangeFilter={changeFilter}
         filterTabs={filterTabs}
         total={state.total}
         onSkills={state.pluginsQuery.data?.some(item => item.id === "prompt-context") ? () => {
           requestOpenSettings("skills");
         } : undefined}
         updatableCount={state.updatableCount}
-        onOpenInstall={(ch) => {
-          state.setNotice(null);
-          state.setInstallChannel(ch);
-        }}
         onRunTask={(task) => state.actionMutation.mutate(task)}
       />}
 
@@ -242,7 +253,7 @@ export function PluginsSettingsPanel({
           ) : (
             <div className="plugins-groups">
               {state.filter === "all" && !isSearching && !initialExpandPluginId && (
-                <CommonPlugins groups={directory} showAll={() => state.setFilter("settings")}
+                <CommonPlugins groups={directory} showAll={() => changeFilter("settings")}
                   switches={botMode ? undefined : {
                     busy, onNotify: state.setNotice, onSyncAppSetting: handleSyncAppSetting,
                     onRunTask: task => state.actionMutation.mutate(task),

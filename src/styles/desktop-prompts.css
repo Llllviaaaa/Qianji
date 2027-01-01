@@ -1,0 +1,65 @@
+.settings-center .settings-content[data-detail] .settings-header-titles { gap: 0; }
+.settings-center .settings-content[data-detail] .settings-header-sub { font-size: var(--qj-fs-md); }
+.settings-center [data-feature-id="quick-prompts"] .qj-feature-preview {
+  min-height: 168px; border: 1px solid var(--qj-border-default); border-radius: var(--qj-radius-group);
+  margin: 0 0 21px; padding: 11px 21px 22px; color: var(--qj-text-muted);
+}
+.settings-center [data-feature-id="quick-prompts"] .qj-feature-preview header { line-height: 34px; font-weight: 500; }
+.settings-center [data-feature-id="quick-prompts"] .qj-feature-preview > div {
+  margin: 26px 0 0; justify-content: center; gap: 10px; color: var(--qj-text-primary);
+}
+.settings-center [data-feature-id="quick-prompts"] .qj-feature-preview span {
+  background: var(--qj-bg-app); border-radius: var(--qj-radius-sm); gap: 8px; padding: 8px 14px;
+}
+.settings-center [data-feature-id="quick-prompts"] .qj-feature-preview small { display: block; margin-top: 10px; }
+.settings-center [data-feature-id="quick-prompts"] .qj-feature-preview svg { width: 16px; height: 16px; color: var(--qj-focus-ink); }
+.settings-center [data-feature-id="quick-prompts"] .qj-feature-preview [data-command="git-review"] svg { color: var(--qj-purple); }
+.settings-center [data-feature-id="quick-prompts"] .qj-feature-preview [data-command="summary"] svg { color: var(--qj-teal); }
+.settings-center [data-feature-id="quick-prompts"] .qj-feature-preview .qj-custom-preview {
+  border-color: transparent; background: transparent; color: var(--qj-text-muted);
+}
+.settings-center [data-feature-id="quick-prompts"] .qj-custom-preview svg { color: inherit; }
+.qj-prompts > header { padding-block: 0 16px; }
+.qj-prompts > header .primary-button { min-width: 111px; min-height: 36px; }
+.qj-prompts .qj-prompt-row > div:first-child { min-height: 81px; gap: 16px; }
+.qj-prompts .qj-prompt-handle { width: 16px; padding: 0; color: var(--qj-text-muted); cursor: grab; }
+.qj-prompts .qj-prompt-handle:active { cursor: grabbing; }
+.qj-prompts .qj-prompt-row .secondary-button { justify-content: center; min-width: 67px; min-height: 33px; margin-right: 24px; }
+.qj-prompt-arrows { display: flex; align-items: center; }
+@media (hover: hover) {
+  .qj-prompt-row:not(:hover,:focus-within) .qj-prompt-arrows { opacity: 0; }
+}
+dialog.qj-prompt-edit {
+  position: fixed; inset: 0; box-sizing: border-box; margin: auto; padding: 0;
+  width: min(568px, 100vw - 32px); max-width: none; max-height: calc(100dvh - 32px);
+  border: 1px solid var(--qj-border-strong); border-radius: var(--qj-radius-dialog);
+  color: var(--qj-text-primary); background: var(--qj-bg-app);
+  box-shadow: var(--qj-shadow-soft); text-align: left; overflow-y: auto; overscroll-behavior: contain;
+}
+dialog.qj-prompt-edit::backdrop { background: var(--qj-scrim); }
+.qj-prompt-edit form { padding: 19px 25px 24px; display: grid; min-width: 0; }
+.qj-prompt-edit header { display: flex; gap: 12px; justify-content: space-between; align-items: center; margin-bottom: 26px; }
+.qj-prompt-edit header h2 { margin: 0; font: 600 var(--qj-fs-3xl)/36px var(--qj-font-sans); }
+.qj-prompt-edit header .icon-button { width: 32px; height: 32px; margin-right: -2px; }
+.qj-prompt-edit label { display: grid; min-width: 0; gap: 10px; font: 500 var(--qj-fs-md)/24px var(--qj-font-sans); }
+.qj-prompt-edit label + label { margin-top: 26px; }
+.qj-prompt-edit :is(textarea,input) {
+  min-width: 0; width: 100%; padding: 8px 12px; background: var(--qj-bg-app);
+  font: 400 var(--qj-fs-md)/25px var(--qj-font-sans); color: inherit;
+  border: 1px solid var(--qj-border-strong); border-radius: var(--qj-radius-sm);
+}
+.qj-prompt-edit input { height: 39px; }
+.qj-prompt-edit textarea { min-height: 103px; border-radius: var(--qj-radius-button); resize: vertical; }
+.qj-prompt-edit :is(textarea,input):focus { border-color: var(--qj-focus-ink); box-shadow: none; outline: 0; }
+.qj-prompt-edit p { margin: 17px 0; color: var(--qj-text-muted); font: var(--qj-fs-sm)/26px var(--qj-font-sans); }
+.qj-prompt-edit p[role="alert"] { color: var(--qj-status-danger); }
+.qj-prompt-edit footer { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.qj-prompts .qj-prompt-edit footer .secondary-button { min-width: 78px; margin-left: auto; justify-content: center; min-height: 37px; }
+.qj-prompt-edit footer .primary-button { min-width: 88px; min-height: 37px; }
+.qj-prompt-restore { display: flex; gap: 6px; align-items: center; color: var(--qj-text-secondary); border: 0; background: transparent; }
+@media (max-width: 820px) {
+  .qj-prompts .qj-prompt-row .secondary-button { margin-right: 0; min-width: auto; }
+  .qj-prompt-arrows { flex-direction: column; }
+  .qj-prompt-edit form { padding: 16px 18px; }
+}
+.settings-center [data-feature-id="quick-prompts"] .qj-prompts > header h2 { line-height: 27px; margin-top: 3px; }

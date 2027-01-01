@@ -30,8 +30,8 @@
       "properties": {
         "showStatusBarPill": {
           "type": "boolean",
-          "title": "在状态栏显示运行情况",
-          "description": "提供故障提醒和日志入口。",
+          "title": "在状态栏提示异常",
+          "description": "出现故障或未读异常时提供日志入口，正常时自动收起。",
           "default": true
         },
         "autoRefreshMs": {

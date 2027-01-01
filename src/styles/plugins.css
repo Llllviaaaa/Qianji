@@ -98,37 +98,6 @@
   color: var(--text-2);
 }
 
-.plugins-full-segmented {
-  width: 100%;
-  display: grid !important;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: 3px;
-  padding: 4px !important;
-  border-radius: var(--qj-radius-pill) !important;
-  background: var(--muse-soft-fill) !important;
-}
-
-.plugins-full-segmented > button {
-  width: 100%;
-  min-width: 0;
-  height: 30px !important;
-  padding: 0 8px !important;
-  font-size: var(--qj-fs-sm) !important;
-  white-space: nowrap;
-}
-
-.plugins-tab-count {
-  display: inline-block;
-  min-width: 16px;
-  margin-left: 3px;
-  text-align: center;
-  color: var(--text-3);
-  font-size: var(--qj-fs-2xs);
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-
 /* ── Feedback & Workspace Trust Banner ─────────────────────────────── */
 
 .plugins-notice {

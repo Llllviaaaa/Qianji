@@ -36,7 +36,13 @@ test.describe("a tool call that needs permission", () => {
     await send(app, "Write made.txt");
     const dialog = app.locator("[data-permission-dialog]");
     await expect(dialog).toBeVisible();
+    const pending = app.locator("[data-awaiting-approval]");
+    await expect(pending.getByRole("button", { name: "等待你的确认" })).toBeVisible();
+    await expect(pending.locator(".dshc-title")).toHaveText("申请写入");
+    await expect(pending).toContainText("made.txt");
+    expect(existsSync(join(harness.workspace, "made.txt"))).toBe(false);
     await app.getByRole("button", { name: "允许一次" }).click();
+    await expect(pending).toHaveCount(0);
     await expect(answer(app, "Wrote it.")).toBeVisible();
     expect(readFileSync(join(harness.workspace, "made.txt"), "utf8")).toBe("made by the agent");
   });
@@ -45,7 +51,12 @@ test.describe("a tool call that needs permission", () => {
     harness.provider.push(writeNote(), textReply("Understood, not writing."));
     await send(app, "Write made.txt");
     await expect(app.locator("[data-permission-dialog]")).toBeVisible();
+    const pending = app.getByRole("button", { name: "等待你的确认" });
+    await pending.click();
+    await expect(pending).toHaveAttribute("aria-expanded", "false");
+    await expect(app.locator("[data-permission-dialog]")).toContainText("made.txt");
     await app.getByRole("button", { name: "拒绝" }).click();
+    await expect(pending).toHaveCount(0);
     await expect(answer(app, "Understood, not writing.")).toBeVisible();
     expect(existsSync(join(harness.workspace, "made.txt"))).toBe(false);
   });

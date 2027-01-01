@@ -4,7 +4,7 @@ import { backgroundModelAvailable, featuresOf } from "./botFeatures";
  * Primary content panes (`general` | `features` | `server` | `connectors`) +
  * delegation to `BotSettingsSecondaryPane` for the Bot Settings shell.
  */
-import { useState, type ReactElement } from "react";
+import { useState, type ReactElement, type ReactNode } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { ArrowRight, CalendarClock, Play } from "lucide-react";
 import { useAppStore, useFrontendService } from "@qianji/client";
@@ -23,14 +23,16 @@ import {
   useBotSnapshot,
   useBotUiState,
 } from "./botStore";
+import { BotStartupPreferences } from "./BotStartupPreferences";
 import { BotSettingsRoster } from "./BotSettingsRoster";
 
 export function BotSettingsPaneContent({
-  ctx,
+  ctx, renderActions,
   tab,
 }: {
   readonly ctx?: Context;
   readonly tab: BotSettingsTab;
+  readonly renderActions?: (children: ReactNode) => ReactNode;
 }): ReactElement {
   const ui = useBotUiState();
   const snapshot = useBotSnapshot();
@@ -84,7 +86,14 @@ export function BotSettingsPaneContent({
 
   return (
     <div className="qj-bset-stack">
-      <BotSettingsRoster ctx={ctx} pendingPath={wsDraft !== (snapshot.customBotCwd ?? "")} />
+      <BotSettingsRoster renderActions={renderActions} ctx={ctx} pendingPath={wsDraft !== (snapshot.customBotCwd ?? "")} />
+      <BotStartupPreferences />
+      <details className="qj-bot-specific">
+        <summary>
+          <span>更多设置 · {snapshot.profile.displayName}</span>
+          <small>{flags.patrol ? "模型、巡检、免打扰与工作目录" : "模型与工作目录"}</small>
+        </summary>
+        <div className="qj-bset-stack">
       {/* 1. Identity & Appearance */}
       <section className="qj-bset-group">
         <div className="qj-bset-group-head">
@@ -107,7 +116,7 @@ export function BotSettingsPaneContent({
             </div>
             <input
               type="text"
-              aria-label="分身名称"
+              data-settings-field="bot-name" aria-label="分身名称"
               key={snapshot.profile.displayName}
               defaultValue={snapshot.profile.displayName}
               onBlur={(e) => {
@@ -169,7 +178,7 @@ export function BotSettingsPaneContent({
             <label className="qj-bset-field">
               <span className="qj-bset-field-label">对话模型</span>
               <select
-                aria-label="主力对话模型"
+                data-settings-field="bot-main-model" aria-label="主力对话模型"
                 data-testid="bot-primary-model-select"
                 value={encodeBotModelKey(modelCfg.primary)}
                 onChange={(e) => {
@@ -190,7 +199,7 @@ export function BotSettingsPaneContent({
             {backgroundModelAvailable(flags) && (<label className="qj-bset-field">
               <span className="qj-bset-field-label">{flags.patrol ? "后台轻巡检模型" : "后台总结模型"}</span>
               <select
-                aria-label={flags.patrol ? "后台轻巡检模型" : "后台总结模型"}
+                data-settings-field="bot-background-model" aria-label={flags.patrol ? "后台轻巡检模型" : "后台总结模型"}
                 data-testid={flags.patrol ? "bot-patrol-model-select" : "bot-background-model-select"}
                 value={encodeBotModelKey(modelCfg.patrol)}
                 onChange={(e) => {
@@ -256,7 +265,7 @@ export function BotSettingsPaneContent({
             <label className="qj-bset-inline-field">
               <span>巡检频率</span>
               <select
-                aria-label="巡检频率"
+                data-settings-field="bot-frequency" aria-label="巡检频率"
                 value={String(pacing.heartbeatIntervalMinutes)}
                 onChange={(e) =>
                   void ctrl.configureBot({ pacing: { heartbeatIntervalMinutes: Number(e.target.value) } })
@@ -273,7 +282,7 @@ export function BotSettingsPaneContent({
             <div className="qj-bset-inline-field">
               <Switch
                 checked={pacing.quietHoursEnabled}
-                aria-label="开启免打扰时段"
+                data-settings-field="bot-quiet" aria-label="开启免打扰时段"
                 onCheckedChange={(checked) => void ctrl.configureBot({ pacing: { quietHoursEnabled: checked } })}
               />
               <span>免打扰时段</span>
@@ -327,7 +336,7 @@ export function BotSettingsPaneContent({
             <div className="qj-bset-path-bar" data-settings-dirty={wsDraft !== (snapshot.customBotCwd ?? "") || undefined}>
               <input
                 type="text"
-                aria-label="分身主工作区目录"
+                data-settings-field="bot-folder" aria-label="分身主工作区目录"
                 value={wsDraft}
                 onChange={(e) => setWsDraft(e.target.value)}
                 placeholder={snapshot.botCwd || "如 D:\\QianjiBot\\workspace（留空使用默认目录）"}
@@ -362,6 +371,8 @@ export function BotSettingsPaneContent({
           <NativeConnectorSection adapter="processes" ctx={ctx} />
         </div>
       </section>
+        </div>
+      </details>
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as React
 import { Check, ChevronRight, Image as ImageIcon, Search, Settings2, X } from "lucide-react";
 import { thinkingLabel } from "../../lib/thinkingLevels";
 import type { ModelInfo } from "../../types";
+import { ProviderBrandIcon } from "../ProviderBrandIcon";
 import { ThinkingLevelMenu } from "./ThinkingLevelMenu";
 
 type LevelsOpen = false | "pointer" | "keyboard";
@@ -67,6 +68,30 @@ export function ModelPickerMenu({
     listRef.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.scrollIntoView({ block: "nearest" });
   }, []);
 
+  // Use the room around the trigger, including after a pane or window resize.
+  useLayoutEffect(() => {
+    const menu = menuRef.current;
+    const trigger = menu?.parentElement;
+    if (!menu || !trigger) return;
+    const align = () => {
+      const box = trigger.getBoundingClientRect();
+      const top = box.top - 58;
+      const bottom = window.innerHeight - box.bottom - 18;
+      const above = top >= 330 || top >= bottom;
+      menu.dataset.side = above ? "above" : "below";
+      menu.style.setProperty("--qj-picker-space", Math.max(128, above ? top : bottom) + "px");
+      const shift = Math.max(0, menu.offsetWidth + 12 - box.right);
+      menu.style.setProperty("--qj-picker-shift", shift + "px");
+    };
+    align();
+    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(align);
+    observer?.observe(trigger);
+    const composer = trigger.closest(".composer-area");
+    if (composer) observer?.observe(composer);
+    window.addEventListener("resize", align);
+    return () => { observer?.disconnect(); window.removeEventListener("resize", align); };
+  }, []);
+
   const moveFocus = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement | null;
     if (target?.tagName === "INPUT" && target !== searchRef.current) return;
@@ -103,7 +128,7 @@ export function ModelPickerMenu({
           autoFocus
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="搜索模型或提供商"
+          placeholder="搜索模型"
           aria-label="搜索模型或提供商"
         />
         {query && (
@@ -176,7 +201,7 @@ export function ModelPickerMenu({
       >
         {groups.map(([provider, providerModels]) => (
           <section className="model-picker-group" key={provider} aria-label={provider}>
-            <div className="model-picker-provider">{provider}</div>
+
             {providerModels.map((candidate) => {
               const selected = model?.provider === candidate.provider && model.id === candidate.id;
               return (
@@ -193,7 +218,13 @@ export function ModelPickerMenu({
                     if (!selected) onModelChange(candidate);
                   }}
                 >
-                  <span className="model-picker-name">{candidate.name || candidate.id}</span>
+                  <ProviderBrandIcon id={candidate.provider} name={candidate.name || candidate.id} size="sm" />
+                  <span className="qj-model-option">
+                    <span className="model-picker-name">{candidate.name || candidate.id}</span>
+                    <small className="model-picker-provider">{[candidate.provider, candidate.reasoning && "支持推理",
+                      candidate.contextWindow && candidate.contextWindow > 0 ? candidate.contextWindow.toLocaleString() + " 上下文" : ""]
+                      .filter(Boolean).join(" · ")}</small>
+                  </span>
                   {candidate.input?.includes("image") && (
                     <ImageIcon className="model-picker-badge" size={12} strokeWidth={1.75} aria-label="支持图片" />
                   )}
@@ -212,7 +243,7 @@ export function ModelPickerMenu({
         )}
       </div>
       {onManage && <button type="button" className="qj-manage-models" data-picker-item="" onClick={onManage}>
-        <Settings2 size={15} />管理模型
+        <Settings2 size={15} />管理模型<ChevronRight size={14} />
       </button>}
     </div>
   );

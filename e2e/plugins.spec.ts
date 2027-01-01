@@ -176,7 +176,7 @@ test("an extension without its own page is searchable by field and saves typed s
     await expect(app.locator('[data-plugin-id="' + id + '"]')).toContainText("运行中");
     const search = app.getByRole("searchbox", { name: "搜索设置" });
     await search.fill("整理周报的日期");
-    await expect(app.locator(".settings-nav-scroll button")).toHaveCount(1);
+    await expect(app.locator(".qj-result-list button")).toHaveCount(1);
     await search.press("Enter");
     const feature = app.locator('[data-feature-id="' + id + '"]');
     await expect(feature.getByLabel("整理周报的日期")).toBeFocused();
@@ -209,7 +209,7 @@ test("an extension without its own page is searchable by field and saves typed s
     await expect(feature.getByLabel("编辑 JSON")).toHaveValue(/example-only-value/);
     await feature.getByRole("button", { name: "隐藏原始配置" }).click();
     await search.fill("example-only-value");
-    await expect(app.locator(".settings-nav-scroll")).toContainText("没有匹配的设置");
+    await expect(app.locator(".qj-result-list")).toContainText("没有匹配的设置");
     await search.fill("分身插件");
     await search.press("Enter");
     const row = app.locator('[data-bot-plugin="' + id + '"]');

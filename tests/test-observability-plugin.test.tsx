@@ -651,7 +651,7 @@ describe("observability bundled official plugin", () => {
       );
       expect(statusBarHtml).toContain('data-qj-plugin="observability"');
       expect(statusBarHtml).toContain('data-testid="observability-status-pill"');
-      expect(statusBarHtml).toContain("观测");
+      expect(statusBarHtml).toContain("运行提醒");
 
       // 3. Render the `"observability-panel"` workbench pane
       expect(slots.getKeyedCandidates("workbench.panes", "observability-panel")[0]?.meta?.label).toBe("可观测");

@@ -162,7 +162,6 @@ fieldset.qj-form-body { margin: 0; }
 .qj-skills-search .skills-drawer-search { max-width: none; flex: 1 1 180px; }
 .qj-feature .skills-toolbar { flex-wrap: wrap; gap: 12px; }
 .qj-feature .skills-filter-pills { flex-wrap: wrap; }
-.qj-feature .skills-filter-pills button { font-size: var(--qj-fs-sm); }
 .qj-feature .skill-item-card { border: 0; border-radius: 0; border-bottom: 1px solid var(--qj-border-subtle); }
 .qj-feature .skills-list { gap: 0; }
 .qj-feature .skill-item-main { align-items: center; padding: 16px 0; }
@@ -176,5 +175,4 @@ fieldset.qj-form-body { margin: 0; }
   .qj-feature .skill-item-main { flex-direction: column; align-items: stretch; }
   .qj-feature .skill-item-actions > .settings-switch { margin-left: auto; }
   .qj-feature .skills-create-grid { grid-template-columns: minmax(0, 1fr); }
-  .qj-feature .skills-filter-pills button { padding-inline: 7px; }
 }

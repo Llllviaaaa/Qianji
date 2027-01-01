@@ -33,19 +33,46 @@
   .codex-shot .qj-window-path .topbar .title-diff-chip { display: none; }
   .codex-shot .qj-window-path .title-menu { right: auto; left: -106px; }
 }
+.codex-shot .main-stage {
+  --qj-reading-gutter: 27px;
+  --chat-reading-width: clamp(766px, 64cqw, calc(var(--dsh-content-font-size, 15px) * 72));
+}
+.codex-shot .main-stage .conversation:not(.new-task-conversation) {
+  padding-inline: var(--qj-reading-gutter);
+  max-width: calc(var(--chat-reading-width) + 2 * var(--qj-reading-gutter));
+}
+.codex-shot .main-stage .composer-dock .composer-area.follow-up-composer {
+  display: flex;
+  flex-direction: column;
+}
+.codex-shot .main-stage .composer-area .composer-card.follow-up {
+  min-height: 108px;
+  padding: 13px 2px;
+  border-radius: var(--qj-radius-lg);
+}
+.codex-shot .main-stage .composer-card.follow-up .dsh-claude-input-box { padding-inline: 16px; }
+.codex-shot .main-stage .composer-card.follow-up:has(.qj-review-draft) { gap: 4px; padding-top: 12px; }
+.codex-shot .main-stage .dsh-claude-input-box:has(.qj-review-draft) { padding-bottom: 0; }
+.codex-shot .main-stage .composer-card.follow-up .composer-input { line-height: 28px; }
+.codex-shot .main-stage .composer-area .qj-session-path { order: 2; }
+@container primary-chat (max-width: 480px) {
+  .codex-shot .main-stage .conversation:not(.new-task-conversation), .codex-shot .main-stage .composer-dock { --qj-reading-gutter: 14px; }
+}
+
 /* Keep an uninterrupted reading column. Reveal secondary actions on hover or keyboard focus. */
 .codex-shot .conversation:not(.new-task) .conversation-transcript { padding-block-start: 20px; }
 .codex-shot .main-stage .dshc-user-stack .dshc-bubble {
-  background: var(--qj-bg-subtle); border: 0; border-radius: var(--qj-radius-lg) var(--qj-radius-lg) var(--qj-radius-2xs) var(--qj-radius-lg); padding: 12px 17px; box-shadow: none;
+  background: var(--qj-bubble); border: 0; border-radius: var(--qj-radius-bubble); padding: 12px 19px; box-shadow: none;
 }
-.codex-shot .main-stage .dshc-user-actions, .codex-shot .main-stage .dshc-turn-actions { gap: 3px; }
+.codex-shot .main-stage .dshc-user-actions, .codex-shot .main-stage .dshc-turn-actions { gap: 4px; }
+.codex-shot .main-stage .dshc-bubble-text { line-height: 1.6; }
+.codex-shot .main-stage .dshc-user-row { gap: 0; }
 .codex-shot .main-stage .dshc-actions .dshc-action { color: var(--qj-text-muted); border-radius: var(--qj-radius-sm); }
 .codex-shot .main-stage .dshc-actions .dshc-action:hover { color: var(--qj-text-primary); background: var(--qj-bg-subtle); }
 @media (hover: hover) {
-  .codex-shot .main-stage .dshc-user-row:not(:hover,:focus-within) .dshc-user-actions,
-  .codex-shot .main-stage .dshc-turn:not(:hover,:focus-within) .dshc-turn-actions .dshc-action:nth-of-type(n+4) { opacity: 0; }
+  .codex-shot .main-stage .dshc-user-row:not(:hover,:focus-within) .dshc-user-actions { opacity: 0; }
 }
-.codex-shot .main-stage .dshc-turn-process { color: var(--qj-text-muted); font-size: var(--qj-fs-sm); }
+.codex-shot .main-stage .dshc-turn-process { color: var(--qj-text-muted); font-size: var(--qj-fs-sm); min-height: 26px; padding-block: 0; }
 .codex-shot .main-stage .dshc-turn .dshc-turn-process-label { font-size: var(--qj-fs-sm); font-weight: 400; }
 .codex-shot .main-stage .dshc-answer .dshc-md-prose { line-height: 1.77; color: var(--qj-text-primary); }
 .codex-shot .main-stage .dshc-answer .dshc-md-prose :is(h2,h3) { margin-block: 20px 10px; font-weight: 600; letter-spacing: 0; }
@@ -64,3 +91,200 @@
   text-align: left; background: transparent;
 }
 .model-picker-menu .qj-manage-models:is(:hover,:focus-visible) { background: var(--qj-bg-subtle); color: var(--qj-text-primary); }
+
+/* When the session footer covers these edits, show its measured Git counts once.
+   Earlier turns and projects without Git keep their per-turn summary. */
+.codex-shot .dshc-turn:has(.conversation-change-card) > .dshc-changes[data-in-workspace] { display: none; }
+.codex-shot .main-stage .dshc-turn:has(.dshc-changes, .conversation-change-card) .dshc-turn-process-changes { display: none; }
+.codex-shot .main-stage .dshc-turn-process[data-completed] .dshc-turn-process-label::before {
+  content: ""; display: inline-block; width: 10px; height: 6px; border-left: 1.6px solid var(--qj-status-success);
+  border-bottom: 1.6px solid var(--qj-status-success); margin: 0 10px 3px 1px; transform: rotate(-45deg);
+}
+.codex-shot .main-stage .dshc-turn.is-error .dshc-turn-process-label::before { display: none; }
+.codex-shot .main-stage .dshc-turn > .dshc-answer { margin-top: 17px; }
+.codex-shot .main-stage .dshc-turn .dshc-answer .dshc-md-prose :is(h2,h3) {
+  margin-block: 23px 11px; font-weight: 700; font-size: 1.07em; line-height: 1.8;
+}
+.codex-shot .main-stage .dshc-turn .dshc-answer .dshc-md-prose li + li { margin-block-start: 5px; }
+.codex-shot .main-stage .dshc-turn .dshc-answer .dshc-md-prose ul + p { margin-block-start: 26px; }
+.codex-shot .main-stage .dshc-turn-footer:not(:empty) { margin-top: 28px; }
+.codex-shot .main-stage .dshc-turn-footer .conversation-change-card {
+  background: var(--qj-bg-app); border: 1px solid var(--qj-border-default);
+  border-radius: var(--qj-radius-group); color: var(--qj-text-primary); box-shadow: none; padding: 0;
+}
+.codex-shot .main-stage .conversation-change-card .conversation-change-heading {
+  display: flex; padding: 7px 12px; gap: 4px; align-items: center; min-height: 49px; border: 0;
+}
+.codex-shot .main-stage .conversation-change-heading .conversation-change-open {
+  flex: 1 1 0; min-width: 0; gap: 9px; padding: 0; min-height: 32px; justify-content: flex-start;
+}
+.codex-shot .main-stage .conversation-change-open > div { gap: 14px; }
+.codex-shot .main-stage .conversation-change-heading strong { font-weight: 600; font-size: var(--qj-fs-sm); }
+.codex-shot .main-stage .conversation-change-heading .conversation-change-icon {
+  width: 20px; height: 24px; border: 0; background: transparent; color: var(--qj-text-secondary);
+}
+.codex-shot .main-stage .conversation-change-heading .conversation-change-chevron { margin-left: 2px; color: var(--qj-text-muted); }
+.codex-shot .main-stage .conversation-change-heading > button:not(.conversation-change-open) {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 30px;
+  padding: 4px 11px; font: 400 var(--qj-fs-sm)/20px var(--qj-font-sans);
+  border: 1px solid transparent; background: transparent; color: var(--qj-text-secondary); border-radius: var(--qj-radius-sm);
+}
+.codex-shot .main-stage .conversation-change-heading > button.qj-session-view {
+  border-color: var(--qj-border-strong); color: var(--qj-text-primary);
+}
+.codex-shot .main-stage .conversation-change-heading > button.qj-session-review { padding-inline: 6px; }
+.codex-shot .main-stage .conversation-change-heading > button:not(.conversation-change-open):hover { background: var(--qj-bg-hover); }
+.codex-shot .main-stage .conversation-change-files {
+  border-top: 1px solid var(--qj-border-default); margin: 0; padding: 4px 7px; list-style: none;
+}
+.codex-shot .main-stage .conversation-change-card .conversation-change-files button {
+  min-height: 38px; font-size: var(--qj-fs-sm); padding: 4px 8px; gap: 9px; align-items: center;
+}
+.codex-shot .main-stage .conversation-change-files svg { color: var(--qj-text-muted); flex: none; }
+.codex-shot .main-stage .conversation-change-files svg:first-child { color: var(--qj-focus-ink); }
+.codex-shot .main-stage .conversation-change-files .conversation-change-file-name { font-size: var(--qj-fs-sm); font-weight: 500; }
+.codex-shot .main-stage .conversation-change-files .conversation-change-file-folder { font-size: var(--qj-fs-xs); }
+.codex-shot .main-stage .conversation-change-card .conversation-change-stat {
+  display: inline-flex; gap: 9px; flex: none; font: 600 var(--qj-fs-xs)/20px var(--qj-font-sans); font-variant-numeric: tabular-nums;
+}
+.codex-shot .main-stage .conversation-change-stat em { color: var(--qj-status-success); }
+.codex-shot .main-stage .conversation-change-stat b { color: var(--qj-status-danger); }
+@media (hover: hover) {
+  .codex-shot .main-stage .conversation-change-heading:not(:hover,:focus-within) .qj-session-review { opacity: 0; }
+}
+@container (max-width: 410px) {
+  .codex-shot .main-stage .conversation-change-heading { flex-wrap: wrap; }
+  .codex-shot .main-stage .conversation-change-heading .conversation-change-open { min-width: 136px; }
+}
+
+.codex-shot .model-picker-wrap .model-picker-menu {
+  right: calc(2px - var(--qj-picker-shift, 0px)); width: min(300px, calc(100vw - 24px));
+  max-height: min(440px, var(--qj-picker-space, 60vh)); gap: 0; padding: 6px;
+  border: 1px solid var(--qj-border-strong); border-radius: var(--qj-radius-group);
+  background: var(--qj-bg-app); box-shadow: var(--qj-shadow-float); color: var(--qj-text-primary);
+}
+.codex-shot .model-picker-wrap .model-picker-menu[data-side=above] { top: auto; bottom: calc(100% + 9px); transform-origin: bottom right; }
+.codex-shot .model-picker-wrap .model-picker-menu[data-side=below] { top: calc(100% + 9px); bottom: auto; transform-origin: top right; }
+.codex-shot .model-picker-wrap .model-picker-search {
+  margin: 5px 5px 10px; display: flex; align-items: center; gap: 9px;
+  padding: 0 10px; min-height: 35px; background: var(--qj-bg-subtle);
+  border-radius: var(--qj-radius-button); border: 1px solid var(--qj-border-strong);
+}
+.codex-shot .model-picker-search input { font: 400 var(--qj-fs-sm)/22px var(--qj-font-sans); }
+.codex-shot .model-picker-menu .model-picker-list { min-height: 0; margin: 0; padding: 0; gap: 0; }
+.codex-shot .model-picker-menu .model-picker-group { margin: 0; padding: 0; border: 0; display: grid; gap: 1px; }
+.codex-shot .model-picker-wrap .model-picker-list button {
+  gap: 11px; padding: 4px 9px; min-width: 0; min-height: 51px; height: auto;
+  display: flex; align-items: center; border-radius: var(--qj-radius-sm);
+}
+.codex-shot .model-picker-menu .provider-brand-tile { flex: none; width: 31px; height: 31px; border-radius: var(--qj-radius-control); }
+.codex-shot .model-picker-menu .provider-brand-tile svg { width: 21px; height: 21px; }
+.qj-model-option { display: grid; min-width: 0; flex: 1; text-align: start; }
+.qj-model-option :is(.model-picker-name,small) { color: var(--qj-text-primary); text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+.codex-shot .qj-model-option .model-picker-name { font: 600 var(--qj-fs-sm)/23px var(--qj-font-sans); }
+.codex-shot .qj-model-option .model-picker-provider { display: block; padding: 0; margin: 0; width: auto; background: transparent; color: var(--qj-text-muted); font: 400 var(--qj-fs-xs)/20px var(--qj-font-sans); }
+.codex-shot .model-picker-menu .qj-manage-models { min-height: 44px; padding: 9px 12px 5px; margin-top: 6px; }
+.qj-manage-models svg:last-child { margin-left: auto; }
+
+.codex-shot .main-stage .core-conversation-stage:has(> .conversation-approval-dock [data-permission-dialog]) > .conversation-scroll {
+  flex: 0 1 auto; min-height: 0;
+}
+.codex-shot .main-stage .core-conversation-stage > .conversation-approval-dock:has([data-permission-dialog]) {
+  max-width: min(var(--chat-reading-width), calc(100% - var(--qj-reading-gutter) * 2));
+  padding: 0 0 12px; margin-bottom: auto;
+}
+.codex-shot .main-stage .core-conversation-stage:has(> .conversation-approval-dock [data-permission-dialog]) .dshc-running {
+  display: none;
+}
+/* Keep the live tool's preview expandable. The dock still supplies the status for
+   standalone approvals, ungrouped transcripts and queues with multiple prompts. */
+.codex-shot .main-stage .dshc-group[data-awaiting-approval] {
+  padding: 17px 0 13px;
+}
+.codex-shot .main-stage .dshc-group[data-awaiting-approval] > .dshc-group-title {
+  padding: 0; gap: 8px; margin: 0; height: 24px;
+  align-items: center; font: 600 var(--qj-fs-md)/24px var(--qj-font-sans);
+}
+.codex-shot .main-stage .dshc-group[data-awaiting-approval] :is(.dshc-group-title,.dshc-group-label,.dshc-group-activity) {
+  color: var(--qj-status-warning);
+}
+.codex-shot .main-stage .dshc-group[data-awaiting-approval] > .dshc-group-body { margin-top: 24px; }
+.codex-shot .main-stage .dshc-group[data-awaiting-approval] .dshc-tool-row { min-height: 27px; }
+.codex-shot .main-stage .core-conversation-stage:has(> .conversation-scroll [data-awaiting-approval])
+  > .conversation-approval-dock:not([data-pending-count]) .qj-perm-wait { display: none; }
+@media (max-height: 610px) {
+  .codex-shot .main-stage .dshc-group[data-awaiting-approval] { padding-block: 2px; }
+  .codex-shot .main-stage .dshc-group[data-awaiting-approval] > .dshc-group-body { margin-top: 5px; }
+  .codex-shot .main-stage .core-conversation-stage > .conversation-approval-dock:has([data-permission-dialog]) {
+    max-height: 50vh; overflow: auto; padding-block: 3px;
+  }
+}
+
+/* A plan stays above the composer when its turn is not in the transcript. */
+.codex-shot .main-stage .core-conversation-stage:has(.qj-current-plan) .composer-dock .live-plan {
+  display: none;
+}
+.qj-current-plan { width: 100%; min-width: 0; padding-top: 16px; margin: 0; color: var(--qj-text-primary); }
+.qj-current-step {
+  display: flex; align-items: center; gap: 10px; max-width: 100%; min-height: 28px;
+  border: none; background: transparent; cursor: pointer; padding: 0; text-align: left; color: inherit;
+}
+.qj-current-step strong { font-weight: 600; font-size: var(--qj-fs-xl); line-height: 28px; overflow-wrap: anywhere; }
+.qj-current-step svg:first-child { color: var(--qj-focus-ink); flex: none; }
+.qj-current-step svg:last-child { color: var(--qj-text-muted); flex: none; }
+.qj-current-step[aria-expanded="true"] svg:last-child { transform: rotate(90deg); }
+.qj-current-plan > p { font-size: var(--qj-fs-md); line-height: 28px; color: var(--qj-text-muted); margin: 17px 0 27px; }
+.codex-shot .main-stage .qj-current-plan .plan-steps {
+  display: block; background: var(--qj-bg-app); margin: 0; padding: 1px; overflow: auto;
+  max-height: min(372px, 43vh); border: 1px solid var(--qj-border-strong); border-radius: var(--qj-radius-md);
+}
+.codex-shot .qj-current-plan .plan-step {
+  display: flex; align-items: center; padding: 10px 18px; gap: 17px; min-height: 62px;
+  color: var(--qj-text-primary); font-size: var(--qj-fs-md); border-bottom: 1px solid var(--qj-border-default);
+}
+.codex-shot .qj-current-plan .plan-step:last-child { border: 0; }
+.codex-shot .qj-current-plan .plan-step > svg { width: 17px; height: 17px; flex: none; }
+.codex-shot .qj-current-plan .plan-step > span { flex: 1; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.codex-shot .qj-current-plan .plan-step.is-completed > span { color: var(--qj-text-primary); text-decoration: none; }
+.codex-shot .qj-current-plan .plan-step.is-in_progress > span { font-weight: 600; }
+.codex-shot .qj-current-plan .plan-step.is-completed svg { color: var(--qj-status-success); }
+.codex-shot .qj-current-plan .plan-step.is-pending { color: var(--qj-text-muted); }
+.codex-shot .qj-current-plan .plan-step em { color: var(--qj-text-muted); font-size: var(--qj-fs-sm); font-style: normal; }
+.codex-shot .qj-current-plan .plan-step.is-in_progress :is(svg, em) { color: var(--qj-focus-ink); }
+.qj-plan-log { margin-top: 18px; }
+.qj-plan-log > summary { width: fit-content; color: var(--qj-text-muted); font-size: var(--qj-fs-sm); line-height: 31px; cursor: pointer; }
+.qj-plan-log > summary:hover { color: var(--qj-text-primary); }
+.codex-shot .main-stage .dshc-turn:has(.qj-current-plan) > .dshc-running { display: none; }
+@media (max-height: 610px) {
+  .codex-shot .qj-current-plan .plan-step { min-height: 43px; padding-block: 6px; }
+  .qj-current-plan > p { margin-block: 6px 10px; }
+}
+
+.codex-shot .dshc-turn-actions .dshc-action { width: 30px; height: 30px; padding: 6px; }
+.qj-message-more[popover] {
+  position: fixed; margin: 0; inset: auto; padding: 5px; width: 176px; max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px); overflow: auto; background: var(--qj-bg-surface); color: var(--qj-text-primary);
+  border: 1px solid var(--qj-border-default); box-shadow: var(--qj-shadow-float); border-radius: var(--qj-radius-md);
+}
+.qj-message-more[popover]:not(:popover-open) { display: none; }
+.qj-message-more[popover]:popover-open { display: grid; gap: 2px; }
+.qj-message-more[popover] > button {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 0 10px; min-height: 34px;
+  border-radius: var(--qj-radius-sm); background: transparent; font: 400 var(--qj-fs-sm)/20px var(--qj-font-sans);
+  cursor: pointer; color: var(--qj-text-primary); border: 0;
+}
+.qj-message-more[popover] > button:is(:focus-visible,:hover) { background: var(--qj-bg-hover); }
+.qj-message-more[popover] > button svg { color: var(--qj-text-secondary); }
+.codex-shot .dshc-turn-actions:has(.qj-message-more:popover-open) { opacity: 1; pointer-events: auto; }
+
+/* A single review prefill has an explicit two-line summary. Activating it reveals the original editable text. */
+.codex-shot .dsh-claude-input-box .qj-review-draft {
+  width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center; gap: 0 6px; padding: 0; background: transparent; border: 0;
+  text-align: left; font: 400 var(--qj-fs-md)/21px var(--qj-font-sans); color: var(--qj-text-primary);
+  border-radius: var(--qj-radius-xs); cursor: text;
+}
+.codex-shot .qj-review-draft span { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.codex-shot .qj-review-draft svg { color: var(--qj-text-muted); }
+.codex-shot .qj-review-draft + textarea.composer-input { display: none; }
+.codex-shot .qj-review-draft:focus-visible { outline: 2px solid var(--qj-focus-ink); outline-offset: 2px; }

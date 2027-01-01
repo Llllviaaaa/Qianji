@@ -236,7 +236,7 @@ export function CommitDialog({ cwd, git, initialPush, model, agentRunning, onClo
           <div className="commit-dialog-message">
             <div className="commit-dialog-message-head">
               <span>提交说明</span>
-              <button type="button" disabled={busy || selectedPaths.length === 0} onClick={() => void generate()} title="让 Agent 根据选中的改动写提交说明">
+              <button type="button" disabled={busy || selectedPaths.length === 0} onClick={() => void generate()} title={model ? "使用 " + model.provider + "/" + model.id + " 根据选中的改动写提交说明" : "让 Agent 根据选中的改动写提交说明"}>
                 {phase === "generating" ? <LoaderCircle size={13} className="spin" /> : <Sparkles size={13} />}
                 <span>生成</span>
               </button>

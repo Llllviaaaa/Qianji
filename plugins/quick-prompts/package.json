@@ -3,42 +3,68 @@
   "version": "0.1.0",
   "description": "在项目首页选择常用指令，或添加自己的开场提示词。",
   "author": "千机",
-  "keywords": ["提示词", "快捷指令"],
+  "keywords": [
+    "提示词",
+    "快捷指令"
+  ],
   "market": {
     "category": "对话辅助",
-    "capabilities": ["在新会话首页提供快捷指令", "自定义开场提示词和发送方式"],
+    "capabilities": [
+      "在新会话首页提供快捷指令",
+      "自定义开场提示词和发送方式"
+    ],
     "compatibility": "随当前版本提供",
     "order": 220
   },
   "qianji": {
-    "targets": ["agent"],
+    "targets": [
+      "agent"
+    ],
     "id": "quick-prompts",
     "name": "首页快捷指令",
     "description": "自定义新对话的快捷按钮，选择填入输入框或直接发送。",
     "client": "./client.tsx",
     "contributes": {
-      "slots": ["home.quickActions"]
+      "slots": [
+        "home.quickActions"
+      ]
     },
     "defaultConfig": {
+      "showSummary": true,
       "sendImmediately": false,
       "showArchitecture": true,
-      "showBugHunt": true,
+      "showBugHunt": false,
       "showGitReview": true,
       "customLabel": "",
       "customPrompt": "",
       "architecturePrompt": "梳理当前项目的核心目录架构，指出值得优先优化的模块。",
       "bugPrompt": "排查当前项目里值得优先修复的潜在缺陷或边界情况，并给出修复建议。",
       "reviewPrompt": "检查当前工作区的 Git 未提交变更，总结风险点并给出改进建议。",
-      "extraPrompts": []
+      "extraPrompts": [],
+      "summaryLabel": "",
+      "summaryPrompt": "",
+      "architectureLabel": "",
+      "reviewLabel": "",
+      "bugLabel": "",
+      "customEnabled": true,
+      "promptOrder": []
     },
     "configSchema": {
       "type": "object",
       "properties": {
+        "showSummary": {
+          "type": "boolean",
+          "title": "总结文件",
+          "description": "选择文件并把总结要求写进草稿。",
+          "default": true
+        },
         "customLabel": {
           "type": "string",
           "title": "自定义按钮名称",
           "default": "",
-          "examples": ["例如，整理本周进展"]
+          "examples": [
+            "例如，整理本周进展"
+          ]
         },
         "customPrompt": {
           "type": "string",
@@ -46,12 +72,53 @@
           "description": "填写名称和内容后，首页会多出一个快捷按钮。",
           "default": "",
           "format": "textarea",
-          "examples": ["根据本周的提交记录，列出已完成的工作、遇到的问题和下一步计划。"]
+          "examples": [
+            "根据本周的提交记录，列出已完成的工作、遇到的问题和下一步计划。"
+          ]
         },
-        "architecturePrompt": {"type":"string","title":"梳理项目架构的指令内容","default":"梳理当前项目的核心目录架构，指出值得优先优化的模块。","format":"textarea"},
-        "bugPrompt": {"type":"string","title":"排查潜在缺陷的指令内容","default":"排查当前项目里值得优先修复的潜在缺陷或边界情况，并给出修复建议。","format":"textarea"},
-        "reviewPrompt": {"type":"string","title":"审查未提交变更的指令内容","default":"检查当前工作区的 Git 未提交变更，总结风险点并给出改进建议。","format":"textarea"},
-        "extraPrompts": {"type":"array","title":"更多自定义指令","items":{"type":"object","properties":{"label":{"type":"string"},"prompt":{"type":"string"}},"required":["label","prompt"]},"default":[]},
+        "architecturePrompt": {
+          "type": "string",
+          "title": "梳理项目结构的指令内容",
+          "default": "梳理当前项目的核心目录架构，指出值得优先优化的模块。",
+          "format": "textarea"
+        },
+        "bugPrompt": {
+          "type": "string",
+          "title": "排查潜在缺陷的指令内容",
+          "default": "排查当前项目里值得优先修复的潜在缺陷或边界情况，并给出修复建议。",
+          "format": "textarea"
+        },
+        "reviewPrompt": {
+          "type": "string",
+          "title": "审查未提交的更改的指令内容",
+          "default": "检查当前工作区的 Git 未提交变更，总结风险点并给出改进建议。",
+          "format": "textarea"
+        },
+        "extraPrompts": {
+          "type": "array",
+          "title": "更多自定义指令",
+          "items": {
+            "type": "object",
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "prompt": {
+                "type": "string"
+              },
+              "enabled": {
+                "type": "boolean",
+                "title": "显示指令",
+                "default": true
+              }
+            },
+            "required": [
+              "label",
+              "prompt"
+            ]
+          },
+          "default": []
+        },
         "sendImmediately": {
           "type": "boolean",
           "title": "点击后直接发送",
@@ -60,18 +127,56 @@
         },
         "showArchitecture": {
           "type": "boolean",
-          "title": "梳理项目架构",
+          "title": "梳理项目结构",
           "default": true
         },
         "showBugHunt": {
           "type": "boolean",
           "title": "排查潜在缺陷",
-          "default": true
+          "default": false
         },
         "showGitReview": {
           "type": "boolean",
-          "title": "审查未提交变更",
+          "title": "审查未提交的更改",
           "default": true
+        },
+        "summaryLabel": {
+          "type": "string",
+          "title": "总结文件的按钮名称",
+          "default": ""
+        },
+        "summaryPrompt": {
+          "type": "string",
+          "title": "总结文件的指令内容",
+          "default": ""
+        },
+        "architectureLabel": {
+          "type": "string",
+          "title": "梳理项目结构的按钮名称",
+          "default": ""
+        },
+        "reviewLabel": {
+          "type": "string",
+          "title": "审查改动的按钮名称",
+          "default": ""
+        },
+        "bugLabel": {
+          "type": "string",
+          "title": "排查缺陷的按钮名称",
+          "default": ""
+        },
+        "customEnabled": {
+          "type": "boolean",
+          "title": "显示自定义指令",
+          "default": true
+        },
+        "promptOrder": {
+          "type": "array",
+          "title": "指令顺序",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
         }
       }
     }

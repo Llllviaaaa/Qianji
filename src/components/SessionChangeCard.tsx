@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronDown, FileDiff } from "lucide-react";
+import { ArrowUpRight, ChevronDown, ChevronRight, FileCode2, FileDiff, Sparkles } from "lucide-react";
 import type { GitFileChange } from "../types";
 
 /** Rows the file list shows before "再显示 N 个文件". */
@@ -34,6 +34,7 @@ export function SessionChangeCard({
   onOpenFile,
   onRestore,
   onReview,
+  onView,
 }: {
   files: GitFileChange[];
   /** Per-file line counts keyed by `/`-separated path. */
@@ -41,6 +42,7 @@ export function SessionChangeCard({
   onOpenFile: (path: string) => void;
   onRestore: () => void;
   onReview?: () => void;
+  onView?: () => void;
 }) {
   const [open, setOpen] = useState(true);
   const [showAll, setShowAll] = useState(false);
@@ -52,11 +54,11 @@ export function SessionChangeCard({
     },
     { add: 0, del: 0 },
   );
-  const single = files.length === 1;
+  const single = files.length === 1 && !onView;
   const visible = showAll ? files : files.slice(0, VISIBLE_FILES);
 
   return (
-    <section className="conversation-change-card" aria-label="本任务的变更" data-open={!single && open ? "" : undefined}>
+    <section className="conversation-change-card" aria-label="本任务的变更" title="本会话编辑过的文件，行数按当前 Git 差异统计" data-open={!single && open ? "" : undefined}>
       <div className="conversation-change-heading">
         <button
           type="button"
@@ -68,13 +70,17 @@ export function SessionChangeCard({
         >
           <span className="conversation-change-icon"><FileDiff size={15} strokeWidth={1.7} /></span>
           <div>
-            <strong>{single ? `已编辑 ${fileName(files[0].path)}` : `已编辑 ${files.length} 个文件`}</strong>
+            <strong>{single ? `已编辑 ${fileName(files[0].path)}` : `${files.length} 个文件`}</strong>
             <DiffStat add={total.add} del={total.del} />
           </div>
           {!single && <ChevronDown className="conversation-change-chevron" size={14} strokeWidth={1.8} aria-hidden="true" />}
         </button>
-        <button type="button" className="change-card-secondary" onClick={onRestore}>选择撤销</button>
-        {onReview && <button type="button" title="让 AI 审查本会话的改动" onClick={onReview}>AI 审查</button>}
+        {onReview && <button type="button" className="qj-session-review" aria-label="AI 审查"
+          title="让 AI 审查本会话的改动" onClick={onReview}><Sparkles size={15} /></button>}
+        <button type="button" className="change-card-secondary" aria-label="选择撤销" title="选择要撤销的文件" onClick={onRestore}>撤销</button>
+        {onView && <button type="button" className="qj-session-view" title="查看本会话的改动" onClick={onView}>
+          <ArrowUpRight size={14} />查看改动
+        </button>}
       </div>
       {!single && open && (
         <ul className="conversation-change-files">
@@ -84,9 +90,11 @@ export function SessionChangeCard({
             return (
               <li key={file.path}>
                 <button type="button" onClick={() => onOpenFile(file.path)} title={file.path}>
+                  <FileCode2 size={15} aria-hidden="true" />
                   <span className="conversation-change-file-name">{fileName(file.path)}</span>
                   {folder && <span className="conversation-change-file-folder">{folder}</span>}
                   <DiffStat add={stat.add} del={stat.del} />
+                  <ChevronRight size={13} aria-hidden="true" />
                 </button>
               </li>
             );

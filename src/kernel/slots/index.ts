@@ -13,6 +13,7 @@ export interface SlotMap {
     readonly scope: "root";
     readonly props: {
       readonly sessionKey: string;
+      readonly renderCaptureAction?: (request: () => void) => import("react").ReactNode;
       readonly activeUrl: string;
       readonly viewport: "responsive" | "mobile" | "desktop";
       readonly snapshot: {

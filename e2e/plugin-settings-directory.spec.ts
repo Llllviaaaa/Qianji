@@ -10,7 +10,7 @@ async function openSettings(app: Page) {
     rail,
     async find(term: string, pageId: string) {
       await search.fill(term);
-      await expect(rail.locator("[data-settings-page]").first()).toHaveAttribute("data-settings-page", pageId);
+      await expect(app.locator(".qj-result-list [data-settings-page]").first()).toHaveAttribute("data-settings-page", pageId);
       await search.press("Enter");
       await expect(app.locator(".settings-page")).toHaveAttribute("data-active-settings-page", pageId);
     },
@@ -37,7 +37,7 @@ test("the plugin directory lists every feature and contributed page in navigatio
   await expect(groups).toHaveCount(4);
   await expect(groups.locator(".settings-nav-name")).toHaveCount(14);
   const dir = app.locator(".qj-settings-directory");
-  await app.getByRole("tab", { name: /可设置/ }).click();
+  await app.getByRole("button", { name: "查看全部", exact: true }).click();
   await expect(dir.locator("button > span")).toHaveCount(35);
   const names = await dir.locator("button > span").allTextContents();
   expect(new Set(names).size).toBe(names.length);
@@ -63,7 +63,8 @@ test("narrow settings keep avatar choices separate and fit connector controls", 
   await app.setViewportSize({ width: 800, height: 600 });
   const { rail, find } = await openSettings(app);
   await rail.getByRole("button", { name: "外观", exact: true }).click();
-  await app.getByRole("radiogroup", { name: "界面缩放" }).getByRole("radio", { name: "125%" }).click();
+  await app.getByRole("button", { name: "界面缩放" }).click();
+  await app.getByRole("option", { name: "125%" }).click();
   await expect.poll(() => app.evaluate(() => document.documentElement.style.getPropertyValue("--ui-scale"))).toBe("1.25");
   await find("头像", "bot:voice");
   const choices = app.getByRole("radiogroup", { name: "头像形象" }).getByRole("radio");

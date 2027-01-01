@@ -1,3 +1,4 @@
+import { PendingTool } from "./message/toolApproval";
 import { useContext, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
 import { clientSlotsRegistry, SlotHost } from "@qianji/client-slots";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -381,6 +382,7 @@ export function ToolCall({
   const [expanded, setExpanded] = useState(false);
   const fileActions = useFileActions();
   const openInApp = useContext(WorkspaceFileOpenContext);
+  const waiting = useContext(PendingTool) === call.id;
   if (mergedHidden) return null;
 
   const state: RowState = call.running ? "running" : call.isError ? "error" : "ok";
@@ -449,13 +451,13 @@ export function ToolCall({
       data-tool={call.name}
       data-state={state}
     >
-      {state !== "ok" && <span className="dshc-visually-hidden">{state === "running" ? "运行中" : "失败"}</span>}
+      {state !== "ok" && <span className="dshc-visually-hidden">{waiting ? "待确认" : state === "running" ? "运行中" : "失败"}</span>}
       <DisclosureRow
         rowClassName="dshc-tool-row"
         // The row still working shows it in its glyph and verb, not only in the shimmer.
-        icon={state === "running" ? <StateSpinner size={12} /> : <ToolGlyph presented={presented} />}
-        title={state === "running" ? runningToolTitle(title) : title}
-        running={state === "running"}
+        icon={state === "running" && !waiting ? <StateSpinner size={12} /> : <ToolGlyph presented={presented} />}
+        title={waiting ? "申请" + title : state === "running" ? runningToolTitle(title) : title}
+        running={state === "running" && !waiting}
         open={open}
         expandable={expandable}
         keepContentWhenOpen

@@ -16,7 +16,7 @@ export interface NoticeState {
 }
 
 export interface NoticeDeps {
-  get: () => NoticeState & { settings: { notificationsEnabled: boolean; notifyOnApproval: boolean; notifyOnCompletion: boolean; notifyOnlyWhenUnfocused: boolean } | null };
+  get: () => NoticeState & { settings: { notificationsEnabled: boolean; notifyOnApproval: boolean; notifyOnCompletion: boolean; notifyOnlyWhenUnfocused: boolean; notifyShowTaskName?: boolean; notifyOnInterrupt?: boolean; notifyApprovalSound?: boolean } | null };
   set: (partial: Partial<NoticeState> | ((state: NoticeState) => Partial<NoticeState>)) => void;
   dismissToast: (id: string) => void;
   sessionIsBeingViewed: (sessionFile: string | null) => boolean;
@@ -112,11 +112,11 @@ export function createNotices(deps: NoticeDeps) {
     return added;
   };
 
-  const show = (id: string, title: string, body: string, onClick?: () => void): boolean => {
+  const show = (id: string, title: string, body: string, onClick?: () => void, silent?: boolean): boolean => {
     closeSystemNotification(id);
     let notification: Notification;
     try {
-      notification = new Notification(redactSensitiveText(title), { body: redactSensitiveText(body), tag: id });
+      notification = new Notification(redactSensitiveText(title), { body: redactSensitiveText(body), tag: id, ...(silent === undefined ? {} : { silent }) });
     } catch {
       // An embedded webview may expose Notification without supporting the constructor.
       return false;
@@ -130,13 +130,18 @@ export function createNotices(deps: NoticeDeps) {
     return true;
   };
 
-  const notify = async (id: string, title: string, body: string, approval = false) => {
+  const notify = async (plan: NotificationPlan) => {
     const settings = deps.get().settings;
     if (!settings?.notificationsEnabled) return;
-    if (approval ? !settings.notifyOnApproval : !settings.notifyOnCompletion) return;
+    const interrupted = plan.draft.kind === "completion" && plan.draft.outcome !== "done";
+    const enabled = plan.requiresApproval ? settings.notifyOnApproval
+      : interrupted ? settings.notifyOnInterrupt ?? settings.notifyOnCompletion : settings.notifyOnCompletion;
+    if (!enabled) return;
     if (settings.notifyOnlyWhenUnfocused && document.hasFocus()) return;
     if (!(await notificationsAllowed())) return;
-    if (show(id, title, body)) void flashTaskbar();
+    const body = settings.notifyShowTaskName && plan.draft.kind === "completion" ? plan.draft.body : plan.osBody;
+    const silent = !plan.requiresApproval || !settings.notifyApprovalSound;
+    if (show(plan.draft.id, plan.osTitle, body, undefined, silent)) void flashTaskbar();
   };
 
   const desktop = async (notice: DesktopNotice): Promise<boolean> => {
@@ -151,7 +156,7 @@ export function createNotices(deps: NoticeDeps) {
   const raise = (plan: NotificationPlan | null) => {
     if (!plan) return;
     if (addNotification(plan.draft)) {
-      void notify(plan.draft.id, plan.osTitle, plan.osBody, plan.requiresApproval);
+      void notify(plan);
     }
   };
 

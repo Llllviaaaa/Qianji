@@ -6,6 +6,11 @@ import { useWorkbenchStore, type WorkbenchState } from "../../store/workbenchSto
 type Owner = WorkbenchState["parkFiles"];
 const values = new WeakMap<Owner, Map<string, unknown>>();
 
+export function forgetPreviewHistory(owner: Owner) {
+  const saved = values.get(owner);
+  for (const key of ["preview:input", "preview:history", "preview:index", "preview:previousUrl"]) saved?.delete(key);
+}
+
 function readValue<T>(owner: Owner, key: string, fallback: T): T {
   const saved = values.get(owner);
   return saved?.has(key) ? saved.get(key) as T : fallback;

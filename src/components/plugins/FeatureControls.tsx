@@ -55,7 +55,8 @@ export function FeatureToggle({ children, ...props }: SwitchProps & { children?:
   );
 }
 
-export function ConfirmRemoval({ name, disabled, onRemove }: {
+export function ConfirmRemoval({ name, disabled, onRemove, showLabel }: {
+  showLabel?: boolean;
   name: string;
   disabled?: boolean;
   onRemove: () => void;
@@ -67,7 +68,7 @@ export function ConfirmRemoval({ name, disabled, onRemove }: {
       <button type="button" className="secondary-button danger" onClick={onRemove}>确认移除</button>
     </div>
   ) : (
-    <button type="button" className="icon-button danger" aria-label={"移除 " + name} title="移除"
-      disabled={disabled} onClick={() => setConfirm(true)}><Trash2 size={15} /></button>
+    <button type="button" className={showLabel ? "secondary-button danger" : "icon-button danger"} aria-label={"移除 " + name} title="移除"
+      disabled={disabled} onClick={() => setConfirm(true)}><Trash2 size={15} />{showLabel && "移除"}</button>
   );
 }

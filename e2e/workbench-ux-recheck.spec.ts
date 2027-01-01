@@ -274,5 +274,6 @@ test("a historical burst shows group and occurrence counts without a current fai
   const overview = app.getByTestId("obs-overview-tab");
   await expect(overview).toContainText("最近 6 组，累计 7 次");
   await overview.getByRole("button", { name: /标为已读/ }).click();
-  await expect(pill).not.toContainText("历史未读");
+  await expect(pill).toHaveCount(0);
+  await expect(overview).toContainText("最近 6 组，累计 7 次");
 });

@@ -6,10 +6,12 @@ import { Check, ChevronDown, RotateCcw } from "lucide-react";
 import { describeError } from "../../lib/errors";
 import { pluginClient } from "../../lib/pluginClient";
 import { queryKeys } from "../../lib/queries";
-import { configProblem, hasPrivateConfig, hasRenderableConfigSchema, PluginConfigSchemaForm } from "./PluginConfigSchemaForm";
+import { SettingsGroups } from "./SettingsGroups";
+import { configProblem, hasPrivateConfig, hasRenderableConfigSchema } from "./PluginConfigSchemaForm";
 import { pluginOutcome } from "./pluginOutcomes";
 import { FeaturePreview } from "./FeaturePreview";
-import { promptIssue, QuickPromptsEditor } from "./QuickPromptsEditor";
+import { promptIssue } from "./quickPromptRows";
+import { QuickPromptsEditor } from "./QuickPromptsEditor";
 
 type Config = Record<string, unknown>;
 
@@ -126,12 +128,19 @@ export function PluginCardDrawer({ plugin, cwd, busy, advancedOnly, stale, saveB
         if (dirty && value && !problem && !locked && !resetting) save.mutate(value);
       }}>
       {graphical && schema && <>
-        {!external && <FeaturePreview id={plugin.id} value={value ?? plugin.config ?? {}} schema={schema} />}
+        {!external && plugin.id !== "smart-rewind" && <FeaturePreview id={plugin.id} value={value ?? plugin.config ?? {}} schema={schema} />}
         {prompt ? <QuickPromptsEditor schema={schema} disabled={locked || !value} value={value ?? plugin.config ?? {}}
-          change={next => edit(stringify(next))} /> : <PluginConfigSchemaForm pluginId={plugin.id} schema={schema} value={value ?? plugin.config ?? {}}
+          dirty={dirty} conflict={conflict} stale={stale} error={error || undefined} reload={discard}
+          retry={() => void client.invalidateQueries({ queryKey: queryKeys.plugins(cwd) })}
+          change={next => edit(stringify(next))} commit={(next, done) => {
+            if (!locked && !stale && !conflict && !promptIssue(next) && !configProblem(schema, next)) {
+              save.mutate(next, { onSuccess: () => done() });
+            }
+          }} /> : <SettingsGroups builtin={!external} pluginId={plugin.id} schema={schema} value={value ?? plugin.config ?? {}}
           disabled={locked || !value} showErrors={dirty}
           pickDirectory={workspace ? () => workspace.pickFolder({ select: false }) : undefined}
           onChange={next => edit(stringify(next))} />}
+        {!external && plugin.id === "smart-rewind" && <FeaturePreview id={plugin.id} value={value ?? plugin.config ?? {}} schema={schema} />}
       </>}
       {graphical ? (
         <details className="qj-feature-more" onToggle={event => { if (!event.currentTarget.open) setRevealed(false); }}>

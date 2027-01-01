@@ -14,6 +14,7 @@ function Modal({ title, dismiss, children }: { title: string; dismiss: () => voi
   return (
     <dialog
       ref={ref}
+      data-contain-focus="true" data-escape-layer
       className="schedule-dialog"
       aria-label={title}
       onCancel={(event) => { event.preventDefault(); event.stopPropagation(); dismiss(); }}

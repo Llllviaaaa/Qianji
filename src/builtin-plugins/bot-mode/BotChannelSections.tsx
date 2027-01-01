@@ -1,3 +1,4 @@
+import { Check, CircleHelp, Eye, EyeOff, LockKeyhole } from "lucide-react";
 import { useId, useState } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import { Switch } from "@qianji/client-primitives";
@@ -6,7 +7,7 @@ import { connectorRoute } from "./botConnectorPlugins";
 import { useConnectorBack } from "./ConnectorDraft";
 import { closeBotConnectorDrilldown } from "./botUiActions";
 import { ConnectorBrandIcon } from "./BotConnectorLogos";
-import { useBotController, useBotSnapshot, useBotUiState } from "./botStore";
+import { openBotConnector, useBotController, useBotSnapshot, useBotUiState } from "./botStore";
 import { resolveBotMailStatus } from "./botMailStatus";
 
 type Props = { readonly ctx?: Context };
@@ -43,34 +44,54 @@ function webhookIssue(value: string): string {
 export function FeishuChannel({ ctx }: Props) {
   const ctrl = useBotController(ctx);
   const im = useBotSnapshot().connectorConfigs.meetingsIm;
-  const { focused, editing, toggle, busy } = useChannelEditor("feishu");
+  const { focused, busy, back } = useChannelEditor("feishu");
+  const [show, reveal] = useState(false);
+  const [review, setReview] = useState(false);
   const [feishuUrl, setFeishuUrl] = useState("");
   const hint = useId();
   const [checked, setChecked] = useState<"saved" | "failed" | null>(null);
   const feishuConnected = im.feishuEnabled && Boolean(im.hasFeishuWebhook);
   const issue = webhookIssue(feishuUrl.trim());
+  const step = checked === "saved" ? 3 : review ? 2 : 1;
 
   return (
     <div className="qj-conn-section-card" data-settings-dirty={!!feishuUrl || undefined}>
-      <div className="qj-bset-row-top">
+      {!focused && <div className="qj-bset-row-top">
         <div className="qj-bset-channel-meta">
           <ConnectorBrandIcon id="feishu" size={36} />
           <div>
-            {!focused && <div className="qj-conn-row-name">飞书机器人</div>}
+            <div className="qj-conn-row-name">飞书机器人</div>
             <div className="qj-conn-row-sub">通过群机器人同步日报。发送前由你批准，不会读取群聊。</div>
-            {feishuConnected && <span className="qj-channel-state">已保存地址</span>}
           </div>
         </div>
-        {!focused && <button type="button" className="qj-bset-btn soft sm" aria-expanded={editing} onClick={toggle}>
-          {editing ? "收起" : feishuConnected ? "管理" : "绑定"}
-        </button>}
-      </div>
-      {editing && (
-        <div className="qj-conn-form">
+        {feishuConnected && <span className="qj-channel-state">已保存地址</span>}
+        <button type="button" className="qj-bset-btn soft sm"
+          data-settings-field="channel-feishu" data-channel-editor onClick={() => openBotConnector(connectorRoute("feishu"), "channels")}>
+          {feishuConnected ? "管理" : "连接"}
+        </button>
+      </div>}
+      {focused && (
+        <div className="qj-conn-form qj-robot-setup">
+          <ol aria-label="连接步骤">
+            {["填写地址", "确认配置", "保存结果"].map((label, i) => (
+              <li key={label} aria-current={i + 1 === step ? "step" : undefined}>
+                <span>{step > i + 1 ? <Check size={15} /> : i + 1}</span>{label}
+              </li>
+            ))}
+          </ol>
+          {step === 1 && <>
+          <div className="qj-robot-intro">
+            <h2>群机器人地址</h2>
+            <p>在飞书群中添加自定义机器人，复制它的 Webhook 地址。</p>
+            <details><summary><CircleHelp size={15} />查看配置指南</summary>
+              在飞书桌面端打开目标群，进入群设置中的群机器人，添加自定义机器人。复制完整地址，包含 hook 后的标识。地址相当于凭证，请勿分享。
+            </details>
+          </div>
           <label className="qj-conn-field">飞书 Webhook 地址
+            <span className="qj-robot-input">
             <input
-              type="password"
-              aria-label="飞书 Webhook 地址" aria-describedby={hint}
+              type={show ? "text" : "password"}
+              autoFocus aria-label="飞书 Webhook 地址" aria-describedby={hint}
               aria-invalid={Boolean(issue)} disabled={busy} spellCheck={false}
               autoComplete="off"
               placeholder={im.hasFeishuWebhook ? "已保存，留空保留原值" : "https://open.feishu.cn/open-apis/bot/v2/hook/…"}
@@ -78,16 +99,28 @@ export function FeishuChannel({ ctx }: Props) {
               onChange={(e) => { setFeishuUrl(e.target.value); setChecked(null); }}
               className="qj-conn-input mono"
             />
+            <button type="button" aria-label={show ? "隐藏机器人地址" : "显示机器人地址"}
+              onClick={() => reveal(!show)}>{show ? <EyeOff size={16} /> : <Eye size={16} />}</button>
+            </span>
             <span id={hint} className="qj-conn-hint" role={issue ? "alert" : undefined}>
-              {issue || "在飞书群设置中添加自定义机器人，复制它的 Webhook 地址。"}
+              {issue || "机器人只能向对应的群发送消息，不能查看聊天记录。"}
             </span>
           </label>
-          <p className="qj-channel-feedback" role="status">
+          </>}
+          {step === 2 && <div className="qj-robot-intro">
+            <h2>确认机器人地址</h2>
+            <p>目标服务为 {feishuUrl.trim() && !issue ? new URL(feishuUrl.trim()).host : "已保存的群机器人"}。保存后会在本机检查配置。</p>
+          </div>}
+          {step === 3 && <h2>地址已保存</h2>}
+          <p className="qj-channel-feedback" role="status"><LockKeyhole size={15} />
             {checked === "failed" ? "校验未完成，请检查配置后重试。"
               : checked === "saved" ? "已检查本机保存的配置。实际投递将在你批准后进行。"
               : "只检查并保存配置，不会发送测试消息。"}
           </p>
           <div className="qj-bset-end-actions">
+            {step === 3 ? <button type="button" className="qj-bset-btn primary sm" onClick={back}>完成</button> : <>
+            <button type="button" className="qj-bset-btn soft sm" disabled={busy}
+              onClick={() => { if (review) { setReview(false); setChecked(null); } else back(); }}>{review ? "上一步" : "取消"}</button>
             <button
               type="button"
               disabled={busy || !!issue || (!im.hasFeishuWebhook && !feishuUrl.trim())}
@@ -95,15 +128,16 @@ export function FeishuChannel({ ctx }: Props) {
               className="qj-bset-btn primary sm"
               onClick={async () => {
                 setChecked(null);
+                if (!review) { reveal(false); setReview(true); return; }
                 if (!await ctrl.configureBot({
                   meetingsIm: { feishuEnabled: true, ...(feishuUrl.trim() ? { feishuWebhook: feishuUrl.trim() } : {}) },
-                })) return;
+                })) { setChecked("failed"); return; }
                 setFeishuUrl("");
                 setChecked((await ctrl.testConnector("feishu"))?.ok ? "saved" : "failed");
               }}
             >
-              保存并校验
-            </button>
+              {review ? "保存并校验" : "检查地址"}
+            </button></>}
           </div>
         </div>
       )}
@@ -259,7 +293,7 @@ export function ProcessSensor({ ctx }: Props) {
         ))}
         <input
           type="text"
-          aria-label="添加盯守进程名"
+          data-settings-field="bot-watched-process" aria-label="添加盯守进程名"
           placeholder="输入进程名（如 cargo / ffmpeg）回车添加"
           value={procInput}
           onChange={(e) => setProcInput(e.target.value)}

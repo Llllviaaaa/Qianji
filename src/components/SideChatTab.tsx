@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useHostRpcQuery } from "@qianji/client";
+import type { PluginListResult } from "@qianji/protocol";
+import { useEffect, useRef, useState } from "react";
 import { useWorkbenchLayoutStore } from "../store/workbenchLayoutStore";
 import { MessageSquare } from "lucide-react";
 import { sameLocalPath } from "@qianji/protocol";
@@ -39,6 +41,18 @@ function SideChatForThread({ sessionFile, fallbackCwd = "", tabId, visible }: Si
     ?? (state.sessionFile !== null && sameLocalPath(state.sessionFile, sessionFile) ? state.cwd : undefined))
     || fallbackCwd;
 
+  const config = useHostRpcQuery<PluginListResult>("plugin.list", { workspace: cwd }, { enabled: Boolean(cwd && sessionFile) });
+  const preferences = config.data?.plugins.find(item => item.id === "side-chat")?.config;
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!visible || opened.current || config.loading || !sessionFile) return;
+    opened.current = true;
+    const layout = useWorkbenchLayoutStore.getState();
+    if (preferences?.openPosition === "expanded" && !layout.maximizedPaneId && layout.openPanes.includes("side-chat")) {
+      layout.toggleMaximizePane("side-chat");
+    }
+  }, [config.loading, preferences, sessionFile, visible]);
+
   if (!sessionFile || !cwd) {
     return (
       <section className="side-chat-pane" aria-label="侧边聊天" hidden={!visible}>
@@ -53,12 +67,16 @@ function SideChatForThread({ sessionFile, fallbackCwd = "", tabId, visible }: Si
       </section>
     );
   }
+  if (config.loading && !config.data) return <div role="status">正在打开侧边对话…</div>;
   return (
     <SideChatPanel
       chatId={tabId}
       cwd={cwd}
       parentSessionFile={sessionFile}
-      parentModel={parentModel}
+      keepDraft={preferences?.keepDraft !== false}
+      quoteSelection={preferences?.quoteSelection === true}
+      bringBack={typeof preferences?.bringBack === "string" ? preferences.bringBack : "manual"}
+      parentModel={preferences?.modelChoice === "default" ? undefined : parentModel}
       parentThinkingLevel={parentThinkingLevel}
       parentMessageCount={parentMessageCount}
       parentIsStreaming={parentIsStreaming}

@@ -311,8 +311,7 @@ const SidebarThreadList = memo(function SidebarThreadList(props: SidebarThreadDa
             onDelete={state.handleDeleteSession}
           />
         ) : state.groups.length === 0 ? (
-          <div className="sidebar-empty">
-            <span>还没有项目</span>
+          <div className="sidebar-empty qj-empty-projects">
             <button
               type="button"
               className="text-link"

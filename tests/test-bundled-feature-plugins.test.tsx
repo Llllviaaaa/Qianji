@@ -488,8 +488,8 @@ describe("Official bundled feature plugins suite", () => {
     const ids = (slot: string) => slots.getListEntries(slot).map((entry) => entry.id);
     expect(ids("home.quickActions")).toEqual([
       "quick-prompts:architecture",
-      "quick-prompts:bug-hunt",
       "quick-prompts:git-review",
+      "quick-prompts:bug-hunt",
       "quick-prompts:customize",
     ]);
     expect(ids("conversation.message.actions")).toContain("message-actions:assistant");

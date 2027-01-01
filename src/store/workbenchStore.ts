@@ -44,7 +44,7 @@ export interface WorkbenchState extends WorkbenchFileActions {
   activeFileCwd: string | null;
   activeFilePathByWorkspace: Record<string, string | null>;
   previewUrl: string;
-  reviewFocus: { path: string | null; lastTurn?: boolean } | null;
+  reviewFocus: { path: string | null; lastTurn?: boolean; session?: boolean } | null;
   summaryFocus: "overview" | "diagnostics";
   bottomOpen: boolean;
   activeBottomTab: string;
@@ -57,7 +57,7 @@ export interface WorkbenchState extends WorkbenchFileActions {
   toggleRightMaximized: () => void;
   openTab: (tab: string) => void;
   openFilesTab: () => void;
-  openReview: (path?: string, lastTurn?: boolean) => void;
+  openReview: (path?: string, lastTurn?: boolean, session?: boolean) => void;
   openPreview: (url?: string) => void;
   setPreviewUrl: (url: string) => void;
   openSummary: (focus?: "overview" | "diagnostics") => void;
@@ -139,7 +139,7 @@ export const useWorkbenchStore = create<WorkbenchState>((set) => ({
 
   openFilesTab: () => set({ rightOpen: true, activeTab: "files" }),
 
-  openReview: (path, lastTurn) => set({ rightOpen: true, activeTab: "review", reviewFocus: { path: path ?? null, lastTurn } }),
+  openReview: (path, lastTurn, session) => set({ rightOpen: true, activeTab: "review", reviewFocus: { path: path ?? null, lastTurn, session } }),
   openPreview: (url) => set((state) => ({ rightOpen: true, activeTab: "preview", previewUrl: url !== undefined ? url : state.previewUrl })),
   setPreviewUrl: (url) => set({ previewUrl: url }),
   openSummary: (focus = "overview") => set({ rightOpen: true, activeTab: "summary", summaryFocus: focus }),

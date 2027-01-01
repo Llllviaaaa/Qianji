@@ -5,7 +5,7 @@ import type { AppSettings } from "../../types";
 import { FeatureToggle, type UpdatePreference } from "./FeatureControls";
 import { HooksCapabilityDrawer } from "./HooksCapabilityDrawer";
 import { McpCapabilityDrawer } from "./McpCapabilityDrawer";
-import { MemoryEditor } from "./MemoryEditor";
+import { MemoryCollection } from "./MemoryCollection";
 import { SkillsCapabilityDrawer } from "./SkillsCapabilityDrawer";
 import type { Notice } from "./pluginHelpers";
 
@@ -217,13 +217,11 @@ export function CoreCapabilityDrawer({
           各项目都能用到的个人偏好。请勿保存密码、密钥或客户隐私。
         </FeatureToggle>
 
-        <MemoryEditor scope="user" />
         <FeatureToggle field="projectMemoryEnabled" label="项目记忆" checked={form.projectMemoryEnabled}
           onChange={next => onSyncAppSetting("projectMemoryEnabled", next)}>
           只用于当前项目的约定，保存在项目目录的 .qianji/memory.md，分享项目时请留意。
         </FeatureToggle>
-        {trustBanner}
-        <MemoryEditor key={cwd} scope="project" cwd={cwd} />
+        <MemoryCollection key={cwd} cwd={cwd} trustBanner={trustBanner} />
       </div>
     );
   }

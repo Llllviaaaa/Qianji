@@ -232,10 +232,24 @@ pub(crate) fn write_public_settings(settings: &AppSettings) -> Result<(), AppErr
     fs::write(path, raw).map_err(|err| AppError::Io(format!("failed to write settings: {err}")))
 }
 
+// Earlier releases used one preference for both successful and interrupted tasks.
+// Only inherit it when the user has never chosen a separate interruption setting.
+fn decode_saved_settings(raw: &str) -> serde_json::Result<AppSettings> {
+    let mut value: serde_json::Value = serde_json::from_str(raw)?;
+    if let Some(fields) = value.as_object_mut() {
+        if let Some(enabled) = fields.get("notifyOnCompletion").and_then(|v| v.as_bool()) {
+            fields
+                .entry("notifyOnInterrupt")
+                .or_insert(serde_json::Value::Bool(enabled));
+        }
+    }
+    serde_json::from_value(value)
+}
+
 pub(crate) fn load_settings() -> AppSettings {
     let mut settings: AppSettings = fs::read_to_string(settings_path())
         .ok()
-        .and_then(|raw| serde_json::from_str(&raw).ok())
+        .and_then(|raw| decode_saved_settings(&raw).ok())
         .unwrap_or_default();
     let legacy_secrets = collect_mcp_secrets(&settings);
     let mut secrets = match load_mcp_secrets() {
@@ -375,5 +389,33 @@ mod tests {
         );
 
         fs::remove_dir_all(root).expect("cleanup temp dir");
+    }
+}
+
+#[cfg(test)]
+mod notification_preferences {
+    use super::decode_saved_settings;
+
+    #[test]
+    fn respects_legacy_opt_out_and_explicit_overrides() {
+        for (raw, expected) in [
+            ("{}", true),
+            (r#"{"notifyOnCompletion":false}"#, false),
+            (r#"{"notifyOnCompletion":true}"#, true),
+            (
+                r#"{"notifyOnCompletion":false,"notifyOnInterrupt":true}"#,
+                true,
+            ),
+            (
+                r#"{"notifyOnCompletion":true,"notifyOnInterrupt":false}"#,
+                false,
+            ),
+        ] {
+            let loaded = decode_saved_settings(raw).unwrap();
+            assert_eq!(loaded.notify_on_interrupt, expected);
+            let saved = serde_json::to_string(&loaded).unwrap();
+            let again = decode_saved_settings(&saved).unwrap();
+            assert_eq!(again.notify_on_interrupt, expected);
+        }
     }
 }

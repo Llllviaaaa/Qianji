@@ -47,7 +47,7 @@ export function CoreShellRoot(props: SlotComponentProps<CoreRootSlotProps, "root
   const [sidebarSearchActive, setSidebarSearchActive] = useState(false);
 
   const sidebarPinned = navSnap?.sidebarVisible ?? true;
-  const sidebarWidth = navSnap?.sidebarWidth ?? SIDEBAR_BOUNDS.fallback;
+  const storedSidebarWidth = navSnap?.sidebarWidth ?? SIDEBAR_BOUNDS.fallback;
   const settingsOpen = navSnap?.settingsOpen ?? false;
   const hubView = navSnap?.hubView ?? null;
   const draftMode = navSnap?.draftMode ?? true;
@@ -61,6 +61,12 @@ export function CoreShellRoot(props: SlotComponentProps<CoreRootSlotProps, "root
   const bottomOpen = workbenchSnap?.bottomOpen ?? false;
   const layoutScale = themeSnap?.resolvedScale ?? 1;
 
+  // Only adapt the default. User-resized sidebars keep their stored width.
+  const [viewportWidth, setViewportWidth] = useState(() => typeof window === "undefined" ? 1440 : window.innerWidth);
+  const sidebarWidth = storedSidebarWidth === SIDEBAR_BOUNDS.fallback
+    ? Math.round(Math.max(202, Math.min(storedSidebarWidth, (viewportWidth / layoutScale - 216) / 4)))
+    : storedSidebarWidth;
+
   const [isNarrowViewport, setIsNarrowViewport] = useState(() => {
     if (typeof window === "undefined") return false;
     return isCollapsibleNarrowViewport(window.innerWidth, window.innerHeight, layoutScale);
@@ -70,6 +76,7 @@ export function CoreShellRoot(props: SlotComponentProps<CoreRootSlotProps, "root
     if (typeof window === "undefined") return undefined;
     const syncViewport = () => {
       if (window.innerWidth <= 0 || window.innerHeight <= 0) return;
+      setViewportWidth(window.innerWidth);
       setIsNarrowViewport(isCollapsibleNarrowViewport(window.innerWidth, window.innerHeight, layoutScale));
     };
     const raf = typeof window.requestAnimationFrame === "function"

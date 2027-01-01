@@ -112,6 +112,7 @@ export function DiffFileCard({
       <div className="pid-wb-diff-header">
         <button type="button" className="pid-wb-diff-title" aria-expanded={!collapsed} onClick={onToggleCollapse}>
           {collapsed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
+          <FileCode2 size={15} aria-hidden="true" />
           <span className="pid-wb-diff-path" title={path}>
             <span className="pid-wb-diff-basename">{baseName}</span>
             {dirPath !== "" && <span className="pid-wb-diff-dirpath">{dirPath}</span>}

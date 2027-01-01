@@ -1,3 +1,4 @@
+import { useCallback, useSyncExternalStore } from "react";
 import { useFrontendService, type UiMessage } from "@qianji/client";
 import { sameLocalPath, splitAttachedFiles, splitMessageHeaders } from "@qianji/protocol";
 import { CalendarClock, ListRestart } from "lucide-react";
@@ -27,6 +28,15 @@ export function ReusePrompt({ message, sessionFile, cwd }: {
   const composer = useFrontendService("composerService");
   const sessions = useFrontendService("sessionService");
   const navigation = useFrontendService("navigationService");
+  // History can already be visible while the runtime still holds the previous
+  // model. Subscribe only to readiness so streaming never repaints every row.
+  const subscribe = useCallback((notify: () => void) => sessions?.subscribe(notify) ?? (() => {}), [sessions]);
+  const waitingForModel = () => {
+    const current = sessions?.getSnapshot();
+    return current?.connection === "starting" || current?.isSwitchingModel === true
+      || (current?.connection === "running" && current.sessionId === null);
+  };
+  const pending = useSyncExternalStore(subscribe, waitingForModel, waitingForModel);
   const { text, omittedFiles, omittedContext } = reusablePrompt(message.content, Boolean(message.images?.length));
   if (!composer || !sessions || !text) return null;
 
@@ -60,7 +70,7 @@ export function ReusePrompt({ message, sessionFile, cwd }: {
       navigation.showToast(warning, "warning");
       return;
     }
-    if (!active.model || active.isSwitchingModel || active.connection === "starting") {
+    if (!active.model || waitingForModel()) {
       navigation.showToast("请确认当前对话的模型后再设为定时任务。", "warning");
       return;
     }
@@ -78,7 +88,11 @@ export function ReusePrompt({ message, sessionFile, cwd }: {
       <button type="button" className="dshc-action" title="复用提示，追加到输入框" aria-label="复用提示" onClick={reuse}>
         <ListRestart size={15} strokeWidth={1.25} aria-hidden="true" />
       </button>
-      <button type="button" className="dshc-action" title="设为定时任务，先预览再保存" aria-label="设为定时任务" onClick={schedule}>
+      <button
+        type="button" className="dshc-action" disabled={pending}
+        title={pending ? "正在恢复对话模型，稍后可设为定时任务" : "设为定时任务，先预览再保存"}
+        aria-label="设为定时任务" onClick={schedule}
+      >
         <CalendarClock size={15} strokeWidth={1.25} aria-hidden="true" />
       </button>
     </>

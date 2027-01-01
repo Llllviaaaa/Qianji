@@ -1,3 +1,4 @@
+import { SettingsTools } from "../settings/SettingsTools";
 import { useSyncExternalStore } from "react";
 import { ArrowRight, X } from "lucide-react";
 import { useFrontendService, useWorkspaceState } from "@qianji/client";
@@ -67,6 +68,7 @@ function FeatureBody({ cwd, plugin, state, form, update, onClose }: Props & {
   const relatedLink = plugin.tier === "builtin"
     ? <RelatedFeature plugin={plugin} plugins={state.pluginsQuery.data ?? []} />
     : plugin.enabled && <ExtensionPages id={plugin.id} />;
+  const schedule = core && plugin.id === "schedule" && plugin.enabled;
   const toggle = core && plugin.id === "sandbox" ? "启用 Windows 命令沙箱"
     : core && plugin.id === "prompt-context" ? "启用技能和项目上下文"
     : core && plugin.id === "memory" ? "启用记忆功能"
@@ -77,21 +79,31 @@ function FeatureBody({ cwd, plugin, state, form, update, onClose }: Props & {
     : core ? "更改开关后自动保存。"
     : graphical ? "开关立即生效。下方的选项需点击「保存更改」。"
     : "开关立即生效。插件未提供单独的设置表单。";
-  return (
-    <article className="qj-feature" data-feature-id={plugin.id} aria-label={label + "设置"}>
-      {plugin.id === "permission" && plugin.tier === "builtin" && <PermissionPreferences />}
-      {plugin.canDisable !== false && !(core && plugin.id === "hooks" && plugin.enabled) && (
-        <div className="qj-feature-enable">
-          <div>
-            <strong>{toggle}</strong>
-            <small>{plugin.enabled ? help : "已停用。可以先调整选项，重新启用后生效。"}</small>
-          </div>
-          <button type="button" role="switch" aria-label={toggle} aria-checked={plugin.enabled}
+  const headerToggle = (!core && plugin.id !== "permission") || (core && plugin.id === "memory");
+  const showAtEnd = core && ["mcp", "prompt-context"].includes(plugin.id) && plugin.enabled;
+  const EnableLocation = headerToggle ? SettingsTools : "div";
+  const enableSwitch = plugin.canDisable !== false && !(core && plugin.id === "hooks" && plugin.enabled) && (
+        <EnableLocation>
+        <div className="qj-feature-enable" title={help}>
+          {!headerToggle && <div>
+            {schedule ? <h2>定时任务</h2> : <strong>{toggle}</strong>}
+            {!schedule && <small>{plugin.enabled ? help : "已停用。可以先调整选项，重新启用后生效。"}</small>}
+          </div>}
+          <button type="button" role="switch" aria-label={toggle} aria-description={help} aria-checked={plugin.enabled}
             disabled={busy || state.pluginsQuery.isRefetchError || plugin.status === "untrusted"}
             className={"settings-switch" + (plugin.enabled ? " on" : "")}
             onClick={() => switching.request(!plugin.enabled)}><span /></button>
         </div>
-      )}
+        </EnableLocation>
+      );
+  const settingsForm = <PluginCardDrawer plugin={plugin} cwd={cwd} busy={busy} stale={state.pluginsQuery.isRefetchError} advancedOnly={core || !graphical} />;
+  const options = plugin.id === "permission" && plugin.tier === "builtin";
+  return (
+    <article className="qj-feature" data-feature-id={plugin.id} aria-label={label + "设置"}>
+      {plugin.id === "permission" && plugin.tier === "builtin" && <PermissionPreferences form={form} update={update} />}
+
+      {!showAtEnd && !options && enableSwitch}
+      {!plugin.enabled && headerToggle && <p className="qj-paused-hint" role="status">已停用。调整选项并保存后，重新启用即可生效。</p>}
       {state.pluginsQuery.isRefetchError && (
         <div className="plugin-inline-alert error" role="alert">
           <span>刷新失败，已保留当前内容。请重试后再保存。</span>
@@ -122,8 +134,13 @@ function FeatureBody({ cwd, plugin, state, form, update, onClose }: Props & {
           onReconnectMcp={id => state.mcpReconnectMutation.mutate(id)}
           onMcpServersUpdated={state.scheduleMcpRefresh}
           onNotify={state.setNotice} onCloseSettings={onClose} />}
+      {showAtEnd && enableSwitch}
       {!graphical && relatedLink}
-      <PluginCardDrawer plugin={plugin} cwd={cwd} busy={busy} stale={state.pluginsQuery.isRefetchError} advancedOnly={core || !graphical} />
+      {options ? <details className="qj-feature-more qj-permission-options">
+        <summary>审批选项</summary>
+        {enableSwitch}
+        {settingsForm}
+      </details> : settingsForm}
       {graphical && relatedLink}
       {plugin.tier === "builtin" && plugin.enabled && <OpenWorkspaceFeature id={plugin.id} />}
     </article>

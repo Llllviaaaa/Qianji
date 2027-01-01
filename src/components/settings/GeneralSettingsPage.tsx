@@ -49,7 +49,7 @@ export function GeneralPage({ form, update }: { form: AppSettings; update: Updat
   return (
     <>
       <Section title="对话">
-        <Row title="发送消息" description={form.requireCtrlEnter ? "按 Enter 换行。" : "按 Shift + Enter 或 Ctrl + Enter 换行。"}>
+        <Row title="发送消息" description={form.requireCtrlEnter ? "按 Enter 换行。" : "另一组快捷键用于换行。"}>
           <div className="settings-segmented" role="radiogroup" aria-label="发送消息">
             {[false, true].map(modified => (
               <button key={String(modified)} type="button" role="radio" aria-checked={modified === form.requireCtrlEnter}
@@ -60,7 +60,7 @@ export function GeneralPage({ form, update }: { form: AppSettings; update: Updat
             ))}
           </div>
         </Row>
-        <Row title="回复时收到新消息" description="让千机立即考虑补充内容，或等本轮结束后再处理。">
+        <Row title="回复时收到新消息" description="选择让千机立即考虑补充内容，或等本轮结束再处理。">
           <LayoutGroup id="general-followup-seg">
             <div className="settings-segmented" role="radiogroup" aria-label="运行中发送方式">
               {([
@@ -101,7 +101,7 @@ export function GeneralPage({ form, update }: { form: AppSettings; update: Updat
               onClick={() => update("defaultWorkspace", "")}><RotateCcw size={15} /></button>}
           </div>
         </Row>
-        <Row title="默认外部编辑器" description="从千机跳到源代码或在外部打开项目时使用。">
+        <Row title="打开文件的方式" description="在外部打开源文件和项目时使用。">
           <SettingsSelect
             label="默认外部编辑器"
             value={form.defaultFileOpener}

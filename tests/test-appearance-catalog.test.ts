@@ -21,7 +21,7 @@ test("minimalist appearance catalog and theme resolution", () => {
   assert.equal(light.mode, "light");
   assert.equal(light.palette?.app, "#ffffff");
   assert.equal(light.palette?.sidebar, "#f6f7f9");
-  assert.equal(light.palette?.accent, "#1e2026");
+  assert.equal(light.palette?.accent, "#212329");
   assert.ok(light.palette);
   const lightVars = buildThemeCssVariables(light.palette);
   assert.equal(lightVars["--qj-bg-app"], "#ffffff");
@@ -31,9 +31,9 @@ test("minimalist appearance catalog and theme resolution", () => {
   const dark = resolveAppearanceTheme(BUILTIN_APPEARANCE_CATALOG, "dark", false);
   assert.equal(dark.id, "dark");
   assert.equal(dark.mode, "dark");
-  assert.equal(dark.palette?.app, "#1c1d21");
-  assert.equal(dark.palette?.sidebar, "#161719");
-  assert.equal(dark.palette?.accent, "#f2f3f5");
+  assert.equal(dark.palette?.app, "#1b1d21");
+  assert.equal(dark.palette?.sidebar, "#15171a");
+  assert.equal(dark.palette?.accent, "#f1f2f5");
 
   const systemLight = resolveAppearanceTheme(BUILTIN_APPEARANCE_CATALOG, "system", false);
   assert.equal(systemLight.mode, "light");
@@ -41,7 +41,7 @@ test("minimalist appearance catalog and theme resolution", () => {
 
   const systemDark = resolveAppearanceTheme(BUILTIN_APPEARANCE_CATALOG, "system", true);
   assert.equal(systemDark.mode, "dark");
-  assert.equal(systemDark.palette?.app, "#1c1d21");
+  assert.equal(systemDark.palette?.app, "#1b1d21");
 
   const userTheme: AppearanceThemeDefinition = {
     id: "slate-custom",

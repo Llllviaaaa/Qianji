@@ -6,6 +6,7 @@ test("one desktop installation opens a standalone Bot connector, configures it a
   await app.setViewportSize({ width: 1360, height: 850 });
   await app.getByRole("button", { name: "扩展插件", exact: true }).click();
   await app.getByRole("button", { name: "插件市场", exact: true }).click();
+  await app.getByRole("button", { name: "更多市场操作" }).click();
   await app.getByRole("button", { name: "从其他来源安装" }).click();
   const install = app.getByRole("dialog", { name: "安装插件" });
   await install.getByLabel("本地插件目录路径").fill(resolve("examples/plugins/work-journal"));

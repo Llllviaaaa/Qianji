@@ -9,6 +9,7 @@ import {
   Eye,
   FileCode2,
   FolderOpen,
+  GitCompareArrows,
   MessageSquarePlus,
   PanelLeft,
   RefreshCw,
@@ -21,7 +22,8 @@ import { WorkbenchMenu } from "../../builtin-plugins/core-workbench/WorkbenchMen
 import { useFileActions } from "../WorkspaceOpeners";
 import { agent } from "../../lib/agent";
 import { describeError } from "../../lib/errors";
-import { resolveWorkspacePath } from "../../lib/workspaceEditors";
+import { useWorkbenchPaneAvailable } from "../../kernel/runtime/featureSlotQueries";
+import { relativeWorkspacePath, resolveWorkspacePath } from "../../lib/workspaceEditors";
 import { useAppStore } from "../../store";
 import { useWorkbenchLayoutStore } from "../../store/workbenchLayoutStore";
 import {
@@ -51,6 +53,8 @@ export function CodeEditorTab({ cwd, unifiedTabs, onAddToChat }: CodeEditorTabPr
   const preferredPath = useWorkbenchStore((state) => resolveWorkspaceActiveFilePath(state, cwd));
   const sessionFile = useAppStore((state) => state.sessionFile);
   const fileActions = useFileActions();
+  const canReview = useWorkbenchPaneAvailable("review");
+  const git = useAppStore(state => state.git);
   const inTauri = isTauriDesktop();
   useSyncExternalStore(
     (listener) => clientSlotsRegistry.subscribe(listener),
@@ -117,7 +121,11 @@ export function CodeEditorTab({ cwd, unifiedTabs, onAddToChat }: CodeEditorTabPr
 
   const handleSave = useCallback(async () => {
     if (!activeFile || !effectiveFileCwd) return;
+    const owner = useWorkbenchStore.getState().parkFiles;
     const saved = await useWorkbenchStore.getState().saveFile(effectiveFileCwd, activeFile.path);
+    if (saved && owner === useWorkbenchStore.getState().parkFiles) {
+      window.dispatchEvent(new CustomEvent("qj:local-preview-saved", { detail: effectiveFileCwd }));
+    }
     if (saved) {
       setPreviewNonce((n) => n + 1);
       useAppStore.getState().showToast(`已保存 ${activeFile.path.split(/[\\/]/).pop() ?? activeFile.path}`, "info");
@@ -208,6 +216,9 @@ export function CodeEditorTab({ cwd, unifiedTabs, onAddToChat }: CodeEditorTabPr
     useWorkbenchStore.getState().setFileViewMode(activeFile.path, mode, effectiveFileCwd);
   };
 
+  const path = relativeWorkspacePath(effectiveFileCwd, activeFile.path).replaceAll("\\", "/");
+  const directory = path.slice(0, Math.max(0, path.lastIndexOf("/"))).split("/").join("  /  ");
+  const hasDiff = canReview && git?.isRepository && git.files.some(file => file.path.replaceAll("\\", "/") === path);
   return (
     <div className="pid-wb-pane">
       {!unifiedTabs && <div
@@ -259,7 +270,9 @@ export function CodeEditorTab({ cwd, unifiedTabs, onAddToChat }: CodeEditorTabPr
           aria-label={treeLabel} aria-expanded={treeOpen} onClick={() => useWorkbenchLayoutStore.getState().toggleFileDrawer()}>
           <PanelLeft size={15} />
         </button>}
-        <span className="pid-wb-filepath" title={activeFile.path}>{activeFile.path}</span>
+        <span className="pid-wb-filepath" title={activeFile.path}>{unifiedTabs ? directory || "项目根目录" : activeFile.path}</span>
+        {hasDiff && <button type="button" className="pid-wb-btn small qj-file-compare" title="对比已保存的改动"
+          onClick={() => useWorkbenchStore.getState().openReview(path)}><GitCompareArrows size={14} /><span>对比</span></button>}
         {onAddToChat && <button type="button" className="pid-wb-icon-btn" title="在主对话中引用此文件"
           aria-label="在主对话中引用此文件" onClick={() => onAddToChat(activeFile.path)}>
           <MessageSquarePlus size={14} />

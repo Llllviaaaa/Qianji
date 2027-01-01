@@ -213,7 +213,7 @@ export function PluginConfigSchemaForm({
         const text = typeof current === "string" ? current : "";
         const index = options?.indexOf(current) ?? -1;
         return (
-          <div key={key} className={`plugin-schema-field${long ? " is-wide" : ""}`}>
+          <div key={key} data-config-key={key} className={`plugin-schema-field${long ? " is-wide" : ""}`}>
             <div className="plugin-schema-copy">
               <label htmlFor={id}>{label}{required && <span>必填</span>}</label>
               {(hint || error) && <small id={id + "-hint"}>

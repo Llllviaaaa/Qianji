@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { Bell, Search, X } from "lucide-react";
+import { Bell, RotateCcw, Search, X } from "lucide-react";
+import { SettingsTools } from "./SettingsTools";
 import type { AppSettings } from "../../types";
-import { DEFAULTS, Row, Section, SettingsSwitch, ShortcutRecorder, type Update } from "./settingsPrimitives";
+import { DEFAULTS, Row, Section, SettingsSelect, SettingsSwitch, ShortcutRecorder, type Update } from "./settingsPrimitives";
 
 interface Preferences {
   form: AppSettings;
@@ -38,10 +39,10 @@ export function ShortcutsPage({ form, update }: Preferences) {
         <input type="search" value={query} aria-label="搜索操作或按键" placeholder="搜索操作或按键"
           onChange={event => search(event.target.value)} />
       </label>
-      <button type="button" className="secondary-button" disabled={!modified.length} onClick={() => {
+      <SettingsTools><button type="button" className="secondary-button" disabled={!modified.length} onClick={() => {
         warn("");
         modified.forEach(([key]) => update(key, DEFAULTS[key]));
-      }}>全部恢复默认</button>
+      }}><RotateCcw size={15} />恢复默认</button></SettingsTools>
     </div>
     {error && <p className="qj-settings-warning" role="alert">{error}</p>}
     <div className="qj-shortcuts-head"><span>操作</span><span>快捷键</span></div>
@@ -55,7 +56,7 @@ export function ShortcutsPage({ form, update }: Preferences) {
           if (!conflict) update(key, next);
         }} />
       </Row>)}
-      {other.map(([title, keys]) => <Row key={keys} title={title}><kbd title="固定快捷键">{keys}</kbd></Row>)}
+      {other.map(([title, keys]) => <Row key={keys} title={title}><span className="qj-shortcut-fixed" title="固定快捷键">{keys.split("+").map(k => <kbd key={k}>{k}</kbd>)}</span></Row>)}
     </div>
     {!visible.length && !other.length && <p role="status">没有找到这个操作或按键。</p>}
   </section>;
@@ -69,29 +70,45 @@ export function NotificationsPage({ form, update }: Preferences) {
         <SettingsSwitch label="允许桌面通知" checked={form.notificationsEnabled}
           onChange={value => update("notificationsEnabled", value)} />
       </Row>
-      {form.notificationsEnabled && <Row title="仅在后台时提醒" description="正在使用千机时，减少额外的弹窗。">
-        <SettingsSwitch label="仅在后台时提醒" checked={form.notifyOnlyWhenUnfocused}
-          onChange={value => update("notifyOnlyWhenUnfocused", value)} />
-      </Row>}
+      {form.notificationsEnabled && <>
+        <Row title="通知内容" description="隐藏任务名称时，桌面通知只显示状态。">
+          <SettingsSelect label="通知内容" value={form.notifyShowTaskName ? "name" : "status"}
+            options={[{ value: "status", label: "仅显示状态" }, { value: "name", label: "任务名称和状态" }]}
+            onChange={value => update("notifyShowTaskName", value === "name")} />
+        </Row>
+        <Row title="提示音" description="仅在需要你确认操作时播放，受系统通知设置影响。">
+          <SettingsSwitch label="提示音" checked={form.notifyApprovalSound === true}
+            onChange={value => update("notifyApprovalSound", value)} />
+        </Row>
+      </>}
     </Section>
     {form.notificationsEnabled && <Section title="何时提醒我">
       <Row title="需要我确认" description="例如，千机需要你授权执行一条命令。">
         <SettingsSwitch label="需要我确认" checked={form.notifyOnApproval}
           onChange={value => update("notifyOnApproval", value)} />
       </Row>
-      <Row title="任务已完成" description="任务结束后通知你查看结果。">
+      <Row title="任务已完成" description="任务成功结束后通知你查看结果。">
         <SettingsSwitch label="任务已完成" checked={form.notifyOnCompletion}
           onChange={value => update("notifyOnCompletion", value)} />
       </Row>
+      <Row title="任务中断" description="连接失败、任务停止或遇到错误时通知我。">
+        <SettingsSwitch label="任务中断" checked={form.notifyOnInterrupt ?? form.notifyOnCompletion}
+          onChange={value => update("notifyOnInterrupt", value)} />
+      </Row>
     </Section>}
     <div className="qj-notice-preview">
+      <span><Bell size={17} />查看一条示例通知</span>
       <button type="button" className="secondary-button" aria-expanded={preview}
-        onClick={() => show(!preview)}><Bell size={15} />预览通知</button>
+        onClick={() => show(!preview)}>预览通知</button>
       {preview && <div role="status">
         <span className="dsh-claude-brand-mark" aria-hidden />
-        <span><strong>千机 · 示例</strong>{form.notifyOnApproval ? "有一项操作需要你确认" : "任务已完成，点击查看结果"}</span>
+        <span><strong>千机 · 示例</strong>{!form.notifyOnApproval && form.notifyShowTaskName && "整理项目 · "}{form.notifyOnApproval ? "有一项操作需要你确认" : "任务已完成，点击查看结果"}</span>
         <button type="button" aria-label="关闭示例" onClick={() => show(false)}><X size={15} /></button>
       </div>}
     </div>
+    {form.notificationsEnabled && <Row title="仅在后台时提醒" description="正在使用千机时，减少额外的弹窗。">
+      <SettingsSwitch label="仅在后台时提醒" checked={form.notifyOnlyWhenUnfocused}
+        onChange={value => update("notifyOnlyWhenUnfocused", value)} />
+    </Row>}
   </>;
 }

@@ -8,6 +8,7 @@ const catalog = process.env.QIANJI_E2E_MARKET_INDEX ?? "";
 async function visit(app: Page) {
   await app.getByRole("button", { name: "扩展插件", exact: true }).click();
   await app.getByRole("button", { name: "插件市场", exact: true }).click();
+  await app.getByRole("button", { name: "更多市场操作" }).click();
 }
 
 test("favorites survive a reload, and browsing sources is independent of installing", async ({ app }) => {

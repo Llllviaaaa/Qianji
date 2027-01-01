@@ -1,7 +1,7 @@
 import type { Context } from "@deepseek-ai/cordis";
 import type { ReactNode } from "react";
 import { openSettingsPage } from "@qianji/client";
-import { Search, GitCompare, Settings2, Sparkles, Zap } from "lucide-react";
+import { ScanSearch, GitPullRequest, SlidersHorizontal, Sparkles, Zap } from "lucide-react";
 
 export const name = "quick-prompts";
 export const inject = ["slots", "styles"];
@@ -16,7 +16,12 @@ export interface QuickPromptsConfig {
   architecturePrompt?: string;
   bugPrompt?: string;
   reviewPrompt?: string;
-  extraPrompts?: { label: string; prompt: string }[];
+  architectureLabel?: string;
+  bugLabel?: string;
+  reviewLabel?: string;
+  promptOrder?: string[];
+  customEnabled?: boolean;
+  extraPrompts?: { label: string; prompt: string; enabled?: boolean }[];
 }
 
 const ARCH_PROMPT = "梳理当前项目的核心目录架构，指出值得优先优化的模块。";
@@ -27,14 +32,18 @@ export function apply(ctx: Context, rawConfig: QuickPromptsConfig = {}): void {
   const customText = (value: unknown, fallback = "") => typeof value === "string" && value.trim() ? value.trim() : fallback;
   const sendImmediately = rawConfig.sendImmediately === true;
   const addStarter = (id: string, order: number, label: string, icon: ReactNode, prompt: string) => {
+    const ordering = Array.isArray(rawConfig.promptOrder) ? rawConfig.promptOrder : [];
+    const sequence = ordering.indexOf(id);
+    const position = sequence < 0 ? ordering.length + order : sequence;
     ctx.slots.register("home.quickActions", {
       id: `quick-prompts:${id}`,
-      order,
+      order: position,
       component: ({ prefillComposer, sendPrompt, quickChat }) => quickChat && !id.startsWith("custom") ? null : (
         <button
           type="button"
           className="dsh-home-starter-pill"
           data-command={id}
+          style={{ order: position }}
           title={(id.startsWith("custom") ? label + "\n" : "") + (sendImmediately ? "直接发送\n" : "添加到输入框\n") + prompt}
           onClick={() => (sendImmediately ? sendPrompt : prefillComposer)(prompt)}
         >
@@ -47,25 +56,27 @@ export function apply(ctx: Context, rawConfig: QuickPromptsConfig = {}): void {
   };
 
   if (rawConfig.showArchitecture === true) {
-    addStarter("architecture", 10, "梳理项目架构", <Search size={15} strokeWidth={1.8} />, customText(rawConfig.architecturePrompt, ARCH_PROMPT));
+    addStarter("architecture", 10, customText(rawConfig.architectureLabel, "梳理项目结构"), <ScanSearch size={16} strokeWidth={1.8} />, customText(rawConfig.architecturePrompt, ARCH_PROMPT));
   }
   if (rawConfig.showBugHunt === true) {
-    addStarter("bug-hunt", 20, "排查潜在缺陷", <Sparkles size={13} strokeWidth={1.8} />, customText(rawConfig.bugPrompt, BUG_PROMPT));
+    addStarter("bug-hunt", 35, customText(rawConfig.bugLabel, "排查潜在缺陷"), <Sparkles size={13} strokeWidth={1.8} />, customText(rawConfig.bugPrompt, BUG_PROMPT));
   }
   if (rawConfig.showGitReview === true) {
-    addStarter("git-review", 30, "审查未提交变更", <GitCompare size={15} strokeWidth={1.8} />, customText(rawConfig.reviewPrompt, GIT_PROMPT));
+    addStarter("git-review", 20, customText(rawConfig.reviewLabel, "审查未提交的更改"), <GitPullRequest size={16} strokeWidth={1.8} />, customText(rawConfig.reviewPrompt, GIT_PROMPT));
   }
 
   const customLabel = typeof rawConfig.customLabel === "string" ? rawConfig.customLabel.trim() : "";
   const customPrompt = typeof rawConfig.customPrompt === "string" ? rawConfig.customPrompt.trim() : "";
-  const hasCustom = customLabel !== "" && customPrompt !== "";
+  const hasCustom = customLabel !== "" && customPrompt !== "" && rawConfig.customEnabled !== false;
   if (hasCustom) {
     addStarter("custom", 40, customLabel, <Zap size={13} strokeWidth={1.8} />, customPrompt);
   }
 
   const extra = Array.isArray(rawConfig.extraPrompts) ? rawConfig.extraPrompts : [];
-  const ready = extra.filter(row => customText(row?.label) && customText(row?.prompt));
-  ready.forEach((row, i) => {
+  let visible = 0;
+  extra.forEach((row, i) => {
+    if (!customText(row?.label) || !customText(row?.prompt) || row?.enabled === false) return;
+    visible++;
     addStarter(`custom-${i + 1}`, 41 + i, row.label.trim(), <Zap size={13} strokeWidth={1.8} />, row.prompt.trim());
   });
 
@@ -96,9 +107,10 @@ export function apply(ctx: Context, rawConfig: QuickPromptsConfig = {}): void {
   `, "quick-prompts");
   ctx.slots.register("home.quickActions", {
     id: "quick-prompts:customize",
-    order: 50 + ready.length,
+    order: 10000,
     component: ({ quickChat }) => {
-      const hasStarters = hasCustom || ready.length > 0 || (!quickChat &&
+      if (quickChat && !hasCustom && visible === 0) return null;
+      const hasStarters = hasCustom || visible > 0 || (!quickChat &&
         (rawConfig.showArchitecture || rawConfig.showBugHunt || rawConfig.showGitReview));
       const label = hasStarters ? "自定义首页快捷指令" : "添加快捷指令";
       return (
@@ -109,7 +121,7 @@ export function apply(ctx: Context, rawConfig: QuickPromptsConfig = {}): void {
           title={label}
           onClick={() => openSettingsPage("plugin:feature:active:quick-prompts")}
         >
-          <Settings2 size={14} aria-hidden="true" />
+          <SlidersHorizontal size={16} aria-hidden="true" />
           {hasStarters ? "自定义" : label}
         </button>
       );

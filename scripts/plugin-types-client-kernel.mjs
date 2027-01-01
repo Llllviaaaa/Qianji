@@ -101,7 +101,7 @@ export interface CoreSlotMap {
   "workbench.inspector.sections": SlotSpec<{ readonly cwd?: string; readonly sessionFile?: string | null }, "list", "session-maybe">;
   "workbench.bottom.tabs": SlotSpec<{ readonly cwd?: string; readonly sessionFile?: string | null; readonly tabId: string; readonly active: boolean }, "keyed", "session-maybe">;
   "settings.shell": SlotSpec<{ readonly open?: boolean; readonly page?: string; readonly cwd?: string; readonly sessionFile?: string | null; readonly onClose?: () => void; readonly onSelectPage?: (page: string) => void }, "single", "root">;
-  "settings.pages": SlotSpec<{ readonly cwd?: string; readonly sessionFile?: string | null; readonly page: string; readonly closeSettings: () => void }, "keyed", "root">;
+  "settings.pages": SlotSpec<{ readonly renderActions?: (children: ReactNode) => ReactNode; readonly cwd?: string; readonly sessionFile?: string | null; readonly page: string; readonly closeSettings: () => void }, "keyed", "root">;
   "settings.sections": SlotSpec<{ readonly cwd?: string; readonly sessionFile?: string | null; readonly page: string; readonly closeSettings: () => void }, "list", "root">;
   "hub.pages": SlotSpec<{ readonly cwd?: string; readonly sessionFile?: string | null; readonly pageId: string; readonly onClose?: () => void }, "keyed", "root">;
 }
@@ -112,6 +112,7 @@ export interface SlotMap extends CoreSlotMap {
   "webPreview.review": SlotSpec<
     {
       readonly sessionKey: string;
+      readonly renderCaptureAction?: (request: () => void) => ReactNode;
       readonly activeUrl: string;
       readonly viewport: "responsive" | "mobile" | "desktop";
       readonly snapshot: {

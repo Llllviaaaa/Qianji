@@ -2,6 +2,7 @@
  * Settings modal host and default `settings.shell` implementation for `core-settings`
  * (`src/builtin-plugins/core-settings/CoreSettingsShell.tsx`).
  */
+import { createPortal } from "react-dom";
 import {
   useCallback,
   useEffect,
@@ -20,8 +21,6 @@ import {
   Settings2,
   Cpu,
   Layers,
-  Maximize2,
-  Minimize2,
   Palette,
   SlidersHorizontal,
   X,
@@ -194,6 +193,18 @@ export function CoreSettingsShell({
       const control = Array.from(page.querySelectorAll<HTMLElement>("[data-settings-field]"))
         .find(element => element.dataset.settingsField === destination.field);
       if (!control) return false;
+      if (destination.page === "bot:channels" && destination.field === "channel-feishu"
+        && control instanceof HTMLButtonElement && control.hasAttribute("data-channel-editor")) {
+        if (control.disabled) return false;
+        control.click();
+        return true;
+      }
+      // Search jumps to the actual input even when the owner starts folded.
+      let folded = control.closest("details:not([open])");
+      while (folded instanceof HTMLDetailsElement) {
+        folded.open = true;
+        folded = folded.parentElement?.closest("details:not([open])") ?? null;
+      }
       control.scrollIntoView({ block: "center" });
       control.focus({ preventScroll: true });
       // Lazy settings can appear above an extension after its heading has received focus.
@@ -289,7 +300,10 @@ export function CoreSettingsShell({
     return contributedSettings(registry.getEntries("settings.pages"));
   }, [registry, registryVersion]);
 
-  const featureNav = useFeaturePages(resolvedCtx, cwd, extensionNav, open);
+  const { entries: featureNav, loading: indexing } = useFeaturePages(resolvedCtx, cwd, extensionNav, open);
+  const [results, setResults] = useState<HTMLDivElement | null>(null);
+  const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null);
+  const renderActions = useCallback((children: ReactNode) => toolbar && createPortal(children, toolbar), [toolbar]);
   if (!open) return null;
 
   const strippedRequested = pluginSettingsPageId(requestedPage);
@@ -302,9 +316,9 @@ export function CoreSettingsShell({
     (strippedRequested !== undefined
       ? allNavItems.find((item) => item.id === strippedRequested)
       : allNavItems.find((item) => item.id === `plugin:${requestedPage}`)) ??
-    (isFeaturePage(requestedPage) ? { id: requestedPage, heading: "功能设置", subtitle: "", wide: false } : allBuiltinMeta[0]);
+    (isFeaturePage(requestedPage) ? { id: requestedPage, heading: "功能设置", subtitle: "", wide: false, contributedBy: activeOwner } : allBuiltinMeta[0]);
   const shownPage = activeMeta?.id ?? "general";
-  const isWideGrid = activeMeta?.wide === true;
+  const isWideGrid = shownPage === "plugins" || (activeMeta?.wide === true && shownPage !== "providers");
   const isPage = displayMode === "page";
   const { top, bots, advanced } = buildSettingsGroups(allNavItems);
   const primary = top.find(item => item.id === shownPage);
@@ -314,6 +328,16 @@ export function CoreSettingsShell({
     const go = () => { setDestination(undefined); selectNow(id); };
     if (!confirmLeave(go)) go();
   };
+
+  const summaries: Record<string, string> = {
+    "分身": "为不同的工作保存独立的模型、偏好和可用工具。",
+    "自动化": "按时间自动执行任务。运行时请保持电脑和千机开启。",
+    "消息渠道": "连接聊天工具和邮箱，设置消息的接收与发送方式。",
+    "技能": "把常用的工作步骤保存成技能，在对话里输入 / 即可使用。",
+    "MCP 服务": "连接外部工具，让千机能查文档、读项目资料或操作其他应用。",
+  };
+  const grouped = ["web-preview", "code-review", "side-chat", "smart-rewind"].includes(activeMeta?.contributedBy ?? "");
+  const summary = primary ? summaries[primary.heading] : grouped ? undefined : activeMeta?.subtitle;
 
   return (
     <div
@@ -333,10 +357,13 @@ export function CoreSettingsShell({
       >
         <CoreSettingsNav
           isPage={isPage}
+          toggleMode={toggleDisplayMode}
           shownPage={fromPlugins && !primary ? "plugins" : shownPage}
           shortcutLabel={themeState?.shortcutSettings ?? "Ctrl+,"}
           builtinNav={builtinNav}
           extensionNav={featureNav}
+          results={results}
+          indexing={indexing}
           searchOnly={allBuiltinMeta.filter(item => item.id === "slots")}
           onSelectPage={(next, field) => {
             const go = () => {
@@ -363,7 +390,8 @@ export function CoreSettingsShell({
             离开此页会丢失尚未保存的内容。
           </Dialog>
         )}
-        <main className="settings-content">
+        <main className="settings-content" data-preference={shownPage} data-detail={!primary || fromPlugins || undefined}>
+          <div className="qj-settings-find" ref={setResults} />
           <header className="settings-stage-header">
             <div className={`settings-stage-header-inner ${isWideGrid ? "is-wide" : ""}`}>
               <div className="settings-header-titles">
@@ -374,8 +402,8 @@ export function CoreSettingsShell({
                   </button>
                 )}
                 <h1>{primary?.heading ?? activeMeta?.heading ?? "设置"}</h1>
-                {!primary && activeMeta?.subtitle && (
-                  <p className="settings-header-sub">{activeMeta.subtitle}</p>
+                {summary && (
+                  <p className="settings-header-sub">{summary}</p>
                 )}
               </div>
               <div className="settings-header-actions">
@@ -383,16 +411,7 @@ export function CoreSettingsShell({
                   <button type="button" className="secondary-button" data-settings-destination="bot:connectors"
                     onClick={() => jump("bot:connectors")}>管理连接器</button>
                 )}
-                <button
-                  type="button"
-                  className="settings-mode-toggle-btn"
-                  onClick={toggleDisplayMode}
-                  title={isPage ? "切换为居中弹窗展示" : "切换为独立页面展示"}
-                  aria-label={isPage ? "切换为居中弹窗" : "切换为独立页面"}
-                >
-                  {isPage ? <Minimize2 size={13} strokeWidth={1.9} /> : <Maximize2 size={13} strokeWidth={1.9} />}
-                  <span>{isPage ? "弹窗视图" : "页面视图"}</span>
-                </button>
+                <div className="qj-page-tools" ref={setToolbar} />
                 {!isPage && (
                   <button
                     type="button"
@@ -411,8 +430,8 @@ export function CoreSettingsShell({
 
           <div ref={pageScrollRef} data-settings-panel={panelId} className="settings-page-scroll">
             <div className={`settings-page ${isWideGrid ? "is-wide" : ""}`} data-active-settings-page={shownPage}>
-              <SettingsDirectoryContext.Provider value={{ sections: advanced, open: jump }}>
-                {renderSlot("settings.pages", { cwd, sessionFile, page: shownPage, closeSettings }, { key: shownPage })}
+              <SettingsDirectoryContext.Provider value={{ sections: advanced, open: jump, toolbar }}>
+                {renderSlot("settings.pages", { cwd, sessionFile, page: shownPage, closeSettings, renderActions }, { key: shownPage })}
               </SettingsDirectoryContext.Provider>
               {shownPage === "bot:general" && bots.length > 0 &&
                 <SettingsLinks sections={[{ name: "更多分身设置", entries: bots }]} open={jump} />}

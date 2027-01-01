@@ -155,6 +155,8 @@ export function usePluginsPanelState(cwd: string, form?: AppSettings, initialExp
     const wsCount = matching.filter((item) => item.tier === "workspace").length;
     return {
       all: matching.length,
+      enabled: matching.filter(item => item.enabled).length,
+      disabled: matching.filter(item => !item.enabled).length,
       user: userCount,
       workspace: wsCount,
     };
@@ -168,7 +170,9 @@ export function usePluginsPanelState(cwd: string, form?: AppSettings, initialExp
     const core: PluginInfo[] = [];
     const system: PluginInfo[] = [];
     for (const item of matching) {
-      if (filter !== "all" && item.tier !== filter) continue;
+      if (filter === "enabled" || filter === "disabled") {
+        if (item.enabled !== (filter === "enabled")) continue;
+      } else if (filter !== "all" && item.tier !== filter) continue;
       if (item.tier === "user" || item.tier === "workspace") installed.push(item);
       else if (CORE_EXTENSION_SET.has(item.id)) core.push(item);
       else if (isBundledFeaturePlugin(item)) bundled.push(item);

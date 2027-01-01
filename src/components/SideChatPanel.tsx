@@ -34,14 +34,34 @@ function SideChatBranch(props: SideChatPanelProps) {
     ? "正在压缩…"
     : session.retryStatus || (session.hasNewerParentContext ? "主对话已有新进展" : "仅在此处提问");
 
-  const latestAssistantReply = !session.isStreaming
-    ? [...session.messages]
-        .reverse()
-        .find((msg) => msg.role === "assistant" && msg.content.trim().length > 0) ?? null
-    : null;
+  const last = session.messages.at(-1);
+  const latestAssistantReply = !session.isStreaming && last?.role === "assistant"
+    && !last.isAborted && !last.isError && last.content.trim() ? last : null;
+  const afterTranscript = latestAssistantReply && props.bringBack !== "off" && (
+    <button
+      type="button"
+      className="pid-wb-btn small side-chat-apply-btn"
+      title="将侧边对话最新回复填入主对话输入框"
+      onClick={() => {
+        if (!composer || useAppStore.getState().sessionFile !== props.parentSessionFile) return;
+        if (props.bringBack === "ask" && !window.confirm("将这条回复追加到主对话草稿？")) return;
+        const main = composer.getSnapshot();
+        const original = main.prefill ?? main.draft;
+        const reply = latestAssistantReply.content.trim();
+        if (!original.trimEnd().endsWith(reply)) composer.prefill([original, reply].filter(Boolean).join("\n\n"));
+        setApplied(latestAssistantReply.id);
+        revealMainComposer();
+        composer.focusInput();
+        useAppStore.getState().showToast("已将侧边结论填入主对话输入框", "info");
+      }}
+    >
+      <ArrowLeftToLine size={12} strokeWidth={1.8} />
+      <span>{applied === latestAssistantReply.id ? "已放入草稿" : "放回主对话"}</span>
+    </button>
+  );
 
   return (
-    <section className="side-chat-pane" aria-label="侧边聊天" hidden={hidden}>
+    <section className="side-chat-pane" aria-label="侧边聊天" hidden={hidden} data-thread={session.messages.length > 0 || undefined}>
       <header className="pid-wb-subbar side-chat-header">
         <span className="side-chat-title-group">
           <GitBranch size={12.5} strokeWidth={1.8} className="side-chat-fork-icon" />
@@ -54,30 +74,10 @@ function SideChatBranch(props: SideChatPanelProps) {
           )}
         </span>
         <span className="pid-wb-subbar-actions">
-          {latestAssistantReply && (
-            <button
-              type="button"
-              className="pid-wb-btn small side-chat-apply-btn"
-              title="将侧边对话最新回复填入主对话输入框"
-              onClick={() => {
-                if (!composer || useAppStore.getState().sessionFile !== props.parentSessionFile) return;
-                const main = composer.getSnapshot();
-                const original = main.prefill ?? main.draft;
-                const reply = latestAssistantReply.content.trim();
-                if (!original.trimEnd().endsWith(reply)) composer.prefill([original, reply].filter(Boolean).join("\n\n"));
-                setApplied(latestAssistantReply.id);
-                revealMainComposer();
-                composer.focusInput();
-                useAppStore.getState().showToast("已将侧边结论填入主对话输入框", "info");
-              }}
-            >
-              <ArrowLeftToLine size={12} strokeWidth={1.8} />
-              <span>{applied === latestAssistantReply.id ? "已带回草稿" : "带回主对话"}</span>
-            </button>
-          )}
           <button
             type="button"
             className="pid-wb-btn small side-chat-reset-btn"
+            aria-label={session.hasNewerParentContext ? "同步最新" : "重新开始"}
             disabled={session.phase === "starting" || session.isStreaming}
             title={session.hasNewerParentContext ? "清空当前侧边对话并同步主对话最新上下文" : "清空并重新分叉侧边对话"}
             onClick={session.restart}
@@ -157,6 +157,7 @@ function SideChatBranch(props: SideChatPanelProps) {
               sessionFile: session.sessionFile,
               isolated: true,
               compact: true,
+              afterTranscript,
               className: `side-chat-surface side-chat-composer-dock${session.messages.length ? "" : " is-empty"}`,
             }}
             fallback={<div role="alert">侧边对话视图不可用，请检查对话插件。</div>}

@@ -52,7 +52,7 @@ export function PluginMarketCard({ selection, saved, toggle, detail, manage, bot
         <span className="market-card-head">
           <MarketIcon item={item} />
           <span className="plugin-market-copy">
-            <strong>{name}</strong>
+            <strong title={item.author + " · " + marketVersion(item)}>{name}</strong>
             <span>{item.author} · {marketVersion(item)}</span>
           </span>
         </span>
