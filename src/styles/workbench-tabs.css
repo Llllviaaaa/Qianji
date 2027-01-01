@@ -162,6 +162,7 @@
   overflow: hidden;
 }
 .qj-workbench-tabs {
+  container: workspace-tabs / inline-size;
   display: flex;
   align-items: center;
   flex: 0 0 44px;
@@ -213,6 +214,18 @@
   border-radius: var(--qj-radius-xs);
 }
 .qj-content-tab button[role="tab"] { min-width: 0; height: 100%; gap: 7px; }
+/* Fit the four usual tools together at the default window width. */
+@container workspace-tabs (max-width: 550px) {
+  .qj-tabs-scroll:has(> :nth-child(4)) .qj-content-tab {
+    max-width: min(168px, 100%);
+    padding-inline: 6px 2px;
+    gap: 0;
+  }
+  .qj-tabs-scroll:has(> :nth-child(4)) .qj-content-tab button[role="tab"] {
+    gap: 4px;
+    font-size: var(--qj-fs-xs);
+  }
+}
 .qj-content-tab button > span { overflow: hidden; text-overflow: ellipsis; }
 .qj-content-tab svg { flex-shrink: 0; }
 .qj-content-tab[data-selected="true"] {

@@ -18,8 +18,14 @@ test("fixed tools switch one visible panel and preserve content through collapse
   const visible = app.locator(".pid-wb-topbar-controls .pid-wb-top-toggle:visible");
   await expect(visible).toHaveCount(5);
   await expect(visible).toHaveText(["文件", "改动", "终端", "预览", ""]);
-  const positions = () => visible.evaluateAll(els => els.map(el => Math.round(el.getBoundingClientRect().x)));
+  // The preview plugin may remount as its runtime connects. Read one live toolbar
+  // in a single frame so a detached button cannot contribute a synthetic x=0.
+  const positions = () => app.getByRole("toolbar", { name: "工作区面板开关" }).evaluate(bar =>
+    Array.from(bar.querySelectorAll(".pid-wb-top-toggle")).filter(el => el.getClientRects().length)
+      .map(el => Math.round(el.getBoundingClientRect().x)));
   const original = await positions();
+  expect(original).toHaveLength(5);
+  expect(original.every((x, i) => x > (original[i - 1] ?? 0))).toBe(true);
   await tool(app, "files").click();
   await app.locator(".pid-wb-tree-main", { hasText: "notes.txt" }).click();
   await expect(rail(app).locator(".cm-content")).toContainText("hello from the workspace");
@@ -64,6 +70,13 @@ test("fixed tools switch one visible panel and preserve content through collapse
   await app.setViewportSize({ width: 1200, height: 800 });
   await expect(rail(app)).not.toHaveClass(/is-overlay/);
   await expect.poll(() => rail(app).evaluate(el => el.clientWidth)).toBeGreaterThan(455);
+  await expect(button(app, "所有已打开的标签")).toHaveCount(0);
+  await expect.poll(() => tabs(app).evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await button(app, "更多工具").click();
+  await button(app, "侧边对话").click();
+  await expect(button(app, "所有已打开的标签")).toBeVisible();
+  await button(app, "关闭 侧边对话").click();
+  await expect(button(app, "所有已打开的标签")).toHaveCount(0);
   await app.setViewportSize({ width: 1024, height: 740 });
   await expect(rail(app)).toHaveClass(/is-overlay/);
   await capture(app, "compact");
@@ -72,6 +85,34 @@ test("fixed tools switch one visible panel and preserve content through collapse
   await tool(app, "review").click();
   await app.keyboard.press("Escape");
   await expect(rail(app)).toBeHidden();
+});
+
+test("returning to a cleared terminal does not ask Windows to repaint its old buffer", async ({ app }) => {
+  await app.setViewportSize({ width: 1440, height: 900 });
+  await app.evaluate(() => {
+    const { __TAURI_INTERNALS__: tauri } = window as unknown as {
+      __TAURI_INTERNALS__: { invoke: (cmd: string, args?: unknown) => Promise<unknown> };
+    };
+    const invoke = tauri.invoke;
+    tauri.invoke = async (cmd, args) => cmd === "terminal_shells" ? ["powershell.exe"] : invoke(cmd, args);
+  });
+  const requests = (name: string) => app.evaluate(cmd => (window as unknown as {
+    __E2E_TAURI_CALLS__: { command: string }[];
+  }).__E2E_TAURI_CALLS__.filter(call => call.command === cmd).length, name);
+  await tool(app, "terminal").click();
+  await expect.poll(() => requests("terminal_create")).toBe(1);
+  await button(app, "清屏").click();
+  const input = rail(app).locator(".xterm-helper-textarea");
+  await expect(input).toBeFocused();
+  const before = await requests("terminal_resize");
+  await tool(app, "files").click();
+  await expect(input).not.toBeFocused();
+  await tool(app, "terminal").click();
+  await expect(input).toBeFocused();
+  expect(await requests("terminal_resize")).toBe(before);
+  expect(await requests("terminal_create")).toBe(1);
+  await app.getByRole("separator", { name: "调整右侧工作台宽度" }).press("ArrowLeft");
+  await expect.poll(() => requests("terminal_resize")).toBeGreaterThan(before);
 });
 
 test("file search and creation keep duplicate names safe and focus the right field", async ({ app }) => {

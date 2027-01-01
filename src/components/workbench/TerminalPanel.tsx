@@ -182,18 +182,28 @@ function TerminalViewport({ session, selected, visible, onExited, clearRequest }
       },
     });
 
+    // ConPTY repaints its old screen even on a no-op resize. Fit on focus,
+    // but notify the native host only when the number of cells actually changes.
+    let ready = false;
+    const resize = ({ cols, rows }: { cols: number; rows: number }) => {
+      if (!ready || disposed) return;
+      void agent.terminalResize(session.id, Math.max(20, cols), Math.max(6, rows)).catch(() => undefined);
+    };
+    const resizeDisposable = term.onResize(resize);
     void ensureSharedTerminalListeners()
-      .then(() => {
+      .then(async () => {
         if (disposed) return;
         const cols = Math.max(20, term.cols || 80);
         const rows = Math.max(6, term.rows || 24);
-        return agent.terminalCreate({
+        await agent.terminalCreate({
           id: session.id,
           cwd: session.cwd,
           shell: session.shell,
           cols,
           rows,
         });
+        ready = true;
+        if (term.cols !== cols || term.rows !== rows) resize(term);
       })
       .catch((error) => {
         if (!disposed) {
@@ -205,7 +215,6 @@ function TerminalViewport({ session, selected, visible, onExited, clearRequest }
       if (disposed || container.clientWidth === 0 || container.clientHeight === 0) return;
       try {
         fitAddon.fit();
-        void agent.terminalResize(session.id, Math.max(20, term.cols), Math.max(6, term.rows)).catch(() => undefined);
       } catch {
         // Ignore transient resize errors.
       }
@@ -243,6 +252,7 @@ function TerminalViewport({ session, selected, visible, onExited, clearRequest }
       }
       resizeObserver.disconnect();
       themeObserver?.disconnect();
+      resizeDisposable.dispose();
       dataDisposable.dispose();
       unregisterHandlers();
       void agent.terminalClose(session.id).catch(() => undefined);
@@ -258,17 +268,13 @@ function TerminalViewport({ session, selected, visible, onExited, clearRequest }
     const frame = window.requestAnimationFrame(() => {
       try {
         fitRef.current?.fit();
-        const term = termRef.current;
-        if (term) {
-          void agent.terminalResize(session.id, Math.max(20, term.cols), Math.max(6, term.rows)).catch(() => undefined);
-          term.focus();
-        }
+        termRef.current?.focus();
       } catch {
         // Ignore if not yet measurable.
       }
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [focusedAndVisible, session.id]);
+  }, [focusedAndVisible]);
 
   return (
     <div

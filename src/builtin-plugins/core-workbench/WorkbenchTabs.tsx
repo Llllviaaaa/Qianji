@@ -73,13 +73,19 @@ export function WorkbenchTabs({ cwd, active, panes, available, service, state, t
     if (!node || !state.rightOpen) return;
     const measure = () => {
       if (!node.clientWidth) return;
-      setOverflow(node.scrollWidth > node.clientWidth + 1);
+      // Measure the space available without the overflow trigger. Otherwise it
+      // can keep itself visible after closing a tab that no longer fits.
+      const trigger = node.parentElement?.querySelector<HTMLElement>(".qj-tabs-overflow");
+      const gap = Number.parseFloat(getComputedStyle(node.parentElement ?? node).columnGap) || 0;
+      const available = node.clientWidth + (trigger ? trigger.offsetWidth + gap : 0);
+      setOverflow(node.scrollWidth > available + 1);
       const current = node.querySelector<HTMLElement>("[data-selected=true]");
       if (!current) return;
       const rect = current.getBoundingClientRect();
       const viewport = node.getBoundingClientRect();
-      if (rect.left < viewport.left) node.scrollLeft += rect.left - viewport.left;
-      else if (rect.right > viewport.right) node.scrollLeft += rect.right - viewport.right;
+      const scale = viewport.width / node.clientWidth || 1;
+      if (rect.left < viewport.left) node.scrollLeft += (rect.left - viewport.left) / scale;
+      else if (rect.right > viewport.right) node.scrollLeft += (rect.right - viewport.right) / scale;
     };
     measure();
     if (typeof ResizeObserver !== "function") return;
@@ -159,7 +165,7 @@ export function WorkbenchTabs({ cwd, active, panes, available, service, state, t
           })}
         </div>
       )}
-      {!tiled && overflow && <WorkbenchMenu label="所有已打开的标签" trigger={<ChevronDown size={15} />}>
+      {!tiled && overflow && <WorkbenchMenu className="qj-tabs-overflow" label="所有已打开的标签" trigger={<ChevronDown size={15} />}>
         {tabs.map(tab => <button type="button" key={tab.key} aria-pressed={tab === selected}
           title={tab.file?.path ?? tab.title} onClick={() => select(tab)}>
           {renderWorkbenchPaneGlyph(tab.pane, 15)}<span>{tab.title}</span>{tab === selected && <Check size={14} />}
