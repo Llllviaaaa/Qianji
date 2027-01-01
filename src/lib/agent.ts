@@ -205,8 +205,11 @@ export interface RuntimeListeners {
 
 /** Hear the runtimes' events and the Host's status. Host runtimes have no process to exit or log of their own. */
 export async function subscribeToRuntimes(listeners: RuntimeListeners): Promise<() => void> {
-  const stopEvents = harnessRuntimes.subscribe(listeners.onEvent);
-  const stopStatus = listeners.onHostStatus === undefined ? undefined : harnessRuntimes.onHostStatus(listeners.onHostStatus);
+  // A remount can subscribe the same store callbacks before the previous async cleanup runs.
+  // Give each registration its own identity in the runtime's sets of listeners.
+  const stopEvents = harnessRuntimes.subscribe((id, event) => listeners.onEvent(id, event));
+  const hostStatus = listeners.onHostStatus;
+  const stopStatus = hostStatus === undefined ? undefined : harnessRuntimes.onHostStatus(status => hostStatus(status));
   return () => {
     stopEvents();
     stopStatus?.();
