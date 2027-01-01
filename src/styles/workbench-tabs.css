@@ -36,8 +36,12 @@
   background: var(--qj-bg-hover);
 }
 .codex-shot .window-menubar .pid-wb-topbar-controls .pid-wb-top-toggle:is(.active,[data-active],[aria-expanded="true"]) {
-  color: var(--qj-status-info);
-  background: color-mix(in srgb, var(--qj-status-info) 11%, transparent);
+  color: var(--qj-focus-ink);
+  font-weight: 600;
+  background: color-mix(in srgb, var(--qj-focus-ink) 9%, transparent);
+}
+.codex-shot .window-menubar .pid-wb-topbar-controls .pid-wb-top-toggle:is(.active,[data-active],[aria-expanded="true"]) svg {
+  color: currentColor;
 }
 @media (max-width: 870px) {
   .codex-shot .window-menubar .pid-wb-topbar-controls .pid-wb-top-toggle {
@@ -262,8 +266,9 @@
 
 .pid-right-workbench .pid-wb-code-workspace .pid-wb-file-tree-rail {
   width: clamp(178px, 34%, 242px);
+  width: clamp(178px, round(nearest, 34%, 1px), 242px);
   border: 0;
-  border-right: 1px solid var(--qj-border-default);
+  box-shadow: inset -1px 0 var(--qj-border-default);
 }
 .pid-right-workbench .pid-wb-code-workspace :is(.qj-file-tree-head,.qj-editor-tools) {
   min-height: 44px;
@@ -277,6 +282,7 @@
 .qj-new-entry [role="alert"] { color: var(--qj-status-danger); }
 .qj-workbench-menu[popover] button:disabled { opacity: .48; cursor: default; }
 
+.pid-right-workbench .pid-wb-code-workspace .qj-file-tree-head { padding-inline: 14px 10px; }
 .pid-right-workbench .qj-file-tree-head strong {
   flex: 1;
   min-width: 0;
@@ -307,7 +313,7 @@
   background: var(--qj-bg-hover);
 }
 .pid-right-workbench .pid-wb-file-tree-rail .pid-wb-tree-filterbar {
-  padding: 3px 10px 9px;
+  padding: 3px 11px 9px 10px;
   min-height: 44px;
   margin: 0;
   height: auto;
@@ -315,7 +321,7 @@
   background: transparent;
 }
 .pid-right-workbench .pid-wb-tree-filterbar .pid-wb-search-box {
-  height: 30px;
+  height: 32px;
   width: 100%;
   padding-inline: 7px;
   background: var(--qj-bg-surface);
@@ -323,12 +329,21 @@
   border-radius: var(--qj-radius-xs);
 }
 .pid-right-workbench .pid-wb-search-box:focus-within { border-color: var(--qj-status-info); }
-.pid-right-workbench .pid-wb-tree-list .pid-wb-tree-row { min-height: 28px; padding-block: 1px; }
-.pid-right-workbench .pid-wb-tree-list .pid-wb-tree-row.active {
-  background: color-mix(in srgb, var(--qj-status-info) 10%, transparent);
-  color: var(--qj-status-info);
+.pid-right-workbench .pid-wb-tree-list { padding: 0; }
+.pid-right-workbench .pid-wb-tree-list .pid-wb-tree-row {
+  min-height: 30px;
+  padding-block: 2px;
+  margin: 0 7px 0 6px;
 }
-.pid-right-workbench .pid-wb-tree-row .pid-wb-tree-name { font-size: var(--qj-fs-sm); }
+.pid-right-workbench .pid-wb-tree-list .pid-wb-tree-row.active {
+  background: color-mix(in srgb, var(--qj-focus-ink) 9%, transparent);
+}
+.pid-right-workbench .pid-wb-tree-row .pid-wb-tree-name {
+  font-size: var(--qj-fs-xs); color: var(--qj-text-secondary);
+}
+.pid-right-workbench .pid-wb-tree-row.active .pid-wb-tree-name { font-weight: 600; color: var(--qj-focus-ink); }
+.pid-right-workbench .pid-wb-tree-main .pid-wb-icon-folder { color: var(--qj-text-muted); }
+.pid-right-workbench .pid-wb-tree-main .pid-wb-tree-chevron { width: 12px; margin-right: -3px; }
 .pid-right-workbench .pid-wb-code-main .pid-wb-filepath { font-size: var(--qj-fs-xs); min-width: 32px; }
 .pid-right-workbench .qj-editor-tools { flex-wrap: wrap; }
 .pid-right-workbench .qj-editor-tools .pid-wb-subbar-actions { flex-wrap: wrap; }
@@ -522,10 +537,21 @@
 .pid-right-workbench .qj-editor-tools .pid-wb-subbar-actions { margin-left: 0; gap: 3px; }
 .pid-right-workbench .pid-wb-code-workspace .qj-editor-tools { border-bottom: 1px solid var(--qj-border-default); }
 .pid-right-workbench .pid-wb-tree-item > .pid-wb-tree-row { position: relative; padding-right: 5px; }
-.pid-right-workbench .pid-wb-tree-item .pid-wb-tree-main { gap: 7px; }
-.pid-right-workbench .pid-wb-tree-item .pid-wb-row-action { position: absolute; right: 3px; }
-.pid-right-workbench .pid-wb-tree-item .pid-wb-tree-row:is(:hover,:focus-within) .pid-wb-tree-main { padding-right: 25px; }
-.pid-right-workbench .pid-wb-tree-item .pid-wb-tree-row:not(:hover,:focus-within) .pid-wb-row-action { opacity: 0; }
+.pid-right-workbench .pid-wb-tree-item .pid-wb-tree-main { gap: 7px; padding: 0; }
+.pid-right-workbench .pid-wb-tree-main:has(> .pid-wb-icon-file) { padding-left: 16px; }
+.pid-right-workbench .pid-wb-tree-item .pid-wb-row-action {
+  position: absolute; right: 3px; opacity: 0; pointer-events: none;
+}
+/* A mouse click leaves focus on the file. Only reserve action space while the affordance is visible. */
+.pid-right-workbench .pid-wb-tree-row:is(:hover,:has(:focus-visible)) .pid-wb-row-action {
+  opacity: 1; pointer-events: auto;
+}
+.pid-right-workbench .pid-wb-tree-row:is(:hover,:has(:focus-visible)) .pid-wb-tree-main:has(+ .pid-wb-row-action) {
+  padding-right: 22px;
+}
+.pid-right-workbench .pid-wb-tree-row:is(:hover,:has(:focus-visible)):has(.pid-wb-row-action) .qj-file-changed {
+  position: absolute; left: 1px;
+}
 .pid-right-workbench .pid-wb-tree-item .pid-wb-icon-file.is-code,
 .pid-right-workbench .qj-review-list .pid-wb-diff-title > svg:nth-child(2) { color: var(--qj-focus-ink); }
 .pid-right-workbench .pid-wb-tree-main[title$=".css"] .pid-wb-icon-file { color: var(--qj-purple); }
@@ -592,7 +618,7 @@
 }
 
 .pid-right-workbench [data-layout="tabs"] .pid-wb-browser-header {
-  display: flex; align-items: center; gap: 7px; min-height: 46px; padding: 6px 12px 6px 6px;
+  display: flex; align-items: center; gap: 7px; min-height: 46px; padding: 7px 12px 6px 6px;
 }
 .pid-right-workbench .pid-wb-browser-header .pid-wb-browser-urlbar {
   height: 32px; flex: 1 1 0; min-width: 0; overflow: visible; gap: 8px; padding-inline: 9px 2px;

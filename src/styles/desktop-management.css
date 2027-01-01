@@ -26,7 +26,7 @@
 .settings-center .models-acc-header .models-acc-status { min-width: 93px; font-size: var(--qj-fs-xs); font-weight: 400; }
 .settings-center .models-acc-status:not(.is-on) i { background: var(--qj-text-muted); }
 .settings-center .models-acc-header .models-acc-chevron { margin-inline: -7px 6px; }
-.settings-center .models-section-head { min-height: 27px; gap: 10px; }
+.settings-center .models-section-head { min-height: 30px; gap: 10px; }
 .settings-center .models-section-tools .models-inline-search { height: 28px; }
 .settings-center .models-single-stream .qj-provider-more {
   display: flex; gap: 6px; align-items: center; justify-content: center;
@@ -67,7 +67,7 @@
 .settings-center .qj-access-choice small { font-size: var(--qj-fs-sm); line-height: 25px; color: var(--qj-text-muted); }
 .settings-center .qj-access-choice:has(:checked) { background: color-mix(in srgb,var(--qj-focus-ink) 9%,var(--qj-bg-app)); }
 .settings-center .qj-access-choice:has(:checked) > svg { color: var(--qj-focus-ink); }
-.settings-center .qj-access-preferences summary { text-align: right; list-style-position: inside; padding: 4.5px 0; }
+.settings-center .qj-access-preferences summary { text-align: right; list-style-position: inside; line-height: 21px; padding: 4px 0; }
 .settings-center .qj-access-safeguards > .plugin-structured-row, .settings-center .qj-mcp-rules > .plugin-structured-row {
   padding-block: 13px; min-height: 78px;
 }
@@ -75,6 +75,10 @@
   border-top: 1px solid var(--qj-border-default);
 }
 .settings-center .qj-permission-options { margin-top: 1px; }
+.settings-center .qj-permission-options > summary,
+.settings-center .qj-feature[data-feature-id="memory"] .plugin-structured-copy small { line-height: 20px; }
+.settings-center .qj-perm-settings .qj-perm-settings-head { padding-block: 0; }
+.settings-center .qj-perm-settings .qj-perm-settings-head .qj-perm-btn { min-height: 37px; }
 .settings-center .qj-notice-preview { margin-top: 25px; }
 .settings-center .qj-notice-preview + .setting-row { margin-top: 28px; }
 
@@ -106,7 +110,7 @@
 .qj-skill-scope > select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .settings-center .qj-page-tools :is(.qj-skill-new, .qj-new-bot, .qj-new-schedule) { min-width: 115px; }
 .settings-center .qj-skills-settings .skills-panel { padding: 0; margin-top: 39px; gap: 12px; }
-.settings-center .qj-skills-settings .skills-toolbar { justify-content: space-between; align-items: center; margin: 0; min-height: 27px; }
+.settings-center .qj-skills-settings .skills-toolbar { justify-content: space-between; align-items: center; margin: 0; min-height: 31px; }
 .settings-center .qj-skills-settings .skills-list { gap: 0; }
 .settings-center .qj-skills-settings .skill-item-card { padding-block: 0; }
 .settings-center .qj-skills-settings .skill-item-main { min-height: 92px; gap: 15px; padding: 12px 0; }
@@ -120,7 +124,7 @@
 }
 .settings-center .qj-skills-settings .skill-scope-badge { padding: 5px 10px; border: none; background: var(--qj-bg-subtle); font-size: var(--qj-fs-xs); color: var(--qj-text-muted); }
 .settings-center .qj-mcp-settings .qj-connection-list { padding: 0; margin: 20px 0 36px; }
-.settings-center .qj-mcp-settings .qj-connection-list > .qj-connection-row { gap: 15px; min-height: 95px; padding: 16px 0; }
+.settings-center .qj-mcp-settings .qj-connection-list > .qj-connection-row { gap: 15px; min-height: 95px; padding: 17px 0 16px; }
 .settings-center .qj-mcp-settings .qj-connection-heading { min-height: 27px; }
 .settings-center .qj-mcp-settings .qj-connection-copy strong { line-height: 24px; font-weight: 600; }
 .settings-center .qj-mcp-settings .qj-connection-copy small { line-height: 22px; font-size: var(--qj-fs-sm); }
@@ -191,7 +195,7 @@
   font: 600 var(--qj-fs-xl)/27px var(--qj-font-sans);
 }
 .settings-center.is-page .settings-content[data-preference="providers"] .settings-stage-header { padding-bottom: 44px; }
-.settings-center .models-single-stream .models-section-title-wrap { padding-inline-start: 0; }
+.settings-center .models-single-stream .models-section-title-wrap { padding: 1px 0 0; }
 .settings-center .models-single-stream .models-section-title-wrap h2 { line-height: 27px; }
 .settings-center .models-single-stream .settings-layered-section:first-child { margin-bottom: 7px; }
 .settings-center .qj-mcp-settings .qj-connection-list { margin-block: 18px 55px; }

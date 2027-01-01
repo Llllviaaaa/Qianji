@@ -191,6 +191,7 @@
 
 /* Explicit heading rhythm prevents default h2 margins collapsing through grouped plugin forms. */
 .settings-center .qj-feature-groups { display: grid; padding-top: 6px; gap: 61px; }
+.settings-center [data-feature-id="smart-rewind"] .qj-feature-groups { padding-top: 7px; gap: 60px; }
 .settings-center .qj-feature-groups > section { min-width: 0; }
 .settings-center .qj-feature-groups > section > h2 {
   font: 600 var(--qj-fs-xl)/27px var(--qj-font-sans);

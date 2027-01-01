@@ -18,6 +18,9 @@ test("desktop and compact workspaces keep their composer, tabs and controls on t
   await app.setViewportSize({ width: 1440, height: 900 });
   await app.evaluate(() => document.fonts.ready);
   await checkBox(app.locator(".pid-sidebar-compose"), 14, 60, 226, 38);
+  await checkBox(app.locator(".sidebar-search-row"), 14, 109, 226, 34);
+  await checkBox(app.locator(".qj-roster-toggle"), 14, 144, 226, 34);
+  await checkBox(app.locator('[data-entry="page:plugins"]'), 14, 214, 226, 34);
   await checkBox(app.locator(".notification-button"), 14, 805, 226, 34);
   await checkBox(app.locator(".footer-account"), 14, 845, 226, 37);
   await checkBox(files, 983, 10, 64, 32);
@@ -37,6 +40,43 @@ test("desktop and compact workspaces keep their composer, tabs and controls on t
   await app.keyboard.press("Escape");
   await expect(pane).toHaveCount(0);
   await checkBox(home, 284, 287, 658, 150);
+});
+
+test("expanded folders keep full file labels after selecting a file and expose its action by keyboard", async ({ app }) => {
+  await app.evaluate(async () => {
+    const { __TAURI_INTERNALS__: tauri } = window as unknown as {
+      __TAURI_INTERNALS__: { invoke: (cmd: string, args: unknown) => Promise<unknown> };
+    };
+    await tauri.invoke("write_workspace_file", {
+      path: "src/components/EmptyAlbum.tsx", content: "export const EmptyAlbum = () => null;",
+    });
+  });
+  await app.setViewportSize({ width: 1440, height: 900 });
+  await app.locator('.pid-wb-topbar-controls [data-wb-tab="files"]').click();
+  const tree = app.locator(".pid-wb-file-tree-rail:visible");
+  const entry = (name: string) => tree.locator(".pid-wb-tree-main").filter({
+    has: app.getByText(name, { exact: true }),
+  });
+  await entry("src").click();
+  await entry("components").click();
+  const file = entry("EmptyAlbum.tsx");
+  await file.click();
+  await expect(app.locator(".pid-wb-code-main .cm-content")).toContainText("EmptyAlbum");
+  const row = tree.locator(".pid-wb-tree-row.active");
+  const action = row.getByRole("button", { name: "附加到主对话" });
+  await file.hover();
+  await expect(action).toHaveCSS("opacity", "1");
+  await app.mouse.move(5, 5);
+  await expect(action).toHaveCSS("pointer-events", "none");
+  const label = file.locator(".pid-wb-tree-name");
+  expect(await label.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  expect((await row.boundingBox())?.height).toBe(30);
+  await file.focus();
+  await app.keyboard.press("Tab");
+  await expect(action).toBeFocused();
+  await expect(action).toHaveCSS("opacity", "1");
+  await app.keyboard.press("Enter");
+  await expect(app.getByRole("button", { name: "移除附件 EmptyAlbum.tsx", exact: true })).toBeVisible();
 });
 
 test("settings and plugin directory keep their columns and expose all headings", async ({ app }) => {

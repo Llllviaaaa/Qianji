@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowUpRight, ChevronDown, ChevronRight, FileCode2, FileDiff, Sparkles } from "lucide-react";
+import { ArrowUpRight, ChevronDown, ChevronRight, FileCode2, GitCompareArrows, Sparkles } from "lucide-react";
 import type { GitFileChange } from "../types";
 
 /** Rows the file list shows before "再显示 N 个文件". */
@@ -68,7 +68,7 @@ export function SessionChangeCard({
           title={single ? files[0].path : open ? "收起文件列表" : "展开文件列表"}
           aria-expanded={single ? undefined : open}
         >
-          <span className="conversation-change-icon"><FileDiff size={15} strokeWidth={1.7} /></span>
+          <span className="conversation-change-icon"><GitCompareArrows size={17} strokeWidth={1.7} /></span>
           <div>
             <strong>{single ? `已编辑 ${fileName(files[0].path)}` : `${files.length} 个文件`}</strong>
             <DiffStat add={total.add} del={total.del} />

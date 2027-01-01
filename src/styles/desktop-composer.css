@@ -191,7 +191,7 @@
   white-space: nowrap;
 }
 @media (max-width: 1210px) {
-  .codex-shot .minimal-home-core { width: min(100%, clamp(658px, calc(56vw + 85px), 762px)); }
+  .codex-shot .minimal-home-core { width: min(100%, clamp(658px, calc(56vw + 84px), 762px)); }
 }
 @container home (max-width: 580px) {
   .codex-shot .qj-welcome { gap: 10px; }

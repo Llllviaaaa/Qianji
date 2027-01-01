@@ -153,7 +153,7 @@ export function WorkspaceFilesTab({ cwd, onAddToChat }: WorkspaceFilesTabProps) 
             <div
               className={`pid-wb-tree-row${isSelected ? " active" : ""}`}
               data-changed={change ? change.status : undefined}
-              style={{ paddingLeft: `${6 + depth * 13}px` }}
+              style={{ paddingLeft: `${6 + depth * 12}px` }}
               onContextMenu={entry.isDir ? undefined : (event) => fileActions?.showMenu(event, entry.path)}
             >
               <button

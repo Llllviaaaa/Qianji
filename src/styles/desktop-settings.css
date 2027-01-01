@@ -243,6 +243,10 @@
   .settings-center .settings-nav-footer { padding-block: 8px 12px; }
   .settings-center.is-page .settings-stage-header { padding-block: 47px 23px; }
   .settings-center.is-page { --settings-col: min(712px, 100%); }
+  /* Snap both centered columns to the same pixel when the navigation has an odd width. */
+  .settings-center.is-page :is(.settings-stage-header-inner,.settings-page):not(.is-wide) {
+    margin-inline-start: round(up, (100% - var(--settings-col)) / 2, 1px);
+  }
   .settings-center.is-page .settings-header-titles h1 { font-size: var(--qj-fs-page-compact); line-height: 38px; }
   .settings-center .settings-nav-footer { padding: 0 20px 5px; opacity: 0; }
   .settings-center .settings-nav-footer:is(:hover,:focus-within) { opacity: 1; background: var(--qj-bg-sidebar); }

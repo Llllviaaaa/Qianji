@@ -1,6 +1,6 @@
 /* The standalone task manager keeps its table. Preferences start with the schedule and project. */
 .settings-center .qj-feature[data-feature-id="schedule"] .qj-feature-enable:has(h2) {
-  min-height: 60px; padding-block: 0; border: 0;
+  min-height: 60px; padding-block: 0 1px; border: 0;
 }
 .settings-center :is(.qj-feature-enable, .scheduled-run-history) h2 {
   font-size: var(--qj-fs-xl); font-weight: 600; line-height: 27px; color: var(--qj-text-primary); margin: 0;

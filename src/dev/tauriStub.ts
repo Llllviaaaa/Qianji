@@ -103,14 +103,18 @@ const commands: Record<string, (args: Args) => unknown> = {
       .map((p) => ({ name: p.split("/").pop() ?? p, path: p, isDir: false }));
   },
   cancel_workspace_search: () => null,
-  // The native file picker may return the absolute path of this fixture's text file.
+  // Resolve only files seeded into this in-memory project, including nested tree entries.
   read_attachment: (args) => {
     const path = String(args?.file ?? "");
-    if (path.replaceAll("\\", "/") !== workspace.replaceAll("\\", "/") + "/notes.txt") {
+    const absolute = path.replaceAll("\\", "/");
+    const root = workspace.replaceAll("\\", "/") + "/";
+    const relative = absolute.startsWith(root) ? absolute.slice(root.length) : "";
+    const text = stubFiles.get(relative);
+    if (text === undefined || relative.split("/").some(part => !part || part === "." || part === "..")) {
       throw new Error("This attachment is not part of the test workspace");
     }
-    const text = stubFiles.get("notes.txt") ?? "";
-    return { path, fileName: "notes.txt", mimeType: "text/plain", kind: "text",
+    const fileName = relative.split("/").pop() ?? relative;
+    return { path, fileName, mimeType: "text/plain", kind: "text",
       text, size: new TextEncoder().encode(text).byteLength };
   },
   read_workspace_file: (args) => {
