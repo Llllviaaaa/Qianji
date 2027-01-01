@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
+  ArrowUpRight,
   ChevronDown,
   ChevronRight,
   Folder,
@@ -13,6 +14,7 @@ import { renderFileGlyph, sortEntries } from "../../builtin-plugins/core-workben
 import { useSyncOnChange } from "../../hooks/useSyncOnChange";
 import { agent } from "../../lib/agent";
 import { describeError } from "../../lib/errors";
+import { useAppStore } from "../../store";
 import { resolveWorkspaceActiveFilePath, useWorkbenchStore } from "../../store/workbenchStore";
 import type { WorkspaceDirEntry } from "../../types";
 import { useWorkbenchLayoutStore } from "../../store/workbenchLayoutStore";
@@ -311,6 +313,11 @@ export function WorkspaceFilesTab({ cwd, onAddToChat }: WorkspaceFilesTabProps) 
           renderTree(rootQuery.data ?? [], 0)
         )}
       </div>
+      <button type="button" className="qj-open-project-folder" title={cwd}
+        onClick={() => void agent.openWorkspaceInFileManager(cwd).catch(error =>
+          useAppStore.getState().showToast(`无法打开项目文件夹。${describeError(error)}`, "error"))}>
+        <FolderOpen size={14} /><span>打开项目文件夹</span><ArrowUpRight size={13} />
+      </button>
     </div>
   );
 }

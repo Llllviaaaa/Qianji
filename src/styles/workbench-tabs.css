@@ -280,6 +280,26 @@
   font-size: var(--qj-fs-sm);
   font-weight: 600;
 }
+.qj-open-project-folder {
+  display: flex;
+  align-items: center;
+  flex: none;
+  width: 100%;
+  min-height: 36px;
+  gap: 7px;
+  padding: 6px 10px;
+  border: 0;
+  border-top: 1px solid var(--qj-border-default);
+  color: var(--qj-text-secondary);
+  background: transparent;
+  font: 400 var(--qj-fs-xs)/1.4 var(--qj-font-sans);
+  text-align: left;
+}
+.qj-open-project-folder > span { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.qj-open-project-folder:is(:hover,:focus-visible) {
+  color: var(--qj-text-primary);
+  background: var(--qj-bg-hover);
+}
 .pid-right-workbench .pid-wb-file-tree-rail .pid-wb-tree-filterbar {
   padding: 6px 10px;
   margin: 0;

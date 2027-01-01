@@ -138,6 +138,7 @@ const commands: Record<string, (args: Args) => unknown> = {
     if (path !== "") stubFiles.set(path, content);
     return null;
   },
+  open_workspace_in_file_manager: () => null,
   list_workspace_editors: () => [],
   list_terminal_apps: () => [],
   terminal_shells: () => [],

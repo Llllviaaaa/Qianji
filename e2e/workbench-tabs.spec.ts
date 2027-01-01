@@ -115,7 +115,7 @@ test("returning to a cleared terminal does not ask Windows to repaint its old bu
   await expect.poll(() => requests("terminal_resize")).toBeGreaterThan(before);
 });
 
-test("file search and creation keep duplicate names safe and focus the right field", async ({ app }) => {
+test("file search and creation keep duplicate names safe and focus the right field", async ({ app, harness }) => {
   await app.setViewportSize({ width: 1440, height: 900 });
   await app.keyboard.press("Control+p");
   const search = app.getByRole("textbox", { name: "查找文件" });
@@ -123,8 +123,14 @@ test("file search and creation keep duplicate names safe and focus the right fie
   await search.fill("notes");
   await search.press("Escape");
   await expect(search).toHaveValue("");
-  await button(app, "文件树操作").click();
-  await capture(app, "tree-actions");
+  await expect(button(app, "新建文件")).toBeInViewport();
+  const openProject = rail(app).getByRole("button", { name: "打开项目文件夹", exact: true });
+  await expect(openProject).toBeInViewport();
+  await openProject.click();
+  const opened = await app.evaluate(() => (window as unknown as {
+    __E2E_TAURI_CALLS__: { command: string; args?: { path?: string } }[];
+  }).__E2E_TAURI_CALLS__.findLast(call => call.command === "open_workspace_in_file_manager")?.args?.path);
+  expect(opened).toBe(harness.workspace);
   await button(app, "新建文件").click();
   const name = app.getByRole("textbox", { name: "文件名", exact: true });
   await expect(name).toBeFocused();
@@ -135,6 +141,7 @@ test("file search and creation keep duplicate names safe and focus the right fie
   await name.press("Enter");
   await expect(tabs(app).getByRole("tab", { name: "校验.md" })).toHaveAttribute("aria-selected", "true");
   await button(app, "文件树操作").click();
+  await capture(app, "tree-actions");
   await button(app, "新建文件夹").click();
   await app.getByRole("textbox", { name: "文件夹名称" }).fill("草稿");
   await button(app, "创建").click();

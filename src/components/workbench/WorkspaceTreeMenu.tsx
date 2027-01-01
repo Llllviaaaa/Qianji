@@ -17,8 +17,9 @@ interface TreeMenuProps {
 export function WorkspaceTreeMenu({ cwd, onRefresh, onCollapse, onCreated }: TreeMenuProps) {
   const [kind, setKind] = useState<"file" | "folder" | null>(null);
   return <>
+    <button type="button" className="pid-wb-icon-btn" title="新建文件" aria-label="新建文件"
+      onClick={() => setKind("file")}><FilePlus2 size={15} /></button>
     <WorkbenchMenu label="文件树操作" className="pid-wb-icon-btn" trigger={<Ellipsis size={16} />}>
-      <button type="button" onClick={() => setKind("file")}><FilePlus2 size={15} />新建文件</button>
       <button type="button" onClick={() => setKind("folder")}><FolderPlus size={15} />新建文件夹</button>
       <hr />
       <button type="button" onClick={onRefresh}><RefreshCw size={15} />刷新目录</button>
