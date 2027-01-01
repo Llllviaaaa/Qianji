@@ -15,7 +15,7 @@ export function pluginOutcome(plugin: PluginInfo | undefined, label: string): No
     return { kind: "error", text: `${label} 工作区尚未受信任，插件未加载。` };
   }
   if (plugin.status === "disabled" || !plugin.enabled) {
-    return { kind: "success", text: `${label} 当前未启用。` };
+    return { kind: "success", text: label.startsWith("已停用") ? label : `${label} 当前未启用。` };
   }
   return { kind: "success", text: label };
 }

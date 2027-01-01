@@ -121,6 +121,32 @@ test("the return button and global shortcuts ask before leaving a draft and resu
   await expect(rail).toHaveCount(0);
 });
 
+test("common plugin switches persist independently of opening settings at compact widths", async ({ app }, info) => {
+  const { rail } = await settings(app);
+  await rail.locator('[data-settings-page="plugins"]').click();
+  const common = app.getByRole("region", { name: "常用插件" });
+  const toggle = common.getByRole("switch", { name: "首页快捷指令", exact: true });
+  await expect(toggle).toBeChecked();
+  await expect(common.getByRole("switch")).toHaveCount(7);
+  await expect(common.locator("button button")).toHaveCount(0);
+  await app.screenshot({ path: info.outputPath("common.png") });
+  await app.setViewportSize({ width: 810, height: 540 });
+  await toggle.click();
+  await expect(toggle).not.toBeChecked();
+  await expect(common).toBeVisible();
+  expect(await common.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+  await app.screenshot({ path: info.outputPath("common-small.png") });
+  await common.getByRole("button", { name: "首页快捷指令设置" }).click();
+  const feature = app.locator('[data-feature-id="quick-prompts"]');
+  await expect(feature.getByRole("switch", { name: "启用首页快捷指令" })).not.toBeChecked();
+  await app.getByRole("button", { name: "已安装插件", exact: true }).click();
+  await expect(toggle).not.toBeChecked();
+  await toggle.click();
+  await expect(toggle).toBeChecked();
+  await common.getByRole("button", { name: "首页快捷指令设置" }).click();
+  await expect(feature.getByRole("switch", { name: "启用首页快捷指令" })).toBeChecked();
+});
+
 test("custom home action previews, persists and fills the real composer without sending a message", async ({ app, harness }) => {
   const { rail } = await settings(app);
   await rail.locator('[data-settings-page="plugins"]').click();

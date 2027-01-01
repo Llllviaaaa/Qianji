@@ -1,6 +1,10 @@
 import { ChevronRight } from "lucide-react";
 import type { PluginInfo } from "@qianji/protocol";
 import { pluginSettings, groupSettings, searchSettings, type SettingsNavEntry } from "../../builtin-plugins/core-settings/settingsEntries";
+import { forBotOnly } from "../../builtin-plugins/core-settings/featureCatalog";
+import { iconAccentTone } from "./pluginHelpers";
+import type { PluginCardProps } from "./PluginCard";
+import { usePluginSwitch } from "./PluginSwitch";
 import { requestOpenSettings } from "../../lib/shellBridge";
 
 export function settingsDirectory(plugins: readonly PluginInfo[], pages: readonly SettingsNavEntry[], search: string) {
@@ -12,7 +16,7 @@ export function settingsDirectory(plugins: readonly PluginInfo[], pages: readonl
   return [...groupSettings(matches)].map(([group, entries]) => ({
     group, items: entries.map(({ id, label, sourceLabel, icon, contributedBy, subtitle }) => ({
       id, subtitle, owner: contributedBy, name: sourceLabel ? label + " · " + sourceLabel : label, icon,
-      disabled: contributedBy && owners.get(contributedBy)?.enabled === false,
+      plugin: contributedBy ? owners.get(contributedBy) : undefined,
     })),
   }));
 }
@@ -33,11 +37,11 @@ export function PluginSettingsDirectory({ groups, reset }: {
         <section key={group} aria-label={group}>
           <h2>{group === "常用功能" ? "工具与权限" : group}</h2>
           <div>
-            {items.map(({ id, name, icon, disabled }) => (
+            {items.map(({ id, name, icon, plugin }) => (
               <button type="button" key={id} data-plugin-destination={id} onClick={() => requestOpenSettings(id)}>
                 {icon}
                 <span>{name}</span>
-                {disabled && <small>已停用</small>}
+                {plugin?.enabled === false && <small>已停用</small>}
                 <ChevronRight size={14} aria-hidden="true" />
               </button>
             ))}
@@ -50,7 +54,24 @@ export function PluginSettingsDirectory({ groups, reset }: {
 
 const commonIds = ["quick-prompts", "memory", "schedule", "web-preview", "code-review", "smart-rewind", "side-chat"];
 
-export function CommonPlugins({ groups, showAll }: { groups: ReturnType<typeof settingsDirectory>; showAll: () => void }) {
+type SwitchProps = Pick<PluginCardProps, "busy" | "onNotify" | "onRunTask" | "onSyncAppSetting">;
+
+function CommonSwitch({ label, busy, ...options }: SwitchProps & { label: string; plugin: PluginInfo }) {
+  const switching = usePluginSwitch(options);
+  const { enabled } = options.plugin;
+  return <>
+    <button type="button" role="switch" aria-label={label} aria-checked={enabled}
+      disabled={busy || switching.pending} className={"settings-switch" + (enabled ? " on" : "")}
+      onClick={() => switching.request(!enabled)}><span /></button>
+    {switching.dialog}
+  </>;
+}
+
+export function CommonPlugins({ groups, showAll, switches }: {
+  groups: ReturnType<typeof settingsDirectory>;
+  showAll: () => void;
+  switches?: SwitchProps;
+}) {
   const catalog = groups.flatMap(group => group.items);
   const common = commonIds.flatMap(owner => catalog.filter(entry => entry.owner === owner).slice(0, 1));
   if (common.length === 0) return null;
@@ -59,14 +80,18 @@ export function CommonPlugins({ groups, showAll }: { groups: ReturnType<typeof s
       <header><h2>常用插件</h2>
         <button type="button" onClick={showAll}>查看全部 <ChevronRight size={14} /></button>
       </header>
-      {common.map(item =>
-        <button type="button" key={item.id} data-plugin-destination={item.id}
-          aria-label={item.name + "设置"} onClick={() => requestOpenSettings(item.id)}>
-          {item.icon}
-          <span><strong>{item.name}</strong><small>{item.subtitle}</small></span>
-          {item.disabled && <small>已停用</small>}
-          <span className="qj-common-configure">设置</span>
-        </button>)}
+      {common.map(({ id, name, subtitle, icon, plugin }) => (
+        <div className="qj-common-row" key={id}>
+          <button type="button" data-plugin-destination={id} aria-label={name + "设置"} onClick={() => requestOpenSettings(id)}>
+            <span className={"plugin-icon-tile tone-" + iconAccentTone(plugin?.id ?? "")} aria-hidden="true">{icon}</span>
+            <span className="qj-common-copy"><strong>{name}</strong><small>{subtitle}</small></span>
+            {plugin?.enabled === false && <small>已停用</small>}
+            <span className="qj-common-configure">设置</span>
+          </button>
+          {switches && plugin && plugin.canDisable !== false && !forBotOnly(plugin) &&
+            <CommonSwitch {...switches} plugin={plugin} label={name} />}
+        </div>
+      ))}
     </section>
   );
 }

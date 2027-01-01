@@ -46,13 +46,9 @@ export function PluginMarketCard({ selection, saved, toggle, detail, manage, bot
   const pane = !botMode && plugin?.status === "active" && plugin.scopes?.agent !== false &&
     !clientError && action !== "blocked" && clientSlotsRegistry.getEntries("workbench.panes")
       .find(entry => entry.pluginId === id && entry.keys?.length)?.keys?.[0];
-  const preview = item.screenshots?.[0];
   return (
     <article data-market-id={id} className={"plugin-market-item" + (builtin ? " is-builtin" : "")}>
       <button type="button" className="plugin-market-intro" aria-label={"查看" + name + "详情"} onClick={() => detail()}>
-        {preview && <span className="market-preview-frame">
-          <MarketScreenshot key={preview} url={preview} name={name} />
-        </span>}
         <span className="market-card-head">
           <MarketIcon item={item} />
           <span className="plugin-market-copy">

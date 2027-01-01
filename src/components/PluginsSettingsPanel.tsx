@@ -242,7 +242,11 @@ export function PluginsSettingsPanel({
           ) : (
             <div className="plugins-groups">
               {state.filter === "all" && !isSearching && !initialExpandPluginId && (
-                <CommonPlugins groups={directory} showAll={() => state.setFilter("settings")} />
+                <CommonPlugins groups={directory} showAll={() => state.setFilter("settings")}
+                  switches={botMode ? undefined : {
+                    busy, onNotify: state.setNotice, onSyncAppSetting: handleSyncAppSetting,
+                    onRunTask: task => state.actionMutation.mutate(task),
+                  }} />
               )}
               {visibleGroups.map((group) => (
                 <section key={group.id} className="plugins-group">

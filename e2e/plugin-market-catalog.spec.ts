@@ -80,11 +80,13 @@ test.describe("Qianji-Plugins catalog", () => {
     test.setTimeout(105_000);
     const table = app.locator('[data-market-id="markdown-table"]');
     await expect(table.getByRole("button", { name: "安装 表格转换器" })).toBeVisible();
-    await expect.poll(() => table.locator("img").evaluateAll(nodes => nodes.some(n => (n as HTMLImageElement).naturalWidth > 0))).toBe(true);
+    await expect(table.locator(".plugin-icon-tile svg")).toBeVisible();
+    await expect(app.locator("[data-market-id] img")).toHaveCount(0);
     await app.screenshot({ path: info.outputPath("discover.png") });
     await table.getByRole("button", { name: "安装 表格转换器" }).click();
     const dialog = app.getByRole("dialog", { name: "表格转换器" });
     await expect(dialog).toContainText("SHA-256");
+    await expect.poll(() => dialog.locator(".market-gallery img").evaluateAll(nodes => nodes.some(n => (n as HTMLImageElement).naturalWidth > 0))).toBe(true);
     await dialog.getByRole("button", { name: "放大预览图 1" }).click();
     await expect(app.getByRole("dialog", { name: "表格转换器大图" })).toBeVisible();
     await app.keyboard.press("Escape");
@@ -109,6 +111,33 @@ test.describe("Qianji-Plugins catalog", () => {
     const panel = app.locator("section.converter");
     await panel.locator("textarea").first().fill("城市,地点\n杭州,孤山");
     await expect(panel.getByRole("cell", { name: "孤山" })).toBeVisible();
+  });
+
+  test("browsing keeps local icons when preview images are slow or offline", async ({ app }) => {
+    const table = app.locator('[data-market-id="markdown-table"]');
+    const thumb = table.locator(".plugin-icon-tile svg");
+    await table.evaluate(node => node.scrollIntoView({ block: "center", behavior: "instant" }));
+    await expect(thumb).toBeInViewport();
+    const position = await thumb.boundingBox();
+    expect(position).not.toBeNull();
+    let release: () => void = () => {};
+    const stalled = new Promise<void>(done => { release = done; });
+    let started = false;
+    await app.route("**/screenshots/*.png", async route => {
+      started = true;
+      await stalled;
+      await route.abort("internetdisconnected");
+    });
+    try {
+      await table.getByRole("button", { name: /查看.*详情/ }).click();
+      await expect.poll(() => started).toBe(true);
+      await expect(thumb).toBeVisible();
+      await expect(app.getByRole("button", { name: "信任并安装" })).toBeEnabled();
+    } finally { release(); }
+    await expect(app.locator(".market-gallery img")).toHaveCount(0);
+    await app.keyboard.press("Escape");
+    await expect(thumb).toBeVisible();
+    expect(await thumb.boundingBox()).toEqual(position);
   });
 
   test("themes switch exclusively, survive management, and revert when disabled", async ({ app }, info) => {

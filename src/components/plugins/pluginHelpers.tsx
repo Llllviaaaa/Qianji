@@ -8,19 +8,24 @@ import {
   CalendarClock,
   CaseSensitive,
   ChartPie,
+  ChevronsDownUp,
   CircleHelp,
   Cpu,
+  FolderSearch,
   GitCompare,
   GitFork,
   Globe,
   History,
   ListChecks,
+  MemoryStick,
   MessageSquare,
   Monitor,
   NotebookPen,
   Package,
   Quote,
   RotateCcw,
+  Search,
+  Server,
   Shield,
   ShieldCheck,
   Sparkles,
@@ -155,7 +160,12 @@ export function shouldShowVersion(version: string, tier: PluginInfo["tier"]): bo
 }
 
 export function iconAccentTone(id: string): string {
-  if (id === "text-workshop") return "blue";
+  if (id === "text-workshop" || id === "dsh-remote") return "blue";
+  if (id === "billion-context" || id === "dsh-prime-memory") return "violet";
+  if (id === "dsh-context") return "indigo";
+  if (id === "dsh-free-search") return "sky";
+  if (id === "dsh-ops" || id === "dsh-mnemon") return "teal";
+  if (id === "cc-safety-net") return "emerald";
   if (["quick-notes", "permission", "quick-prompts", "checkpoints", "memory"].includes(id)) return "amber";
   if (id === "question") return "indigo";
   if (id === "smart-rewind") return "violet";
@@ -181,6 +191,14 @@ export function iconAccentTone(id: string): string {
 }
 
 export function PluginCategoryIcon({ id, tier }: { id: string; tier: PluginInfo["tier"] }) {
+  if (id === "billion-context") return <ChevronsDownUp size={18} />;
+  if (id === "cc-safety-net") return <ShieldCheck size={18} />;
+  if (id === "dsh-context") return <ChartPie size={18} />;
+  if (id === "dsh-free-search") return <Search size={18} />;
+  if (id === "dsh-mnemon") return <BookMarked size={18} />;
+  if (id === "dsh-prime-memory") return <MemoryStick size={18} />;
+  if (id === "dsh-remote") return <Server size={18} />;
+  if (id === "dsh-ops") return <FolderSearch size={18} />;
   if (id === "text-workshop") return <CaseSensitive size={22} strokeWidth={1.8} />;
   if (id === "quick-notes") return <NotebookPen size={19} strokeWidth={1.8} />;
   if (id === "question") return <CircleHelp size={18} strokeWidth={1.8} />;
