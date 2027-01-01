@@ -9,6 +9,15 @@ import type {
 
 export type SidebarSessionItem = SessionServiceSnapshot["sessions"][number];
 export type SidebarProjectItem = WorkspaceServiceSnapshot["projects"][number];
+/** The current folder can have no catalog entry or sessions until the first message. */
+export function withActiveProject(projects: readonly SidebarProjectItem[], cwd: string): readonly SidebarProjectItem[] {
+  const key = localPathKey(cwd);
+  if (!key || key.endsWith("/qianji/quick-chat") || projects.some(item => localPathKey(item.path) === key)) {
+    return projects;
+  }
+  return [...projects, { path: cwd, name: "", pinned: false, hidden: false }];
+}
+
 export type SidebarGroupMode = "project" | "recent";
 
 export const PINNED_SESSIONS_KEY = "qianji:pinned-sessions";

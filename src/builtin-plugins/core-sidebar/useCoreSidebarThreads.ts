@@ -20,6 +20,7 @@ import {
   sidebarTerms,
   SIDEBAR_PROJECT_ORDER_KEY,
   sortSidebarSessions,
+  withActiveProject,
   writeGroupMode,
   writeStringList,
   type SidebarGroupMode,
@@ -41,8 +42,9 @@ export type SidebarThreadData = Pick<SlotComponentProps<SidebarThreadsSlotProps,
 
 export function useCoreSidebarThreads(props: SidebarThreadData) {
   const {
-    ctx, activeCwd, activeSessionFile, newTaskActive, sessions, runningSessionFiles, approvalSessionFiles, projects,
+    ctx, activeCwd, activeSessionFile, newTaskActive, sessions, runningSessionFiles, approvalSessionFiles,
   } = props;
+  const projects = useMemo(() => withActiveProject(props.projects, activeCwd), [props.projects, activeCwd]);
   const navigationService = useFrontendService("navigationService", ctx);
   const sessionService = useFrontendService("sessionService", ctx);
   const workspaceService = useFrontendService("workspaceService", ctx);
